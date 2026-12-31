@@ -213,6 +213,8 @@ class _FeedbackHost {
   final bool _disposed = false;
   void Function(bool)? _onChanged;
   void Function(bool)? _pausePresentation;
+  void Function(int, VoidCallback)? _exitPresentation;
+  int? _exitingId;
   bool _deferred = false;
 
   static const _routineMaxAge = Duration(seconds: 5);
@@ -262,11 +264,20 @@ class _FeedbackHost {
     listener(_deferred);
   }
 
+  void registerPresentationExit(void Function(int, VoidCallback) listener) {
+    _exitPresentation = listener;
+  }
+
+  void unregisterPresentationExit(void Function(int, VoidCallback) listener) {
+    if (identical(_exitPresentation, listener)) _exitPresentation = null;
+  }
+
   void unregisterPresentationPause(void Function(bool) listener) {
     if (identical(_pausePresentation, listener)) _pausePresentation = null;
   }
 
   void presentationDisposed() {
+    _exitingId = null;
     for (final item in _queue) {
       item.burstTimer?.cancel();
       item.burstTimer = null;
@@ -320,20 +331,38 @@ class _FeedbackHost {
       if (unkeyed == null) {
         _queue.add(item);
         _scheduleRoutineTimers(item);
+      } else if (identical(unkeyed, current) &&
+          !_hasSameRoutineMessage(unkeyed, item)) {
+        _queue.add(item);
+        _scheduleRoutineTimers(item);
+        _requestExit(unkeyed.id);
       } else {
         _replace(unkeyed, item);
         item.id = unkeyed.id;
       }
     } else {
+      final previous = current;
       if (item.kind == IslandFeedbackKind.error) {
-        _removeRoutineFeedback();
+        _removeRoutineFeedback(preserveCurrent: true);
       }
       if (item.kind == IslandFeedbackKind.error || item.onAction != null) {
         final firstOrdinary = _queue.indexWhere(_isRoutine);
-        _queue.insert(firstOrdinary < 0 ? _queue.length : firstOrdinary, item);
+        final keepCurrent = previous != null && _isRoutine(previous);
+        final insertAt = keepCurrent
+            ? 1
+            : firstOrdinary < 0
+                ? _queue.length
+                : firstOrdinary;
+        _queue.insert(insertAt, item);
       } else {
         _queue.add(item);
         if (_isRoutine(item)) _scheduleRoutineTimers(item);
+      }
+      if (previous != null &&
+          previous != item &&
+          _isRoutine(previous) &&
+          (item.kind == IslandFeedbackKind.error || item.onAction != null)) {
+        _requestExit(previous.id);
       }
     }
     if (item.batchMessageBuilder != null && item.batchCount != null) {
@@ -375,7 +404,33 @@ class _FeedbackHost {
     }
     existing.revision++;
     existing.pausedRemaining = null;
+    if (_exitingId == existing.id) _exitingId = null;
     _scheduleRoutineTimers(existing);
+  }
+
+  bool _hasSameRoutineMessage(_FeedbackItem left, _FeedbackItem right) {
+    if (left.kind != right.kind) return false;
+    final leftContent = left.content;
+    final rightContent = right.content;
+    if (leftContent is Text && rightContent is Text) {
+      return leftContent.data == rightContent.data &&
+          leftContent.style == rightContent.style &&
+          leftContent.textAlign == rightContent.textAlign;
+    }
+    return identical(leftContent, rightContent);
+  }
+
+  void _requestExit(int id) {
+    final item = current;
+    if (item == null || item.id != id || _exitingId == id) return;
+    _exitingId = id;
+    final revision = item.revision;
+    final exit = _exitPresentation;
+    if (exit == null) {
+      complete(id, revision);
+    } else {
+      exit(id, () => complete(id, revision));
+    }
   }
 
   void _scheduleRoutineTimers(_FeedbackItem item) {
@@ -410,8 +465,9 @@ class _FeedbackHost {
     item.mergeWindowOpen = false;
   }
 
-  void _removeRoutineFeedback() {
+  void _removeRoutineFeedback({bool preserveCurrent = false}) {
     for (final item in _queue.where(_isRoutine).toList()) {
+      if (preserveCurrent && identical(item, current)) continue;
       _queue.remove(item);
       _cancelItemTimers(item);
     }
@@ -426,6 +482,10 @@ class _FeedbackHost {
   void dismiss(int id) {
     final removed = _queue.where((item) => item.id == id).toList();
     for (final item in removed) {
+      if (identical(item, current)) {
+        _requestExit(id);
+        continue;
+      }
       _queue.remove(item);
       _cancelItemTimers(item);
     }
@@ -461,14 +521,15 @@ class _FeedbackHost {
 
   void action(int id) {
     final item = current;
-    if (item == null || item.id != id) return;
+    if (item == null || item.id != id || _exitingId == id) return;
     final callback = item.onAction;
-    dismiss(id);
+    _requestExit(id);
     callback?.call();
   }
 
   void complete(int id, int revision) {
     if (current?.id == id && current?.revision == revision) {
+      _exitingId = null;
       final item = _queue.removeAt(0);
       _cancelItemTimers(item);
       _expireUnseenRoutineFeedback();
@@ -501,6 +562,11 @@ class _FeedbackPresentationState extends State<_FeedbackPresentation>
   int _exitGeneration = 0;
   Duration _entryDuration = const Duration(milliseconds: 320);
   late final void Function(bool) _pauseListener = _setHostPaused;
+  late final void Function(int, VoidCallback) _exitListener = _runExit;
+  VoidCallback? _finishExit;
+  int? _presentationExitingId;
+  int? _pendingExitId;
+  VoidCallback? _pendingExitCompletion;
 
   @override
   void initState() {
@@ -517,12 +583,15 @@ class _FeedbackPresentationState extends State<_FeedbackPresentation>
       reverseDuration: const Duration(milliseconds: 180),
     );
     widget.host.registerPresentationPause(_pauseListener);
+    widget.host.registerPresentationExit(_exitListener);
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     widget.host.unregisterPresentationPause(_pauseListener);
+    widget.host.unregisterPresentationExit(_exitListener);
+    _finishExit = null;
     _exitGeneration++;
     _timer?.cancel();
     _fadeStartTimer?.cancel();
@@ -553,6 +622,7 @@ class _FeedbackPresentationState extends State<_FeedbackPresentation>
         _scheduleDwell(item, _remaining!);
       }
       if (!_hostPaused) _resumePendingFade();
+      _resumePendingExit();
     } else if (!_appPaused) {
       _appPaused = true;
       if (_deadline != null) {
@@ -581,6 +651,7 @@ class _FeedbackPresentationState extends State<_FeedbackPresentation>
       _scheduleDwell(item, _remaining!);
     }
     if (!paused && !_appPaused) _resumePendingFade();
+    if (!paused) _resumePendingExit();
   }
 
   void _startEntrance() {
@@ -607,12 +678,62 @@ class _FeedbackPresentationState extends State<_FeedbackPresentation>
 
   void _cancelExitForPause() {
     if (_animation.status != AnimationStatus.reverse) return;
+    _pendingExitId = _presentationExitingId;
+    _pendingExitCompletion = _finishExit;
     _exitGeneration++;
     _animation.stop();
     _fade.stop();
     _animation.value = 1;
     _fade.value = 1;
     _remaining = Duration.zero;
+  }
+
+  void _resumePendingExit() {
+    if (_appPaused || _hostPaused) return;
+    final id = _pendingExitId;
+    final callback = _pendingExitCompletion;
+    if (id == null || callback == null) return;
+    _pendingExitId = null;
+    _pendingExitCompletion = null;
+    _presentationExitingId = null;
+    _finishExit = null;
+    _runExit(id, callback);
+  }
+
+  Future<void> _runExit(int id, VoidCallback onComplete) async {
+    if (!mounted || widget.host.current?.id != id) {
+      onComplete();
+      return;
+    }
+    if (_presentationExitingId == id) return;
+    if (_appPaused || _hostPaused) {
+      _pendingExitId = id;
+      _pendingExitCompletion = onComplete;
+      _presentationExitingId = id;
+      _finishExit = onComplete;
+      _animation.value = 1;
+      _fade.value = 1;
+      return;
+    }
+    _presentationExitingId = id;
+    _finishExit = onComplete;
+    final generation = ++_exitGeneration;
+    _timer?.cancel();
+    _fadeStartTimer?.cancel();
+    _fadePending = false;
+    _animation.stop();
+    _fade.stop();
+    _animation.value = 1;
+    _fade.value = 1;
+    await Future.wait<void>([_fade.reverse(), _animation.reverse()]);
+    if (!mounted ||
+        generation != _exitGeneration ||
+        _presentationExitingId != id) {
+      return;
+    }
+    _presentationExitingId = null;
+    _finishExit = null;
+    onComplete();
   }
 
   Duration _dwell(_FeedbackItem item) {
@@ -644,11 +765,26 @@ class _FeedbackPresentationState extends State<_FeedbackPresentation>
     final restartedEntrance = !sameItem;
     if (sameItem && reversing) {
       _exitGeneration++;
+      _presentationExitingId = null;
+      _finishExit = null;
       _animation.stop();
       _fade.stop();
       _fadeStartTimer?.cancel();
       _fadeStartTimer = null;
       _fadePending = false;
+      _animation.value = 1;
+      _fade.value = 1;
+    } else if (sameItem && _presentationExitingId == item.id) {
+      _exitGeneration++;
+      _pendingExitId = null;
+      _pendingExitCompletion = null;
+      _presentationExitingId = null;
+      _finishExit = null;
+      _timer?.cancel();
+      _fadeStartTimer?.cancel();
+      _fadePending = false;
+      _animation.stop();
+      _fade.stop();
       _animation.value = 1;
       _fade.value = 1;
     } else if (restartedEntrance) {
@@ -685,20 +821,10 @@ class _FeedbackPresentationState extends State<_FeedbackPresentation>
     _timer?.cancel();
     final exitGeneration = ++_exitGeneration;
     final revision = item.revision;
-    _timer = Timer(duration, () async {
-      _fade.reverse();
-      await _animation.reverse();
-      if (!mounted ||
-          _hostPaused ||
-          _appPaused ||
-          exitGeneration != _exitGeneration) {
-        return;
-      }
-      widget.host.complete(item.id, revision);
-      if (mounted && widget.host.current != null) {
-        _shownId = null;
-        _startEntrance();
-        setState(() {});
+    _timer = Timer(duration, () {
+      if (exitGeneration != _exitGeneration) return;
+      if (widget.host.current?.revision == revision) {
+        widget.host._requestExit(item.id);
       }
     });
   }
@@ -906,24 +1032,27 @@ class _FeedbackPresentationState extends State<_FeedbackPresentation>
                                         Colors.transparent,
                                       ),
                                       textStyle:
-                                          WidgetStateProperty.resolveWith(
-                                        (states) {
-                                          final active = states.contains(
-                                                  WidgetState.pressed) ||
-                                              states.contains(
-                                                  WidgetState.hovered) ||
-                                              states.contains(
-                                                  WidgetState.focused);
-                                          return Theme.of(context)
-                                              .textTheme
-                                              .labelLarge
-                                              ?.copyWith(
-                                                decoration: active
-                                                    ? TextDecoration.underline
-                                                    : TextDecoration.none,
-                                              );
-                                        },
-                                      ),
+                                          WidgetStateProperty.resolveWith((
+                                        states,
+                                      ) {
+                                        final active = states.contains(
+                                              WidgetState.pressed,
+                                            ) ||
+                                            states.contains(
+                                              WidgetState.hovered,
+                                            ) ||
+                                            states.contains(
+                                              WidgetState.focused,
+                                            );
+                                        return Theme.of(context)
+                                            .textTheme
+                                            .labelLarge
+                                            ?.copyWith(
+                                              decoration: active
+                                                  ? TextDecoration.underline
+                                                  : TextDecoration.none,
+                                            );
+                                      }),
                                     ),
                                     onPressed: () =>
                                         widget.host.action(item.id),

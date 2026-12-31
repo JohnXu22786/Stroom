@@ -5,27 +5,21 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/widgets/island_feedback.dart';
 
-Rect _textRunRect(
-  WidgetTester tester,
-  Finder finder,
-  String text,
-) {
+Rect _textRunRect(WidgetTester tester, Finder finder, String text) {
   final paragraph = tester.renderObject<RenderParagraph>(finder);
   final boxes = paragraph.getBoxesForSelection(
     TextSelection(baseOffset: 0, extentOffset: text.length),
   );
   return boxes.map((box) {
     final topLeft = paragraph.localToGlobal(Offset(box.left, box.top));
-    final bottomRight = paragraph.localToGlobal(Offset(box.right, box.bottom));
+    final bottomRight = paragraph.localToGlobal(
+      Offset(box.right, box.bottom),
+    );
     return Rect.fromPoints(topLeft, bottomRight);
   }).reduce((a, b) => a.expandToInclude(b));
 }
 
-Rect _singleLineTextRunRect(
-  WidgetTester tester,
-  Finder finder,
-  String text,
-) {
+Rect _singleLineTextRunRect(WidgetTester tester, Finder finder, String text) {
   final paragraph = tester.renderObject<RenderParagraph>(finder);
   final painter = TextPainter(
     text: paragraph.text,
@@ -91,6 +85,9 @@ void main() {
     expect(find.text('Imported image'), findsOneWidget);
     handle.dismiss();
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(find.text('Imported image'), findsOneWidget);
+    await tester.pumpAndSettle();
     expect(find.text('Imported image'), findsNothing);
   });
 
@@ -119,8 +116,10 @@ void main() {
 
     await tester.pump(const Duration(milliseconds: 180));
     expect(tester.getSize(surface).width, greaterThan(midEntryWidth));
-    expect(tester.getCenter(find.text('Imported image')).dy,
-        closeTo(tester.getCenter(surface).dy, 1));
+    expect(
+      tester.getCenter(find.text('Imported image')).dy,
+      closeTo(tester.getCenter(surface).dy, 1),
+    );
     expect(tester.getSize(surface).height, 48);
   });
 
@@ -148,7 +147,216 @@ void main() {
     await tester.tap(find.text('Undo'));
     await tester.pump();
     expect(calls, 1);
+    expect(find.text('Image added'), findsOneWidget);
+    await tester.tap(find.text('Undo'));
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(calls, 1);
+    expect(find.text('Image added'), findsOneWidget);
+    await tester.pumpAndSettle();
     expect(find.text('Image added'), findsNothing);
+  });
+
+  testWidgets('serializes info replacement and identical message updates', (
+    tester,
+  ) async {
+    late BuildContext caller;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) {
+            caller = context;
+            return const SizedBox.shrink();
+          },
+        ),
+      ),
+    );
+
+    IslandFeedback.showText(
+      caller,
+      'Preparing import',
+      kind: IslandFeedbackKind.info,
+      duration: const Duration(seconds: 30),
+    );
+    await tester.pumpAndSettle();
+    final surface = find.byKey(const ValueKey('island-feedback-surface'));
+    final fullWidth = tester.getSize(surface).width;
+
+    IslandFeedback.showText(
+      caller,
+      'Preparing import',
+      kind: IslandFeedbackKind.info,
+      duration: const Duration(seconds: 30),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(find.text('Preparing import'), findsOneWidget);
+    expect(tester.getSize(surface).width, closeTo(fullWidth, 1));
+
+    IslandFeedback.showText(
+      caller,
+      'Import finished',
+      kind: IslandFeedbackKind.success,
+      duration: const Duration(seconds: 30),
+    );
+    await tester.pump();
+    expect(find.text('Preparing import'), findsOneWidget);
+    expect(find.text('Import finished'), findsNothing);
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(tester.getSize(surface).width, lessThan(fullWidth));
+    expect(find.text('Preparing import'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('Preparing import'), findsNothing);
+    expect(find.text('Import finished'), findsOneWidget);
+  });
+
+  testWidgets('error preemption exits before presenting the error', (
+    tester,
+  ) async {
+    late BuildContext caller;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) {
+            caller = context;
+            return const SizedBox.shrink();
+          },
+        ),
+      ),
+    );
+    IslandFeedback.showText(
+      caller,
+      'Routine status',
+      duration: const Duration(seconds: 30),
+    );
+    await tester.pumpAndSettle();
+
+    IslandFeedback.showText(
+      caller,
+      'Import failed',
+      kind: IslandFeedbackKind.error,
+      duration: const Duration(seconds: 30),
+    );
+    await tester.pump();
+    expect(find.text('Routine status'), findsOneWidget);
+    expect(find.text('Import failed'), findsNothing);
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(find.text('Routine status'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('Routine status'), findsNothing);
+    expect(find.text('Import failed'), findsOneWidget);
+  });
+
+  testWidgets('retry action preempts a routine message with an exit', (
+    tester,
+  ) async {
+    late BuildContext caller;
+    var retries = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) {
+            caller = context;
+            return const SizedBox.shrink();
+          },
+        ),
+      ),
+    );
+    IslandFeedback.showText(
+      caller,
+      'Upload paused',
+      duration: const Duration(seconds: 30),
+    );
+    await tester.pumpAndSettle();
+
+    IslandFeedback.showText(
+      caller,
+      'Network unavailable',
+      kind: IslandFeedbackKind.error,
+      actionLabel: 'Retry',
+      onAction: () => retries++,
+      duration: const Duration(seconds: 30),
+    );
+    await tester.pump();
+    expect(find.text('Upload paused'), findsOneWidget);
+    expect(find.text('Network unavailable'), findsNothing);
+    await tester.pumpAndSettle();
+    expect(find.text('Upload paused'), findsNothing);
+    expect(find.text('Network unavailable'), findsOneWidget);
+
+    await tester.tap(find.text('Retry'));
+    await tester.pump();
+    expect(retries, 1);
+    expect(find.text('Network unavailable'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('Network unavailable'), findsNothing);
+  });
+
+  testWidgets('action callback runs immediately and follow-up waits for exit', (
+    tester,
+  ) async {
+    late BuildContext caller;
+    var calls = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) {
+            caller = context;
+            return const SizedBox.shrink();
+          },
+        ),
+      ),
+    );
+    IslandFeedback.showText(
+      caller,
+      'Image added',
+      actionLabel: 'Undo',
+      onAction: () {
+        calls++;
+        IslandFeedback.showText(
+          caller,
+          'Undo complete',
+          duration: const Duration(seconds: 30),
+        );
+      },
+      duration: const Duration(seconds: 30),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Undo'));
+    await tester.pump();
+    expect(calls, 1);
+    expect(find.text('Image added'), findsOneWidget);
+    expect(find.text('Undo complete'), findsNothing);
+    await tester.pumpAndSettle();
+    await tester.pump();
+    expect(find.text('Image added'), findsNothing);
+    expect(find.text('Undo complete'), findsOneWidget);
+  });
+
+  testWidgets('timeout uses the same animated exit', (tester) async {
+    late BuildContext caller;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) {
+            caller = context;
+            return const SizedBox.shrink();
+          },
+        ),
+      ),
+    );
+    IslandFeedback.showText(
+      caller,
+      'Temporary status',
+      duration: const Duration(milliseconds: 400),
+    );
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 399));
+    expect(find.text('Temporary status'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(find.text('Temporary status'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('Temporary status'), findsNothing);
   });
 
   testWidgets('aligns close glyph and preserves its hit area without action', (
@@ -199,117 +407,118 @@ void main() {
     expect(closeHitArea.right, closeTo(surface.right, 0.1));
     await tester.tap(find.byKey(const ValueKey('island-feedback-close')));
     await tester.pump();
+    expect(find.text('Imported image'), findsOneWidget);
+    await tester.pumpAndSettle();
     expect(find.text('Imported image'), findsNothing);
   });
 
-  testWidgets('aligns close glyph and preserves its hit area with text action',
-      (
-    tester,
-  ) async {
-    late BuildContext caller;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Builder(
-          builder: (context) {
-            caller = context;
-            return const SizedBox.shrink();
-          },
+  testWidgets(
+    'aligns close glyph and preserves its hit area with text action',
+    (tester) async {
+      late BuildContext caller;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) {
+              caller = context;
+              return const SizedBox.shrink();
+            },
+          ),
         ),
-      ),
-    );
-
-    var actionCalls = 0;
-    IslandFeedback.showText(
-      caller,
-      'Image added',
-      actionLabel: 'Undo',
-      onAction: () => actionCalls++,
-    );
-    await tester.pumpAndSettle();
-
-    final surface = tester.getRect(
-      find.byKey(const ValueKey('island-feedback-surface')),
-    );
-    final status = tester.getRect(
-      find.byWidgetPredicate(
-        (widget) =>
-            widget is CustomPaint &&
-            widget.painter.runtimeType.toString().contains(
-                  'FeedbackStatusPainter',
-                ),
-      ),
-    );
-    final closeHitArea = tester.getRect(
-      find.byKey(const ValueKey('island-feedback-close')),
-    );
-    final closeGlyph = tester.getRect(find.byIcon(Icons.close));
-    final actionInkRect = _singleLineTextRunRect(
-      tester,
-      find.text('Undo'),
-      'Undo',
-    );
-    final actionTarget = tester.getRect(
-      find.widgetWithText(TextButton, 'Undo'),
-    );
-
-    expect(status.left - surface.left, closeTo(12, 0.1));
-    expect(surface.right - closeGlyph.right, closeTo(12, 0.1));
-    expect(closeGlyph.left - actionInkRect.right, closeTo(12, 0.5));
-    expect(closeGlyph.left + 5 - actionInkRect.right, closeTo(17, 1));
-    expect(actionTarget.width, greaterThanOrEqualTo(48));
-    expect(actionTarget.height, greaterThanOrEqualTo(48));
-    final actionStyle = tester
-        .widget<TextButton>(find.widgetWithText(TextButton, 'Undo'))
-        .style!;
-    expect(actionStyle.splashFactory, NoSplash.splashFactory);
-    for (final state in {
-      WidgetState.pressed,
-      WidgetState.hovered,
-      WidgetState.focused,
-    }) {
-      expect(
-        actionStyle.overlayColor!.resolve({state}),
-        Colors.transparent,
       );
-      expect(
-        actionStyle.textStyle!.resolve({state})!.decoration,
-        TextDecoration.underline,
-      );
-    }
-    expect(
-      actionStyle.textStyle!.resolve(const {})!.decoration,
-      TextDecoration.none,
-    );
-    expect(actionInkRect.left, greaterThanOrEqualTo(actionTarget.left));
-    expect(actionInkRect.right, lessThanOrEqualTo(actionTarget.right + 0.1));
-    expect(closeHitArea.width, 48);
-    expect(closeHitArea.right, closeTo(surface.right, 0.1));
-    await tester.tapAt(
-      Offset(actionTarget.left + 2, actionTarget.center.dy),
-    );
-    await tester.pump();
-    expect(actionCalls, 1);
-    expect(find.text('Image added'), findsNothing);
 
-    IslandFeedback.showText(
-      caller,
-      'Image added',
-      actionLabel: 'Undo',
-      onAction: () => actionCalls++,
-    );
-    await tester.pumpAndSettle();
-    final actionInkAtTextEnd = _singleLineTextRunRect(
-      tester,
-      find.text('Undo'),
-      'Undo',
-    );
-    await tester.tapAt(
-      Offset(actionInkAtTextEnd.right - 1, actionInkAtTextEnd.center.dy),
-    );
-    await tester.pump();
-    expect(actionCalls, 2);
-    expect(find.text('Image added'), findsNothing);
-  });
+      var actionCalls = 0;
+      IslandFeedback.showText(
+        caller,
+        'Image added',
+        actionLabel: 'Undo',
+        onAction: () => actionCalls++,
+      );
+      await tester.pumpAndSettle();
+
+      final surface = tester.getRect(
+        find.byKey(const ValueKey('island-feedback-surface')),
+      );
+      final status = tester.getRect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is CustomPaint &&
+              widget.painter.runtimeType.toString().contains(
+                    'FeedbackStatusPainter',
+                  ),
+        ),
+      );
+      final closeHitArea = tester.getRect(
+        find.byKey(const ValueKey('island-feedback-close')),
+      );
+      final closeGlyph = tester.getRect(find.byIcon(Icons.close));
+      final actionInkRect = _singleLineTextRunRect(
+        tester,
+        find.text('Undo'),
+        'Undo',
+      );
+      final actionTarget = tester.getRect(
+        find.widgetWithText(TextButton, 'Undo'),
+      );
+
+      expect(status.left - surface.left, closeTo(12, 0.1));
+      expect(surface.right - closeGlyph.right, closeTo(12, 0.1));
+      expect(closeGlyph.left - actionInkRect.right, closeTo(12, 0.5));
+      expect(closeGlyph.left + 5 - actionInkRect.right, closeTo(17, 1));
+      expect(actionTarget.width, greaterThanOrEqualTo(48));
+      expect(actionTarget.height, greaterThanOrEqualTo(48));
+      final actionStyle = tester
+          .widget<TextButton>(find.widgetWithText(TextButton, 'Undo'))
+          .style!;
+      expect(actionStyle.splashFactory, NoSplash.splashFactory);
+      for (final state in {
+        WidgetState.pressed,
+        WidgetState.hovered,
+        WidgetState.focused,
+      }) {
+        expect(actionStyle.overlayColor!.resolve({state}), Colors.transparent);
+        expect(
+          actionStyle.textStyle!.resolve({state})!.decoration,
+          TextDecoration.underline,
+        );
+      }
+      expect(
+        actionStyle.textStyle!.resolve(const {})!.decoration,
+        TextDecoration.none,
+      );
+      expect(actionInkRect.left, greaterThanOrEqualTo(actionTarget.left));
+      expect(actionInkRect.right, lessThanOrEqualTo(actionTarget.right + 0.1));
+      expect(closeHitArea.width, 48);
+      expect(closeHitArea.right, closeTo(surface.right, 0.1));
+      await tester.tapAt(Offset(actionTarget.left + 2, actionTarget.center.dy));
+      await tester.pump();
+      expect(actionCalls, 1);
+      expect(find.text('Image added'), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(find.text('Image added'), findsNothing);
+
+      IslandFeedback.showText(
+        caller,
+        'Image added',
+        actionLabel: 'Undo',
+        onAction: () => actionCalls++,
+      );
+      await tester.pumpAndSettle();
+      final actionInkAtTextEnd = _singleLineTextRunRect(
+        tester,
+        find.text('Undo'),
+        'Undo',
+      );
+      await tester.tapAt(
+        Offset(actionInkAtTextEnd.right - 1, actionInkAtTextEnd.center.dy),
+      );
+      await tester.pump();
+      expect(actionCalls, 2);
+      expect(find.text('Image added'), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(find.text('Image added'), findsNothing);
+    },
+  );
 
   testWidgets('keeps compact actions inline and stacks narrow or large text', (
     tester,
@@ -336,9 +545,8 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(
-              textScaler: TextScaler.linear(textScale),
-            ),
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(textScale)),
             child: child!,
           ),
           home: Builder(
@@ -373,10 +581,7 @@ void main() {
     final inlineActionTarget = tester.getRect(
       find.widgetWithText(TextButton, '撤销'),
     );
-    expect(
-      inlineActionInk.center.dy,
-      closeTo(inlineMessage.center.dy, 1),
-    );
+    expect(inlineActionInk.center.dy, closeTo(inlineMessage.center.dy, 1));
     expect(inlineClose.left - inlineActionInk.right, closeTo(12, 0.5));
     expect(inlineClose.left + 5 - inlineActionInk.right, closeTo(17, 1));
     expect(inlineActionTarget.width, greaterThanOrEqualTo(48));
@@ -416,7 +621,9 @@ void main() {
     expect(stackedActionTarget.width, greaterThanOrEqualTo(48));
     expect(stackedCloseTarget.width, 48);
     expect(
-        stackedActionTarget.right, lessThanOrEqualTo(stackedCloseTarget.left));
+      stackedActionTarget.right,
+      lessThanOrEqualTo(stackedCloseTarget.left),
+    );
     final narrowSurface = tester.getRect(
       find.byKey(const ValueKey('island-feedback-surface')),
     );
@@ -520,11 +727,16 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 160));
-    expect(tester.getSize(surface).width, greaterThan(fullWidth));
-    expect(find.text('Latest import result'), findsOneWidget);
-    expect(find.text('First import result'), findsNothing);
+    expect(tester.getSize(surface).width, lessThan(fullWidth));
+    expect(find.text('Latest import result'), findsNothing);
+    expect(find.text('First import result'), findsOneWidget);
     expect(find.text('Imported 2 images'), findsNothing);
 
+    await tester.pumpAndSettle();
+    expect(find.text('First import result'), findsNothing);
+    expect(find.text('Latest import result'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 160));
+    expect(tester.getSize(surface).width, greaterThan(fullWidth));
     await tester.pump(const Duration(milliseconds: 700));
     expect(find.text('Latest import result'), findsOneWidget);
   });
@@ -560,7 +772,7 @@ void main() {
     await tester.pump();
     expect(find.text('Imported 2 images'), findsOneWidget);
     first.dismiss();
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.text('Imported 2 images'), findsNothing);
 
     final unrelated = IslandFeedback.showText(
@@ -587,10 +799,10 @@ void main() {
     await tester.pump();
     expect(find.text('Unrelated routine update'), findsOneWidget);
     unrelated.dismiss();
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.text('Imported 2 photos'), findsOneWidget);
     photoBatch.dismiss();
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     final bounded = IslandFeedback.showText(
       caller,
@@ -624,7 +836,7 @@ void main() {
       duration: const Duration(seconds: 30),
     );
     bounded.dismiss();
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.text('Image imported later'), findsOneWidget);
     expect(find.text('Imported 122 images'), findsNothing);
   });
@@ -821,8 +1033,9 @@ void main() {
     expect(tester.getRect(surface).right, lessThanOrEqualTo(788));
   });
 
-  testWidgets('disposes queued standalone timers when its overlay is removed',
-      (tester) async {
+  testWidgets('disposes queued standalone timers when its overlay is removed', (
+    tester,
+  ) async {
     late BuildContext caller;
     await tester.pumpWidget(
       MaterialApp(
@@ -834,8 +1047,12 @@ void main() {
         ),
       ),
     );
-    IslandFeedback.showText(caller, 'Protected error',
-        kind: IslandFeedbackKind.error, duration: const Duration(seconds: 30));
+    IslandFeedback.showText(
+      caller,
+      'Protected error',
+      kind: IslandFeedbackKind.error,
+      duration: const Duration(seconds: 30),
+    );
     IslandFeedback.showText(caller, 'Queued confirmation');
     await tester.pump();
     expect(find.text('Protected error'), findsOneWidget);
@@ -863,7 +1080,9 @@ void main() {
       duration: const Duration(seconds: 30),
     );
     IslandFeedback.showText(
-        navigatorKey.currentContext!, 'Queued confirmation');
+      navigatorKey.currentContext!,
+      'Queued confirmation',
+    );
     await tester.pump(const Duration(seconds: 6));
     error.dismiss();
     await tester.pump();
@@ -1017,8 +1236,10 @@ void main() {
     tester.view.physicalSize = const Size(160, 200);
     tester.view.padding = const FakeViewPadding(left: 10, right: 10);
     addTearDown(tester.view.resetPadding);
-    final safeInsetFeedback =
-        IslandFeedback.showText(caller, 'Image imported.');
+    final safeInsetFeedback = IslandFeedback.showText(
+      caller,
+      'Image imported.',
+    );
     await tester.pump();
     expect(find.byKey(const ValueKey('island-feedback-surface')), findsNothing);
     expect(tester.takeException(), isNull);
