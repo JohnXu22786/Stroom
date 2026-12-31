@@ -891,8 +891,12 @@ class _FeedbackPresentationState extends State<_FeedbackPresentation>
                                     style: TextButton.styleFrom(
                                       minimumSize: const Size(48, 48),
                                       alignment: AlignmentDirectional.centerEnd,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
                                       padding: const EdgeInsetsDirectional.only(
-                                        start: 12,
+                                        start: 6,
+                                        end: 6,
                                         top: 8,
                                         bottom: 8,
                                       ),

@@ -184,9 +184,22 @@ void main() {
 
     expect(status.left - surface.left, closeTo(12, 0.1));
     expect(surface.right - closeGlyph.right, closeTo(12, 0.1));
-    expect(closeGlyph.left - actionLabel.right, inInclusiveRange(12, 16));
+    expect(closeGlyph.left - actionLabel.right, closeTo(18, 0.5));
     expect(actionTarget.width, greaterThanOrEqualTo(48));
     expect(actionTarget.height, greaterThanOrEqualTo(48));
+    final actionStyle = tester
+        .widget<TextButton>(find.widgetWithText(TextButton, 'Undo'))
+        .style!;
+    for (final state in {
+      WidgetState.pressed,
+      WidgetState.hovered,
+      WidgetState.focused,
+    }) {
+      final shape = actionStyle.shape!.resolve({state})!;
+      expect(shape, isA<RoundedRectangleBorder>());
+      expect((shape as RoundedRectangleBorder).borderRadius,
+          BorderRadius.circular(12));
+    }
     expect(closeHitArea.width, 48);
     expect(closeHitArea.right, closeTo(surface.right, 0.1));
   });
@@ -253,10 +266,13 @@ void main() {
       inlineActionLabel.center.dy,
       closeTo(inlineMessage.center.dy, 1),
     );
-    expect(
-        inlineClose.left - inlineActionLabel.right, inInclusiveRange(12, 16));
+    expect(inlineClose.left - inlineActionLabel.right, closeTo(18, 0.5));
     expect(inlineActionTarget.width, greaterThanOrEqualTo(48));
     expect(inlineCloseTarget.width, 48);
+    expect(
+      inlineActionLabel.center.dx - inlineActionTarget.center.dx,
+      closeTo(4, 1),
+    );
     expect(inlineActionTarget.right, lessThanOrEqualTo(inlineCloseTarget.left));
 
     await showAt(width: 320);
@@ -272,8 +288,7 @@ void main() {
       tester.getCenter(find.text('撤销')).dy,
       greaterThan(tester.getCenter(find.text('图片已添加')).dy),
     );
-    expect(
-        stackedClose.left - stackedActionLabel.right, inInclusiveRange(12, 16));
+    expect(stackedClose.left - stackedActionLabel.right, closeTo(18, 0.5));
     expect(stackedActionTarget.width, greaterThanOrEqualTo(48));
     expect(stackedCloseTarget.width, 48);
     expect(
@@ -294,21 +309,21 @@ void main() {
     expect(
       tester.getRect(find.byIcon(Icons.close)).left -
           tester.getRect(find.text('撤销')).right,
-      inInclusiveRange(12, 16),
+      closeTo(18, 0.5),
     );
 
     await showAt(width: 700);
     expect(
       tester.getRect(find.byIcon(Icons.close)).left -
           tester.getRect(find.text('撤销')).right,
-      inInclusiveRange(12, 16),
+      closeTo(18, 0.5),
     );
     for (final kind in IslandFeedbackKind.values) {
       await showAt(width: 390, kind: kind);
       expect(
         tester.getRect(find.byIcon(Icons.close)).left -
             tester.getRect(find.text('撤销')).right,
-        inInclusiveRange(12, 16),
+        closeTo(18, 0.5),
         reason: 'close spacing for $kind feedback',
       );
       expect(
@@ -794,7 +809,7 @@ void main() {
     );
     expect(closeRect.width, 48);
     expect(actionTargetRect.width, greaterThanOrEqualTo(48));
-    expect(actionRect.left - closeGlyphRect.right, inInclusiveRange(12, 16));
+    expect(actionRect.left - closeGlyphRect.right, closeTo(18, 0.5));
     expect(closeRect.top, greaterThanOrEqualTo(surfaceRect.top));
     expect(closeRect.bottom, lessThanOrEqualTo(surfaceRect.bottom));
     expect(
