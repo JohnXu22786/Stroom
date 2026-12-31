@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'island_feedback.dart';
+import 'notification_ball_avoidance.dart';
 import 'package:stroom/widgets/stroom_menu_style.dart';
 
 import '../l10n/app_localizations.dart';
@@ -392,7 +393,8 @@ class _FileManagerViewState<T extends FileRecord>
         ],
       ),
       bottomNavigationBar: _selectionMode
-          ? SafeArea(
+          ? NotificationAvoidanceObstacle(
+              child: SafeArea(
               child: Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16,
@@ -463,6 +465,7 @@ class _FileManagerViewState<T extends FileRecord>
                     ),
                   ],
                 ),
+              ),
               ),
             )
           : null,

@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import '../widgets/island_feedback.dart';
+import '../widgets/notification_ball_avoidance.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:extended_image/extended_image.dart';
 
@@ -222,7 +223,8 @@ class _ExtendedImageEditorPageState extends State<ExtendedImageEditorPage> {
               ),
           ],
         ),
-        bottomNavigationBar: Container(
+        bottomNavigationBar: NotificationAvoidanceObstacle(
+          child: Container(
           color: Colors.black,
           padding: EdgeInsets.only(
             bottom: MediaQuery.of(context).padding.bottom + 8,
@@ -279,6 +281,7 @@ class _ExtendedImageEditorPageState extends State<ExtendedImageEditorPage> {
             ],
           ),
         ),
+          ),
       ),
     );
   }

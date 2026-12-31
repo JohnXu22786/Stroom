@@ -136,6 +136,19 @@ actions have a clear label and operable touch target. The island is capped at
 440 dp on wide desktop windows and adapts to available safe width on narrow
 screens.
 
+#### Floating notification ball avoidance
+
+The persistent notification ball uses measured, currently visible page controls
+as avoidance obstacles. Wrap relevant fixed controls in
+`NotificationAvoidanceObstacle`; its registry ignores inactive routes, offstage
+content, and disabled tickers and removes entries when controls leave the tree.
+Keep obstacles scoped to controls that can overlap the ball, such as a chat
+composer, page floating action button, or bottom navigation. Placement respects
+safe areas and keyboard insets, selects the nearest free vertical interval on
+the saved side, and changes sides only when that side has no free interval. The
+saved side and proportional vertical position remain the user's explicit
+placement preference; temporary avoidance does not persist a new one.
+
 #### Responsive modal bottom-origin panels
 
 Apply these Stroom width rules only to modal bottom sheets (panels that originate from the bottom).

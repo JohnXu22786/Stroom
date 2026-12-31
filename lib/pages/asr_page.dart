@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import '../widgets/island_feedback.dart';
+import '../widgets/notification_ball_avoidance.dart';
 
 import '../l10n/app_localizations.dart';
 
@@ -581,7 +582,7 @@ class _AsrPageState extends ConsumerState<AsrPage> {
           if (_transcriptionResult != null) _buildResultBanner(cs),
         ],
       ),
-      bottomNavigationBar: _buildBottomBar(cs),
+      bottomNavigationBar: NotificationAvoidanceObstacle(child: _buildBottomBar(cs)),
     );
   }
 

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:stroom/widgets/constrained_text.dart';
 import 'package:stroom/widgets/modal_bottom_sheet_constraints.dart';
 import 'package:stroom/widgets/island_feedback.dart';
+import 'package:stroom/widgets/notification_ball_avoidance.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../pages/unified_task_list/task_utils.dart';
@@ -38,13 +39,15 @@ class TaskFlowListPage extends ConsumerWidget {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: NotificationAvoidanceObstacle(
+        child: FloatingActionButton.extended(
         onPressed: () => _createNewFlow(context, ref),
         icon: const Icon(Icons.add),
         label: ConstrainedText(
           strings.taskFlowUiCreateTitle,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
+        ),
         ),
       ),
       body: _buildFlowList(flows, cs, context, ref),

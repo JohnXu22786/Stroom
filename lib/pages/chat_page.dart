@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
+import '../widgets/notification_ball_avoidance.dart';
 
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/services.dart';
@@ -884,10 +885,12 @@ class _ChatPageState extends ConsumerState<ChatPage>
                 ),
         ),
       );
-      final composer = _buildComposer(
-        activeId: activeId,
-        currentDraftText: currentDraftText,
-        currentDraftAttachments: currentDraftAttachments,
+      final composer = NotificationAvoidanceObstacle(
+        child: _buildComposer(
+          activeId: activeId,
+          currentDraftText: currentDraftText,
+          currentDraftAttachments: currentDraftAttachments,
+        ),
       );
 
       return RepaintBoundary(

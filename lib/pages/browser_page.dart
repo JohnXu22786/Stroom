@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import 'package:stroom/widgets/modal_bottom_sheet_constraints.dart';
 import 'package:stroom/widgets/island_feedback.dart';
+import '../widgets/notification_ball_avoidance.dart';
 
 import '../l10n/app_localizations.dart';
 import '../catcatch/engine/js_hook_script.dart';
@@ -1398,7 +1399,8 @@ class _BrowserPageState extends State<BrowserPage> {
           );
         },
       ),
-      bottomNavigationBar: BottomAppBar(
+      bottomNavigationBar: NotificationAvoidanceObstacle(
+        child: BottomAppBar(
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: [
@@ -1515,6 +1517,7 @@ class _BrowserPageState extends State<BrowserPage> {
             ),
           ],
         ),
+      ),
       ),
     );
   }

@@ -1,0 +1,170 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:stroom/l10n/app_localizations.dart';
+import 'package:stroom/providers/notification_provider.dart';
+import 'package:stroom/services/notification_service.dart';
+import 'package:stroom/widgets/notification_ball_avoidance.dart';
+import 'package:stroom/widgets/notification_flow_overlay.dart';
+
+NotificationPayload _payload() => NotificationPayload(
+      eventId: 'avoidance-test:1',
+      taskId: 'avoidance-test',
+      type: NotificationType.taskCompleted,
+      title: 'Completed',
+      typeLabel: 'OCR',
+      createdAt: DateTime.utc(2026, 2, 1),
+    );
+
+Future<ProviderContainer> _pumpOverlay(WidgetTester tester) async {
+  tester.view.physicalSize = const Size(400, 800);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  SharedPreferences.setMockInitialValues({
+    'in_app_notification_ball_left': false,
+    'in_app_notification_ball_y': .72,
+  });
+  NotificationService().resetNotificationSettingQueueForTesting();
+  final container = ProviderContainer();
+  final navigatorKey = GlobalKey<NavigatorState>();
+  await tester.pumpWidget(
+    UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp(
+        navigatorKey: navigatorKey,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        builder: (context, child) => Stack(
+          fit: StackFit.expand,
+          children: [
+            child ?? const SizedBox.shrink(),
+            NotificationFlowOverlay(navigatorKey: navigatorKey),
+          ],
+        ),
+        home: const Scaffold(body: Center(child: Text('Screen'))),
+      ),
+    ),
+  );
+  addTearDown(container.dispose);
+  return container;
+}
+
+class _AnchorHarness extends StatefulWidget {
+  const _AnchorHarness();
+
+  @override
+  State<_AnchorHarness> createState() => _AnchorHarnessState();
+}
+
+class _AnchorHarnessState extends State<_AnchorHarness> {
+  double keyboardInset = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    const viewport = Size(400, 800);
+    final placement = NotificationBallPlacement.resolve(
+      viewport: Offset.zero & viewport,
+      safeInsets: const EdgeInsets.only(bottom: 16),
+      keyboardInset: keyboardInset,
+      ballSize: 56,
+      breathingRoom: 12,
+      preferredLeft: false,
+      preferredTop: 600,
+      obstacles: const [],
+    );
+    return Stack(children: [
+      Positioned(
+        key: const ValueKey('ball-anchor'),
+        top: placement.top,
+        right: 16,
+        width: 56,
+        height: 56,
+        child: const ColoredBox(color: Colors.blue),
+      ),
+      Positioned(
+        left: 8,
+        top: 8,
+        child: TextButton(
+          onPressed: () => setState(
+            () => keyboardInset = keyboardInset == 0 ? 300 : 0,
+          ),
+          child: const Text('toggle keyboard'),
+        ),
+      ),
+    ]);
+  }
+}
+
+void main() {
+  testWidgets('measures and removes a registered floating action button',
+      (tester) async {
+    final registry = NotificationAvoidanceRegistry.instance;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          floatingActionButton: const NotificationAvoidanceObstacle(
+            child: FloatingActionButton(onPressed: null),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(registry.obstacles, hasLength(1));
+    expect(
+      registry.obstacles.single,
+      tester.getRect(find.byType(FloatingActionButton)),
+    );
+    await tester.pumpWidget(const MaterialApp(home: SizedBox.shrink()));
+    await tester.pump();
+    expect(registry.obstacles, isEmpty);
+  });
+
+  testWidgets('keyboard clamping restores the saved vertical anchor',
+      (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(const MaterialApp(home: _AnchorHarness()));
+    final anchor = find.byKey(const ValueKey('ball-anchor'));
+    expect(tester.getTopLeft(anchor).dy, 600);
+    await tester.tap(find.text('toggle keyboard'));
+    await tester.pump();
+    expect(tester.getTopLeft(anchor).dy, 436);
+    await tester.tap(find.text('toggle keyboard'));
+    await tester.pump();
+    expect(tester.getTopLeft(anchor).dy, 600);
+  });
+
+  testWidgets('avoidance drag without user movement preserves saved anchor',
+      (tester) async {
+    final container = await _pumpOverlay(tester);
+    await container.read(notificationInboxProvider.notifier).add(_payload());
+    container.read(notificationAnnouncementProvider.notifier).state++;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 700));
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    final ball = find.byKey(const ValueKey('notification-ball-reception'));
+    expect(ball, findsOneWidget);
+    final originalRect = tester.getRect(ball);
+    final obstacleKey = Object();
+    NotificationAvoidanceRegistry.instance.report(obstacleKey, originalRect);
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    final avoidedRect = tester.getRect(ball);
+    expect(avoidedRect.top, isNot(originalRect.top));
+
+    final gesture = await tester.startGesture(tester.getCenter(ball));
+    await gesture.up();
+    await tester.pump(const Duration(milliseconds: 300));
+    final preferences = await SharedPreferences.getInstance();
+    expect(preferences.getDouble('in_app_notification_ball_y'), .72);
+    NotificationAvoidanceRegistry.instance.report(obstacleKey, null);
+    await tester.pump();
+  });
+}

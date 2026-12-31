@@ -4,6 +4,7 @@ import '../l10n/app_localizations.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:stroom/widgets/island_feedback.dart';
+import '../widgets/notification_ball_avoidance.dart';
 
 import '../providers/conversation_provider.dart';
 import '../services/attachment_storage.dart';
@@ -502,7 +503,8 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
                   },
                 ),
       floatingActionButton: _selectionMode && _selectedIds.isNotEmpty
-          ? FloatingActionButton.extended(
+          ? NotificationAvoidanceObstacle(
+              child: FloatingActionButton.extended(
               onPressed: _batchDelete,
               backgroundColor: cs.error,
               foregroundColor: cs.onError,
@@ -522,7 +524,8 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
                   overflow: TextOverflow.clip,
                 ),
               ),
-            )
+            ),
+          )
           : null,
     );
   }

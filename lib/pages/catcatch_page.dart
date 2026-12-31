@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/widgets/island_feedback.dart';
+import '../widgets/notification_ball_avoidance.dart';
 
 import '../catcatch/providers/catcatch_provider.dart';
 import '../utils/duration_parser.dart';
@@ -311,7 +312,7 @@ class _CatCatchPageState extends ConsumerState<CatCatchPage> {
           ),
         ],
       ),
-      bottomNavigationBar: _buildBottomBar(colorScheme),
+      bottomNavigationBar: NotificationAvoidanceObstacle(child: _buildBottomBar(colorScheme)),
     );
   }
 
