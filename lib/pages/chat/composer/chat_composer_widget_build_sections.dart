@@ -309,6 +309,7 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _SettingsChip(
+            key: const ValueKey('chat-custom-parameters-open'),
             icon: Icons.tune,
             label: l.chatCustomParameters,
             color: customParamsColor,
@@ -682,41 +683,51 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
         ],
       );
     }
-    return TextField(
-      key: _inputTextFieldKey,
-      contextMenuBuilder: _buildInlineMentionContextMenu,
-      controller: _textController,
-      focusNode: _focusNode,
-      readOnly: _sendingSkillMessage,
-      // Part of the chat-composer tap region group: taps on the
-      // message list (grouped via [TextFieldTapRegion] on the page)
-      // are treated as inside the input, so they do not blur the
-      // composer while the user reads/scrolls the list.
-      groupId: chatComposerTapRegionGroupId,
-      textInputAction: _isMobile(context)
-          ? TextInputAction.newline
-          : TextInputAction.send,
-      onSubmitted: null,
-      onChanged: _onTextChanged,
-      minLines: 1,
-      maxLines: 4,
-      decoration: InputDecoration(
-        hintText: AppLocalizations.of(context)!.chatMessageHint,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(24),
-          borderSide: BorderSide.none,
+    return AnimatedSize(
+      alignment: Alignment.topLeft,
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
+      child: TextField(
+        key: _inputTextFieldKey,
+        contextMenuBuilder: _buildInlineMentionContextMenu,
+        controller: _textController,
+        focusNode: _focusNode,
+        readOnly: _sendingSkillMessage,
+        // Part of the chat-composer tap region group: taps on the
+        // message list (grouped via [TextFieldTapRegion] on the page)
+        // are treated as inside the input, so they do not blur the
+        // composer while the user reads/scrolls the list.
+        groupId: chatComposerTapRegionGroupId,
+        textInputAction: _isMobile(context)
+            ? TextInputAction.newline
+            : TextInputAction.send,
+        onSubmitted: null,
+        onChanged: _onTextChanged,
+        minLines: 1,
+        maxLines: 4,
+        decoration: InputDecoration(
+          hintText: AppLocalizations.of(context)!.chatMessageHint,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(24),
+            borderSide: BorderSide.none,
+          ),
+          filled: false,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 10,
+          ),
+          suffixIcon: IconButton(
+            icon: Icon(Icons.fullscreen, size: 20, color: cs.primary),
+            tooltip: AppLocalizations.of(context)!.chatFullscreenEdit,
+            onPressed: _showComposerFullscreenEditor,
+          ),
+          suffixIconConstraints: const BoxConstraints(
+            minWidth: 36,
+            minHeight: 0,
+          ),
         ),
-        filled: false,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 10,
-        ),
-        suffixIcon: IconButton(
-          icon: Icon(Icons.fullscreen, size: 20, color: cs.primary),
-          tooltip: AppLocalizations.of(context)!.chatFullscreenEdit,
-          onPressed: _showComposerFullscreenEditor,
-        ),
-        suffixIconConstraints: const BoxConstraints(minWidth: 36, minHeight: 0),
       ),
     );
   }

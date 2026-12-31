@@ -231,6 +231,71 @@ void main() {
     }
   });
 
+  testWidgets(
+    'filtered selection freezes its exiting rows and reopens from progress',
+    (tester) async {
+      tester.view.physicalSize = const Size(900, 760);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(_composerApp(brightness: Brightness.light));
+      final input = find.byType(TextField).first;
+      await tester.tap(input);
+      await tester.enterText(input, 'Translate @Translate');
+      await tester.pumpAndSettle();
+
+      final panel = find.byKey(const ValueKey('chat-reference-panel'));
+      expect(find.text('Chinese Translation'), findsOneWidget);
+      expect(find.text('Writing Polish'), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 80));
+
+      final exitOpacity = tester
+          .widget<FadeTransition>(
+            find.byKey(const ValueKey('chat-reference-transition')),
+          )
+          .opacity
+          .value;
+      expect(exitOpacity, greaterThan(0));
+      expect(exitOpacity, lessThan(1));
+      expect(panel, findsOneWidget);
+      expect(find.text('Chinese Translation'), findsNWidgets(2));
+      expect(find.text('Writing Polish'), findsNothing);
+      expect(
+        tester
+            .widget<IgnorePointer>(
+              find.byKey(const ValueKey('chat-reference-exiting-pointer')),
+            )
+            .ignoring,
+        isTrue,
+      );
+
+      await tester.enterText(input, 'Translate @search');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(find.text('search_files'), findsOneWidget);
+      expect(
+        find.byKey(
+          const ValueKey('chat-reference-option-skill-skill-translate'),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey('chat-reference-option-tool-search_files')),
+        findsOneWidget,
+      );
+      final reopenedOpacity = tester
+          .widget<FadeTransition>(
+            find.byKey(const ValueKey('chat-reference-transition')),
+          )
+          .opacity
+          .value;
+      expect(reopenedOpacity, greaterThan(exitOpacity));
+      await tester.pumpAndSettle();
+    },
+  );
+
   testWidgets('reference list stays within a 360dp mobile viewport', (
     tester,
   ) async {
@@ -277,6 +342,19 @@ void main() {
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    final enteringReference = find.byWidgetPredicate(
+      (widget) =>
+          widget is Align &&
+          widget.key is ValueKey<String> &&
+          (widget.key! as ValueKey<String>).value.startsWith(
+            'inline-reference-motion-',
+          ),
+    );
+    expect(enteringReference, findsOneWidget);
+    final enterWidth = tester.widget<Align>(enteringReference).widthFactor!;
+    expect(enterWidth, greaterThan(0));
+    expect(enterWidth, lessThan(1));
     await tester.pumpAndSettle();
 
     expect(
@@ -287,6 +365,24 @@ void main() {
       tester.widget<TextField>(input).controller!.text,
       'Translate \uFFFC',
     );
+    final controller = tester.widget<TextField>(input).controller!;
+    final stableToken = find.byWidgetPredicate(
+      (widget) =>
+          widget is Align &&
+          widget.key is ValueKey<String> &&
+          (widget.key! as ValueKey<String>).value.startsWith(
+            'inline-reference-motion-',
+          ),
+    );
+    expect(tester.widget<Align>(stableToken).widthFactor, 1);
+    controller.value = TextEditingValue(
+      text: 'Please ${controller.text}',
+      selection: TextSelection.collapsed(
+        offset: 'Please ${controller.text}'.length,
+      ),
+    );
+    await tester.pump();
+    expect(tester.widget<Align>(stableToken).widthFactor, 1);
 
     await tester.enterText(input, 'Translate @read');
     await tester.pump();
@@ -438,6 +534,49 @@ void main() {
     expect(restoredSpan.children![1], isA<WidgetSpan>());
   });
   testWidgets(
+    'replacing a mention through controller edits animates its exit',
+    (tester) async {
+      const text = '@Writing Polish tail';
+      await tester.pumpWidget(
+        _composerApp(
+          brightness: Brightness.light,
+          initialText: text,
+          initialDraftInlineReferences: const [
+            InlineMessageReference(
+              id: 'skill-polish',
+              name: 'Writing Polish',
+              skill: true,
+              start: 0,
+              end: 15,
+            ),
+          ],
+        ),
+      );
+      final input = find.byType(TextField).first;
+      final controller = tester.widget<TextField>(input).controller!;
+      controller.value = const TextEditingValue(
+        text: 'replacement tail',
+        selection: TextSelection.collapsed(offset: 11),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 80));
+
+      expect(controller.text, 'replacement tail');
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is FadeTransition &&
+              widget.key is ValueKey<String> &&
+              (widget.key! as ValueKey<String>).value.startsWith(
+                'inline-reference-exit-',
+              ),
+        ),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
     'deleting one occurrence keeps another occurrence selected for send',
     (tester) async {
       const text = '@Writing Polish and @Writing Polish';
@@ -470,13 +609,46 @@ void main() {
       await tester.pump();
       await tester.sendKeyEvent(LogicalKeyboardKey.delete);
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 80));
       expect(controller.text, ' and \uFFFC');
+      final exitFade = find.byWidgetPredicate(
+        (widget) =>
+            widget is FadeTransition &&
+            widget.key is ValueKey<String> &&
+            (widget.key! as ValueKey<String>).value.startsWith(
+              'inline-reference-exit-',
+            ),
+      );
+      expect(exitFade, findsOneWidget);
+      final exitOpacity = tester.widget<FadeTransition>(exitFade).opacity.value;
+      expect(exitOpacity, greaterThan(0));
+      expect(exitOpacity, lessThan(1));
+      final exitPointer = find.byWidgetPredicate(
+        (widget) =>
+            widget is IgnorePointer &&
+            widget.key is ValueKey<String> &&
+            (widget.key! as ValueKey<String>).value.startsWith(
+              'inline-reference-exit-pointer-',
+            ),
+      );
+      expect(tester.widget<IgnorePointer>(exitPointer).ignoring, isTrue);
+      final exitSemantics = find.byWidgetPredicate(
+        (widget) =>
+            widget is ExcludeSemantics &&
+            widget.key is ValueKey<String> &&
+            (widget.key! as ValueKey<String>).value.startsWith(
+              'inline-reference-exit-semantics-',
+            ),
+      );
+      expect(tester.widget<ExcludeSemantics>(exitSemantics).excluding, isTrue);
       final span = controller.buildTextSpan(
         context: tester.element(input),
         style: tester.widget<TextField>(input).style,
         withComposing: true,
       );
       expect(span.children!.whereType<WidgetSpan>(), hasLength(1));
+      await tester.pumpAndSettle();
+      expect(exitFade, findsNothing);
     },
   );
 

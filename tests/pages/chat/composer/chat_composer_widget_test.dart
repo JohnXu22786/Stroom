@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/l10n/app_localizations.dart';
@@ -102,6 +103,291 @@ void main() {
     await tester.tap(find.byIcon(Icons.close));
     await tester.pumpAndSettle();
     expect(find.byType(Dialog), findsNothing);
+  });
+
+  testWidgets('floating panel animates in and reverses before dismissal', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: false),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: ChatComposerWidget(
+              onSend: (text, attachments) {},
+              onStop: () {},
+              onModelSelected: (_) {},
+              onEnabledToolsChanged: (_) {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(TextField).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-model')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    final openingScale = tester
+        .widget<ScaleTransition>(find.byType(ScaleTransition).last)
+        .scale
+        .value;
+    final openingTranslation = tester
+        .widget<Transform>(
+          find.byKey(const ValueKey('composer-panel-translation')),
+        )
+        .transform
+        .getTranslation()
+        .y;
+    expect(openingScale, greaterThan(.95));
+    expect(openingScale, lessThan(1));
+    expect(openingTranslation, greaterThan(0));
+    expect(openingTranslation, lessThan(10));
+    expect(find.byType(Dialog), findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    final reversingScale = tester
+        .widget<ScaleTransition>(find.byType(ScaleTransition).last)
+        .scale
+        .value;
+    expect(reversingScale, lessThan(openingScale));
+
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsNothing);
+  });
+
+  testWidgets('floating panel honors reduced motion', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: ChatComposerWidget(
+              onSend: (text, attachments) {},
+              onStop: () {},
+              onModelSelected: (_) {},
+              onEnabledToolsChanged: (_) {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(TextField).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-model')));
+    await tester.pump();
+    expect(find.byType(Dialog), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    expect(find.byType(Dialog), findsNothing);
+  });
+
+  testWidgets('add menu skill chooser closes with Escape without input focus', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          locale: const Locale('zh', 'CN'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: false),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: ChatComposerWidget(
+              skillIds: const ['example-skill'],
+              onSend: (text, attachments) {},
+              onStop: () {},
+              onModelSelected: (_) {},
+              onEnabledToolsChanged: (_) {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-add')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('技能').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    final openingOpacity = tester
+        .widget<FadeTransition>(
+          find.byKey(const ValueKey('chat-reference-transition')),
+        )
+        .opacity
+        .value;
+    expect(openingOpacity, greaterThan(0));
+    expect(openingOpacity, lessThan(1));
+    expect(find.byKey(const ValueKey('chat-reference-panel')), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('chat-reference-panel')), findsOneWidget);
+    final fullyOpenOpacity = tester
+        .widget<FadeTransition>(
+          find.byKey(const ValueKey('chat-reference-transition')),
+        )
+        .opacity
+        .value;
+    expect(
+      tester
+          .widget<EditableText>(find.byType(EditableText).first)
+          .focusNode
+          .hasFocus,
+      isFalse,
+    );
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(find.byKey(const ValueKey('chat-reference-panel')), findsOneWidget);
+    final closingOpacity = tester
+        .widget<FadeTransition>(
+          find.byKey(const ValueKey('chat-reference-transition')),
+        )
+        .opacity
+        .value;
+    expect(closingOpacity, lessThan(fullyOpenOpacity));
+    expect(closingOpacity, greaterThan(0));
+    expect(
+      tester
+          .widget<IgnorePointer>(
+            find.byKey(const ValueKey('chat-reference-exiting-pointer')),
+          )
+          .ignoring,
+      isTrue,
+    );
+    expect(
+      tester
+          .widget<ExcludeSemantics>(
+            find.byKey(const ValueKey('chat-reference-exiting-semantics')),
+          )
+          .excluding,
+      isTrue,
+    );
+    await tester.enterText(find.byType(TextField).first, '@');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(find.byKey(const ValueKey('chat-reference-panel')), findsOneWidget);
+    final reopenedOpacity = tester
+        .widget<FadeTransition>(
+          find.byKey(const ValueKey('chat-reference-transition')),
+        )
+        .opacity
+        .value;
+    expect(reopenedOpacity, greaterThan(closingOpacity));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('chat-reference-panel')), findsNothing);
+  });
+
+  testWidgets('Escape follows the floating panel back action', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: false),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: ChatComposerWidget(
+              customParams: const [],
+              onSend: (text, attachments) {},
+              onStop: () {},
+              onModelSelected: (_) {},
+              onEnabledToolsChanged: (_) {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-add')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-custom-parameters-open')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    final visibleScrimCount = tester
+        .widgetList<AnimatedModalBarrier>(find.byType(AnimatedModalBarrier))
+        .where((barrier) => (barrier.color.value?.a ?? 0) > 0)
+        .length;
+    expect(visibleScrimCount, 1);
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('chat-custom-parameters-open')),
+      findsNothing,
+    );
+
+    final openScrimOpacity = tester
+        .widgetList<AnimatedModalBarrier>(find.byType(AnimatedModalBarrier))
+        .map((barrier) => barrier.color.value?.a ?? 0)
+        .reduce((a, b) => a > b ? a : b);
+    await tester.tapAt(const Offset(1, 1));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 90));
+    final exitingScrimOpacity = tester
+        .widgetList<AnimatedModalBarrier>(find.byType(AnimatedModalBarrier))
+        .map((barrier) => barrier.color.value?.a ?? 0)
+        .fold<double>(0, (a, b) => a > b ? a : b);
+    expect(exitingScrimOpacity, lessThan(openScrimOpacity));
+    expect(exitingScrimOpacity, greaterThan(0));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('chat-add')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-custom-parameters-open')));
+    await tester.pumpAndSettle();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    final returningScrimCount = tester
+        .widgetList<AnimatedModalBarrier>(find.byType(AnimatedModalBarrier))
+        .where((barrier) => (barrier.color.value?.a ?? 0) > 0)
+        .length;
+    expect(returningScrimCount, 1);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const ValueKey('chat-custom-parameters-open')),
+      findsOneWidget,
+    );
+    final parentScrimOpacity = tester
+        .widgetList<AnimatedModalBarrier>(find.byType(AnimatedModalBarrier))
+        .map((barrier) => barrier.color.value?.a ?? 0)
+        .reduce((a, b) => a > b ? a : b);
+    await tester.tapAt(const Offset(1, 1));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 90));
+    final parentExitingScrimOpacity = tester
+        .widgetList<AnimatedModalBarrier>(find.byType(AnimatedModalBarrier))
+        .map((barrier) => barrier.color.value?.a ?? 0)
+        .fold<double>(0, (a, b) => a > b ? a : b);
+    expect(parentExitingScrimOpacity, lessThan(parentScrimOpacity));
+    expect(parentExitingScrimOpacity, greaterThan(0));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('floating composer panels preserve IME focus and draft', (

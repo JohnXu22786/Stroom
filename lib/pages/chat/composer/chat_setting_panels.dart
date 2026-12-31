@@ -581,21 +581,31 @@ Widget _reasoningExtraParamRow({
             ],
           ),
         ),
-        if (showSelection && param.options.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: param.options.map((option) {
-              return _OptionChip(
-                flat: panelPresented,
-                label: option,
-                selected: currentValue == option,
-                onTap: reasoningEnabled ? () => onSelect(option) : null,
-              );
-            }).toList(),
-          ),
-        ],
+        AnimatedSize(
+          alignment: Alignment.topCenter,
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
+          clipBehavior: Clip.hardEdge,
+          child: showSelection && param.options.isNotEmpty
+              ? Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: param.options.map((option) {
+                      return _OptionChip(
+                        flat: panelPresented,
+                        label: option,
+                        selected: currentValue == option,
+                        onTap: reasoningEnabled ? () => onSelect(option) : null,
+                      );
+                    }).toList(),
+                  ),
+                )
+              : const SizedBox.shrink(),
+        ),
       ],
     ),
   );
@@ -889,156 +899,201 @@ void showReasoningPanel({
                                 ),
                               ),
                             )
-                          else if (effortUsable &&
-                              localEffortEnabled &&
-                              effortParam.options.isNotEmpty) ...[
-                            const SizedBox(height: 12),
-                            if (effortParam.options.length > 1)
-                              Builder(
-                                builder: (context) {
-                                  final values = effortParam.options;
-                                  final selection =
-                                      localSelections[effortParam.paramName];
-                                  final current =
-                                      selection != null &&
-                                          values.contains(selection)
-                                      ? selection
-                                      : values.first;
-                                  final selectedIndex = values.indexOf(current);
-                                  return Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: [
-                                      Text(
-                                        current,
-                                        textAlign: TextAlign.center,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .titleLarge
-                                            ?.copyWith(
-                                              color: cs.primary,
-                                              fontSize: 19,
-                                              fontWeight: FontWeight.w500,
-                                            ),
-                                      ),
-                                      const SizedBox(height: 8),
-                                      Container(
-                                        decoration: ShapeDecoration(
-                                          shape: const StadiumBorder(),
-                                          color: Color.alphaBlend(
-                                            cs.onSurface.withValues(alpha: .08),
-                                            cs.surface,
-                                          ),
-                                        ),
-                                        padding: const EdgeInsets.all(10),
-                                        child: LayoutBuilder(
-                                          builder: (context, bounds) {
-                                            const trackHeight = 48.0;
-                                            final tickRadius =
-                                                ((bounds.maxWidth -
-                                                            trackHeight) /
-                                                        (values.length - 1) /
-                                                        6.1)
-                                                    .clamp(0.0, 5.0);
-                                            return SliderTheme(
-                                              data: SliderTheme.of(context).copyWith(
-                                                trackHeight: trackHeight,
-                                                trackShape:
-                                                    const _ReasoningEffortTrack(),
-                                                thumbShape:
-                                                    const RoundSliderThumbShape(
-                                                      enabledThumbRadius: 20,
-                                                      elevation: 0,
-                                                      pressedElevation: 0,
+                          else
+                            AnimatedSize(
+                              key: const ValueKey('reasoning-effort-options'),
+                              alignment: Alignment.topCenter,
+                              duration: MediaQuery.disableAnimationsOf(context)
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 180),
+                              curve: Curves.easeOutCubic,
+                              clipBehavior: Clip.hardEdge,
+                              child: Column(
+                                children: [
+                                  if (effortUsable &&
+                                      localEffortEnabled &&
+                                      effortParam.options.isNotEmpty) ...[
+                                    const SizedBox(height: 12),
+                                    if (effortParam.options.length > 1)
+                                      Builder(
+                                        builder: (context) {
+                                          final values = effortParam.options;
+                                          final selection =
+                                              localSelections[effortParam
+                                                  .paramName];
+                                          final current =
+                                              selection != null &&
+                                                  values.contains(selection)
+                                              ? selection
+                                              : values.first;
+                                          final selectedIndex = values.indexOf(
+                                            current,
+                                          );
+                                          return Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.stretch,
+                                            children: [
+                                              Text(
+                                                current,
+                                                textAlign: TextAlign.center,
+                                                style: Theme.of(context)
+                                                    .textTheme
+                                                    .titleLarge
+                                                    ?.copyWith(
+                                                      color: cs.primary,
+                                                      fontSize: 19,
+                                                      fontWeight:
+                                                          FontWeight.w500,
                                                     ),
-                                                activeTrackColor: cs.primary,
-                                                inactiveTrackColor:
-                                                    Colors.transparent,
-                                                activeTickMarkColor: cs
-                                                    .onPrimary
-                                                    .withValues(alpha: .36),
-                                                inactiveTickMarkColor: cs
-                                                    .onSurface
-                                                    .withValues(alpha: .24),
-                                                tickMarkShape:
-                                                    RoundSliderTickMarkShape(
-                                                      tickMarkRadius:
-                                                          tickRadius,
-                                                    ),
-                                                thumbColor: Colors.white,
-                                                thumbSize:
-                                                    const WidgetStatePropertyAll(
-                                                      Size.square(40),
-                                                    ),
-                                                showValueIndicator:
-                                                    ShowValueIndicator.never,
                                               ),
-                                              child: Semantics(
-                                                label: AppLocalizations.of(
-                                                  context,
-                                                )!.chatReasoningEffort,
-                                                value: current,
-                                                child: Slider(
-                                                  padding: EdgeInsets.zero,
-                                                  value: selectedIndex
-                                                      .toDouble(),
-                                                  max: (values.length - 1)
-                                                      .toDouble(),
-                                                  divisions: values.length - 1,
-                                                  semanticFormatterCallback: (
-                                                    v,
-                                                  ) => values[v.round()],
-                                                  onChanged: (v) {
-                                                    final value =
-                                                        values[v.round()];
-                                                    setState(() {
-                                                      localSelections[effortParam
-                                                              .paramName] =
-                                                          value;
-                                                    });
-                                                    onReasoningParamChanged(
-                                                      effortParam.paramName,
-                                                      value,
+                                              const SizedBox(height: 8),
+                                              Container(
+                                                decoration: ShapeDecoration(
+                                                  shape: const StadiumBorder(),
+                                                  color: Color.alphaBlend(
+                                                    cs.onSurface.withValues(
+                                                      alpha: .08,
+                                                    ),
+                                                    cs.surface,
+                                                  ),
+                                                ),
+                                                padding: const EdgeInsets.all(
+                                                  10,
+                                                ),
+                                                child: LayoutBuilder(
+                                                  builder: (context, bounds) {
+                                                    const trackHeight = 48.0;
+                                                    final tickRadius =
+                                                        ((bounds.maxWidth -
+                                                                    trackHeight) /
+                                                                (values.length -
+                                                                    1) /
+                                                                6.1)
+                                                            .clamp(0.0, 5.0);
+                                                    return SliderTheme(
+                                                      data: SliderTheme.of(context).copyWith(
+                                                        trackHeight:
+                                                            trackHeight,
+                                                        trackShape:
+                                                            const _ReasoningEffortTrack(),
+                                                        thumbShape:
+                                                            const RoundSliderThumbShape(
+                                                              enabledThumbRadius:
+                                                                  20,
+                                                              elevation: 0,
+                                                              pressedElevation:
+                                                                  0,
+                                                            ),
+                                                        activeTrackColor:
+                                                            cs.primary,
+                                                        inactiveTrackColor:
+                                                            Colors.transparent,
+                                                        activeTickMarkColor: cs
+                                                            .onPrimary
+                                                            .withValues(
+                                                              alpha: .36,
+                                                            ),
+                                                        inactiveTickMarkColor:
+                                                            cs.onSurface
+                                                                .withValues(
+                                                                  alpha: .24,
+                                                                ),
+                                                        tickMarkShape:
+                                                            RoundSliderTickMarkShape(
+                                                              tickMarkRadius:
+                                                                  tickRadius,
+                                                            ),
+                                                        thumbColor:
+                                                            Colors.white,
+                                                        thumbSize:
+                                                            const WidgetStatePropertyAll(
+                                                              Size.square(40),
+                                                            ),
+                                                        showValueIndicator:
+                                                            ShowValueIndicator
+                                                                .never,
+                                                      ),
+                                                      child: Semantics(
+                                                        label: AppLocalizations.of(
+                                                          context,
+                                                        )!.chatReasoningEffort,
+                                                        value: current,
+                                                        child: Slider(
+                                                          padding:
+                                                              EdgeInsets.zero,
+                                                          value: selectedIndex
+                                                              .toDouble(),
+                                                          max:
+                                                              (values.length -
+                                                                      1)
+                                                                  .toDouble(),
+                                                          divisions:
+                                                              values.length - 1,
+                                                          semanticFormatterCallback:
+                                                              (v) =>
+                                                                  values[v
+                                                                      .round()],
+                                                          onChanged: (v) {
+                                                            final value =
+                                                                values[v
+                                                                    .round()];
+                                                            setState(() {
+                                                              localSelections[effortParam
+                                                                      .paramName] =
+                                                                  value;
+                                                            });
+                                                            onReasoningParamChanged(
+                                                              effortParam
+                                                                  .paramName,
+                                                              value,
+                                                            );
+                                                          },
+                                                        ),
+                                                      ),
                                                     );
                                                   },
                                                 ),
                                               ),
-                                            );
-                                          },
-                                        ),
+                                            ],
+                                          );
+                                        },
+                                      )
+                                    else
+                                      Wrap(
+                                        spacing: 8,
+                                        runSpacing: 8,
+                                        children: effortParam.options.map((
+                                          option,
+                                        ) {
+                                          final currentValue =
+                                              localSelections[effortParam
+                                                  .paramName] ??
+                                              (effortParam.options.isNotEmpty
+                                                  ? effortParam.options.first
+                                                  : '');
+                                          final isSelected =
+                                              currentValue == option;
+                                          return _OptionChip(
+                                            label: option,
+                                            selected: isSelected,
+                                            onTap: () {
+                                              setState(() {
+                                                localSelections[effortParam
+                                                        .paramName] =
+                                                    option;
+                                              });
+                                              onReasoningParamChanged(
+                                                effortParam.paramName,
+                                                option,
+                                              );
+                                            },
+                                          );
+                                        }).toList(),
                                       ),
-                                    ],
-                                  );
-                                },
-                              )
-                            else
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 8,
-                                children: effortParam.options.map((option) {
-                                  final currentValue =
-                                      localSelections[effortParam.paramName] ??
-                                      (effortParam.options.isNotEmpty
-                                          ? effortParam.options.first
-                                          : '');
-                                  final isSelected = currentValue == option;
-                                  return _OptionChip(
-                                    label: option,
-                                    selected: isSelected,
-                                    onTap: () {
-                                      setState(() {
-                                        localSelections[effortParam.paramName] =
-                                            option;
-                                      });
-                                      onReasoningParamChanged(
-                                        effortParam.paramName,
-                                        option,
-                                      );
-                                    },
-                                  );
-                                }).toList(),
+                                  ],
+                                ],
                               ),
-                          ],
+                            ),
                           if (additionalReasoningParams.isNotEmpty) ...[
                             Divider(
                               height: 20,
