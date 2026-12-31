@@ -1,0 +1,6 @@
+name: stroom_web_asset_manifest_tool
+publish_to: none
+environment:
+  sdk: '>=3.10.0 <4.0.0'
+dependencies:
+  standard_message_codec: 0.0.1+5

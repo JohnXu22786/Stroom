@@ -360,7 +360,16 @@ jobs:
           cache: true
           pub-cache: true
       - run: flutter pub get
+      - name: Test Flutter Web payload filter
+        if: ${{ hashFiles('tools/ci/filter_flutter_web_payload.py') != '' }}
+        run: python3 -m unittest discover -s tools/ci -p 'test_filter_flutter_web_payload.py' -v
+      - name: Test Flutter worker map manifest pruning
+        if: ${{ hashFiles('tools/ci/asset_manifest_tool/bin/prune_web_worker_source_map.dart') != '' }}
+        run: cd tools/ci/asset_manifest_tool && dart pub get && dart run bin/prune_web_worker_source_map.dart --self-test
       - run: flutter build web --release --dart-define-from-file=build-info.json
+      - name: Remove unused Flutter Web engine payload
+        if: ${{ hashFiles('tools/ci/filter_flutter_web_payload.py') != '' }}
+        run: python3 tools/ci/filter_flutter_web_payload.py build/web
       - name: Create Web archive
         run: |
           cd build/web
