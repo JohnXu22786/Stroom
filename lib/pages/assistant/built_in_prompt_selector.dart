@@ -94,7 +94,10 @@ class _BuiltInPromptSelectorDialogState
                   prompt: prompt.prompt,
                   emoji: prompt.emoji,
                   description: prompt.description,
-                  builtInPromptId: prompt.id,
+                  // A copy is an independently editable assistant. Keep the
+                  // source ID only on the original so the market's Added
+                  // action continues to locate that source unambiguously.
+                  builtInPromptId: existing == null ? prompt.id : null,
                 );
             Navigator.of(ctx).pop();
             _showAddedFeedback(assistant);
@@ -625,7 +628,11 @@ class _AssistantImportTabState extends State<_AssistantImportTab> {
             textInputAction: TextInputAction.done,
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
-              labelText: strings.assistantImportUrlLabel,
+              label: ConstrainedText(
+                strings.assistantImportUrlLabel,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
               hintText: 'https://',
               border: const OutlineInputBorder(),
               suffixIcon: IconButton(
@@ -788,7 +795,11 @@ class _PromptDetailDialogState extends State<_PromptDetailDialog> {
                     controller: _nameController,
                     textCapitalization: TextCapitalization.sentences,
                     decoration: InputDecoration(
-                      labelText: strings.assistantNameLabel,
+                      label: ConstrainedText(
+                        strings.assistantNameLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                       border: const OutlineInputBorder(),
                     ),
                     validator: (value) => value == null || value.trim().isEmpty

@@ -1479,10 +1479,13 @@ void main() {
       expect(find.text('我的通用助手'), findsWidgets);
       await tester.tap(find.widgetWithText(FilledButton, '创建副本'));
       await tester.pumpAndSettle();
+      final assistants = container.read(assistantProvider);
+      expect(assistants, hasLength(2));
       expect(
-        container.read(assistantProvider).where((a) => a.builtInPromptId == 'general'),
-        hasLength(2),
+        assistants.where((a) => a.builtInPromptId == 'general'),
+        hasLength(1),
       );
+      expect(assistants.where((a) => a.builtInPromptId == null), hasLength(1));
     });
 
     testWidgets('added snackbar action switches to the new assistant', (
