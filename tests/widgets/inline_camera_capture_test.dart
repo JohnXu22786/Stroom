@@ -10,7 +10,7 @@ import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/widgets/inline_camera_capture.dart';
 
 final Uint8List _pngBytes = Uint8List.fromList(
-  image.encodePng(image.Image(width: 1, height: 1)),
+  image.encodePng(image.Image(width: 12, height: 16)),
 );
 final Uint8List _largePngBytes = Uint8List.fromList(
   image.encodePng(image.Image(width: 8, height: 4)),
@@ -21,6 +21,144 @@ void main() {
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+  });
+
+  test(
+    'capture frame processing center-crops landscape and portrait to 3:4',
+    () {
+      final landscape = image.Image(width: 160, height: 90);
+      final portrait = image.Image(width: 90, height: 160);
+
+      for (final source in [landscape, portrait]) {
+        final bytes = Uint8List.fromList(image.encodePng(source));
+        final result = image.decodeImage(
+          applyInlineCameraFrame(bytes, targetAspectRatio: 3 / 4),
+        )!;
+        expect(result.width / result.height, closeTo(3 / 4, .01));
+      }
+    },
+  );
+
+  test(
+    'capture frame processing crops even with no resize or quality options',
+    () {
+      final bytes = Uint8List.fromList(
+        image.encodePng(image.Image(width: 160, height: 90)),
+      );
+      final result = image.decodeImage(
+        applyInlineCameraFrame(bytes, targetAspectRatio: 3 / 4),
+      )!;
+
+      expect(result.width, 66);
+      expect(result.height, 88);
+      expect(result.width / result.height, 3 / 4);
+    },
+  );
+
+  test('landscape frame processing preserves the exact 4:3 viewport ratio', () {
+    final bytes = Uint8List.fromList(
+      image.encodePng(image.Image(width: 160, height: 90)),
+    );
+    final result = image.decodeImage(
+      applyInlineCameraFrame(bytes, targetAspectRatio: 4 / 3),
+    )!;
+
+    expect(result.width, 120);
+    expect(result.height, 90);
+    expect(result.width / result.height, 4 / 3);
+  });
+
+  test('still matches a narrower 9:16 preview before viewport cropping', () {
+    final compactStill = Uint8List.fromList(
+      image.encodePng(image.Image(width: 960, height: 1280)),
+    );
+    final compactResult = image.decodeImage(
+      applyInlineCameraFrame(
+        compactStill,
+        targetAspectRatio: 3 / 4,
+        previewAspectWidth: 1080,
+        previewAspectHeight: 1920,
+      ),
+    )!;
+    expect(compactResult.width, 720);
+    expect(compactResult.height, 960);
+
+    final bytes = Uint8List.fromList(
+      image.encodePng(image.Image(width: 3024, height: 4032)),
+    );
+    for (final (previewSize, expectedWidth) in [
+      (const Size(720, 1280), 2268),
+      (const Size(1080, 1921), 2265),
+    ]) {
+      final result = image.decodeImage(
+        applyInlineCameraFrame(
+          bytes,
+          targetAspectRatio: 3 / 4,
+          previewAspectWidth: previewSize.width.toInt(),
+          previewAspectHeight: previewSize.height.toInt(),
+        ),
+      )!;
+
+      expect(result.width, expectedWidth);
+      expect(result.height, expectedWidth * 4 ~/ 3);
+      expect(result.width / result.height, 3 / 4);
+    }
+  });
+
+  test('downscaling keeps the exact frame ratio within requested bounds', () {
+    final bytes = Uint8List.fromList(
+      image.encodePng(image.Image(width: 160, height: 90)),
+    );
+    final result = image.decodeImage(
+      applyInlineCameraFrame(bytes, targetAspectRatio: 3 / 4, maxWidth: 50),
+    )!;
+
+    expect(result.width, 48);
+    expect(result.height, 64);
+    expect(result.width / result.height, 3 / 4);
+  });
+
+  test('front camera frame processing mirrors the saved image', () {
+    final source = image.Image(width: 4, height: 3);
+    source.setPixelRgb(0, 1, 255, 0, 0);
+    source.setPixelRgb(3, 1, 0, 0, 255);
+    final bytes = Uint8List.fromList(image.encodePng(source));
+    final result = image.decodeImage(
+      applyInlineCameraFrame(
+        bytes,
+        targetAspectRatio: 4 / 3,
+        mirrorHorizontally: true,
+      ),
+    )!;
+
+    expect(result.getPixel(0, 1).b, greaterThan(result.getPixel(0, 1).r));
+    expect(result.getPixel(3, 1).r, greaterThan(result.getPixel(3, 1).b));
+  });
+
+  test('focus points account for preview crop and front mirroring', () {
+    const viewport = Size(300, 400);
+    const portraitPreview = Size(900, 1600);
+    const centerCrop = Rect.fromLTWH(0, 200, 900, 1200);
+
+    expect(
+      mapInlineCameraFocusPoint(
+        const Offset(150, 0),
+        viewport,
+        centerCrop,
+        portraitPreview,
+      ),
+      const Offset(.5, .125),
+    );
+    expect(
+      mapInlineCameraFocusPoint(
+        const Offset(0, 200),
+        viewport,
+        centerCrop,
+        portraitPreview,
+        mirrorHorizontal: true,
+      ),
+      const Offset(1, .5),
+    );
   });
 
   testWidgets(
@@ -195,6 +333,52 @@ void main() {
     expect(laterReverseFrame, isNot(reverseMidpoint));
 
     await tester.pump(const Duration(milliseconds: 200));
+    expect(await capture, isNull);
+    expect(
+      find.byKey(const ValueKey('inline-camera-overlay-surface')),
+      findsNothing,
+    );
+  });
+
+  testWidgets('anchored camera dismisses when the window rotates', (
+    tester,
+  ) async {
+    final originKey = GlobalKey();
+    final destinationKey = GlobalKey();
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    Future<XFile?>? capture;
+
+    await tester.pumpWidget(
+      _cameraHarness(
+        originKey: originKey,
+        destinationKey: destinationKey,
+        onOpen: (context) {
+          capture = pickPhotoWithStroomCamera(
+            context,
+            systemPicker: () async => null,
+            originKey: originKey,
+            captureDestinationKey: destinationKey,
+            testCameraSessions: () async => [_FakeCameraSession()],
+            testPlatform: TargetPlatform.android,
+          );
+        },
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('open-camera')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(
+      find.byKey(const ValueKey('inline-camera-overlay-surface')),
+      findsOneWidget,
+    );
+
+    tester.view.physicalSize = const Size(844, 390);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
     expect(await capture, isNull);
     expect(
       find.byKey(const ValueKey('inline-camera-overlay-surface')),
@@ -738,6 +922,18 @@ class _FakeCameraSession implements InlineCameraSession {
 
   @override
   bool get isInitialized => initialized;
+
+  @override
+  Size? get previewSize => const Size(4, 3);
+
+  @override
+  bool get isPreviewPortrait => true;
+
+  @override
+  bool get frontPreviewAlreadyMirrored => false;
+
+  @override
+  Listenable get previewChanges => Listenable.merge(const []);
 
   @override
   Widget get preview => const ColoredBox(color: Colors.black87);

@@ -8,6 +8,7 @@ import 'package:image/image.dart' as image;
 import 'package:flutter/foundation.dart'
     show kIsWeb, defaultTargetPlatform, TargetPlatform, visibleForTesting;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show DeviceOrientation;
 import 'package:image_picker/image_picker.dart';
 
 import '../l10n/app_localizations.dart';
@@ -18,6 +19,10 @@ typedef SystemCameraPicker = Future<XFile?> Function();
 abstract interface class InlineCameraSession {
   bool get isBackCamera;
   bool get isInitialized;
+  bool get isPreviewPortrait;
+  bool get frontPreviewAlreadyMirrored;
+  Listenable get previewChanges;
+  Size? get previewSize;
   Widget get preview;
 
   Future<void> initialize();
@@ -145,9 +150,16 @@ Future<XFile?> _showAnchoredCamera(
     overlayBox.size.height - safeTop - safeBottom,
   );
   final width = math
-      .min(math.min(overlayBox.size.width - 24, 640), availableHeight * .75)
+      .min(
+        math.min(overlayBox.size.width - 24, 640),
+        availableHeight *
+            (media.orientation == Orientation.portrait ? .75 : 4 / 3),
+      )
       .toDouble();
-  final cameraSize = Size(width, width * 4 / 3);
+  final cameraSize = Size(
+    width,
+    width * (media.orientation == Orientation.portrait ? 4 / 3 : .75),
+  );
   final cameraRect = Rect.fromLTWH(
     (overlayBox.size.width - cameraSize.width) / 2,
     overlayBox.size.height - safeBottom - cameraSize.height,
@@ -255,6 +267,18 @@ class _AnchoredInlineCameraState extends State<_AnchoredInlineCamera> {
   bool _animatingToCapture = false;
   bool _overlayVisible = false;
   bool _completionStarted = false;
+  Orientation? _orientation;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final orientation = MediaQuery.orientationOf(context);
+    final previous = _orientation;
+    _orientation = orientation;
+    if (previous != null && previous != orientation && !_completionStarted) {
+      dismiss();
+    }
+  }
 
   @override
   void initState() {
@@ -336,20 +360,23 @@ class _AnchoredInlineCameraState extends State<_AnchoredInlineCamera> {
             child: Container(
               key: const ValueKey('inline-camera-overlay-surface'),
               color: Colors.transparent,
-              child: FittedBox(
-                fit: BoxFit.fill,
-                child: SizedBox.fromSize(
-                  size: widget.cameraRect.size,
-                  child: InlineCameraCapture(
-                    inOverlay: true,
-                    transitionDuration: widget.duration,
-                    systemPicker: widget.systemPicker,
-                    onCapturedPreview: _animateCapturePreview,
-                    onComplete: _complete,
-                    testCameraSessions: widget.testCameraSessions,
-                    maxWidth: widget.maxWidth,
-                    maxHeight: widget.maxHeight,
-                    imageQuality: widget.imageQuality,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(26),
+                child: FittedBox(
+                  fit: BoxFit.cover,
+                  child: SizedBox.fromSize(
+                    size: widget.cameraRect.size,
+                    child: InlineCameraCapture(
+                      inOverlay: true,
+                      transitionDuration: widget.duration,
+                      systemPicker: widget.systemPicker,
+                      onCapturedPreview: _animateCapturePreview,
+                      onComplete: _complete,
+                      testCameraSessions: widget.testCameraSessions,
+                      maxWidth: widget.maxWidth,
+                      maxHeight: widget.maxHeight,
+                      imageQuality: widget.imageQuality,
+                    ),
                   ),
                 ),
               ),
@@ -611,6 +638,23 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
         if (!mounted || _finishing || _finished) return;
         setState(() => _shutterFlash = false);
       }
+      final nativePreviewSize = controller.previewSize;
+      final previewAspectWidth = nativePreviewSize == null
+          ? null
+          : (controller.isPreviewPortrait
+                    ? nativePreviewSize.height
+                    : nativePreviewSize.width)
+                .round();
+      final previewAspectHeight = nativePreviewSize == null
+          ? null
+          : (controller.isPreviewPortrait
+                    ? nativePreviewSize.width
+                    : nativePreviewSize.height)
+                .round();
+      final targetAspectRatio =
+          MediaQuery.orientationOf(context) == Orientation.portrait
+          ? 3 / 4
+          : 4 / 3;
       var file = await controller.takePicture();
       if (!mounted || _finishing || _finished) return;
       file = (await _applyPickedFileOptions(
@@ -618,6 +662,10 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
         maxWidth: widget.maxWidth,
         maxHeight: widget.maxHeight,
         imageQuality: widget.imageQuality,
+        targetAspectRatio: targetAspectRatio,
+        previewAspectWidth: previewAspectWidth,
+        previewAspectHeight: previewAspectHeight,
+        mirrorHorizontally: !controller.isBackCamera,
         synchronousForTest: widget.testCameraSessions != null,
       ))!;
       if (!mounted || _finishing || _finished) return;
@@ -646,12 +694,20 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
     }
   }
 
-  Future<void> _focus(Offset local, Size size) async {
+  Future<void> _focus(
+    Offset local,
+    Size viewport,
+    Rect sourceCrop,
+    Size sourceSize,
+  ) async {
     final controller = _controller;
     if (controller == null || !controller.isInitialized) return;
-    final point = Offset(
-      (local.dx / size.width).clamp(0.0, 1.0),
-      (local.dy / size.height).clamp(0.0, 1.0),
+    final point = mapInlineCameraFocusPoint(
+      local,
+      viewport,
+      sourceCrop,
+      sourceSize,
+      mirrorHorizontal: !controller.isBackCamera,
     );
     try {
       await controller.setFocusPoint(point);
@@ -774,16 +830,62 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
                 if (_capturedBytes == null &&
                     widget.testPreview == null &&
                     controller?.isInitialized == true)
-                  LayoutBuilder(
-                    builder: (context, constraints) => GestureDetector(
-                      onScaleStart: (_) => _baseZoom = _zoom,
-                      onScaleUpdate: (details) =>
-                          _zoomTo(_baseZoom * details.scale),
-                      onTapDown: (details) => _focus(
-                        details.localPosition,
-                        Size(constraints.maxWidth, constraints.maxHeight),
-                      ),
-                      child: controller!.preview,
+                  ListenableBuilder(
+                    listenable: controller!.previewChanges,
+                    builder: (context, _) => LayoutBuilder(
+                      builder: (context, constraints) {
+                        final viewport = Size(
+                          constraints.maxWidth,
+                          constraints.maxHeight,
+                        );
+                        final nativeSize = controller.previewSize;
+                        final previewSize = nativeSize == null
+                            ? viewport
+                            : controller.isPreviewPortrait
+                            ? Size(nativeSize.height, nativeSize.width)
+                            : nativeSize;
+                        final fittedCrop = applyBoxFit(
+                          BoxFit.cover,
+                          previewSize,
+                          viewport,
+                        ).source;
+                        final crop = Rect.fromCenter(
+                          center: previewSize.center(Offset.zero),
+                          width: fittedCrop.width,
+                          height: fittedCrop.height,
+                        );
+                        return GestureDetector(
+                          onScaleStart: (_) => _baseZoom = _zoom,
+                          onScaleUpdate: (details) =>
+                              _zoomTo(_baseZoom * details.scale),
+                          onTapDown: (details) => _focus(
+                            details.localPosition,
+                            viewport,
+                            crop,
+                            previewSize,
+                          ),
+                          child: Transform(
+                            alignment: Alignment.center,
+                            transform: Matrix4.diagonal3Values(
+                              controller.isBackCamera ||
+                                      controller.frontPreviewAlreadyMirrored
+                                  ? 1
+                                  : -1,
+                              1,
+                              1,
+                            ),
+                            child: ClipRect(
+                              child: FittedBox(
+                                fit: BoxFit.cover,
+                                child: SizedBox.fromSize(
+                                  size: previewSize,
+                                  child: controller.preview,
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
                     ),
                   ),
                 if (_capturedBytes == null &&
@@ -961,7 +1063,13 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
         alignment: Alignment.bottomCenter,
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: 640, maxHeight: height * .88),
-          child: AspectRatio(aspectRatio: 3 / 4, child: cameraBody),
+          child: AspectRatio(
+            aspectRatio:
+                MediaQuery.orientationOf(context) == Orientation.portrait
+                ? 3 / 4
+                : 4 / 3,
+            child: cameraBody,
+          ),
         ),
       ),
     );
@@ -988,6 +1096,27 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
   );
 }
 
+@visibleForTesting
+Offset mapInlineCameraFocusPoint(
+  Offset local,
+  Size viewport,
+  Rect sourceCrop,
+  Size sourceSize, {
+  bool mirrorHorizontal = false,
+}) => Offset(
+  (mirrorHorizontal
+          ? 1 -
+                (sourceCrop.left +
+                        local.dx / viewport.width * sourceCrop.width) /
+                    sourceSize.width
+          : (sourceCrop.left + local.dx / viewport.width * sourceCrop.width) /
+                sourceSize.width)
+      .clamp(0.0, 1.0),
+  ((sourceCrop.top + local.dy / viewport.height * sourceCrop.height) /
+          sourceSize.height)
+      .clamp(0.0, 1.0),
+);
+
 Future<XFile?> _pickSystemPhoto(
   SystemCameraPicker systemPicker, {
   double? maxWidth,
@@ -1008,10 +1137,19 @@ Future<XFile?> _applyPickedFileOptions(
   double? maxWidth,
   double? maxHeight,
   int? imageQuality,
+  double? targetAspectRatio,
+  int? previewAspectWidth,
+  int? previewAspectHeight,
+  bool mirrorHorizontally = false,
   bool synchronousForTest = false,
 }) async {
   if (file == null ||
-      (maxWidth == null && maxHeight == null && imageQuality == null)) {
+      (maxWidth == null &&
+          maxHeight == null &&
+          imageQuality == null &&
+          targetAspectRatio == null &&
+          previewAspectWidth == null &&
+          !mirrorHorizontally)) {
     return file;
   }
   final bytes = await file.readAsBytes();
@@ -1020,6 +1158,10 @@ Future<XFile?> _applyPickedFileOptions(
     maxWidth: maxWidth,
     maxHeight: maxHeight,
     imageQuality: imageQuality,
+    targetAspectRatio: targetAspectRatio,
+    previewAspectWidth: previewAspectWidth,
+    previewAspectHeight: previewAspectHeight,
+    mirrorHorizontally: mirrorHorizontally,
     synchronousForTest: synchronousForTest,
   );
   final mimeType =
@@ -1034,6 +1176,10 @@ Future<Uint8List> _applyCaptureOptions(
   double? maxWidth,
   double? maxHeight,
   int? imageQuality,
+  double? targetAspectRatio,
+  int? previewAspectWidth,
+  int? previewAspectHeight,
+  bool mirrorHorizontally = false,
   bool synchronousForTest = false,
 }) async {
   if (synchronousForTest) {
@@ -1042,6 +1188,10 @@ Future<Uint8List> _applyCaptureOptions(
       maxWidth: maxWidth,
       maxHeight: maxHeight,
       imageQuality: imageQuality,
+      targetAspectRatio: targetAspectRatio,
+      previewAspectWidth: previewAspectWidth,
+      previewAspectHeight: previewAspectHeight,
+      mirrorHorizontally: mirrorHorizontally,
     );
   }
   try {
@@ -1051,6 +1201,10 @@ Future<Uint8List> _applyCaptureOptions(
         maxWidth: maxWidth,
         maxHeight: maxHeight,
         imageQuality: imageQuality,
+        targetAspectRatio: targetAspectRatio,
+        previewAspectWidth: previewAspectWidth,
+        previewAspectHeight: previewAspectHeight,
+        mirrorHorizontally: mirrorHorizontally,
       ),
     );
   } catch (_) {
@@ -1059,6 +1213,10 @@ Future<Uint8List> _applyCaptureOptions(
       maxWidth: maxWidth,
       maxHeight: maxHeight,
       imageQuality: imageQuality,
+      targetAspectRatio: targetAspectRatio,
+      previewAspectWidth: previewAspectWidth,
+      previewAspectHeight: previewAspectHeight,
+      mirrorHorizontally: mirrorHorizontally,
     );
   }
 }
@@ -1068,6 +1226,10 @@ Uint8List _applyCaptureOptionsSync(
   double? maxWidth,
   double? maxHeight,
   int? imageQuality,
+  double? targetAspectRatio,
+  int? previewAspectWidth,
+  int? previewAspectHeight,
+  bool mirrorHorizontally = false,
 }) {
   final decoded = image.decodeImage(bytes);
   if (decoded == null) {
@@ -1079,25 +1241,64 @@ Uint8List _applyCaptureOptionsSync(
     throw ArgumentError('Invalid image capture options.');
   }
   final oriented = image.bakeOrientation(decoded);
-  var scale = 1.0;
-  if (maxWidth != null && oriented.width > maxWidth) {
-    scale = math.min(scale, maxWidth / oriented.width);
+  final previewFramed =
+      previewAspectWidth == null || previewAspectHeight == null
+      ? oriented
+      : _centerCropToAspect(
+          oriented,
+          previewAspectWidth / previewAspectHeight,
+          aspectWidth: previewAspectWidth,
+          aspectHeight: previewAspectHeight,
+        );
+  final cropped = targetAspectRatio == null
+      ? previewFramed
+      : _centerCropToAspect(previewFramed, targetAspectRatio);
+  final framed = mirrorHorizontally ? image.flipHorizontal(cropped) : cropped;
+  final int width;
+  final int height;
+  if (targetAspectRatio != null) {
+    final ratioWidth = targetAspectRatio < 1 ? 3 : 4;
+    final ratioHeight = targetAspectRatio < 1 ? 4 : 3;
+    var ratioUnits = math.min(
+      framed.width ~/ ratioWidth,
+      framed.height ~/ ratioHeight,
+    );
+    if (maxWidth != null) {
+      ratioUnits = math.min(ratioUnits, maxWidth.floor() ~/ ratioWidth);
+    }
+    if (maxHeight != null) {
+      ratioUnits = math.min(ratioUnits, maxHeight.floor() ~/ ratioHeight);
+    }
+    if (ratioUnits < 1) {
+      throw const FormatException(
+        'Capture size is too small for the requested bounds.',
+      );
+    }
+    width = ratioUnits * ratioWidth;
+    height = ratioUnits * ratioHeight;
+  } else {
+    var scale = 1.0;
+    if (maxWidth != null && framed.width > maxWidth) {
+      scale = math.min(scale, maxWidth / framed.width);
+    }
+    if (maxHeight != null && framed.height > maxHeight) {
+      scale = math.min(scale, maxHeight / framed.height);
+    }
+    width = math.max(1, (framed.width * scale).round());
+    height = math.max(1, (framed.height * scale).round());
   }
-  if (maxHeight != null && oriented.height > maxHeight) {
-    scale = math.min(scale, maxHeight / oriented.height);
+  final resized = width != framed.width || height != framed.height;
+  if (identical(framed, decoded) && !resized && imageQuality == null) {
+    return bytes;
   }
-  final width = math.max(1, (oriented.width * scale).round());
-  final height = math.max(1, (oriented.height * scale).round());
-  final resized = width != oriented.width || height != oriented.height;
-  if (!resized && imageQuality == null) return bytes;
   final output = resized
       ? image.copyResize(
-          oriented,
+          framed,
           width: width,
           height: height,
           interpolation: image.Interpolation.average,
         )
-      : oriented;
+      : framed;
   if (imageQuality != null ||
       image.findFormatForData(bytes) != image.ImageFormat.png) {
     return Uint8List.fromList(
@@ -1107,18 +1308,96 @@ Uint8List _applyCaptureOptionsSync(
   return Uint8List.fromList(image.encodePng(output, level: 6));
 }
 
+@visibleForTesting
+Uint8List applyInlineCameraFrame(
+  Uint8List bytes, {
+  required double targetAspectRatio,
+  int? previewAspectWidth,
+  int? previewAspectHeight,
+  bool mirrorHorizontally = false,
+  double? maxWidth,
+  double? maxHeight,
+}) => _applyCaptureOptionsSync(
+  bytes,
+  targetAspectRatio: targetAspectRatio,
+  previewAspectWidth: previewAspectWidth,
+  previewAspectHeight: previewAspectHeight,
+  mirrorHorizontally: mirrorHorizontally,
+  maxWidth: maxWidth,
+  maxHeight: maxHeight,
+);
+
+image.Image _centerCropToAspect(
+  image.Image source,
+  double targetAspectRatio, {
+  int? aspectWidth,
+  int? aspectHeight,
+}) {
+  if (!targetAspectRatio.isFinite || targetAspectRatio <= 0) {
+    throw ArgumentError.value(targetAspectRatio, 'targetAspectRatio');
+  }
+  final sourceAspectRatio = source.width / source.height;
+  if ((sourceAspectRatio - targetAspectRatio).abs() < .0001) return source;
+  if (aspectWidth != null || aspectHeight != null) {
+    if (aspectWidth == null ||
+        aspectHeight == null ||
+        aspectWidth <= 0 ||
+        aspectHeight <= 0) {
+      throw ArgumentError('Both preview aspect dimensions must be positive.');
+    }
+    final width = sourceAspectRatio > targetAspectRatio
+        ? (source.height * targetAspectRatio).round().clamp(1, source.width)
+        : source.width;
+    final height = sourceAspectRatio > targetAspectRatio
+        ? source.height
+        : (source.width / targetAspectRatio).round().clamp(1, source.height);
+    return image.copyCrop(
+      source,
+      x: (source.width - width) ~/ 2,
+      y: (source.height - height) ~/ 2,
+      width: width,
+      height: height,
+    );
+  }
+  final ratioWidth = aspectWidth ?? (targetAspectRatio < 1 ? 3 : 4);
+  final ratioHeight = aspectHeight ?? (targetAspectRatio < 1 ? 4 : 3);
+  if (ratioWidth <= 0 || ratioHeight <= 0) {
+    throw ArgumentError('Aspect dimensions must be positive.');
+  }
+  final ratioUnits = math.min(
+    source.width ~/ ratioWidth,
+    source.height ~/ ratioHeight,
+  );
+  final width = ratioUnits * ratioWidth;
+  final height = ratioUnits * ratioHeight;
+  if (width < 1 || height < 1) {
+    throw const FormatException('Captured photo is too small to crop.');
+  }
+  return image.copyCrop(
+    source,
+    x: (source.width - width) ~/ 2,
+    y: (source.height - height) ~/ 2,
+    width: width,
+    height: height,
+  );
+}
+
 class _CameraControllerSession implements InlineCameraSession {
   _CameraControllerSession(this._description);
 
   final CameraDescription _description;
   CameraController? _controller;
 
-  CameraController get _activeController => _controller ??= CameraController(
-    _description,
-    ResolutionPreset.high,
-    enableAudio: false,
-    imageFormatGroup: ImageFormatGroup.jpeg,
-  );
+  CameraController _createController(ResolutionPreset preset) =>
+      CameraController(
+        _description,
+        preset,
+        enableAudio: false,
+        imageFormatGroup: ImageFormatGroup.jpeg,
+      );
+
+  CameraController get _activeController =>
+      _controller ??= _createController(ResolutionPreset.max);
 
   @override
   bool get isBackCamera =>
@@ -1128,10 +1407,120 @@ class _CameraControllerSession implements InlineCameraSession {
   bool get isInitialized => _controller?.value.isInitialized == true;
 
   @override
+  bool get isPreviewPortrait {
+    final controller = _controller;
+    if (controller == null) return true;
+    final orientation =
+        controller.value.previewPauseOrientation ??
+        controller.value.lockedCaptureOrientation ??
+        controller.value.deviceOrientation;
+    return orientation == DeviceOrientation.portraitUp ||
+        orientation == DeviceOrientation.portraitDown;
+  }
+
+  @override
+  bool get frontPreviewAlreadyMirrored =>
+      !isBackCamera && defaultTargetPlatform == TargetPlatform.iOS;
+
+  @override
+  Listenable get previewChanges => _activeController;
+
+  @override
+  Size? get previewSize {
+    final size = _controller?.value.previewSize;
+    return size == null ? null : Size(size.width, size.height);
+  }
+
+  @override
   Widget get preview => CameraPreview(_activeController);
 
   @override
-  Future<void> initialize() => _activeController.initialize();
+  Future<void> initialize() async {
+    var controller = _activeController;
+    try {
+      await controller.initialize();
+    } catch (_) {
+      await controller.dispose();
+      if (defaultTargetPlatform != TargetPlatform.iOS) {
+        controller = _createController(ResolutionPreset.high);
+        _controller = controller;
+        await controller.initialize();
+        return;
+      }
+
+      controller = _createController(ResolutionPreset.medium);
+      _controller = controller;
+      try {
+        await controller.initialize();
+      } catch (_) {
+        await controller.dispose();
+        controller = _createController(ResolutionPreset.high);
+        _controller = controller;
+        await controller.initialize();
+        return;
+      }
+      if (_isFourThree(controller.value.previewSize)) return;
+
+      await controller.dispose();
+      controller = _createController(ResolutionPreset.max);
+      _controller = controller;
+      try {
+        await controller.initialize();
+      } catch (_) {
+        await controller.dispose();
+        controller = _createController(ResolutionPreset.high);
+        _controller = controller;
+        await controller.initialize();
+      }
+      return;
+    }
+    if (defaultTargetPlatform != TargetPlatform.iOS ||
+        _isFourThree(controller.value.previewSize)) {
+      return;
+    }
+
+    await controller.dispose();
+    controller = _createController(ResolutionPreset.medium);
+    _controller = controller;
+    try {
+      await controller.initialize();
+    } catch (_) {
+      await controller.dispose();
+      controller = _createController(ResolutionPreset.max);
+      _controller = controller;
+      try {
+        await controller.initialize();
+      } catch (_) {
+        await controller.dispose();
+        controller = _createController(ResolutionPreset.high);
+        _controller = controller;
+        await controller.initialize();
+      }
+      return;
+    }
+    if (!_isFourThree(controller.value.previewSize)) {
+      await controller.dispose();
+      controller = _createController(ResolutionPreset.max);
+      _controller = controller;
+      try {
+        await controller.initialize();
+      } catch (_) {
+        await controller.dispose();
+        controller = _createController(ResolutionPreset.high);
+        _controller = controller;
+        await controller.initialize();
+      }
+    }
+  }
+
+  bool _isFourThree(Size? size) {
+    if (size == null || size.isEmpty) return false;
+    return ((math.max(size.width, size.height) /
+                    math.min(size.width, size.height)) -
+                4 / 3)
+            .abs() <
+        .01;
+  }
 
   @override
   Future<XFile> takePicture() => _activeController.takePicture();
