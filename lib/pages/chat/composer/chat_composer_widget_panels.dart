@@ -9,6 +9,163 @@ typedef _ReferenceItem = ({
 
 // ModalBarrier normally invokes maybePop, which treats outside taps as Back
 // and would reopen a parent panel. Outside taps dismiss the entire menu.
+class _ComposerPanelPage {
+  const _ComposerPanelPage({
+    required this.child,
+    required this.version,
+    this.back,
+    this.backwards = false,
+  });
+
+  final Widget child;
+  final int version;
+  final VoidCallback? back;
+  final bool backwards;
+}
+
+class _ReferenceChooserPanel extends StatefulWidget {
+  const _ReferenceChooserPanel({
+    required this.items,
+    required this.onSelect,
+    this.onBack,
+    required this.onClose,
+  });
+
+  final List<_ReferenceItem> items;
+  final ValueChanged<_ReferenceItem> onSelect;
+  final VoidCallback? onBack;
+  final VoidCallback onClose;
+
+  @override
+  State<_ReferenceChooserPanel> createState() => _ReferenceChooserPanelState();
+}
+
+class _ReferenceChooserPanelState extends State<_ReferenceChooserPanel> {
+  final _scrollController = ScrollController();
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context)!;
+    final cs = Theme.of(context).colorScheme;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxListHeight = constraints.maxHeight.isFinite
+            ? (constraints.maxHeight - 54).clamp(0.0, 360.0).toDouble()
+            : 360.0;
+        return Column(
+          key: const ValueKey('chat-reference-route-panel'),
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              height: 54,
+              child: Padding(
+                padding: const EdgeInsets.only(left: 8, right: 8),
+                child: Row(
+                  children: [
+                    if (widget.onBack != null)
+                      IconButton(
+                        tooltip: strings.actionBack,
+                        onPressed: widget.onBack,
+                        icon: const Icon(Icons.arrow_back),
+                      )
+                    else
+                      const SizedBox(width: 48),
+                    Expanded(
+                      child: Text(
+                        strings.chatReferenceSearch,
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.bodyMedium
+                            ?.copyWith(color: cs.onSurfaceVariant),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: strings.searchClose,
+                      onPressed: widget.onClose,
+                      icon: Icon(Icons.close, color: cs.primary),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (widget.items.isEmpty)
+              SizedBox(
+                height: 72,
+                child: Center(
+                  child: Text(
+                    strings.chatReferenceNoMatches,
+                    style: TextStyle(color: cs.onSurfaceVariant),
+                  ),
+                ),
+              )
+            else
+              SizedBox(
+                height: (widget.items.length * 54.0).clamp(0.0, maxListHeight),
+                child: _AnimatedReferenceList(
+                  items: widget.items,
+                  scrollController: _scrollController,
+                  reducedMotion: MediaQuery.disableAnimationsOf(context),
+                  itemBuilder: (item, _) {
+                    final accent = item.skill
+                        ? cs.primary
+                        : const Color(0xFF16A893);
+                    final kind = item.skill ? strings.chatSkills : 'MCP';
+                    return Semantics(
+                      button: true,
+                      label: '${item.name}, $kind',
+                      child: Material(
+                        color: Colors.transparent,
+                        borderRadius: BorderRadius.circular(16),
+                        child: InkWell(
+                          onTap: () => widget.onSelect(item),
+                          borderRadius: BorderRadius.circular(16),
+                          key: ValueKey(
+                            'chat-reference-option-${item.skill ? 'skill' : 'tool'}-${item.id}',
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  item.skill
+                                      ? Icons.auto_awesome_outlined
+                                      : Icons.build_outlined,
+                                  color: accent,
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Text(
+                                    item.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                Text(
+                                  kind,
+                                  style: Theme.of(context).textTheme.labelLarge
+                                      ?.copyWith(color: accent),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
 class _ComposerPanelRoute extends DialogRoute<void> {
   _ComposerPanelRoute({
     required super.context,
@@ -17,11 +174,17 @@ class _ComposerPanelRoute extends DialogRoute<void> {
     required super.barrierColor,
     super.requestFocus,
     required this.reducedMotion,
+    required Widget initialChild,
+    VoidCallback? initialBack,
     this.initialBarrierProgress = 0,
-  });
+  }) : page = ValueNotifier(
+         _ComposerPanelPage(child: initialChild, version: 0, back: initialBack),
+       );
 
   final bool reducedMotion;
   final double initialBarrierProgress;
+  final ValueNotifier<_ComposerPanelPage> page;
+  int _pageVersion = 0;
   bool _barrierTransferred = false;
   Animation<double>? _observedAnimation;
   double? _reverseStartValue;
@@ -78,16 +241,17 @@ class _ComposerPanelRoute extends DialogRoute<void> {
   @override
   void dispose() {
     _observedAnimation?.removeStatusListener(_onAnimationStatusChanged);
+    page.dispose();
     super.dispose();
   }
 
   @override
   Duration get transitionDuration =>
-      reducedMotion ? Duration.zero : const Duration(milliseconds: 240);
+      reducedMotion ? Duration.zero : const Duration(milliseconds: 320);
 
   @override
   Duration get reverseTransitionDuration =>
-      reducedMotion ? Duration.zero : const Duration(milliseconds: 180);
+      reducedMotion ? Duration.zero : const Duration(milliseconds: 250);
 
   @override
   Widget buildTransitions(
@@ -97,35 +261,37 @@ class _ComposerPanelRoute extends DialogRoute<void> {
     Widget child,
   ) {
     if (reducedMotion) return child;
-    final transform = CurvedAnimation(
-      parent: animation,
-      curve: Curves.easeOutCubic,
-      reverseCurve: Curves.easeInCubic,
-    );
-    return FadeTransition(
-      opacity: animation,
-      child: AnimatedBuilder(
-        animation: transform,
-        child: ScaleTransition(
-          alignment: Alignment.bottomCenter,
-          scale: transform.drive(
-            Tween<double>(
-              begin: .95,
-              end: 1,
-            ).chain(CurveTween(curve: Curves.easeOutCubic)),
-          ),
-          child: child,
-        ),
-        builder: (context, scaledChild) => Transform.translate(
-          key: const ValueKey('composer-panel-translation'),
-          offset: Offset(0, 10 * (1 - transform.value)),
-          child: scaledChild,
-        ),
-      ),
-    );
+    // The route child fills the overlay, so reveal the panel itself in its
+    // builder (where its surface can grow from the composer edge). Keep the
+    // route transition neutral: scaling the full dialog also scales text and
+    // never changes the panel's measured bounds.
+    return child;
   }
 
   VoidCallback? remeasure;
+
+  void replacePanel(
+    Widget child, {
+    VoidCallback? back,
+    bool backwards = false,
+  }) {
+    page.value = _ComposerPanelPage(
+      child: child,
+      version: ++_pageVersion,
+      back: back,
+      backwards: backwards,
+    );
+  }
+
+  void refreshPanel(Widget child) {
+    final current = page.value;
+    page.value = _ComposerPanelPage(
+      child: child,
+      version: current.version,
+      back: current.back,
+      backwards: current.backwards,
+    );
+  }
 
   @override
   Widget buildModalBarrier() {
@@ -142,6 +308,145 @@ class _ComposerPanelRoute extends DialogRoute<void> {
         onDismiss: () {
           if (isCurrent) navigator?.pop();
         },
+      ),
+    );
+  }
+}
+
+class _AnimatedReferenceRow {
+  _AnimatedReferenceRow(this.item, this.index, {this.entering = false});
+
+  _ReferenceItem item;
+  int index;
+  bool entering;
+  bool exiting = false;
+  Timer? timer;
+}
+
+class _AnimatedReferenceList extends StatefulWidget {
+  const _AnimatedReferenceList({
+    super.key,
+    required this.items,
+    required this.scrollController,
+    required this.itemBuilder,
+    required this.reducedMotion,
+  });
+
+  final List<_ReferenceItem> items;
+  final ScrollController scrollController;
+  final Widget Function(_ReferenceItem item, int index) itemBuilder;
+  final bool reducedMotion;
+
+  @override
+  State<_AnimatedReferenceList> createState() => _AnimatedReferenceListState();
+}
+
+class _AnimatedReferenceListState extends State<_AnimatedReferenceList> {
+  Duration get _motionDuration =>
+      widget.reducedMotion ? Duration.zero : const Duration(milliseconds: 200);
+  final _rows = <String, _AnimatedReferenceRow>{};
+
+  String _key(_ReferenceItem item) =>
+      '${item.skill ? 'skill' : 'tool'}:${item.id}';
+
+  @override
+  void initState() {
+    super.initState();
+    for (var index = 0; index < widget.items.length; index++) {
+      final item = widget.items[index];
+      _rows[_key(item)] = _AnimatedReferenceRow(item, index);
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _AnimatedReferenceList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final nextKeys = <String>{};
+    for (var index = 0; index < widget.items.length; index++) {
+      final item = widget.items[index];
+      final key = _key(item);
+      nextKeys.add(key);
+      final current = _rows[key];
+      if (current == null) {
+        final row = _AnimatedReferenceRow(item, index, entering: true);
+        _rows[key] = row;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || !identical(_rows[key], row)) return;
+          setState(() => row.entering = false);
+        });
+      } else {
+        current.timer?.cancel();
+        current
+          ..item = item
+          ..index = index
+          ..exiting = false;
+      }
+    }
+    for (final entry in _rows.entries.toList()) {
+      if (nextKeys.contains(entry.key) || entry.value.exiting) continue;
+      final row = entry.value;
+      row.exiting = true;
+      row.timer = Timer(_motionDuration, () {
+        if (mounted && identical(_rows[entry.key], row)) {
+          setState(() => _rows.remove(entry.key));
+        }
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final row in _rows.values) {
+      row.timer?.cancel();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final maxIndex = _rows.values.fold<int>(
+      widget.items.length - 1,
+      (maxIndex, row) => row.index > maxIndex ? row.index : maxIndex,
+    );
+    return SingleChildScrollView(
+      controller: widget.scrollController,
+      child: SizedBox(
+        height: maxIndex < 0 ? 0 : (maxIndex + 1) * 54.0,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            for (final row in _rows.values)
+              AnimatedPositioned(
+                key: ValueKey(_key(row.item)),
+                left: 0,
+                right: 0,
+                top: row.index * 54.0,
+                height: 54,
+                duration: _motionDuration,
+                curve: Curves.easeInOutCubic,
+                child: IgnorePointer(
+                  ignoring: row.exiting,
+                  child: ExcludeSemantics(
+                    excluding: row.exiting,
+                    child: AnimatedOpacity(
+                      opacity: row.exiting ? 0 : 1,
+                      duration: _motionDuration,
+                      child: AnimatedSlide(
+                        offset: row.exiting
+                            ? const Offset(-.12, 0)
+                            : row.entering
+                            ? const Offset(.12, 0)
+                            : Offset.zero,
+                        duration: _motionDuration,
+                        curve: Curves.easeInOutCubic,
+                        child: widget.itemBuilder(row.item, row.index),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -236,6 +541,31 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
     }
   }
 
+  void _showReferencePanel(String category, {VoidCallback? back}) {
+    _mentionCategory = category;
+    _mentionQuery = '';
+    _mentionHighlightedIndex = 0;
+    _mentionPanelOpen = false;
+    _mentionOverlayClosing = false;
+    _mentionExitingItems = null;
+    if (!_mentionCatalogLoaded && !_mentionCatalogLoading) {
+      unawaited(_loadMentionSkillCatalog());
+    }
+    _showFloatingPanel(
+      _ReferenceChooserPanel(
+        items: _visibleMentionItems,
+        onBack: back,
+        onClose: () => Navigator.of(context).pop(),
+        onSelect: (item) {
+          _selectReferenceItem(item);
+          Navigator.of(context).pop();
+        },
+      ),
+      back: back,
+      replace: back != null,
+    );
+  }
+
   Future<void> _loadMentionSkillCatalog() async {
     final requestId = ++_mentionCatalogRequestId;
     _mentionCatalogLoading = true;
@@ -253,6 +583,19 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
       if (mounted && requestId == _mentionCatalogRequestId) {
         _mentionCatalogLoading = false;
         _mentionOverlayEntry?.markNeedsBuild();
+        for (final route in _panelRoutes) {
+          final current = route.page.value;
+          if (current.child case final _ReferenceChooserPanel panel) {
+            route.refreshPanel(
+              _ReferenceChooserPanel(
+                items: _visibleMentionItems,
+                onSelect: panel.onSelect,
+                onBack: panel.onBack,
+                onClose: panel.onClose,
+              ),
+            );
+          }
+        }
       }
     }
   }
@@ -396,157 +739,186 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
       surfaceTintColor: Colors.transparent,
       borderRadius: BorderRadius.circular(24),
       clipBehavior: Clip.antiAlias,
-      child: AnimatedSize(
-        alignment: Alignment.bottomCenter,
-        duration: MediaQuery.disableAnimationsOf(overlayContext)
-            ? Duration.zero
-            : const Duration(milliseconds: 180),
-        curve: Curves.easeOutCubic,
-        clipBehavior: Clip.hardEdge,
-        child: SizedBox(
-          height: panelHeight,
-          child: Column(
-            mainAxisSize: MainAxisSize.max,
-            children: [
-              SizedBox(
-                height: 54,
-                child: Padding(
-                  padding: const EdgeInsets.only(left: 20, right: 8),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          strings.chatReferenceSearch,
-                          style: Theme.of(overlayContext).textTheme.bodyMedium
-                              ?.copyWith(color: cs.onSurfaceVariant),
+      child: FadeTransition(
+        key: const ValueKey('chat-reference-transition'),
+        opacity: _mentionTransitionController,
+        child: AnimatedBuilder(
+          animation: _mentionTransitionController,
+          child: AnimatedSize(
+            alignment: Alignment.bottomCenter,
+            duration: MediaQuery.disableAnimationsOf(overlayContext)
+                ? Duration.zero
+                : const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
+            clipBehavior: Clip.hardEdge,
+            child: SizedBox(
+              height: panelHeight,
+              child: Column(
+                mainAxisSize: MainAxisSize.max,
+                children: [
+                  SizedBox(
+                    height: 54,
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: 20, right: 8),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              strings.chatReferenceSearch,
+                              style: Theme.of(overlayContext)
+                                  .textTheme
+                                  .bodyMedium
+                                  ?.copyWith(color: cs.onSurfaceVariant),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: strings.searchClose,
+                            onPressed: _dismissReferenceChooser,
+                            icon: Icon(Icons.close, color: cs.primary),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if ((_mentionOverlayClosing
+                          ? _mentionExitingLoading
+                          : _mentionCatalogLoading) &&
+                      items.isEmpty)
+                    SizedBox(
+                      height: contentHeight,
+                      child: Center(
+                        child: SizedBox.square(
+                          dimension: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            semanticsLabel: strings.chatLoadingConversation,
+                          ),
                         ),
                       ),
-                      IconButton(
-                        tooltip: strings.searchClose,
-                        onPressed: _dismissReferenceChooser,
-                        icon: Icon(Icons.close, color: cs.primary),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              if ((_mentionOverlayClosing
-                      ? _mentionExitingLoading
-                      : _mentionCatalogLoading) &&
-                  items.isEmpty)
-                SizedBox(
-                  height: contentHeight,
-                  child: Center(
-                    child: SizedBox.square(
-                      dimension: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        semanticsLabel: strings.chatLoadingConversation,
-                      ),
-                    ),
-                  ),
-                )
-              else if (items.isEmpty)
-                SizedBox(
-                  height: contentHeight,
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      child: Text(
-                        _mentionCatalogFailed
-                            ? strings.skillPickerNoMatches
-                            : strings.chatReferenceNoMatches,
-                        style: Theme.of(overlayContext).textTheme.bodyMedium
-                            ?.copyWith(color: cs.onSurfaceVariant),
-                      ),
-                    ),
-                  ),
-                )
-              else
-                SizedBox(
-                  height: contentHeight,
-                  child: ListView.builder(
-                    controller: _mentionListScrollController,
-                    shrinkWrap: true,
-                    padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-                    itemExtent: 54,
-                    itemCount: items.length,
-                    itemBuilder: (context, index) {
-                      final item = items[index];
-                      final accent = item.skill
-                          ? cs.primary
-                          : const Color(0xFF16A893);
-                      final selected = index == _mentionHighlightedIndex;
-                      final kind = item.skill ? strings.chatSkills : 'MCP';
-                      return Semantics(
-                        button: true,
-                        selected: selected,
-                        label: '${item.name}, $kind',
+                    )
+                  else if (items.isEmpty)
+                    SizedBox(
+                      height: contentHeight,
+                      child: Align(
+                        alignment: Alignment.centerLeft,
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 2),
-                          child: Material(
-                            color: selected
-                                ? cs.primary.withValues(alpha: .12)
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(16),
-                            child: InkWell(
-                              key: ValueKey(
-                                'chat-reference-option-${item.skill ? 'skill' : 'tool'}-${item.id}',
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          child: Text(
+                            _mentionCatalogFailed
+                                ? strings.skillPickerNoMatches
+                                : strings.chatReferenceNoMatches,
+                            style: Theme.of(overlayContext).textTheme.bodyMedium
+                                ?.copyWith(color: cs.onSurfaceVariant),
+                          ),
+                        ),
+                      ),
+                    )
+                  else
+                    SizedBox(
+                      height: contentHeight,
+                      child: _AnimatedReferenceList(
+                        key: ValueKey(
+                          _mentionOverlayClosing
+                              ? 'chat-reference-exiting-list'
+                              : 'chat-reference-active-list',
+                        ),
+                        items: items,
+                        scrollController: _mentionListScrollController,
+                        reducedMotion: MediaQuery.disableAnimationsOf(
+                          overlayContext,
+                        ),
+                        itemBuilder: (item, index) {
+                          final accent = item.skill
+                              ? cs.primary
+                              : const Color(0xFF16A893);
+                          final selected = index == _mentionHighlightedIndex;
+                          final kind = item.skill ? strings.chatSkills : 'MCP';
+                          return Semantics(
+                            button: true,
+                            selected: selected,
+                            label: '${item.name}, $kind',
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
                               ),
-                              borderRadius: BorderRadius.circular(16),
-                              onTap: () => _selectReferenceItem(item),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                ),
-                                child: Row(
-                                  children: [
-                                    Container(
-                                      width: 34,
-                                      height: 34,
-                                      decoration: BoxDecoration(
-                                        color: accent.withValues(alpha: .14),
-                                        borderRadius: BorderRadius.circular(11),
-                                      ),
-                                      child: Icon(
-                                        item.skill
-                                            ? Icons.auto_awesome_outlined
-                                            : Icons.build_outlined,
-                                        size: 20,
-                                        color: accent,
-                                      ),
+                              child: Material(
+                                color: selected
+                                    ? cs.primary.withValues(alpha: .12)
+                                    : Colors.transparent,
+                                borderRadius: BorderRadius.circular(16),
+                                child: InkWell(
+                                  key: ValueKey(
+                                    'chat-reference-option-${item.skill ? 'skill' : 'tool'}-${item.id}',
+                                  ),
+                                  borderRadius: BorderRadius.circular(16),
+                                  onTap: () => _selectReferenceItem(item),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
                                     ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Text(
-                                        item.name,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: Theme.of(overlayContext)
-                                            .textTheme
-                                            .bodyLarge,
-                                      ),
+                                    child: Row(
+                                      children: [
+                                        Container(
+                                          width: 34,
+                                          height: 34,
+                                          decoration: BoxDecoration(
+                                            color: accent.withValues(
+                                              alpha: .14,
+                                            ),
+                                            borderRadius: BorderRadius.circular(
+                                              11,
+                                            ),
+                                          ),
+                                          child: Icon(
+                                            item.skill
+                                                ? Icons.auto_awesome_outlined
+                                                : Icons.build_outlined,
+                                            size: 20,
+                                            color: accent,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Text(
+                                            item.name,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: Theme.of(overlayContext)
+                                                .textTheme
+                                                .bodyLarge,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Text(
+                                          kind,
+                                          style: Theme.of(overlayContext)
+                                              .textTheme
+                                              .labelLarge
+                                              ?.copyWith(color: accent),
+                                        ),
+                                      ],
                                     ),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      kind,
-                                      style: Theme.of(overlayContext)
-                                          .textTheme
-                                          .labelLarge
-                                          ?.copyWith(color: accent),
-                                    ),
-                                  ],
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-            ],
+                          );
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          builder: (context, child) => ClipRect(
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              heightFactor: Curves.easeInOutCubic.transform(
+                _mentionTransitionController.value,
+              ),
+              child: child,
+            ),
           ),
         ),
       ),
@@ -565,28 +937,7 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
           child: ExcludeSemantics(
             key: const ValueKey('chat-reference-exiting-semantics'),
             excluding: _mentionOverlayClosing,
-            child: FadeTransition(
-              key: const ValueKey('chat-reference-transition'),
-              opacity: _mentionTransitionController,
-              child: SlideTransition(
-                position: _mentionTransitionController.drive(
-                  Tween<Offset>(
-                    begin: const Offset(0, .025),
-                    end: Offset.zero,
-                  ).chain(CurveTween(curve: Curves.easeOutCubic)),
-                ),
-                child: ScaleTransition(
-                  alignment: Alignment.bottomCenter,
-                  scale: _mentionTransitionController.drive(
-                    Tween<double>(
-                      begin: .95,
-                      end: 1,
-                    ).chain(CurveTween(curve: Curves.easeOutCubic)),
-                  ),
-                  child: SizedBox(width: panelWidth, child: panel),
-                ),
-              ),
-            ),
+            child: SizedBox(width: panelWidth, child: panel),
           ),
         ),
       ),
@@ -597,7 +948,23 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
     Widget child, {
     double width = 460,
     VoidCallback? back,
+    bool replace = false,
+    bool backwards = false,
   }) {
+    final activeRoute = _panelRoutes
+        .where((route) => route.isCurrent)
+        .lastOrNull;
+    if (activeRoute != null &&
+        (replace || activeRoute.page.value.back != null)) {
+      final returningToParent =
+          activeRoute.page.value.back != null && back == null;
+      activeRoute.replacePanel(
+        child,
+        back: back,
+        backwards: backwards || returningToParent,
+      );
+      return;
+    }
     final outgoingRoute = _panelRoutes
         .where(
           (existing) => existing.animation?.status == AnimationStatus.reverse,
@@ -654,6 +1021,8 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
       // Composer panels must not take focus from the composing field.
       requestFocus: false,
       reducedMotion: MediaQuery.disableAnimationsOf(context),
+      initialChild: child,
+      initialBack: back,
       initialBarrierProgress: initialBarrierProgress,
       barrierColor: Theme.of(context).colorScheme.scrim.withValues(alpha: .12),
       builder: (ctx) {
@@ -697,51 +1066,168 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
                     vertical: compact ? 0 : 12,
                   ),
                   child: LayoutBuilder(
-                    builder: (ctx, bounds) {
-                      if (bounds.maxHeight >= 210) return child;
-                      return SingleChildScrollView(
-                        child: SizedBox(height: 280, child: child),
-                      );
-                    },
+                    builder: (ctx, bounds) =>
+                        ValueListenableBuilder<_ComposerPanelPage>(
+                          valueListenable: route.page,
+                          builder: (ctx, page, _) {
+                            Widget switched = AnimatedSwitcher(
+                              duration: route.reducedMotion
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 220),
+                              layoutBuilder: (current, previous) => Stack(
+                                alignment: Alignment.bottomCenter,
+                                fit: StackFit.loose,
+                                children: [
+                                  // Keep outgoing pages at their own natural
+                                  // size while the new page is measured. A
+                                  // fill layer keeps the outgoing page out of
+                                  // the Stack's size calculation; its
+                                  // OverflowBox gives it back its own natural
+                                  // height instead of the incoming page's.
+                                  for (final outgoing in previous)
+                                    Positioned.fill(
+                                      child: OverflowBox(
+                                        alignment: Alignment.bottomCenter,
+                                        minWidth: bounds.maxWidth,
+                                        maxWidth: bounds.maxWidth,
+                                        minHeight: 0,
+                                        maxHeight: double.infinity,
+                                        child: outgoing,
+                                      ),
+                                    ),
+                                  if (current case final currentChild?)
+                                    currentChild,
+                                ],
+                              ),
+                              transitionBuilder: (child, animation) {
+                                final entering = page.backwards ? -1.0 : 1.0;
+                                final isOutgoing =
+                                    child.key != ValueKey(page.version);
+                                final progress = CurvedAnimation(
+                                  parent: animation,
+                                  curve: Curves.easeInOutCubic,
+                                );
+                                return IgnorePointer(
+                                  ignoring: isOutgoing,
+                                  child: ExcludeSemantics(
+                                    excluding: isOutgoing,
+                                    child: AnimatedBuilder(
+                                      animation: progress,
+                                      child: child,
+                                      builder: (context, content) {
+                                        final distance = isOutgoing
+                                            ? -entering
+                                            : entering;
+                                        final offset =
+                                            distance * (1 - progress.value);
+                                        return FractionalTranslation(
+                                          translation: Offset(offset, 0),
+                                          child: Opacity(
+                                            opacity: progress.value,
+                                            child: content,
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                  ),
+                                );
+                              },
+                              child: KeyedSubtree(
+                                key: ValueKey(page.version),
+                                child: page.child,
+                              ),
+                            );
+                            if (!route.reducedMotion) {
+                              switched = AnimatedSize(
+                                alignment: Alignment.bottomCenter,
+                                duration: const Duration(milliseconds: 220),
+                                curve: Curves.easeInOutCubic,
+                                child: switched,
+                              );
+                            }
+                            if (bounds.maxHeight >= 210) return switched;
+                            return SingleChildScrollView(
+                              child: SizedBox(height: 280, child: switched),
+                            );
+                          },
+                        ),
                   ),
                 );
-                return PopScope(
-                  canPop: back == null,
-                  onPopInvokedWithResult: (didPop, _) {
-                    if (!didPop && back != null && mounted) {
-                      Navigator.pop(ctx);
-                      back();
-                    }
-                  },
-                  child: Dialog(
-                    alignment: Alignment(alignment, 1),
-                    backgroundColor: cs.brightness == Brightness.light
-                        ? cs.surfaceContainerLowest
-                        : cs.surfaceContainerHigh,
-                    elevation: 5,
-                    shadowColor: cs.shadow.withValues(alpha: .25),
-                    surfaceTintColor: Colors.transparent,
-                    insetAnimationDuration: route.reducedMotion
-                        ? Duration.zero
-                        : const Duration(milliseconds: 100),
-                    insetPadding: EdgeInsets.fromLTRB(
-                      14,
-                      compact ? 0 : 12,
-                      14,
-                      bottom,
+                final maxPanelHeight = (constraints.maxHeight * .72).clamp(
+                  0.0,
+                  560.0,
+                );
+                return ValueListenableBuilder<_ComposerPanelPage>(
+                  valueListenable: route.page,
+                  builder: (ctx, page, _) => PopScope(
+                    canPop: page.back == null,
+                    onPopInvokedWithResult: (didPop, _) {
+                      if (!didPop && page.back != null && mounted) {
+                        page.back!();
+                      }
+                    },
+                    child: AnimatedBuilder(
+                      key: const ValueKey('composer-panel-growth'),
+                      animation: route.animation!,
+                      builder: (context, _) {
+                        final progress = Curves.easeInOutCubic.transform(
+                          route.animation!.value,
+                        );
+                        final color = cs.brightness == Brightness.light
+                            ? cs.surfaceContainerLowest
+                            : cs.surfaceContainerHigh;
+                        return Dialog(
+                          alignment: Alignment(alignment, 1),
+                          // Keep the Dialog scaffold transparent: Dialog's
+                          // constrained Material can fill maxPanelHeight even
+                          // when the animated child is still compact. The
+                          // shaped inner Material below is the visible panel.
+                          backgroundColor: Colors.transparent,
+                          elevation: 0,
+                          shadowColor: Colors.transparent,
+                          surfaceTintColor: Colors.transparent,
+                          insetAnimationDuration: route.reducedMotion
+                              ? Duration.zero
+                              : const Duration(milliseconds: 100),
+                          insetPadding: EdgeInsets.fromLTRB(
+                            14,
+                            compact ? 0 : 12,
+                            14,
+                            bottom,
+                          ),
+                          shape: const RoundedRectangleBorder(
+                            borderRadius: BorderRadius.all(Radius.circular(24)),
+                          ),
+                          clipBehavior: Clip.none,
+                          constraints: BoxConstraints(
+                            maxWidth: width,
+                            maxHeight: maxPanelHeight,
+                          ),
+                          child: MediaQuery.removeViewInsets(
+                            context: context,
+                            removeBottom: true,
+                            child: Material(
+                              key: const ValueKey('composer-panel-surface'),
+                              color: color,
+                              elevation: 5,
+                              shadowColor: cs.shadow.withValues(alpha: .25),
+                              surfaceTintColor: Colors.transparent,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(24),
+                              ),
+                              clipBehavior: Clip.antiAlias,
+                              child: ClipRect(
+                                child: Align(
+                                  alignment: Alignment.bottomCenter,
+                                  heightFactor: progress,
+                                  child: content,
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
                     ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(24),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    constraints: BoxConstraints(
-                      maxWidth: width,
-                      maxHeight: (constraints.maxHeight * .72).clamp(
-                        0.0,
-                        560.0,
-                      ),
-                    ),
-                    child: content,
                   ),
                 );
               },
@@ -969,7 +1455,8 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
     }
     showCustomParamsPanel(
       context: context,
-      present: (child) => _showFloatingPanel(child, back: back),
+      present: (child) =>
+          _showFloatingPanel(child, back: back, replace: back != null),
       showBack: back != null,
       customParams: widget.customParams,
       customParamSelections: customParamValues,
