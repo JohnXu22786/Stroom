@@ -2141,7 +2141,7 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
             child: Align(
               alignment: AlignmentDirectional.centerStart,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                padding: const EdgeInsetsDirectional.fromSTEB(32, 0, 16, 8),
                 child: Tooltip(
                   message: l10n?.llmAccountUiImportAPI ??
                       '从 Zed 导入 API 凭据',
