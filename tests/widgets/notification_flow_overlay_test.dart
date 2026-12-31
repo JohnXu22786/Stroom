@@ -13,6 +13,7 @@ import 'package:stroom/providers/task_provider.dart';
 import 'package:stroom/providers/task_provider_shared.dart';
 import 'package:stroom/services/notification_service.dart';
 import 'package:stroom/widgets/notification_flow_overlay.dart';
+import 'package:stroom/widgets/island_feedback.dart';
 
 NotificationPayload _payload(String eventId, String title,
         {NotificationType type = NotificationType.taskCompleted}) =>
@@ -152,6 +153,377 @@ Future<void> _waitForBall(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('local feedback replaces the formal island temporarily', (
+    tester,
+  ) async {
+    final container = await _pumpOverlay(tester);
+    await _announce(
+      tester,
+      container,
+      _payload('feedback:1', 'Formal task completed'),
+    );
+    expect(
+      find.byKey(const ValueKey('notification-island-surface')),
+      findsOneWidget,
+    );
+
+    IslandFeedback.showText(
+      tester.element(find.text('Task list')),
+      'Image imported',
+      duration: const Duration(milliseconds: 400),
+    );
+    await tester.pump();
+    expect(find.text('Image imported'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('notification-island-surface')),
+      findsNothing,
+    );
+    await tester.pump(const Duration(milliseconds: 1200));
+    expect(find.text('Formal task completed'), findsOneWidget);
+  });
+
+  testWidgets('feedback preserves the floating notification ball', (
+    tester,
+  ) async {
+    final container = await _pumpOverlay(tester);
+    await _announce(
+      tester,
+      container,
+      _payload('feedback-ball:1', 'Formal task completed'),
+    );
+    await _waitForBall(tester);
+    IslandFeedback.showText(
+      tester.element(find.text('Task list')),
+      'Local confirmation',
+    );
+    await tester.pump();
+    expect(find.text('Local confirmation'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('notification-ball-reception')),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('notification-ball-reception')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('notification-banner-panel')),
+      findsOneWidget,
+    );
+    expect(find.text('Local confirmation'), findsNothing);
+  });
+
+  testWidgets('dragging the ball defers feedback and preserves its dwell', (
+    tester,
+  ) async {
+    final container = await _pumpOverlay(tester);
+    await _announce(
+      tester,
+      container,
+      _payload('feedback-drag-ball:1', 'Formal task completed'),
+    );
+    await _waitForBall(tester);
+    IslandFeedback.showText(
+      tester.element(find.text('Task list')),
+      'Drag paused feedback',
+      duration: const Duration(seconds: 2),
+    );
+    await tester.pump();
+    expect(find.text('Drag paused feedback'), findsOneWidget);
+
+    final ball = find.byKey(const ValueKey('notification-ball-reception'));
+    final start = tester.getCenter(ball);
+    final gesture = await tester.startGesture(start);
+    await gesture.moveBy(const Offset(25, 0));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Drag paused feedback'), findsNothing);
+    await tester.pump(const Duration(seconds: 1));
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Drag paused feedback'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Drag paused feedback'), findsOneWidget);
+  });
+
+  testWidgets('empty ball drags do not leave feedback deferred', (
+    tester,
+  ) async {
+    final container = await _pumpOverlay(tester);
+    await _announce(
+      tester,
+      container,
+      _payload('feedback-empty-drag:1', 'Formal task completed'),
+    );
+    await _waitForBall(tester);
+
+    final ball = find.byKey(const ValueKey('notification-ball-reception'));
+    final gesture = await tester.startGesture(tester.getCenter(ball));
+    await gesture.moveBy(const Offset(25, 0));
+    await tester.pump(const Duration(milliseconds: 100));
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    IslandFeedback.showText(
+      tester.element(find.text('Task list')),
+      'Feedback after empty drag',
+    );
+    await tester.pump();
+    expect(find.text('Feedback after empty drag'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('attached feedback coalesces unkeyed routine messages', (
+    tester,
+  ) async {
+    await _pumpOverlay(tester, disableAnimations: true);
+    final context = tester.element(find.text('Task list'));
+    IslandFeedback.showText(
+      context,
+      'First confirmation',
+      duration: const Duration(milliseconds: 100),
+    );
+    IslandFeedback.showText(
+      context,
+      'Latest confirmation',
+      duration: const Duration(seconds: 1),
+    );
+    await tester.pump();
+    expect(find.text('Latest confirmation'), findsOneWidget);
+    expect(find.text('First confirmation'), findsNothing);
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(find.text('Latest confirmation'), findsOneWidget);
+  });
+
+  testWidgets('errors remove interrupted routine feedback and preserve actions',
+      (
+    tester,
+  ) async {
+    await _pumpOverlay(tester, disableAnimations: true);
+    final context = tester.element(find.text('Task list'));
+    var actionCalls = 0;
+    IslandFeedback.showText(
+      context,
+      'Routine confirmation',
+      duration: const Duration(seconds: 10),
+    );
+    IslandFeedback.showText(
+      context,
+      'Import failed',
+      kind: IslandFeedbackKind.error,
+      duration: const Duration(milliseconds: 100),
+    );
+    IslandFeedback.showText(
+      context,
+      'Undo import',
+      actionLabel: 'Undo',
+      onAction: () => actionCalls++,
+    );
+    await tester.pump();
+    expect(find.text('Import failed'), findsOneWidget);
+    expect(find.text('Routine confirmation'), findsNothing);
+
+    await tester.pump(const Duration(milliseconds: 101));
+    expect(find.text('Undo import'), findsOneWidget);
+    await tester.tap(find.text('Undo'));
+    await tester.pump();
+    expect(actionCalls, 1);
+    expect(find.text('Routine confirmation'), findsNothing);
+  });
+
+  testWidgets('feedback waits while the formal banner is expanded', (
+    tester,
+  ) async {
+    final container = await _pumpOverlay(tester);
+    await _announce(
+      tester,
+      container,
+      _payload('feedback-banner:1', 'Formal task completed'),
+    );
+    await tester.tap(find.byKey(const ValueKey('notification-island-surface')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('notification-banner-panel')),
+      findsOneWidget,
+    );
+
+    final context = tester.element(find.text('Task list'));
+    IslandFeedback.showText(context, 'Wait for collapse');
+    await tester.pump();
+    expect(find.text('Wait for collapse'), findsNothing);
+    expect(
+      find.byKey(const ValueKey('notification-banner-panel')),
+      findsOneWidget,
+    );
+    await tester.pump(const Duration(seconds: 6));
+    expect(find.text('Wait for collapse'), findsNothing);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Wait for collapse'), findsNothing);
+  });
+
+  testWidgets('deferred errors and actions survive routine expiry', (
+    tester,
+  ) async {
+    final container = await _pumpOverlay(tester, disableAnimations: true);
+    await _announce(
+      tester,
+      container,
+      _payload('feedback-protected-deferred:1', 'Formal task completed'),
+    );
+    await tester.tap(find.byKey(const ValueKey('notification-island-surface')));
+    await tester.pumpAndSettle();
+    var actionCalls = 0;
+    final context = tester.element(find.text('Task list'));
+    IslandFeedback.showText(
+      context,
+      'Old routine result',
+      duration: const Duration(milliseconds: 50),
+    );
+    final error = IslandFeedback.showText(
+      context,
+      'Deferred import error',
+      kind: IslandFeedbackKind.error,
+      duration: const Duration(seconds: 30),
+    );
+    IslandFeedback.showText(
+      context,
+      'Undo deferred import',
+      actionLabel: 'Undo',
+      onAction: () => actionCalls++,
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 6));
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Deferred import error'), findsOneWidget);
+    expect(find.text('Old routine result'), findsNothing);
+
+    error.dismiss();
+    await tester.pump();
+    expect(find.text('Undo deferred import'), findsOneWidget);
+    await tester.tap(find.text('Undo'));
+    await tester.pump();
+    expect(actionCalls, 1);
+    expect(find.text('Old routine result'), findsNothing);
+  });
+
+  testWidgets('deferred feedback resumes with its remaining dwell', (
+    tester,
+  ) async {
+    final container = await _pumpOverlay(tester, disableAnimations: true);
+    await _announce(
+      tester,
+      container,
+      _payload('feedback-remaining:1', 'Formal task completed'),
+    );
+    IslandFeedback.showText(
+      tester.element(find.text('Task list')),
+      'Remaining dwell',
+      duration: const Duration(milliseconds: 500),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Remaining dwell'), findsOneWidget);
+
+    container.read(notificationBannerRequestProvider.notifier).state++;
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('notification-banner-panel')),
+      findsOneWidget,
+    );
+    await tester.pump(const Duration(seconds: 1));
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.pump();
+    expect(find.text('Remaining dwell'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Remaining dwell'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Remaining dwell'), findsNothing);
+  });
+
+  testWidgets('formal banner request pauses active feedback for its morph', (
+    tester,
+  ) async {
+    final container = await _pumpOverlay(tester);
+    await _announce(
+      tester,
+      container,
+      _payload('feedback-morph:1', 'Formal task completed'),
+    );
+    final context = tester.element(find.text('Task list'));
+    IslandFeedback.showText(
+      context,
+      'Temporary confirmation',
+      duration: const Duration(seconds: 5),
+    );
+    await tester.pump();
+    expect(find.text('Temporary confirmation'), findsOneWidget);
+
+    container.read(notificationBannerRequestProvider.notifier).state++;
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('notification-banner-panel')),
+      findsOneWidget,
+    );
+    expect(find.text('Temporary confirmation'), findsNothing);
+  });
+
+  testWidgets('feedback waits for a formal notification flight to arrive', (
+    tester,
+  ) async {
+    final container = await _pumpOverlay(tester);
+    await _announce(
+      tester,
+      container,
+      _payload('feedback-flight:1', 'Formal task completed'),
+    );
+    await _waitForIsland(tester);
+    final start = tester.getCenter(find.text('Formal task completed'));
+    final size = tester.view.physicalSize / tester.view.devicePixelRatio;
+    final target = Offset(size.width - 44, size.height * .72 + 28);
+    await tester.timedDragFrom(
+      start,
+      target - start,
+      const Duration(milliseconds: 450),
+    );
+    await tester.pump();
+
+    IslandFeedback.showText(
+      tester.element(find.text('Task list')),
+      'After flight arrival',
+    );
+    await tester.pump();
+    expect(find.text('After flight arrival'), findsNothing);
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+    expect(find.text('After flight arrival'), findsOneWidget);
+  });
+
+  testWidgets('clearing the formal inbox releases deferred feedback', (
+    tester,
+  ) async {
+    final container = await _pumpOverlay(tester);
+    await _announce(
+      tester,
+      container,
+      _payload('feedback-clear:1', 'Formal task completed'),
+    );
+    await tester.tap(find.byKey(const ValueKey('notification-island-surface')));
+    await tester.pumpAndSettle();
+    IslandFeedback.showText(
+      tester.element(find.text('Task list')),
+      'Released after clear',
+    );
+    await tester.pump();
+    expect(find.text('Released after clear'), findsNothing);
+
+    container.read(notificationInboxProvider.notifier).state = const [];
+    await tester.pumpAndSettle();
+    expect(find.text('Released after clear'), findsOneWidget);
+  });
+
   TestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('island becomes a ball, opens the unread banner, and reads one', (
@@ -642,10 +1014,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Open task'));
     await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
 
     expect(attemptedTarget?.source, NotificationSource.synthesis);
     expect(attemptedTarget?.targetId, 'missing-synthesis');
     expect(container.read(notificationInboxProvider), contains(payload));
+    expect(find.text('Unknown error'), findsOneWidget);
   });
 
   testWidgets('accepted task navigation stays unread until its row is visible',
