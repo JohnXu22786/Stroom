@@ -50,6 +50,8 @@ Future<ProviderContainer> _pumpOverlay(
   Size? viewport,
   double textScale = 1,
   bool disableAnimations = false,
+  bool withAppBar = false,
+  double safeTop = 0,
   TextDirection textDirection = TextDirection.ltr,
   VoidCallback? onBackgroundTap,
   ProviderContainer? providerContainer,
@@ -80,6 +82,7 @@ Future<ProviderContainer> _pumpOverlay(
         supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(
+            padding: EdgeInsets.only(top: safeTop),
             textScaler: TextScaler.linear(textScale),
             disableAnimations: disableAnimations,
           ),
@@ -95,6 +98,7 @@ Future<ProviderContainer> _pumpOverlay(
           ),
         ),
         home: Scaffold(
+          appBar: withAppBar ? AppBar(title: const Text('Task list')) : null,
           body: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: onBackgroundTap,
@@ -137,7 +141,7 @@ Future<void> _announce(
 
 Future<void> _waitForIsland(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 100));
-  await tester.pump(const Duration(milliseconds: 500));
+  await tester.pump(const Duration(milliseconds: 600));
 }
 
 Future<void> _waitForBall(WidgetTester tester) async {
@@ -159,6 +163,7 @@ void main() {
       container,
       _payload('task-1:success:1', 'OCR ready'),
     );
+    await tester.pumpAndSettle();
     expect(find.text('OCR ready'), findsOneWidget);
 
     await _waitForIsland(tester);
@@ -178,24 +183,119 @@ void main() {
     expect(find.text('OCR ready'), findsNothing);
   });
 
+  testWidgets('fresh island expands over the app bar title without moving it',
+      (tester) async {
+    final container = await _pumpOverlay(
+      tester,
+      viewport: const Size(320, 640),
+      withAppBar: true,
+      safeTop: 24,
+    );
+    final title = find.descendant(
+      of: find.byType(AppBar),
+      matching: find.text('Task list'),
+    );
+    final semantics = tester.ensureSemantics();
+    final titleBefore = tester.getRect(title);
+    await _announce(tester, container, _payload('entry:1', 'New result'));
+
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('New result'), findsOneWidget);
+    expect(
+      tester.getSemantics(find.text('New result')).label,
+      contains('New result'),
+    );
+    await tester.pump(const Duration(milliseconds: 200));
+    final partial = tester.getRect(
+      find.byKey(const ValueKey('notification-island-surface')),
+    );
+    expect(partial.width, greaterThan(30));
+    expect(partial.width, lessThan(224));
+    expect(partial.center.dy, closeTo(titleBefore.center.dy, 1));
+    expect(tester.getRect(title), titleBefore);
+    expect(find.text('New result'), findsOneWidget);
+    final earlyStatus = tester
+        .widget<CustomPaint>(
+          find.descendant(
+            of: find.byKey(const ValueKey('notification-island-status')),
+            matching: find.byType(CustomPaint),
+          ),
+        )
+        .painter as dynamic;
+    expect(earlyStatus.progress, lessThan(1 / 1.3));
+
+    await _announce(tester, container, _payload('entry:2', 'Second result'));
+    await tester.pump(const Duration(milliseconds: 362));
+    final complete = tester.getRect(
+      find.byKey(const ValueKey('notification-island-surface')),
+    );
+    expect(complete.width, closeTo(224, 1));
+    expect(complete.height, closeTo(48, 1));
+    expect(complete.center.dy, closeTo(titleBefore.center.dy, 1));
+    expect(tester.getRect(title), titleBefore);
+    final finishedStatus = tester
+        .widget<CustomPaint>(
+          find.descendant(
+            of: find.byKey(const ValueKey('notification-island-status')),
+            matching: find.byType(CustomPaint),
+          ),
+        )
+        .painter as dynamic;
+    expect(finishedStatus.progress, 1);
+    expect(find.text('Second result'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('tapping during island entry opens without replaying entry',
+      (tester) async {
+    final container = await _pumpOverlay(tester);
+    await _announce(tester, container, _payload('tap-entry:1', 'Tap result'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byKey(const ValueKey('notification-island-status')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('notification-banner-panel')),
+        findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.byKey(const ValueKey('notification-banner-panel')),
+        findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('flinging during island entry follows the existing ball flight',
+      (tester) async {
+    final container = await _pumpOverlay(tester);
+    await _announce(
+        tester, container, _payload('fling-entry:1', 'Fling result'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.fling(
+      find.byKey(const ValueKey('notification-island-surface')),
+      const Offset(180, 0),
+      2000,
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('notification-ball-reception')),
+        findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
       'foreground reminders open immediately and keep the first flight deadline',
       (tester) async {
     final container = await _pumpOverlay(tester);
     await _announce(tester, container, _payload('first:1', 'First result'));
-    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 700));
     expect(find.byKey(const ValueKey('notification-island-status')),
         findsOneWidget);
 
     await tester.pump(const Duration(milliseconds: 1900));
     await _announce(tester, container, _payload('second:1', 'Second result'));
-    await tester.pump(const Duration(milliseconds: 999));
+    await tester.pump(const Duration(milliseconds: 1099));
     expect(find.byKey(const ValueKey('notification-island-status')),
         findsOneWidget);
     await tester.pump(const Duration(milliseconds: 1));
-    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 1000));
     await tester.pump();
-
     expect(find.byKey(const ValueKey('notification-ball-reception')),
         findsOneWidget);
     expect(find.text('2'), findsOneWidget);
@@ -209,7 +309,7 @@ void main() {
     expect(find.byKey(const ValueKey('notification-island-status')),
         findsOneWidget);
     await tester.tap(
-      find.byKey(const ValueKey('notification-island-status')),
+      find.byKey(const ValueKey('notification-island-surface')),
     );
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('notification-banner-panel')),
@@ -724,6 +824,7 @@ void main() {
     );
     await _waitForIsland(tester);
     await tester.pump(const Duration(milliseconds: 1500));
+    await tester.pump(const Duration(milliseconds: 1300));
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump(const Duration(milliseconds: 120));
 
@@ -778,6 +879,44 @@ void main() {
     expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'banner collapse settles at the island anchor without a vertical jump',
+      (tester) async {
+    final container = await _pumpOverlay(
+      tester,
+      viewport: const Size(360, 720),
+      withAppBar: true,
+      safeTop: 24,
+    );
+    final title = find.descendant(
+      of: find.byType(AppBar),
+      matching: find.text('Task list'),
+    );
+    final titleBefore = tester.getRect(title);
+    await _announce(tester, container, _payload('collapse-anchor:1', 'Ready'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('notification-island-surface')),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tapAt(const Offset(4, 360));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 470));
+    final nearFinal = tester.getRect(
+      find.byKey(const ValueKey('notification-surface-morph')),
+    );
+    await tester.pumpAndSettle();
+
+    final settled = tester.getRect(
+      find.byKey(const ValueKey('notification-island-surface')),
+    );
+    expect(settled.top, closeTo(nearFinal.top, 1));
+    expect(settled.top, closeTo(titleBefore.center.dy - 24, 1));
+    expect(tester.getRect(title), titleBefore);
     expect(tester.takeException(), isNull);
   });
 
@@ -1027,7 +1166,7 @@ void main() {
     final island = find
         .ancestor(
           of: islandStatus,
-          matching: find.byType(AnimatedContainer),
+          matching: find.byKey(const ValueKey('notification-island-surface')),
         )
         .first;
     final islandRect = tester.getRect(island);
@@ -1306,11 +1445,11 @@ void main() {
     container.read(notificationPreviewProvider.notifier).state = true;
     await tester.pump();
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Task completed: ASR'), findsOneWidget);
     expect(container.read(notificationInboxProvider), isEmpty);
 
-    await tester.pump(const Duration(seconds: 3));
-    await tester.pump(const Duration(milliseconds: 500));
+    await _waitForBall(tester);
     await tester.tap(find.byIcon(Icons.notifications_active));
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.keyboard_arrow_up), findsOneWidget);
