@@ -11,6 +11,7 @@ import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/pages/tts_create_page.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/providers/task_provider.dart';
+import 'package:stroom/providers/tts_state_provider.dart';
 import 'package:stroom/services/manifest_database.dart';
 import '../../support/directory_fixtures.dart';
 import 'package:stroom/services/directory_mode.dart';
@@ -40,14 +41,29 @@ Widget _buildTestApp({
   List<ProviderEntry>? entries,
   SynthesisTask? retry,
   String? originalTitle,
+  bool isOverwrite = false,
+  String? replaceRecordId,
+  String? replaceVersion,
+  String? initialFolder,
+  String synthesisFormat = 'wav',
   Locale locale = const Locale('zh', 'CN'),
   ThemeData? theme,
   TextScaler? textScaler,
 }) {
   // ignore: prefer_const_constructors
   final overrides = [
-    taskListProvider.overrideWith((ref) => TaskListNotifier(ref)),
+    taskListProvider.overrideWith((ref) {
+      final notifier = TaskListNotifier(ref);
+      // ignore: invalid_use_of_visible_for_testing_member
+      notifier.debugSynthesize = (_, _, _) async => Uint8List(0);
+      return notifier;
+    }),
   ];
+  overrides.add(synthesisConfigProvider.overrideWith((ref) {
+    final notifier = SynthesisConfigNotifier();
+    notifier.state = SynthesisConfig(format: synthesisFormat);
+    return notifier;
+  }));
   if (entries != null) {
     final notifier = ProviderEntriesNotifier();
     notifier.state = ProviderEntriesState(entries: entries);
@@ -56,7 +72,13 @@ Widget _buildTestApp({
 
   final home = retry != null
       ? TTSCreatePage(retryTask: retry)
-      : TTSCreatePage(originalTitle: originalTitle);
+      : TTSCreatePage(
+          originalTitle: originalTitle,
+          isOverwrite: isOverwrite,
+          replaceRecordId: replaceRecordId,
+          replaceVersion: replaceVersion,
+          initialFolder: initialFolder,
+        );
 
   return ProviderScope(
     overrides: overrides,
@@ -83,6 +105,7 @@ Widget _buildTestApp({
 ProviderEntry _createTtsEntry({
   bool withModels = true,
   int maxWordsPerRequest = 0,
+  List<CustomParam> firstModelCustomParams = const [],
   List<CustomParam> secondModelCustomParams = const [],
 }) {
   return ProviderEntry(
@@ -100,6 +123,7 @@ ProviderEntry _createTtsEntry({
                   name: 'TTS-1',
                   modelId: 'tts-1',
                   maxWordsPerRequest: maxWordsPerRequest,
+                  customParams: firstModelCustomParams,
                 ),
                 ModelConfig(
                   name: 'TTS-2',
@@ -1000,6 +1024,111 @@ void main() {
       await tester.pump();
 
       expect(find.text('将保存为: 根目录/你好世界.wav'), findsOneWidget);
+    });
+
+    testWidgets('empty Save As target uses a localized fallback filename', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_buildTestApp(
+        entries: [],
+        originalTitle: 'Original speech',
+        isOverwrite: true,
+        replaceRecordId: 'Original speech.wav',
+        replaceVersion: 'audio|source',
+        locale: const Locale('en'),
+      ));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).at(0), '');
+      await tester.pump();
+
+      expect(
+        find.text('Save as: Root folder/Untitled recording.wav'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('editing an overwrite title switches to Save As', (
+      tester,
+    ) async {
+      final entry = _createTtsEntry(withModels: true);
+      await tester.pumpWidget(_buildTestApp(
+        entries: [entry],
+        originalTitle: 'Original speech',
+        isOverwrite: true,
+        replaceRecordId: 'Original speech.wav',
+        replaceVersion: 'audio|source',
+        initialFolder: 'recordings',
+      ));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).at(1), 'Replacement text');
+      await tester.enterText(find.byType(TextField).at(0), 'Edited title');
+      await tester.pump();
+
+      expect(find.text('将保存为: recordings/Edited title.wav'), findsNWidgets(2));
+
+      await tester.tap(find.text('生成录音'));
+      await tester.pump();
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(TTSCreatePage)),
+      );
+      final task = container.read(taskListProvider).single;
+      expect(task.title, 'Edited title');
+      expect(task.folder, 'recordings');
+      expect(task.replaceRecordId, isNull);
+      expect(task.replaceVersion, isNull);
+    });
+
+    testWidgets('changed output format switches overwrite to Save As', (
+      tester,
+    ) async {
+      final entry = _createTtsEntry(withModels: true);
+      await tester.pumpWidget(_buildTestApp(
+        entries: [entry],
+        originalTitle: 'Original speech',
+        isOverwrite: true,
+        replaceRecordId: 'Original speech.wav',
+        replaceVersion: 'audio|source',
+        initialFolder: 'recordings',
+        synthesisFormat: 'mp3',
+      ));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).at(1), 'Replacement text');
+      await tester.pump();
+
+      expect(
+          find.text('将保存为: recordings/Original speech.mp3'), findsNWidgets(2));
+
+      await tester.tap(find.text('生成录音'));
+      await tester.pump();
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(TTSCreatePage)),
+      );
+      final task = container.read(taskListProvider).single;
+      expect(task.replaceRecordId, isNull);
+      expect(task.replaceVersion, isNull);
+    });
+
+    testWidgets('editing custom output format refreshes the Save As preview', (
+      tester,
+    ) async {
+      final entry = _createTtsEntry(
+        withModels: true,
+        firstModelCustomParams: [
+          CustomParam(paramName: 'response_format', defaultValue: 'wav'),
+        ],
+      );
+      await tester.pumpWidget(_buildTestApp(
+        entries: [entry],
+        originalTitle: 'Original speech',
+        isOverwrite: true,
+        replaceRecordId: 'Original speech.wav',
+        replaceVersion: 'audio|source',
+      ));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, 'mp3');
+      await tester.pump();
+
+      expect(find.text('将保存为: 根目录/Original speech.mp3'), findsNWidgets(2));
     });
 
     testWidgets('path preview uses the title when title is entered', (
