@@ -107,6 +107,7 @@ class _BrowserStore extends Fake implements DirectoryStore {
   static bool delayCreation = false;
   static Completer<void>? versionGate;
   static Object? versionFailure;
+  static final versionOverrides = <String, String>{};
   static final created = <String>[];
 
   @override
@@ -223,7 +224,12 @@ class _BrowserStore extends Fake implements DirectoryStore {
   Future<String> version(String path) async {
     await versionGate?.future;
     if (versionFailure != null) throw versionFailure!;
-    return 'version:$path';
+    final override = versionOverrides[path];
+    if (override != null) return override;
+    final stat = (await scanSnapshot()).files[path];
+    return stat == null
+        ? 'version:$path'
+        : '${stat.size}:${stat.modified.microsecondsSinceEpoch}';
   }
 
   @override
@@ -273,6 +279,7 @@ void main() {
     _BrowserStore.delayCreation = false;
     _BrowserStore.versionGate = null;
     _BrowserStore.versionFailure = null;
+    _BrowserStore.versionOverrides.clear();
     _BrowserStore.created.clear();
     _BrowserStore.slowPreview = false;
     _BrowserStore.portrait = null;
@@ -353,6 +360,27 @@ void main() {
     expect(find.text('Files store text content'), findsNothing);
     expect(
       find.byKey(const Key('unified-compact-preview-panel')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('opening an ordinary file rejects a stale displayed version', (
+    tester,
+  ) async {
+    await pumpBrowser(tester);
+    _BrowserStore.versionOverrides['root.txt'] = 'replacement-version';
+
+    await tester.tap(find.text('root.txt'));
+    await tester.tap(find.text('root.txt'));
+    await tester.pumpAndSettle();
+
+    expect(_BrowserStore.nativePathCalls, isNot(contains('root.txt')));
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(
+      find.text(AppLocalizations.of(tester.element(
+        find.byType(UnifiedFilesBrowserPage),
+      ))!
+          .taskFlowUiSelectedFilesUnavailable(1)),
       findsOneWidget,
     );
   });
