@@ -17,7 +17,6 @@ import '../services/llm_model_group_provider.dart';
 import '../services/llm_credential_store.dart';
 import '../services/provider_credential_resolution.dart';
 import '../services/provider_model_migration.dart';
-import '../services/data_migration_service.dart';
 
 export '../models/tts_models.dart';
 export '../models/mcp_provider_group.dart';
@@ -744,6 +743,13 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
           return;
         }
         if (json == null) {
+          final currentSource = prefs.getString('provider_entries');
+          if (currentSource != null) {
+            final removed = await prefs.remove('provider_entries');
+            if (!removed || prefs.getString('provider_entries') != null) {
+              throw StateError('Failed to remove backed up provider entries.');
+            }
+          }
           _providerEntriesSourceUnreadable = false;
           _reloadBeforeNextMutation = false;
           _loadedProviderEntriesSourceJson = null;
@@ -964,7 +970,7 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
           debugPrint('Failed to load LLM model groups for model selectors.');
           llmModelGroupCatalogUnavailable = true;
         }
-        _loadedProviderEntriesSourceJson = providerEntriesJsonForLoad;
+        _loadedProviderEntriesSourceJson = prefs.getString('provider_entries');
         if (!mounted) return;
         state = ProviderEntriesState(
           entries: entries,
