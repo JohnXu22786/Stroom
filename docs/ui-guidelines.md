@@ -95,7 +95,20 @@ Check helper/error text at large text scale and in longer translations. Keep tou
 
 The shared menu style is in [`lib/widgets/stroom_menu_style.dart`](../lib/widgets/stroom_menu_style.dart), attached to both themes in [`lib/application.dart`](../lib/application.dart). It uses `surfaceContainerHigh`, transparent surface tint, 16 dp corners, and a 0.5 dp `outlineVariant` stroke at 35% alpha; the Material 3 `DropdownMenu` style uses 8 dp elevation. Legacy `DropdownButton` widgets do not inherit a global menu radius, so the 33 current legacy call sites set the shared surface and radius locally. See the complete current [call-site inventory](ui-popup-dropdown-inventory.md).
 
-Use a popup for a short set of contextual actions or a compact selection. Use a dialog when the user must decide or enter focused information before continuing. Use a bottom sheet for a larger contextual picker or content that benefits from a tall, scrollable surface. Use a snackbar for brief, non-blocking confirmation; persistent or actionable warnings need a more visible banner/inline state. Tooltips explain controls without replacing visible labels.
+Use a popup for a short set of contextual actions or a compact selection. Use a dialog when the user must decide or enter focused information before continuing. Use a bottom sheet for a larger contextual picker or content that benefits from a tall, scrollable surface. Use an island feedback surface for brief, non-blocking confirmations; persistent or actionable warnings need a more visible banner/inline state. Tooltips explain controls without replacing visible labels.
+
+### Brief confirmations use the island surface
+
+Use `IslandFeedback.showText` or `IslandFeedback.show` from
+`lib/widgets/island_feedback.dart` for immediate short, non-blocking confirmations,
+including import and capture results. These confirmations are local visual
+feedback only: they do not enter the notification inbox or invoke system
+notification behavior. Use a severity kind when needed and provide a batch
+message builder for repeated compatible updates. Capture the caller's context
+before asynchronous work or route dismissal with
+`final feedback = IslandFeedback.capture(context);`, then call
+`feedback.showText(...)` or `feedback.show(...)` when the work completes. Do not
+add new bottom snackbars for brief confirmations.
 
 #### Responsive modal bottom-origin panels
 
