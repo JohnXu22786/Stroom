@@ -25,6 +25,11 @@ class _ReasoningEffortTrack extends RoundedRectSliderTrackShape {
 
   final int tickCount;
 
+  // The continuous slider uses this rect for both hit testing and thumb
+  // travel. Inset it once, without Flutter's extra rounded-track clamp.
+  @override
+  bool get isRounded => false;
+
   @override
   Rect getPreferredRect({
     required RenderBox parentBox,
@@ -33,12 +38,18 @@ class _ReasoningEffortTrack extends RoundedRectSliderTrackShape {
     bool isEnabled = false,
     bool isDiscrete = false,
   }) {
-    return super.getPreferredRect(
+    final track = super.getPreferredRect(
       parentBox: parentBox,
       offset: offset,
       sliderTheme: sliderTheme,
       isEnabled: isEnabled,
       isDiscrete: isDiscrete,
+    );
+    if (track.width <= track.height) return track;
+    return Rect.fromCenter(
+      center: track.center,
+      width: track.width - track.height,
+      height: track.height,
     );
   }
 
@@ -56,7 +67,8 @@ class _ReasoningEffortTrack extends RoundedRectSliderTrackShape {
     bool isEnabled = false,
     double additionalActiveTrackHeight = 2,
   }) {
-    super.paint(
+    // Paint the full rounded rail, including the caps beyond thumb travel.
+    const RoundedRectSliderTrackShape().paint(
       context,
       offset,
       parentBox: parentBox,
@@ -76,24 +88,24 @@ class _ReasoningEffortTrack extends RoundedRectSliderTrackShape {
       isEnabled: isEnabled,
       isDiscrete: isDiscrete,
     );
-    final radius = (rect.width / (tickCount - 1) / 6.1).clamp(0.0, 5.0);
-    final canvas = context.canvas;
+    final tick = sliderTheme.tickMarkShape!;
+    final spacing = rect.width / (tickCount - 1);
+    final size = tick.getPreferredSize(
+      sliderTheme: sliderTheme,
+      isEnabled: isEnabled,
+    );
+    if (spacing < 3 * size.width) return;
     for (var index = 0; index < tickCount; index++) {
-      final selectedFraction = textDirection == TextDirection.ltr
-          ? (thumbCenter.dx - rect.left) / rect.width
-          : (rect.right - thumbCenter.dx) / rect.width;
-      final isActive = index / (tickCount - 1) <= selectedFraction;
-      final paint = Paint()
-        ..color =
-            (isActive
-                ? sliderTheme.activeTickMarkColor
-                : sliderTheme.inactiveTickMarkColor) ??
-            Colors.transparent;
-      final fraction = index / (tickCount - 1);
-      final x = textDirection == TextDirection.ltr
-          ? rect.left + rect.width * fraction
-          : rect.right - rect.width * fraction;
-      canvas.drawCircle(Offset(x, rect.center.dy), radius, paint);
+      tick.paint(
+        context,
+        Offset(rect.left + index * spacing, rect.center.dy),
+        parentBox: parentBox,
+        sliderTheme: sliderTheme,
+        enableAnimation: enableAnimation,
+        textDirection: textDirection,
+        thumbCenter: thumbCenter,
+        isEnabled: isEnabled,
+      );
     }
   }
 }

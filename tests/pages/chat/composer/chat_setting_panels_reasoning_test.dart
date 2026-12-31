@@ -565,6 +565,20 @@ void main() {
           (widget) => widget is Semantics && widget.properties.slider == true,
         ),
       );
+      // The endpoint ticks and thumb centers share one radius of inset.
+      final control = find.byType(Slider);
+      final theme = SliderTheme.of(tester.element(control));
+      final box = tester.renderObject<RenderBox>(control);
+      final travel = theme.trackShape!.getPreferredRect(
+        parentBox: box,
+        sliderTheme: theme.copyWith(
+          padding: EdgeInsets.zero,
+          overlayShape: const RoundSliderOverlayShape(),
+        ),
+      );
+      expect(travel.left, 24);
+      expect(travel.right, box.size.width - 24);
+      expect(theme.trackShape!.isRounded, isFalse);
       expect(semantics.properties.value, 'max');
       expect(semantics.properties.increasedValue, 'medium');
       expect(semantics.properties.onIncrease, isNotNull);
