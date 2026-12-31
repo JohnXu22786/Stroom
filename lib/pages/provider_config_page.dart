@@ -75,6 +75,7 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
 
   Future<void> _persistImportedMcpConfiguration(
     List<McpServerConfig> imported,
+    Map<String, dynamic>? importReview,
   ) async {
     final notifier = ref.read(providerEntriesProvider.notifier);
     final currentEntry = notifier.findEntry(widget.entryId);
@@ -113,6 +114,9 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
     final importedConfigIds = <String>{};
     for (final server in imported) {
       final typeConfig = server.toMap();
+      if (importReview != null) {
+        typeConfig['importReview'] = Map<String, dynamic>.from(importReview);
+      }
       final importedConfig = ProviderConfigItem(
         providerName: server.name,
         groupId: group.id,
@@ -635,6 +639,9 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
     final isVendor = typeConfig?['isVendor'] as bool? ?? false;
     final isHttpTool = typeConfig?['isHttpTool'] as bool? ?? false;
     final transport = typeConfig?['transport'] as String? ?? 'sse';
+    final importReview = typeConfig?['importReview'];
+    final reviewRecord =
+        importReview is Map ? Map<String, dynamic>.from(importReview) : null;
     final integrationType = isHttpTool
         ? 'HTTP 搜索'
         : 'MCP · ${transport == 'stdio' ? 'stdio' : 'SSE'}';
@@ -669,6 +676,36 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
       subtitle: subtitle,
       apiKeyHint: typeConfig?['apiKeyHint'] as String?,
       mcpDescription: typeConfig?['description'] as String?,
+      reviewRecord: reviewRecord,
+      onReviewTap: reviewRecord == null
+          ? null
+          : () => showDialog<void>(
+                context: context,
+                builder: (context) => AlertDialog(
+                  title: Text(
+                      reviewRecord['status'] == 'reviewed' ? '导入审核记录' : '导入记录'),
+                  content: SingleChildScrollView(
+                    child: Text([
+                      reviewRecord['status'] == 'reviewed'
+                          ? '状态：AI 已审核'
+                          : '状态：跳过 AI 审核',
+                      if (reviewRecord['reviewedAt'] is String)
+                        '时间：${reviewRecord['reviewedAt']}',
+                      if (reviewRecord['provider'] is String &&
+                          reviewRecord['model'] is String)
+                        '模型：${reviewRecord['provider']} / ${reviewRecord['model']}',
+                      if (reviewRecord['report'] is String)
+                        '\n${reviewRecord['report']}',
+                    ].join('\n')),
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('关闭'),
+                    ),
+                  ],
+                ),
+              ),
       dragHandle: ReorderableDragStartListener(
         index: groupIndex,
         child: const Icon(Icons.drag_handle, color: Colors.grey),
@@ -1026,7 +1063,8 @@ class _McpPageIntro extends StatelessWidget {
 }
 
 class _McpImportDialog extends ConsumerStatefulWidget {
-  final Future<void> Function(List<McpServerConfig>) onImport;
+  final Future<void> Function(List<McpServerConfig>, Map<String, dynamic>?)
+      onImport;
   const _McpImportDialog({required this.onImport});
   @override
   ConsumerState<_McpImportDialog> createState() => _McpImportDialogState();
@@ -1068,6 +1106,7 @@ class _McpImportDialogState extends ConsumerState<_McpImportDialog> {
   int _selectedTargetIndex = 0;
   String? _retrySource;
   List<McpServerConfig>? _retryConfigs;
+  Map<String, dynamic>? _importReview;
 
   static Uri? _httpOrigin(String value) {
     final uri = Uri.tryParse(value);
@@ -1108,7 +1147,7 @@ class _McpImportDialogState extends ConsumerState<_McpImportDialog> {
       _error = null;
     });
     try {
-      await widget.onImport(configs);
+      await widget.onImport(configs, _importReview);
       if (mounted) Navigator.pop(context);
     } catch (e) {
       if (mounted) {
@@ -1292,7 +1331,15 @@ class _McpImportDialogState extends ConsumerState<_McpImportDialog> {
                         child: const Text('导入（保持禁用）'))
                   ],
                 ));
-        if (accepted == true && mounted) await _finishImport(configs);
+        if (accepted == true && mounted) {
+          _importReview = _reviewRecord(
+            status: 'reviewed',
+            provider: approvedTarget.providerName,
+            model: approvedTarget.modelId,
+            report: report,
+          );
+          await _finishImport(configs);
+        }
         return;
       } catch (e) {
         if (!mounted) return;
@@ -1318,11 +1365,37 @@ class _McpImportDialogState extends ConsumerState<_McpImportDialog> {
                   ],
                 ));
         if (choice == 'retry') return _runImport();
-        if (choice == 'skip' && mounted) await _finishImport(configs);
+        if (choice == 'skip' && mounted) {
+          _importReview = _reviewRecord(status: 'skipped');
+          await _finishImport(configs);
+        }
         return;
       }
     }
-    if (mounted) await _finishImport(configs);
+    if (mounted) {
+      _importReview = _reviewRecord(status: 'skipped');
+      await _finishImport(configs);
+    }
+  }
+
+  Map<String, dynamic> _reviewRecord({
+    required String status,
+    String? provider,
+    String? model,
+    String? report,
+  }) {
+    final boundedReport = report?.trim() ?? '';
+    final record = <String, dynamic>{
+      'status': status,
+      'reviewedAt': DateTime.now().toUtc().toIso8601String(),
+    };
+    if (provider != null) record['provider'] = provider;
+    if (model != null) record['model'] = model;
+    if (report != null) {
+      record['report'] = boundedReport.substring(
+          0, boundedReport.length > 4000 ? 4000 : boundedReport.length);
+    }
+    return record;
   }
 
   @override
@@ -1551,6 +1624,8 @@ class _McpConfigCard extends StatelessWidget {
   final String subtitle;
   final String? apiKeyHint;
   final String? mcpDescription;
+  final Map<String, dynamic>? reviewRecord;
+  final VoidCallback? onReviewTap;
   final Widget dragHandle;
   final VoidCallback? onSettings;
   final IconData settingsIcon;
@@ -1571,6 +1646,8 @@ class _McpConfigCard extends StatelessWidget {
     required this.subtitle,
     required this.apiKeyHint,
     required this.mcpDescription,
+    this.reviewRecord,
+    this.onReviewTap,
     required this.dragHandle,
     required this.onSettings,
     this.settingsIcon = Icons.tune,
@@ -1737,6 +1814,20 @@ class _McpConfigCard extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ],
+                        if (reviewRecord != null) ...[
+                          const SizedBox(height: 3),
+                          Text(
+                            reviewRecord!['status'] == 'reviewed'
+                                ? '导入审核：已审核 · ${reviewRecord!['reviewedAt'] ?? ''}'
+                                : '导入审核：已跳过 · ${reviewRecord!['reviewedAt'] ?? ''}',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: cs.onSurfaceVariant,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -1749,6 +1840,14 @@ class _McpConfigCard extends StatelessWidget {
                       ),
                       onPressed: onSettings,
                       tooltip: settingsTooltip,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(),
+                    ),
+                  if (onReviewTap != null)
+                    IconButton(
+                      icon: const Icon(Icons.fact_check_outlined, size: 20),
+                      onPressed: onReviewTap,
+                      tooltip: '查看导入审核记录',
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(),
                     ),

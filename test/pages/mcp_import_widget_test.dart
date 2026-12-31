@@ -78,10 +78,16 @@ void main() {
     expect(entry.configs.single.groupId, isNotNull);
     expect(
         notifier.findMcpGroup(entry.configs.single.groupId!)!.enabled, isFalse);
+    final review = entry.configs.single.models.single.typeConfig['importReview']
+        as Map<String, dynamic>;
+    expect(review['status'], 'skipped');
+    expect(review['reviewedAt'], isA<String>());
+    expect(review.containsKey('report'), isFalse);
     expect(find.text('AI 审核建议'), findsNothing);
 
     final card = find.byKey(const ValueKey('config_mcp_0'));
     await tester.scrollUntilVisible(card, 200);
+    expect(find.textContaining('导入审核：已跳过'), findsOneWidget);
     await tester.tap(card);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
