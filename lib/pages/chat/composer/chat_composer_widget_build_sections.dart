@@ -22,12 +22,45 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
                 : const Duration(milliseconds: 350),
             curve: Curves.easeOutCubic,
             alignment: Alignment.centerLeft,
-            child: SizedBox.square(
-              key: _cameraPreviewDestinationKey,
-              dimension: 56,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: Image.memory(_cameraCapturePreview!, fit: BoxFit.cover),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              widthFactor: 1,
+              heightFactor: 1,
+              child: SizedBox.square(
+                key: _cameraPreviewDestinationKey,
+                dimension: 56,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Image.memory(
+                        _cameraCapturePreview!,
+                        fit: BoxFit.cover,
+                        gaplessPlayback: true,
+                      ),
+                      if (_cameraCapturePreviewSaving)
+                        const Center(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: Colors.black54,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Padding(
+                              padding: EdgeInsets.all(5),
+                              child: SizedBox.square(
+                                dimension: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
@@ -74,16 +107,25 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
                             child: Image.memory(
                               pending.previewBytes!,
                               fit: BoxFit.cover,
+                              gaplessPlayback: true,
                             ),
                           ),
                           if (pending.saving)
-                            const Positioned(
-                              right: 2,
-                              bottom: 2,
-                              child: SizedBox.square(
-                                dimension: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
+                            const Center(
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: Colors.black54,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Padding(
+                                  padding: EdgeInsets.all(5),
+                                  child: SizedBox.square(
+                                    dimension: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
@@ -318,6 +360,7 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
         widget.canSubmit?.call() != false &&
         _savingImages.isEmpty &&
         _pendingAttachmentImports.isEmpty &&
+        _cameraCapturePreview == null &&
         (hasText || hasAttachments);
     // Rebuild the menu from the current provider values after Back so the
     // tools count and reasoning status reflect changes made in subpanels.
@@ -788,6 +831,7 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
         widget.canSubmit?.call() != false &&
         _savingImages.isEmpty &&
         _pendingAttachmentImports.isEmpty &&
+        _cameraCapturePreview == null &&
         (_textController.text.trim().isNotEmpty ||
             _pendingAttachments.isNotEmpty);
     final label = isStreaming ? l10n.chatStopGeneration : l10n.actionSend;

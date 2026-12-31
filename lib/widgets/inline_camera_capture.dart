@@ -6,15 +6,29 @@ import 'dart:typed_data';
 import 'package:camera/camera.dart';
 import 'package:image/image.dart' as image;
 import 'package:flutter/foundation.dart'
-    show kIsWeb, defaultTargetPlatform, TargetPlatform, visibleForTesting;
+    show
+        kIsWeb,
+        defaultTargetPlatform,
+        TargetPlatform,
+        compute,
+        visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show DeviceOrientation;
 import 'package:image_picker/image_picker.dart';
 
+import 'camera_photo_file_stub.dart'
+    if (dart.library.io) 'camera_photo_file_io.dart'
+    as camera_photo_file;
+
 import '../l10n/app_localizations.dart';
+import '../pages/image_editor_route.dart';
 import '../services/camera_capture_preferences.dart';
 
 typedef SystemCameraPicker = Future<XFile?> Function();
+
+/// Releases camera-owned processed files after the caller has copied their bytes.
+Future<void> cleanupCameraPhotoFile(XFile file) =>
+    camera_photo_file.deleteOwnedCameraPhoto(file.path);
 
 abstract interface class InlineCameraSession {
   bool get isBackCamera;
@@ -59,6 +73,8 @@ Future<XFile?> pickPhotoWithStroomCamera(
   GlobalKey? originKey,
   GlobalKey? captureDestinationKey,
   Future<void> Function(Uint8List bytes)? onCapturedPreview,
+  Future<void> Function(Uint8List bytes)? onCapturedPreviewUpdated,
+  VoidCallback? onCapturedPreviewLanded,
   double? maxWidth,
   double? maxHeight,
   int? imageQuality,
@@ -98,6 +114,8 @@ Future<XFile?> pickPhotoWithStroomCamera(
       captureDestinationKey: captureDestinationKey,
       systemPicker: systemPicker,
       onCapturedPreview: onCapturedPreview,
+      onCapturedPreviewUpdated: onCapturedPreviewUpdated,
+      onCapturedPreviewLanded: onCapturedPreviewLanded,
       testCameraSessions: testCameraSessions,
       maxWidth: maxWidth,
       maxHeight: maxHeight,
@@ -131,6 +149,8 @@ Future<XFile?> _showAnchoredCamera(
   required GlobalKey captureDestinationKey,
   required SystemCameraPicker systemPicker,
   required Future<void> Function(Uint8List bytes)? onCapturedPreview,
+  required Future<void> Function(Uint8List bytes)? onCapturedPreviewUpdated,
+  required VoidCallback? onCapturedPreviewLanded,
   required InlineCameraSessionFactory? testCameraSessions,
   required double? maxWidth,
   required double? maxHeight,
@@ -174,6 +194,7 @@ Future<XFile?> _showAnchoredCamera(
   late final OverlayEntry entry;
   late final LocalHistoryEntry history;
   var finished = false;
+  final cameraVisible = ValueNotifier(true);
 
   void finish(XFile? file) {
     if (finished) return;
@@ -181,6 +202,7 @@ Future<XFile?> _showAnchoredCamera(
     if (!result.isCompleted) result.complete(file);
     entry.remove();
     history.remove();
+    cameraVisible.dispose();
   }
 
   entry = OverlayEntry(
@@ -193,6 +215,35 @@ Future<XFile?> _showAnchoredCamera(
       duration: transitionDuration,
       systemPicker: systemPicker,
       onCapturedPreview: onCapturedPreview,
+      onCapturedPreviewUpdated: onCapturedPreviewUpdated,
+      onCapturedPreviewLanded: onCapturedPreviewLanded,
+      visible: cameraVisible,
+      onOpenAdvancedEditor:
+          (bytes, fileName, sourceRect, imageSize, onSaveStarted) async {
+            cameraVisible.value = false;
+            var saveStarted = false;
+            try {
+              final result = await _launchAdvancedEditor(
+                context,
+                bytes,
+                fileName: fileName,
+                sourceRect: sourceRect ?? cameraRect,
+                surfaceRect: cameraRect,
+                imageSize: imageSize,
+                onSaveStarted: () async {
+                  saveStarted = true;
+                  cameraVisible.value = true;
+                  await onSaveStarted();
+                },
+              );
+              if (result == null && saveStarted) {
+                cameraKey.currentState?._restoreAfterAdvancedFailure();
+              }
+              return result;
+            } finally {
+              if (!finished && !saveStarted) cameraVisible.value = true;
+            }
+          },
       testCameraSessions: testCameraSessions,
       maxWidth: maxWidth,
       maxHeight: maxHeight,
@@ -238,6 +289,10 @@ class _AnchoredInlineCamera extends StatefulWidget {
     required this.duration,
     required this.systemPicker,
     required this.onCapturedPreview,
+    required this.onCapturedPreviewUpdated,
+    required this.onCapturedPreviewLanded,
+    required this.visible,
+    required this.onOpenAdvancedEditor,
     required this.testCameraSessions,
     required this.maxWidth,
     required this.maxHeight,
@@ -252,6 +307,17 @@ class _AnchoredInlineCamera extends StatefulWidget {
   final Duration duration;
   final SystemCameraPicker systemPicker;
   final Future<void> Function(Uint8List bytes)? onCapturedPreview;
+  final Future<void> Function(Uint8List bytes)? onCapturedPreviewUpdated;
+  final VoidCallback? onCapturedPreviewLanded;
+  final ValueNotifier<bool> visible;
+  final Future<Uint8List?> Function(
+    Uint8List bytes,
+    String fileName,
+    Rect? sourceRect,
+    Size? imageSize,
+    Future<void> Function() onSaveStarted,
+  )
+  onOpenAdvancedEditor;
   final InlineCameraSessionFactory? testCameraSessions;
   final double? maxWidth;
   final double? maxHeight;
@@ -306,10 +372,20 @@ class _AnchoredInlineCameraState extends State<_AnchoredInlineCamera> {
     widget.onComplete(file);
   }
 
+  void _restoreAfterAdvancedFailure() {
+    if (!mounted) return;
+    widget.visible.value = true;
+    setState(() {
+      _animatingToCapture = false;
+      _overlayVisible = true;
+      _rect = widget.cameraRect;
+    });
+  }
+
   void dismiss() => unawaited(_complete(null));
 
   Future<void> _animateCapturePreview(Uint8List bytes) async {
-    await widget.onCapturedPreview?.call(bytes);
+    final composerTransition = widget.onCapturedPreview?.call(bytes);
     await WidgetsBinding.instance.endOfFrame;
     if (!mounted) return;
     final destination = _rectForKey(widget.destinationKey, widget.overlayBox);
@@ -324,71 +400,93 @@ class _AnchoredInlineCameraState extends State<_AnchoredInlineCamera> {
               height: widget.cameraRect.height * .22,
             );
     });
+    await composerTransition;
     if (widget.duration > Duration.zero) {
       await Future<void>.delayed(widget.duration);
     }
+    widget.onCapturedPreviewLanded?.call();
+    if (mounted) widget.visible.value = false;
   }
 
   @override
-  Widget build(BuildContext context) => Positioned.fill(
-    child: BlockSemantics(
-      child: Stack(
-        children: [
-          const Positioned.fill(
-            child: ModalBarrier(
-              color: Colors.transparent,
-              dismissible: false,
-              barrierSemanticsDismissible: false,
-            ),
-          ),
-          Positioned.fill(
-            child: IgnorePointer(
-              child: AnimatedOpacity(
-                key: const ValueKey('inline-camera-overlay-dimming'),
-                opacity: _overlayVisible ? .36 : 0,
-                duration: widget.duration,
-                curve: Curves.easeOutCubic,
-                child: const ColoredBox(color: Colors.black),
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+    valueListenable: widget.visible,
+    builder: (context, visible, _) => Positioned.fill(
+      child: BlockSemantics(
+        blocking: visible,
+        child: Stack(
+          children: [
+            if (visible)
+              const Positioned.fill(
+                child: ModalBarrier(
+                  color: Colors.transparent,
+                  dismissible: false,
+                  barrierSemanticsDismissible: false,
+                ),
               ),
-            ),
-          ),
-          AnimatedPositioned.fromRect(
-            key: const ValueKey('inline-camera-overlay-position'),
-            rect: _rect,
-            duration: widget.duration,
-            curve: Curves.easeInOutCubic,
-            child: Container(
-              key: const ValueKey('inline-camera-overlay-surface'),
-              color: Colors.transparent,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(26),
-                child: FittedBox(
-                  fit: BoxFit.cover,
-                  child: SizedBox.fromSize(
-                    size: widget.cameraRect.size,
-                    child: InlineCameraCapture(
-                      inOverlay: true,
-                      transitionDuration: widget.duration,
-                      systemPicker: widget.systemPicker,
-                      onCapturedPreview: _animateCapturePreview,
-                      onComplete: _complete,
-                      testCameraSessions: widget.testCameraSessions,
-                      maxWidth: widget.maxWidth,
-                      maxHeight: widget.maxHeight,
-                      imageQuality: widget.imageQuality,
+            if (visible)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: AnimatedOpacity(
+                    key: const ValueKey('inline-camera-overlay-dimming'),
+                    opacity: _overlayVisible ? .36 : 0,
+                    duration: widget.duration,
+                    curve: Curves.easeOutCubic,
+                    child: const ColoredBox(color: Colors.black),
+                  ),
+                ),
+              ),
+            AnimatedPositioned.fromRect(
+              key: const ValueKey('inline-camera-overlay-position'),
+              rect: _rect,
+              duration: widget.duration,
+              curve: Curves.easeInOutCubic,
+              child: IgnorePointer(
+                ignoring: !visible,
+                child: Opacity(
+                  opacity: visible ? 1 : 0,
+                  child: Container(
+                    key: const ValueKey('inline-camera-overlay-surface'),
+                    color: Colors.transparent,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(26),
+                      child: FittedBox(
+                        fit: BoxFit.cover,
+                        child: SizedBox.fromSize(
+                          size: widget.cameraRect.size,
+                          child: InlineCameraCapture(
+                            inOverlay: true,
+                            transitionDuration: widget.duration,
+                            systemPicker: widget.systemPicker,
+                            onCapturedPreview: _animateCapturePreview,
+                            onCapturedPreviewUpdated:
+                                widget.onCapturedPreviewUpdated,
+                            onCapturedPreviewLanded:
+                                widget.onCapturedPreviewLanded,
+                            onAdvancedEditorFailure:
+                                _restoreAfterAdvancedFailure,
+                            onOpenAdvancedEditor: widget.onOpenAdvancedEditor,
+                            onComplete: _complete,
+                            testCameraSessions: widget.testCameraSessions,
+                            maxWidth: widget.maxWidth,
+                            maxHeight: widget.maxHeight,
+                            imageQuality: widget.imageQuality,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
-          if (_animatingToCapture)
-            Positioned.fill(
-              child: IgnorePointer(
-                child: ColoredBox(color: Colors.black.withValues(alpha: .01)),
+            if (visible && _animatingToCapture)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: ColoredBox(color: Colors.black.withValues(alpha: .01)),
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     ),
   );
@@ -403,6 +501,10 @@ class InlineCameraCapture extends StatefulWidget {
     this.testCameraSessions,
     this.systemPicker,
     this.onCapturedPreview,
+    this.onCapturedPreviewUpdated,
+    this.onCapturedPreviewLanded,
+    this.onAdvancedEditorFailure,
+    this.onOpenAdvancedEditor,
     this.maxWidth,
     this.maxHeight,
     this.imageQuality,
@@ -418,6 +520,17 @@ class InlineCameraCapture extends StatefulWidget {
   final SystemCameraPicker? systemPicker;
   @visibleForTesting
   final Future<void> Function(Uint8List bytes)? onCapturedPreview;
+  final Future<void> Function(Uint8List bytes)? onCapturedPreviewUpdated;
+  final VoidCallback? onCapturedPreviewLanded;
+  final VoidCallback? onAdvancedEditorFailure;
+  final Future<Uint8List?> Function(
+    Uint8List bytes,
+    String fileName,
+    Rect? sourceRect,
+    Size? imageSize,
+    Future<void> Function() onSaveStarted,
+  )?
+  onOpenAdvancedEditor;
   final double? maxWidth;
   final double? maxHeight;
   final int? imageQuality;
@@ -434,6 +547,7 @@ class InlineCameraCapture extends StatefulWidget {
 
 class _InlineCameraCaptureState extends State<InlineCameraCapture>
     with WidgetsBindingObserver {
+  final List<XFile> _ownedCaptureFiles = [];
   InlineCameraSession? _controller;
   List<InlineCameraSession> _cameras = const [];
   Future<void> _cameraDisposal = Future<void>.value();
@@ -448,7 +562,30 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
   bool _finishing = false;
   bool _finished = false;
   bool _shutterFlash = false;
+  bool _quickActionsExpanded = false;
+  bool _cropMode = false;
+  Rect? _cropRect;
+  Uint8List? _cropDraftBytes;
+  Uint8List? _editSourceBytes;
+  bool _capturedEdited = false;
+  bool _reviewControlsHidden = false;
+  bool _advancedEditorOpen = false;
+  int _rotationQuarterTurns = 0;
+  int _rotationTransitionDirection = 1;
+  int _rotationTransitionGeneration = 0;
+  int _cropDraftTurns = 0;
+  Size? _cropDraftImageSize;
+  int _editGeneration = 0;
+  bool _editingImage = false;
+  Size? _imageSize;
+  Offset? _cropDragStart;
   Uint8List? _capturedBytes;
+  Uint8List? _cropTransitionSource;
+  Rect? _cropTransitionRect;
+  Size? _cropTransitionImageSize;
+  XFile? _capturedFile;
+  final GlobalKey _capturePreviewKey = GlobalKey();
+  final GlobalKey _cameraSurfaceKey = GlobalKey();
   int _cameraGeneration = 0;
 
   @override
@@ -634,9 +771,11 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
           : const Duration(milliseconds: 100);
       if (shutterDuration > Duration.zero) {
         setState(() => _shutterFlash = true);
-        await Future<void>.delayed(shutterDuration);
-        if (!mounted || _finishing || _finished) return;
-        setState(() => _shutterFlash = false);
+        unawaited(
+          Future<void>.delayed(shutterDuration).then((_) {
+            if (mounted) setState(() => _shutterFlash = false);
+          }),
+        );
       }
       final nativePreviewSize = controller.previewSize;
       final previewAspectWidth = nativePreviewSize == null
@@ -668,20 +807,40 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
         mirrorHorizontally: !controller.isBackCamera,
         synchronousForTest: widget.testCameraSessions != null,
       ))!;
-      if (!mounted || _finishing || _finished) return;
+      _trackOwnedCaptureFile(file);
+      if (!mounted || _finishing || _finished) {
+        await _cleanupOwnedCaptureFiles();
+        return;
+      }
       final bytes = await file.readAsBytes();
-      if (!mounted || _finishing || _finished) return;
+      if (!mounted || _finishing || _finished) {
+        await _cleanupOwnedCaptureFiles();
+        return;
+      }
+      final dimensions = await compute(_imageDimensions, bytes);
+      final imageSize = Size(dimensions[0], dimensions[1]);
+      if (!mounted || _finishing || _finished) {
+        await _cleanupOwnedCaptureFiles();
+        return;
+      }
+      await precacheImage(MemoryImage(bytes), context);
+      if (!mounted || _finishing || _finished) {
+        await _cleanupOwnedCaptureFiles();
+        return;
+      }
       setState(() {
         _capturedBytes = bytes;
-        _finishing = true;
+        _capturedEdited = false;
+        _reviewControlsHidden = false;
+        _capturedFile = file;
+        _busy = false;
+        _quickActionsExpanded = false;
+        _cropMode = false;
+        _cropRect = null;
+        _editSourceBytes = bytes;
+        _rotationQuarterTurns = 0;
+        _imageSize = imageSize;
       });
-      final onCapturedPreview = widget.onCapturedPreview;
-      if (onCapturedPreview != null) {
-        await onCapturedPreview(bytes);
-      } else if (widget.transitionDuration > Duration.zero) {
-        await Future<void>.delayed(widget.transitionDuration);
-      }
-      if (mounted) _finish(file);
     } catch (error) {
       await _disposeController();
       if (mounted && !_finished) {
@@ -692,6 +851,368 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
         });
       }
     }
+  }
+
+  Future<void> _confirmCapture() async {
+    final file = _capturedFile;
+    final bytes = _capturedBytes;
+    if (file == null ||
+        bytes == null ||
+        _finishing ||
+        _finished ||
+        _editingImage) {
+      return;
+    }
+    _editGeneration++;
+    setState(() {
+      _finishing = true;
+      _reviewControlsHidden = true;
+    });
+    try {
+      final output = bytes;
+      final confirmed = _capturedEdited
+          ? widget.testCameraSessions != null
+                ? _testPhotoFile(output, file)
+                : await _writeCameraPhotoToTemp(output, file)
+          : file;
+      _trackOwnedCaptureFile(confirmed);
+      if (!mounted || _finished) {
+        await _cleanupOwnedCaptureFiles();
+        return;
+      }
+      final callback = widget.onCapturedPreview;
+      if (callback != null) await callback(output);
+      if (mounted) _finish(confirmed);
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _finishing = false;
+          _reviewControlsHidden = false;
+          _error = error;
+        });
+      }
+    }
+  }
+
+  void _toggleCrop() {
+    if (_finishing || _editingImage) return;
+    _editGeneration++;
+    if (_cropMode) {
+      _restoreCropDraft(exitCrop: true);
+      return;
+    }
+    setState(() {
+      _rotationTransitionGeneration = 0;
+      _cropDraftBytes = _capturedBytes;
+      _cropDraftTurns = _rotationQuarterTurns;
+      _cropDraftImageSize = _imageSize;
+      _cropMode = true;
+      _quickActionsExpanded = true;
+      _cropRect ??= const Rect.fromLTRB(.1, .18, .9, .77);
+    });
+  }
+
+  void _restoreCropDraft({required bool exitCrop}) {
+    final turnDelta = (_rotationQuarterTurns - _cropDraftTurns + 4) % 4;
+    setState(() {
+      if (turnDelta == 1 || turnDelta == 3) {
+        _rotationTransitionDirection = turnDelta == 1 ? -1 : 1;
+        _rotationTransitionGeneration++;
+      }
+      _capturedBytes = _cropDraftBytes ?? _capturedBytes;
+      _rotationQuarterTurns = _cropDraftTurns;
+      _imageSize = _cropDraftImageSize ?? _imageSize;
+      _editingImage = false;
+      if (exitCrop) {
+        _cropDraftBytes = null;
+        _cropDraftImageSize = null;
+        _cropMode = false;
+        _editingImage = false;
+      }
+    });
+  }
+
+  Future<void> _rotateQuick(int direction) async {
+    final source = _editSourceBytes ?? _capturedBytes;
+    if (source == null || _finishing || _editingImage) return;
+    final nextTurns = (_rotationQuarterTurns + direction) % 4;
+    final turns = nextTurns < 0 ? nextTurns + 4 : nextTurns;
+    final name = _capturedFile?.name ?? '';
+    final generation = ++_editGeneration;
+    setState(() => _editingImage = true);
+    try {
+      final output = await compute(_rotateImageBytes, <Object?>[
+        source,
+        turns,
+        fileExtension(name),
+      ]);
+      if (!mounted || _finishing || generation != _editGeneration) return;
+      await precacheImage(MemoryImage(output), context);
+      final dimensions = await compute(_imageDimensions, output);
+      final imageSize = Size(dimensions[0], dimensions[1]);
+      if (!mounted || _finishing || generation != _editGeneration) return;
+      setState(() {
+        _capturedBytes = output;
+        _rotationQuarterTurns = turns;
+        _rotationTransitionDirection = direction;
+        _rotationTransitionGeneration++;
+        _capturedEdited = true;
+        _imageSize = imageSize;
+        _cropRect = null;
+        _editingImage = false;
+      });
+    } catch (error) {
+      if (mounted && generation == _editGeneration) {
+        setState(() {
+          _editingImage = false;
+          _error = error;
+        });
+      }
+    }
+  }
+
+  Future<void> _applyCrop() async {
+    final bytes = _editSourceBytes ?? _capturedBytes;
+    if (bytes == null || _finishing || _editingImage) return;
+    final generation = ++_editGeneration;
+    setState(() => _editingImage = true);
+    try {
+      final crop = _cropRect ?? const Rect.fromLTRB(.1, .18, .9, .77);
+      final output = await compute(_processQuickEditBytes, <Object?>[
+        bytes,
+        _rotationQuarterTurns,
+        crop.left,
+        crop.top,
+        crop.right,
+        crop.bottom,
+        fileExtension(_capturedFile?.name ?? ''),
+      ]);
+      if (!mounted || generation != _editGeneration) return;
+      final transitionSource = _rotationQuarterTurns == 0
+          ? bytes
+          : await compute(_rotateImageBytes, <Object?>[
+              bytes,
+              _rotationQuarterTurns,
+              fileExtension(_capturedFile?.name ?? ''),
+            ]);
+      if (!mounted || generation != _editGeneration) return;
+      if (!mounted) return;
+      await precacheImage(MemoryImage(transitionSource), context);
+      if (!mounted || generation != _editGeneration) return;
+      await precacheImage(MemoryImage(output), context);
+      final dimensions = await compute(_imageDimensions, output);
+      final imageSize = Size(dimensions[0], dimensions[1]);
+      if (!mounted || generation != _editGeneration) return;
+      setState(() {
+        _cropTransitionSource = transitionSource;
+        _cropTransitionRect = crop;
+        _cropTransitionImageSize = _imageSize;
+        _cropMode = false;
+        _reviewControlsHidden = true;
+        _editingImage = false;
+      });
+      // The transition widget owns its controller and calls _finishCropTransition.
+      _pendingCropResult = (output, imageSize);
+    } catch (error) {
+      if (mounted && generation == _editGeneration) {
+        setState(() {
+          _editingImage = false;
+          _error = error;
+        });
+      }
+    }
+  }
+
+  (Uint8List, Size)? _pendingCropResult;
+
+  void _finishCropTransition() {
+    final result = _pendingCropResult;
+    if (!mounted || result == null) return;
+    setState(() {
+      _capturedBytes = result.$1;
+      _editSourceBytes = result.$1;
+      _capturedEdited = true;
+      _imageSize = result.$2;
+      _rotationQuarterTurns = 0;
+      _cropDraftBytes = null;
+      _cropDraftImageSize = null;
+      _cropRect = null;
+      _quickActionsExpanded = true;
+      _reviewControlsHidden = false;
+      _cropTransitionSource = null;
+      _cropTransitionRect = null;
+      _cropTransitionImageSize = null;
+      _pendingCropResult = null;
+    });
+  }
+
+  void _resizeCropCorner(
+    Offset delta,
+    Size photoBounds,
+    Rect fallback,
+    bool top,
+    bool left,
+  ) {
+    final current = _cropRect ?? fallback;
+    final dx = delta.dx / photoBounds.width;
+    final dy = delta.dy / photoBounds.height;
+    const minimum = .2;
+    var l = current.left;
+    var r = current.right;
+    var t = current.top;
+    var b = current.bottom;
+    if (left) {
+      l = (l + dx).clamp(0.0, r - minimum);
+    } else {
+      r = (r + dx).clamp(l + minimum, 1.0);
+    }
+    if (top) {
+      t = (t + dy).clamp(0.0, b - minimum);
+    } else {
+      b = (b + dy).clamp(t + minimum, 1.0);
+    }
+    setState(() => _cropRect = Rect.fromLTRB(l, t, r, b));
+  }
+
+  Future<void> _openAdvancedEditor() async {
+    final bytes = _capturedBytes;
+    if (bytes == null || _finishing) return;
+    final renderObject = _capturePreviewKey.currentContext?.findRenderObject();
+    Rect? sourceRect;
+    if (renderObject is RenderBox && renderObject.hasSize) {
+      final fitted = applyBoxFit(
+        BoxFit.contain,
+        _imageSize ?? renderObject.size,
+        renderObject.size,
+      ).destination;
+      sourceRect = Rect.fromCenter(
+        center: renderObject.localToGlobal(
+          renderObject.size.center(Offset.zero),
+        ),
+        width: fitted.width,
+        height: fitted.height,
+      );
+    }
+    final surfaceObject = _cameraSurfaceKey.currentContext?.findRenderObject();
+    final surfaceRect = surfaceObject is RenderBox && surfaceObject.hasSize
+        ? surfaceObject.localToGlobal(Offset.zero) & surfaceObject.size
+        : null;
+    setState(() {
+      _reviewControlsHidden = true;
+      _advancedEditorOpen = true;
+      _rotationTransitionGeneration = 0;
+    });
+    var saveStarted = false;
+    Future<void> onSaveStarted() async {
+      saveStarted = true;
+      if (mounted) {
+        setState(() {
+          _reviewControlsHidden = true;
+          _advancedEditorOpen = false;
+        });
+      }
+      await widget.onCapturedPreview?.call(bytes);
+    }
+
+    final output = widget.onOpenAdvancedEditor == null
+        ? await _launchAdvancedEditor(
+            context,
+            bytes,
+            fileName: _capturedFile?.name ?? 'camera.jpg',
+            sourceRect: sourceRect,
+            surfaceRect: surfaceRect,
+            imageSize: _imageSize,
+            onSaveStarted: onSaveStarted,
+          )
+        : await widget.onOpenAdvancedEditor!(
+            bytes,
+            _capturedFile?.name ?? 'camera.jpg',
+            sourceRect,
+            _imageSize,
+            onSaveStarted,
+          );
+    if (output == null && mounted && !saveStarted) {
+      setState(() {
+        _reviewControlsHidden = false;
+        _advancedEditorOpen = false;
+      });
+    }
+    if (output == null && mounted && saveStarted) {
+      setState(() {
+        _reviewControlsHidden = false;
+        _advancedEditorOpen = false;
+      });
+      widget.onAdvancedEditorFailure?.call();
+    }
+    if (output != null && mounted) {
+      try {
+        await precacheImage(MemoryImage(output), context);
+        final dimensions = await compute(_imageDimensions, output);
+        final imageSize = Size(dimensions[0], dimensions[1]);
+        if (!mounted) return;
+        final editedFile = widget.testCameraSessions != null
+            ? XFile.fromData(output, name: 'camera.jpg', mimeType: 'image/jpeg')
+            : await _writeCameraPhotoToTemp(
+                output,
+                _capturedFile ?? XFile('camera.jpg', mimeType: 'image/jpeg'),
+              );
+        _trackOwnedCaptureFile(editedFile);
+        if (!mounted) {
+          await _cleanupOwnedCaptureFiles();
+          return;
+        }
+        if (saveStarted) await widget.onCapturedPreviewUpdated?.call(output);
+        if (!mounted) {
+          await _cleanupOwnedCaptureFiles();
+          return;
+        }
+        setState(() {
+          _capturedBytes = output;
+          _capturedFile = editedFile;
+          _capturedEdited = true;
+          _editSourceBytes = output;
+          _rotationQuarterTurns = 0;
+          _imageSize = imageSize;
+          _cropRect = null;
+          _cropMode = false;
+        });
+        if (saveStarted) {
+          _finish(_capturedFile!);
+        } else {
+          await _confirmCapture();
+        }
+      } catch (error) {
+        if (!mounted) return;
+        setState(() {
+          _finishing = false;
+          _reviewControlsHidden = false;
+          _error = error;
+        });
+        widget.onAdvancedEditorFailure?.call();
+      }
+    }
+  }
+
+  void _retake() {
+    if (_busy || _finishing) return;
+    unawaited(_cleanupOwnedCaptureFiles());
+    _editGeneration++;
+    setState(() {
+      _capturedBytes = null;
+      _capturedEdited = false;
+      _reviewControlsHidden = false;
+      _capturedFile = null;
+      _editSourceBytes = null;
+      _imageSize = null;
+      _rotationQuarterTurns = 0;
+      _cropDraftBytes = null;
+      _cropDraftImageSize = null;
+      _cropRect = null;
+      _cropMode = false;
+      _quickActionsExpanded = false;
+      _editingImage = false;
+      _error = null;
+    });
   }
 
   Future<void> _focus(
@@ -745,24 +1266,38 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
         imageQuality: widget.imageQuality,
         synchronousForTest: widget.testCameraSessions != null,
       );
-      if (!mounted || _finishing || _finished) return;
+      if (file != null) _trackOwnedCaptureFile(file);
+      if (!mounted || _finishing || _finished) {
+        await _cleanupOwnedCaptureFiles();
+        return;
+      }
       if (file == null) {
         _finish(null);
         return;
       }
       final bytes = await file.readAsBytes();
-      if (!mounted || _finishing || _finished) return;
+      if (!mounted || _finishing || _finished) {
+        await _cleanupOwnedCaptureFiles();
+        return;
+      }
+      final dimensions = await compute(_imageDimensions, bytes);
+      final imageSize = Size(dimensions[0], dimensions[1]);
+      if (!mounted || _finishing || _finished) {
+        await _cleanupOwnedCaptureFiles();
+        return;
+      }
       setState(() {
         _capturedBytes = bytes;
-        _finishing = true;
+        _capturedEdited = false;
+        _capturedFile = file;
+        _busy = false;
+        _quickActionsExpanded = false;
+        _cropMode = false;
+        _cropRect = null;
+        _editSourceBytes = bytes;
+        _rotationQuarterTurns = 0;
+        _imageSize = imageSize;
       });
-      final onCapturedPreview = widget.onCapturedPreview;
-      if (onCapturedPreview != null) {
-        await onCapturedPreview(bytes);
-      } else if (widget.transitionDuration > Duration.zero) {
-        await Future<void>.delayed(widget.transitionDuration);
-      }
-      if (mounted) _finish(file);
     } catch (error) {
       if (mounted && !_finished) {
         setState(() {
@@ -778,6 +1313,7 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
     if (_finished) return;
     _finished = true;
     _finishing = true;
+    unawaited(_cleanupOwnedCaptureFiles(preserve: file));
     final onComplete = widget.onComplete;
     if (onComplete != null) {
       onComplete(file);
@@ -786,10 +1322,31 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
     }
   }
 
+  void _trackOwnedCaptureFile(XFile file) {
+    if (camera_photo_file.isOwnedCameraPhoto(file.path) &&
+        !_ownedCaptureFiles.any((entry) => entry.path == file.path)) {
+      _ownedCaptureFiles.add(file);
+    }
+  }
+
+  Future<void> _cleanupOwnedCaptureFiles({XFile? preserve}) async {
+    final files = List<XFile>.from(_ownedCaptureFiles);
+    _ownedCaptureFiles.clear();
+    for (final file in files) {
+      if (preserve?.path == file.path) continue;
+      try {
+        await camera_photo_file.deleteOwnedCameraPhoto(file.path);
+      } catch (_) {
+        // Temp-file cleanup must not block capture completion or disposal.
+      }
+    }
+  }
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _cameraGeneration++;
+    unawaited(_cleanupOwnedCaptureFiles());
     unawaited(_disposeController());
     super.dispose();
   }
@@ -803,28 +1360,438 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
       key: const ValueKey('inline-camera-surface'),
       borderRadius: BorderRadius.circular(26),
       child: Material(
+        key: _cameraSurfaceKey,
         color: Colors.black,
         child: LayoutBuilder(
           builder: (context, constraints) {
             final compactCamera = constraints.maxWidth < 220;
+            final compactReview = constraints.maxWidth < 330;
+            final compactCrop = constraints.maxWidth < 220;
+            final reviewInset = compactReview
+                ? math.min(4.0, constraints.maxWidth * .02)
+                : 16.0;
+            final confirmDiameter = compactReview
+                ? math.min(60.0, constraints.maxWidth * .28)
+                : 70.0;
+            final cropInset = compactCrop
+                ? math.min(4.0, constraints.maxWidth * .02)
+                : 12.0;
+            final cropConfirmDiameter = compactCrop
+                ? math.min(56.0, constraints.maxWidth * .3)
+                : 70.0;
+            // Keep a single row on very narrow screens; the compact hit targets
+            // shrink below the usual size when the layout cannot fit otherwise.
+            final cropActionSize = compactCrop
+                ? (constraints.maxWidth - 2 * cropInset - cropConfirmDiameter) /
+                      2
+                : 52.0;
+            // Preserve the one-row quick controls at physically impossible
+            // widths, accepting reduced touch targets there.
+            final reviewButtonWidth = compactReview
+                ? ((constraints.maxWidth -
+                              confirmDiameter -
+                              2 * reviewInset -
+                              2) /
+                          4)
+                      .clamp(16.0, 56.0)
+                : 56.0;
             return Stack(
               fit: StackFit.expand,
               children: [
-                if (_capturedBytes != null)
-                  widget.onCapturedPreview == null
-                      ? AnimatedScale(
-                          duration: widget.transitionDuration,
-                          scale: .22,
-                          child: AnimatedOpacity(
-                            duration: widget.transitionDuration,
-                            opacity: .35,
-                            child: Image.memory(
-                              _capturedBytes!,
-                              fit: BoxFit.cover,
+                if (_capturedBytes != null &&
+                    !_advancedEditorOpen &&
+                    _cropTransitionSource == null)
+                  GestureDetector(
+                    onTap: () {
+                      if (_cropMode) return;
+                      setState(
+                        () => _quickActionsExpanded = !_quickActionsExpanded,
+                      );
+                    },
+                    child: TweenAnimationBuilder<double>(
+                      key: ValueKey(_rotationTransitionGeneration),
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 230),
+                      curve: Curves.easeInOutCubic,
+                      tween: Tween<double>(
+                        begin: _rotationTransitionGeneration == 0
+                            ? 0
+                            : (_rotationTransitionDirection > 0 ? -.25 : .25),
+                        end: 0,
+                      ),
+                      onEnd: () {
+                        if (mounted && _rotationTransitionGeneration != 0) {
+                          setState(() => _rotationTransitionGeneration = 0);
+                        }
+                      },
+                      builder: (context, turns, child) => LayoutBuilder(
+                        builder: (context, constraints) {
+                          final viewport = Size(
+                            constraints.maxWidth,
+                            constraints.maxHeight,
+                          );
+                          final finalSize = applyBoxFit(
+                            BoxFit.contain,
+                            _imageSize ?? viewport,
+                            viewport,
+                          ).destination;
+                          final sourceSize = applyBoxFit(
+                            BoxFit.contain,
+                            Size(
+                              _imageSize?.height ?? viewport.height,
+                              _imageSize?.width ?? viewport.width,
                             ),
+                            viewport,
+                          ).destination;
+                          final t = 1 - (turns.abs() / .25).clamp(0.0, 1.0);
+                          final childSize = Size.lerp(
+                            Size(sourceSize.height, sourceSize.width),
+                            finalSize,
+                            t,
+                          )!;
+                          return Center(
+                            child: Transform.rotate(
+                              angle: turns * math.pi * 2,
+                              child: SizedBox(
+                                width: childSize.width,
+                                height: childSize.height,
+                                child: child,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                      child: Image.memory(
+                        _capturedBytes!,
+                        key: _capturePreviewKey,
+                        fit: BoxFit.contain,
+                        gaplessPlayback: true,
+                      ),
+                    ),
+                  ),
+                if (_cropTransitionSource case final source?)
+                  Positioned.fill(
+                    child: _CropCommitTransition(
+                      bytes: source,
+                      crop: _cropTransitionRect!,
+                      imageSize: _cropTransitionImageSize!,
+                      onComplete: _finishCropTransition,
+                    ),
+                  ),
+                if (_capturedBytes != null)
+                  Positioned.fill(
+                    child: AnimatedOpacity(
+                      opacity: _cropMode ? 1 : 0,
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 220),
+                      curve: Curves.easeInOutCubic,
+                      child: IgnorePointer(
+                        ignoring: !_cropMode,
+                        child: LayoutBuilder(
+                          builder: (context, cropConstraints) {
+                            final crop =
+                                _cropRect ??
+                                const Rect.fromLTRB(.1, .18, .9, .77);
+                            final photoSize = applyBoxFit(
+                              BoxFit.contain,
+                              _imageSize ??
+                                  Size(
+                                    cropConstraints.maxWidth,
+                                    cropConstraints.maxHeight,
+                                  ),
+                              Size(
+                                cropConstraints.maxWidth,
+                                cropConstraints.maxHeight,
+                              ),
+                            ).destination;
+                            final photoBounds = Rect.fromCenter(
+                              center: Offset(
+                                cropConstraints.maxWidth / 2,
+                                cropConstraints.maxHeight / 2,
+                              ),
+                              width: photoSize.width,
+                              height: photoSize.height,
+                            );
+                            final cropBounds = Rect.fromLTRB(
+                              photoBounds.left + crop.left * photoBounds.width,
+                              photoBounds.top + crop.top * photoBounds.height,
+                              photoBounds.left + crop.right * photoBounds.width,
+                              photoBounds.top +
+                                  crop.bottom * photoBounds.height,
+                            );
+                            String handlePositionValue({
+                              required bool top,
+                              required bool left,
+                              Offset movement = Offset.zero,
+                            }) {
+                              const minimum = .2;
+                              final x =
+                                  ((left ? crop.left : crop.right) +
+                                          movement.dx / photoBounds.width)
+                                      .clamp(
+                                        left ? 0.0 : crop.left + minimum,
+                                        left ? crop.right - minimum : 1.0,
+                                      );
+                              final y =
+                                  ((top ? crop.top : crop.bottom) +
+                                          movement.dy / photoBounds.height)
+                                      .clamp(
+                                        top ? 0.0 : crop.top + minimum,
+                                        top ? crop.bottom - minimum : 1.0,
+                                      );
+                              return '${(x * 100).round()}%, ${(y * 100).round()}%';
+                            }
+
+                            return Stack(
+                              children: [
+                                Positioned.fill(
+                                  child: CustomPaint(
+                                    painter: _CropMaskPainter(cropBounds),
+                                  ),
+                                ),
+                                AnimatedPositioned.fromRect(
+                                  key: const ValueKey(
+                                    'inline-camera-crop-selection',
+                                  ),
+                                  rect: cropBounds,
+                                  duration:
+                                      MediaQuery.disableAnimationsOf(context)
+                                      ? Duration.zero
+                                      : const Duration(milliseconds: 220),
+                                  curve: Curves.easeInOutCubic,
+                                  child: GestureDetector(
+                                    onPanStart: (_) => _cropDragStart = Offset(
+                                      crop.left,
+                                      crop.top,
+                                    ),
+                                    onPanUpdate: (details) {
+                                      final start = _cropDragStart;
+                                      if (start == null) return;
+                                      final current = _cropRect ?? crop;
+                                      final dx =
+                                          details.delta.dx / photoBounds.width;
+                                      final dy =
+                                          details.delta.dy / photoBounds.height;
+                                      setState(() {
+                                        final next = Rect.fromLTWH(
+                                          (current.left + dx).clamp(
+                                            0.0,
+                                            1 - current.width,
+                                          ),
+                                          (current.top + dy).clamp(
+                                            0.0,
+                                            1 - current.height,
+                                          ),
+                                          current.width,
+                                          current.height,
+                                        );
+                                        _cropRect = next;
+                                      });
+                                    },
+                                    onPanEnd: (_) => _cropDragStart = null,
+                                    child: Stack(
+                                      fit: StackFit.expand,
+                                      children: [
+                                        DecoratedBox(
+                                          decoration: BoxDecoration(
+                                            border: Border.all(
+                                              color: Colors.white,
+                                              width: 2,
+                                            ),
+                                          ),
+                                          child: CustomPaint(
+                                            painter: _CropGridPainter(),
+                                          ),
+                                        ),
+                                        Positioned(
+                                          left: 1,
+                                          top: 1,
+                                          child: _CropCornerHandle(
+                                            top: true,
+                                            left: true,
+                                            positionValue: handlePositionValue(
+                                              top: true,
+                                              left: true,
+                                            ),
+                                            increasedValue: handlePositionValue(
+                                              top: true,
+                                              left: true,
+                                              movement: const Offset(-4, -4),
+                                            ),
+                                            decreasedValue: handlePositionValue(
+                                              top: true,
+                                              left: true,
+                                              movement: const Offset(4, 4),
+                                            ),
+                                            label: AppLocalizations.of(context)!
+                                                .imageEditorCrop,
+                                            onResize: (delta) =>
+                                                _resizeCropCorner(
+                                                  delta,
+                                                  photoBounds.size,
+                                                  crop,
+                                                  true,
+                                                  true,
+                                                ),
+                                          ),
+                                        ),
+                                        Positioned(
+                                          right: 1,
+                                          top: 1,
+                                          child: _CropCornerHandle(
+                                            top: true,
+                                            left: false,
+                                            positionValue: handlePositionValue(
+                                              top: true,
+                                              left: false,
+                                            ),
+                                            increasedValue: handlePositionValue(
+                                              top: true,
+                                              left: false,
+                                              movement: const Offset(4, -4),
+                                            ),
+                                            decreasedValue: handlePositionValue(
+                                              top: true,
+                                              left: false,
+                                              movement: const Offset(-4, 4),
+                                            ),
+                                            label: AppLocalizations.of(context)!
+                                                .imageEditorCrop,
+                                            onResize: (delta) =>
+                                                _resizeCropCorner(
+                                                  delta,
+                                                  photoBounds.size,
+                                                  crop,
+                                                  true,
+                                                  false,
+                                                ),
+                                          ),
+                                        ),
+                                        Positioned(
+                                          left: 1,
+                                          bottom: 1,
+                                          child: _CropCornerHandle(
+                                            top: false,
+                                            left: true,
+                                            positionValue: handlePositionValue(
+                                              top: false,
+                                              left: true,
+                                            ),
+                                            increasedValue: handlePositionValue(
+                                              top: false,
+                                              left: true,
+                                              movement: const Offset(-4, 4),
+                                            ),
+                                            decreasedValue: handlePositionValue(
+                                              top: false,
+                                              left: true,
+                                              movement: const Offset(4, -4),
+                                            ),
+                                            label: AppLocalizations.of(context)!
+                                                .imageEditorCrop,
+                                            onResize: (delta) =>
+                                                _resizeCropCorner(
+                                                  delta,
+                                                  photoBounds.size,
+                                                  crop,
+                                                  false,
+                                                  true,
+                                                ),
+                                          ),
+                                        ),
+                                        Positioned(
+                                          right: 1,
+                                          bottom: 1,
+                                          child: _CropCornerHandle(
+                                            top: false,
+                                            left: false,
+                                            positionValue: handlePositionValue(
+                                              top: false,
+                                              left: false,
+                                            ),
+                                            increasedValue: handlePositionValue(
+                                              top: false,
+                                              left: false,
+                                              movement: const Offset(4, 4),
+                                            ),
+                                            decreasedValue: handlePositionValue(
+                                              top: false,
+                                              left: false,
+                                              movement: const Offset(-4, -4),
+                                            ),
+                                            label: AppLocalizations.of(context)!
+                                                .imageEditorCrop,
+                                            onResize: (delta) =>
+                                                _resizeCropCorner(
+                                                  delta,
+                                                  photoBounds.size,
+                                                  crop,
+                                                  false,
+                                                  false,
+                                                ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                Positioned(
+                                  left: 12,
+                                  top: 12,
+                                  child: _reviewIcon(
+                                    key: const ValueKey(
+                                      'inline-camera-crop-rotate-left',
+                                    ),
+                                    icon: Icons.rotate_left,
+                                    label: AppLocalizations.of(context)!
+                                        .imageEditorRotateLeft,
+                                    onPressed: () => _rotateQuick(-1),
+                                  ),
+                                ),
+                                Positioned(
+                                  right: 12,
+                                  top: 12,
+                                  child: _reviewIcon(
+                                    key: const ValueKey(
+                                      'inline-camera-crop-rotate-right',
+                                    ),
+                                    icon: Icons.rotate_right,
+                                    label: AppLocalizations.of(context)!
+                                        .imageEditorRotateRight,
+                                    onPressed: () => _rotateQuick(1),
+                                  ),
+                                ),
+                              ],
+                            );
+                          },
+                        ),
+                      ),
+                    ),
+                  ),
+                if (_capturedBytes != null && _error != null)
+                  Positioned(
+                    left: 12,
+                    right: 12,
+                    top: 12,
+                    child: Material(
+                      color: theme.colorScheme.errorContainer,
+                      borderRadius: BorderRadius.circular(12),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        child: Text(
+                          strings.imageEditorLoadFailed,
+                          style: TextStyle(
+                            color: theme.colorScheme.onErrorContainer,
                           ),
-                        )
-                      : Image.memory(_capturedBytes!, fit: BoxFit.cover),
+                        ),
+                      ),
+                    ),
+                  ),
                 if (_capturedBytes == null && widget.testPreview != null)
                   widget.testPreview!,
                 if (_capturedBytes == null &&
@@ -978,49 +1945,144 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
                             ),
                     ),
                   ),
-                Positioned(
-                  left: 16,
-                  top: compactCamera ? 16 : null,
-                  bottom: compactCamera ? null : 16,
-                  child: _roundAction(
-                    key: const ValueKey('inline-camera-back'),
-                    icon: Icons.arrow_back,
-                    label: strings.inlineCameraBack,
-                    onPressed: _busy || _finishing ? null : () => _finish(null),
+                if (_capturedBytes == null)
+                  Positioned(
+                    left: 16,
+                    top: compactCamera ? 16 : null,
+                    bottom: compactCamera ? null : 16,
+                    child: _roundAction(
+                      key: const ValueKey('inline-camera-back'),
+                      icon: Icons.arrow_back,
+                      label: strings.inlineCameraBack,
+                      onPressed: _busy || _finishing
+                          ? null
+                          : () => _finish(null),
+                    ),
                   ),
-                ),
-                Positioned(
-                  bottom: 12,
-                  left: 0,
-                  right: 0,
-                  child: Center(
-                    child: Semantics(
-                      button: true,
-                      label: strings.inlineCameraTakePhoto,
-                      child: InkWell(
-                        key: const ValueKey('inline-camera-shutter'),
-                        customBorder: const CircleBorder(),
-                        onTap: _busy || _finishing ? null : _capture,
-                        child: Container(
-                          width: 70,
-                          height: 70,
-                          padding: const EdgeInsets.all(5),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white, width: 3),
-                          ),
-                          child: const DecoratedBox(
+                if (_capturedBytes == null)
+                  Positioned(
+                    bottom: 12,
+                    left: 0,
+                    right: 0,
+                    child: Center(
+                      child: Semantics(
+                        button: true,
+                        label: strings.inlineCameraTakePhoto,
+                        child: InkWell(
+                          key: const ValueKey('inline-camera-shutter'),
+                          customBorder: const CircleBorder(),
+                          onTap: _busy || _finishing ? null : _capture,
+                          child: Container(
+                            width: 70,
+                            height: 70,
+                            padding: const EdgeInsets.all(5),
                             decoration: BoxDecoration(
-                              color: Colors.white,
                               shape: BoxShape.circle,
+                              border: Border.all(color: Colors.white, width: 3),
+                            ),
+                            child: const DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                shape: BoxShape.circle,
+                              ),
                             ),
                           ),
                         ),
                       ),
                     ),
                   ),
-                ),
-                if (!compactCamera)
+                if (_capturedBytes != null)
+                  Positioned(
+                    left: _cropMode ? cropInset : reviewInset,
+                    right: _cropMode ? cropInset : reviewInset,
+                    bottom: 12,
+                    child: AnimatedOpacity(
+                      opacity: _reviewControlsHidden ? 0 : 1,
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 150),
+                      child: IgnorePointer(
+                        ignoring: _reviewControlsHidden,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            AnimatedSwitcher(
+                              duration: MediaQuery.disableAnimationsOf(context)
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 220),
+                              switchInCurve: Curves.easeInOutCubic,
+                              switchOutCurve: Curves.easeInOutCubic,
+                              transitionBuilder: (child, animation) =>
+                                  IgnorePointer(
+                                    ignoring:
+                                        animation.status ==
+                                        AnimationStatus.reverse,
+                                    child: FadeTransition(
+                                      opacity: animation,
+                                      child: ScaleTransition(
+                                        scale: Tween<double>(
+                                          begin: .94,
+                                          end: 1,
+                                        ).animate(animation),
+                                        child: child,
+                                      ),
+                                    ),
+                                  ),
+                              child: _reviewLeftAction(
+                                strings,
+                                cropMode: _cropMode,
+                                expanded: _quickActionsExpanded,
+                                buttonWidth: reviewButtonWidth,
+                                cropActionSize: cropActionSize,
+                                compactCrop: compactCrop,
+                              ),
+                            ),
+                            _reviewConfirm(
+                              strings,
+                              onPressed: _cropMode
+                                  ? _applyCrop
+                                  : _confirmCapture,
+                              diameter: _cropMode
+                                  ? cropConfirmDiameter
+                                  : confirmDiameter,
+                            ),
+                            AnimatedSwitcher(
+                              duration: MediaQuery.disableAnimationsOf(context)
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 220),
+                              switchInCurve: Curves.easeInOutCubic,
+                              switchOutCurve: Curves.easeInOutCubic,
+                              transitionBuilder: (child, animation) =>
+                                  IgnorePointer(
+                                    ignoring:
+                                        animation.status ==
+                                        AnimationStatus.reverse,
+                                    child: FadeTransition(
+                                      opacity: animation,
+                                      child: ScaleTransition(
+                                        scale: Tween<double>(
+                                          begin: .94,
+                                          end: 1,
+                                        ).animate(animation),
+                                        child: child,
+                                      ),
+                                    ),
+                                  ),
+                              child: _reviewRightAction(
+                                strings,
+                                cropMode: _cropMode,
+                                expanded: _quickActionsExpanded,
+                                buttonWidth: reviewButtonWidth,
+                                cropActionSize: cropActionSize,
+                                compactCrop: compactCrop,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                if (_capturedBytes == null && !compactCamera)
                   Positioned(
                     right: 16,
                     bottom: 16,
@@ -1075,6 +2137,160 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
     );
   }
 
+  Widget _reviewLeftAction(
+    AppLocalizations strings, {
+    required bool cropMode,
+    required bool expanded,
+    required double buttonWidth,
+    required double cropActionSize,
+    required bool compactCrop,
+  }) {
+    if (cropMode) {
+      return _reviewIcon(
+        key: const ValueKey('inline-camera-crop-cancel'),
+        icon: Icons.close,
+        label: strings.actionCancel,
+        onPressed: _toggleCrop,
+        minimumSize: compactCrop ? Size(cropActionSize, cropActionSize) : null,
+      );
+    }
+    if (expanded) {
+      return _reviewCapsule([
+        (Icons.crop, strings.imageEditorCrop, _toggleCrop),
+        (
+          Icons.rotate_left,
+          strings.imageEditorRotateLeft,
+          () => _rotateQuick(-1),
+        ),
+      ], buttonWidth: buttonWidth);
+    }
+    return _reviewIcon(
+      key: const ValueKey('inline-camera-retake'),
+      icon: Icons.refresh,
+      label: strings.actionRetry,
+      onPressed: _retake,
+    );
+  }
+
+  Widget _reviewRightAction(
+    AppLocalizations strings, {
+    required bool cropMode,
+    required bool expanded,
+    required double buttonWidth,
+    required double cropActionSize,
+    required bool compactCrop,
+  }) {
+    if (cropMode) {
+      return _reviewIcon(
+        key: const ValueKey('inline-camera-crop-reset'),
+        icon: Icons.restart_alt,
+        label: strings.actionRetry,
+        minimumSize: compactCrop ? Size(cropActionSize, cropActionSize) : null,
+        onPressed: () {
+          _editGeneration++;
+          _restoreCropDraft(exitCrop: false);
+          setState(() => _cropRect = const Rect.fromLTRB(.1, .18, .9, .77));
+        },
+      );
+    }
+    if (expanded) {
+      return _reviewCapsule([
+        (
+          Icons.rotate_right,
+          strings.imageEditorRotateRight,
+          () => _rotateQuick(1),
+        ),
+        (Icons.auto_awesome, strings.actionEdit, _openAdvancedEditor),
+      ], buttonWidth: buttonWidth);
+    }
+    return _reviewIcon(
+      key: const ValueKey('inline-camera-quick-edit'),
+      icon: Icons.edit_outlined,
+      label: strings.actionEdit,
+      onPressed: () => setState(() => _quickActionsExpanded = true),
+    );
+  }
+
+  Widget _reviewConfirm(
+    AppLocalizations strings, {
+    VoidCallback? onPressed,
+    double diameter = 70,
+  }) => Semantics(
+    button: true,
+    label: strings.actionSave,
+    child: Container(
+      width: diameter,
+      height: diameter,
+      padding: const EdgeInsets.all(5),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: Colors.white, width: 3),
+      ),
+      child: IconButton.filled(
+        key: const ValueKey('inline-camera-confirm'),
+        onPressed: _finishing || _editingImage
+            ? null
+            : (onPressed ?? _confirmCapture),
+        style: IconButton.styleFrom(
+          backgroundColor: Colors.white,
+          foregroundColor: const Color(0xFF25334A),
+          padding: EdgeInsets.zero,
+          minimumSize: Size.zero,
+        ),
+        icon: const Icon(Icons.check, size: 32),
+      ),
+    ),
+  );
+
+  Widget _reviewIcon({
+    Key? key,
+    required IconData icon,
+    required String label,
+    required VoidCallback onPressed,
+    Size? minimumSize,
+  }) => IconButton.filledTonal(
+    key: key,
+    tooltip: label,
+    onPressed: _finishing || _editingImage ? null : onPressed,
+    style: IconButton.styleFrom(
+      backgroundColor: const Color(0xD922242B),
+      foregroundColor: Colors.white,
+      minimumSize: minimumSize ?? const Size(52, 52),
+    ),
+    icon: Icon(icon),
+  );
+
+  Widget _reviewCapsule(
+    List<(IconData, String, VoidCallback)> actions, {
+    required double buttonWidth,
+  }) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: const Color(0xD922242B),
+      borderRadius: BorderRadius.circular(28),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 0; i < actions.length; i++) ...[
+          if (i > 0) Container(width: 1, height: 24, color: Colors.white24),
+          IconButton(
+            key: actions[i].$1 == Icons.crop
+                ? const ValueKey('inline-camera-quick-crop')
+                : null,
+            tooltip: actions[i].$2,
+            onPressed: _finishing || _editingImage ? null : actions[i].$3,
+            constraints: BoxConstraints.tightFor(
+              width: buttonWidth,
+              height: 52,
+            ),
+            color: Colors.white,
+            icon: Icon(actions[i].$1),
+          ),
+        ],
+      ],
+    ),
+  );
+
   Widget _roundAction({
     Key? key,
     required IconData icon,
@@ -1094,6 +2310,318 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
       icon: Icon(icon),
     ),
   );
+}
+
+List<double> _imageDimensions(Uint8List bytes) {
+  final decoded = image.decodeImage(bytes);
+  if (decoded == null) throw StateError('Could not decode captured photo');
+  return <double>[decoded.width.toDouble(), decoded.height.toDouble()];
+}
+
+Uint8List _processQuickEditBytes(List<Object?> args) {
+  final bytes = args[0] as Uint8List;
+  final turns = args[1] as int;
+  final rect = Rect.fromLTRB(
+    args[2] as double,
+    args[3] as double,
+    args[4] as double,
+    args[5] as double,
+  );
+  final extension = args[6] as String;
+  final decoded = image.decodeImage(bytes);
+  if (decoded == null) throw StateError('Could not decode captured photo');
+  final rotated = turns == 0
+      ? decoded
+      : image.copyRotate(decoded, angle: turns * 90);
+  final left = (rect.left * rotated.width).round().clamp(0, rotated.width - 1);
+  final top = (rect.top * rotated.height).round().clamp(0, rotated.height - 1);
+  final width = (rect.width * rotated.width).round().clamp(
+    1,
+    rotated.width - left,
+  );
+  final height = (rect.height * rotated.height).round().clamp(
+    1,
+    rotated.height - top,
+  );
+  final cropped = image.copyCrop(
+    rotated,
+    x: left,
+    y: top,
+    width: width,
+    height: height,
+  );
+  return Uint8List.fromList(
+    extension == 'jpg' || extension == 'jpeg'
+        ? image.encodeJpg(cropped, quality: 90)
+        : image.encodePng(cropped),
+  );
+}
+
+String fileExtension(String name) => name.split('.').last.toLowerCase();
+
+Uint8List _rotateImageBytes(List<Object?> args) {
+  final bytes = args[0] as Uint8List;
+  final turns = args[1] as int;
+  final extension = args[2] as String;
+  final decoded = image.decodeImage(bytes);
+  if (decoded == null) throw StateError('Could not decode captured photo');
+  final rotated = turns == 0
+      ? decoded
+      : image.copyRotate(decoded, angle: turns * 90);
+  return Uint8List.fromList(
+    extension == 'jpg' || extension == 'jpeg'
+        ? image.encodeJpg(rotated, quality: 90)
+        : image.encodePng(rotated),
+  );
+}
+
+Future<Uint8List?> _launchAdvancedEditor(
+  BuildContext context,
+  Uint8List bytes, {
+  required String fileName,
+  required Future<void> Function() onSaveStarted,
+  Rect? sourceRect,
+  Rect? surfaceRect,
+  Size? imageSize,
+}) async {
+  Future<void>? transition;
+  final result = await openImageEditor(
+    context,
+    action: ImageEditAction.edit,
+    imageBytes: bytes,
+    fileName: fileName,
+    showSaveDialog: false,
+    cameraSourceRect: sourceRect,
+    cameraSurfaceRect: surfaceRect,
+    cameraImageSize: imageSize,
+    cameraTransitionDuration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 420),
+    onExportStarted: () => transition = onSaveStarted(),
+  );
+  await transition;
+  return result?.editedBytes;
+}
+
+class _CropMaskPainter extends CustomPainter {
+  const _CropMaskPainter(this.crop);
+  final Rect crop;
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.saveLayer(Offset.zero & size, Paint());
+    canvas.drawRect(Offset.zero & size, Paint()..color = Colors.black45);
+    canvas.drawRect(crop, Paint()..blendMode = BlendMode.clear);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _CropMaskPainter oldDelegate) =>
+      oldDelegate.crop != crop;
+}
+
+class _CropGridPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = Colors.white.withValues(alpha: .55)
+      ..strokeWidth = 1;
+    for (var i = 1; i <= 2; i++) {
+      final x = size.width * i / 3;
+      final y = size.height * i / 3;
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _CropGridPainter oldDelegate) => false;
+}
+
+class _CropCommitTransition extends StatefulWidget {
+  const _CropCommitTransition({
+    required this.bytes,
+    required this.crop,
+    required this.imageSize,
+    required this.onComplete,
+  });
+
+  final Uint8List bytes;
+  final Rect crop;
+  final Size imageSize;
+  final VoidCallback onComplete;
+
+  @override
+  State<_CropCommitTransition> createState() => _CropCommitTransitionState();
+}
+
+class _CropCommitTransitionState extends State<_CropCommitTransition>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller =
+        AnimationController(
+          vsync: this,
+          duration: const Duration(milliseconds: 240),
+        )..addStatusListener((status) {
+          if (status == AnimationStatus.completed) widget.onComplete();
+        });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        if (MediaQuery.disableAnimationsOf(context)) {
+          _controller.value = 1;
+        } else {
+          _controller.forward();
+        }
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final viewport = Size(constraints.maxWidth, constraints.maxHeight);
+      final photoSize = applyBoxFit(
+        BoxFit.contain,
+        widget.imageSize,
+        viewport,
+      ).destination;
+      final photo = Rect.fromCenter(
+        center: viewport.center(Offset.zero),
+        width: photoSize.width,
+        height: photoSize.height,
+      );
+      final selected = Rect.fromLTRB(
+        photo.left + widget.crop.left * photo.width,
+        photo.top + widget.crop.top * photo.height,
+        photo.left + widget.crop.right * photo.width,
+        photo.top + widget.crop.bottom * photo.height,
+      );
+      final aspect = selected.width / selected.height;
+      final destinationSize = applyBoxFit(
+        BoxFit.contain,
+        Size(viewport.width, viewport.width / aspect),
+        viewport,
+      ).destination;
+      final destination = Rect.fromCenter(
+        center: viewport.center(Offset.zero),
+        width: destinationSize.width,
+        height: destinationSize.height,
+      );
+      final finalScale = destination.width / selected.width;
+      final finalImageRect = Rect.fromLTWH(
+        destination.left - (selected.left - photo.left) * finalScale,
+        destination.top - (selected.top - photo.top) * finalScale,
+        photo.width * finalScale,
+        photo.height * finalScale,
+      );
+      return AnimatedBuilder(
+        animation: _controller,
+        builder: (context, _) {
+          final t = Curves.easeInOutCubic.transform(_controller.value);
+          final frame = Rect.lerp(photo, destination, t)!;
+          final imageRect = Rect.lerp(photo, finalImageRect, t)!;
+          return ClipRect(
+            child: Stack(
+              children: [
+                Positioned.fromRect(
+                  key: const ValueKey('inline-camera-crop-commit-frame'),
+                  rect: frame,
+                  child: ClipRect(
+                    child: Stack(
+                      children: [
+                        Positioned.fromRect(
+                          rect: imageRect.shift(-frame.topLeft),
+                          child: Image.memory(
+                            widget.bytes,
+                            fit: BoxFit.fill,
+                            gaplessPlayback: true,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      );
+    },
+  );
+}
+
+class _CropCornerHandle extends StatelessWidget {
+  const _CropCornerHandle({
+    required this.top,
+    required this.left,
+    required this.label,
+    required this.positionValue,
+    required this.increasedValue,
+    required this.decreasedValue,
+    required this.onResize,
+  });
+  final bool top;
+  final bool left;
+  final String label;
+  final String positionValue;
+  final String increasedValue;
+  final String decreasedValue;
+  final ValueChanged<Offset> onResize;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: label,
+    value: positionValue,
+    increasedValue: increasedValue,
+    decreasedValue: decreasedValue,
+    button: true,
+    onIncrease: () => onResize(Offset(left ? -4 : 4, top ? -4 : 4)),
+    onDecrease: () => onResize(Offset(left ? 4 : -4, top ? 4 : -4)),
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onPanUpdate: (details) => onResize(details.delta),
+      child: SizedBox(
+        width: 32,
+        height: 32,
+        child: CustomPaint(
+          painter: _CropCornerPainter(top: top, left: left),
+        ),
+      ),
+    ),
+  );
+}
+
+class _CropCornerPainter extends CustomPainter {
+  const _CropCornerPainter({required this.top, required this.left});
+  final bool top;
+  final bool left;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = Colors.white
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.square;
+    final x = left ? 1.5 : size.width - 1.5;
+    final y = top ? 1.5 : size.height - 1.5;
+    final dx = left ? 9.0 : -9.0;
+    final dy = top ? 9.0 : -9.0;
+    canvas.drawLine(Offset(x, y), Offset(x + dx, y), paint);
+    canvas.drawLine(Offset(x, y), Offset(x, y + dy), paint);
+  }
+
+  @override
+  bool shouldRepaint(_CropCornerPainter oldDelegate) =>
+      oldDelegate.top != top || oldDelegate.left != left;
 }
 
 @visibleForTesting
@@ -1168,7 +2696,20 @@ Future<XFile?> _applyPickedFileOptions(
       image.findFormatForData(processedBytes) == image.ImageFormat.png
       ? 'image/png'
       : 'image/jpeg';
-  return XFile.fromData(processedBytes, name: file.name, mimeType: mimeType);
+  return synchronousForTest
+      ? _testPhotoFile(processedBytes, file, mimeType: mimeType)
+      : _writeCameraPhotoToTemp(
+          processedBytes,
+          XFile(file.path, name: file.name, mimeType: mimeType),
+        );
+}
+
+Future<XFile> _writeCameraPhotoToTemp(Uint8List bytes, XFile source) async {
+  return camera_photo_file.writeCameraPhotoToTemp(bytes, source);
+}
+
+XFile _testPhotoFile(Uint8List bytes, XFile source, {String? mimeType}) {
+  return camera_photo_file.testPhotoFile(bytes, source, mimeType: mimeType);
 }
 
 Future<Uint8List> _applyCaptureOptions(
