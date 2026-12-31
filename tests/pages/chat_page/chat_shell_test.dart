@@ -258,12 +258,24 @@ class _LegacyOutlineStreamManager extends _LiveOutlineStreamManager {
   List<int> toolCallRoundStartsFor(String convId) => const [];
 }
 
+Finder _floatingPanelSurface() => find
+    .descendant(of: find.byType(Dialog), matching: find.byType(Material))
+    .first;
+
 Rect _composerSurfaceRect(WidgetTester tester) {
   final surface = find.byKey(const ValueKey('chat-composer-surface'));
   final decoration = find
       .descendant(of: surface, matching: find.byType(DecoratedBox))
       .first;
   return tester.getRect(decoration);
+}
+
+void configureEffort(WidgetTester tester, {String value = 'low'}) {
+  final scope = ProviderScope.containerOf(
+    tester.element(find.byType(ChatPage)),
+  );
+  scope.read(reasoningEffortEnabledProvider.notifier).state = true;
+  scope.read(reasoningParamValuesProvider.notifier).state = {'effort': value};
 }
 
 Future<void> revealComposerToolbar(WidgetTester tester) async {
@@ -1358,7 +1370,7 @@ void main() {
     await revealComposerToolbar(tester);
     await tester.tap(find.byKey(const ValueKey('chat-add')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Reasoning settings'));
+    await tester.tap(find.text('Custom parameters'));
     await tester.pumpAndSettle();
     expect(find.byType(Dialog), findsOneWidget);
     await tester.tapAt(const Offset(5, 5));
@@ -1651,6 +1663,8 @@ void main() {
     addTearDown(AttachmentStorage.resetOverridesForTesting);
     await tester.pumpWidget(shell());
     await tester.pumpAndSettle();
+    configureEffort(tester);
+    await tester.pumpAndSettle();
     final composer = find.byType(ChatComposerWidget);
     final state = tester.state<ChatComposerWidgetState>(composer);
     final initialTop = tester.getRect(composer).top;
@@ -1662,34 +1676,27 @@ void main() {
     await tester.pump();
     expect(tester.getRect(composer).top, lessThan(initialTop));
     await revealComposerToolbar(tester);
-    await tester.tap(find.text('low'));
+    await tester.tap(find.text('effort'));
     await tester.pump(const Duration(milliseconds: 300));
+    for (var frame = 0; frame < 3; frame++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
     final topWhileSaving = tester.getRect(composer).top;
-    expect(find.byType(BackdropFilter), findsOneWidget);
-    final backdropBottomWhileSaving = tester
-        .getRect(find.byType(BackdropFilter))
+    expect(find.byType(Dialog), findsOneWidget);
+    final panelBottomWhileSaving = tester
+        .getRect(_floatingPanelSurface())
         .bottom;
-    expect(backdropBottomWhileSaving, greaterThan(topWhileSaving));
-    expect(
-      backdropBottomWhileSaving,
-      lessThanOrEqualTo(tester.getRect(composer).bottom),
-    );
+    expect(panelBottomWhileSaving, closeTo(topWhileSaving, 1));
     save.complete('attachments/note.txt');
-    await tester.pump();
+    for (var frame = 0; frame < 3; frame++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
     await attachment;
     await tester.pumpAndSettle();
     expect(tester.getRect(composer).top, closeTo(topWhileSaving, 1));
-    final composerAfterSave = tester.getRect(composer);
-    final backdropBottomAfterSave = tester
-        .getRect(find.byType(BackdropFilter))
-        .bottom;
     expect(
-      backdropBottomAfterSave,
-      greaterThanOrEqualTo(composerAfterSave.top),
-    );
-    expect(
-      backdropBottomAfterSave,
-      lessThanOrEqualTo(composerAfterSave.bottom),
+      tester.getRect(_floatingPanelSurface()).bottom,
+      closeTo(tester.getRect(composer).top, 1),
     );
   });
 
@@ -1971,38 +1978,17 @@ void main() {
   testWidgets('short editor leaves a scrollable effort slider', (tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(
-      shell(
-        initialMessages: [
-          ChatMessage(
-            id: 'user',
-            role: 'user',
-            content: 'Edit me',
-            createdAt: DateTime(2026),
-          ),
-        ],
-      ),
-    );
+    await tester.pumpWidget(shell());
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.descendant(
-        of: find.byType(UserMessageMenu).first,
-        matching: find.byIcon(Icons.more_horiz),
-      ),
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.byIcon(Icons.edit_outlined).first);
-    await tester.pump();
+    configureEffort(tester);
+    await tester.pumpAndSettle();
+    await revealComposerToolbar(tester);
+    await tester.tap(find.text('effort'));
     await tester.pumpAndSettle();
     await tester.binding.setSurfaceSize(const Size(390, 160));
     await tester.pumpAndSettle();
-    final effort = find.text('low');
-    await tester.ensureVisible(effort);
-    await tester.pumpAndSettle();
-    await tester.tap(effort);
-    await tester.pumpAndSettle();
     final slider = find.byType(Slider);
+    expect(slider, findsOneWidget);
     final scroll = find
         .ancestor(of: slider, matching: find.byType(SingleChildScrollView))
         .first;
@@ -2049,25 +2035,32 @@ void main() {
     expect(result, findsOneWidget);
   });
 
-  testWidgets('custom parameters distinguish reasoning and general settings', (
+  testWidgets('reasoning and general parameters stay in their own panels', (
     tester,
   ) async {
     await tester.pumpWidget(shell(customGroups: true));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('chat-add')));
+    configureEffort(tester);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Custom parameters'));
+    await revealComposerToolbar(tester);
+    await tester.tap(find.text('effort'));
     await tester.pumpAndSettle();
+    expect(find.text('budget_tokens'), findsOneWidget);
+    expect(find.text('4096'), findsNothing);
     final reasoning = tester.getRect(find.text('budget_tokens'));
-    final general = tester.getRect(find.text('temperature'));
     expect(
       tester.getRect(find.text('Reasoning settings')).bottom,
       lessThanOrEqualTo(reasoning.top),
     );
-    expect(
-      tester.getRect(find.text('General')).top,
-      greaterThan(reasoning.bottom),
-    );
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('chat-add')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Custom parameters'));
+    await tester.pumpAndSettle();
+    final general = tester.getRect(find.text('temperature'));
+    expect(find.text('budget_tokens'), findsNothing);
     expect(
       tester.getRect(find.text('General')).bottom,
       lessThanOrEqualTo(general.top),
@@ -2100,32 +2093,36 @@ void main() {
       tester.element(find.byType(ChatPage)),
     );
     scope.read(reasoningEnabledProvider.notifier).state = false;
+    scope.read(reasoningEffortEnabledProvider.notifier).state = true;
     scope.read(reasoningParamValuesProvider.notifier).state = {
       'budget_tokens': '4096',
       'effort': 'low',
     };
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('chat-add')));
+    await revealComposerToolbar(tester);
+    await tester.tap(find.text('effort'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Custom parameters'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Disabled'), findsOneWidget);
     expect(find.text('4096'), findsOneWidget);
     final retained = tester.widget<Switch>(find.byType(Switch).first);
-    expect(retained.value, isTrue);
-    expect(retained.onChanged, isNull);
+    expect(retained.value, isFalse);
+    final value = find.text('4096');
     expect(
       tester
           .widget<InkWell>(
-            find
-                .ancestor(of: find.text('4096'), matching: find.byType(InkWell))
-                .first,
+            find.ancestor(of: value, matching: find.byType(InkWell)).first,
           )
           .onTap,
       isNull,
     );
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-add')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Custom parameters'));
+    await tester.pumpAndSettle();
+    expect(find.text('temperature'), findsOneWidget);
     expect(
-      tester.widget<Switch>(find.byType(Switch).last).onChanged,
+      tester.widget<Switch>(find.byType(Switch).first).onChanged,
       isNotNull,
     );
   });
@@ -2145,17 +2142,17 @@ void main() {
     }
 
     await activate(find.byKey(const ValueKey('chat-add')));
-    await activate(find.text('Reasoning settings'));
     await activate(find.text('Custom parameters'));
     final empty = find.textContaining('No custom parameters');
     await tester.ensureVisible(empty);
     await tester.pumpAndSettle();
     expect(empty, findsOneWidget);
     await activate(find.byIcon(Icons.arrow_back));
-    expect(find.text('Reasoning settings'), findsOneWidget);
+    expect(find.text('Attachments and settings'), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text('Attachments and settings'), findsOneWidget);
+    expect(find.byType(Dialog), findsNothing);
+    await activate(find.byKey(const ValueKey('chat-add')));
     await activate(find.byIcon(Icons.close));
     expect(find.byType(Dialog), findsNothing);
   });
@@ -2328,11 +2325,11 @@ void main() {
       await revealComposerToolbar(tester);
 
       if (openSlider) {
-        await tester.tap(find.text('low'));
+        await tester.tap(find.text('effort'));
       } else {
         await tester.tap(find.byKey(const ValueKey('chat-add')));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Reasoning settings'));
+        await tester.tap(find.text('Custom parameters'));
       }
       await tester.pumpAndSettle();
       expect(find.byType(Dialog), findsOneWidget);
@@ -2410,6 +2407,7 @@ void main() {
         final scope = ProviderScope.containerOf(
           tester.element(find.byType(ChatPage)),
         );
+        configureEffort(tester);
         scope.read(conversationsProvider.notifier).state = [
           ...scope.read(conversationsProvider),
           Conversation(
@@ -2441,16 +2439,16 @@ void main() {
         await tester.pumpAndSettle();
         expect(send.hitTestable(), findsOneWidget);
         await revealComposerToolbar(tester);
-        await tester.tap(find.text('low'));
+        await tester.tap(find.text('effort'));
         await tester.pumpAndSettle();
         final composer = find.byType(ChatComposerWidget);
-        final blur = find.byType(BackdropFilter);
+        final panel = _floatingPanelSurface();
         if (height == 160) {
           final viewport = find.byKey(
             const ValueKey('chat-page-composer-scroll'),
           );
           expect(
-            tester.getRect(blur).bottom,
+            tester.getRect(_floatingPanelSurface()).bottom,
             closeTo(tester.getRect(viewport).top, 1),
           );
           final slider = find.byType(Slider);
@@ -2462,7 +2460,7 @@ void main() {
           return;
         }
         expect(
-          tester.getRect(blur).bottom,
+          tester.getRect(_floatingPanelSurface()).bottom,
           lessThanOrEqualTo(tester.getRect(composer).top + 1),
         );
         await tester.binding.setSurfaceSize(const Size(390, 680));
@@ -2473,14 +2471,16 @@ void main() {
         addTearDown(tester.view.resetViewInsets);
         await tester.pumpAndSettle();
         expect(
-          tester.getRect(blur).bottom,
-          closeTo(tester.getRect(composer).top, 1),
+          tester.getRect(_floatingPanelSurface()).bottom,
+          lessThanOrEqualTo(tester.getRect(composer).top + 1),
         );
       },
     );
   }
   for (final width in [390.0, 1200.0]) {
-    testWidgets('effort blur follows only the panel at $width', (tester) async {
+    testWidgets('effort panel aligns above the composer at $width', (
+      tester,
+    ) async {
       await tester.binding.setSurfaceSize(Size(width, 800));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       if (width < 600) {
@@ -2491,44 +2491,60 @@ void main() {
       }
       await tester.pumpWidget(shell());
       await tester.pumpAndSettle();
+      configureEffort(tester);
+      await tester.pumpAndSettle();
+      final scope = ProviderScope.containerOf(
+        tester.element(find.byType(ChatPage)),
+      );
       final chip = find.byKey(const ValueKey('chat-model'));
       final field = find.byType(TextField).last;
       final top = tester.getRect(field).top;
       await revealComposerToolbar(tester);
-      await tester.tap(find.text('low'));
+      await tester.tap(find.text('effort'));
       await tester.pumpAndSettle();
       final slider = find.byType(Slider);
       final bounds = tester.getRect(slider);
-      final semantics = tester.getSemantics(slider).getSemanticsData();
+      final semanticsParent = find
+          .ancestor(of: slider, matching: find.byType(Semantics))
+          .first;
+      final semantics = tester.getSemantics(semanticsParent).getSemanticsData();
       expect(semantics.label, 'Reasoning effort');
       expect(semantics.value, 'low');
-      expect(semantics.increasedValue, 'medium');
       final route = ModalRoute.of(tester.element(slider))!;
-      expect(route.barrierColor, Colors.transparent);
-      final blur = tester.getRect(find.byType(BackdropFilter));
+      expect(route.barrierColor, isNot(Colors.transparent));
+      final panel = tester.getRect(_floatingPanelSurface());
       expect(
-        blur.top,
+        panel.top,
         greaterThan(
           tester.getRect(find.byKey(const ValueKey('chat-title'))).bottom,
         ),
       );
-      expect(blur.bottom, lessThanOrEqualTo(top));
-      expect(blur.contains(bounds.center), isTrue);
-      expect(blur.center.dx, closeTo(bounds.center.dx, 1));
+      expect(panel.bottom, lessThanOrEqualTo(top));
+      expect(panel.contains(bounds.center), isTrue);
+      expect(
+        panel.center.dx,
+        closeTo(tester.getRect(find.byType(ChatComposerWidget)).center.dx, 1),
+      );
       if (width > 600) {
         expect(
-          blur.left,
+          panel.left,
           greaterThan(
             tester.getRect(find.byKey(const ValueKey('rail-a'))).right,
           ),
         );
-        expect(blur.width, lessThan(width / 2));
+        expect(panel.width, closeTo(460, 1));
+      } else {
+        expect(panel.width, lessThanOrEqualTo(width - 28));
       }
-      await tester.tapAt(const Offset(20, 120));
+      await tester.tapAt(bounds.center);
+      await tester.pumpAndSettle();
+      expect(find.text('medium'), findsOneWidget);
+      expect(scope.read(reasoningParamValuesProvider)['effort'], 'medium');
+      await tester.tapAt(const Offset(5, 5));
       await tester.pumpAndSettle();
       expect(slider, findsNothing);
       expect(chip, findsOneWidget);
-      expect(find.text('low'), findsOneWidget);
+      expect(find.text('effort'), findsOneWidget);
     });
   }
 
@@ -2543,6 +2559,7 @@ void main() {
       final scope = ProviderScope.containerOf(
         tester.element(find.byType(ChatPage)),
       );
+      configureEffort(tester);
       final entries = scope.read(providerEntriesProvider).entries;
       entries.first.configs.first.models.first.reasoningParams.first.options = [
         'low',
@@ -2558,7 +2575,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       await revealComposerToolbar(tester);
-      await tester.tap(find.text('low'));
+      await tester.tap(find.text('effort'));
       await tester.pumpAndSettle();
       final slider = find.byType(Slider);
       final rect = tester.getRect(slider);
@@ -2587,8 +2604,10 @@ void main() {
   ) async {
     await tester.pumpWidget(shell());
     await tester.pumpAndSettle();
+    configureEffort(tester);
+    await tester.pumpAndSettle();
     await revealComposerToolbar(tester);
-    await tester.tap(find.text('low'));
+    await tester.tap(find.text('effort'));
     await tester.pumpAndSettle();
     expect(find.byType(Slider), findsOneWidget);
     final scope = ProviderScope.containerOf(
@@ -2604,6 +2623,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byType(Dialog), findsNothing);
+    await tester.tap(find.text('effort'));
+    await tester.pumpAndSettle();
     expect(find.text('new'), findsOneWidget);
   });
 
