@@ -31,10 +31,17 @@ Future<String?> sha256OfBlob(Object? value) async {
   final sink = _BlobDigestSink();
   final input = crypto.sha256.startChunkedConversion(sink);
   final reader = blob.stream().getReader() as web.ReadableStreamDefaultReader;
+  var complete = false;
   try {
     while (true) {
-      final result = await reader.read().toDart;
-      if (result.done) break;
+      // Bound inactivity per chunk, not just the total digest duration.
+      final result = await reader.read().toDart.timeout(
+            const Duration(seconds: 30),
+          );
+      if (result.done) {
+        complete = true;
+        break;
+      }
       final chunk = result.value;
       if (chunk == null || !chunk.isA<JSUint8Array>()) {
         throw StateError('Blob stream returned a non-byte chunk');
@@ -44,6 +51,13 @@ Future<String?> sha256OfBlob(Object? value) async {
     input.close();
     return sink.digest!.toString();
   } finally {
+    if (!complete) {
+      try {
+        await reader.cancel().toDart.timeout(const Duration(seconds: 30));
+      } catch (_) {
+        // Preserve the read/timeout error while stopping the underlying stream.
+      }
+    }
     reader.releaseLock();
   }
 }

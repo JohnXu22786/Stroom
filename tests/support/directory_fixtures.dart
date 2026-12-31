@@ -381,6 +381,7 @@ class _WidgetDirectory extends DirectoryStore {
     String? guardVersion,
     Uint8List? guardBytes,
     String? guardFingerprint,
+    Future<void> Function()? afterPrimaryGuardCheck,
   }) async {
     void verify(
         String name, String version, Uint8List? content, String? fingerprint) {
@@ -400,10 +401,11 @@ class _WidgetDirectory extends DirectoryStore {
     }
     final modified = DateTime.now();
     await prepare('${bytes.length}:${modified.microsecondsSinceEpoch}');
-    verify(source, before, expectedBytes, expectedFingerprint);
     if (guardPath != null) {
       verify(guardPath, guardVersion!, guardBytes, guardFingerprint);
+      await afterPrimaryGuardCheck?.call();
     }
+    verify(source, before, expectedBytes, expectedFingerprint);
     _file(path).writeAsBytesSync(bytes);
     _file(path).setLastModifiedSync(modified);
     return _version(path);

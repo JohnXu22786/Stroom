@@ -150,6 +150,7 @@ class _ReplaceAudioBeforeSourceEdit extends DirectoryStore {
     String? guardVersion,
     Uint8List? guardBytes,
     String? guardFingerprint,
+    Future<void> Function()? afterPrimaryGuardCheck,
   }) async {
     if (path.startsWith('$audioPath.') && path.toLowerCase().endsWith('.txt')) {
       replaced = true;
@@ -185,6 +186,7 @@ class _ReplaceAudioBeforeSourceEdit extends DirectoryStore {
       guardVersion: guardVersion,
       guardBytes: guardBytes,
       guardFingerprint: guardFingerprint,
+      afterPrimaryGuardCheck: afterPrimaryGuardCheck,
     );
   }
 }
@@ -626,11 +628,9 @@ void main() {
       throwsA(isA<DirectoryEntryUnavailable>()),
     );
     expect(racingStore.replaced, isTrue);
-    if (!kIsWeb) {
-      expect(racingStore.retainedVersion, isTrue,
-          reason:
-              '${racingStore.previousVersion} != ${racingStore.replacementVersion}');
-    }
+    expect(racingStore.retainedVersion, isTrue,
+        reason:
+            '${racingStore.previousVersion} != ${racingStore.replacementVersion}');
     expect(await store.read('source-race.wav'), Uint8List.fromList([9]));
     expect(await store.read('source-race.wav.txt'), Uint8List.fromList([65]));
   });
