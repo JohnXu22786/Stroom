@@ -982,9 +982,10 @@ void main() {
       expect(scheduler.holds(firstId), isFalse,
           reason: 'CatCatch must release its slot while awaiting selection');
       final secondId = (await service.launchFlowMany(
-          'flow', [const FlowRunInput(text: 'https://example.com/second')]))
+              'flow', [const FlowRunInput(text: 'https://example.com/second')]))
           .single;
-      final secondStartDeadline = DateTime.now().add(const Duration(seconds: 5));
+      final secondStartDeadline =
+          DateTime.now().add(const Duration(seconds: 5));
       while (!scheduler.holds(secondId) &&
           DateTime.now().isBefore(secondStartDeadline)) {
         await Future<void>.delayed(const Duration(milliseconds: 20));
