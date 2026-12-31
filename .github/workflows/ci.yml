@@ -81,6 +81,8 @@ jobs:
           cache: true
           pub-cache: true
       - run: flutter pub get
+      - name: Resolve Dart asset manifest tool dependencies
+        run: cd tools/ci/asset_manifest_tool && dart pub get
       - name: Run Dart analyzer
         run: flutter analyze --no-fatal-warnings --no-fatal-infos
       - name: Check changed files have tests

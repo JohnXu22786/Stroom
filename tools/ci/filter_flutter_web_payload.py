@@ -118,9 +118,13 @@ def filter_payload(web_root: Path) -> list[str]:
     removed = []
     for relative_path in _UNUSED_CANVASKIT_FILES:
         path = web_root / relative_path
-        if relative_path in service_worker or _has_symlinked_parent(path, web_root):
+        if (
+            relative_path in service_worker
+            or path.is_symlink()
+            or _has_symlinked_parent(path, web_root)
+        ):
             continue
-        if path.is_file() or path.is_symlink():
+        if path.is_file():
             path.unlink()
             removed.append(relative_path)
     return removed

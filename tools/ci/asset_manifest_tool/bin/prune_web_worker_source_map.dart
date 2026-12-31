@@ -63,15 +63,19 @@ bool pruneWebWorkerSourceMap(Directory webRoot) {
     return false;
   }
 
-  final manifest = _decodeManifest(binaryManifest.readAsBytesSync());
-  final encodedJson = jsonDecode(jsonManifest.readAsStringSync());
-  if (encodedJson is! String) {
-    throw const FormatException(
-      'AssetManifest.bin.json must contain a base64 string',
-    );
+  late final Map<Object?, Object?> manifest;
+  late final Map<Object?, Object?> jsonBinaryManifest;
+  try {
+    manifest = _decodeManifest(binaryManifest.readAsBytesSync());
+    final encodedJson = jsonDecode(jsonManifest.readAsStringSync());
+    if (encodedJson is! String) return false;
+    final jsonBytes = base64Decode(encodedJson);
+    jsonBinaryManifest = _decodeManifest(jsonBytes);
+  } on FileSystemException {
+    return false;
+  } on FormatException {
+    return false;
   }
-  final jsonBytes = base64Decode(encodedJson);
-  final jsonBinaryManifest = _decodeManifest(jsonBytes);
   if (!manifest.containsKey(_mapAsset) ||
       !jsonBinaryManifest.containsKey(_mapAsset)) {
     return false;
@@ -181,9 +185,8 @@ void _selfTest() {
     final actualJson = _decodeManifest(
       base64Decode(
         jsonDecode(
-              File('${assets.path}/AssetManifest.bin.json').readAsStringSync(),
-            )
-            as String,
+          File('${assets.path}/AssetManifest.bin.json').readAsStringSync(),
+        ) as String,
       ),
     );
     for (final current in [actual, actualJson]) {
@@ -217,6 +220,24 @@ void _selfTest() {
       throw StateError(
         'A map behind a symlinked package path must be preserved',
       );
+    }
+
+    final malformedRoot = Directory('${root.path}/malformed')..createSync();
+    final malformedAssets = Directory('${malformedRoot.path}/assets')
+      ..createSync();
+    final malformedMap = File('${malformedRoot.path}/$_workerMapFile');
+    malformedMap.parent.createSync(recursive: true);
+    malformedMap.writeAsStringSync('map');
+    final malformedJs = File('${malformedRoot.path}/$_workerJsFile');
+    malformedJs.parent.createSync(recursive: true);
+    malformedJs.writeAsStringSync(_sourceMapDirective);
+    File('${malformedRoot.path}/flutter_service_worker.js')
+        .writeAsStringSync('');
+    File('${malformedAssets.path}/AssetManifest.bin').writeAsBytesSync([0xff]);
+    File('${malformedAssets.path}/AssetManifest.bin.json')
+        .writeAsStringSync('{bad');
+    if (pruneWebWorkerSourceMap(malformedRoot) || !malformedMap.existsSync()) {
+      throw StateError('Malformed manifests must preserve the worker map');
     }
 
     final precachedRoot = Directory('${root.path}/precache')..createSync();

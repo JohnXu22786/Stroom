@@ -65,6 +65,24 @@ class FilterFlutterWebPayloadTest(unittest.TestCase):
                 CANVASKIT_COMPRESSED_BUDGET_BYTES,
             )
 
+    def test_preserves_leaf_symlink_at_an_unused_engine_path(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            outside = root.parent / f"{root.name}-engine-target.js"
+            outside.write_bytes(b"keep target")
+            (root / "flutter_bootstrap.js").write_text(
+                '_flutter.buildConfig = {"builds":[{"compileTarget":"dart2js",'
+                '"renderer":"canvaskit"}]};', encoding="utf-8"
+            )
+            (root / "flutter_service_worker.js").write_text("", encoding="utf-8")
+            link = root / "canvaskit/skwasm.js"
+            link.parent.mkdir(parents=True)
+            link.symlink_to(outside)
+
+            self.assertEqual(filter_payload(root), [])
+            self.assertTrue(link.is_symlink())
+            self.assertEqual(outside.read_bytes(), b"keep target")
+
     def test_preserves_payload_when_service_worker_cannot_be_read(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             root = Path(temporary_directory)
