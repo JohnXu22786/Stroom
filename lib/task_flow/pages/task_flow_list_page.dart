@@ -173,6 +173,81 @@ class TaskFlowListPage extends ConsumerWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
+                        LayoutBuilder(
+                          builder: (context, constraints) {
+                            final count = strings.taskFlowBlockCount(
+                              flow.blocks.length,
+                            );
+                            final updated = formatRelativeTime(
+                              flow.updatedAt,
+                              strings,
+                            );
+                            final baseStyle =
+                                Theme.of(context).textTheme.bodySmall ??
+                                const TextStyle();
+                            final metadataStyle = baseStyle.copyWith(
+                              color: cs.onSurfaceVariant,
+                            );
+                            final direction = Directionality.of(context);
+                            final scaler = MediaQuery.textScalerOf(context);
+                            final locale = Localizations.maybeLocaleOf(context);
+                            double measure(String value) => (TextPainter(
+                              text: TextSpan(text: value, style: metadataStyle),
+                              textDirection: direction,
+                              textScaler: scaler,
+                              locale: locale,
+                            )..layout()).width;
+
+                            final countWidth = measure(count);
+                            final updatedWidth = measure(updated);
+                            final countLabel = ConstrainedText(
+                              count,
+                              style: metadataStyle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            );
+                            final updatedLabel = ConstrainedText(
+                              updated,
+                              style: metadataStyle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.end,
+                            );
+
+                            if (countWidth + updatedWidth <=
+                                constraints.maxWidth) {
+                              return Row(
+                                children: [
+                                  countLabel,
+                                  const Spacer(),
+                                  updatedLabel,
+                                ],
+                              );
+                            }
+
+                            const gap = 8.0;
+                            final labelWidth = (constraints.maxWidth - gap)
+                                .clamp(0, double.infinity)
+                                .toDouble();
+                            final updatedSlotWidth =
+                                updatedWidth <= labelWidth / 2
+                                ? updatedWidth
+                                : labelWidth / 2;
+                            return Row(
+                              children: [
+                                Expanded(child: countLabel),
+                                const SizedBox(width: gap),
+                                SizedBox(
+                                  width: updatedSlotWidth,
+                                  child: Align(
+                                    alignment: AlignmentDirectional.centerEnd,
+                                    child: updatedLabel,
+                                  ),
+                                ),
+                              ],
+                            );
+                          },
+                        ),
                         if (flow.description.isNotEmpty)
                           ConstrainedText(
                             flow.description,
@@ -191,83 +266,16 @@ class TaskFlowListPage extends ConsumerWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final count = strings.taskFlowBlockCount(flow.blocks.length);
-                  final updated = formatRelativeTime(flow.updatedAt, strings);
-                  final baseStyle =
-                      Theme.of(context).textTheme.bodySmall ??
-                      const TextStyle();
-                  final countStyle = baseStyle.copyWith(
-                    color: cs.onSurfaceVariant,
-                  );
-                  final updatedStyle = baseStyle.copyWith(
-                    color: cs.onSurfaceVariant,
-                  );
-                  final direction = Directionality.of(context);
-                  final scaler = MediaQuery.textScalerOf(context);
-                  final locale = Localizations.maybeLocaleOf(context);
-                  double measure(String value, TextStyle style) => (TextPainter(
-                    text: TextSpan(text: value, style: style),
-                    textDirection: direction,
-                    textScaler: scaler,
-                    locale: locale,
-                  )..layout()).width;
-
-                  final countWidth = measure(count, countStyle);
-                  final updatedWidth = measure(updated, updatedStyle);
-                  final countLabel = ConstrainedText(
-                    count,
-                    style: countStyle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  );
-                  final updatedLabel = ConstrainedText(
-                    updated,
-                    style: updatedStyle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.end,
-                  );
-
-                  if (countWidth + updatedWidth <= constraints.maxWidth) {
-                    return Row(
-                      children: [countLabel, const Spacer(), updatedLabel],
-                    );
-                  }
-
-                  const gap = 8.0;
-                  final labelWidth = (constraints.maxWidth - gap)
-                      .clamp(0, double.infinity)
-                      .toDouble();
-                  final updatedSlotWidth = updatedWidth <= labelWidth / 2
-                      ? updatedWidth
-                      : labelWidth / 2;
-                  return Row(
-                    children: [
-                      Expanded(child: countLabel),
-                      const SizedBox(width: gap),
-                      SizedBox(
-                        width: updatedSlotWidth,
-                        child: Align(
-                          alignment: AlignmentDirectional.centerEnd,
-                          child: updatedLabel,
-                        ),
-                      ),
-                    ],
-                  );
-                },
-              ),
               if (flow.blocks.isNotEmpty) ...[
                 const SizedBox(height: 10),
                 Container(
+                  width: double.infinity,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
                     vertical: 8,
                   ),
                   decoration: BoxDecoration(
-                    color: cs.surfaceContainerLow,
+                    color: cs.surfaceContainerHigh,
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: SingleChildScrollView(
@@ -333,7 +341,7 @@ class TaskFlowListPage extends ConsumerWidget {
     TaskFlowTemplate template,
   ) {
     final colors = Theme.of(context).colorScheme;
-    final icon = _templateIcon(template);
+    final visual = _templateVisual(template, colors);
     return Card(
       margin: const EdgeInsets.only(bottom: 4),
       elevation: 0,
@@ -344,12 +352,16 @@ class TaskFlowListPage extends ConsumerWidget {
           width: 40,
           height: 40,
           decoration: BoxDecoration(
-            color: colors.primaryContainer,
+            color: visual.plate,
             borderRadius: BorderRadius.circular(8),
           ),
-          child: Icon(icon, color: colors.onPrimaryContainer),
+          child: Icon(visual.icon, color: visual.foreground),
         ),
-        title: Text(template.name),
+        title: ConstrainedText(
+          template.name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
         subtitle: ConstrainedText(
           template.description,
           style: Theme.of(context).textTheme.bodySmall
@@ -363,16 +375,53 @@ class TaskFlowListPage extends ConsumerWidget {
     );
   }
 
-  IconData _templateIcon(TaskFlowTemplate template) =>
-      switch (template.inputType) {
-        IOType.audio => Icons.mic_none_rounded,
-        IOType.image => Icons.image_outlined,
-        IOType.text => Icons.text_fields_rounded,
-        IOType.video => Icons.video_library_outlined,
-        IOType.url => Icons.link_rounded,
-        IOType.file => Icons.insert_drive_file_outlined,
-        IOType.any => Icons.input_rounded,
-      };
+  ({IconData icon, Color plate, Color foreground}) _templateVisual(
+    TaskFlowTemplate template,
+    ColorScheme colors,
+  ) {
+    if (template.inputType == IOType.audio) {
+      return (
+        icon: Icons.mic_none_rounded,
+        plate: colors.primaryContainer,
+        foreground: colors.onPrimaryContainer,
+      );
+    }
+    if (template.blockTypes.contains(BlockType.tts)) {
+      return (
+        icon: Icons.volume_up_rounded,
+        plate: _templateAccentPlate(BlockTypeDefinition.tts.color, colors),
+        foreground: BlockTypeDefinition.tts.color,
+      );
+    }
+    if (template.blockTypes.contains(BlockType.ocr)) {
+      return (
+        icon: Icons.document_scanner_outlined,
+        plate: _templateAccentPlate(BlockTypeDefinition.ocr.color, colors),
+        foreground: BlockTypeDefinition.ocr.color,
+      );
+    }
+
+    final icon = switch (template.inputType) {
+      IOType.audio => Icons.mic_none_rounded,
+      IOType.image => Icons.image_outlined,
+      IOType.text => Icons.text_fields_rounded,
+      IOType.video => Icons.video_library_outlined,
+      IOType.url => Icons.link_rounded,
+      IOType.file => Icons.insert_drive_file_outlined,
+      IOType.any => Icons.input_rounded,
+    };
+    return (
+      icon: icon,
+      plate: colors.primaryContainer,
+      foreground: colors.onPrimaryContainer,
+    );
+  }
+
+  Color _templateAccentPlate(Color accent, ColorScheme colors) =>
+      Color.alphaBlend(
+        accent.withValues(alpha: 0.18),
+        colors.surfaceContainerHigh,
+      );
 
   void _openTemplate(BuildContext context, TaskFlowTemplate template) {
     Navigator.of(context).push(
@@ -553,7 +602,7 @@ class TaskFlowListPage extends ConsumerWidget {
                   ],
                 ),
                 Text(
-                  strings.taskFlowTemplateIntroduction,
+                  strings.taskFlowTemplateDraftHint,
                   style: Theme.of(sheetContext).textTheme.bodyMedium
                       ?.copyWith(color: colors.onSurfaceVariant),
                 ),
@@ -569,32 +618,6 @@ class TaskFlowListPage extends ConsumerWidget {
                   ),
                   const SizedBox(height: 8),
                 ],
-                const SizedBox(height: 4),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: colors.surfaceContainerLow,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(
-                        Icons.info_outline_rounded,
-                        size: 18,
-                        color: colors.onSurfaceVariant,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          strings.taskFlowTemplateDraftHint,
-                          style: Theme.of(sheetContext).textTheme.bodySmall
-                              ?.copyWith(color: colors.onSurfaceVariant),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
               ],
             ),
           ),
@@ -609,21 +632,18 @@ class TaskFlowListPage extends ConsumerWidget {
     required VoidCallback onPressed,
   }) {
     final colors = Theme.of(context).colorScheme;
-    final icon = _templateIcon(template);
+    final visual = _templateVisual(template, colors);
 
     return Card(
       margin: EdgeInsets.zero,
       elevation: 0,
       color: colors.surfaceContainerLow,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: colors.outlineVariant),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: onPressed,
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -633,10 +653,10 @@ class TaskFlowListPage extends ConsumerWidget {
                     width: 40,
                     height: 40,
                     decoration: BoxDecoration(
-                      color: colors.primaryContainer,
+                      color: visual.plate,
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: Icon(icon, color: colors.onPrimaryContainer),
+                    child: Icon(visual.icon, color: visual.foreground),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -656,20 +676,11 @@ class TaskFlowListPage extends ConsumerWidget {
                       ],
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  FilledButton.tonal(
-                    onPressed: onPressed,
-                    child: ConstrainedText(
-                      AppLocalizations.of(context)!.taskFlowUseTemplate,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
               Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Icon(
                     Icons.tune_rounded,
@@ -682,6 +693,15 @@ class TaskFlowListPage extends ConsumerWidget {
                       template.requirements,
                       style: Theme.of(context).textTheme.bodySmall
                           ?.copyWith(color: colors.onSurfaceVariant),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton.tonal(
+                    onPressed: onPressed,
+                    child: ConstrainedText(
+                      AppLocalizations.of(context)!.taskFlowUseTemplate,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                 ],
