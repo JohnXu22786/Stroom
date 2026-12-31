@@ -9,12 +9,19 @@ import 'package:stroom/services/directory_mode.dart';
 import 'package:stroom/utils/directory_store.dart';
 
 class _DeleteGuardStore extends DirectoryStore {
-  _DeleteGuardStore(String documentsPath)
+  _DeleteGuardStore(String documentsPath, this.initialStat)
       : super.native('files', documentsPath: documentsPath);
+
+  final FileStat initialStat;
 
   @override
   Future<DirectorySnapshot> scanSnapshot() async => (
-        files: {'copy-me.txt': (size: 8, modified: DateTime(2025))},
+        files: {
+          'copy-me.txt': (
+            size: initialStat.size,
+            modified: initialStat.modified,
+          ),
+        },
         folders: const <String>{},
       );
 }
@@ -36,7 +43,10 @@ void main() {
       await root.create(recursive: true);
       await File('$rootPath/copy-me.txt').writeAsString('original');
     });
-    final store = _DeleteGuardStore(base.path);
+    final initialStat = await tester.runAsync(
+      () => File('$rootPath/copy-me.txt').stat(),
+    );
+    final store = _DeleteGuardStore(base.path, initialStat!);
     DirectoryMode.enabled = true;
     DirectoryMode.unified = true;
     DirectoryMode.open = (_) => store;
@@ -73,13 +83,19 @@ void main() {
     );
     await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
     for (var index = 0; index < 3000; index++) {
-      if (find.textContaining('Delete failed').evaluate().isNotEmpty) break;
+      if (find
+          .textContaining('Unable to access 1 selected file')
+          .evaluate()
+          .isNotEmpty) {
+        break;
+      }
       await tester.pump(const Duration(milliseconds: 100));
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 1)),
       );
     }
-    expect(find.textContaining('Delete failed'), findsOneWidget);
+    expect(find.textContaining('Unable to access 1 selected file'),
+        findsOneWidget);
     expect(
       await tester.runAsync(() => File('$rootPath/copy-me.txt').readAsString()),
       'replacement content',

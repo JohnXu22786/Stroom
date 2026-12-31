@@ -18,6 +18,7 @@ Future<BatchRenameExecution?> showBatchRenameRunDialog({
   required RenameSnapshotReader readSnapshot,
   required RenameCallback renameFile,
   required RenameCallback renameFolder,
+  bool Function()? canContinue,
   ValueChanged<List<BatchRenameChange>>? onChangesApplied,
 }) =>
     showDialog<BatchRenameExecution>(
@@ -30,6 +31,7 @@ Future<BatchRenameExecution?> showBatchRenameRunDialog({
         readSnapshot: readSnapshot,
         renameFile: renameFile,
         renameFolder: renameFolder,
+        canContinue: canContinue,
         onChangesApplied: onChangesApplied,
       ),
     );
@@ -41,6 +43,7 @@ class _RunDialog extends StatefulWidget {
   final RenameSnapshotReader readSnapshot;
   final RenameCallback renameFile;
   final RenameCallback renameFolder;
+  final bool Function()? canContinue;
   final ValueChanged<List<BatchRenameChange>>? onChangesApplied;
   const _RunDialog({
     this.plan,
@@ -49,6 +52,7 @@ class _RunDialog extends StatefulWidget {
     required this.readSnapshot,
     required this.renameFile,
     required this.renameFolder,
+    this.canContinue,
     this.onChangesApplied,
   });
   @override
@@ -111,7 +115,8 @@ class _RunDialogState extends State<_RunDialog> {
               readSnapshot: widget.readSnapshot,
               renameFile: widget.renameFile,
               renameFolder: widget.renameFolder,
-              shouldCancel: () => _cancel,
+              shouldCancel: () =>
+                  _cancel || !(widget.canContinue?.call() ?? true),
               onProgress: _progress,
             );
       if (mounted) {

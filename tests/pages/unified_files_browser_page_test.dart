@@ -127,6 +127,7 @@ class _BrowserStore extends Fake implements DirectoryStore {
   static bool slowPreview = false;
   static Uint8List? portrait;
   static bool replaceText = false;
+  static bool replaceFolder = false;
   static bool returnEmpty = false;
   static bool failScans = false;
   static bool includeVideo = false;
@@ -155,6 +156,7 @@ class _BrowserStore extends Fake implements DirectoryStore {
     return (
       files: {
         if (!replaceText) 'root.txt': (size: 12, modified: DateTime(2025)),
+        if (replaceFolder) 'Archive': (size: 9, modified: DateTime(2026)),
         'root.png': (size: 8, modified: DateTime(2025)),
         if (includeAudioCompanion)
           'voice.wav': (size: 128, modified: DateTime(2025)),
@@ -189,9 +191,9 @@ class _BrowserStore extends Fake implements DirectoryStore {
         for (var depth = 1; depth <= maxDepth; depth++)
           List.generate(depth, (i) => _level(i + 1)).join('/'),
         'Level 01/Level 02/Sibling',
-        'Archive',
+        if (!replaceFolder) 'Archive',
+        if (!replaceFolder) 'Archive/Child',
         'Archive-child',
-        'Archive/Child',
         if (includeFilesOnlyFolder) 'FilesOnly',
         if (includeLongFolders)
           for (var depth = 1; depth <= 12; depth++)
@@ -201,6 +203,28 @@ class _BrowserStore extends Fake implements DirectoryStore {
             ).join('/'),
       },
     );
+  }
+
+  @override
+  Future<List<DirectoryEntry>> list(
+      [String folder = '', int? matchingSize]) async {
+    final snapshot = await scanSnapshot();
+    bool isDirectChild(String path) {
+      final prefix = folder.isEmpty ? '' : '$folder/';
+      if (!path.startsWith(prefix)) return false;
+      return !path.substring(prefix.length).contains('/');
+    }
+
+    return [
+      for (final path in snapshot.folders.where(isDirectChild))
+        (path: path, isFolder: true),
+      for (final entry in snapshot.files.entries.where(
+        (entry) =>
+            isDirectChild(entry.key) &&
+            (matchingSize == null || entry.value.size == matchingSize),
+      ))
+        (path: entry.key, isFolder: false),
+    ];
   }
 
   @override
@@ -284,6 +308,7 @@ void main() {
     _BrowserStore.slowPreview = false;
     _BrowserStore.portrait = null;
     _BrowserStore.replaceText = false;
+    _BrowserStore.replaceFolder = false;
     _BrowserStore.returnEmpty = false;
     _BrowserStore.failScans = false;
     _BrowserStore.includeVideo = false;
@@ -2908,6 +2933,39 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Open').last, findsOneWidget);
     expect(find.text('Export').last, findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('item menu aborts when a selected file becomes a folder', (
+    tester,
+  ) async {
+    await pumpBrowser(tester);
+    await tester.longPress(find.text('root.txt'));
+    await tester.pumpAndSettle();
+
+    _BrowserStore.replaceText = true;
+    await tester.tap(find.text('Delete').last);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.textContaining('Unable to access 1 selected file'),
+        findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('folder menu aborts when its root becomes a file',
+      (tester) async {
+    await pumpBrowser(tester);
+    await tester.longPress(find.text('Archive').first);
+    await tester.pumpAndSettle();
+
+    _BrowserStore.replaceFolder = true;
+    await tester.tap(find.text('Delete').last);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.textContaining('Unable to access 1 selected file'),
+        findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

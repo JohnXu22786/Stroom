@@ -41,6 +41,7 @@ extension DirectoryMutationPlanning on DirectoryStore {
           folder,
           audioPaths: audioPaths,
         );
+        final sourceVersion = _version(snapshot[source]);
         final companion =
             !folder && snapshot.length > 1 ? snapshot.keys.last : null;
         String? available;
@@ -103,12 +104,17 @@ extension DirectoryMutationPlanning on DirectoryStore {
           companion,
           available,
           snapshot,
+          sourceVersion,
           victim,
           audioPaths,
           sourceIsAudio,
         );
       });
 }
+
+String? _version(DirectoryFileStat? stat) => stat == null
+    ? null
+    : '${stat.size}:${stat.modified.microsecondsSinceEpoch}';
 
 // A concurrent creator may add an alias or a companion during publication.
 // Apply the same rule to the planned target and the actual published family.
@@ -144,6 +150,7 @@ class DirectoryMutation {
     this.companion,
     this.keepBothPath,
     this._snapshot,
+    this.sourceVersion,
     this._victim,
     this._audioPaths,
     this._sourceIsAudio,
@@ -154,6 +161,7 @@ class DirectoryMutation {
   final String? destination;
   final bool _copy;
   final bool isFolder;
+  final String? sourceVersion;
   final String? companion;
   final String? keepBothPath;
   final Map<String, DirectoryFileStat?> _snapshot;

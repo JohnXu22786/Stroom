@@ -46,6 +46,7 @@ class UnifiedFilePlan {
   String get source => _entry.source;
   String? get destination => _entry.destination;
   bool get isFolder => _entry.isFolder;
+  String? get sourceVersion => _entry.sourceVersion;
   String? get keepBothPath => _entry.keepBothPath;
   bool get hasConflict => destination != keepBothPath;
   bool get canReplace => _entry.canReplace;
