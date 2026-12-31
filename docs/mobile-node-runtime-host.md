@@ -84,6 +84,8 @@ for installs and updates). Mobile local MCP servers run as Node
 `worker_threads` as their actual main entrypoint, with a preloaded input/output
 shim for line-oriented stdio. The Dart MCP client uses the same initialize,
 list, and call flow as desktop stdio; Android and iOS do not use `Process.start`.
+Generated `.ts` workers receive Node's `--experimental-strip-types` option so
+erasable TypeScript entrypoints work consistently on the embedded runtime.
 
 Importing a configuration does not install a package or launch Node. Package
 status and listing operations read local manifests without starting Node. An
@@ -109,12 +111,12 @@ behavior. Review CI summaries before making size or performance claims.
 The simulator test also writes temporary JavaScript (`.mjs`) and erasable
 TypeScript (`.ts`) MCP servers beneath the app's `mcp-packages/.stroom-scripts`
 directory. For each format it repeats initialize, tool discovery, tool call,
-client disposal, and runtime stop twice. It restarts the embedded runtime
+client disposal, and runtime stop five times. It restarts the embedded runtime
 between cycles, removes the temporary scripts in a `finally` block, and reports
 startup-to-tool-list and tool-call p95 latency plus before/after process memory.
-This checks the runtime path used by generated scripts without depending on the
-not-yet-merged editor UI. It is a bounded simulator regression probe; four
-cycles do not establish long-duration stability or production performance.
+This checks the runtime path used by generated scripts through the same package
+root as the editor. It is a bounded simulator regression probe; ten cycles do not
+establish long-duration stability or production performance.
 
 ## Provenance and limitations
 

@@ -308,9 +308,13 @@ function handle(request, socket) {
       }
       let worker;
       try {
+        const execArgv = [...process.execArgv];
+        if (entry.endsWith('.ts') && !execArgv.includes('--experimental-strip-types')) {
+          execArgv.push('--experimental-strip-types');
+        }
         worker = new Worker(entry, {
           argv: workerArgs,
-          execArgv: [...process.execArgv, '--require', workerShimFile],
+          execArgv: [...execArgv, '--require', workerShimFile],
           workerData: { entry, env, packageRoot: root, stroomMobileMcpWorker: true },
         });
       } catch (_) {

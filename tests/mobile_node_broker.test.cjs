@@ -390,9 +390,38 @@ test('broker starts a Node MCP worker, exchanges UTF-8 JSON lines, and stops it'
   assert.deepEqual((await duplicateDisposal).result, { stopped: true });
   assert.equal(fs.readFileSync(terminateCount, 'utf8').trim().split('\n').length, 1);
   assert.deepEqual((await host.request('runtime.start')).result, { started: true });
+  assert.equal((await host.nextEvent('npx worker exit')).event, 'mcp.exit');
+  const generatedDirectory = path.join(packageRoot, '.stroom-scripts', 'generated-ts-test');
+  fs.mkdirSync(generatedDirectory, { recursive: true });
+  const generatedTs = path.join(generatedDirectory, 'server.ts');
+  fs.writeFileSync(generatedTs, `
+type Request = { id: number; params: { value: string } };
+process.stdin.on('data', (chunk: Buffer) => {
+  const request: Request = JSON.parse(chunk.toString('utf8'));
+  process.stdout.write(JSON.stringify({
+    jsonrpc: '2.0', id: request.id,
+    result: { value: request.params.value, stripTypes: process.execArgv.includes('--experimental-strip-types') },
+  }) + '\\n');
+});
+`);
+  const generatedStart = await host.request('mcp.start', {
+    serverId: serverId(), command: 'node', args: [generatedTs], env: {}, packageRoot,
+  });
+  assert.ok(generatedStart.result, generatedStart.error);
+  const generatedId = generatedStart.result.serverId;
+  await host.request('mcp.write', {
+    serverId: generatedId,
+    line: JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'echo', params: { value } }),
+  });
+  const generatedResponse = await host.nextEvent('generated TypeScript response');
+  assert.equal(generatedResponse.id, generatedId);
+  assert.deepEqual(JSON.parse(generatedResponse.value).result,
+    { value, stripTypes: true });
+  assert.deepEqual((await host.request('mcp.stop', { serverId: generatedId })).result,
+    { stopped: true });
+  assert.equal((await host.nextEvent('generated TypeScript worker exit')).event, 'mcp.exit');
   assert.deepEqual((await manage('remove')).result,
     { name: '@scope/fixture', version: null, bytes: 0 });
-  assert.equal((await host.nextEvent('npx worker exit')).event, 'mcp.exit');
   assert.ok((await manage('remove')).result);
   fs.writeFileSync(path.join(packagePath, 'package.json'), JSON.stringify({
     name: '@scope/fixture', version: '2.0.0', bin: { 'alternate-cli-name': 'dist/server.cjs' },

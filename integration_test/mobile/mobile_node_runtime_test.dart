@@ -203,7 +203,7 @@ process.stdin.on('data', (chunk: Buffer) => {
     for (final entry in scripts.entries) {
       final script = File('${scriptDirectory.path}/${entry.key}');
       await script.writeAsString(entry.value);
-      for (var cycle = 0; cycle < 2; cycle++) {
+      for (var cycle = 0; cycle < 5; cycle++) {
         final started = DateTime.now();
         final client = McpClient(
           config: McpServerConfig.stdio(
@@ -227,7 +227,7 @@ process.stdin.on('data', (chunk: Buffer) => {
           await runtime.stop();
         }
         expect(runtime.isRunning, isFalse);
-        if (entry.key != scripts.keys.last || cycle != 1) {
+        if (entry.key != scripts.keys.last || cycle != 4) {
           await runtime.start();
         }
       }
@@ -241,11 +241,11 @@ process.stdin.on('data', (chunk: Buffer) => {
   callLatencies.sort();
   final residentAfter = await runtime.residentMemoryBytes();
   final residentDelta = residentAfter - residentBefore;
-  expect(startLatencies, hasLength(4));
-  expect(callLatencies, hasLength(4));
+  expect(startLatencies, hasLength(10));
+  expect(callLatencies, hasLength(10));
   expect(residentAfter, greaterThan(0));
   return (
-    cycles: 4,
+    cycles: 10,
     startP95Ms: startLatencies[(startLatencies.length * 0.95).ceil() - 1],
     callP95Ms: callLatencies[(callLatencies.length * 0.95).ceil() - 1],
     residentAfterBytes: residentAfter,
