@@ -76,6 +76,21 @@ class BackupValidationException implements Exception {
   String toString() => message;
 }
 
+String? _legacyAudioCompanionName(String primary, Iterable<String> paths) {
+  final matches = paths
+      .where((path) =>
+          path.length == primary.length + 4 &&
+          path.startsWith(primary) &&
+          path.substring(primary.length).toLowerCase() == '.txt')
+      .toList();
+  if (matches.length > 1) {
+    throw BackupValidationException(
+      'Ambiguous audio source companion for $primary',
+    );
+  }
+  return matches.isEmpty ? null : matches.single;
+}
+
 /// Exception thrown when a data operation cannot safely begin before any
 /// existing data is touched.
 class DataManagementPreflightException implements Exception {
@@ -6591,9 +6606,7 @@ class BackupService {
         final entry = byPath[oldName];
         if (entry == null) continue;
         final companionName = schema.root == 'tts_audio'
-            ? directoryRecordPath is String
-                ? '$oldName.txt'
-                : '$hash.txt'
+            ? _legacyAudioCompanionName(oldName, byPath.keys)
             : null;
         final companion = companionName == null ? null : byPath[companionName];
         final id = raw['id'] is String && (raw['id'] as String).isNotEmpty
@@ -7179,9 +7192,7 @@ class BackupService {
         final source = byPath[sourceName];
         if (source == null) continue;
         final companionName = schema.root == 'tts_audio'
-            ? directoryRecordPath is String
-                ? '$sourceName.txt'
-                : '$rawHash.txt'
+            ? _legacyAudioCompanionName(sourceName, byPath.keys)
             : null;
         final companion = companionName == null ? null : byPath[companionName];
         final name = raw['name'] is String && (raw['name'] as String).isNotEmpty

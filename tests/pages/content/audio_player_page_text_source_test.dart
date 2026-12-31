@@ -211,4 +211,37 @@ void main() {
     );
     expect(savedVersion, await store.version(companionPath));
   });
+
+  test('implicit source lookup preserves mixed-case companion suffix',
+      () async {
+    final audio = await FileManifest.library.save(
+      '',
+      'implicit-case-source',
+      'wav',
+      Uint8List.fromList([1]),
+    );
+    final store = await FileManifest.library.store;
+    final companionPath = '${audio.id}.TXT';
+    await store.write(companionPath, Uint8List.fromList(utf8.encode('before')),
+        exact: true);
+    expect(await readRegenerationText(audio), 'before');
+    final primaryVersion = await store.version(audio.id);
+    final companionVersion = await store.version(companionPath);
+
+    expect(
+      await readAudioSourceText(
+        audio.id,
+        expectedVersion: primaryVersion,
+        expectedSource: companionVersion,
+      ),
+      (text: 'before', version: companionVersion),
+    );
+    await saveAudioSourceText(
+      audio.id,
+      'after',
+      expectedVersion: primaryVersion,
+      expectedSource: companionVersion,
+    );
+    expect(utf8.decode(await store.read(companionPath)), 'after');
+  });
 }

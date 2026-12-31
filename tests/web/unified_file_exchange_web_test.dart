@@ -510,7 +510,7 @@ void main() {
     final result = await UnifiedFileExchange.importEntries(
       destinationFolder: '',
       entries: [
-        UnifiedImportEntry.file('lesson.wav.txt', Uint8List.fromList([2]),
+        UnifiedImportEntry.file('lesson.wav.TXT', Uint8List.fromList([2]),
             familyGroup: 'browser-source'),
         UnifiedImportEntry.file('lesson.wav', Uint8List.fromList([1]),
             familyGroup: 'browser-source'),
@@ -522,7 +522,7 @@ void main() {
     expect(await store.read('lesson.wav'), [9]);
     expect(await store.read('lesson.wav.txt'), [8]);
     expect(await store.read('lesson (1).wav'), [1]);
-    expect(await store.read('lesson (1).wav.txt'), [2]);
+    expect(await store.read('lesson (1).wav.TXT'), [2]);
   });
 
   test('browser root files with unknown source paths remain independent',
