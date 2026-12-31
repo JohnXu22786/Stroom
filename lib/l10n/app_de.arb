@@ -7634,6 +7634,8 @@
   "assistantImportDirectFileTitle": "Assistentendatei importieren",
   "assistantImportDirectFileUrlLabel": "URL der Assistentendatei",
   "assistantImportDirectFileAction": "Datei importieren",
+  "assistantRemoteCatalogUrlHint": "https://…/catalog.json",
+  "assistantImportDirectFileUrlHint": "https://…/assistant.json",
   "assistantImportUrlLabel": "Katalog- oder Assistentendatei-URL",
   "assistantImportAutomaticUpdates": "Automatische Updates",
   "assistantImportAutomaticUpdatesHint": "Nach Updates für importierte Assistenten suchen.",

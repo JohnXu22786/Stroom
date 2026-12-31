@@ -12642,6 +12642,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get assistantImportDirectFileAction => '导入文件';
 
   @override
+  String get assistantRemoteCatalogUrlHint => 'https://…/catalog.json';
+
+  @override
+  String get assistantImportDirectFileUrlHint => 'https://…/assistant.json';
+
+  @override
   String get assistantImportUrlLabel => '目录清单或助手文件 URL';
 
   @override
@@ -25261,6 +25267,12 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get assistantImportDirectFileAction => '导入文件';
+
+  @override
+  String get assistantRemoteCatalogUrlHint => 'https://…/catalog.json';
+
+  @override
+  String get assistantImportDirectFileUrlHint => 'https://…/assistant.json';
 
   @override
   String get assistantImportUrlLabel => '目录清单或助手文件 URL';

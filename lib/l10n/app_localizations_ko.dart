@@ -12962,6 +12962,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get assistantImportDirectFileAction => '파일 가져오기';
 
   @override
+  String get assistantRemoteCatalogUrlHint => 'https://…/catalog.json';
+
+  @override
+  String get assistantImportDirectFileUrlHint => 'https://…/assistant.json';
+
+  @override
   String get assistantImportUrlLabel => '카탈로그 또는 어시스턴트 파일 URL';
 
   @override
@@ -25939,6 +25945,12 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get assistantImportDirectFileAction => '파일 가져오기';
+
+  @override
+  String get assistantRemoteCatalogUrlHint => 'https://…/catalog.json';
+
+  @override
+  String get assistantImportDirectFileUrlHint => 'https://…/assistant.json';
 
   @override
   String get assistantImportUrlLabel => '카탈로그 또는 어시스턴트 파일 URL';

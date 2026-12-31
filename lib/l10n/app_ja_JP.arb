@@ -7634,6 +7634,8 @@
   "assistantImportDirectFileTitle": "アシスタントファイルをインポート",
   "assistantImportDirectFileUrlLabel": "アシスタントファイルの URL",
   "assistantImportDirectFileAction": "ファイルをインポート",
+  "assistantRemoteCatalogUrlHint": "https://…/catalog.json",
+  "assistantImportDirectFileUrlHint": "https://…/assistant.json",
   "assistantImportUrlLabel": "カタログまたはアシスタントファイルの URL",
   "assistantImportAutomaticUpdates": "自動更新",
   "assistantImportAutomaticUpdatesHint": "インポートしたアシスタントの更新を確認します。",

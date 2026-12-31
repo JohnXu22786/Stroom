@@ -7681,6 +7681,8 @@
   "assistantImportDirectFileTitle": "어시스턴트 파일 가져오기",
   "assistantImportDirectFileUrlLabel": "어시스턴트 파일 URL",
   "assistantImportDirectFileAction": "파일 가져오기",
+  "assistantRemoteCatalogUrlHint": "https://…/catalog.json",
+  "assistantImportDirectFileUrlHint": "https://…/assistant.json",
   "assistantImportUrlLabel": "카탈로그 또는 어시스턴트 파일 URL",
   "assistantImportAutomaticUpdates": "자동 업데이트",
   "assistantImportAutomaticUpdatesHint": "가져온 어시스턴트의 업데이트를 확인합니다.",

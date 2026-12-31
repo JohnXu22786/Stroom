@@ -256,6 +256,23 @@ void main() {
 
     await tester.tap(find.text('open remote source'));
     await tester.pumpAndSettle();
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is ConstrainedText &&
+            widget.data == 'https://…/assistant.json',
+      ),
+      findsOneWidget,
+    );
+    final semantics = tester.ensureSemantics();
+    expect(
+      tester
+          .getSemantics(find.byType(EditableText).first)
+          .getSemanticsData()
+          .hint,
+      'https://…/assistant.json',
+    );
+    semantics.dispose();
     await tester.enterText(
       find.byType(TextField).first,
       'https://example.com/assistant.json',

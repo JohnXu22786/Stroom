@@ -13538,6 +13538,12 @@ class AppLocalizationsEs extends AppLocalizations {
   String get assistantImportDirectFileAction => 'Importar archivo';
 
   @override
+  String get assistantRemoteCatalogUrlHint => 'https://…/catalog.json';
+
+  @override
+  String get assistantImportDirectFileUrlHint => 'https://…/assistant.json';
+
+  @override
   String get assistantImportUrlLabel =>
       'URL del catálogo o del archivo del asistente';
 
@@ -27096,6 +27102,12 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
 
   @override
   String get assistantImportDirectFileAction => 'Importar archivo';
+
+  @override
+  String get assistantRemoteCatalogUrlHint => 'https://…/catalog.json';
+
+  @override
+  String get assistantImportDirectFileUrlHint => 'https://…/assistant.json';
 
   @override
   String get assistantImportUrlLabel =>

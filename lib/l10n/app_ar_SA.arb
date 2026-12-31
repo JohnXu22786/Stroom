@@ -7681,6 +7681,8 @@
   "assistantImportDirectFileTitle": "استيراد ملف مساعد",
   "assistantImportDirectFileUrlLabel": "عنوان URL لملف المساعد",
   "assistantImportDirectFileAction": "استيراد الملف",
+  "assistantRemoteCatalogUrlHint": "https://…/catalog.json",
+  "assistantImportDirectFileUrlHint": "https://…/assistant.json",
   "assistantImportUrlLabel": "عنوان الكتالوج أو ملف المساعد",
   "assistantImportAutomaticUpdates": "التحديثات التلقائية",
   "assistantImportAutomaticUpdatesHint": "التحقق من تحديثات المساعدين المستوردين.",

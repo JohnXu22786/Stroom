@@ -22152,6 +22152,18 @@ abstract class AppLocalizations {
   /// **'Import file'**
   String get assistantImportDirectFileAction;
 
+  /// No description provided for @assistantRemoteCatalogUrlHint.
+  ///
+  /// In en, this message translates to:
+  /// **'https://…/catalog.json'**
+  String get assistantRemoteCatalogUrlHint;
+
+  /// No description provided for @assistantImportDirectFileUrlHint.
+  ///
+  /// In en, this message translates to:
+  /// **'https://…/assistant.json'**
+  String get assistantImportDirectFileUrlHint;
+
   /// No description provided for @assistantImportUrlLabel.
   ///
   /// In en, this message translates to:

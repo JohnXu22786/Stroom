@@ -304,6 +304,9 @@ class _AssistantRemoteSourceDialogState
     final strings =
         AppLocalizations.of(context) ??
         appLocalizationsForLocale(Localizations.maybeLocaleOf(context));
+    final urlHint = widget.mode == AssistantRemoteImportMode.directFile
+        ? strings.assistantImportDirectFileUrlHint
+        : strings.assistantRemoteCatalogUrlHint;
     return AlertDialog(
       title: PopScope<void>(
         onPopInvokedWithResult: (didPop, _) {
@@ -325,7 +328,7 @@ class _AssistantRemoteSourceDialogState
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Semantics(
-                hint: 'https://…/catalog.json',
+                hint: urlHint,
                 child: TextField(
                   controller: _urlController,
                   statesController: _urlHintStates,
@@ -340,7 +343,7 @@ class _AssistantRemoteSourceDialogState
                     ),
                     hint: ExcludeSemantics(
                       child: ConstrainedInputHint(
-                        'https://…/catalog.json',
+                        urlHint,
                         statesController: _urlHintStates,
                       ),
                     ),
