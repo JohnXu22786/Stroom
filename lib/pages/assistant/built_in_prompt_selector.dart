@@ -127,7 +127,9 @@ class _BuiltInPromptSelectorDialogState
 
   void _showAddedFeedback(Assistant assistant) {
     if (!mounted) return;
-    _messengerKey.currentState?.showSnackBar(
+    final messenger = _messengerKey.currentState;
+    messenger?.removeCurrentSnackBar();
+    messenger?.showSnackBar(
       SnackBar(
         content: Text(
           stringsFor(context).builtInPromptAddedSnackbar(assistant.name),
@@ -135,7 +137,7 @@ class _BuiltInPromptSelectorDialogState
         action: widget.onGoToChat == null
             ? null
             : SnackBarAction(
-                label: stringsFor(context).chatJumpAssistant,
+                label: stringsFor(context).assistantGoToChat,
                 onPressed: () {
                   Navigator.of(context).pop();
                   widget.onGoToChat!(assistant);
@@ -267,7 +269,7 @@ class _BuiltInPromptSelectorDialogState
                         onPromptOpenExisting: _openExisting,
                       ),
                       _AssistantImportTab(
-                        onImport: (url, autoUpdate, reviewSafety) =>
+                        onImport: (url, autoUpdate, reviewSafety, directFile) =>
                             showAssistantRemoteSourceDialog(
                               context,
                               ref,
@@ -275,6 +277,9 @@ class _BuiltInPromptSelectorDialogState
                               initialAutoUpdate: autoUpdate,
                               initialReviewSafety: reviewSafety,
                               autoLoadCatalog: false,
+                              mode: directFile
+                                  ? AssistantRemoteImportMode.directFile
+                                  : AssistantRemoteImportMode.catalog,
                             ),
                       ),
                     ],
@@ -564,7 +569,13 @@ class _BuiltInPromptRow extends StatelessWidget {
 }
 
 class _AssistantImportTab extends StatefulWidget {
-  final void Function(String url, bool autoUpdate, bool reviewSafety) onImport;
+  final void Function(
+    String url,
+    bool autoUpdate,
+    bool reviewSafety,
+    bool directFile,
+  )
+  onImport;
 
   const _AssistantImportTab({required this.onImport});
 
@@ -651,6 +662,7 @@ class _AssistantImportTabState extends State<_AssistantImportTab> {
                     _urlController.text.trim(),
                     _autoUpdate,
                     _reviewSafety,
+                    false,
                   ),
             icon: const Icon(Icons.link),
             label: ConstrainedText(
@@ -667,6 +679,7 @@ class _AssistantImportTabState extends State<_AssistantImportTab> {
                     _urlController.text.trim(),
                     _autoUpdate,
                     _reviewSafety,
+                    true,
                   ),
             icon: const Icon(Icons.upload_file),
             label: ConstrainedText(

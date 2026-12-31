@@ -13515,13 +13515,16 @@ class AppLocalizationsDe extends AppLocalizations {
       'Prompts mit dem konfigurierten Modell prüfen; API-Nutzung kann anfallen.';
 
   @override
-  String get assistantImportFileSection => 'Über eine Datei-URL';
+  String get assistantImportFileSection => 'Direkte URL zur Assistentendatei';
 
   @override
   String get assistantImportLoadCatalog => 'Katalog lesen';
 
   @override
   String get assistantImportFileAction => 'Assistentendatei importieren';
+
+  @override
+  String get assistantGoToChat => 'Zum Chat';
 }
 
 /// The translations for German, as used in Germany (`de_DE`).
@@ -27028,11 +27031,14 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
       'Prompts mit dem konfigurierten Modell prüfen; API-Nutzung kann anfallen.';
 
   @override
-  String get assistantImportFileSection => 'Über eine Datei-URL';
+  String get assistantImportFileSection => 'Direkte URL zur Assistentendatei';
 
   @override
   String get assistantImportLoadCatalog => 'Katalog lesen';
 
   @override
   String get assistantImportFileAction => 'Assistentendatei importieren';
+
+  @override
+  String get assistantGoToChat => 'Zum Chat';
 }

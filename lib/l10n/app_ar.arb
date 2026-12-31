@@ -7682,7 +7682,8 @@
   "assistantImportAutomaticUpdatesHint": "التحقق من تحديثات المساعدين المستوردين.",
   "assistantImportSafetyReview": "مراجعة السلامة",
   "assistantImportSafetyReviewHint": "مراجعة المطالبات باستخدام النموذج المُعد؛ قد يؤدي ذلك إلى استخدام واجهة API.",
-  "assistantImportFileSection": "من عنوان ملف",
+  "assistantImportFileSection": "عنوان مباشر لملف المساعد",
   "assistantImportLoadCatalog": "قراءة الكتالوج",
-  "assistantImportFileAction": "استيراد ملف المساعد"
+  "assistantImportFileAction": "استيراد ملف المساعد",
+  "assistantGoToChat": "الانتقال إلى الدردشة"
 }

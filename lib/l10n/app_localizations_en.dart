@@ -13341,13 +13341,16 @@ class AppLocalizationsEn extends AppLocalizations {
       'Review prompts with the configured model; API usage may apply.';
 
   @override
-  String get assistantImportFileSection => 'From a file URL';
+  String get assistantImportFileSection => 'Direct assistant file URL';
 
   @override
   String get assistantImportLoadCatalog => 'Read catalog';
 
   @override
   String get assistantImportFileAction => 'Import assistant file';
+
+  @override
+  String get assistantGoToChat => 'Go to chat';
 }
 
 /// The translations for English, as used in the United States (`en_US`).
@@ -26542,11 +26545,14 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
       'Review prompts with the configured model; API usage may apply.';
 
   @override
-  String get assistantImportFileSection => 'From a file URL';
+  String get assistantImportFileSection => 'Direct assistant file URL';
 
   @override
   String get assistantImportLoadCatalog => 'Read catalog';
 
   @override
   String get assistantImportFileAction => 'Import assistant file';
+
+  @override
+  String get assistantGoToChat => 'Go to chat';
 }

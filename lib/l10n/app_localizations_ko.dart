@@ -12966,13 +12966,16 @@ class AppLocalizationsKo extends AppLocalizations {
       '설정된 모델로 프롬프트를 검토합니다. API 사용량이 발생할 수 있습니다.';
 
   @override
-  String get assistantImportFileSection => '파일 URL에서';
+  String get assistantImportFileSection => '어시스턴트 파일 직접 URL';
 
   @override
   String get assistantImportLoadCatalog => '카탈로그 읽기';
 
   @override
   String get assistantImportFileAction => '어시스턴트 파일 가져오기';
+
+  @override
+  String get assistantGoToChat => '채팅으로 이동';
 }
 
 /// The translations for Korean, as used in Republic of Korea (`ko_KR`).
@@ -25930,11 +25933,14 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
       '설정된 모델로 프롬프트를 검토합니다. API 사용량이 발생할 수 있습니다.';
 
   @override
-  String get assistantImportFileSection => '파일 URL에서';
+  String get assistantImportFileSection => '어시스턴트 파일 직접 URL';
 
   @override
   String get assistantImportLoadCatalog => '카탈로그 읽기';
 
   @override
   String get assistantImportFileAction => '어시스턴트 파일 가져오기';
+
+  @override
+  String get assistantGoToChat => '채팅으로 이동';
 }

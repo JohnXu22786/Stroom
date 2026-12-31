@@ -13417,13 +13417,16 @@ class AppLocalizationsAr extends AppLocalizations {
       'مراجعة المطالبات باستخدام النموذج المُعد؛ قد يؤدي ذلك إلى استخدام واجهة API.';
 
   @override
-  String get assistantImportFileSection => 'من عنوان ملف';
+  String get assistantImportFileSection => 'عنوان مباشر لملف المساعد';
 
   @override
   String get assistantImportLoadCatalog => 'قراءة الكتالوج';
 
   @override
   String get assistantImportFileAction => 'استيراد ملف المساعد';
+
+  @override
+  String get assistantGoToChat => 'الانتقال إلى الدردشة';
 }
 
 /// The translations for Arabic, as used in Saudi Arabia (`ar_SA`).
@@ -26832,11 +26835,14 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
       'مراجعة المطالبات باستخدام النموذج المُعد؛ قد يؤدي ذلك إلى استخدام واجهة API.';
 
   @override
-  String get assistantImportFileSection => 'من عنوان ملف';
+  String get assistantImportFileSection => 'عنوان مباشر لملف المساعد';
 
   @override
   String get assistantImportLoadCatalog => 'قراءة الكتالوج';
 
   @override
   String get assistantImportFileAction => 'استيراد ملف المساعد';
+
+  @override
+  String get assistantGoToChat => 'الانتقال إلى الدردشة';
 }

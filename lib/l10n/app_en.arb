@@ -7668,7 +7668,8 @@
   "assistantImportAutomaticUpdatesHint": "Check for updates to imported assistants.",
   "assistantImportSafetyReview": "Safety review",
   "assistantImportSafetyReviewHint": "Review prompts with the configured model; API usage may apply.",
-  "assistantImportFileSection": "From a file URL",
+  "assistantImportFileSection": "Direct assistant file URL",
   "assistantImportLoadCatalog": "Read catalog",
-  "assistantImportFileAction": "Import assistant file"
+  "assistantImportFileAction": "Import assistant file",
+  "assistantGoToChat": "Go to chat"
 }

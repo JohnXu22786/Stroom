@@ -12645,13 +12645,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get assistantImportSafetyReviewHint => '使用当前配置的模型审查提示词，可能产生 API 用量。';
 
   @override
-  String get assistantImportFileSection => '从文件 URL 导入';
+  String get assistantImportFileSection => '助手文件 URL';
 
   @override
   String get assistantImportLoadCatalog => '读取目录';
 
   @override
   String get assistantImportFileAction => '导入助手文件';
+
+  @override
+  String get assistantGoToChat => '去聊天';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -25251,11 +25254,14 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get assistantImportSafetyReviewHint => '使用当前配置的模型审查提示词，可能产生 API 用量。';
 
   @override
-  String get assistantImportFileSection => '从文件 URL 导入';
+  String get assistantImportFileSection => '助手文件 URL';
 
   @override
   String get assistantImportLoadCatalog => '读取目录';
 
   @override
   String get assistantImportFileAction => '导入助手文件';
+
+  @override
+  String get assistantGoToChat => '去聊天';
 }

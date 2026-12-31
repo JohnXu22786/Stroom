@@ -7682,7 +7682,8 @@
   "assistantImportAutomaticUpdatesHint": "가져온 어시스턴트의 업데이트를 확인합니다.",
   "assistantImportSafetyReview": "안전성 검토",
   "assistantImportSafetyReviewHint": "설정된 모델로 프롬프트를 검토합니다. API 사용량이 발생할 수 있습니다.",
-  "assistantImportFileSection": "파일 URL에서",
+  "assistantImportFileSection": "어시스턴트 파일 직접 URL",
   "assistantImportLoadCatalog": "카탈로그 읽기",
-  "assistantImportFileAction": "어시스턴트 파일 가져오기"
+  "assistantImportFileAction": "어시스턴트 파일 가져오기",
+  "assistantGoToChat": "채팅으로 이동"
 }

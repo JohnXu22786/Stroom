@@ -13511,13 +13511,17 @@ class AppLocalizationsPt extends AppLocalizations {
       'Revisar prompts com o modelo configurado; pode haver uso de API.';
 
   @override
-  String get assistantImportFileSection => 'De um URL de arquivo';
+  String get assistantImportFileSection =>
+      'URL direto do arquivo do assistente';
 
   @override
   String get assistantImportLoadCatalog => 'Ler catálogo';
 
   @override
   String get assistantImportFileAction => 'Importar arquivo do assistente';
+
+  @override
+  String get assistantGoToChat => 'Ir para o chat';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -27021,11 +27025,15 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Revisar prompts com o modelo configurado; pode haver uso de API.';
 
   @override
-  String get assistantImportFileSection => 'De um URL de arquivo';
+  String get assistantImportFileSection =>
+      'URL direto do arquivo do assistente';
 
   @override
   String get assistantImportLoadCatalog => 'Ler catálogo';
 
   @override
   String get assistantImportFileAction => 'Importar arquivo do assistente';
+
+  @override
+  String get assistantGoToChat => 'Ir para o chat';
 }

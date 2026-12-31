@@ -13577,13 +13577,16 @@ class AppLocalizationsFr extends AppLocalizations {
       'Examiner les prompts avec le modèle configuré ; une utilisation de l’API peut être facturée.';
 
   @override
-  String get assistantImportFileSection => 'Depuis une URL de fichier';
+  String get assistantImportFileSection => 'URL direct du fichier assistant';
 
   @override
   String get assistantImportLoadCatalog => 'Lire le catalogue';
 
   @override
   String get assistantImportFileAction => 'Importer le fichier assistant';
+
+  @override
+  String get assistantGoToChat => 'Aller au chat';
 }
 
 /// The translations for French, as used in France (`fr_FR`).
@@ -27152,11 +27155,14 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
       'Examiner les prompts avec le modèle configuré ; une utilisation de l’API peut être facturée.';
 
   @override
-  String get assistantImportFileSection => 'Depuis une URL de fichier';
+  String get assistantImportFileSection => 'URL direct du fichier assistant';
 
   @override
   String get assistantImportLoadCatalog => 'Lire le catalogue';
 
   @override
   String get assistantImportFileAction => 'Importer le fichier assistant';
+
+  @override
+  String get assistantGoToChat => 'Aller au chat';
 }

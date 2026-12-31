@@ -22161,7 +22161,7 @@ abstract class AppLocalizations {
   /// No description provided for @assistantImportFileSection.
   ///
   /// In en, this message translates to:
-  /// **'From a file URL'**
+  /// **'Direct assistant file URL'**
   String get assistantImportFileSection;
 
   /// No description provided for @assistantImportLoadCatalog.
@@ -22175,6 +22175,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Import assistant file'**
   String get assistantImportFileAction;
+
+  /// No description provided for @assistantGoToChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to chat'**
+  String get assistantGoToChat;
 }
 
 class _AppLocalizationsDelegate

@@ -7635,7 +7635,8 @@
   "assistantImportAutomaticUpdatesHint": "インポートしたアシスタントの更新を確認します。",
   "assistantImportSafetyReview": "安全性の確認",
   "assistantImportSafetyReviewHint": "設定済みモデルでプロンプトを確認します。API 使用料が発生する場合があります。",
-  "assistantImportFileSection": "ファイル URL から",
+  "assistantImportFileSection": "アシスタントファイルの直接 URL",
   "assistantImportLoadCatalog": "カタログを読み込む",
-  "assistantImportFileAction": "アシスタントファイルをインポート"
+  "assistantImportFileAction": "アシスタントファイルをインポート",
+  "assistantGoToChat": "チャットへ移動"
 }

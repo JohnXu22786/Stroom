@@ -14,6 +14,8 @@ import 'assistant_schema_info_dialog.dart';
 
 import '../../widgets/constrained_text.dart';
 
+enum AssistantRemoteImportMode { catalog, directFile }
+
 void showAssistantRemoteSourceDialog(
   BuildContext context,
   WidgetRef ref, {
@@ -21,6 +23,7 @@ void showAssistantRemoteSourceDialog(
   bool initialAutoUpdate = false,
   bool initialReviewSafety = false,
   bool autoLoadCatalog = true,
+  AssistantRemoteImportMode mode = AssistantRemoteImportMode.catalog,
   AssistantCatalogService Function()? serviceFactory,
 }) {
   showDialog<void>(
@@ -31,6 +34,7 @@ void showAssistantRemoteSourceDialog(
       initialAutoUpdate: initialAutoUpdate,
       initialReviewSafety: initialReviewSafety,
       autoLoadCatalog: autoLoadCatalog,
+      mode: mode,
       serviceFactory: serviceFactory,
     ),
   );
@@ -42,6 +46,7 @@ class _AssistantRemoteSourceDialog extends StatefulWidget {
   final bool initialAutoUpdate;
   final bool initialReviewSafety;
   final bool autoLoadCatalog;
+  final AssistantRemoteImportMode mode;
   final AssistantCatalogService Function()? serviceFactory;
 
   const _AssistantRemoteSourceDialog({
@@ -50,6 +55,7 @@ class _AssistantRemoteSourceDialog extends StatefulWidget {
     required this.initialAutoUpdate,
     required this.initialReviewSafety,
     required this.autoLoadCatalog,
+    required this.mode,
     required this.serviceFactory,
   });
 
@@ -78,7 +84,9 @@ class _AssistantRemoteSourceDialogState
     _urlController = TextEditingController(text: widget.initialUrl);
     _autoUpdate = widget.initialAutoUpdate;
     _reviewSafety = widget.initialReviewSafety;
-    if (widget.initialUrl.isNotEmpty && widget.autoLoadCatalog) {
+    if (widget.initialUrl.isNotEmpty &&
+        widget.autoLoadCatalog &&
+        widget.mode == AssistantRemoteImportMode.catalog) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _loadCatalog();
       });
@@ -297,7 +305,9 @@ class _AssistantRemoteSourceDialogState
           if (didPop) _dismissed = true;
         },
         child: ConstrainedText(
-          _isZh ? '接入远程助手' : 'Connect remote assistants',
+          widget.mode == AssistantRemoteImportMode.directFile
+              ? (_isZh ? '导入助手文件' : 'Import assistant file')
+              : (_isZh ? '接入远程助手' : 'Connect remote assistants'),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
@@ -317,7 +327,11 @@ class _AssistantRemoteSourceDialogState
                   keyboardType: TextInputType.url,
                   decoration: InputDecoration(
                     label: ConstrainedText(
-                      _isZh ? '目录清单或助手文件 URL' : 'Catalog or assistant file URL',
+                      widget.mode == AssistantRemoteImportMode.directFile
+                          ? (_isZh ? '助手文件 URL' : 'Assistant file URL')
+                          : (_isZh
+                                ? '目录清单或助手文件 URL'
+                                : 'Catalog or assistant file URL'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -384,7 +398,8 @@ class _AssistantRemoteSourceDialogState
                 const SizedBox(height: 8),
                 Text(_error!, style: TextStyle(color: colorScheme.error)),
               ],
-              if (_catalog != null) ...[
+              if (_catalog != null &&
+                  widget.mode == AssistantRemoteImportMode.catalog) ...[
                 const Divider(height: 24),
                 Text(
                   '${_isZh ? '目录' : 'Catalog'}: ${_catalog!.catalogId}',
@@ -420,32 +435,35 @@ class _AssistantRemoteSourceDialogState
             overflow: TextOverflow.ellipsis,
           ),
         ),
-        TextButton(
-          onPressed: _busy || _urlController.text.trim().isEmpty
-              ? null
-              : _importDirectFile,
-          child: ConstrainedText(
-            _isZh ? '直接导入文件' : 'Import file',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+        if (widget.mode == AssistantRemoteImportMode.directFile)
+          FilledButton.icon(
+            onPressed: _busy || _urlController.text.trim().isEmpty
+                ? null
+                : _importDirectFile,
+            icon: const Icon(Icons.download),
+            label: ConstrainedText(
+              _isZh ? '导入文件' : 'Import file',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          )
+        else
+          FilledButton.icon(
+            onPressed: _loadingCatalog || _urlController.text.trim().isEmpty
+                ? null
+                : _loadCatalog,
+            icon: _loadingCatalog
+                ? const SizedBox.square(
+                    dimension: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.download),
+            label: ConstrainedText(
+              _isZh ? '读取目录' : 'Read catalog',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
-        ),
-        FilledButton.icon(
-          onPressed: _loadingCatalog || _urlController.text.trim().isEmpty
-              ? null
-              : _loadCatalog,
-          icon: _loadingCatalog
-              ? const SizedBox.square(
-                  dimension: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.download),
-          label: ConstrainedText(
-            _isZh ? '读取目录' : 'Load catalog',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
       ],
     );
   }

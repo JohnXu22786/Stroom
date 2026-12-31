@@ -12974,13 +12974,16 @@ class AppLocalizationsJa extends AppLocalizations {
       '設定済みモデルでプロンプトを確認します。API 使用料が発生する場合があります。';
 
   @override
-  String get assistantImportFileSection => 'ファイル URL から';
+  String get assistantImportFileSection => 'アシスタントファイルの直接 URL';
 
   @override
   String get assistantImportLoadCatalog => 'カタログを読み込む';
 
   @override
   String get assistantImportFileAction => 'アシスタントファイルをインポート';
+
+  @override
+  String get assistantGoToChat => 'チャットへ移動';
 }
 
 /// The translations for Japanese, as used in Japan (`ja_JP`).
@@ -25946,11 +25949,14 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
       '設定済みモデルでプロンプトを確認します。API 使用料が発生する場合があります。';
 
   @override
-  String get assistantImportFileSection => 'ファイル URL から';
+  String get assistantImportFileSection => 'アシスタントファイルの直接 URL';
 
   @override
   String get assistantImportLoadCatalog => 'カタログを読み込む';
 
   @override
   String get assistantImportFileAction => 'アシスタントファイルをインポート';
+
+  @override
+  String get assistantGoToChat => 'チャットへ移動';
 }

@@ -7635,7 +7635,8 @@
   "assistantImportAutomaticUpdatesHint": "Vérifier les mises à jour des assistants importés.",
   "assistantImportSafetyReview": "Examen de sécurité",
   "assistantImportSafetyReviewHint": "Examiner les prompts avec le modèle configuré ; une utilisation de l’API peut être facturée.",
-  "assistantImportFileSection": "Depuis une URL de fichier",
+  "assistantImportFileSection": "URL direct du fichier assistant",
   "assistantImportLoadCatalog": "Lire le catalogue",
-  "assistantImportFileAction": "Importer le fichier assistant"
+  "assistantImportFileAction": "Importer le fichier assistant",
+  "assistantGoToChat": "Aller au chat"
 }

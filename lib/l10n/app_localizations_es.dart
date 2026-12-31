@@ -13543,13 +13543,17 @@ class AppLocalizationsEs extends AppLocalizations {
       'Revisar las instrucciones con el modelo configurado; puede haber uso de API.';
 
   @override
-  String get assistantImportFileSection => 'Desde una URL de archivo';
+  String get assistantImportFileSection =>
+      'URL directo del archivo del asistente';
 
   @override
   String get assistantImportLoadCatalog => 'Leer catálogo';
 
   @override
   String get assistantImportFileAction => 'Importar archivo del asistente';
+
+  @override
+  String get assistantGoToChat => 'Ir al chat';
 }
 
 /// The translations for Spanish Castilian, as used in Spain (`es_ES`).
@@ -27086,11 +27090,15 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
       'Revisar las instrucciones con el modelo configurado; puede haber uso de API.';
 
   @override
-  String get assistantImportFileSection => 'Desde una URL de archivo';
+  String get assistantImportFileSection =>
+      'URL directo del archivo del asistente';
 
   @override
   String get assistantImportLoadCatalog => 'Leer catálogo';
 
   @override
   String get assistantImportFileAction => 'Importar archivo del asistente';
+
+  @override
+  String get assistantGoToChat => 'Ir al chat';
 }

@@ -7635,7 +7635,8 @@
   "assistantImportAutomaticUpdatesHint": "Nach Updates für importierte Assistenten suchen.",
   "assistantImportSafetyReview": "Sicherheitsprüfung",
   "assistantImportSafetyReviewHint": "Prompts mit dem konfigurierten Modell prüfen; API-Nutzung kann anfallen.",
-  "assistantImportFileSection": "Über eine Datei-URL",
+  "assistantImportFileSection": "Direkte URL zur Assistentendatei",
   "assistantImportLoadCatalog": "Katalog lesen",
-  "assistantImportFileAction": "Assistentendatei importieren"
+  "assistantImportFileAction": "Assistentendatei importieren",
+  "assistantGoToChat": "Zum Chat"
 }

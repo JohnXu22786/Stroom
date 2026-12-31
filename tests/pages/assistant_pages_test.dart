@@ -34,6 +34,7 @@ Widget createTestApp({
   double? textScaleFactor,
   bool darkMode = false,
   bool? disableAnimations,
+  Future<void> Function(Assistant assistant)? onGoToChat,
 }) {
   // ignore: invalid_use_of_visible_for_testing_member
   SharedPreferences.setMockInitialValues({});
@@ -71,7 +72,7 @@ Widget createTestApp({
         ),
         child: child!,
       ),
-      home: const _AssistantDialogTestHarness(),
+      home: _AssistantDialogTestHarness(onGoToChat: onGoToChat),
     ),
   );
 }
@@ -1207,6 +1208,25 @@ void main() {
         tester.widgetList<SwitchListTile>(find.byType(SwitchListTile)).map((tile) => tile.value),
         everyElement(isTrue),
       );
+      await tester.tap(find.widgetWithText(TextButton, '关闭'));
+      await tester.pumpAndSettle();
+      expect(find.text('接入远程助手'), findsNothing);
+      final directImport = find.text('导入助手文件');
+      await tester.ensureVisible(directImport);
+      await tester.pumpAndSettle();
+      await tester.tap(directImport);
+      await tester.pumpAndSettle();
+      expect(find.text('导入助手文件'), findsWidgets);
+      expect(find.text('助手文件 URL'), findsWidgets);
+      final remoteDialog = find.byType(AlertDialog);
+      expect(
+        find.descendant(of: remoteDialog, matching: find.text('导入文件')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: remoteDialog, matching: find.text('读取目录')),
+        findsNothing,
+      );
     });
 
     testWidgets('source tabs fit a narrow mobile viewport', (tester) async {
@@ -1452,6 +1472,42 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('创建副本'), findsOneWidget);
       expect(find.text('我的通用助手'), findsWidgets);
+      await tester.tap(find.widgetWithText(FilledButton, '创建副本'));
+      await tester.pumpAndSettle();
+      expect(
+        container.read(assistantProvider).where((a) => a.builtInPromptId == 'general'),
+        hasLength(2),
+      );
+    });
+
+    testWidgets('added snackbar action switches to the new assistant', (
+      tester,
+    ) async {
+      Assistant? selectedAssistant;
+      await tester.pumpWidget(
+        createTestApp(
+          assistants: [],
+          onGoToChat: (assistant) async {
+            selectedAssistant = assistant;
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.storefront));
+      await tester.pumpAndSettle();
+      final prompt = _firstLocalizedPrompt(tester);
+      await tester.tap(find.widgetWithText(FilledButton, '添加').first);
+      await tester.pumpAndSettle();
+
+      expect(find.text('已添加${prompt.name}'), findsOneWidget);
+      final strings = AppLocalizations.of(
+        tester.element(find.byType(_AssistantDialogTestHarness)),
+      )!;
+      await tester.tap(find.text(strings.assistantGoToChat));
+      await tester.pumpAndSettle();
+      expect(selectedAssistant?.builtInPromptId, prompt.id);
+      expect(find.text('助手列表'), findsOneWidget);
+      expect(find.text('添加助手'), findsNothing);
     });
 
     testWidgets('rapid double tap on 添加助手 does not import twice', (
@@ -2859,7 +2915,9 @@ void main() {
 }
 
 class _AssistantDialogTestHarness extends ConsumerWidget {
-  const _AssistantDialogTestHarness();
+  final Future<void> Function(Assistant assistant)? onGoToChat;
+
+  const _AssistantDialogTestHarness({this.onGoToChat});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -2874,7 +2932,11 @@ class _AssistantDialogTestHarness extends ConsumerWidget {
           IconButton(
             tooltip: l.assistantMarketTooltip,
             icon: const Icon(Icons.storefront),
-            onPressed: () => showBuiltInPromptSelector(context, ref),
+            onPressed: () => showBuiltInPromptSelector(
+              context,
+              ref,
+              onGoToChat: onGoToChat,
+            ),
           ),
           IconButton(
             tooltip: l.assistantCreateNew,
