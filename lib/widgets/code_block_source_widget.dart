@@ -160,7 +160,7 @@ class _CodeBlockSourceViewState extends State<CodeBlockSourceView> {
   bool _isSaving = false;
 
   /// Monotonic copy-tap counter. A clipboard failure from an EARLIER tap
-  /// whose write resolved late must not revert the checkmark or snackbar
+  /// whose write resolved late must not revert the checkmark or island notice
   /// when a newer tap has already taken over.
   int _copyTapGeneration = 0;
 

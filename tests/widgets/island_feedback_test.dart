@@ -399,6 +399,86 @@ void main() {
     expect(find.textContaining('image could not be imported'), findsOneWidget);
   });
 
+  testWidgets('caps long feedback width on a wide desktop viewport', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    late BuildContext caller;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) {
+            caller = context;
+            return const SizedBox.shrink();
+          },
+        ),
+      ),
+    );
+
+    IslandFeedback.showText(
+      caller,
+      List.filled(30, 'A long desktop feedback message').join(' '),
+    );
+    await tester.pumpAndSettle();
+    final surface = find.byKey(const ValueKey('island-feedback-surface'));
+    expect(tester.getSize(surface).width, lessThanOrEqualTo(440));
+    expect(tester.getRect(surface).left, greaterThanOrEqualTo(12));
+    expect(tester.getRect(surface).right, lessThanOrEqualTo(788));
+  });
+
+  testWidgets('disposes queued standalone timers when its overlay is removed',
+      (tester) async {
+    late BuildContext caller;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) {
+            caller = context;
+            return const SizedBox.shrink();
+          },
+        ),
+      ),
+    );
+    IslandFeedback.showText(caller, 'Protected error',
+        kind: IslandFeedbackKind.error, duration: const Duration(seconds: 30));
+    IslandFeedback.showText(caller, 'Queued confirmation');
+    await tester.pump();
+    expect(find.text('Protected error'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 6));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('keeps queued item expiry while deferred by a formal host', (
+    tester,
+  ) async {
+    final navigatorKey = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(
+      MaterialApp(navigatorKey: navigatorKey, home: const SizedBox.shrink()),
+    );
+    void onChanged(bool _) {}
+
+    IslandFeedback.attach(navigatorKey.currentState!, onChanged);
+    IslandFeedback.setDeferred(navigatorKey.currentState!, true);
+    final error = IslandFeedback.showText(
+      navigatorKey.currentContext!,
+      'Protected error',
+      kind: IslandFeedbackKind.error,
+      duration: const Duration(seconds: 30),
+    );
+    IslandFeedback.showText(
+        navigatorKey.currentContext!, 'Queued confirmation');
+    await tester.pump(const Duration(seconds: 6));
+    error.dismiss();
+    await tester.pump();
+    expect(find.text('Queued confirmation'), findsNothing);
+    IslandFeedback.detach(navigatorKey.currentState!, onChanged);
+  });
+
   testWidgets('stacks large RTL action and scrolls long feedback safely', (
     tester,
   ) async {

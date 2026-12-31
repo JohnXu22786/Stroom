@@ -271,6 +271,12 @@ class _FeedbackHost {
       item.burstTimer?.cancel();
       item.burstTimer = null;
       item.mergeWindowOpen = false;
+      // A formal host owns deferred presentation and still needs queued items
+      // to age out. A detached standalone presentation has no such owner.
+      if (_onChanged == null && !_deferred) {
+        item.staleTimer?.cancel();
+        item.staleTimer = null;
+      }
     }
   }
 
@@ -730,10 +736,13 @@ class _FeedbackPresentationState extends State<_FeedbackPresentation>
         ? item.batchMessageBuilder!(count)
         : null;
     final hasAction = item.actionLabel != null && item.onAction != null;
-    final maximumWidth = math.max(
+    final availableWidth = math.max(
       0.0,
       media.size.width - media.padding.horizontal - 24,
     );
+    final maximumWidth = media.size.width >= 600
+        ? math.min(440.0, availableWidth)
+        : availableWidth;
     if (maximumWidth < 128) return const SizedBox.shrink();
     final availableHeight = math.max(
       0.0,

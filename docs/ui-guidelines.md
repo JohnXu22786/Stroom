@@ -95,20 +95,46 @@ Check helper/error text at large text scale and in longer translations. Keep tou
 
 The shared menu style is in [`lib/widgets/stroom_menu_style.dart`](../lib/widgets/stroom_menu_style.dart), attached to both themes in [`lib/application.dart`](../lib/application.dart). It uses `surfaceContainerHigh`, transparent surface tint, 16 dp corners, and a 0.5 dp `outlineVariant` stroke at 35% alpha; the Material 3 `DropdownMenu` style uses 8 dp elevation. Legacy `DropdownButton` widgets do not inherit a global menu radius, so the 33 current legacy call sites set the shared surface and radius locally. See the complete current [call-site inventory](ui-popup-dropdown-inventory.md).
 
-Use a popup for a short set of contextual actions or a compact selection. Use a dialog when the user must decide or enter focused information before continuing. Use a bottom sheet for a larger contextual picker or content that benefits from a tall, scrollable surface. Use an island feedback surface for brief, non-blocking confirmations; persistent or actionable warnings need a more visible banner/inline state. Tooltips explain controls without replacing visible labels.
+Use a popup for a short set of contextual actions or a compact selection. Use a dialog when the user must decide or enter focused information before continuing. Use a bottom sheet for a larger contextual picker or content that benefits from a tall, scrollable surface. Use an island feedback surface for brief, non-blocking feedback, including items with a short action. Persistent warnings need a more visible banner or inline state. Tooltips explain controls without replacing visible labels.
 
-### Brief confirmations use the island surface
+### All brief feedback uses the island surface
 
-Use `IslandFeedback.showText` or `IslandFeedback.show` from
-`lib/widgets/island_feedback.dart` for immediate short, non-blocking confirmations,
-including import and capture results. These confirmations are local visual
-feedback only: they do not enter the notification inbox or invoke system
-notification behavior. Use a severity kind when needed and provide a batch
-message builder for repeated compatible updates. Capture the caller's context
-before asynchronous work or route dismissal with
+Every brief, temporary piece of first-party feedback in `lib/` and
+`packages/streaming_markdown/` uses `IslandFeedback.showText` or
+`IslandFeedback.show` from [`lib/widgets/island_feedback.dart`](../lib/widgets/island_feedback.dart).
+This includes routine success and information messages such as “Image imported”
+or “Photo added”, plus brief warnings and errors. Do not use `SnackBar`,
+`ScaffoldMessenger.showSnackBar`, Toast APIs, or custom temporary bottom
+surfaces for feedback. This rule covers all transient feedback, including
+messages that used to appear as bottom banners.
+
+Island feedback is local, short-lived visual feedback. It is not a notification:
+it does not create an inbox entry, history, notification permission request, or
+system notification. Use a severity kind (`success`, `info`, `warning`, or
+`error`) that matches the result. Routine success and information messages use
+the component's brief default dwell; warnings and errors remain visible longer.
+The component honors accessible navigation with a longer minimum dwell. Any
+feedback with an action must remain visible for at least 5 seconds so the
+action can be read and reached. Keep messages concise, and supply a batch
+message builder for repeated compatible updates instead of flooding the user
+with a queue of identical confirmations.
+
+Errors and actionable feedback take priority over queued routine confirmations.
+An error may replace queued routine feedback; action items are presented ahead
+of routine items. Do not use transient feedback for a condition that must stay
+visible or requires a decision. Show persistent validation and status inline,
+or use an explicit dialog when the user must decide or enter information before
+continuing.
+
+For asynchronous work or work that can dismiss its route, capture the root
+navigation scope before starting with
 `final feedback = IslandFeedback.capture(context);`, then call
-`feedback.showText(...)` or `feedback.show(...)` when the work completes. Do not
-add new bottom snackbars for brief confirmations.
+`feedback.showText(...)` or `feedback.show(...)` when the work completes. Do
+not retain a `BuildContext` across an `await`. Keep content accessible: provide
+clear text, use the semantic severity, preserve readable wrapping, and ensure
+actions have a clear label and operable touch target. The island is capped at
+440 dp on wide desktop windows and adapts to available safe width on narrow
+screens.
 
 #### Responsive modal bottom-origin panels
 
