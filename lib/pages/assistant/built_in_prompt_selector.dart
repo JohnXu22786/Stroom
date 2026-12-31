@@ -547,6 +547,10 @@ class _BuiltInPromptRow extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                      ),
                     )
                   : FilledButton.tonalIcon(
                       onPressed: onAdd,
@@ -558,7 +562,7 @@ class _BuiltInPromptRow extends StatelessWidget {
                       ),
                       style: FilledButton.styleFrom(
                         padding: const EdgeInsets.symmetric(horizontal: 10),
-                        minimumSize: const Size(48, 36),
+                        minimumSize: const Size(48, 48),
                       ),
                     ),
           ],
