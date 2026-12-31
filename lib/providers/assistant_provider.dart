@@ -394,6 +394,7 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
     Map<String, dynamic>? remoteExtensions,
     bool official = false,
     String? officialCatalogId,
+    String? builtInPromptId,
   }) {
     final assistant = Assistant(
       name: name,
@@ -421,6 +422,7 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
       remoteExtensions: remoteExtensions,
       official: official,
       officialCatalogId: officialCatalogId,
+      builtInPromptId: builtInPromptId,
     );
     state = [...state, assistant];
     _persist();

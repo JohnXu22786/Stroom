@@ -529,6 +529,66 @@ abstract class AppLocalizations {
   /// **'Prompt · {name}'**
   String builtInPromptViewerTitle(Object name);
 
+  /// No description provided for @builtInPromptSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search built-in assistants'**
+  String get builtInPromptSearch;
+
+  /// No description provided for @builtInPromptCategoryAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get builtInPromptCategoryAll;
+
+  /// No description provided for @builtInPromptCategoryProgramming.
+  ///
+  /// In en, this message translates to:
+  /// **'Programming'**
+  String get builtInPromptCategoryProgramming;
+
+  /// No description provided for @builtInPromptCategoryLanguages.
+  ///
+  /// In en, this message translates to:
+  /// **'Languages'**
+  String get builtInPromptCategoryLanguages;
+
+  /// No description provided for @builtInPromptCategoryWriting.
+  ///
+  /// In en, this message translates to:
+  /// **'Writing'**
+  String get builtInPromptCategoryWriting;
+
+  /// No description provided for @builtInPromptCategoryLearning.
+  ///
+  /// In en, this message translates to:
+  /// **'Learning'**
+  String get builtInPromptCategoryLearning;
+
+  /// No description provided for @builtInPromptAlreadyAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Added'**
+  String get builtInPromptAlreadyAdded;
+
+  /// No description provided for @builtInPromptCreateCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a copy'**
+  String get builtInPromptCreateCopy;
+
+  /// No description provided for @builtInPromptAddedSnackbar.
+  ///
+  /// In en, this message translates to:
+  /// **'Added {name}'**
+  String builtInPromptAddedSnackbar(Object name);
+
+  /// No description provided for @builtInPromptAddFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not add assistant. Try again.'**
+  String get builtInPromptAddFailed;
+
   /// No description provided for @systemAssistantSettingsIntro.
   ///
   /// In en, this message translates to:

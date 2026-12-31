@@ -7619,5 +7619,15 @@
   "inlineCameraBack": "戻る",
   "inlineCameraTakePhoto": "写真を撮影",
   "inlineCameraMoreOptions": "その他のカメラ設定",
-  "cameraCaptureSaveFailed": "カメラ設定を保存できませんでした。"
+  "cameraCaptureSaveFailed": "カメラ設定を保存できませんでした。",
+  "builtInPromptSearch": "組み込みアシスタントを検索",
+  "builtInPromptCategoryAll": "すべて",
+  "builtInPromptCategoryProgramming": "プログラミング",
+  "builtInPromptCategoryLanguages": "言語",
+  "builtInPromptCategoryWriting": "文章作成",
+  "builtInPromptCategoryLearning": "学習",
+  "builtInPromptAlreadyAdded": "追加済み",
+  "builtInPromptCreateCopy": "コピーを作成",
+  "builtInPromptAddedSnackbar": "{name}を追加しました",
+  "builtInPromptAddFailed": "アシスタントを追加できませんでした。もう一度お試しください。"
 }

@@ -7666,5 +7666,15 @@
   "inlineCameraBack": "رجوع",
   "inlineCameraTakePhoto": "التقاط صورة",
   "inlineCameraMoreOptions": "المزيد من خيارات الكاميرا",
-  "cameraCaptureSaveFailed": "تعذّر حفظ تفضيل الكاميرا."
+  "cameraCaptureSaveFailed": "تعذّر حفظ تفضيل الكاميرا.",
+  "builtInPromptSearch": "البحث عن المساعدين المضمنين",
+  "builtInPromptCategoryAll": "الكل",
+  "builtInPromptCategoryProgramming": "البرمجة",
+  "builtInPromptCategoryLanguages": "اللغات",
+  "builtInPromptCategoryWriting": "الكتابة",
+  "builtInPromptCategoryLearning": "التعلم",
+  "builtInPromptAlreadyAdded": "تمت الإضافة",
+  "builtInPromptCreateCopy": "إنشاء نسخة",
+  "builtInPromptAddedSnackbar": "تمت إضافة {name}",
+  "builtInPromptAddFailed": "تعذرت إضافة المساعد. حاول مرة أخرى."
 }

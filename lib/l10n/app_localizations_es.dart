@@ -246,6 +246,39 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get builtInPromptSearch => 'Buscar asistentes integrados';
+
+  @override
+  String get builtInPromptCategoryAll => 'Todos';
+
+  @override
+  String get builtInPromptCategoryProgramming => 'Programación';
+
+  @override
+  String get builtInPromptCategoryLanguages => 'Idiomas';
+
+  @override
+  String get builtInPromptCategoryWriting => 'Escritura';
+
+  @override
+  String get builtInPromptCategoryLearning => 'Aprendizaje';
+
+  @override
+  String get builtInPromptAlreadyAdded => 'Añadido';
+
+  @override
+  String get builtInPromptCreateCopy => 'Crear una copia';
+
+  @override
+  String builtInPromptAddedSnackbar(Object name) {
+    return 'Se añadió $name';
+  }
+
+  @override
+  String get builtInPromptAddFailed =>
+      'No se pudo añadir el asistente. Inténtalo de nuevo.';
+
+  @override
   String get systemAssistantSettingsIntro =>
       'De forma predeterminada, se utilizan el modelo de chat actual y las indicaciones integradas.';
 
@@ -13731,6 +13764,39 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
   String builtInPromptViewerTitle(Object name) {
     return 'Aviso · $name';
   }
+
+  @override
+  String get builtInPromptSearch => 'Buscar asistentes integrados';
+
+  @override
+  String get builtInPromptCategoryAll => 'Todos';
+
+  @override
+  String get builtInPromptCategoryProgramming => 'Programación';
+
+  @override
+  String get builtInPromptCategoryLanguages => 'Idiomas';
+
+  @override
+  String get builtInPromptCategoryWriting => 'Escritura';
+
+  @override
+  String get builtInPromptCategoryLearning => 'Aprendizaje';
+
+  @override
+  String get builtInPromptAlreadyAdded => 'Añadido';
+
+  @override
+  String get builtInPromptCreateCopy => 'Crear una copia';
+
+  @override
+  String builtInPromptAddedSnackbar(Object name) {
+    return 'Se añadió $name';
+  }
+
+  @override
+  String get builtInPromptAddFailed =>
+      'No se pudo añadir el asistente. Inténtalo de nuevo.';
 
   @override
   String get systemAssistantSettingsIntro =>

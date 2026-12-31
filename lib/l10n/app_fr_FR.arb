@@ -7619,5 +7619,15 @@
   "inlineCameraBack": "Retour",
   "inlineCameraTakePhoto": "Prendre une photo",
   "inlineCameraMoreOptions": "Plus d’options de caméra",
-  "cameraCaptureSaveFailed": "Impossible d’enregistrer la préférence de caméra."
+  "cameraCaptureSaveFailed": "Impossible d’enregistrer la préférence de caméra.",
+  "builtInPromptSearch": "Rechercher des assistants intégrés",
+  "builtInPromptCategoryAll": "Tous",
+  "builtInPromptCategoryProgramming": "Programmation",
+  "builtInPromptCategoryLanguages": "Langues",
+  "builtInPromptCategoryWriting": "Écriture",
+  "builtInPromptCategoryLearning": "Apprentissage",
+  "builtInPromptAlreadyAdded": "Ajouté",
+  "builtInPromptCreateCopy": "Créer une copie",
+  "builtInPromptAddedSnackbar": "{name} ajouté",
+  "builtInPromptAddFailed": "Impossible d’ajouter l’assistant. Réessayez."
 }

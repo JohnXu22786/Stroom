@@ -245,6 +245,39 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get builtInPromptSearch => 'Rechercher des assistants intégrés';
+
+  @override
+  String get builtInPromptCategoryAll => 'Tous';
+
+  @override
+  String get builtInPromptCategoryProgramming => 'Programmation';
+
+  @override
+  String get builtInPromptCategoryLanguages => 'Langues';
+
+  @override
+  String get builtInPromptCategoryWriting => 'Écriture';
+
+  @override
+  String get builtInPromptCategoryLearning => 'Apprentissage';
+
+  @override
+  String get builtInPromptAlreadyAdded => 'Ajouté';
+
+  @override
+  String get builtInPromptCreateCopy => 'Créer une copie';
+
+  @override
+  String builtInPromptAddedSnackbar(Object name) {
+    return '$name ajouté';
+  }
+
+  @override
+  String get builtInPromptAddFailed =>
+      'Impossible d’ajouter l’assistant. Réessayez.';
+
+  @override
   String get systemAssistantSettingsIntro =>
       'Par défaut, le modèle de la conversation en cours et les invites intégrées sont utilisés.';
 
@@ -13764,6 +13797,39 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
   String builtInPromptViewerTitle(Object name) {
     return 'Invite · $name';
   }
+
+  @override
+  String get builtInPromptSearch => 'Rechercher des assistants intégrés';
+
+  @override
+  String get builtInPromptCategoryAll => 'Tous';
+
+  @override
+  String get builtInPromptCategoryProgramming => 'Programmation';
+
+  @override
+  String get builtInPromptCategoryLanguages => 'Langues';
+
+  @override
+  String get builtInPromptCategoryWriting => 'Écriture';
+
+  @override
+  String get builtInPromptCategoryLearning => 'Apprentissage';
+
+  @override
+  String get builtInPromptAlreadyAdded => 'Ajouté';
+
+  @override
+  String get builtInPromptCreateCopy => 'Créer une copie';
+
+  @override
+  String builtInPromptAddedSnackbar(Object name) {
+    return '$name ajouté';
+  }
+
+  @override
+  String get builtInPromptAddFailed =>
+      'Impossible d’ajouter l’assistant. Réessayez.';
 
   @override
   String get systemAssistantSettingsIntro =>

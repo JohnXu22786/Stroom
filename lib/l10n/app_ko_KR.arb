@@ -7666,5 +7666,15 @@
   "inlineCameraBack": "뒤로",
   "inlineCameraTakePhoto": "사진 촬영",
   "inlineCameraMoreOptions": "추가 카메라 옵션",
-  "cameraCaptureSaveFailed": "카메라 설정을 저장하지 못했습니다."
+  "cameraCaptureSaveFailed": "카메라 설정을 저장하지 못했습니다.",
+  "builtInPromptSearch": "기본 어시스턴트 검색",
+  "builtInPromptCategoryAll": "전체",
+  "builtInPromptCategoryProgramming": "프로그래밍",
+  "builtInPromptCategoryLanguages": "언어",
+  "builtInPromptCategoryWriting": "글쓰기",
+  "builtInPromptCategoryLearning": "학습",
+  "builtInPromptAlreadyAdded": "추가됨",
+  "builtInPromptCreateCopy": "복사본 만들기",
+  "builtInPromptAddedSnackbar": "{name} 추가됨",
+  "builtInPromptAddFailed": "어시스턴트를 추가하지 못했습니다. 다시 시도하세요."
 }

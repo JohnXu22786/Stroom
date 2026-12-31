@@ -51,6 +51,18 @@ void main() {
       expect(restored.officialCatalogId, 'stroom.official');
       expect(restored.remoteVersion, '2.0.0');
     });
+    test('built-in prompt identity survives persistence and edits', () {
+      final assistant = Assistant(
+        name: 'Translated name',
+        prompt: 'Prompt',
+        builtInPromptId: 'english_teacher',
+      );
+      final restored = Assistant.fromMap(assistant.toMap());
+
+      expect(restored.builtInPromptId, 'english_teacher');
+      expect(restored.copyWith(name: 'Renamed').builtInPromptId,
+          'english_teacher');
+    });
     test('assistant capability exceptions survive save and reload', () {
       final original = Assistant(
         name: 'Capability test',

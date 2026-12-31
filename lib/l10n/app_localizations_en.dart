@@ -244,6 +244,38 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get builtInPromptSearch => 'Search built-in assistants';
+
+  @override
+  String get builtInPromptCategoryAll => 'All';
+
+  @override
+  String get builtInPromptCategoryProgramming => 'Programming';
+
+  @override
+  String get builtInPromptCategoryLanguages => 'Languages';
+
+  @override
+  String get builtInPromptCategoryWriting => 'Writing';
+
+  @override
+  String get builtInPromptCategoryLearning => 'Learning';
+
+  @override
+  String get builtInPromptAlreadyAdded => 'Added';
+
+  @override
+  String get builtInPromptCreateCopy => 'Create a copy';
+
+  @override
+  String builtInPromptAddedSnackbar(Object name) {
+    return 'Added $name';
+  }
+
+  @override
+  String get builtInPromptAddFailed => 'Could not add assistant. Try again.';
+
+  @override
   String get systemAssistantSettingsIntro =>
       'By default, the current chat model and built-in prompts are used.';
 
@@ -13529,6 +13561,38 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   String builtInPromptViewerTitle(Object name) {
     return 'Prompt · $name';
   }
+
+  @override
+  String get builtInPromptSearch => 'Search built-in assistants';
+
+  @override
+  String get builtInPromptCategoryAll => 'All';
+
+  @override
+  String get builtInPromptCategoryProgramming => 'Programming';
+
+  @override
+  String get builtInPromptCategoryLanguages => 'Languages';
+
+  @override
+  String get builtInPromptCategoryWriting => 'Writing';
+
+  @override
+  String get builtInPromptCategoryLearning => 'Learning';
+
+  @override
+  String get builtInPromptAlreadyAdded => 'Added';
+
+  @override
+  String get builtInPromptCreateCopy => 'Create a copy';
+
+  @override
+  String builtInPromptAddedSnackbar(Object name) {
+    return 'Added $name';
+  }
+
+  @override
+  String get builtInPromptAddFailed => 'Could not add assistant. Try again.';
 
   @override
   String get systemAssistantSettingsIntro =>

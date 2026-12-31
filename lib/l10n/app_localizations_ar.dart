@@ -244,6 +244,38 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get builtInPromptSearch => 'البحث عن المساعدين المضمنين';
+
+  @override
+  String get builtInPromptCategoryAll => 'الكل';
+
+  @override
+  String get builtInPromptCategoryProgramming => 'البرمجة';
+
+  @override
+  String get builtInPromptCategoryLanguages => 'اللغات';
+
+  @override
+  String get builtInPromptCategoryWriting => 'الكتابة';
+
+  @override
+  String get builtInPromptCategoryLearning => 'التعلم';
+
+  @override
+  String get builtInPromptAlreadyAdded => 'تمت الإضافة';
+
+  @override
+  String get builtInPromptCreateCopy => 'إنشاء نسخة';
+
+  @override
+  String builtInPromptAddedSnackbar(Object name) {
+    return 'تمت إضافة $name';
+  }
+
+  @override
+  String get builtInPromptAddFailed => 'تعذرت إضافة المساعد. حاول مرة أخرى.';
+
+  @override
   String get systemAssistantSettingsIntro =>
       'افتراضيًا، يُستخدم نموذج المحادثة الحالي والمطالبات المدمجة.';
 
@@ -13605,6 +13637,38 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   String builtInPromptViewerTitle(Object name) {
     return 'المطالبة · $name';
   }
+
+  @override
+  String get builtInPromptSearch => 'البحث عن المساعدين المضمنين';
+
+  @override
+  String get builtInPromptCategoryAll => 'الكل';
+
+  @override
+  String get builtInPromptCategoryProgramming => 'البرمجة';
+
+  @override
+  String get builtInPromptCategoryLanguages => 'اللغات';
+
+  @override
+  String get builtInPromptCategoryWriting => 'الكتابة';
+
+  @override
+  String get builtInPromptCategoryLearning => 'التعلم';
+
+  @override
+  String get builtInPromptAlreadyAdded => 'تمت الإضافة';
+
+  @override
+  String get builtInPromptCreateCopy => 'إنشاء نسخة';
+
+  @override
+  String builtInPromptAddedSnackbar(Object name) {
+    return 'تمت إضافة $name';
+  }
+
+  @override
+  String get builtInPromptAddFailed => 'تعذرت إضافة المساعد. حاول مرة أخرى.';
 
   @override
   String get systemAssistantSettingsIntro =>

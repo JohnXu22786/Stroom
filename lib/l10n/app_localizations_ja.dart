@@ -238,6 +238,38 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get builtInPromptSearch => '組み込みアシスタントを検索';
+
+  @override
+  String get builtInPromptCategoryAll => 'すべて';
+
+  @override
+  String get builtInPromptCategoryProgramming => 'プログラミング';
+
+  @override
+  String get builtInPromptCategoryLanguages => '言語';
+
+  @override
+  String get builtInPromptCategoryWriting => '文章作成';
+
+  @override
+  String get builtInPromptCategoryLearning => '学習';
+
+  @override
+  String get builtInPromptAlreadyAdded => '追加済み';
+
+  @override
+  String get builtInPromptCreateCopy => 'コピーを作成';
+
+  @override
+  String builtInPromptAddedSnackbar(Object name) {
+    return '$nameを追加しました';
+  }
+
+  @override
+  String get builtInPromptAddFailed => 'アシスタントを追加できませんでした。もう一度お試しください。';
+
+  @override
   String get systemAssistantSettingsIntro =>
       'デフォルトでは、現在のチャット モデルと組み込みプロンプトが使用されます。';
 
@@ -13157,6 +13189,38 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String builtInPromptViewerTitle(Object name) {
     return 'プロンプト · $name';
   }
+
+  @override
+  String get builtInPromptSearch => '組み込みアシスタントを検索';
+
+  @override
+  String get builtInPromptCategoryAll => 'すべて';
+
+  @override
+  String get builtInPromptCategoryProgramming => 'プログラミング';
+
+  @override
+  String get builtInPromptCategoryLanguages => '言語';
+
+  @override
+  String get builtInPromptCategoryWriting => '文章作成';
+
+  @override
+  String get builtInPromptCategoryLearning => '学習';
+
+  @override
+  String get builtInPromptAlreadyAdded => '追加済み';
+
+  @override
+  String get builtInPromptCreateCopy => 'コピーを作成';
+
+  @override
+  String builtInPromptAddedSnackbar(Object name) {
+    return '$nameを追加しました';
+  }
+
+  @override
+  String get builtInPromptAddFailed => 'アシスタントを追加できませんでした。もう一度お試しください。';
 
   @override
   String get systemAssistantSettingsIntro =>

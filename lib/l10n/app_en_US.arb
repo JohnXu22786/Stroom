@@ -7586,5 +7586,15 @@
   "inlineCameraBack": "Back",
   "inlineCameraTakePhoto": "Take photo",
   "inlineCameraMoreOptions": "More camera options",
-  "cameraCaptureSaveFailed": "Could not save camera preference."
+  "cameraCaptureSaveFailed": "Could not save camera preference.",
+  "builtInPromptSearch": "Search built-in assistants",
+  "builtInPromptCategoryAll": "All",
+  "builtInPromptCategoryProgramming": "Programming",
+  "builtInPromptCategoryLanguages": "Languages",
+  "builtInPromptCategoryWriting": "Writing",
+  "builtInPromptCategoryLearning": "Learning",
+  "builtInPromptAlreadyAdded": "Added",
+  "builtInPromptCreateCopy": "Create a copy",
+  "builtInPromptAddedSnackbar": "Added {name}",
+  "builtInPromptAddFailed": "Could not add assistant. Try again."
 }

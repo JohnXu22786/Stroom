@@ -228,6 +228,38 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get builtInPromptSearch => '搜索内置助手';
+
+  @override
+  String get builtInPromptCategoryAll => '全部';
+
+  @override
+  String get builtInPromptCategoryProgramming => '编程';
+
+  @override
+  String get builtInPromptCategoryLanguages => '语言';
+
+  @override
+  String get builtInPromptCategoryWriting => '写作';
+
+  @override
+  String get builtInPromptCategoryLearning => '学习';
+
+  @override
+  String get builtInPromptAlreadyAdded => '已添加';
+
+  @override
+  String get builtInPromptCreateCopy => '创建副本';
+
+  @override
+  String builtInPromptAddedSnackbar(Object name) {
+    return '已添加$name';
+  }
+
+  @override
+  String get builtInPromptAddFailed => '添加助手失败，请重试。';
+
+  @override
   String get systemAssistantSettingsIntro => '默认使用对话页当前模型和内置提示词。';
 
   @override
@@ -12819,6 +12851,38 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String builtInPromptViewerTitle(Object name) {
     return '提示词 · $name';
   }
+
+  @override
+  String get builtInPromptSearch => '搜索内置助手';
+
+  @override
+  String get builtInPromptCategoryAll => '全部';
+
+  @override
+  String get builtInPromptCategoryProgramming => '编程';
+
+  @override
+  String get builtInPromptCategoryLanguages => '语言';
+
+  @override
+  String get builtInPromptCategoryWriting => '写作';
+
+  @override
+  String get builtInPromptCategoryLearning => '学习';
+
+  @override
+  String get builtInPromptAlreadyAdded => '已添加';
+
+  @override
+  String get builtInPromptCreateCopy => '创建副本';
+
+  @override
+  String builtInPromptAddedSnackbar(Object name) {
+    return '已添加$name';
+  }
+
+  @override
+  String get builtInPromptAddFailed => '添加助手失败，请重试。';
 
   @override
   String get systemAssistantSettingsIntro => '默认使用对话页当前模型和内置提示词。';

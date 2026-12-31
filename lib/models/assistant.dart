@@ -267,6 +267,9 @@ class Assistant {
   final bool official;
   final String? officialCatalogId;
 
+  /// Stable ID of the bundled built-in prompt this assistant was copied from.
+  final String? builtInPromptId;
+
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -315,6 +318,7 @@ class Assistant {
     this.remoteExtensions,
     this.official = false,
     this.officialCatalogId,
+    this.builtInPromptId,
     DateTime? createdAt,
     DateTime? updatedAt,
   })  : id = id ?? const Uuid().v4(),
@@ -390,6 +394,7 @@ class Assistant {
         if (remoteExtensions != null) 'remoteExtensions': remoteExtensions,
         if (official) 'official': true,
         if (officialCatalogId != null) 'officialCatalogId': officialCatalogId,
+        if (builtInPromptId != null) 'builtInPromptId': builtInPromptId,
         'createdAt': createdAt.toIso8601String(),
         'updatedAt': updatedAt.toIso8601String(),
       };
@@ -470,6 +475,7 @@ class Assistant {
           : Map<String, dynamic>.from(map['remoteExtensions'] as Map),
       official: (map['official'] as bool?) ?? false,
       officialCatalogId: map['officialCatalogId'] as String?,
+      builtInPromptId: map['builtInPromptId'] as String?,
       createdAt: map['createdAt'] != null
           ? DateTime.parse(map['createdAt'] as String)
           : null,
@@ -537,6 +543,7 @@ class Assistant {
     bool clearRemoteExtensions = false,
     bool? official,
     String? officialCatalogId,
+    String? builtInPromptId,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) =>
@@ -620,6 +627,7 @@ class Assistant {
             : remoteExtensions ?? this.remoteExtensions,
         official: official ?? this.official,
         officialCatalogId: officialCatalogId ?? this.officialCatalogId,
+        builtInPromptId: builtInPromptId ?? this.builtInPromptId,
         createdAt: createdAt ?? this.createdAt,
         updatedAt: updatedAt ?? this.updatedAt,
       );

@@ -7615,5 +7615,15 @@
   "inlineCameraBack": "返回",
   "inlineCameraTakePhoto": "拍照",
   "inlineCameraMoreOptions": "更多相机选项",
-  "cameraCaptureSaveFailed": "无法保存相机偏好设置。"
+  "cameraCaptureSaveFailed": "无法保存相机偏好设置。",
+  "builtInPromptSearch": "搜索内置助手",
+  "builtInPromptCategoryAll": "全部",
+  "builtInPromptCategoryProgramming": "编程",
+  "builtInPromptCategoryLanguages": "语言",
+  "builtInPromptCategoryWriting": "写作",
+  "builtInPromptCategoryLearning": "学习",
+  "builtInPromptAlreadyAdded": "已添加",
+  "builtInPromptCreateCopy": "创建副本",
+  "builtInPromptAddedSnackbar": "已添加{name}",
+  "builtInPromptAddFailed": "添加助手失败，请重试。"
 }

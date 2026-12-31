@@ -7619,5 +7619,15 @@
   "inlineCameraBack": "Zurück",
   "inlineCameraTakePhoto": "Foto aufnehmen",
   "inlineCameraMoreOptions": "Weitere Kameraoptionen",
-  "cameraCaptureSaveFailed": "Kameraeinstellung konnte nicht gespeichert werden."
+  "cameraCaptureSaveFailed": "Kameraeinstellung konnte nicht gespeichert werden.",
+  "builtInPromptSearch": "Integrierte Assistenten suchen",
+  "builtInPromptCategoryAll": "Alle",
+  "builtInPromptCategoryProgramming": "Programmierung",
+  "builtInPromptCategoryLanguages": "Sprachen",
+  "builtInPromptCategoryWriting": "Schreiben",
+  "builtInPromptCategoryLearning": "Lernen",
+  "builtInPromptAlreadyAdded": "Hinzugefügt",
+  "builtInPromptCreateCopy": "Kopie erstellen",
+  "builtInPromptAddedSnackbar": "{name} hinzugefügt",
+  "builtInPromptAddFailed": "Assistent konnte nicht hinzugefügt werden. Erneut versuchen."
 }

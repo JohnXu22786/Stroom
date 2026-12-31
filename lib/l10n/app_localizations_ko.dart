@@ -241,6 +241,38 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get builtInPromptSearch => '기본 어시스턴트 검색';
+
+  @override
+  String get builtInPromptCategoryAll => '전체';
+
+  @override
+  String get builtInPromptCategoryProgramming => '프로그래밍';
+
+  @override
+  String get builtInPromptCategoryLanguages => '언어';
+
+  @override
+  String get builtInPromptCategoryWriting => '글쓰기';
+
+  @override
+  String get builtInPromptCategoryLearning => '학습';
+
+  @override
+  String get builtInPromptAlreadyAdded => '추가됨';
+
+  @override
+  String get builtInPromptCreateCopy => '복사본 만들기';
+
+  @override
+  String builtInPromptAddedSnackbar(Object name) {
+    return '$name 추가됨';
+  }
+
+  @override
+  String get builtInPromptAddFailed => '어시스턴트를 추가하지 못했습니다. 다시 시도하세요.';
+
+  @override
   String get systemAssistantSettingsIntro => '기본적으로 현재 채팅 모델과 내장 프롬프트를 사용합니다.';
 
   @override
@@ -13152,6 +13184,38 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String builtInPromptViewerTitle(Object name) {
     return '프롬프트 · $name';
   }
+
+  @override
+  String get builtInPromptSearch => '기본 어시스턴트 검색';
+
+  @override
+  String get builtInPromptCategoryAll => '전체';
+
+  @override
+  String get builtInPromptCategoryProgramming => '프로그래밍';
+
+  @override
+  String get builtInPromptCategoryLanguages => '언어';
+
+  @override
+  String get builtInPromptCategoryWriting => '글쓰기';
+
+  @override
+  String get builtInPromptCategoryLearning => '학습';
+
+  @override
+  String get builtInPromptAlreadyAdded => '추가됨';
+
+  @override
+  String get builtInPromptCreateCopy => '복사본 만들기';
+
+  @override
+  String builtInPromptAddedSnackbar(Object name) {
+    return '$name 추가됨';
+  }
+
+  @override
+  String get builtInPromptAddFailed => '어시스턴트를 추가하지 못했습니다. 다시 시도하세요.';
 
   @override
   String get systemAssistantSettingsIntro => '기본적으로 현재 채팅 모델과 내장 프롬프트를 사용합니다.';

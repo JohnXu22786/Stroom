@@ -7619,5 +7619,15 @@
   "inlineCameraBack": "Voltar",
   "inlineCameraTakePhoto": "Tirar foto",
   "inlineCameraMoreOptions": "Mais opções da câmera",
-  "cameraCaptureSaveFailed": "Não foi possível salvar a preferência da câmera."
+  "cameraCaptureSaveFailed": "Não foi possível salvar a preferência da câmera.",
+  "builtInPromptSearch": "Pesquisar assistentes integrados",
+  "builtInPromptCategoryAll": "Todos",
+  "builtInPromptCategoryProgramming": "Programação",
+  "builtInPromptCategoryLanguages": "Idiomas",
+  "builtInPromptCategoryWriting": "Escrita",
+  "builtInPromptCategoryLearning": "Aprendizagem",
+  "builtInPromptAlreadyAdded": "Adicionado",
+  "builtInPromptCreateCopy": "Criar uma cópia",
+  "builtInPromptAddedSnackbar": "{name} adicionado",
+  "builtInPromptAddFailed": "Não foi possível adicionar o assistente. Tente novamente."
 }

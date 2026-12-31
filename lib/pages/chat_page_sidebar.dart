@@ -165,7 +165,11 @@ extension _ChatNavigation on _ChatPageState {
               ref,
               onCreated: (created) => _switchAssistant(created),
             ),
-            onMarket: () => showBuiltInPromptSelector(this.context, ref),
+            onMarket: () => showBuiltInPromptSelector(
+              this.context,
+              ref,
+              onGoToChat: (assistant) => _switchAssistant(assistant),
+            ),
             onEdit: (a) => showAssistantFullEditDialog(this.context, ref, a),
             onDeleteAssistant: (a) =>
                 showDeleteAssistantConfirmation(this.context, ref, a),

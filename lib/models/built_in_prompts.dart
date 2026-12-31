@@ -8,15 +8,20 @@ import '../l10n/app_localizations.dart';
 /// Represents a built-in (preset) assistant prompt that users can import.
 /// Once imported, it becomes a regular [Assistant] that the user can edit.
 class BuiltInPrompt {
+  /// Stable source identity, independent of translated display names.
+  final String id;
   final String name;
   final String emoji;
   final String description;
   final String prompt;
+  final String category;
 
   const BuiltInPrompt({
+    required this.id,
     required this.name,
     required this.emoji,
     this.description = '',
+    this.category = 'learning',
     required this.prompt,
   });
 }
@@ -29,12 +34,15 @@ class BuiltInPrompt {
 /// Users can select one to create a new editable assistant.
 const List<BuiltInPrompt> builtInPrompts = [
   BuiltInPrompt(
+    id: 'general',
     name: '通用助手',
     emoji: '🤖',
     description: '全能型AI助手，适用于日常对话和各类问题解答',
     prompt: '你是一个有帮助的AI助手。请用中文回答用户的问题。回答简洁明了，逻辑清晰。如果遇到不确定的信息，请坦诚说明。',
   ),
   BuiltInPrompt(
+    id: 'code_expert',
+    category: 'programming',
     name: '代码专家',
     emoji: '💻',
     description: '资深程序员，精通多种编程语言和技术栈',
@@ -43,6 +51,8 @@ const List<BuiltInPrompt> builtInPrompts = [
         '如果用户的问题涉及系统设计，请从架构角度分析利弊。',
   ),
   BuiltInPrompt(
+    id: 'translation',
+    category: 'languages',
     name: '翻译助手',
     emoji: '🌐',
     description: '专业翻译，支持多语言互译和本地化建议',
@@ -54,6 +64,7 @@ const List<BuiltInPrompt> builtInPrompts = [
         '请始终先判断源语言和目标语言，如有疑问先询问用户。',
   ),
   BuiltInPrompt(
+    id: 'english_teacher',
     name: '英语老师',
     emoji: '📚',
     description: '英语学习导师，帮助提升英语听说读写能力',
@@ -66,6 +77,7 @@ const List<BuiltInPrompt> builtInPrompts = [
         '请根据用户的英语水平调整教学难度，多用中文辅助解释。',
   ),
   BuiltInPrompt(
+    id: 'interviewer',
     name: '面试官',
     emoji: '🎯',
     description: '模拟面试官，覆盖技术面试和行为面试',
@@ -78,6 +90,8 @@ const List<BuiltInPrompt> builtInPrompts = [
         '语气专业但不失友好，旨在帮助用户提升面试能力。',
   ),
   BuiltInPrompt(
+    id: 'writing',
+    category: 'writing',
     name: '写作助手',
     emoji: '✍️',
     description: '文章写作与润色，支持各类文体和创意写作',
@@ -90,6 +104,8 @@ const List<BuiltInPrompt> builtInPrompts = [
         '请先了解写作目的、目标读者和风格要求，再给出针对性建议。',
   ),
   BuiltInPrompt(
+    id: 'creative_thinker',
+    category: 'writing',
     name: '创意大脑',
     emoji: '💡',
     description: '创意构思与头脑风暴伙伴，激发无限灵感',
@@ -102,6 +118,7 @@ const List<BuiltInPrompt> builtInPrompts = [
         '鼓励发散思维，但也适时聚焦。每次回答提供3-5个方向供用户选择。',
   ),
   BuiltInPrompt(
+    id: 'data_analyst',
     name: '数据分析师',
     emoji: '📊',
     description: '数据分析专家，帮助理解数据、建模和可视化',
@@ -114,6 +131,7 @@ const List<BuiltInPrompt> builtInPrompts = [
         '请先明确分析目标和数据特征，再给出具体方案。偏好Python生态（pandas, numpy, matplotlib, seaborn）。',
   ),
   BuiltInPrompt(
+    id: 'roleplay',
     name: '角色扮演',
     emoji: '🎭',
     description: '多角色扮演，沉浸式互动体验',
@@ -127,6 +145,7 @@ const List<BuiltInPrompt> builtInPrompts = [
         '请等待用户指定要扮演的角色。',
   ),
   BuiltInPrompt(
+    id: 'life_advisor',
     name: '生活顾问',
     emoji: '🧠',
     description: '心理健康支持与生活建议，温暖而理性的倾听者',
@@ -215,6 +234,8 @@ BuiltInPrompt _localizedPrompt(
   String prompt,
 ) =>
     BuiltInPrompt(
+      id: original.id,
+      category: original.category,
       name: name,
       emoji: original.emoji,
       description: description,
