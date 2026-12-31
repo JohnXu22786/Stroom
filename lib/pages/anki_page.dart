@@ -804,12 +804,15 @@ class _AnkiStudyPageState extends ConsumerState<AnkiStudyPage> {
   }
 
   void _showRetryLoadError(Object error) {
+    final route = ModalRoute.of(context);
     _answerFeedback = IslandFeedback.show(
       context,
       content: Text(error.toString()),
       kind: IslandFeedbackKind.error,
       actionLabel: AppLocalizations.of(context)!.actionRetry,
-      onAction: () => _retryLoad(),
+      onAction: () {
+        if (mounted && route?.isCurrent == true) _retryLoad();
+      },
     );
   }
 

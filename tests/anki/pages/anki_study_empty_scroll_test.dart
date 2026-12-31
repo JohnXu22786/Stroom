@@ -183,6 +183,73 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('retry feedback action does not load a covered study page', (
+    tester,
+  ) async {
+    final firstCard = model.Card(id: 10, note_id: 1, deck_id: 1);
+    final nextCard = model.Card(id: 11, note_id: 2, deck_id: 1);
+    late _DelayedAnswerAnkiActions actions;
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          ankiDeckByIdProvider.overrideWith(
+            (ref, deckId) async => Deck(id: deckId, name: 'Español'),
+          ),
+          ankiActionsProvider.overrideWith((ref) {
+            actions = _DelayedAnswerAnkiActions(ref, [firstCard, nextCard]);
+            return actions;
+          }),
+          ankiNoteDaoProvider.overrideWith(
+            (ref) async => _StubNoteDao({
+              1: Note(id: 1, notetype_id: 1, fields: ['Primera', 'Uno']),
+              2: Note(id: 2, notetype_id: 1, fields: ['Siguiente', 'Dos']),
+            }),
+          ),
+        ],
+        child: MaterialApp(
+          locale: const Locale('es'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const AnkiStudyPage(deckId: 1),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(actions.getNextCardCalls, 1);
+
+    await tester.tap(find.text('Mostrar respuesta'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bien'));
+    await tester.pump();
+    expect(actions.answerCompletions, hasLength(1));
+
+    actions.failNextCardLoads = 1;
+    Navigator.of(tester.element(find.byType(Scaffold))).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const Scaffold(body: Text('Other page')),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    actions.answerCompletions.last.complete();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    final retryLabel = AppLocalizations.of(
+      tester.element(find.text('Other page')),
+    )!
+        .actionRetry;
+    expect(find.text(retryLabel), findsOneWidget);
+
+    await tester.tap(find.text(retryLabel));
+    await tester.pumpAndSettle();
+
+    expect(actions.getNextCardCalls, 2);
+    expect(find.text('Other page'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   Future<void> showStudyPage(
     WidgetTester tester, {
     required double textScale,
