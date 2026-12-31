@@ -131,6 +131,92 @@ class McpImportService {
     return jsonEncode(data);
   }
 
+  /// Redacts imported private values and common credential-shaped text from a
+  /// model response before storing it with the imported configuration.
+  static String sanitizeReviewReport(
+    String report,
+    Iterable<McpServerConfig> configs,
+  ) {
+    final sensitiveValues = <String>{};
+    void collectSensitiveValue(String value) {
+      if (value.isEmpty) return;
+      sensitiveValues.add(value);
+      try {
+        final decoded = Uri.decodeComponent(value);
+        if (decoded.isNotEmpty) sensitiveValues.add(decoded);
+      } on FormatException {
+        // Keep the encoded form when malformed percent escapes are present.
+      }
+    }
+
+    for (final config in configs) {
+      config.env.values.forEach(collectSensitiveValue);
+      config.headers.values.forEach(collectSensitiveValue);
+      final uri = config.url == null ? null : Uri.tryParse(config.url!);
+      if (uri != null) {
+        uri.userInfo.split(':').forEach(collectSensitiveValue);
+        uri.queryParameters.values.forEach(collectSensitiveValue);
+        [uri.path, uri.query, uri.fragment].forEach(collectSensitiveValue);
+      }
+      final args = config.args ?? const <String>[];
+      final safeArgs = _reviewArgs(config);
+      for (var index = 0; index < args.length; index++) {
+        if (safeArgs[index] == '[redacted]') {
+          collectSensitiveValue(args[index]);
+        }
+      }
+      final command = config.command ?? '';
+      if (command.contains(RegExp(r'[/\\\s]'))) collectSensitiveValue(command);
+    }
+
+    var sanitized = report.replaceAllMapped(
+      RegExp(r'https?://[^\s<>()\]]+', caseSensitive: false),
+      (match) {
+        final uri = Uri.tryParse(match[0]!);
+        if (uri == null || uri.host.isEmpty) return '[endpoint redacted]';
+        return '${uri.scheme}://${uri.host}${uri.hasPort ? ':${uri.port}' : ''}';
+      },
+    );
+    final values = sensitiveValues
+        .where((value) => value.trim().isNotEmpty)
+        .toList()
+      ..sort((left, right) => right.length.compareTo(left.length));
+    for (final value in values) {
+      if (RegExp(r'^[A-Za-z0-9]+$').hasMatch(value)) {
+        final escaped = RegExp.escape(value);
+        sanitized = sanitized.replaceAllMapped(
+          RegExp(r'(^|[^A-Za-z0-9])' + escaped + r'(?=$|[^A-Za-z0-9])'),
+          (match) => '${match[1]}[redacted]',
+        );
+      } else {
+        sanitized = sanitized.replaceAll(value, '[redacted]');
+      }
+    }
+    sanitized = sanitized.replaceAllMapped(
+      RegExp(
+        r'(\b(?:bearer|authorization|api[_ -]?key|token|secret|password|cookie)\b(?:\s*[:=]\s*|\s+))[A-Za-z0-9._~+/-]{8,}={0,2}',
+        caseSensitive: false,
+      ),
+      (match) => '${match[1]}[redacted]',
+    );
+    sanitized = sanitized.replaceAll(
+      RegExp(r'\b(?:sk|pk|tok|key)[-_][A-Za-z0-9._-]{12,}\b',
+          caseSensitive: false),
+      '[credential redacted]',
+    );
+    return sanitized.length <= 4000 ? sanitized : sanitized.substring(0, 4000);
+  }
+
+  static Map<String, dynamic> invalidateReviewRecord(
+    Map<String, dynamic> record, {
+    DateTime? at,
+  }) =>
+      {
+        ...record,
+        'status': 'invalidated',
+        'invalidatedAt': (at ?? DateTime.now()).toUtc().toIso8601String(),
+      };
+
   static String _reviewCommand(String command) {
     final value = command.trim();
     if (value.isEmpty || value.contains(RegExp(r'\s'))) return '[redacted]';
