@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -29,6 +30,7 @@ Future<ImageEditorResult?> openImageEditor(
   VoidCallback? onSaving,
   ValueChanged<Object>? onFailure,
   Rect? cameraSourceRect,
+  Rect? cameraSurfaceRect,
   Size? cameraImageSize,
   Duration? cameraTransitionDuration,
   VoidCallback? onExportStarted,
@@ -39,19 +41,26 @@ Future<ImageEditorResult?> openImageEditor(
     fileName,
     showSaveDialog,
     cameraSourceRect,
+    cameraSurfaceRect,
     cameraImageSize,
     cameraTransitionDuration,
     onExportStarted,
   );
   final export = await Navigator.push<_Export>(context, route);
-  if (export == null) return null;
+  if (export == null) {
+    // The route result resolves at pop time, before its reverse animation.
+    // Keep the camera owner covered until the editor has fully left.
+    if (cameraSourceRect != null) await route.completed;
+    return null;
+  }
+  ImageEditorResult? result;
   try {
     if (context.mounted) onSaving?.call();
     final bytes = await export.bytes;
     if (bytes.isEmpty) {
       throw ImageSaveFailure('Empty image', (s) => s.imageEditorLoadFailed);
     }
-    return ImageEditorResult(editedBytes: bytes, isSaveAs: export.isSaveAs);
+    result = ImageEditorResult(editedBytes: bytes, isSaveAs: export.isSaveAs);
   } catch (error) {
     if (onFailure != null) {
       onFailure(error);
@@ -67,10 +76,10 @@ Future<ImageEditorResult?> openImageEditor(
         ),
       );
     }
-    return null;
   } finally {
     route.finishExport();
   }
+  return result;
 }
 
 class _Export {
@@ -112,6 +121,7 @@ class _EditorRoute extends MaterialPageRoute<_Export> {
     String name,
     bool ask,
     this.cameraSourceRect,
+    this.cameraSurfaceRect,
     this.cameraImageSize,
     this.cameraTransitionDuration,
     this.onExportStarted,
@@ -136,6 +146,7 @@ class _EditorRoute extends MaterialPageRoute<_Export> {
   final ImageEditAction action;
   final Uint8List imageBytes;
   final Rect? cameraSourceRect;
+  final Rect? cameraSurfaceRect;
   final Size? cameraImageSize;
   final Duration? cameraTransitionDuration;
   final VoidCallback? onExportStarted;
@@ -206,12 +217,13 @@ class _EditorRoute extends MaterialPageRoute<_Export> {
     }
     final media = MediaQuery.of(context);
     final screen = media.size;
-    final available = Rect.fromLTRB(
-      0,
-      media.padding.top + 72,
-      screen.width,
-      screen.height - media.padding.bottom - 110,
+    const homeNavigationHeight = 64.0;
+    final imageTop = math.min(kToolbarHeight, screen.height * .25);
+    final imageBottom = math.max(
+      imageTop,
+      screen.height - kToolbarHeight - homeNavigationHeight,
     );
+    final available = Rect.fromLTRB(0, imageTop, screen.width, imageBottom);
     final imageAspect = cameraImageSize == null || cameraImageSize!.height == 0
         ? (media.orientation == Orientation.portrait ? 3 / 4 : 4 / 3)
         : cameraImageSize!.width / cameraImageSize!.height;
@@ -226,6 +238,10 @@ class _EditorRoute extends MaterialPageRoute<_Export> {
       height: fit.destination.height,
     );
     final tween = RectTween(begin: source, end: destination);
+    final surfaceTween = RectTween(
+      begin: cameraSurfaceRect ?? source,
+      end: Offset.zero & screen,
+    );
     final imageProgress = CurvedAnimation(
       parent: animation,
       curve: Curves.easeInOutCubic,
@@ -237,6 +253,34 @@ class _EditorRoute extends MaterialPageRoute<_Export> {
     return Stack(
       fit: StackFit.expand,
       children: [
+        AnimatedBuilder(
+          animation: imageProgress,
+          builder: (context, _) => ColoredBox(
+            color: Colors.black.withValues(
+              alpha: .36 + .64 * imageProgress.value,
+            ),
+          ),
+        ),
+        AnimatedBuilder(
+          animation: Listenable.merge([animation, editorOpacity]),
+          builder: (context, _) {
+            final rect = surfaceTween.evaluate(imageProgress) ?? destination;
+            return Positioned.fromRect(
+              rect: rect,
+              child: IgnorePointer(
+                child: Opacity(
+                  opacity: 1 - editorOpacity.value,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(
+                      26 * (1 - animation.value),
+                    ),
+                    child: const ColoredBox(color: Colors.black),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
         IgnorePointer(
           ignoring: animation.value < 1,
           child: ExcludeSemantics(
@@ -248,19 +292,24 @@ class _EditorRoute extends MaterialPageRoute<_Export> {
           animation: Listenable.merge([animation, editorOpacity]),
           builder: (context, _) {
             final rect = tween.evaluate(imageProgress) ?? destination;
-            return Positioned.fromRect(
-              rect: rect,
-              child: IgnorePointer(
-                child: Opacity(
-                  opacity: 1 - editorOpacity.value,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(
-                      26 * (1 - animation.value),
+            return Stack(
+              children: [
+                Positioned.fromRect(
+                  key: const ValueKey('camera-transition-image'),
+                  rect: rect,
+                  child: IgnorePointer(
+                    child: Opacity(
+                      opacity: 1 - editorOpacity.value,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(
+                          26 * (1 - animation.value),
+                        ),
+                        child: Image.memory(imageBytes, fit: BoxFit.contain),
+                      ),
                     ),
-                    child: Image.memory(imageBytes, fit: BoxFit.contain),
                   ),
                 ),
-              ),
+              ],
             );
           },
         ),

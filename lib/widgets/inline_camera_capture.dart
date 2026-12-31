@@ -228,6 +228,7 @@ Future<XFile?> _showAnchoredCamera(
                 bytes,
                 fileName: fileName,
                 sourceRect: sourceRect ?? cameraRect,
+                surfaceRect: cameraRect,
                 imageSize: imageSize,
                 onSaveStarted: () async {
                   saveStarted = true;
@@ -568,15 +569,23 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
   Uint8List? _editSourceBytes;
   bool _capturedEdited = false;
   bool _reviewControlsHidden = false;
+  bool _advancedEditorOpen = false;
   int _rotationQuarterTurns = 0;
+  int _rotationTransitionDirection = 1;
+  int _rotationTransitionGeneration = 0;
   int _cropDraftTurns = 0;
+  Size? _cropDraftImageSize;
   int _editGeneration = 0;
   bool _editingImage = false;
   Size? _imageSize;
   Offset? _cropDragStart;
   Uint8List? _capturedBytes;
+  Uint8List? _cropTransitionSource;
+  Rect? _cropTransitionRect;
+  Size? _cropTransitionImageSize;
   XFile? _capturedFile;
   final GlobalKey _capturePreviewKey = GlobalKey();
+  final GlobalKey _cameraSurfaceKey = GlobalKey();
   int _cameraGeneration = 0;
 
   @override
@@ -814,6 +823,11 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
         await _cleanupOwnedCaptureFiles();
         return;
       }
+      await precacheImage(MemoryImage(bytes), context);
+      if (!mounted || _finishing || _finished) {
+        await _cleanupOwnedCaptureFiles();
+        return;
+      }
       setState(() {
         _capturedBytes = bytes;
         _capturedEdited = false;
@@ -883,19 +897,37 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
   void _toggleCrop() {
     if (_finishing || _editingImage) return;
     _editGeneration++;
+    if (_cropMode) {
+      _restoreCropDraft(exitCrop: true);
+      return;
+    }
     setState(() {
-      if (_cropMode) {
-        _capturedBytes = _cropDraftBytes ?? _capturedBytes;
-        _rotationQuarterTurns = _cropDraftTurns;
+      _rotationTransitionGeneration = 0;
+      _cropDraftBytes = _capturedBytes;
+      _cropDraftTurns = _rotationQuarterTurns;
+      _cropDraftImageSize = _imageSize;
+      _cropMode = true;
+      _quickActionsExpanded = true;
+      _cropRect ??= const Rect.fromLTRB(.1, .18, .9, .77);
+    });
+  }
+
+  void _restoreCropDraft({required bool exitCrop}) {
+    final turnDelta = (_rotationQuarterTurns - _cropDraftTurns + 4) % 4;
+    setState(() {
+      if (turnDelta == 1 || turnDelta == 3) {
+        _rotationTransitionDirection = turnDelta == 1 ? -1 : 1;
+        _rotationTransitionGeneration++;
+      }
+      _capturedBytes = _cropDraftBytes ?? _capturedBytes;
+      _rotationQuarterTurns = _cropDraftTurns;
+      _imageSize = _cropDraftImageSize ?? _imageSize;
+      _editingImage = false;
+      if (exitCrop) {
         _cropDraftBytes = null;
+        _cropDraftImageSize = null;
         _cropMode = false;
         _editingImage = false;
-      } else {
-        _cropDraftBytes = _capturedBytes;
-        _cropDraftTurns = _rotationQuarterTurns;
-        _cropMode = true;
-        _quickActionsExpanded = true;
-        _cropRect ??= const Rect.fromLTRB(.1, .18, .9, .77);
       }
     });
   }
@@ -914,12 +946,16 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
         turns,
         fileExtension(name),
       ]);
+      if (!mounted || _finishing || generation != _editGeneration) return;
+      await precacheImage(MemoryImage(output), context);
       final dimensions = await compute(_imageDimensions, output);
       final imageSize = Size(dimensions[0], dimensions[1]);
       if (!mounted || _finishing || generation != _editGeneration) return;
       setState(() {
         _capturedBytes = output;
         _rotationQuarterTurns = turns;
+        _rotationTransitionDirection = direction;
+        _rotationTransitionGeneration++;
         _capturedEdited = true;
         _imageSize = imageSize;
         _cropRect = null;
@@ -951,21 +987,32 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
         crop.bottom,
         fileExtension(_capturedFile?.name ?? ''),
       ]);
+      if (!mounted || generation != _editGeneration) return;
+      final transitionSource = _rotationQuarterTurns == 0
+          ? bytes
+          : await compute(_rotateImageBytes, <Object?>[
+              bytes,
+              _rotationQuarterTurns,
+              fileExtension(_capturedFile?.name ?? ''),
+            ]);
+      if (!mounted || generation != _editGeneration) return;
+      if (!mounted) return;
+      await precacheImage(MemoryImage(transitionSource), context);
+      if (!mounted || generation != _editGeneration) return;
+      await precacheImage(MemoryImage(output), context);
       final dimensions = await compute(_imageDimensions, output);
       final imageSize = Size(dimensions[0], dimensions[1]);
       if (!mounted || generation != _editGeneration) return;
       setState(() {
-        _capturedBytes = output;
-        _editSourceBytes = output;
-        _capturedEdited = true;
-        _imageSize = imageSize;
-        _rotationQuarterTurns = 0;
-        _cropDraftBytes = null;
-        _cropRect = null;
+        _cropTransitionSource = transitionSource;
+        _cropTransitionRect = crop;
+        _cropTransitionImageSize = _imageSize;
         _cropMode = false;
-        _quickActionsExpanded = true;
+        _reviewControlsHidden = true;
         _editingImage = false;
       });
+      // The transition widget owns its controller and calls _finishCropTransition.
+      _pendingCropResult = (output, imageSize);
     } catch (error) {
       if (mounted && generation == _editGeneration) {
         setState(() {
@@ -974,6 +1021,29 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
         });
       }
     }
+  }
+
+  (Uint8List, Size)? _pendingCropResult;
+
+  void _finishCropTransition() {
+    final result = _pendingCropResult;
+    if (!mounted || result == null) return;
+    setState(() {
+      _capturedBytes = result.$1;
+      _editSourceBytes = result.$1;
+      _capturedEdited = true;
+      _imageSize = result.$2;
+      _rotationQuarterTurns = 0;
+      _cropDraftBytes = null;
+      _cropDraftImageSize = null;
+      _cropRect = null;
+      _quickActionsExpanded = true;
+      _reviewControlsHidden = false;
+      _cropTransitionSource = null;
+      _cropTransitionRect = null;
+      _cropTransitionImageSize = null;
+      _pendingCropResult = null;
+    });
   }
 
   void _resizeCropCorner(
@@ -1008,13 +1078,39 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
     final bytes = _capturedBytes;
     if (bytes == null || _finishing) return;
     final renderObject = _capturePreviewKey.currentContext?.findRenderObject();
-    final sourceRect = renderObject is RenderBox && renderObject.hasSize
-        ? renderObject.localToGlobal(Offset.zero) & renderObject.size
+    Rect? sourceRect;
+    if (renderObject is RenderBox && renderObject.hasSize) {
+      final fitted = applyBoxFit(
+        BoxFit.contain,
+        _imageSize ?? renderObject.size,
+        renderObject.size,
+      ).destination;
+      sourceRect = Rect.fromCenter(
+        center: renderObject.localToGlobal(
+          renderObject.size.center(Offset.zero),
+        ),
+        width: fitted.width,
+        height: fitted.height,
+      );
+    }
+    final surfaceObject = _cameraSurfaceKey.currentContext?.findRenderObject();
+    final surfaceRect = surfaceObject is RenderBox && surfaceObject.hasSize
+        ? surfaceObject.localToGlobal(Offset.zero) & surfaceObject.size
         : null;
+    setState(() {
+      _reviewControlsHidden = true;
+      _advancedEditorOpen = true;
+      _rotationTransitionGeneration = 0;
+    });
     var saveStarted = false;
     Future<void> onSaveStarted() async {
       saveStarted = true;
-      if (mounted) setState(() => _reviewControlsHidden = true);
+      if (mounted) {
+        setState(() {
+          _reviewControlsHidden = true;
+          _advancedEditorOpen = false;
+        });
+      }
       await widget.onCapturedPreview?.call(bytes);
     }
 
@@ -1024,6 +1120,7 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
             bytes,
             fileName: _capturedFile?.name ?? 'camera.jpg',
             sourceRect: sourceRect,
+            surfaceRect: surfaceRect,
             imageSize: _imageSize,
             onSaveStarted: onSaveStarted,
           )
@@ -1034,12 +1131,22 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
             _imageSize,
             onSaveStarted,
           );
+    if (output == null && mounted && !saveStarted) {
+      setState(() {
+        _reviewControlsHidden = false;
+        _advancedEditorOpen = false;
+      });
+    }
     if (output == null && mounted && saveStarted) {
-      setState(() => _reviewControlsHidden = false);
+      setState(() {
+        _reviewControlsHidden = false;
+        _advancedEditorOpen = false;
+      });
       widget.onAdvancedEditorFailure?.call();
     }
     if (output != null && mounted) {
       try {
+        await precacheImage(MemoryImage(output), context);
         final dimensions = await compute(_imageDimensions, output);
         final imageSize = Size(dimensions[0], dimensions[1]);
         if (!mounted) return;
@@ -1099,6 +1206,7 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
       _imageSize = null;
       _rotationQuarterTurns = 0;
       _cropDraftBytes = null;
+      _cropDraftImageSize = null;
       _cropRect = null;
       _cropMode = false;
       _quickActionsExpanded = false;
@@ -1252,6 +1360,7 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
       key: const ValueKey('inline-camera-surface'),
       borderRadius: BorderRadius.circular(26),
       child: Material(
+        key: _cameraSurfaceKey,
         color: Colors.black,
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -1289,7 +1398,9 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
             return Stack(
               fit: StackFit.expand,
               children: [
-                if (_capturedBytes != null)
+                if (_capturedBytes != null &&
+                    !_advancedEditorOpen &&
+                    _cropTransitionSource == null)
                   GestureDetector(
                     onTap: () {
                       if (_cropMode) return;
@@ -1297,278 +1408,366 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
                         () => _quickActionsExpanded = !_quickActionsExpanded,
                       );
                     },
-                    child: Image.memory(
-                      _capturedBytes!,
-                      key: _capturePreviewKey,
-                      fit: BoxFit.contain,
-                      gaplessPlayback: true,
+                    child: TweenAnimationBuilder<double>(
+                      key: ValueKey(_rotationTransitionGeneration),
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 230),
+                      curve: Curves.easeInOutCubic,
+                      tween: Tween<double>(
+                        begin: _rotationTransitionGeneration == 0
+                            ? 0
+                            : (_rotationTransitionDirection > 0 ? -.25 : .25),
+                        end: 0,
+                      ),
+                      onEnd: () {
+                        if (mounted && _rotationTransitionGeneration != 0) {
+                          setState(() => _rotationTransitionGeneration = 0);
+                        }
+                      },
+                      builder: (context, turns, child) => LayoutBuilder(
+                        builder: (context, constraints) {
+                          final viewport = Size(
+                            constraints.maxWidth,
+                            constraints.maxHeight,
+                          );
+                          final finalSize = applyBoxFit(
+                            BoxFit.contain,
+                            _imageSize ?? viewport,
+                            viewport,
+                          ).destination;
+                          final sourceSize = applyBoxFit(
+                            BoxFit.contain,
+                            Size(
+                              _imageSize?.height ?? viewport.height,
+                              _imageSize?.width ?? viewport.width,
+                            ),
+                            viewport,
+                          ).destination;
+                          final t = 1 - (turns.abs() / .25).clamp(0.0, 1.0);
+                          final childSize = Size.lerp(
+                            Size(sourceSize.height, sourceSize.width),
+                            finalSize,
+                            t,
+                          )!;
+                          return Center(
+                            child: Transform.rotate(
+                              angle: turns * math.pi * 2,
+                              child: SizedBox(
+                                width: childSize.width,
+                                height: childSize.height,
+                                child: child,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                      child: Image.memory(
+                        _capturedBytes!,
+                        key: _capturePreviewKey,
+                        fit: BoxFit.contain,
+                        gaplessPlayback: true,
+                      ),
                     ),
                   ),
-                if (_capturedBytes != null && _cropMode)
+                if (_cropTransitionSource case final source?)
                   Positioned.fill(
-                    child: LayoutBuilder(
-                      builder: (context, cropConstraints) {
-                        final crop =
-                            _cropRect ?? const Rect.fromLTRB(.1, .18, .9, .77);
-                        final photoSize = applyBoxFit(
-                          BoxFit.contain,
-                          _imageSize ??
+                    child: _CropCommitTransition(
+                      bytes: source,
+                      crop: _cropTransitionRect!,
+                      imageSize: _cropTransitionImageSize!,
+                      onComplete: _finishCropTransition,
+                    ),
+                  ),
+                if (_capturedBytes != null)
+                  Positioned.fill(
+                    child: AnimatedOpacity(
+                      opacity: _cropMode ? 1 : 0,
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 220),
+                      curve: Curves.easeInOutCubic,
+                      child: IgnorePointer(
+                        ignoring: !_cropMode,
+                        child: LayoutBuilder(
+                          builder: (context, cropConstraints) {
+                            final crop =
+                                _cropRect ??
+                                const Rect.fromLTRB(.1, .18, .9, .77);
+                            final photoSize = applyBoxFit(
+                              BoxFit.contain,
+                              _imageSize ??
+                                  Size(
+                                    cropConstraints.maxWidth,
+                                    cropConstraints.maxHeight,
+                                  ),
                               Size(
                                 cropConstraints.maxWidth,
                                 cropConstraints.maxHeight,
                               ),
-                          Size(
-                            cropConstraints.maxWidth,
-                            cropConstraints.maxHeight,
-                          ),
-                        ).destination;
-                        final photoBounds = Rect.fromCenter(
-                          center: Offset(
-                            cropConstraints.maxWidth / 2,
-                            cropConstraints.maxHeight / 2,
-                          ),
-                          width: photoSize.width,
-                          height: photoSize.height,
-                        );
-                        final cropBounds = Rect.fromLTRB(
-                          photoBounds.left + crop.left * photoBounds.width,
-                          photoBounds.top + crop.top * photoBounds.height,
-                          photoBounds.left + crop.right * photoBounds.width,
-                          photoBounds.top + crop.bottom * photoBounds.height,
-                        );
-                        String handlePositionValue({
-                          required bool top,
-                          required bool left,
-                          Offset movement = Offset.zero,
-                        }) {
-                          const minimum = .2;
-                          final x =
-                              ((left ? crop.left : crop.right) +
-                                      movement.dx / photoBounds.width)
-                                  .clamp(
-                                    left ? 0.0 : crop.left + minimum,
-                                    left ? crop.right - minimum : 1.0,
-                                  );
-                          final y =
-                              ((top ? crop.top : crop.bottom) +
-                                      movement.dy / photoBounds.height)
-                                  .clamp(
-                                    top ? 0.0 : crop.top + minimum,
-                                    top ? crop.bottom - minimum : 1.0,
-                                  );
-                          return '${(x * 100).round()}%, ${(y * 100).round()}%';
-                        }
+                            ).destination;
+                            final photoBounds = Rect.fromCenter(
+                              center: Offset(
+                                cropConstraints.maxWidth / 2,
+                                cropConstraints.maxHeight / 2,
+                              ),
+                              width: photoSize.width,
+                              height: photoSize.height,
+                            );
+                            final cropBounds = Rect.fromLTRB(
+                              photoBounds.left + crop.left * photoBounds.width,
+                              photoBounds.top + crop.top * photoBounds.height,
+                              photoBounds.left + crop.right * photoBounds.width,
+                              photoBounds.top +
+                                  crop.bottom * photoBounds.height,
+                            );
+                            String handlePositionValue({
+                              required bool top,
+                              required bool left,
+                              Offset movement = Offset.zero,
+                            }) {
+                              const minimum = .2;
+                              final x =
+                                  ((left ? crop.left : crop.right) +
+                                          movement.dx / photoBounds.width)
+                                      .clamp(
+                                        left ? 0.0 : crop.left + minimum,
+                                        left ? crop.right - minimum : 1.0,
+                                      );
+                              final y =
+                                  ((top ? crop.top : crop.bottom) +
+                                          movement.dy / photoBounds.height)
+                                      .clamp(
+                                        top ? 0.0 : crop.top + minimum,
+                                        top ? crop.bottom - minimum : 1.0,
+                                      );
+                              return '${(x * 100).round()}%, ${(y * 100).round()}%';
+                            }
 
-                        return Stack(
-                          children: [
-                            Positioned.fill(
-                              child: CustomPaint(
-                                painter: _CropMaskPainter(cropBounds),
-                              ),
-                            ),
-                            Positioned.fromRect(
-                              rect: cropBounds,
-                              child: GestureDetector(
-                                onPanStart: (_) => _cropDragStart = Offset(
-                                  crop.left,
-                                  crop.top,
+                            return Stack(
+                              children: [
+                                Positioned.fill(
+                                  child: CustomPaint(
+                                    painter: _CropMaskPainter(cropBounds),
+                                  ),
                                 ),
-                                onPanUpdate: (details) {
-                                  final start = _cropDragStart;
-                                  if (start == null) return;
-                                  final current = _cropRect ?? crop;
-                                  final dx =
-                                      details.delta.dx / photoBounds.width;
-                                  final dy =
-                                      details.delta.dy / photoBounds.height;
-                                  setState(() {
-                                    final next = Rect.fromLTWH(
-                                      (current.left + dx).clamp(
-                                        0.0,
-                                        1 - current.width,
-                                      ),
-                                      (current.top + dy).clamp(
-                                        0.0,
-                                        1 - current.height,
-                                      ),
-                                      current.width,
-                                      current.height,
-                                    );
-                                    _cropRect = next;
-                                  });
-                                },
-                                onPanEnd: (_) => _cropDragStart = null,
-                                child: Stack(
-                                  fit: StackFit.expand,
-                                  children: [
-                                    DecoratedBox(
-                                      decoration: BoxDecoration(
-                                        border: Border.all(
-                                          color: Colors.white,
-                                          width: 2,
-                                        ),
-                                      ),
-                                      child: CustomPaint(
-                                        painter: _CropGridPainter(),
-                                      ),
+                                AnimatedPositioned.fromRect(
+                                  key: const ValueKey(
+                                    'inline-camera-crop-selection',
+                                  ),
+                                  rect: cropBounds,
+                                  duration:
+                                      MediaQuery.disableAnimationsOf(context)
+                                      ? Duration.zero
+                                      : const Duration(milliseconds: 220),
+                                  curve: Curves.easeInOutCubic,
+                                  child: GestureDetector(
+                                    onPanStart: (_) => _cropDragStart = Offset(
+                                      crop.left,
+                                      crop.top,
                                     ),
-                                    Positioned(
-                                      left: 1,
-                                      top: 1,
-                                      child: _CropCornerHandle(
-                                        top: true,
-                                        left: true,
-                                        positionValue: handlePositionValue(
-                                          top: true,
-                                          left: true,
+                                    onPanUpdate: (details) {
+                                      final start = _cropDragStart;
+                                      if (start == null) return;
+                                      final current = _cropRect ?? crop;
+                                      final dx =
+                                          details.delta.dx / photoBounds.width;
+                                      final dy =
+                                          details.delta.dy / photoBounds.height;
+                                      setState(() {
+                                        final next = Rect.fromLTWH(
+                                          (current.left + dx).clamp(
+                                            0.0,
+                                            1 - current.width,
+                                          ),
+                                          (current.top + dy).clamp(
+                                            0.0,
+                                            1 - current.height,
+                                          ),
+                                          current.width,
+                                          current.height,
+                                        );
+                                        _cropRect = next;
+                                      });
+                                    },
+                                    onPanEnd: (_) => _cropDragStart = null,
+                                    child: Stack(
+                                      fit: StackFit.expand,
+                                      children: [
+                                        DecoratedBox(
+                                          decoration: BoxDecoration(
+                                            border: Border.all(
+                                              color: Colors.white,
+                                              width: 2,
+                                            ),
+                                          ),
+                                          child: CustomPaint(
+                                            painter: _CropGridPainter(),
+                                          ),
                                         ),
-                                        increasedValue: handlePositionValue(
-                                          top: true,
-                                          left: true,
-                                          movement: const Offset(-4, -4),
+                                        Positioned(
+                                          left: 1,
+                                          top: 1,
+                                          child: _CropCornerHandle(
+                                            top: true,
+                                            left: true,
+                                            positionValue: handlePositionValue(
+                                              top: true,
+                                              left: true,
+                                            ),
+                                            increasedValue: handlePositionValue(
+                                              top: true,
+                                              left: true,
+                                              movement: const Offset(-4, -4),
+                                            ),
+                                            decreasedValue: handlePositionValue(
+                                              top: true,
+                                              left: true,
+                                              movement: const Offset(4, 4),
+                                            ),
+                                            label: AppLocalizations.of(context)!
+                                                .imageEditorCrop,
+                                            onResize: (delta) =>
+                                                _resizeCropCorner(
+                                                  delta,
+                                                  photoBounds.size,
+                                                  crop,
+                                                  true,
+                                                  true,
+                                                ),
+                                          ),
                                         ),
-                                        decreasedValue: handlePositionValue(
-                                          top: true,
-                                          left: true,
-                                          movement: const Offset(4, 4),
+                                        Positioned(
+                                          right: 1,
+                                          top: 1,
+                                          child: _CropCornerHandle(
+                                            top: true,
+                                            left: false,
+                                            positionValue: handlePositionValue(
+                                              top: true,
+                                              left: false,
+                                            ),
+                                            increasedValue: handlePositionValue(
+                                              top: true,
+                                              left: false,
+                                              movement: const Offset(4, -4),
+                                            ),
+                                            decreasedValue: handlePositionValue(
+                                              top: true,
+                                              left: false,
+                                              movement: const Offset(-4, 4),
+                                            ),
+                                            label: AppLocalizations.of(context)!
+                                                .imageEditorCrop,
+                                            onResize: (delta) =>
+                                                _resizeCropCorner(
+                                                  delta,
+                                                  photoBounds.size,
+                                                  crop,
+                                                  true,
+                                                  false,
+                                                ),
+                                          ),
                                         ),
-                                        label: AppLocalizations.of(context)!
-                                            .imageEditorCrop,
-                                        onResize: (delta) => _resizeCropCorner(
-                                          delta,
-                                          photoBounds.size,
-                                          crop,
-                                          true,
-                                          true,
+                                        Positioned(
+                                          left: 1,
+                                          bottom: 1,
+                                          child: _CropCornerHandle(
+                                            top: false,
+                                            left: true,
+                                            positionValue: handlePositionValue(
+                                              top: false,
+                                              left: true,
+                                            ),
+                                            increasedValue: handlePositionValue(
+                                              top: false,
+                                              left: true,
+                                              movement: const Offset(-4, 4),
+                                            ),
+                                            decreasedValue: handlePositionValue(
+                                              top: false,
+                                              left: true,
+                                              movement: const Offset(4, -4),
+                                            ),
+                                            label: AppLocalizations.of(context)!
+                                                .imageEditorCrop,
+                                            onResize: (delta) =>
+                                                _resizeCropCorner(
+                                                  delta,
+                                                  photoBounds.size,
+                                                  crop,
+                                                  false,
+                                                  true,
+                                                ),
+                                          ),
                                         ),
-                                      ),
+                                        Positioned(
+                                          right: 1,
+                                          bottom: 1,
+                                          child: _CropCornerHandle(
+                                            top: false,
+                                            left: false,
+                                            positionValue: handlePositionValue(
+                                              top: false,
+                                              left: false,
+                                            ),
+                                            increasedValue: handlePositionValue(
+                                              top: false,
+                                              left: false,
+                                              movement: const Offset(4, 4),
+                                            ),
+                                            decreasedValue: handlePositionValue(
+                                              top: false,
+                                              left: false,
+                                              movement: const Offset(-4, -4),
+                                            ),
+                                            label: AppLocalizations.of(context)!
+                                                .imageEditorCrop,
+                                            onResize: (delta) =>
+                                                _resizeCropCorner(
+                                                  delta,
+                                                  photoBounds.size,
+                                                  crop,
+                                                  false,
+                                                  false,
+                                                ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                    Positioned(
-                                      right: 1,
-                                      top: 1,
-                                      child: _CropCornerHandle(
-                                        top: true,
-                                        left: false,
-                                        positionValue: handlePositionValue(
-                                          top: true,
-                                          left: false,
-                                        ),
-                                        increasedValue: handlePositionValue(
-                                          top: true,
-                                          left: false,
-                                          movement: const Offset(4, -4),
-                                        ),
-                                        decreasedValue: handlePositionValue(
-                                          top: true,
-                                          left: false,
-                                          movement: const Offset(-4, 4),
-                                        ),
-                                        label: AppLocalizations.of(context)!
-                                            .imageEditorCrop,
-                                        onResize: (delta) => _resizeCropCorner(
-                                          delta,
-                                          photoBounds.size,
-                                          crop,
-                                          true,
-                                          false,
-                                        ),
-                                      ),
-                                    ),
-                                    Positioned(
-                                      left: 1,
-                                      bottom: 1,
-                                      child: _CropCornerHandle(
-                                        top: false,
-                                        left: true,
-                                        positionValue: handlePositionValue(
-                                          top: false,
-                                          left: true,
-                                        ),
-                                        increasedValue: handlePositionValue(
-                                          top: false,
-                                          left: true,
-                                          movement: const Offset(-4, 4),
-                                        ),
-                                        decreasedValue: handlePositionValue(
-                                          top: false,
-                                          left: true,
-                                          movement: const Offset(4, -4),
-                                        ),
-                                        label: AppLocalizations.of(context)!
-                                            .imageEditorCrop,
-                                        onResize: (delta) => _resizeCropCorner(
-                                          delta,
-                                          photoBounds.size,
-                                          crop,
-                                          false,
-                                          true,
-                                        ),
-                                      ),
-                                    ),
-                                    Positioned(
-                                      right: 1,
-                                      bottom: 1,
-                                      child: _CropCornerHandle(
-                                        top: false,
-                                        left: false,
-                                        positionValue: handlePositionValue(
-                                          top: false,
-                                          left: false,
-                                        ),
-                                        increasedValue: handlePositionValue(
-                                          top: false,
-                                          left: false,
-                                          movement: const Offset(4, 4),
-                                        ),
-                                        decreasedValue: handlePositionValue(
-                                          top: false,
-                                          left: false,
-                                          movement: const Offset(-4, -4),
-                                        ),
-                                        label: AppLocalizations.of(context)!
-                                            .imageEditorCrop,
-                                        onResize: (delta) => _resizeCropCorner(
-                                          delta,
-                                          photoBounds.size,
-                                          crop,
-                                          false,
-                                          false,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
+                                  ),
                                 ),
-                              ),
-                            ),
-                            Positioned(
-                              left: 12,
-                              top: 12,
-                              child: _reviewIcon(
-                                key: const ValueKey(
-                                  'inline-camera-crop-rotate-left',
+                                Positioned(
+                                  left: 12,
+                                  top: 12,
+                                  child: _reviewIcon(
+                                    key: const ValueKey(
+                                      'inline-camera-crop-rotate-left',
+                                    ),
+                                    icon: Icons.rotate_left,
+                                    label: AppLocalizations.of(context)!
+                                        .imageEditorRotateLeft,
+                                    onPressed: () => _rotateQuick(-1),
+                                  ),
                                 ),
-                                icon: Icons.rotate_left,
-                                label: AppLocalizations.of(context)!
-                                    .imageEditorRotateLeft,
-                                onPressed: () => _rotateQuick(-1),
-                              ),
-                            ),
-                            Positioned(
-                              right: 12,
-                              top: 12,
-                              child: _reviewIcon(
-                                key: const ValueKey(
-                                  'inline-camera-crop-rotate-right',
+                                Positioned(
+                                  right: 12,
+                                  top: 12,
+                                  child: _reviewIcon(
+                                    key: const ValueKey(
+                                      'inline-camera-crop-rotate-right',
+                                    ),
+                                    icon: Icons.rotate_right,
+                                    label: AppLocalizations.of(context)!
+                                        .imageEditorRotateRight,
+                                    onPressed: () => _rotateQuick(1),
+                                  ),
                                 ),
-                                icon: Icons.rotate_right,
-                                label: AppLocalizations.of(context)!
-                                    .imageEditorRotateRight,
-                                onPressed: () => _rotateQuick(1),
-                              ),
-                            ),
-                          ],
-                        );
-                      },
+                              ],
+                            );
+                          },
+                        ),
+                      ),
                     ),
                   ),
                 if (_capturedBytes != null && _error != null)
@@ -1792,115 +1991,95 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
                       ),
                     ),
                   ),
-                if (_capturedBytes != null &&
-                    !_cropMode &&
-                    !_reviewControlsHidden)
+                if (_capturedBytes != null)
                   Positioned(
-                    left: reviewInset,
-                    right: reviewInset,
+                    left: _cropMode ? cropInset : reviewInset,
+                    right: _cropMode ? cropInset : reviewInset,
                     bottom: 12,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        AnimatedSize(
-                          duration: MediaQuery.disableAnimationsOf(context)
-                              ? Duration.zero
-                              : const Duration(milliseconds: 230),
-                          curve: Curves.easeInOutCubic,
-                          child: _quickActionsExpanded
-                              ? _reviewCapsule([
-                                  (
-                                    Icons.crop,
-                                    strings.imageEditorCrop,
-                                    _toggleCrop,
+                    child: AnimatedOpacity(
+                      opacity: _reviewControlsHidden ? 0 : 1,
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 150),
+                      child: IgnorePointer(
+                        ignoring: _reviewControlsHidden,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            AnimatedSwitcher(
+                              duration: MediaQuery.disableAnimationsOf(context)
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 220),
+                              switchInCurve: Curves.easeInOutCubic,
+                              switchOutCurve: Curves.easeInOutCubic,
+                              transitionBuilder: (child, animation) =>
+                                  IgnorePointer(
+                                    ignoring:
+                                        animation.status ==
+                                        AnimationStatus.reverse,
+                                    child: FadeTransition(
+                                      opacity: animation,
+                                      child: ScaleTransition(
+                                        scale: Tween<double>(
+                                          begin: .94,
+                                          end: 1,
+                                        ).animate(animation),
+                                        child: child,
+                                      ),
+                                    ),
                                   ),
-                                  (
-                                    Icons.rotate_left,
-                                    strings.imageEditorRotateLeft,
-                                    () => _rotateQuick(-1),
+                              child: _reviewLeftAction(
+                                strings,
+                                cropMode: _cropMode,
+                                expanded: _quickActionsExpanded,
+                                buttonWidth: reviewButtonWidth,
+                                cropActionSize: cropActionSize,
+                                compactCrop: compactCrop,
+                              ),
+                            ),
+                            _reviewConfirm(
+                              strings,
+                              onPressed: _cropMode
+                                  ? _applyCrop
+                                  : _confirmCapture,
+                              diameter: _cropMode
+                                  ? cropConfirmDiameter
+                                  : confirmDiameter,
+                            ),
+                            AnimatedSwitcher(
+                              duration: MediaQuery.disableAnimationsOf(context)
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 220),
+                              switchInCurve: Curves.easeInOutCubic,
+                              switchOutCurve: Curves.easeInOutCubic,
+                              transitionBuilder: (child, animation) =>
+                                  IgnorePointer(
+                                    ignoring:
+                                        animation.status ==
+                                        AnimationStatus.reverse,
+                                    child: FadeTransition(
+                                      opacity: animation,
+                                      child: ScaleTransition(
+                                        scale: Tween<double>(
+                                          begin: .94,
+                                          end: 1,
+                                        ).animate(animation),
+                                        child: child,
+                                      ),
+                                    ),
                                   ),
-                                ], buttonWidth: reviewButtonWidth)
-                              : _reviewIcon(
-                                  key: const ValueKey('inline-camera-retake'),
-                                  icon: Icons.refresh,
-                                  label: strings.actionRetry,
-                                  onPressed: _retake,
-                                ),
+                              child: _reviewRightAction(
+                                strings,
+                                cropMode: _cropMode,
+                                expanded: _quickActionsExpanded,
+                                buttonWidth: reviewButtonWidth,
+                                cropActionSize: cropActionSize,
+                                compactCrop: compactCrop,
+                              ),
+                            ),
+                          ],
                         ),
-                        _reviewConfirm(strings, diameter: confirmDiameter),
-                        AnimatedSize(
-                          duration: MediaQuery.disableAnimationsOf(context)
-                              ? Duration.zero
-                              : const Duration(milliseconds: 230),
-                          curve: Curves.easeInOutCubic,
-                          child: _quickActionsExpanded
-                              ? _reviewCapsule([
-                                  (
-                                    Icons.rotate_right,
-                                    strings.imageEditorRotateRight,
-                                    () => _rotateQuick(1),
-                                  ),
-                                  (
-                                    Icons.auto_awesome,
-                                    strings.actionEdit,
-                                    _openAdvancedEditor,
-                                  ),
-                                ], buttonWidth: reviewButtonWidth)
-                              : _reviewIcon(
-                                  key: const ValueKey(
-                                    'inline-camera-quick-edit',
-                                  ),
-                                  icon: Icons.edit_outlined,
-                                  label: strings.actionEdit,
-                                  onPressed: () => setState(
-                                    () => _quickActionsExpanded = true,
-                                  ),
-                                ),
-                        ),
-                      ],
-                    ),
-                  ),
-                if (_cropMode)
-                  Positioned(
-                    left: cropInset,
-                    right: cropInset,
-                    bottom: 14,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        _reviewIcon(
-                          key: const ValueKey('inline-camera-crop-cancel'),
-                          icon: Icons.close,
-                          label: strings.actionCancel,
-                          onPressed: _toggleCrop,
-                          minimumSize: compactCrop
-                              ? Size(cropActionSize, cropActionSize)
-                              : null,
-                        ),
-                        _reviewConfirm(
-                          strings,
-                          onPressed: _applyCrop,
-                          diameter: cropConfirmDiameter,
-                        ),
-                        _reviewIcon(
-                          key: const ValueKey('inline-camera-crop-reset'),
-                          icon: Icons.restart_alt,
-                          label: strings.actionRetry,
-                          minimumSize: compactCrop
-                              ? Size(cropActionSize, cropActionSize)
-                              : null,
-                          onPressed: () {
-                            _editGeneration++;
-                            setState(() {
-                              _editingImage = false;
-                              _capturedBytes =
-                                  _cropDraftBytes ?? _capturedBytes;
-                              _rotationQuarterTurns = _cropDraftTurns;
-                              _cropRect = const Rect.fromLTRB(.1, .18, .9, .77);
-                            });
-                          },
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 if (_capturedBytes == null && !compactCamera)
@@ -1955,6 +2134,80 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
           ),
         ),
       ),
+    );
+  }
+
+  Widget _reviewLeftAction(
+    AppLocalizations strings, {
+    required bool cropMode,
+    required bool expanded,
+    required double buttonWidth,
+    required double cropActionSize,
+    required bool compactCrop,
+  }) {
+    if (cropMode) {
+      return _reviewIcon(
+        key: const ValueKey('inline-camera-crop-cancel'),
+        icon: Icons.close,
+        label: strings.actionCancel,
+        onPressed: _toggleCrop,
+        minimumSize: compactCrop ? Size(cropActionSize, cropActionSize) : null,
+      );
+    }
+    if (expanded) {
+      return _reviewCapsule([
+        (Icons.crop, strings.imageEditorCrop, _toggleCrop),
+        (
+          Icons.rotate_left,
+          strings.imageEditorRotateLeft,
+          () => _rotateQuick(-1),
+        ),
+      ], buttonWidth: buttonWidth);
+    }
+    return _reviewIcon(
+      key: const ValueKey('inline-camera-retake'),
+      icon: Icons.refresh,
+      label: strings.actionRetry,
+      onPressed: _retake,
+    );
+  }
+
+  Widget _reviewRightAction(
+    AppLocalizations strings, {
+    required bool cropMode,
+    required bool expanded,
+    required double buttonWidth,
+    required double cropActionSize,
+    required bool compactCrop,
+  }) {
+    if (cropMode) {
+      return _reviewIcon(
+        key: const ValueKey('inline-camera-crop-reset'),
+        icon: Icons.restart_alt,
+        label: strings.actionRetry,
+        minimumSize: compactCrop ? Size(cropActionSize, cropActionSize) : null,
+        onPressed: () {
+          _editGeneration++;
+          _restoreCropDraft(exitCrop: false);
+          setState(() => _cropRect = const Rect.fromLTRB(.1, .18, .9, .77));
+        },
+      );
+    }
+    if (expanded) {
+      return _reviewCapsule([
+        (
+          Icons.rotate_right,
+          strings.imageEditorRotateRight,
+          () => _rotateQuick(1),
+        ),
+        (Icons.auto_awesome, strings.actionEdit, _openAdvancedEditor),
+      ], buttonWidth: buttonWidth);
+    }
+    return _reviewIcon(
+      key: const ValueKey('inline-camera-quick-edit'),
+      icon: Icons.edit_outlined,
+      label: strings.actionEdit,
+      onPressed: () => setState(() => _quickActionsExpanded = true),
     );
   }
 
@@ -2021,6 +2274,9 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
         for (var i = 0; i < actions.length; i++) ...[
           if (i > 0) Container(width: 1, height: 24, color: Colors.white24),
           IconButton(
+            key: actions[i].$1 == Icons.crop
+                ? const ValueKey('inline-camera-quick-crop')
+                : null,
             tooltip: actions[i].$2,
             onPressed: _finishing || _editingImage ? null : actions[i].$3,
             constraints: BoxConstraints.tightFor(
@@ -2125,6 +2381,7 @@ Future<Uint8List?> _launchAdvancedEditor(
   required String fileName,
   required Future<void> Function() onSaveStarted,
   Rect? sourceRect,
+  Rect? surfaceRect,
   Size? imageSize,
 }) async {
   Future<void>? transition;
@@ -2135,6 +2392,7 @@ Future<Uint8List?> _launchAdvancedEditor(
     fileName: fileName,
     showSaveDialog: false,
     cameraSourceRect: sourceRect,
+    cameraSurfaceRect: surfaceRect,
     cameraImageSize: imageSize,
     cameraTransitionDuration: MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
@@ -2177,6 +2435,128 @@ class _CropGridPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _CropGridPainter oldDelegate) => false;
+}
+
+class _CropCommitTransition extends StatefulWidget {
+  const _CropCommitTransition({
+    required this.bytes,
+    required this.crop,
+    required this.imageSize,
+    required this.onComplete,
+  });
+
+  final Uint8List bytes;
+  final Rect crop;
+  final Size imageSize;
+  final VoidCallback onComplete;
+
+  @override
+  State<_CropCommitTransition> createState() => _CropCommitTransitionState();
+}
+
+class _CropCommitTransitionState extends State<_CropCommitTransition>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller =
+        AnimationController(
+          vsync: this,
+          duration: const Duration(milliseconds: 240),
+        )..addStatusListener((status) {
+          if (status == AnimationStatus.completed) widget.onComplete();
+        });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        if (MediaQuery.disableAnimationsOf(context)) {
+          _controller.value = 1;
+        } else {
+          _controller.forward();
+        }
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final viewport = Size(constraints.maxWidth, constraints.maxHeight);
+      final photoSize = applyBoxFit(
+        BoxFit.contain,
+        widget.imageSize,
+        viewport,
+      ).destination;
+      final photo = Rect.fromCenter(
+        center: viewport.center(Offset.zero),
+        width: photoSize.width,
+        height: photoSize.height,
+      );
+      final selected = Rect.fromLTRB(
+        photo.left + widget.crop.left * photo.width,
+        photo.top + widget.crop.top * photo.height,
+        photo.left + widget.crop.right * photo.width,
+        photo.top + widget.crop.bottom * photo.height,
+      );
+      final aspect = selected.width / selected.height;
+      final destinationSize = applyBoxFit(
+        BoxFit.contain,
+        Size(viewport.width, viewport.width / aspect),
+        viewport,
+      ).destination;
+      final destination = Rect.fromCenter(
+        center: viewport.center(Offset.zero),
+        width: destinationSize.width,
+        height: destinationSize.height,
+      );
+      final finalScale = destination.width / selected.width;
+      final finalImageRect = Rect.fromLTWH(
+        destination.left - (selected.left - photo.left) * finalScale,
+        destination.top - (selected.top - photo.top) * finalScale,
+        photo.width * finalScale,
+        photo.height * finalScale,
+      );
+      return AnimatedBuilder(
+        animation: _controller,
+        builder: (context, _) {
+          final t = Curves.easeInOutCubic.transform(_controller.value);
+          final frame = Rect.lerp(photo, destination, t)!;
+          final imageRect = Rect.lerp(photo, finalImageRect, t)!;
+          return ClipRect(
+            child: Stack(
+              children: [
+                Positioned.fromRect(
+                  key: const ValueKey('inline-camera-crop-commit-frame'),
+                  rect: frame,
+                  child: ClipRect(
+                    child: Stack(
+                      children: [
+                        Positioned.fromRect(
+                          rect: imageRect.shift(-frame.topLeft),
+                          child: Image.memory(
+                            widget.bytes,
+                            fit: BoxFit.fill,
+                            gaplessPlayback: true,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      );
+    },
+  );
 }
 
 class _CropCornerHandle extends StatelessWidget {

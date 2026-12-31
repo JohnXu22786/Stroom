@@ -13,6 +13,17 @@ import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/pages/chat/composer/chat_composer_widget.dart';
 import 'package:stroom/widgets/inline_camera_capture.dart';
 
+Future<void> _pumpUntilVisible(WidgetTester tester, Finder finder) async {
+  for (var i = 0; i < 150; i++) {
+    if (tester.any(finder)) return;
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pump(const Duration(milliseconds: 20));
+  }
+  fail('Timed out waiting for $finder');
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -150,12 +161,10 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('inline-camera-shutter')));
     await tester.pump();
     expect(camera.captureCalls, 1);
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 500)),
+    await _pumpUntilVisible(
+      tester,
+      find.byKey(const ValueKey('inline-camera-confirm')),
     );
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.pump();
-    expect(find.byKey(const ValueKey('inline-camera-confirm')), findsOneWidget);
     final cameraPreview = find.byWidgetPredicate(
       (widget) =>
           widget.key is ValueKey<String> &&

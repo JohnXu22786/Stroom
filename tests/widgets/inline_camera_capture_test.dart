@@ -38,6 +38,20 @@ Future<void> _pumpUntilMissing(WidgetTester tester, Finder finder) async {
   fail('Timed out waiting for ${finder.description} to disappear');
 }
 
+Future<void> _pumpUntilEnabled(WidgetTester tester, Finder finder) async {
+  for (var i = 0; i < 150; i++) {
+    if (tester.any(finder) &&
+        tester.widget<IconButton>(finder).onPressed != null) {
+      return;
+    }
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pump(const Duration(milliseconds: 20));
+  }
+  fail('Timed out waiting for $finder to enable');
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -301,18 +315,61 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('inline-camera-quick-edit')));
     await tester.pump(const Duration(milliseconds: 250));
     await tester.pump(const Duration(milliseconds: 250));
-    await tester.tap(find.byIcon(Icons.crop));
+    await tester.tap(find.byKey(const ValueKey('inline-camera-quick-crop')));
     await tester.pump();
     expect(
       find.byKey(const ValueKey('inline-camera-crop-reset')),
       findsOneWidget,
     );
+    final cropSelection = find.byKey(
+      const ValueKey('inline-camera-crop-selection'),
+    );
+    final initialSelectionSize = tester.getSize(cropSelection);
+    await tester.tap(
+      find.byKey(const ValueKey('inline-camera-crop-rotate-right')),
+    );
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pumpAndSettle();
+    await _pumpUntilEnabled(
+      tester,
+      find.byKey(const ValueKey('inline-camera-crop-reset')),
+    );
+    await tester.tap(find.byKey(const ValueKey('inline-camera-crop-reset')));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(cropSelection), initialSelectionSize);
+    await tester.tap(
+      find.byKey(const ValueKey('inline-camera-crop-rotate-right')),
+    );
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pumpAndSettle();
+    await _pumpUntilEnabled(
+      tester,
+      find.byKey(const ValueKey('inline-camera-crop-cancel')),
+    );
+    await tester.tap(find.byKey(const ValueKey('inline-camera-crop-cancel')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('inline-camera-quick-crop')));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(cropSelection), initialSelectionSize);
     await tester.tap(find.byKey(const ValueKey('inline-camera-confirm')));
     await tester.pump();
+    final cropCommitFrame = find.byKey(
+      const ValueKey('inline-camera-crop-commit-frame'),
+    );
+    await _pumpUntilFound(tester, cropCommitFrame);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(cropCommitFrame, findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(cropCommitFrame, findsNothing);
     await _pumpUntilMissing(
       tester,
       find.byKey(const ValueKey('inline-camera-crop-cancel')),
     );
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const ValueKey('inline-camera-confirm')));
     await tester.pump();

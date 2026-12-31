@@ -76,6 +76,10 @@ void main() {
   testWidgets(
     'camera Pro export starts attachment motion while render remains live',
     (tester) async {
+      tester.view.physicalSize = const Size(390, 840);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       final bytes = base64Decode(
         'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk'
         '+A8AAQUBAScY42YAAAAASUVORK5CYII=',
@@ -102,6 +106,14 @@ void main() {
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 420));
+      final transitionImage = find.byKey(
+        const ValueKey('camera-transition-image'),
+      );
+      expect(transitionImage, findsOneWidget);
+      expect(
+        tester.getRect(transitionImage),
+        const Rect.fromLTWH(0, 128, 390, 520),
+      );
       final editor = tester.state<ProImageEditorState>(
         find.byType(ProImageEditor),
       );
@@ -130,6 +142,45 @@ void main() {
       expect(editor.mounted, isFalse);
     },
   );
+
+  testWidgets('camera editor cancellation waits for its reverse transition', (
+    tester,
+  ) async {
+    final bytes = base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk'
+      '+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: Application.localizationsDelegates,
+        home: const Scaffold(body: Text('camera')),
+      ),
+    );
+    final context = tester.element(find.byType(Scaffold));
+    var returned = false;
+    final result = openImageEditor(
+      context,
+      action: ImageEditAction.edit,
+      imageBytes: bytes,
+      fileName: 'camera.png',
+      cameraSourceRect: const Rect.fromLTWH(100, 300, 240, 320),
+      cameraImageSize: const Size(3, 4),
+      cameraTransitionDuration: const Duration(milliseconds: 420),
+    ).whenComplete(() => returned = true);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 420));
+    final editorContext = tester.element(find.byType(ImageEditorPage));
+    Navigator.of(editorContext).pop();
+    await tester.pump();
+    expect(returned, isFalse);
+    await tester.pump(const Duration(milliseconds: 210));
+    expect(returned, isFalse);
+    await tester.pumpAndSettle();
+    await result;
+    expect(returned, isTrue);
+  });
 
   for (final gallery in [false, true]) {
     testWidgets(
