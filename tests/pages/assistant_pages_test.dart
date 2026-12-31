@@ -21,6 +21,8 @@ import 'package:stroom/providers/assistant_provider.dart';
 import 'package:stroom/services/assistant_catalog_service.dart'
     show kDefaultAssistantCatalogUrl;
 import 'package:stroom/services/skill_library.dart';
+import 'package:stroom/services/intelligent_ui_skill.dart';
+import 'package:stroom/services/builtin_skills.dart';
 import 'package:stroom/utils/emojis.dart'
     show EmojiCategories, EmojiCategoryType;
 import 'package:stroom/widgets/constrained_text.dart';
@@ -646,6 +648,187 @@ void main() {
         );
       });
     }
+
+    testWidgets('new built-in choice saves and reopens in assistant editor', (
+      tester,
+    ) async {
+      await tester.pumpWidget(createTestApp(locale: const Locale('en', 'US')));
+      await tester.pumpAndSettle();
+      final defaultSkill = await SkillLibrary.instance.create(
+        name: 'Default custom skill',
+        description: 'Enabled for assistants by default.',
+        body: 'Default instructions.',
+        defaultAllAssistants: true,
+      );
+      final pageContext = tester.element(find.byType(_AssistantDialogTestHarness));
+      final strings = AppLocalizations.of(pageContext)!;
+      await tester.tap(find.byTooltip(strings.assistantCreateNew));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip(strings.batchDlgCancel));
+      await tester.pumpAndSettle();
+      expect(find.text(strings.taskFlowUiDiscardTitle), findsNothing);
+      await tester.tap(find.byTooltip(strings.assistantCreateNew));
+      await tester.pumpAndSettle();
+
+      final nameField = find.byType(TextField).first;
+      await tester.enterText(nameField, 'Assistant with skill choices');
+      await tester.ensureVisible(find.text(strings.assistantSkillsTitle));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(strings.assistantSkillsTitle));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(kIntelligentUiSkillName));
+      await tester.pumpAndSettle();
+      final defaultSkillTile = find.widgetWithText(
+        SwitchListTile,
+        defaultSkill.name,
+      );
+      await tester.ensureVisible(find.text(defaultSkill.name));
+      await tester.pumpAndSettle();
+      expect(tester.widget<SwitchListTile>(defaultSkillTile).value, isTrue);
+      await tester.tap(defaultSkillTile);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(strings.skillPickerDone));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(strings.mermaidSaveButton));
+      await tester.pumpAndSettle();
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(_AssistantDialogTestHarness)),
+        listen: false,
+      );
+      final saved = container
+          .read(assistantProvider)
+          .firstWhere((assistant) => assistant.name == 'Assistant with skill choices');
+      expect(saved.skillIds, isEmpty);
+      expect(saved.deniedSkillIds, {kIntelligentUiSkillId, defaultSkill.id});
+
+      final assistantTile = find.ancestor(
+        of: find.text('Assistant with skill choices'),
+        matching: find.byType(ListTile),
+      );
+      await tester.tap(
+        find.descendant(of: assistantTile, matching: find.byIcon(Icons.more_vert)),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(strings.imagePreviewEdit));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text(strings.assistantSkillsTitle));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(strings.assistantSkillsTitle));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<SwitchListTile>(
+          find.widgetWithText(SwitchListTile, kIntelligentUiSkillName),
+        ).value,
+        isFalse,
+      );
+      expect(
+        tester.widget<SwitchListTile>(
+          find.widgetWithText(SwitchListTile, defaultSkill.name),
+        ).value,
+        isFalse,
+      );
+      expect(
+        tester.widget<SwitchListTile>(
+          find.widgetWithText(
+            SwitchListTile,
+            BuiltinSkills.lookup(kChemicalStructureSkillId)!.name,
+          ),
+        ).value,
+        isTrue,
+      );
+      await tester.ensureVisible(defaultSkillTile);
+      await tester.pumpAndSettle();
+      await tester.tap(defaultSkillTile);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(strings.skillPickerDone).last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip(strings.batchDlgCancel));
+      await tester.pumpAndSettle();
+      expect(find.text(strings.taskFlowUiDiscardTitle), findsOneWidget);
+      await tester.tap(find.text(strings.taskFlowUiDiscard));
+      await tester.pumpAndSettle();
+    });
+
+    for (final managed in [false, true]) {
+      testWidgets(
+        'picker ${managed ? 'Manage ' : ''}create refreshes assistant skill count',
+        (tester) async {
+          await tester.binding.setSurfaceSize(const Size(1040, 840));
+          addTearDown(() => tester.binding.setSurfaceSize(null));
+          await tester.pumpWidget(
+            createTestApp(locale: const Locale('en', 'US')),
+          );
+          await tester.pumpAndSettle();
+
+          Future<void> tapVisible(Finder finder) async {
+            await tester.ensureVisible(finder.first);
+            await tester.pumpAndSettle();
+            await tester.tap(finder.first);
+            await tester.pumpAndSettle();
+          }
+
+          final strings = AppLocalizations.of(
+            tester.element(find.byType(_AssistantDialogTestHarness)),
+          )!;
+          await tapVisible(find.byTooltip(strings.assistantCreateNew));
+          await tester.enterText(find.byType(TextField).first, 'New helper');
+          await tapVisible(find.text(strings.assistantSkillsTitle));
+          expect(
+            find.descendant(
+              of: find.byType(Dialog).last,
+              matching: find.text('New helper'),
+            ),
+            findsOneWidget,
+          );
+          if (managed) {
+            await tapVisible(find.text(strings.skillPickerManage));
+            final manageDialog = find.byType(Dialog).last;
+            expect(
+              find.descendant(
+                of: manageDialog,
+                matching: find.text(kIntelligentUiSkillName),
+              ),
+              findsNothing,
+            );
+            expect(
+              find.descendant(
+                of: manageDialog,
+                matching: find.text(
+                  BuiltinSkills.lookup(kChemicalStructureSkillId)!.name,
+                ),
+              ),
+              findsNothing,
+            );
+          }
+          await tapVisible(find.text(strings.skillPickerNew).last);
+          final createDialog = find.byType(Dialog).last;
+          final fields = find.descendant(
+            of: createDialog,
+            matching: find.byType(TextField),
+          );
+          await tester.enterText(fields.at(0), 'Review');
+          await tester.enterText(fields.at(1), 'Check documents');
+          await tester.enterText(
+            fields.at(2),
+            'Read the paper and report any inconsistencies.',
+          );
+          await tapVisible(find.text(strings.skillCreateAction));
+          if (managed) {
+            await tester.binding.handlePopRoute();
+            await tester.pumpAndSettle();
+          }
+          await tapVisible(find.text(strings.skillPickerDone).last);
+          expect(
+            find.text(strings.assistantSelectedSkillCount('3')),
+            findsOneWidget,
+          );
+          await tapVisible(find.text(strings.mermaidSaveButton));
+          expect(find.text('New helper'), findsOneWidget);
+        },
+      );
+    }
+
   });
 
   group('EmojiPicker responsive panel', () {

@@ -16,6 +16,7 @@ class IntelligentUiSkill {
     name: kIntelligentUiSkillName,
     description: kIntelligentUiSkillDescription,
     body: '',
+    defaultAllAssistants: true,
   );
 
   static String loadInstructions() => _prompt;

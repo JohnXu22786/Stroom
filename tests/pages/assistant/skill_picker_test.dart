@@ -8,6 +8,7 @@ import 'package:stroom/pages/assistant/skill_picker.dart';
 import 'package:stroom/services/skill_library.dart';
 import 'package:stroom/services/intelligent_ui_skill.dart';
 import 'package:stroom/services/builtin_skills.dart';
+import 'package:stroom/services/capability_permissions.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -67,7 +68,7 @@ void main() {
     expect(result, [allowed.id]);
   });
 
-  testWidgets('built-in skills can be manually selected only in the composer', (
+  testWidgets('built-in skills can be selected in assistant and composer pickers', (
     tester,
   ) async {
     // ignore: invalid_use_of_visible_for_testing_member
@@ -112,8 +113,100 @@ void main() {
     expect(result, [kIntelligentUiSkillId, kChemicalStructureSkillId]);
     await tester.tap(find.text("Open picker"));
     await tester.pumpAndSettle();
-    expect(find.text(kIntelligentUiSkillName), findsNothing);
-    expect(find.text('Chemical Structure Drawing'), findsNothing);
+    expect(find.text(kIntelligentUiSkillName), findsOneWidget);
+    expect(find.text('Chemical Structure Drawing'), findsOneWidget);
+  });
+
+  testWidgets('global lock hides effective builtin state and refreshes on return', (
+    tester,
+  ) async {
+    // ignore: invalid_use_of_visible_for_testing_member
+    SharedPreferences.setMockInitialValues({});
+    final store = CapabilityPermissionStore.instance;
+    await store.write(
+      const CapabilityPermissions(skillsEnabled: false),
+    );
+    final custom = await SkillLibrary.instance.create(
+      name: 'Custom locked skill',
+      description: 'The global gate currently locks this skill.',
+      body: 'Instructions.',
+    );
+    List<String>? result;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => Center(
+              child: FilledButton(
+                onPressed: () async {
+                  result = await SkillPicker.show(
+                    context,
+                    [
+                      kIntelligentUiSkillId,
+                      kChemicalStructureSkillId,
+                      custom.id,
+                      'missing-custom-skill',
+                    ],
+                    lockedIds: {
+                      kIntelligentUiSkillId,
+                      kChemicalStructureSkillId,
+                      custom.id,
+                    },
+                    assistantName: 'Built-in assistant',
+                    assistantEmoji: 'A',
+                    onOpenGlobalSettings: () async {
+                      await store.write(const CapabilityPermissions());
+                      return <String>{};
+                    },
+                  );
+                },
+                child: const Text('Open picker'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open picker'));
+    await tester.pumpAndSettle();
+    expect(find.text('0 selected'), findsOneWidget);
+    expect(find.text('Disabled globally'), findsNWidgets(2));
+    expect(
+      tester.widgetList<SwitchListTile>(find.byType(SwitchListTile))
+          .take(2)
+          .every((tile) => !tile.value && tile.onChanged == null),
+      isTrue,
+    );
+    final initiallyLockedCustom = tester.widget<SwitchListTile>(
+      find.widgetWithText(SwitchListTile, custom.name),
+    );
+    expect(initiallyLockedCustom.value, isFalse);
+    expect(initiallyLockedCustom.onChanged, isNull);
+    expect(find.textContaining('missing-custom-skill'), findsOneWidget);
+    await tester.tap(find.text('Capabilities'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widgetList<SwitchListTile>(find.byType(SwitchListTile))
+          .take(2)
+          .every((tile) => tile.value && tile.onChanged != null),
+      isTrue,
+    );
+    expect(find.text('3 selected'), findsOneWidget);
+    final refreshedCustom = tester.widget<SwitchListTile>(
+      find.widgetWithText(SwitchListTile, custom.name),
+    );
+    expect(refreshedCustom.value, isTrue);
+    expect(refreshedCustom.onChanged, isNotNull);
+    await tester.ensureVisible(find.widgetWithText(SwitchListTile, kIntelligentUiSkillName));
+    await tester.tap(find.byType(SwitchListTile).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(result, [kChemicalStructureSkillId, custom.id, 'missing-custom-skill']);
   });
 
   testWidgets('assistant context exposes manage skills directly', (
@@ -341,6 +434,40 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('narrow picker fits above the keyboard inset', (tester) async {
+    // ignore: invalid_use_of_visible_for_testing_member
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+      tester.view.viewInsets = FakeViewPadding.zero;
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => Center(
+              child: FilledButton(
+                onPressed: () => SkillPicker.show(context, const []),
+                child: const Text('Open picker'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open picker'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(TextField).first);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 320);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('narrow RTL dark skill picker survives large text', (
     tester,
   ) async {
@@ -389,6 +516,8 @@ void main() {
     );
 
     await tester.tap(find.text('Open picker'));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView), const Offset(0, -800));
     await tester.pumpAndSettle();
     expect(
       find.text('A very long skill name that should stay reachable'),
