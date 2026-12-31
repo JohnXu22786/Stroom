@@ -90,15 +90,18 @@ jobs:
         env:
           PLATFORMS: ${{ inputs.platforms || 'all' }}
         run: |
-          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          python3 - <<'PY'
           import os
 
           selected = os.environ["PLATFORMS"].split(",")
           platforms = ("android", "ios", "linux", "macos-arm64", "macos-x64", "web", "windows")
-          for platform in platforms:
-              key = platform.replace("-", "_")
-              enabled = selected == ["all"] or platform in selected
-              print(f"{key}={str(enabled).lower()}")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              for platform in platforms:
+                  key = platform.replace("-", "_")
+                  enabled = selected == ["all"] or platform in selected
+                  value = str(enabled).lower()
+                  print(f"{key}={value}", file=output)
+                  print(f"platform selection: {platform}={value}")
           PY
       - id: extract-version
         run: |
