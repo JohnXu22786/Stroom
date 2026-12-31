@@ -2587,7 +2587,7 @@ void main() {
       final semanticsHandle = tester.ensureSemantics();
       findIncreaseNode(sliderNode);
       expect(increaseNode, isNotNull);
-      tester.binding.rootPipelineOwner.semanticsOwner!.performAction(
+      increaseNode!.owner!.performAction(
         increaseNode!.id,
         ui.SemanticsAction.increase,
       );
