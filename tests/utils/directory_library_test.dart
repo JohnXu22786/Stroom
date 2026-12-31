@@ -626,11 +626,9 @@ void main() {
       throwsA(isA<DirectoryEntryUnavailable>()),
     );
     expect(racingStore.replaced, isTrue);
-    if (!kIsWeb) {
-      expect(racingStore.retainedVersion, isTrue,
-          reason:
-              '${racingStore.previousVersion} != ${racingStore.replacementVersion}');
-    }
+    expect(racingStore.retainedVersion, isTrue,
+        reason:
+            '${racingStore.previousVersion} != ${racingStore.replacementVersion}');
     expect(await store.read('source-race.wav'), Uint8List.fromList([9]));
     expect(await store.read('source-race.wav.txt'), Uint8List.fromList([65]));
   });

@@ -857,8 +857,21 @@ class DirectoryStore {
         ) async {
           await s.require(source, folder: false);
           final stat = await s.stat(source);
-          if ('${stat.size}:${stat.modified.microsecondsSinceEpoch}' !=
-                  version ||
+          final identity =
+              '${stat.size}:${stat.modified.microsecondsSinceEpoch}';
+          if (identity != version ||
+              (content != null && !await _matchesContent(s, source, content)) ||
+              (fingerprint != null &&
+                  !await _matchesFingerprint(s, source, fingerprint))) {
+            throw DirectoryEntryUnavailable(source);
+          }
+          // Content verification can stream a large file for a while. Recheck
+          // the path after that read so a replacement during the stream cannot
+          // pass with stale metadata captured before the read began.
+          await s.require(source, folder: false);
+          final current = await s.stat(source);
+          if ('${current.size}:${current.modified.microsecondsSinceEpoch}' !=
+                  identity ||
               (content != null && !await _matchesContent(s, source, content)) ||
               (fingerprint != null &&
                   !await _matchesFingerprint(s, source, fingerprint))) {
@@ -867,14 +880,8 @@ class DirectoryStore {
         }
 
         Future<void> verify() async {
-          if (expected != null) {
-            await verifyFile(
-              expected.source,
-              expected.version,
-              expectedBytes,
-              expectedFingerprint,
-            );
-          }
+          // Check the potentially large primary first. The companion text is
+          // the last content read before stage publishes the replacement.
           if (guardPath != null) {
             final version = guardVersion;
             if (version == null) throw StateError('Missing guard version');
@@ -883,6 +890,14 @@ class DirectoryStore {
               version,
               guardBytes,
               guardFingerprint,
+            );
+          }
+          if (expected != null) {
+            await verifyFile(
+              expected.source,
+              expected.version,
+              expectedBytes,
+              expectedFingerprint,
             );
           }
         }
