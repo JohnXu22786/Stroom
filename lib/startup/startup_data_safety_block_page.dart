@@ -41,6 +41,16 @@ class _StartupDataSafetyBlockPageState
   bool _loadingRollback = false;
   bool _rollbackLookupComplete = false;
   StartupRollbackCandidate? _rollbackCandidate;
+  final Set<IslandFeedbackHandle> _updateCheckFeedbacks = {};
+
+  @override
+  void dispose() {
+    for (final feedback in _updateCheckFeedbacks) {
+      feedback.dismiss();
+    }
+    _updateCheckFeedbacks.clear();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -195,7 +205,7 @@ class _StartupDataSafetyBlockPageState
 
   Future<void> _checkForUpdate() async {
     final l10n = AppLocalizations.of(context)!;
-    final snackBar = IslandFeedback.show(
+    final feedback = IslandFeedback.show(
       context,
       content: Row(
         children: [
@@ -218,12 +228,20 @@ class _StartupDataSafetyBlockPageState
         ],
       ),
       kind: IslandFeedbackKind.info,
+      // The check dismisses this progress indicator when it completes or the
+      // startup safety route is disposed.
+      duration: const Duration(days: 1),
     );
+    _updateCheckFeedbacks.add(feedback);
 
     await ref.read(updateProvider.notifier).checkForUpdate();
-    if (!mounted) return;
+    if (!mounted) {
+      feedback.dismiss();
+      return;
+    }
     final state = ref.read(updateProvider);
-    snackBar.dismiss();
+    feedback.dismiss();
+    _updateCheckFeedbacks.remove(feedback);
 
     if (state.error != null) {
       IslandFeedback.show(

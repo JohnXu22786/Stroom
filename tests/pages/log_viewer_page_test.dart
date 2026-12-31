@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -12,6 +13,7 @@ import 'package:stroom/services/backup_location_manager.dart';
 import 'package:stroom/services/manifest_database.dart';
 import 'package:stroom/utils/web_file_store.dart';
 import 'package:stroom/widgets/constrained_text.dart';
+import 'package:stroom/widgets/notification_flow_overlay.dart';
 
 Future<void> _pumpUntil(
   WidgetTester tester,
@@ -346,6 +348,105 @@ void main() {
       expect(remainingLog.existsSync(), isTrue);
       expect(find.text(fileName), findsNothing);
       expect(find.text('无法确认删除结果。'), findsOneWidget);
+    });
+
+    testWidgets('does not refresh from feedback after its page is popped', (
+      tester,
+    ) async {
+      const fileName = 'app_2026-01-01-10.log';
+      const safChannel = MethodChannel('com.johntsui.stroom/saf');
+      final navigatorKey = GlobalKey<NavigatorState>();
+      final logRoot = Directory.systemTemp.createTempSync('log_viewer_');
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        'backup_saf_uri',
+        'content://provider/tree/documents',
+      );
+      BackupLocationManager.debugIsAndroidOverride = true;
+      BackupLocationManager.debugAppLocalLogsRootPath = logRoot.path;
+      BackupLocationManager.debugPendingLogRootPath = logRoot.path;
+      var listCalls = 0;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        safChannel,
+        (call) async {
+          if (call.method == 'listLogs') {
+            listCalls++;
+            return [fileName];
+          }
+          if (call.method == 'listLogMetadata') {
+            return <Map<String, Object>>[];
+          }
+          if (call.method == 'readLog') return null;
+          throw MissingPluginException('Unexpected SAF method: ${call.method}');
+        },
+      );
+      addTearDown(() async {
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          safChannel,
+          null,
+        );
+        BackupLocationManager.debugIsAndroidOverride = null;
+        BackupLocationManager.debugAppLocalLogsRootPath = null;
+        BackupLocationManager.debugPendingLogRootPath = null;
+        logRoot.deleteSync(recursive: true);
+      });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            navigatorKey: navigatorKey,
+            locale: const Locale('en', 'US'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            builder: (context, child) => Stack(
+              fit: StackFit.expand,
+              children: [
+                child ?? const SizedBox.shrink(),
+                NotificationFlowOverlay(navigatorKey: navigatorKey),
+              ],
+            ),
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => Center(
+                  child: TextButton(
+                    onPressed: () => Navigator.of(context).push<void>(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const LogViewerPage(),
+                      ),
+                    ),
+                    child: const Text('Open logs'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open logs'));
+      await _pumpUntil(tester, () => tester.any(find.text(fileName)));
+      await tester.tap(find.text(fileName));
+      await _pumpUntil(tester, () => tester.any(find.text('Refresh')));
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(navigatorKey.currentState!.canPop(), isTrue);
+      navigatorKey.currentState!.pop();
+      await tester.pumpAndSettle();
+      expect(navigatorKey.currentState!.canPop(), isFalse);
+      expect(find.text('Open logs'), findsOneWidget);
+      expect(find.byType(LogViewerPage), findsNothing);
+      expect(find.text('Refresh'), findsOneWidget);
+      final listCallsBeforeFeedbackAction = listCalls;
+
+      await tester.tap(find.text('Refresh'));
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump();
+
+      expect(find.text('Refresh'), findsNothing);
+      expect(tester.takeException(), isNull);
+      expect(listCalls, listCallsBeforeFeedbackAction);
     });
 
     testWidgets('does not refresh after the page is disposed during deletion', (

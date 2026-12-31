@@ -88,6 +88,7 @@ class _LogViewerPageState extends State<LogViewerPage>
   }
 
   Future<void> _loadLogFiles() async {
+    if (!mounted) return;
     setState(() => _isLoading = true);
     try {
       final files = await AppLogService.listLogFiles();
@@ -171,6 +172,7 @@ class _LogViewerPageState extends State<LogViewerPage>
       if (content == null) {
         final logDir = await AppLogService.getLogDir();
         if (!mounted) return;
+        final route = ModalRoute.of(context);
         final filePath = p.join(logDir.path, fileName);
         final file = File(filePath);
         final fileExists = await file.exists();
@@ -191,6 +193,7 @@ class _LogViewerPageState extends State<LogViewerPage>
             kind: IslandFeedbackKind.error,
             actionLabel: l10n.appLogRefresh,
             onAction: () {
+              if (!mounted || route?.isCurrent != true) return;
               _retryCount = 0;
               _loadLogFiles();
             },

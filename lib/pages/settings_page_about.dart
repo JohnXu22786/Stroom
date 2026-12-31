@@ -188,7 +188,7 @@ extension _SettingsPageAboutExt on _SettingsPageState {
 
   Future<void> _checkForUpdate() async {
     // Show immediate feedback that the check is starting
-    final snackBar = IslandFeedback.show(
+    final feedback = IslandFeedback.show(
       context,
       content: Row(
         children: [
@@ -211,18 +211,23 @@ extension _SettingsPageAboutExt on _SettingsPageState {
         ],
       ),
       kind: IslandFeedbackKind.info,
+      // The check dismisses this progress indicator when it completes or the
+      // Settings route is disposed.
+      duration: const Duration(days: 1),
     );
+    _updateCheckFeedbacks.add(feedback);
 
     final notifier = ref.read(updateProvider.notifier);
     await notifier.checkForUpdate();
     if (!mounted) {
-      snackBar.dismiss();
+      feedback.dismiss();
       return;
     }
     final state = ref.read(updateProvider);
 
-    // Dismiss the checking snackbar
-    snackBar.dismiss();
+    // Dismiss the temporary checking feedback.
+    feedback.dismiss();
+    _updateCheckFeedbacks.remove(feedback);
 
     if (state.error != null) {
       _showFeedback(
@@ -232,7 +237,10 @@ extension _SettingsPageAboutExt on _SettingsPageState {
     } else if (state.updateAvailable) {
       _showUpdateDialog();
     } else {
-      _showFeedback(AppLocalizations.of(context)!.aboutUpToDate);
+      _showFeedback(
+        AppLocalizations.of(context)!.aboutUpToDate,
+        kind: IslandFeedbackKind.success,
+      );
     }
   }
 

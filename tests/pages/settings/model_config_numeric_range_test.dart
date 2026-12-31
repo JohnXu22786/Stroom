@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/pages/model_config_page.dart';
 import 'package:stroom/providers/provider_config.dart';
+import 'package:stroom/widgets/notification_flow_overlay.dart';
 
 class _TestProviderEntriesNotifier extends ProviderEntriesNotifier {
   _TestProviderEntriesNotifier() : super() {
@@ -18,6 +19,7 @@ void main() {
     WidgetTester tester, {
     void Function(ModelConfig?)? onSaved,
   }) async {
+    final navigatorKey = GlobalKey<NavigatorState>();
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -26,8 +28,16 @@ void main() {
           ),
         ],
         child: MaterialApp(
+          navigatorKey: navigatorKey,
           supportedLocales: AppLocalizations.supportedLocales,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
+          builder: (context, child) => Stack(
+            fit: StackFit.expand,
+            children: [
+              child ?? const SizedBox.shrink(),
+              NotificationFlowOverlay(navigatorKey: navigatorKey),
+            ],
+          ),
           home: Builder(
             builder: (context) => Scaffold(
               body: Center(
@@ -62,11 +72,18 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> tapSave(WidgetTester tester) async {
+  Future<void> tapSave(
+    WidgetTester tester, {
+    bool keepFeedbackVisible = false,
+  }) async {
     final context = tester.element(find.byType(ModelConfigPage));
     await tester
         .tap(find.text(AppLocalizations.of(context)!.mermaidSaveButton));
-    await tester.pumpAndSettle();
+    if (keepFeedbackVisible) {
+      await tester.pump(const Duration(milliseconds: 500));
+    } else {
+      await tester.pumpAndSettle();
+    }
   }
 
   testWidgets('malformed range is rejected without saving', (tester) async {
@@ -74,14 +91,19 @@ void main() {
 
     await tester.enterText(find.byType(TextField).at(2), 'invalid');
     await tester.enterText(find.byType(TextField).at(3), '1.5');
-    await tapSave(tester);
+    await tapSave(tester, keepFeedbackVisible: true);
 
     expect(find.byType(ModelConfigPage), findsOneWidget);
     expect(
-        find.text(
-            AppLocalizations.of(tester.element(find.byType(ModelConfigPage)))!
-                .ttsRangeInvalid),
-        findsOneWidget);
+      find.descendant(
+        of: find.byKey(const ValueKey('island-feedback-surface')),
+        matching: find.text(
+          AppLocalizations.of(tester.element(find.byType(ModelConfigPage)))!
+              .ttsRangeInvalid,
+        ),
+      ),
+      findsOneWidget,
+    );
     expect(find.byType(SnackBar), findsNothing);
   });
 
@@ -90,14 +112,19 @@ void main() {
 
     await tester.enterText(find.byType(TextField).at(2), '1.5');
     await tester.enterText(find.byType(TextField).at(3), '0.25');
-    await tapSave(tester);
+    await tapSave(tester, keepFeedbackVisible: true);
 
     expect(find.byType(ModelConfigPage), findsOneWidget);
     expect(
-        find.text(
-            AppLocalizations.of(tester.element(find.byType(ModelConfigPage)))!
-                .ttsRangeInvalid),
-        findsOneWidget);
+      find.descendant(
+        of: find.byKey(const ValueKey('island-feedback-surface')),
+        matching: find.text(
+          AppLocalizations.of(tester.element(find.byType(ModelConfigPage)))!
+              .ttsRangeInvalid,
+        ),
+      ),
+      findsOneWidget,
+    );
     expect(find.byType(SnackBar), findsNothing);
   });
 
