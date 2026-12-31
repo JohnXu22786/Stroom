@@ -551,15 +551,48 @@
   "chatToolUpdateTasks": "Aufgaben aktualisieren",
   "chatToolViewTasks": "Aufgaben anzeigen",
   "chatTurnSteps": "{count, plural, =1{1 Schritt} other{{count} Schritte}}",
-  "@chatTurnSteps": {"placeholders": {"count": {"type": "int"}}},
+  "@chatTurnSteps": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "chatTurnTokens": "{count, plural, =1{{value} Token} other{{value} Token}}",
-  "@chatTurnTokens": {"placeholders": {"count": {"type": "int"}, "value": {"type": "String"}}},
+  "@chatTurnTokens": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "chatTurnToolCalls": "{count, plural, =1{1 Werkzeugaufruf} other{{count} Werkzeugaufrufe}}",
-  "@chatTurnToolCalls": {"placeholders": {"count": {"type": "int"}}},
+  "@chatTurnToolCalls": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "chatTurnMessages": "{count, plural, =1{1 Nachricht} other{{count} Nachrichten}}",
-  "@chatTurnMessages": {"placeholders": {"count": {"type": "int"}}},
+  "@chatTurnMessages": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "chatTurnThoughts": "{count, plural, =1{1 Gedankengang} other{{count} Gedankengänge}}",
-  "@chatTurnThoughts": {"placeholders": {"count": {"type": "int"}}},
+  "@chatTurnThoughts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "chatThinking": "Denkt nach",
   "chatThinkingComplete": "Gedanke",
   "conversationDeleteOne": "Dieses Gespräch löschen? Dies kann nicht rückgängig gemacht werden.",
@@ -1042,17 +1075,50 @@
   "taskFlowCardRetryAsNew": "Als neue Ausführung wiederholen",
   "taskFlowCheckpointTitle": "Gespeicherte Prüfpunkte",
   "taskFlowCheckpointLastSuccess": "Letzter erfolgreicher Schritt: {step}",
-  "@taskFlowCheckpointLastSuccess": {"placeholders": {"step": {"type": "String"}}},
+  "@taskFlowCheckpointLastSuccess": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointInitialInput": "Eingabe",
   "taskFlowCheckpointOutput": "gespeicherte Ausgabe",
   "taskFlowCheckpointMappedStep": "Elementergebnisse für {step}",
-  "@taskFlowCheckpointMappedStep": {"placeholders": {"step": {"type": "String"}}},
+  "@taskFlowCheckpointMappedStep": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointItem": "Element {index} · {source}",
-  "@taskFlowCheckpointItem": {"placeholders": {"index": {"type": "int"}, "source": {"type": "String"}}},
+  "@taskFlowCheckpointItem": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointUnavailable": "{type} · nicht verfügbar",
-  "@taskFlowCheckpointUnavailable": {"placeholders": {"type": {"type": "String"}}},
+  "@taskFlowCheckpointUnavailable": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointMissingFile": "Der gespeicherte Prüfpunkt „{name}“ ist nicht verfügbar. Du kannst die Ausführung neu starten.",
-  "@taskFlowCheckpointMissingFile": {"placeholders": {"name": {"type": "String"}}},
+  "@taskFlowCheckpointMissingFile": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointUnknownFile": "Datei",
   "taskFlowCardDeleteRecord": "Aufgabenablauf-Datensatz löschen",
   "taskFlowCardDeleteBatchConfirm": "Wenn du diesen Durchlauf löschst, werden nicht abgeschlossene Aufgaben im Stapel abgebrochen und ihre Unteraufgaben-Datensätze entfernt. Löschen?",
@@ -5442,8 +5508,12 @@
   "bgTaskOcrRequestSizeExceeded": "Die OCR-Anfrage ist {encodedBytes} Byte groß und überschreitet das konfigurierte Limit von {budgetBytes} Byte.",
   "@bgTaskOcrRequestSizeExceeded": {
     "placeholders": {
-      "encodedBytes": {"type": "int"},
-      "budgetBytes": {"type": "int"}
+      "encodedBytes": {
+        "type": "int"
+      },
+      "budgetBytes": {
+        "type": "int"
+      }
     }
   },
   "bgTaskOcrError": "OCR fehlgeschlagen: {details}",
@@ -7204,11 +7274,17 @@
     }
   },
   "ocrSamplingTemperatureOutOfRange": "Der gespeicherte Temperaturwert liegt außerhalb von 0–2. Passe den Regler an oder deaktiviere die Option vor dem Speichern.",
-  "@ocrSamplingTemperatureOutOfRange": {"description": "Explains how to repair an invalid stored OCR temperature."},
+  "@ocrSamplingTemperatureOutOfRange": {
+    "description": "Explains how to repair an invalid stored OCR temperature."
+  },
   "ocrSamplingTopPOutOfRange": "Der gespeicherte top-P-Wert liegt außerhalb von 0–1. Passe den Regler an oder deaktiviere die Option vor dem Speichern.",
-  "@ocrSamplingTopPOutOfRange": {"description": "Explains how to repair an invalid stored OCR top-P value."},
+  "@ocrSamplingTopPOutOfRange": {
+    "description": "Explains how to repair an invalid stored OCR top-P value."
+  },
   "ocrSamplingSliderRepairRequired": "Passe jeden Regler für einen ungültigen Stichprobenwert an oder deaktiviere die Option vor dem Speichern.",
-  "@ocrSamplingSliderRepairRequired": {"description": "Explains why an invalid enabled OCR sampling setting must be repaired before saving."},
+  "@ocrSamplingSliderRepairRequired": {
+    "description": "Explains why an invalid enabled OCR sampling setting must be repaired before saving."
+  },
   "endpointResponsesApi": "OpenAI Responses API",
   "providerResponsesEndpointHelp": "Verwende die für diesen Anbieter konfigurierte Responses-URL, zum Beispiel /v1/responses. Stroom sendet die URL unverändert.",
   "assistantSchemaNonEmptyString": "Non-empty string",
@@ -7619,5 +7695,54 @@
   "inlineCameraBack": "Zurück",
   "inlineCameraTakePhoto": "Foto aufnehmen",
   "inlineCameraMoreOptions": "Weitere Kameraoptionen",
-  "cameraCaptureSaveFailed": "Kameraeinstellung konnte nicht gespeichert werden."
+  "cameraCaptureSaveFailed": "Kameraeinstellung konnte nicht gespeichert werden.",
+  "chatReferenceSearch": "Search skills or tools",
+  "chatReferenceNoMatches": "No matching skills or tools.",
+  "@providerSearchServicesAndTools": {
+    "placeholders": {}
+  },
+  "@providerClearSearch": {
+    "placeholders": {}
+  },
+  "@providerManageGroups": {
+    "placeholders": {}
+  },
+  "@providerSearchGroupSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@providerMcpGroupSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@providerTodoToolTitle": {
+    "placeholders": {}
+  },
+  "@capabilitiesAssistantUsage": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@skillLoadedLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@skillFailedLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

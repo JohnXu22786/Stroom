@@ -59,12 +59,10 @@ void main() {
 
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('one hour'), findsOneWidget);
-      expect(find.textContaining('restarts the timer'), findsOneWidget);
-      expect(
-        find.textContaining('Turn off temporary mode to keep it'),
-        findsOneWidget,
-      );
+      final explanation = AppLocalizations.of(
+        tester.element(find.byType(AlertDialog)),
+      )!.conversationTemporaryExplanation;
+      expect(find.text(explanation), findsOneWidget);
       final fittingEnableLabel = find.byWidgetPredicate(
         (widget) =>
             widget is ConstrainedText && widget.data == 'Enable temporary mode',
@@ -152,7 +150,9 @@ void main() {
       final initialEnableTextX = tester.getTopLeft(enableText).dx;
       await tester.pump(const Duration(milliseconds: 999));
       expect(
-          tester.getTopLeft(enableText).dx, closeTo(initialEnableTextX, 0.01));
+        tester.getTopLeft(enableText).dx,
+        closeTo(initialEnableTextX, 0.01),
+      );
       await tester.pump(const Duration(milliseconds: 1));
       await tester.pump(const Duration(milliseconds: 250));
       expect(tester.getTopLeft(enableText).dx, lessThan(initialEnableTextX));
@@ -269,11 +269,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 20));
 
     Container capsuleContainer() => tester.widget<Container>(
-          find.descendant(
-            of: find.byType(TemporaryCountdownCapsule),
-            matching: find.byType(Container),
-          ),
-        );
+      find.descendant(
+        of: find.byType(TemporaryCountdownCapsule),
+        matching: find.byType(Container),
+      ),
+    );
 
     expect(capsuleContainer().decoration, isA<BoxDecoration>());
     expect(
@@ -293,8 +293,9 @@ void main() {
     );
   });
 
-  testWidgets('existing temporary conversation does not glow on header mount',
-      (tester) async {
+  testWidgets('existing temporary conversation does not glow on header mount', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       _app(
         TemporaryCountdownCapsule(

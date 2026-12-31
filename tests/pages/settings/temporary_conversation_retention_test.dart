@@ -45,7 +45,7 @@ void main() {
     final notificationDestination = find.text(
       strings.settingsDestinationNotificationsBackground,
     );
-    expect(find.byType(ListTile), findsNWidgets(7));
+    expect(find.byType(ListTile), findsNWidgets(8));
     expect(find.text(strings.temporaryConversationRetention), findsNothing);
     expect(find.text(strings.settingsBackgroundOptimization), findsNothing);
     await tester.scrollUntilVisible(
@@ -97,8 +97,9 @@ void main() {
     final layoutException = tester.takeException();
     expect(layoutException, isNull, reason: '$layoutException');
 
-    final retentionRow =
-        find.ancestor(of: setting, matching: find.byType(InkWell)).first;
+    final retentionRow = find
+        .ancestor(of: setting, matching: find.byType(InkWell))
+        .first;
     await tester.ensureVisible(retentionRow);
     await tester.pump();
     await tester.tap(retentionRow);
