@@ -133,19 +133,6 @@ class NotificationAvoidanceObstacle extends StatefulWidget {
 
 class _ObstacleState extends State<NotificationAvoidanceObstacle> {
   final Object _registration = Object();
-  bool _scheduled = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _measure();
-  }
-
-  @override
-  void didUpdateWidget(covariant NotificationAvoidanceObstacle oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    _measure();
-  }
 
   @override
   void dispose() {
@@ -153,40 +140,85 @@ class _ObstacleState extends State<NotificationAvoidanceObstacle> {
     super.dispose();
   }
 
-  void _measure() {
-    if (_scheduled) return;
-    _scheduled = true;
+  @override
+  Widget build(BuildContext context) => _ObstacleRender(
+        registration: _registration,
+        enabled: TickerMode.of(context) &&
+            (ModalRoute.of(context)?.isCurrent ?? true),
+        child: widget.child,
+      );
+}
+
+class _ObstacleRender extends SingleChildRenderObjectWidget {
+  const _ObstacleRender({
+    required this.registration,
+    required this.enabled,
+    required super.child,
+  });
+
+  final Object registration;
+  final bool enabled;
+
+  @override
+  _RenderObstacle createRenderObject(BuildContext context) =>
+      _RenderObstacle(registration, enabled);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderObstacle renderObject) {
+    renderObject
+      ..registration = registration
+      ..enabled = enabled;
+  }
+}
+
+class _RenderObstacle extends RenderProxyBox {
+  _RenderObstacle(this.registration, this._enabled);
+
+  Object registration;
+  bool _enabled;
+  bool _reportScheduled = false;
+
+  set enabled(bool value) {
+    if (_enabled == value) return;
+    _enabled = value;
+    if (!value)
+      NotificationAvoidanceRegistry.instance.report(registration, null);
+    markNeedsPaint();
+  }
+
+  void _reportAfterFrame() {
+    if (_reportScheduled) return;
+    _reportScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _scheduled = false;
-      if (!mounted) return;
-      final render = context.findRenderObject();
-      final routeVisible = ModalRoute.of(context)?.isCurrent ?? true;
-      var offstage = false;
-      RenderObject? ancestor = render;
+      _reportScheduled = false;
+      if (!attached || !_enabled || !hasSize) {
+        NotificationAvoidanceRegistry.instance.report(registration, null);
+        return;
+      }
+      RenderObject? ancestor = parent;
       while (ancestor != null) {
         if (ancestor is RenderOffstage && ancestor.offstage) {
-          offstage = true;
-          break;
+          NotificationAvoidanceRegistry.instance.report(registration, null);
+          return;
         }
         ancestor = ancestor.parent;
       }
-      if (!TickerMode.of(context) ||
-          !routeVisible ||
-          offstage ||
-          render is! RenderBox ||
-          !render.hasSize ||
-          !render.attached) {
-        NotificationAvoidanceRegistry.instance.report(_registration, null);
-        return;
-      }
-      final rect = render.localToGlobal(Offset.zero) & render.size;
-      NotificationAvoidanceRegistry.instance.report(_registration, rect);
+      NotificationAvoidanceRegistry.instance.report(
+        registration,
+        localToGlobal(Offset.zero) & size,
+      );
     });
   }
 
   @override
-  Widget build(BuildContext context) {
-    _measure();
-    return widget.child;
+  void performLayout() {
+    super.performLayout();
+    _reportAfterFrame();
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    super.paint(context, offset);
+    _reportAfterFrame();
   }
 }

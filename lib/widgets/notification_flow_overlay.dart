@@ -84,6 +84,8 @@ class _NotificationFlowOverlayState
   final _collapseHeaderMeasureKey = GlobalKey();
   Offset _ballDragUserDelta = Offset.zero;
   Offset _ballDragStartOffset = Offset.zero;
+  bool _avoidanceTrackingMotion = false;
+  Timer? _avoidanceMotionTimer;
   bool _draggingBall = false;
   bool _hasBall = false;
   bool _pendingIsland = false;
@@ -165,7 +167,17 @@ class _NotificationFlowOverlayState
   }
 
   void _obstaclesChanged() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    final trackingMotion = WidgetsBinding.instance.transientCallbackCount > 0;
+    if (trackingMotion) {
+      _avoidanceTrackingMotion = true;
+      _avoidanceMotionTimer?.cancel();
+      _avoidanceMotionTimer = Timer(const Duration(milliseconds: 100), () {
+        if (!mounted) return;
+        setState(() => _avoidanceTrackingMotion = false);
+      });
+    }
+    setState(() {});
   }
 
   @override
@@ -1137,6 +1149,7 @@ class _NotificationFlowOverlayState
                 return AnimatedPositioned(
                   key: island ? null : _ballPositionKey,
                   duration: island ||
+                          _avoidanceTrackingMotion ||
                           _draggingBall ||
                           _draggingIsland ||
                           MediaQuery.disableAnimationsOf(context)
@@ -1831,6 +1844,7 @@ class _NotificationFlowOverlayState
     _bannerScroll.dispose();
     WidgetsBinding.instance.removeObserver(this);
     NotificationAvoidanceRegistry.instance.removeListener(_obstaclesChanged);
+    _avoidanceMotionTimer?.cancel();
     _dwellTimer?.cancel();
     super.dispose();
   }
