@@ -1,3 +1,4 @@
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:stroom/pages/chat/widgets/message_action_row.dart'
     show MessageActionRow, UserMessageMenu;
@@ -1978,17 +1979,40 @@ void main() {
   testWidgets('short editor leaves a scrollable effort slider', (tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(shell());
+    await tester.pumpWidget(
+      shell(
+        initialMessages: [
+          ChatMessage(
+            id: 'user',
+            role: 'user',
+            content: 'Edit me',
+            createdAt: DateTime(2026),
+          ),
+        ],
+      ),
+    );
     await tester.pumpAndSettle();
-    configureEffort(tester);
-    await tester.pumpAndSettle();
-    await revealComposerToolbar(tester);
-    await tester.tap(find.text('effort'));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(UserMessageMenu).first,
+        matching: find.byIcon(Icons.more_horiz),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byIcon(Icons.edit_outlined).first);
+    await tester.pump();
     await tester.pumpAndSettle();
     await tester.binding.setSurfaceSize(const Size(390, 160));
     await tester.pumpAndSettle();
+    configureEffort(tester);
+    await tester.pumpAndSettle();
+    final effort = find.text('effort');
+    await tester.ensureVisible(effort);
+    await tester.pumpAndSettle();
+    await tester.tap(effort);
+    await tester.pumpAndSettle();
     final slider = find.byType(Slider);
-    expect(slider, findsOneWidget);
     final scroll = find
         .ancestor(of: slider, matching: find.byType(SingleChildScrollView))
         .first;
@@ -2105,6 +2129,9 @@ void main() {
     expect(find.text('4096'), findsOneWidget);
     final retained = tester.widget<Switch>(find.byType(Switch).first);
     expect(retained.value, isFalse);
+    final retainedBudget = tester.widget<Switch>(find.byType(Switch).last);
+    expect(retainedBudget.value, isTrue);
+    expect(retainedBudget.onChanged, isNull);
     final value = find.text('4096');
     expect(
       tester
@@ -2448,7 +2475,7 @@ void main() {
             const ValueKey('chat-page-composer-scroll'),
           );
           expect(
-            tester.getRect(_floatingPanelSurface()).bottom,
+            tester.getRect(panel).bottom,
             closeTo(tester.getRect(viewport).top, 1),
           );
           final slider = find.byType(Slider);
@@ -2457,12 +2484,20 @@ void main() {
           await tester.tapAt(tester.getCenter(slider));
           await tester.pumpAndSettle();
           expect(find.text('medium'), findsWidgets);
+          expect(scope.read(reasoningParamValuesProvider)['effort'], 'medium');
           return;
         }
         expect(
-          tester.getRect(_floatingPanelSurface()).bottom,
+          tester.getRect(panel).bottom,
           lessThanOrEqualTo(tester.getRect(composer).top + 1),
         );
+        final slider = find.byType(Slider);
+        await tester.ensureVisible(slider);
+        await tester.pumpAndSettle();
+        await tester.tapAt(tester.getCenter(slider));
+        await tester.pumpAndSettle();
+        expect(find.text('medium'), findsWidgets);
+        expect(scope.read(reasoningParamValuesProvider)['effort'], 'medium');
         await tester.binding.setSurfaceSize(const Size(390, 680));
         await tester.pumpAndSettle();
         tester.view.viewInsets = FakeViewPadding(
@@ -2471,8 +2506,8 @@ void main() {
         addTearDown(tester.view.resetViewInsets);
         await tester.pumpAndSettle();
         expect(
-          tester.getRect(_floatingPanelSurface()).bottom,
-          lessThanOrEqualTo(tester.getRect(composer).top + 1),
+          tester.getRect(panel).bottom,
+          closeTo(tester.getRect(composer).top, 1),
         );
       },
     );
@@ -2536,9 +2571,33 @@ void main() {
       } else {
         expect(panel.width, lessThanOrEqualTo(width - 28));
       }
-      await tester.tapAt(bounds.center);
+      final sliderNode = tester.getSemantics(slider);
+      SemanticsNode? increaseNode;
+      void findIncreaseNode(SemanticsNode node) {
+        if (node.getSemanticsData().increasedValue == 'medium') {
+          increaseNode = node;
+          return;
+        }
+        node.visitChildren((child) {
+          findIncreaseNode(child);
+          return increaseNode == null;
+        });
+      }
+
+      final semanticsHandle = tester.ensureSemantics();
+      findIncreaseNode(sliderNode);
+      expect(increaseNode, isNotNull);
+      tester.binding.rootPipelineOwner.semanticsOwner!.performAction(
+        increaseNode!.id,
+        ui.SemanticsAction.increase,
+      );
       await tester.pumpAndSettle();
       expect(find.text('medium'), findsOneWidget);
+      expect(scope.read(reasoningParamValuesProvider)['effort'], 'medium');
+      expect(tester.widget<Slider>(slider).value, 1);
+      semanticsHandle.dispose();
+      await tester.tapAt(bounds.center);
+      await tester.pumpAndSettle();
       expect(scope.read(reasoningParamValuesProvider)['effort'], 'medium');
       await tester.tapAt(const Offset(5, 5));
       await tester.pumpAndSettle();
