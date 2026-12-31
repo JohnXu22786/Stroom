@@ -4,6 +4,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -28,6 +29,24 @@ class NodeMobileBuildSwitchTest(unittest.TestCase):
         self.assertTrue(
             node_mobile_build_config.resolve_enabled("Debug", environment="1")
         )
+
+    def test_runtime_pin_and_installer_lockfile_stay_in_sync(self) -> None:
+        workflow = (stage_node_mobile.ROOT / ".github/workflows/mobile-node-runtime-host.yml").read_text()
+        docs = (stage_node_mobile.ROOT / "docs/mobile-node-runtime-host.md").read_text()
+        package = json.loads((TOOLS / "package.json").read_text())
+        lock = json.loads((TOOLS / "package-lock.json").read_text())
+
+        self.assertRegex(
+            workflow,
+            rf"mobile-node-runtime-\$\{{\{{\s*runner\.os\s*\}}\}}-{re.escape(stage_node_mobile.VERSION)}",
+        )
+        self.assertIn(f"v{stage_node_mobile.VERSION}", docs)
+        self.assertIn(stage_node_mobile.SOURCE_COMMIT, docs)
+        self.assertEqual(lock["packages"][""]["dependencies"], package["dependencies"])
+        self.assertEqual(lock["packages"][""]["devDependencies"], package["devDependencies"])
+        for url, checksum in stage_node_mobile.ARTIFACTS.values():
+            self.assertIn(f"v{stage_node_mobile.VERSION}/", url)
+            self.assertRegex(checksum, r"^[0-9a-f]{64}$")
 
     def test_explicit_dart_define_overrides_environment_and_gradle_property(self) -> None:
         false_define = base64.b64encode(b"STROOM_NODE_MOBILE=false").decode()

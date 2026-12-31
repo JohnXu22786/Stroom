@@ -2,12 +2,88 @@
 
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
+const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
 const tar = require('../tools/mobile-runtime/node_modules/tar');
-const { manage } = require('../assets/mobile-node/packages.bundle.cjs');
+const { manage, transpileTypescript } = require('../assets/mobile-node/packages.bundle.cjs');
+
+test('bundled TypeScript transpiler erases types and preserves ESM semantics', () => {
+  const filename = '/mcp-packages/.stroom-scripts/test/server.ts';
+  const source = "import { platform } from 'node:os'; type Value = string; export const value: Value = await Promise.resolve(platform()); const url = import.meta.url; const filenameUrl = import.meta.filename; const dirnameUrl = import.meta.dirname; const literal = \"import.meta.url\"; const matcher = /import.meta.url/; if (platform()) /import.meta.url/.test(''); const regexFunction = () => /import.meta.url/.test(''); if (platform()) {} else /import.meta.url/.test(''); // import.meta.url in a comment\nconst template = `url=${import.meta.url}`; export const filename = __filename; export const cwd = require('node:path').dirname(__filename);";
+  const result = transpileTypescript(source, filename);
+  assert.doesNotMatch(result, /type Value|: Value/);
+  assert.match(result, /import \{ platform \} from ['"]node:os['"]/);
+  assert.match(result, /await Promise\.resolve/);
+  assert.match(result, /file:\/\/\/mcp-packages\/\.stroom-scripts\/test\/server\.ts/);
+  assert.match(result, /const filenameUrl = "\/mcp-packages\/\.stroom-scripts\/test\/server\.ts"/);
+  assert.match(result, /const dirnameUrl = "\/mcp-packages\/\.stroom-scripts\/test"/);
+  assert.match(result, /const literal = "import\.meta\.url"/);
+  assert.match(result, /const matcher = \/import\.meta\.url\//);
+  assert.match(result, /if \(platform\(\)\) \/import\.meta\.url\//);
+  assert.match(result, /const regexFunction = \(\) => \/import\.meta\.url\//);
+  assert.match(result, /else \/import\.meta\.url\//);
+  assert.match(result, /\/\/ import\.meta\.url in a comment/);
+  assert.match(result, /const __filename = "\/mcp-packages\/\.stroom-scripts\/test\/server\.ts"/);
+});
+
+test('transpiler does not inject conflicting CommonJS compatibility bindings', () => {
+  const source = 'const require = 1; const __filename = 2; const __dirname = 3;';
+  const result = transpileTypescript(source, '/mcp-packages/.stroom-scripts/test/server.ts');
+  assert.doesNotMatch(result, /createRequire|const __filename = "\/mcp-packages/);
+  assert.match(result, /const require = 1/);
+});
+
+test('transpiler recognizes imported compatibility binding names', () => {
+  const source = "import { createRequire as require } from 'node:module'; import { basename as __dirname } from 'node:path'; require(import.meta.url); console.log(__dirname);";
+  const result = transpileTypescript(source, '/mcp-packages/.stroom-scripts/test/server.ts');
+  assert.doesNotMatch(result, /const require =|const __dirname =/);
+  assert.match(result, /createRequire as require/);
+  assert.match(result, /basename as __dirname/);
+});
+
+test('transpiler ignores comments, strings, and regex bodies when detecting declarations', () => {
+  const source = "// const require = 1;\nconst text = 'const __filename = 2'; const pattern = /const require = ignored/; require('node:path');";
+  const result = transpileTypescript(source, '/mcp-packages/.stroom-scripts/test/server.ts');
+  assert.match(result, /const require = __stroomCreateRequire/);
+});
+
+test('transpiler recognizes destructured compatibility bindings', () => {
+  const source = "const { require } = bindings; require('node:path');";
+  const result = transpileTypescript(source, '/mcp-packages/.stroom-scripts/test/server.ts');
+  assert.doesNotMatch(result, /createRequire|import \{ createRequire/);
+  assert.match(result, /const \{ require \} = bindings/);
+});
+
+test('nested declarations do not suppress module compatibility bindings', () => {
+  const source = "function helper() { const require = localRequire; const __filename = 'nested'; } require('node:path'); console.log(__filename);";
+  const result = transpileTypescript(source, '/mcp-packages/.stroom-scripts/test/server.ts');
+  assert.match(result, /const require = __stroomCreateRequire/);
+  assert.match(result, /const __filename = "\/mcp-packages\/\.stroom-scripts\/test\/server\.ts"/);
+});
+
+test('type-only declarations do not suppress runtime compatibility bindings', () => {
+  const source = "declare const require: (name: string) => unknown; import type { require as typedRequire } from 'node:module'; require('node:path');";
+  const result = transpileTypescript(source, '/mcp-packages/.stroom-scripts/test/server.ts');
+  assert.match(result, /const require = __stroomCreateRequire/);
+  assert.doesNotMatch(result, /typedRequire|declare const require/);
+});
+
+test('transpiler keeps a TypeScript shebang before compatibility imports', () => {
+  const filename = '/mcp-packages/.stroom-scripts/test/server.ts';
+  const output = transpileTypescript('#!/usr/bin/env node\nconst path = require("node:path");', filename);
+  assert.ok(output.startsWith('#!/usr/bin/env node\n'));
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'stroom-ts-shebang-'));
+  const modulePath = path.join(directory, 'server.mjs');
+  try {
+    fs.writeFileSync(modulePath, output);
+    execFileSync(process.execPath, ['--check', modulePath]);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
 
 function registry(t) {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'mobile-registry-'));

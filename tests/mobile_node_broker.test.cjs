@@ -289,7 +289,22 @@ test('broker starts a Node MCP worker, exchanges UTF-8 JSON lines, and stops it'
         }
       }
       return { name: spec, version: null, bytes: 0 };
-    };`);
+    };
+    exports.transpileTypescript = (source, filename) => {
+      const output = require(${JSON.stringify(
+        require.resolve('../tools/mobile-runtime/node_modules/sucrase'),
+      )}).transform(source, { transforms: ['typescript'], filePath: filename }).code;
+      const originalUrl = JSON.stringify(require('node:url').pathToFileURL(filename).href);
+      return [
+        "import { createRequire as __stroomCreateRequire } from 'node:module';",
+        "import { dirname as __stroomDirname } from 'node:path';",
+        'const require = __stroomCreateRequire(import.meta.url);',
+        'const __filename = ' + JSON.stringify(filename) + ';',
+        'const __dirname = __stroomDirname(__filename);',
+        output.replace(/\\bimport\\.meta\\.url\\b/g, originalUrl),
+      ].join('\\n');
+    };
+  `);
   fs.mkdirSync(packageRoot);
   const fixture = path.join(packageRoot, 'fixture.cjs');
   fs.writeFileSync(fixture, "#!/usr/bin/env node\n'use strict';\nif (require.main !== module) throw new Error('entrypoint was not loaded as main');\nlet input = '';\nprocess.stdin.on('data', chunk => { input += chunk.toString('utf8'); let newline; while ((newline = input.indexOf('\\n')) >= 0) { const output = Buffer.from(input.slice(0, newline) + '\\n'); const emoji = output.indexOf(Buffer.from('🙂')); const split = emoji < 0 ? output.length : emoji + 2; process.stdout.write(output.subarray(0, split)); process.stdout.write(output.subarray(split)); input = input.slice(newline + 1); } });\n");
@@ -390,9 +405,71 @@ test('broker starts a Node MCP worker, exchanges UTF-8 JSON lines, and stops it'
   assert.deepEqual((await duplicateDisposal).result, { stopped: true });
   assert.equal(fs.readFileSync(terminateCount, 'utf8').trim().split('\n').length, 1);
   assert.deepEqual((await host.request('runtime.start')).result, { started: true });
+  assert.equal((await host.nextEvent('npx worker exit')).event, 'mcp.exit');
+  const generatedDirectory = path.join(packageRoot, '.stroom-scripts', 'generated-ts-test');
+  fs.mkdirSync(generatedDirectory, { recursive: true });
+  const generatedTs = path.join(generatedDirectory, 'server.ts');
+  const generatedId = serverId();
+  const preexistingTranspiledEntry = path.join(
+    generatedDirectory,
+    `.server.ts.${generatedId}.mjs`,
+  );
+  const preexistingTranspiledContents = 'keep this unrelated file intact\n';
+  fs.writeFileSync(preexistingTranspiledEntry, preexistingTranspiledContents);
+  fs.writeFileSync(generatedTs, `
+type Request = { id: number; params: { value: string } };
+process.stdin.on('data', (chunk: Buffer) => {
+  const request: Request = JSON.parse(chunk.toString('utf8'));
+  process.stdout.write(JSON.stringify({
+    jsonrpc: '2.0', id: request.id,
+    result: {
+      value: request.params.value,
+      hasNodeImport: typeof platform === 'function',
+      moduleUrl,
+      filename: originalFilename,
+      ready,
+    },
+  }) + '\\n');
+});
+import { platform } from 'node:os';
+const moduleUrl: string = import.meta.url;
+const originalFilename: string = __filename;
+const ready: string = await Promise.resolve('typescript ready');
+`);
+  const generatedTsRealPath = fs.realpathSync(generatedTs);
+  const generatedStart = await host.request('mcp.start', {
+    serverId: generatedId, command: 'node', args: [generatedTs], env: {}, packageRoot,
+  });
+  assert.ok(generatedStart.result, generatedStart.error);
+  await host.request('mcp.write', {
+    serverId: generatedId,
+    line: JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'echo', params: { value } }),
+  });
+  const generatedResponse = await host.nextEvent('generated TypeScript response');
+  assert.equal(generatedResponse.id, generatedId);
+  assert.deepEqual(JSON.parse(generatedResponse.value).result,
+    {
+      value,
+      hasNodeImport: true,
+      moduleUrl: pathToFileURL(generatedTsRealPath).href,
+      filename: generatedTsRealPath,
+      ready: 'typescript ready',
+    });
+  assert.deepEqual((await host.request('mcp.stop', { serverId: generatedId })).result,
+    { stopped: true });
+  assert.equal((await host.nextEvent('generated TypeScript worker exit')).event, 'mcp.exit');
+  assert.equal(fs.readFileSync(preexistingTranspiledEntry, 'utf8'), preexistingTranspiledContents);
+  const invalidTs = path.join(generatedDirectory, 'invalid.ts');
+  fs.writeFileSync(invalidTs, 'type Broken = ;\n');
+  const invalidStart = await host.request('mcp.start', {
+    serverId: serverId(), command: 'node', args: [invalidTs], env: {}, packageRoot,
+  });
+  assert.equal(invalidStart.error, 'MCP_WORKER_TYPESCRIPT_TRANSPILE_ERROR');
+  assert.deepEqual(fs.readdirSync(generatedDirectory).sort(), [
+    '.server.ts.' + generatedId + '.mjs', 'invalid.ts', 'server.ts',
+  ]);
   assert.deepEqual((await manage('remove')).result,
     { name: '@scope/fixture', version: null, bytes: 0 });
-  assert.equal((await host.nextEvent('npx worker exit')).event, 'mcp.exit');
   assert.ok((await manage('remove')).result);
   fs.writeFileSync(path.join(packagePath, 'package.json'), JSON.stringify({
     name: '@scope/fixture', version: '2.0.0', bin: { 'alternate-cli-name': 'dist/server.cjs' },

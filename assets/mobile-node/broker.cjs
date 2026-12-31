@@ -85,6 +85,11 @@ setImmediate(() => parentPort.postMessage({ type: 'ready' }));
 }
 `;
 
+function removeTranspiledEntry(file) {
+  if (!file) return;
+  try { fs.rmSync(file, { force: true }); } catch (_) {}
+}
+
 function proof(challenge) {
   return crypto.createHmac('sha256', token).update(challenge, 'utf8').digest('hex');
 }
@@ -174,7 +179,7 @@ function mcpStartFailure(error) {
       message === 'MCP_WORKER_STARTUP_EXIT' ||
       message === 'MCP_WORKER_STARTUP_ERROR') return message;
   if (typeof message === 'string' &&
-      /^MCP_WORKER_(?:STARTUP_(?:EXIT|ERROR|TIMEOUT)|DIAGNOSTIC_[A-Z0-9_]{1,128})(?:_REGEX_PROPERTY_ESCAPES_(?:SUPPORTED|UNSUPPORTED)_FAST_URI_FALLBACK_(?:NOT_NEEDED|PENDING|APPLIED|HOOK_UNAVAILABLE|SOURCE_UNAVAILABLE|PATTERN_NOT_FOUND|PATTERN_AMBIGUOUS))?$/.test(message)) return message;
+      /^MCP_WORKER_(?:STARTUP_(?:EXIT|ERROR|TIMEOUT)|TYPESCRIPT_TRANSPILE_ERROR|DIAGNOSTIC_[A-Z0-9_]{1,128})(?:_REGEX_PROPERTY_ESCAPES_(?:SUPPORTED|UNSUPPORTED)_FAST_URI_FALLBACK_(?:NOT_NEEDED|PENDING|APPLIED|HOOK_UNAVAILABLE|SOURCE_UNAVAILABLE|PATTERN_NOT_FOUND|PATTERN_AMBIGUOUS))?$/.test(message)) return message;
   return 'MCP_START_CONFIGURATION_INVALID';
 }
 
@@ -307,13 +312,38 @@ function handle(request, socket) {
         fs.writeFileSync(workerShimFile, workerShim, { flag: 'wx', mode: 0o600 });
       }
       let worker;
+      let transpiledEntry;
+      let workerEntry = entry;
+      if (entry.endsWith('.ts')) {
+        try {
+          const compiler = require('./packages.bundle.cjs');
+          const source = fs.readFileSync(entry, 'utf8');
+          const output = compiler.transpileTypescript(source, entry);
+          const candidate = path.join(
+            path.dirname(entry),
+            `.${path.basename(entry)}.${id}.${crypto.randomUUID()}.mjs`,
+          );
+          const transpiledFd = fs.openSync(candidate, 'wx', 0o600);
+          transpiledEntry = candidate;
+          try {
+            fs.writeFileSync(transpiledFd, output);
+          } finally {
+            fs.closeSync(transpiledFd);
+          }
+          workerEntry = transpiledEntry;
+        } catch (_) {
+          removeTranspiledEntry(transpiledEntry);
+          throw new Error('MCP_WORKER_TYPESCRIPT_TRANSPILE_ERROR');
+        }
+      }
       try {
-        worker = new Worker(entry, {
+        worker = new Worker(workerEntry, {
           argv: workerArgs,
           execArgv: [...process.execArgv, '--require', workerShimFile],
-          workerData: { entry, env, packageRoot: root, stroomMobileMcpWorker: true },
+          workerData: { entry: workerEntry, env, packageRoot: root, stroomMobileMcpWorker: true },
         });
       } catch (_) {
+        removeTranspiledEntry(transpiledEntry);
         throw new Error('MCP_WORKER_STARTUP_ERROR');
       }
       let resolveReady;
@@ -323,7 +353,10 @@ function handle(request, socket) {
         rejectReady = reject;
       });
       runningEntries.set(worker, entry);
-      worker.once('exit', () => runningEntries.delete(worker));
+      worker.once('exit', () => {
+        runningEntries.delete(worker);
+        removeTranspiledEntry(transpiledEntry);
+      });
       const server = {
         worker,
         socket,

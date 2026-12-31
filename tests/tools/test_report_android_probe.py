@@ -27,7 +27,9 @@ class AndroidProbeDiagnosticSanitizationTest(unittest.TestCase):
                     f"MOBILE_NODE_RUNTIME_METRICS platform={platform} "
                     "first_start_to_probe_ms=1234 warm_echo_p95_ms=12 "
                     "resident_before_bytes=100 resident_after_bytes=200 "
-                    "resident_delta_bytes=100"
+                    "resident_delta_bytes=100 script_cycles=4 "
+                    "script_start_p95_ms=23 script_call_p95_ms=5 "
+                    "script_resident_after_bytes=200 script_resident_delta_bytes=20"
                 )
                 match = METRIC.search(line)
                 self.assertIsNotNone(match)
@@ -40,7 +42,9 @@ class AndroidProbeDiagnosticSanitizationTest(unittest.TestCase):
             "MOBILE_NODE_RUNTIME_METRICS platform=TargetPlatform.android "
             "first_start_to_probe_ms=1234 warm_echo_p95_ms=12 "
             "resident_before_bytes=100 resident_after_bytes=200 "
-            "resident_delta_bytes=100"
+            "resident_delta_bytes=100 script_cycles=4 "
+            "script_start_p95_ms=23 script_call_p95_ms=5 "
+            "script_resident_after_bytes=200 script_resident_delta_bytes=20"
         )
         self.assertIsNone(metric_line([line], "ios"))
 

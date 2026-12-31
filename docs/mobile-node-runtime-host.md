@@ -84,6 +84,10 @@ for installs and updates). Mobile local MCP servers run as Node
 `worker_threads` as their actual main entrypoint, with a preloaded input/output
 shim for line-oriented stdio. The Dart MCP client uses the same initialize,
 list, and call flow as desktop stdio; Android and iOS do not use `Process.start`.
+Generated `.ts` entrypoints are transpiled with the bundled Sucrase JavaScript
+transpiler before worker startup. It erases TypeScript syntax while preserving
+ES module imports, `import.meta`, and top-level `await`, without depending on
+Node's native TypeScript stripper or WebAssembly support in platform builds.
 
 Importing a configuration does not install a package or launch Node. Package
 status and listing operations read local manifests without starting Node. An
@@ -106,6 +110,16 @@ presence and architecture, and reports app sizes and runtime size deltas. These
 simulator timings do not establish ARM64 release performance or physical-device
 behavior. Review CI summaries before making size or performance claims.
 
+The simulator test also writes temporary JavaScript (`.mjs`) and erasable
+TypeScript (`.ts`) MCP servers beneath the app's `mcp-packages/.stroom-scripts`
+directory. For each format it repeats initialize, tool discovery, tool call,
+client disposal, and runtime stop five times for each format. It restarts the embedded runtime
+between cycles, removes the temporary scripts in a `finally` block, and reports
+startup-to-tool-list and tool-call p95 latency plus before/after process memory.
+This checks the runtime path used by generated scripts through the same package
+root as the editor. It is a bounded simulator regression probe; ten cycles do not
+establish long-duration stability or production performance.
+
 ## Provenance and limitations
 
 The artifacts are from the community-maintained
@@ -119,3 +133,11 @@ Maintenance cadence and security response remain ecosystem risks. Only Android
 arm64-v8a and iOS arm64 device artifacts are selected for release; the runtime
 probe still uses Android x86_64 and iOS Simulator. Physical-device behavior,
 sustained workload performance, and store review remain outside this task.
+
+The runtime version used by the workflow cache and this provenance section is
+checked against the staging script in the mobile build unit tests. Those tests
+also check that `package.json` and the npm lockfile root dependency declarations
+match. Simulator CI runs `npm ci --engine-strict` on Node 22, so declared npm
+engine incompatibilities fail the job. This checks the committed dependency
+snapshot and CI runtime compatibility; it does not replace routine dependency
+updates, vulnerability review, or upstream maintenance monitoring.

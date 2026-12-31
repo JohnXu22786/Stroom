@@ -120,19 +120,137 @@ process.stdin.on('data', chunk => {
       await runtime.stop();
       await runtime.start();
       expect((await runtime.health())['version'], 'v26.15.1');
+      final scriptMetrics = await _verifyGeneratedScriptLifecycles(runtime);
       _stage('import');
       await _verifyImportedPackage(runtime);
       debugPrint(
         'MOBILE_NODE_RUNTIME_METRICS platform=$defaultTargetPlatform '
         'first_start_to_probe_ms=$firstStartMs warm_echo_p95_ms=$warmP95Ms '
         'resident_before_bytes=$residentBefore resident_after_bytes=$residentAfter '
-        'resident_delta_bytes=$residentDelta',
+        'resident_delta_bytes=$residentDelta '
+        'script_cycles=${scriptMetrics.cycles} '
+        'script_start_p95_ms=${scriptMetrics.startP95Ms} '
+        'script_call_p95_ms=${scriptMetrics.callP95Ms} '
+        'script_resident_after_bytes=${scriptMetrics.residentAfterBytes} '
+        'script_resident_delta_bytes=${scriptMetrics.residentDeltaBytes}',
       );
     } finally {
       _stage('shutdown');
       await runtime.shutdown();
     }
   }, timeout: const Timeout(Duration(minutes: 8)));
+}
+
+Future<
+    ({
+      int cycles,
+      int startP95Ms,
+      int callP95Ms,
+      int residentAfterBytes,
+      int residentDeltaBytes
+    })> _verifyGeneratedScriptLifecycles(
+  MobileNodeRuntime runtime,
+) async {
+  final packageRoot = await runtime.packageRoot;
+  final residentBefore = await runtime.residentMemoryBytes();
+  final scriptRoot = Directory('${packageRoot.path}/.stroom-scripts');
+  await scriptRoot.create(recursive: true);
+  final scriptDirectory = await scriptRoot.createTemp('runtime-checks-');
+  final startLatencies = <int>[];
+  final callLatencies = <int>[];
+  const scripts = {
+    'runtime-check.mjs': '''
+const serverInfo = { name: 'generated-script-check', version: '1' };
+let input = '';
+process.stdin.on('data', chunk => {
+  input += chunk.toString('utf8');
+  let newline;
+  while ((newline = input.indexOf('\\n')) >= 0) {
+    const request = JSON.parse(input.slice(0, newline));
+    input = input.slice(newline + 1);
+    if (request.id == null) continue;
+    let result;
+    if (request.method === 'initialize') result = { protocolVersion: '2024-11-05', capabilities: {}, serverInfo };
+    else if (request.method === 'tools/list') result = { tools: [{ name: 'echo', description: 'Echo text', inputSchema: { type: 'object', properties: { value: { type: 'string' } }, required: ['value'] } }] };
+    else if (request.method === 'tools/call') result = { content: [{ type: 'text', text: request.params.arguments.value }] };
+    else continue;
+    process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: request.id, result }) + '\\n');
+  }
+});
+''',
+    'runtime-check.ts': '''
+type Request = { id?: string | number; method: string; params?: { arguments?: { value?: string } } };
+const serverInfo: { name: string; version: string } = { name: 'generated-script-check', version: '1' };
+let input = '';
+process.stdin.on('data', (chunk: Buffer) => {
+  input += chunk.toString('utf8');
+  let newline: number;
+  while ((newline = input.indexOf('\\n')) >= 0) {
+    const request: Request = JSON.parse(input.slice(0, newline));
+    input = input.slice(newline + 1);
+    if (request.id == null) continue;
+    let result: unknown;
+    if (request.method === 'initialize') result = { protocolVersion: '2024-11-05', capabilities: {}, serverInfo };
+    else if (request.method === 'tools/list') result = { tools: [{ name: 'echo', description: 'Echo text', inputSchema: { type: 'object', properties: { value: { type: 'string' } }, required: ['value'] } }] };
+    else if (request.method === 'tools/call') result = { content: [{ type: 'text', text: request.params?.arguments?.value }] };
+    else continue;
+    process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: request.id, result }) + '\\n');
+  }
+});
+''',
+  };
+  try {
+    for (final entry in scripts.entries) {
+      final script = File('${scriptDirectory.path}/${entry.key}');
+      await script.writeAsString(entry.value);
+      for (var cycle = 0; cycle < 5; cycle++) {
+        final started = DateTime.now();
+        final client = McpClient(
+          config: McpServerConfig.stdio(
+            name: 'Generated ${entry.key} cycle $cycle',
+            command: 'node',
+            args: [script.path],
+            env: const {},
+          ),
+        );
+        try {
+          final tools = await client.listTools();
+          expect(tools.map((tool) => tool.name), ['echo']);
+          startLatencies.add(DateTime.now().difference(started).inMilliseconds);
+          final callStarted = DateTime.now();
+          final value = '${entry.key} cycle $cycle 学习 🙂';
+          expect(await client.callTool('echo', {'value': value}), value);
+          callLatencies
+              .add(DateTime.now().difference(callStarted).inMilliseconds);
+        } finally {
+          client.dispose();
+          await runtime.stop();
+        }
+        expect(runtime.isRunning, isFalse);
+        if (entry.key != scripts.keys.last || cycle != 4) {
+          await runtime.start();
+        }
+      }
+    }
+  } finally {
+    if (await scriptDirectory.exists()) {
+      await scriptDirectory.delete(recursive: true);
+    }
+  }
+  startLatencies.sort();
+  callLatencies.sort();
+  final residentAfter = await runtime.residentMemoryBytes();
+  final residentDelta = residentAfter - residentBefore;
+  expect(startLatencies, hasLength(10));
+  expect(callLatencies, hasLength(10));
+  expect(residentAfter, greaterThan(0));
+  return (
+    cycles: 10,
+    startP95Ms: startLatencies[(startLatencies.length * 0.95).ceil() - 1],
+    callP95Ms: callLatencies[(callLatencies.length * 0.95).ceil() - 1],
+    residentAfterBytes: residentAfter,
+    residentDeltaBytes: residentDelta,
+  );
 }
 
 void _stage(String stage) =>
