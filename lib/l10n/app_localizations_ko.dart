@@ -12828,6 +12828,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get chatJumpFirst => '첫 메시지';
 
   @override
+  String get chatJumpMessageStart => '메시지 시작';
+
+  @override
   String get chatJumpPrevious => '이전 메시지';
 
   @override
@@ -25733,6 +25736,9 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get chatJumpFirst => '첫 메시지';
+
+  @override
+  String get chatJumpMessageStart => '메시지 시작';
 
   @override
   String get chatJumpPrevious => '이전 메시지';

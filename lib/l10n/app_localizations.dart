@@ -21888,6 +21888,12 @@ abstract class AppLocalizations {
   /// **'First message'**
   String get chatJumpFirst;
 
+  /// Jump to the start of the selected message.
+  ///
+  /// In en, this message translates to:
+  /// **'Message start'**
+  String get chatJumpMessageStart;
+
   /// No description provided for @chatJumpPrevious.
   ///
   /// In en, this message translates to:

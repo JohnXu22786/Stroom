@@ -1,12 +1,16 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:ui' show ImageFilter;
+import 'dart:ui' as ui show Image;
 
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, kIsWeb, listEquals, visibleForTesting;
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
+
 import 'home_navigation_modal_scope.dart';
+
 import 'package:gpt_markdown/gpt_markdown.dart'
     show
         HtmlTagSyntax,
@@ -555,6 +559,8 @@ class _ChatPageState extends ConsumerState<ChatPage>
   String? _jumpPanelSelectedMessageId;
   String? _jumpPanelSelectedHeadingKey;
   Rect? _jumpTargetBlockRect;
+  bool _jumpTargetBlockVisible = false;
+  ui.Image? _jumpViewportSnapshot;
   final GlobalKey _chatContentStackKey = GlobalKey();
   Timer? _jumpBlockClearTimer;
   final ValueNotifier<int> _streamingBubbleRevision = ValueNotifier(0);
@@ -696,6 +702,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
     _drawerNavigationController = null;
     _compactSidebarShowsNames.dispose();
     _jumpBlockClearTimer?.cancel();
+    _jumpViewportSnapshot?.dispose();
     WidgetsBinding.instance.removeObserver(this);
     if (_visibilityRoute != null) {
       _visibilityRouteObserver?.unsubscribe(this);
@@ -1118,65 +1125,92 @@ class _ChatPageState extends ConsumerState<ChatPage>
                       // close key or the page's keyboard-dismiss button).
                       child: TextFieldTapRegion(
                         groupId: chatComposerTapRegionGroupId,
-                        child: Stack(
+                        child: RepaintBoundary(
                           key: _chatContentStackKey,
-                          children: [
-                            _buildChatWidget(
-                              canvas: canvas,
-                              isDark: isDark,
-                              isStreaming: isStreaming,
-                              streamingMsgId: streamingMsgId,
-                              activeId: activeId,
-                              controller: controller,
-                            ),
-                            // ── Overlay buttons (scroll-to-bottom +
-                            // keyboard-dismiss) ──
-                            // A self-contained widget: it owns BOTH
-                            // buttons' visibility state (keyboard state
-                            // via its own WidgetsBindingObserver reading
-                            // the view insets; scroll-button state
-                            // recomputed from the current list metrics).
-                            // Keyboard transitions and at-bottom flips
-                            // therefore rebuild ONLY this small overlay
-                            // — never the message list (whose markdown
-                            // messages re-parse on every rebuild, which
-                            // dropped frames during the keyboard
-                            // animation).
-                            Positioned.fill(
-                              child: ChatOverlayButtons(
-                                scrollController: _chatScrollController,
-                                metricsTick: _overlayMetricsTick,
+                          child: Stack(
+                            children: [
+                              _buildChatWidget(
+                                canvas: canvas,
                                 isDark: isDark,
-                                onScrollToBottomTap: _onScrollToBottomTap,
-                                onKeyboardDismissTap: () =>
-                                    FocusScope.of(context).unfocus(),
+                                isStreaming: isStreaming,
+                                streamingMsgId: streamingMsgId,
+                                activeId: activeId,
+                                controller: controller,
                               ),
-                            ),
-                            if (_jumpTargetBlockRect case final rect?)
-                              Positioned.fromRect(
-                                key: const ValueKey(
-                                  'chat-jump-target-highlight',
+                              // ── Overlay buttons (scroll-to-bottom +
+                              // keyboard-dismiss) ──
+                              // A self-contained widget: it owns BOTH
+                              // buttons' visibility state (keyboard state
+                              // via its own WidgetsBindingObserver reading
+                              // the view insets; scroll-button state
+                              // recomputed from the current list metrics).
+                              // Keyboard transitions and at-bottom flips
+                              // therefore rebuild ONLY this small overlay
+                              // — never the message list (whose markdown
+                              // messages re-parse on every rebuild, which
+                              // dropped frames during the keyboard
+                              // animation).
+                              Positioned.fill(
+                                child: ChatOverlayButtons(
+                                  scrollController: _chatScrollController,
+                                  metricsTick: _overlayMetricsTick,
+                                  isDark: isDark,
+                                  onScrollToBottomTap: _onScrollToBottomTap,
+                                  onKeyboardDismissTap: () =>
+                                      FocusScope.of(context).unfocus(),
                                 ),
-                                rect: rect,
-                                child: IgnorePointer(
-                                  child: DecoratedBox(
-                                    decoration: BoxDecoration(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .primary
-                                          .withValues(alpha: .12),
-                                      border: Border.all(
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .primary,
-                                        width: 1.5,
-                                      ),
-                                      borderRadius: BorderRadius.circular(6),
+                              ),
+                              if (_jumpViewportSnapshot case final snapshot?)
+                                Positioned.fill(
+                                  key: const ValueKey(
+                                    'chat-jump-seek-viewport-freeze',
+                                  ),
+                                  child: IgnorePointer(
+                                    child: RawImage(
+                                      image: snapshot,
+                                      fit: BoxFit.fill,
+                                      filterQuality: FilterQuality.low,
                                     ),
                                   ),
                                 ),
-                              ),
-                          ],
+                              if (_jumpTargetBlockRect case final rect?)
+                                Positioned.fromRect(
+                                  key: const ValueKey(
+                                    'chat-jump-target-highlight',
+                                  ),
+                                  rect: rect,
+                                  child: IgnorePointer(
+                                    child: AnimatedOpacity(
+                                      duration:
+                                          MediaQuery.disableAnimationsOf(
+                                            context,
+                                          )
+                                          ? Duration.zero
+                                          : const Duration(milliseconds: 180),
+                                      curve: Curves.easeOut,
+                                      opacity: _jumpTargetBlockVisible ? 1 : 0,
+                                      child: DecoratedBox(
+                                        decoration: BoxDecoration(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .primary
+                                              .withValues(alpha: .12),
+                                          border: Border.all(
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .primary,
+                                            width: 1.5,
+                                          ),
+                                          borderRadius: BorderRadius.circular(
+                                            6,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
                         ),
                       ),
                     ),

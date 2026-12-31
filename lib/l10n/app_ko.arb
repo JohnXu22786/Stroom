@@ -7637,6 +7637,10 @@
   "chatJumpUser": "사용자",
   "chatJumpAssistant": "어시스턴트",
   "chatJumpFirst": "첫 메시지",
+  "chatJumpMessageStart": "메시지 시작",
+  "@chatJumpMessageStart": {
+    "description": "Jump to the start of the selected message."
+  },
   "chatJumpPrevious": "이전 메시지",
   "chatJumpNext": "다음 메시지",
   "chatJumpLast": "마지막 메시지",
