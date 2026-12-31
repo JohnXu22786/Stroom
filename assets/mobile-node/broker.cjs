@@ -174,7 +174,7 @@ function mcpStartFailure(error) {
       message === 'MCP_WORKER_STARTUP_EXIT' ||
       message === 'MCP_WORKER_STARTUP_ERROR') return message;
   if (typeof message === 'string' &&
-      /^MCP_WORKER_(?:STARTUP_(?:EXIT|ERROR|TIMEOUT)|DIAGNOSTIC_[A-Z0-9_]{1,128})(?:_REGEX_PROPERTY_ESCAPES_(?:SUPPORTED|UNSUPPORTED)_FAST_URI_FALLBACK_(?:NOT_NEEDED|PENDING|APPLIED|HOOK_UNAVAILABLE|SOURCE_UNAVAILABLE|PATTERN_NOT_FOUND|PATTERN_AMBIGUOUS))?$/.test(message)) return message;
+      /^MCP_WORKER_(?:STARTUP_(?:EXIT|ERROR|TIMEOUT)|TYPESCRIPT_TRANSPILE_ERROR|DIAGNOSTIC_[A-Z0-9_]{1,128})(?:_REGEX_PROPERTY_ESCAPES_(?:SUPPORTED|UNSUPPORTED)_FAST_URI_FALLBACK_(?:NOT_NEEDED|PENDING|APPLIED|HOOK_UNAVAILABLE|SOURCE_UNAVAILABLE|PATTERN_NOT_FOUND|PATTERN_AMBIGUOUS))?$/.test(message)) return message;
   return 'MCP_START_CONFIGURATION_INVALID';
 }
 
@@ -307,17 +307,29 @@ function handle(request, socket) {
         fs.writeFileSync(workerShimFile, workerShim, { flag: 'wx', mode: 0o600 });
       }
       let worker;
-      try {
-        const execArgv = [...process.execArgv];
-        if (entry.endsWith('.ts') && !execArgv.includes('--experimental-strip-types')) {
-          execArgv.push('--experimental-strip-types');
+      let transpiledEntry;
+      let workerEntry = entry;
+      if (entry.endsWith('.ts')) {
+        try {
+          const compiler = require('./packages.bundle.cjs');
+          const source = fs.readFileSync(entry, 'utf8');
+          const output = compiler.transpileTypescript(source, entry);
+          transpiledEntry = path.join(path.dirname(entry), `.${path.basename(entry)}.${id}.mjs`);
+          fs.writeFileSync(transpiledEntry, output, { flag: 'wx', mode: 0o600 });
+          workerEntry = transpiledEntry;
+        } catch (_) {
+          if (transpiledEntry) fs.rmSync(transpiledEntry, { force: true });
+          throw new Error('MCP_WORKER_TYPESCRIPT_TRANSPILE_ERROR');
         }
-        worker = new Worker(entry, {
+      }
+      try {
+        worker = new Worker(workerEntry, {
           argv: workerArgs,
-          execArgv: [...execArgv, '--require', workerShimFile],
-          workerData: { entry, env, packageRoot: root, stroomMobileMcpWorker: true },
+          execArgv: [...process.execArgv, '--require', workerShimFile],
+          workerData: { entry: workerEntry, env, packageRoot: root, stroomMobileMcpWorker: true },
         });
       } catch (_) {
+        if (transpiledEntry) fs.rmSync(transpiledEntry, { force: true });
         throw new Error('MCP_WORKER_STARTUP_ERROR');
       }
       let resolveReady;
@@ -327,7 +339,10 @@ function handle(request, socket) {
         rejectReady = reject;
       });
       runningEntries.set(worker, entry);
-      worker.once('exit', () => runningEntries.delete(worker));
+      worker.once('exit', () => {
+        runningEntries.delete(worker);
+        if (transpiledEntry) fs.rmSync(transpiledEntry, { force: true });
+      });
       const server = {
         worker,
         socket,

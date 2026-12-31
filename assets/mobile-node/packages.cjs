@@ -5,7 +5,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { gunzipSync } = require('node:zlib');
 const semver = require('semver');
+const sucrase = require('sucrase');
 const tar = require('tar');
+const { pathToFileURL } = require('node:url');
 
 const registry = 'https://registry.npmjs.org';
 const maxDownload = 32 * 1024 * 1024;
@@ -27,6 +29,194 @@ function remaining(deadline) {
   const ms = Math.ceil(deadline - performance.now());
   if (ms <= 0) throw new DOMException('Package installation timed out', 'TimeoutError');
   return ms;
+}
+
+function replaceImportMeta(source, replacements) {
+  const code = (start, stopAtTemplateBrace = false) => {
+    let output = '';
+    let index = start;
+    let nestedBraces = 0;
+    while (index < source.length) {
+      const character = source[index];
+      if (character === '"' || character === "'") {
+        const quote = character;
+        const begin = index++;
+        while (index < source.length) {
+          if (source[index] === '\\') index += 2;
+          else if (source[index++] === quote) break;
+        }
+        output += source.slice(begin, index);
+      } else if (character === '`') {
+        index++;
+        output += '`';
+        while (index < source.length) {
+          if (source[index] === '\\') {
+            output += source.slice(index, index + 2);
+            index += 2;
+          } else if (source[index] === '`') {
+            output += '`';
+            index++;
+            break;
+          } else if (source[index] === '$' && source[index + 1] === '{') {
+            output += '${';
+            const expression = code(index + 2, true);
+            output += expression.output + '}';
+            index = expression.index;
+          } else {
+            output += source[index++];
+          }
+        }
+      } else if (character === '/' && source[index + 1] === '/') {
+        const begin = index;
+        while (index < source.length && source[index] !== '\n') index++;
+        output += source.slice(begin, index);
+      } else if (character === '/' && source[index + 1] === '*') {
+        const begin = index;
+        index += 2;
+        while (index < source.length && !(source[index] === '*' && source[index + 1] === '/')) index++;
+        index = Math.min(source.length, index + 2);
+        output += source.slice(begin, index);
+      } else if (character === '/') {
+        const previous = source.slice(0, index).trimEnd();
+        const previousCharacter = previous.at(-1) || '';
+        const previousWord = previous.match(/[A-Za-z_$][\w$]*$/)?.[0];
+        const regexStart = '=(:,[!&|?{};>'.includes(previousCharacter) ||
+          ['return', 'throw', 'case', 'delete', 'void', 'typeof', 'yield', 'await', 'else', 'do'].includes(previousWord) ||
+          (previousCharacter === ')' && /\b(?:if|while|for|with|switch|catch)\s*\(.*\)\s*$/.test(previous));
+        if (!regexStart) {
+          output += source[index++];
+          continue;
+        }
+        const begin = index++;
+        let inCharacterClass = false;
+        while (index < source.length) {
+          if (source[index] === '\\') index += 2;
+          else if (source[index] === '[') {
+            inCharacterClass = true;
+            index++;
+          } else if (source[index] === ']') {
+            inCharacterClass = false;
+            index++;
+          } else if (source[index] === '/' && !inCharacterClass) {
+            index++;
+            while (/[A-Za-z]/.test(source[index] || '')) index++;
+            break;
+          } else index++;
+        }
+        output += source.slice(begin, index);
+      } else if (stopAtTemplateBrace && character === '}' && nestedBraces === 0) {
+        return { output, index: index + 1 };
+      } else if (stopAtTemplateBrace && character === '{') {
+        nestedBraces++;
+        output += source[index++];
+      } else if (stopAtTemplateBrace && character === '}') {
+        nestedBraces--;
+        output += source[index++];
+      } else if (Object.keys(replacements).some(token => source.startsWith(token, index) &&
+          !/[\w$]/.test(source[index - 1] || '') &&
+          !/[\w$]/.test(source[index + token.length] || ''))) {
+        const token = Object.keys(replacements).find(value => source.startsWith(value, index) &&
+          !/[\w$]/.test(source[index - 1] || '') &&
+          !/[\w$]/.test(source[index + value.length] || ''));
+        output += replacements[token];
+        index += token.length;
+      } else {
+        output += source[index++];
+      }
+    }
+    return { output, index };
+  };
+  return code(0).output;
+}
+
+function maskBindingSource(source) {
+  let output = '';
+  let index = 0;
+  while (index < source.length) {
+    const character = source[index];
+    if (character === '"' || character === "'" || character === '`') {
+      const quote = character;
+      output += ' ';
+      index++;
+      while (index < source.length) {
+        if (source[index] === '\\') {
+          output += source[index] === '\n' ? '\n' : ' ';
+          index++;
+          if (index < source.length) {
+            output += source[index] === '\n' ? '\n' : ' ';
+            index++;
+          }
+        } else if (source[index] === quote) {
+          output += ' ';
+          index++;
+          break;
+        } else {
+          output += source[index] === '\n' ? '\n' : ' ';
+          index++;
+        }
+      }
+    } else if (character === '/' && source[index + 1] === '/') {
+      while (index < source.length && source[index] !== '\n') {
+        output += ' ';
+        index++;
+      }
+    } else if (character === '/' && source[index + 1] === '*') {
+      output += '  ';
+      index += 2;
+      while (index < source.length && !(source[index] === '*' && source[index + 1] === '/')) {
+        output += source[index] === '\n' ? '\n' : ' ';
+        index++;
+      }
+      if (index < source.length) {
+        output += '  ';
+        index += 2;
+      }
+    } else if (character === '/') {
+      const previous = source.slice(0, index).trimEnd();
+      const previousCharacter = previous.at(-1) || '';
+      const previousWord = previous.match(/[A-Za-z_$][\w$]*$/)?.[0];
+      const regexStart = '=(:,[!&|?{};>'.includes(previousCharacter) ||
+        ['return', 'throw', 'case', 'delete', 'void', 'typeof', 'yield', 'await', 'else', 'do'].includes(previousWord) ||
+        (previousCharacter === ')' && /\b(?:if|while|for|with|switch|catch)\s*\(.*\)\s*$/.test(previous));
+      if (regexStart) {
+        output += ' ';
+        index++;
+        let inCharacterClass = false;
+        while (index < source.length) {
+          if (source[index] === '\\') {
+            output += '  ';
+            index += 2;
+          } else if (source[index] === '[') {
+            inCharacterClass = true;
+            output += ' ';
+            index++;
+          } else if (source[index] === ']') {
+            inCharacterClass = false;
+            output += ' ';
+            index++;
+          } else if (source[index] === '/' && !inCharacterClass) {
+            output += ' ';
+            index++;
+            while (/[A-Za-z]/.test(source[index] || '')) {
+              output += ' ';
+              index++;
+            }
+            break;
+          } else {
+            output += source[index] === '\n' ? '\n' : ' ';
+            index++;
+          }
+        }
+      } else {
+        output += character;
+        index++;
+      }
+    } else {
+      output += character;
+      index++;
+    }
+  }
+  return output;
 }
 
 async function download(url, deadline) {
@@ -291,4 +481,64 @@ exports.manage = function manage(request) {
   const result = pending.then(() => perform(request));
   pending = result.catch(() => {});
   return result;
+};
+
+exports.transpileTypescript = function transpileTypescript(source, filename) {
+  const output = sucrase.transform(source, {
+    transforms: ['typescript'],
+    filePath: filename,
+  }).code;
+  const originalUrl = pathToFileURL(filename).href;
+  const withOriginalUrl = replaceImportMeta(output, {
+    'import.meta.url': JSON.stringify(originalUrl),
+    'import.meta.filename': JSON.stringify(filename),
+    'import.meta.dirname': JSON.stringify(path.dirname(filename)),
+  });
+  const bindingSource = maskBindingSource(output);
+  const isTopLevel = index => {
+    let depth = 0;
+    for (let position = 0; position < index; position++) {
+      if (bindingSource[position] === '{') depth++;
+      else if (bindingSource[position] === '}') depth--;
+    }
+    return depth === 0;
+  };
+  const hasTopLevelMatch = expression => {
+    for (const match of bindingSource.matchAll(expression)) {
+      if (isTopLevel(match.index)) return true;
+    }
+    return false;
+  };
+  const declares = name => {
+    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return hasTopLevelMatch(new RegExp(`\\b(?:const|let|var|function|class)\\s+${escaped}\\b`, 'g')) ||
+      hasTopLevelMatch(new RegExp(`\\b(?:const|let|var)\\s*[\\[{][^;]*?\\b${escaped}\\b`, 'g')) ||
+      new RegExp(`\\bimport\\s+(?:${escaped}\\b|\\*\\s+as\\s+${escaped}\\b|\\{[^}]*\\b(?:as\\s+)?${escaped}\\b)`).test(bindingSource);
+  };
+  const needsRequire = /\brequire\s*\(/.test(source) && !declares('require');
+  const needsFilename = /\b__filename\b/.test(source) && !declares('__filename');
+  const needsDirname = /\b__dirname\b/.test(source) && !declares('__dirname');
+  if (needsRequire || needsFilename || needsDirname) {
+    const prelude = [];
+    if (needsRequire) {
+      prelude.push("import { createRequire as __stroomCreateRequire } from 'node:module';");
+      prelude.push('const require = __stroomCreateRequire(import.meta.url);');
+    }
+    if (needsFilename || needsDirname) {
+      prelude.push(`const __filename = ${JSON.stringify(filename)};`);
+    }
+    if (needsDirname) {
+      prelude.push("import { dirname as __stroomDirname } from 'node:path';");
+      prelude.push('const __dirname = __stroomDirname(__filename);');
+    }
+    const preludeText = prelude.join('\n') + '\n';
+    if (withOriginalUrl.startsWith('#!')) {
+      const lineEnd = withOriginalUrl.indexOf('\n');
+      if (lineEnd < 0) return withOriginalUrl + '\n' + preludeText;
+      return withOriginalUrl.slice(0, lineEnd + 1) + preludeText +
+        withOriginalUrl.slice(lineEnd + 1);
+    }
+    return preludeText + withOriginalUrl;
+  }
+  return withOriginalUrl;
 };
