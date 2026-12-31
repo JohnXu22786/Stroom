@@ -113,6 +113,97 @@ void main() {
         isFalse);
   });
 
+  test('unified selective backups match companions by exact primary spelling',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    StartupPreferences.debugUseLegacyPreferencesForTesting = true;
+    WebFileStore.enableTestMode();
+    final docs = await Directory.systemTemp.createTemp(
+      'stroom-unified-audio-companion-',
+    );
+    DirectoryMode.enabled = true;
+    DirectoryMode.unified = true;
+    DirectoryMode.open =
+        (root) => DirectoryStore.native(root, documentsPath: docs.path);
+    addTearDown(() async {
+      DirectoryMode.enabled = false;
+      DirectoryMode.unified = false;
+      DirectoryMode.open = null;
+      StartupPreferences.debugUseLegacyPreferencesForTesting = false;
+      WebFileStore.disableTestMode();
+      await docs.delete(recursive: true);
+    });
+
+    final files = await DirectoryMode.store('files');
+    await files.write('Lesson.wav', Uint8List.fromList([1]), exact: true);
+    await files.write('lesson.wav.txt', Uint8List.fromList([2]), exact: true);
+    await files.write('cafe\u0301.wav', Uint8List.fromList([3]), exact: true);
+    await files.write('cafe\u0301.wav.TXT', Uint8List.fromList([4]),
+        exact: true);
+    await files.write('caf\u00e9.wav.TXT', Uint8List.fromList([5]),
+        exact: true);
+    const audioOnly = BackupSelection(
+      chatRecordsAndAttachments: false,
+      settings: false,
+      pictures: false,
+      audio: true,
+      videos: false,
+      texts: false,
+      tasks: false,
+      ankiData: false,
+      browserCookies: false,
+    );
+    const textOnly = BackupSelection(
+      chatRecordsAndAttachments: false,
+      settings: false,
+      pictures: false,
+      audio: false,
+      videos: false,
+      texts: true,
+      tasks: false,
+      ankiData: false,
+      browserCookies: false,
+    );
+
+    for (final selection in [audioOnly, textOnly]) {
+      final buffered = ZipDecoder().decodeBytes(
+        await BackupService.buildBackupBytesForTest(selection: selection),
+      );
+      final outputPath = '${docs.path}/selected-${selection.audio}.zip';
+      await BackupService.createBackup(
+        outputPath: outputPath,
+        selection: selection,
+      );
+      final streamed = ZipDecoder().decodeBytes(
+        await File(outputPath).readAsBytes(),
+      );
+      for (final archive in [buffered, streamed]) {
+        expect(
+          archive.files.any((entry) => entry.name == 'tts_audio/Lesson.wav'),
+          selection.audio,
+        );
+        expect(
+          archive.files.any((entry) => entry.name == 'texts/lesson.wav.txt'),
+          selection.texts,
+        );
+        expect(
+          archive.files
+              .any((entry) => entry.name == 'tts_audio/lesson.wav.txt'),
+          isFalse,
+        );
+        expect(
+          archive.files
+              .any((entry) => entry.name == 'tts_audio/cafe\u0301.wav.TXT'),
+          selection.audio,
+        );
+        expect(
+          archive.files.any((entry) => entry.name == 'texts/caf\u00e9.wav.TXT'),
+          selection.texts,
+        );
+      }
+    }
+  });
+
   test(
       'directory mode native backup restores ordinary tree paths and empty folders',
       () async {
@@ -659,7 +750,7 @@ void main() {
     expect(await files.read('shared/photo.jpg'), [9]);
     expect(await files.read('shared/unknown.bin'), [9]);
     expect(await files.read('shared/voice.wav'), [9]);
-    expect(await files.read('shared/VOICE.WAV.txt'), [9]);
+    expect(await files.read('shared/VOICE.WAV.txt'), [5]);
     expect(await files.read('shared/README.txt'), [7]);
 
     await BackupService.clearSelectedData(
@@ -680,26 +771,17 @@ void main() {
       files.read('shared/voice.wav'),
       throwsA(isA<DirectoryEntryUnavailable>()),
     );
-    await expectLater(
-      files.read('shared/VOICE.WAV.txt'),
-      throwsA(isA<DirectoryEntryUnavailable>()),
-    );
+    expect(await files.read('shared/VOICE.WAV.txt'), [5]);
     await expectLater(
       files.read('shared/straße.wav'),
       throwsA(isA<DirectoryEntryUnavailable>()),
     );
-    await expectLater(
-      files.read('shared/STRASSE.WAV.txt'),
-      throwsA(isA<DirectoryEntryUnavailable>()),
-    );
+    expect(await files.read('shared/STRASSE.WAV.txt'), [5, 1]);
     await expectLater(
       files.read('shared/café.wav'),
       throwsA(isA<DirectoryEntryUnavailable>()),
     );
-    await expectLater(
-      files.read('shared/cafe\u0301.wav.txt'),
-      throwsA(isA<DirectoryEntryUnavailable>()),
-    );
+    expect(await files.read('shared/cafe\u0301.wav.txt'), [5, 2]);
 
     final unselectedCollision = Archive()
       ..addFile(

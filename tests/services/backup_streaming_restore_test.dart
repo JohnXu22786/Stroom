@@ -2519,6 +2519,131 @@ void main() {
     expect(await File('$workDir/tts_audio/voice.wav.txt').exists(), isFalse);
   });
 
+  test('buffered and streaming legacy audio restore uses hash.txt companion',
+      () async {
+    WebFileStore.enableTestMode();
+    addTearDown(WebFileStore.disableTestMode);
+    final archive = buildV2Archive(
+      audioRecords: [
+        {
+          'id': 'audio-id',
+          'name': 'voice',
+          'hash': 'audio-hash',
+          'format': 'wav',
+          'created_at': DateTime(2026).toIso8601String(),
+          'size': 1,
+        },
+      ],
+      files: {
+        'tts_audio/audio-hash.wav': Uint8List.fromList([11]),
+        'tts_audio/audio-hash.txt': Uint8List.fromList([12]),
+        'tts_audio/audio-hash.wav.txt': Uint8List.fromList([14]),
+        'tts_audio/unrelated.TXT': Uint8List.fromList([13]),
+      },
+      dataParts: [DataParts.audio],
+    );
+    const audioOnly = BackupSelection(
+      chatRecordsAndAttachments: false,
+      settings: false,
+      pictures: false,
+      audio: true,
+      videos: false,
+      texts: false,
+      tasks: false,
+      ankiData: false,
+      browserCookies: false,
+    );
+    final bytes = Uint8List.fromList(ZipEncoder().encode(archive));
+
+    await BackupService.restoreFromBytesForTest(
+      bytes,
+      selection: audioOnly,
+      skipMissingCategories: true,
+    );
+    expect(await File('$workDir/tts_audio/voice.wav').readAsBytes(), [11]);
+    expect(await File('$workDir/tts_audio/voice.wav.txt').readAsBytes(), [12]);
+    expect(await File('$workDir/tts_audio/audio-hash.wav.txt').readAsBytes(),
+        [14]);
+    expect(await File('$workDir/tts_audio/unrelated.TXT').readAsBytes(), [13]);
+
+    final zipPath =
+        await writeArchive(archive, 'legacy_audio_hash_restore.zip');
+    await BackupService.restoreBackup(
+      zipPath,
+      selection: audioOnly,
+      skipMissingCategories: true,
+    );
+    expect(await File('$workDir/tts_audio/voice.wav').readAsBytes(), [11]);
+    expect(await File('$workDir/tts_audio/voice.wav.txt').readAsBytes(), [12]);
+    expect(await File('$workDir/tts_audio/audio-hash.wav.txt').readAsBytes(),
+        [14]);
+    expect(await File('$workDir/tts_audio/unrelated.TXT').readAsBytes(), [13]);
+  });
+
+  test('legacy audio restore safely rejects ambiguous mixed-case companions',
+      () async {
+    WebFileStore.enableTestMode();
+    addTearDown(WebFileStore.disableTestMode);
+    const audioOnly = BackupSelection(
+      chatRecordsAndAttachments: false,
+      settings: false,
+      pictures: false,
+      audio: true,
+      videos: false,
+      texts: false,
+      tasks: false,
+      ankiData: false,
+      browserCookies: false,
+    );
+    final archive = buildV2Archive(
+      audioRecords: [
+        {
+          'id': 'audio-id',
+          'name': 'voice',
+          'hash': 'audio-hash',
+          'format': 'wav',
+          'created_at': DateTime(2026).toIso8601String(),
+          'size': 1,
+          'source_text': '',
+          'directoryPath': 'audio-hash.wav',
+        },
+      ],
+      files: {
+        'tts_audio/audio-hash.wav': Uint8List.fromList([1]),
+        'tts_audio/audio-hash.wav.txt': Uint8List.fromList([2]),
+        'tts_audio/audio-hash.wav.TXT': Uint8List.fromList([3]),
+      },
+      dataParts: [DataParts.audio],
+    );
+    final bytes = Uint8List.fromList(ZipEncoder().encode(archive));
+    final existing = File('$workDir/tts_audio/keep.wav');
+    await existing.parent.create(recursive: true);
+    await existing.writeAsBytes([9]);
+
+    await expectLater(
+      BackupService.restoreFromBytesForTest(
+        bytes,
+        selection: audioOnly,
+        skipMissingCategories: true,
+      ),
+      throwsA(isA<DataManagementPreflightException>()),
+    );
+    expect(await existing.readAsBytes(), [9]);
+    expect(await File('$workDir/tts_audio/voice.wav').exists(), isFalse);
+
+    final zipPath = await writeArchive(archive, 'ambiguous_audio_text.zip');
+    await expectLater(
+      BackupService.restoreBackup(
+        zipPath,
+        selection: audioOnly,
+        skipMissingCategories: true,
+      ),
+      throwsA(isA<DataManagementPreflightException>()),
+    );
+    expect(await existing.readAsBytes(), [9]);
+    expect(await File('$workDir/tts_audio/voice.wav').exists(), isFalse);
+  });
+
   test('buffered unified legacy conversion allocates shared targets safely',
       () async {
     DirectoryMode.unified = true;
