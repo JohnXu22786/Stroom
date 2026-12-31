@@ -560,9 +560,14 @@ void main() {
 
       final slider = tester.widget<Slider>(find.byType(Slider));
       expect(slider.max, 2);
-      expect(slider.semanticFormatterCallback!(0), 'max');
-      expect(slider.semanticFormatterCallback!(1), 'medium');
-      expect(slider.semanticFormatterCallback!(2), 'min');
+      final semantics = tester.widget<Semantics>(
+        find.byWidgetPredicate(
+          (widget) => widget is Semantics && widget.properties.slider == true,
+        ),
+      );
+      expect(semantics.properties.value, 'max');
+      expect(semantics.properties.increasedValue, 'medium');
+      expect(semantics.properties.onIncrease, isNotNull);
     });
 
     testWidgets('effort label moves vertically with the selected option', (
@@ -641,6 +646,216 @@ void main() {
       );
     });
 
+    testWidgets('effort slider eases to a new option over 240ms', (
+      tester,
+    ) async {
+      final reasoningParams = [
+        ReasoningParam(
+          paramName: 'reasoning_effort',
+          isEffortParam: true,
+          options: ['low', 'medium', 'high'],
+        ),
+      ];
+      await tester.pumpWidget(
+        MaterialApp(
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () => showReasoningPanel(
+                  context: context,
+                  reasoningEnabled: true,
+                  reasoningEffortEnabled: true,
+                  reasoningParamSelections: const {'reasoning_effort': 'low'},
+                  reasoningParams: reasoningParams,
+                  onReasoningToggle: (_) {},
+                  onReasoningEffortToggle: (_) {},
+                  onReasoningParamChanged: (_, _) {},
+                ),
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await openPanel(tester);
+
+      tester.widget<Slider>(find.byType(Slider)).onChanged!(2);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 120));
+      final halfway = tester.widget<Slider>(find.byType(Slider)).value;
+      expect(halfway, closeTo(1, .08));
+      await tester.pump(const Duration(milliseconds: 120));
+      expect(tester.widget<Slider>(find.byType(Slider)).value, 2);
+    });
+
+    testWidgets(
+      'effort slider retargets a rapid reversal from its current position',
+      (tester) async {
+        final reasoningParams = [
+          ReasoningParam(
+            paramName: 'reasoning_effort',
+            isEffortParam: true,
+            options: ['low', 'medium', 'high'],
+          ),
+        ];
+        await tester.pumpWidget(
+          MaterialApp(
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => ElevatedButton(
+                  onPressed: () => showReasoningPanel(
+                    context: context,
+                    reasoningEnabled: true,
+                    reasoningEffortEnabled: true,
+                    reasoningParamSelections: const {'reasoning_effort': 'low'},
+                    reasoningParams: reasoningParams,
+                    onReasoningToggle: (_) {},
+                    onReasoningEffortToggle: (_) {},
+                    onReasoningParamChanged: (_, _) {},
+                  ),
+                  child: const Text('Open'),
+                ),
+              ),
+            ),
+          ),
+        );
+        await openPanel(tester);
+
+        final slider = tester.widget<Slider>(find.byType(Slider));
+        slider.onChanged!(2);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 120));
+        final beforeReverse = tester.widget<Slider>(find.byType(Slider)).value;
+        slider.onChanged!(0);
+        await tester.pump();
+        expect(
+          tester.widget<Slider>(find.byType(Slider)).value,
+          closeTo(beforeReverse, .01),
+        );
+      },
+    );
+
+    testWidgets('effort slider emits one selection change per ordinal', (
+      tester,
+    ) async {
+      final changes = <String>[];
+      final reasoningParams = [
+        ReasoningParam(
+          paramName: 'reasoning_effort',
+          isEffortParam: true,
+          options: ['low', 'medium', 'high'],
+        ),
+      ];
+      await tester.pumpWidget(
+        MaterialApp(
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () => showReasoningPanel(
+                  context: context,
+                  reasoningEnabled: true,
+                  reasoningEffortEnabled: true,
+                  reasoningParamSelections: const {'reasoning_effort': 'low'},
+                  reasoningParams: reasoningParams,
+                  onReasoningToggle: (_) {},
+                  onReasoningEffortToggle: (_) {},
+                  onReasoningParamChanged: (_, value) => changes.add(value),
+                ),
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await openPanel(tester);
+
+      final slider = tester.widget<Slider>(find.byType(Slider));
+      slider.onChanged!(.1);
+      slider.onChanged!(.4);
+      slider.onChanged!(.6);
+      slider.onChanged!(.9);
+      expect(changes, ['medium']);
+    });
+
+    testWidgets('effort slider tracks a pointer drag and snaps at release', (
+      tester,
+    ) async {
+      final changes = <String>[];
+      final reasoningParams = [
+        ReasoningParam(
+          paramName: 'reasoning_effort',
+          isEffortParam: true,
+          options: ['low', 'medium', 'high'],
+        ),
+      ];
+      await tester.pumpWidget(
+        MaterialApp(
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () => showReasoningPanel(
+                  context: context,
+                  reasoningEnabled: true,
+                  reasoningEffortEnabled: true,
+                  reasoningParamSelections: const {'reasoning_effort': 'low'},
+                  reasoningParams: reasoningParams,
+                  onReasoningToggle: (_) {},
+                  onReasoningEffortToggle: (_) {},
+                  onReasoningParamChanged: (_, value) => changes.add(value),
+                ),
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await openPanel(tester);
+
+      final sliderRect = tester.getRect(find.byType(Slider));
+      final centerY = sliderRect.center.dy;
+      final gesture = await tester.startGesture(
+        Offset(sliderRect.left + 24, centerY),
+      );
+      await gesture.moveTo(Offset(sliderRect.right - 24, centerY));
+      await tester.pump();
+      expect(
+        tester.widget<Slider>(find.byType(Slider)).value,
+        greaterThan(1.5),
+      );
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(tester.widget<Slider>(find.byType(Slider)).value, 2);
+      expect(changes.last, 'high');
+    });
+
     testWidgets('effort label changes immediately with reduced motion', (
       tester,
     ) async {
@@ -688,6 +903,7 @@ void main() {
       await openPanel(tester);
       tester.widget<Slider>(find.byType(Slider)).onChanged!(2);
       await tester.pump();
+      expect(tester.widget<Slider>(find.byType(Slider)).value, 2);
       expect(find.text('high'), findsOneWidget);
       expect(find.text('medium'), findsNothing);
       final transition = find.ancestor(

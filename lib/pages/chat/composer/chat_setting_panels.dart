@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart' show kTouchSlop;
+import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/services.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/models/tool_call.dart';
 import 'package:stroom/providers/provider_config.dart'
@@ -18,7 +21,9 @@ Widget _switchRow({required List<Widget> children}) =>
     MergeSemantics(child: Row(children: children));
 
 class _ReasoningEffortTrack extends RoundedRectSliderTrackShape {
-  const _ReasoningEffortTrack();
+  const _ReasoningEffortTrack({required this.tickCount});
+
+  final int tickCount;
 
   @override
   Rect getPreferredRect({
@@ -28,19 +33,68 @@ class _ReasoningEffortTrack extends RoundedRectSliderTrackShape {
     bool isEnabled = false,
     bool isDiscrete = false,
   }) {
-    final track = super.getPreferredRect(
+    return super.getPreferredRect(
       parentBox: parentBox,
       offset: offset,
       sliderTheme: sliderTheme,
       isEnabled: isEnabled,
       isDiscrete: isDiscrete,
     );
-    if (isDiscrete || track.width <= track.height) return track;
-    return Rect.fromCenter(
-      center: track.center,
-      width: track.width - track.height,
-      height: track.height,
+  }
+
+  @override
+  void paint(
+    PaintingContext context,
+    Offset offset, {
+    required RenderBox parentBox,
+    required SliderThemeData sliderTheme,
+    required Animation<double> enableAnimation,
+    required TextDirection textDirection,
+    required Offset thumbCenter,
+    Offset? secondaryOffset,
+    bool isDiscrete = false,
+    bool isEnabled = false,
+    double additionalActiveTrackHeight = 2,
+  }) {
+    super.paint(
+      context,
+      offset,
+      parentBox: parentBox,
+      sliderTheme: sliderTheme,
+      enableAnimation: enableAnimation,
+      textDirection: textDirection,
+      thumbCenter: thumbCenter,
+      secondaryOffset: secondaryOffset,
+      isDiscrete: isDiscrete,
+      isEnabled: isEnabled,
+      additionalActiveTrackHeight: additionalActiveTrackHeight,
     );
+    final rect = getPreferredRect(
+      parentBox: parentBox,
+      offset: offset,
+      sliderTheme: sliderTheme,
+      isEnabled: isEnabled,
+      isDiscrete: isDiscrete,
+    );
+    final radius = (rect.width / (tickCount - 1) / 6.1).clamp(0.0, 5.0);
+    final canvas = context.canvas;
+    for (var index = 0; index < tickCount; index++) {
+      final selectedFraction = textDirection == TextDirection.ltr
+          ? (thumbCenter.dx - rect.left) / rect.width
+          : (rect.right - thumbCenter.dx) / rect.width;
+      final isActive = index / (tickCount - 1) <= selectedFraction;
+      final paint = Paint()
+        ..color =
+            (isActive
+                ? sliderTheme.activeTickMarkColor
+                : sliderTheme.inactiveTickMarkColor) ??
+            Colors.transparent;
+      final fraction = index / (tickCount - 1);
+      final x = textDirection == TextDirection.ltr
+          ? rect.left + rect.width * fraction
+          : rect.right - rect.width * fraction;
+      canvas.drawCircle(Offset(x, rect.center.dy), radius, paint);
+    }
   }
 }
 
@@ -57,6 +111,212 @@ class _EffortOptionLabel extends StatefulWidget {
 
   @override
   State<_EffortOptionLabel> createState() => _EffortOptionLabelState();
+}
+
+class _AnimatedEffortSlider extends StatefulWidget {
+  const _AnimatedEffortSlider({
+    required this.value,
+    required this.options,
+    required this.label,
+    required this.onChanged,
+  });
+
+  final int value;
+  final List<String> options;
+  final String label;
+  final ValueChanged<double> onChanged;
+
+  @override
+  State<_AnimatedEffortSlider> createState() => _AnimatedEffortSliderState();
+}
+
+class _AnimatedEffortSliderState extends State<_AnimatedEffortSlider>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _curve;
+  final FocusNode _sliderFocusNode = FocusNode(canRequestFocus: false);
+  double _from = 0;
+  double _to = 0;
+  Offset? _pointerOrigin;
+  bool _dragging = false;
+  bool _hasFocus = false;
+  bool? _reducedMotion;
+  late int _lastEmittedIndex;
+
+  double get _value => _from + (_to - _from) * _curve.value;
+
+  @override
+  void initState() {
+    super.initState();
+    _lastEmittedIndex = widget.value;
+    _from = _to = widget.value.toDouble();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 240),
+    )..addListener(() => setState(() {}));
+    _curve = CurvedAnimation(parent: _controller, curve: Curves.easeInOutCubic);
+  }
+
+  @override
+  void didUpdateWidget(covariant _AnimatedEffortSlider oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.value != oldWidget.value) _lastEmittedIndex = widget.value;
+    if (!listEquals(widget.options, oldWidget.options)) {
+      _controller.stop();
+      _from = _to = widget.value.toDouble();
+      _controller.value = 1;
+      return;
+    }
+    if (widget.value != oldWidget.value && !_dragging) {
+      _from = _value;
+      _to = widget.value.toDouble();
+      if (MediaQuery.disableAnimationsOf(context)) {
+        _controller.stop();
+        _controller.value = 1;
+      } else {
+        _controller.forward(from: 0);
+      }
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reducedMotion = MediaQuery.disableAnimationsOf(context);
+    if (reducedMotion && _reducedMotion == false && _controller.isAnimating) {
+      _controller.stop();
+      _from = _to = widget.value.toDouble();
+      _controller.value = 1;
+    }
+    _reducedMotion = reducedMotion;
+  }
+
+  void _pointerDown(PointerDownEvent event) {
+    _pointerOrigin = event.position;
+    _dragging = false;
+  }
+
+  void _pointerMove(PointerMoveEvent event) {
+    if (!_dragging &&
+        _pointerOrigin != null &&
+        (event.position - _pointerOrigin!).distance > kTouchSlop) {
+      _dragging = true;
+      _controller.stop();
+      _from = _to = _value;
+      _controller.value = 1;
+    }
+  }
+
+  void _pointerEnd(PointerEvent event) {
+    _pointerOrigin = null;
+    if (_dragging) {
+      _from = _value;
+      _to = widget.value.toDouble();
+      if (MediaQuery.disableAnimationsOf(context)) {
+        _controller.value = 1;
+      } else {
+        _controller.forward(from: 0);
+      }
+    }
+    _dragging = false;
+  }
+
+  KeyEventResult _onKeyEvent(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final decrease =
+        event.logicalKey == LogicalKeyboardKey.arrowDown ||
+        (event.logicalKey == LogicalKeyboardKey.arrowLeft && !rtl) ||
+        (event.logicalKey == LogicalKeyboardKey.arrowRight && rtl);
+    final increase =
+        event.logicalKey == LogicalKeyboardKey.arrowUp ||
+        (event.logicalKey == LogicalKeyboardKey.arrowRight && !rtl) ||
+        (event.logicalKey == LogicalKeyboardKey.arrowLeft && rtl);
+    if (!decrease && !increase) return KeyEventResult.ignored;
+    final next = (widget.value + (increase ? 1 : -1)).clamp(
+      0,
+      widget.options.length - 1,
+    );
+    _emitValue(next.toDouble());
+    return KeyEventResult.handled;
+  }
+
+  void _emitValue(double value) {
+    final next = value.round().clamp(0, widget.options.length - 1);
+    if (next == _lastEmittedIndex) return;
+    _lastEmittedIndex = next;
+    widget.onChanged(next.toDouble());
+  }
+
+  void _onFocusChange(bool focused) {
+    if (_hasFocus == focused) return;
+    setState(() => _hasFocus = focused);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _sliderFocusNode.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Listener(
+    onPointerDown: _pointerDown,
+    onPointerMove: _pointerMove,
+    onPointerUp: _pointerEnd,
+    onPointerCancel: _pointerEnd,
+    child: Semantics(
+      slider: true,
+      label: widget.label,
+      value: widget.options[widget.value],
+      increasedValue: widget.value < widget.options.length - 1
+          ? widget.options[widget.value + 1]
+          : null,
+      decreasedValue: widget.value > 0
+          ? widget.options[widget.value - 1]
+          : null,
+      onIncrease: widget.value < widget.options.length - 1
+          ? () => _emitValue((widget.value + 1).toDouble())
+          : null,
+      onDecrease: widget.value > 0
+          ? () => _emitValue((widget.value - 1).toDouble())
+          : null,
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          shape: StadiumBorder(
+            side: BorderSide(
+              color: _hasFocus
+                  ? Theme.of(context).colorScheme.primary
+                  : Colors.transparent,
+              width: 2,
+            ),
+          ),
+        ),
+        child: Focus(
+          onKeyEvent: _onKeyEvent,
+          onFocusChange: _onFocusChange,
+          child: ExcludeSemantics(
+            child: Slider(
+              padding: EdgeInsets.zero,
+              value: _value,
+              max: (widget.options.length - 1).toDouble(),
+              focusNode: _sliderFocusNode,
+              onChanged: (value) {
+                if (_dragging) {
+                  _from = _to = value;
+                  _controller.value = 1;
+                }
+                _emitValue(value);
+              },
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 class _EffortOptionLabelState extends State<_EffortOptionLabel> {
@@ -82,9 +342,11 @@ class _EffortOptionLabelState extends State<_EffortOptionLabel> {
       child: SizedBox(
         height: labelHeight,
         child: AnimatedSwitcher(
-          duration: reducedMotion ? Duration.zero : const Duration(milliseconds: 210),
-          switchInCurve: Curves.easeOutCubic,
-          switchOutCurve: Curves.easeInCubic,
+          duration: reducedMotion
+              ? Duration.zero
+              : const Duration(milliseconds: 240),
+          switchInCurve: Curves.easeInOutCubic,
+          switchOutCurve: Curves.easeInOutCubic,
           layoutBuilder: (currentChild, previousChildren) => Stack(
             alignment: Alignment.center,
             children: <Widget>[
@@ -95,10 +357,14 @@ class _EffortOptionLabelState extends State<_EffortOptionLabel> {
           transitionBuilder: (child, animation) {
             final incoming = child.key == ValueKey<int>(widget.index);
             final position = incoming
-                ? Tween<Offset>(begin: Offset(0, _direction), end: Offset.zero)
-                    .animate(animation)
-                : Tween<Offset>(begin: Offset(0, -_direction), end: Offset.zero)
-                    .animate(animation);
+                ? Tween<Offset>(
+                    begin: Offset(0, _direction),
+                    end: Offset.zero,
+                  ).animate(animation)
+                : Tween<Offset>(
+                    begin: Offset(0, -_direction),
+                    end: Offset.zero,
+                  ).animate(animation);
             return FadeTransition(
               opacity: animation,
               child: SlideTransition(position: position, child: child),
@@ -978,130 +1244,121 @@ void showReasoningPanel({
                             Builder(
                               builder: (context) {
                                 final options = Column(
-                                children: [
-                                  if (effortUsable &&
-                                      localEffortEnabled &&
-                                      effortParam.options.isNotEmpty) ...[
-                                    const SizedBox(height: 12),
-                                    if (effortParam.options.length > 1)
-                                      Builder(
-                                        builder: (context) {
-                                          final values = effortParam.options;
-                                          final selection =
-                                              localSelections[effortParam
-                                                  .paramName];
-                                          final current =
-                                              selection != null &&
-                                                  values.contains(selection)
-                                              ? selection
-                                              : values.first;
-                                          final selectedIndex = values.indexOf(
-                                            current,
-                                          );
-                                          return Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.stretch,
-                                            children: [
-                                              _EffortOptionLabel(
-                                                value: current,
-                                                index: selectedIndex,
-                                                style: Theme.of(context)
-                                                    .textTheme
-                                                    .titleLarge
-                                                    ?.copyWith(
-                                                      color: cs.primary,
-                                                      fontSize: 19,
-                                                      fontWeight:
-                                                          FontWeight.w500,
-                                                    ),
-                                              ),
-                                              const SizedBox(height: 8),
-                                              Container(
-                                                decoration: ShapeDecoration(
-                                                  shape: const StadiumBorder(),
-                                                  color: Color.alphaBlend(
-                                                    cs.onSurface.withValues(
-                                                      alpha: .08,
-                                                    ),
-                                                    cs.surface,
-                                                  ),
-                                                ),
-                                                padding: const EdgeInsets.all(
-                                                  10,
-                                                ),
-                                                child: LayoutBuilder(
-                                                  builder: (context, bounds) {
-                                                    const trackHeight = 48.0;
-                                                    final tickRadius =
-                                                        ((bounds.maxWidth -
-                                                                    trackHeight) /
-                                                                (values.length -
-                                                                    1) /
-                                                                6.1)
-                                                            .clamp(0.0, 5.0);
-                                                    return SliderTheme(
-                                                      data: SliderTheme.of(context).copyWith(
-                                                        trackHeight:
-                                                            trackHeight,
-                                                        trackShape:
-                                                            const _ReasoningEffortTrack(),
-                                                        thumbShape:
-                                                            const RoundSliderThumbShape(
-                                                              enabledThumbRadius:
-                                                                  20,
-                                                              elevation: 0,
-                                                              pressedElevation:
-                                                                  0,
-                                                            ),
-                                                        activeTrackColor:
-                                                            cs.primary,
-                                                        inactiveTrackColor:
-                                                            Colors.transparent,
-                                                        activeTickMarkColor: cs
-                                                            .onPrimary
-                                                            .withValues(
-                                                              alpha: .36,
-                                                            ),
-                                                        inactiveTickMarkColor:
-                                                            cs.onSurface
-                                                                .withValues(
-                                                                  alpha: .24,
-                                                                ),
-                                                        tickMarkShape:
-                                                            RoundSliderTickMarkShape(
-                                                              tickMarkRadius:
-                                                                  tickRadius,
-                                                            ),
-                                                        thumbColor:
-                                                            Colors.white,
-                                                        thumbSize:
-                                                            const WidgetStatePropertyAll(
-                                                              Size.square(40),
-                                                            ),
-                                                        showValueIndicator:
-                                                            ShowValueIndicator
-                                                                .never,
+                                  children: [
+                                    if (effortUsable &&
+                                        localEffortEnabled &&
+                                        effortParam.options.isNotEmpty) ...[
+                                      const SizedBox(height: 12),
+                                      if (effortParam.options.length > 1)
+                                        Builder(
+                                          builder: (context) {
+                                            final values = effortParam.options;
+                                            final selection =
+                                                localSelections[effortParam
+                                                    .paramName];
+                                            final current =
+                                                selection != null &&
+                                                    values.contains(selection)
+                                                ? selection
+                                                : values.first;
+                                            final selectedIndex = values
+                                                .indexOf(current);
+                                            return Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.stretch,
+                                              children: [
+                                                _EffortOptionLabel(
+                                                  value: current,
+                                                  index: selectedIndex,
+                                                  style: Theme.of(context)
+                                                      .textTheme
+                                                      .titleLarge
+                                                      ?.copyWith(
+                                                        color: cs.primary,
+                                                        fontSize: 19,
+                                                        fontWeight:
+                                                            FontWeight.w500,
                                                       ),
-                                                      child: Semantics(
-                                                        label: AppLocalizations.of(
-                                                          context,
-                                                        )!.chatReasoningEffort,
-                                                        value: current,
-                                                        child: Slider(
-                                                          padding:
-                                                              EdgeInsets.zero,
-                                                          value: selectedIndex
-                                                              .toDouble(),
-                                                          max:
-                                                              (values.length -
-                                                                      1)
-                                                                  .toDouble(),
-                                                          divisions:
-                                                              values.length - 1,
-                                                          semanticFormatterCallback:
-                                                              (v) =>
-                                                                  values[v
-                                                                      .round()],
+                                                ),
+                                                const SizedBox(height: 8),
+                                                Container(
+                                                  decoration: ShapeDecoration(
+                                                    shape:
+                                                        const StadiumBorder(),
+                                                    color: Color.alphaBlend(
+                                                      cs.onSurface.withValues(
+                                                        alpha: .08,
+                                                      ),
+                                                      cs.surface,
+                                                    ),
+                                                  ),
+                                                  padding: const EdgeInsets.all(
+                                                    10,
+                                                  ),
+                                                  child: LayoutBuilder(
+                                                    builder: (context, bounds) {
+                                                      const trackHeight = 48.0;
+                                                      final tickRadius =
+                                                          ((bounds.maxWidth -
+                                                                      trackHeight) /
+                                                                  (values.length -
+                                                                      1) /
+                                                                  6.1)
+                                                              .clamp(0.0, 5.0);
+                                                      return SliderTheme(
+                                                        data: SliderTheme.of(context).copyWith(
+                                                          trackHeight:
+                                                              trackHeight,
+                                                          trackShape:
+                                                              _ReasoningEffortTrack(
+                                                                tickCount:
+                                                                    values
+                                                                        .length,
+                                                              ),
+                                                          thumbShape:
+                                                              const RoundSliderThumbShape(
+                                                                enabledThumbRadius:
+                                                                    20,
+                                                                elevation: 0,
+                                                                pressedElevation:
+                                                                    0,
+                                                              ),
+                                                          activeTrackColor:
+                                                              cs.primary,
+                                                          inactiveTrackColor:
+                                                              Colors
+                                                                  .transparent,
+                                                          activeTickMarkColor:
+                                                              cs.onPrimary
+                                                                  .withValues(
+                                                                    alpha: .36,
+                                                                  ),
+                                                          inactiveTickMarkColor:
+                                                              cs.onSurface
+                                                                  .withValues(
+                                                                    alpha: .24,
+                                                                  ),
+                                                          tickMarkShape:
+                                                              RoundSliderTickMarkShape(
+                                                                tickMarkRadius:
+                                                                    tickRadius,
+                                                              ),
+                                                          thumbColor:
+                                                              Colors.white,
+                                                          thumbSize:
+                                                              const WidgetStatePropertyAll(
+                                                                Size.square(40),
+                                                              ),
+                                                          showValueIndicator:
+                                                              ShowValueIndicator
+                                                                  .never,
+                                                        ),
+                                                        child: _AnimatedEffortSlider(
+                                                          value: selectedIndex,
+                                                          options: values,
+                                                          label: AppLocalizations.of(
+                                                            context,
+                                                          )!.chatReasoningEffort,
                                                           onChanged: (v) {
                                                             final value =
                                                                 values[v
@@ -1118,49 +1375,48 @@ void showReasoningPanel({
                                                             );
                                                           },
                                                         ),
-                                                      ),
-                                                    );
-                                                  },
+                                                      );
+                                                    },
+                                                  ),
                                                 ),
-                                              ),
-                                            ],
-                                          );
-                                        },
-                                      )
-                                    else
-                                      Wrap(
-                                        spacing: 8,
-                                        runSpacing: 8,
-                                        children: effortParam.options.map((
-                                          option,
-                                        ) {
-                                          final currentValue =
-                                              localSelections[effortParam
-                                                  .paramName] ??
-                                              (effortParam.options.isNotEmpty
-                                                  ? effortParam.options.first
-                                                  : '');
-                                          final isSelected =
-                                              currentValue == option;
-                                          return _OptionChip(
-                                            label: option,
-                                            selected: isSelected,
-                                            onTap: () {
-                                              setState(() {
+                                              ],
+                                            );
+                                          },
+                                        )
+                                      else
+                                        Wrap(
+                                          spacing: 8,
+                                          runSpacing: 8,
+                                          children: effortParam.options.map((
+                                            option,
+                                          ) {
+                                            final currentValue =
                                                 localSelections[effortParam
-                                                        .paramName] =
-                                                    option;
-                                              });
-                                              onReasoningParamChanged(
-                                                effortParam.paramName,
-                                                option,
-                                              );
-                                            },
-                                          );
-                                        }).toList(),
-                                      ),
+                                                    .paramName] ??
+                                                (effortParam.options.isNotEmpty
+                                                    ? effortParam.options.first
+                                                    : '');
+                                            final isSelected =
+                                                currentValue == option;
+                                            return _OptionChip(
+                                              label: option,
+                                              selected: isSelected,
+                                              onTap: () {
+                                                setState(() {
+                                                  localSelections[effortParam
+                                                          .paramName] =
+                                                      option;
+                                                });
+                                                onReasoningParamChanged(
+                                                  effortParam.paramName,
+                                                  option,
+                                                );
+                                              },
+                                            );
+                                          }).toList(),
+                                        ),
+                                    ],
                                   ],
-                                ],
                                 );
                                 if (MediaQuery.disableAnimationsOf(context)) {
                                   return options;
