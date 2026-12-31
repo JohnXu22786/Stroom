@@ -9279,6 +9279,9 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get errorOperationFailedTryAgain => '작업을 완료하지 못했습니다. 다시 시도해 주세요.';
+
+  @override
   String galleryCameraFailed(String error) {
     return '사진을 찍을 수 없습니다: $error';
   }

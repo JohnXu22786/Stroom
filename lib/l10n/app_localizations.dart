@@ -16032,6 +16032,12 @@ abstract class AppLocalizations {
   /// **'Preview is not supported for .{format} files'**
   String galleryUnsupportedPreview(String format);
 
+  /// No description provided for @errorOperationFailedTryAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'The operation could not be completed. Please try again.'**
+  String get errorOperationFailedTryAgain;
+
   /// Media gallery and image editor interface copy.
   ///
   /// In en, this message translates to:

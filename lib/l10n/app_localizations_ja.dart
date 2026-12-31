@@ -9289,6 +9289,9 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get errorOperationFailedTryAgain => '操作を完了できませんでした。もう一度お試しください。';
+
+  @override
   String galleryCameraFailed(String error) {
     return '写真を撮影できませんでした: $error';
   }
@@ -21796,6 +21799,9 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String galleryUnsupportedPreview(String format) {
     return '.$format ファイルではプレビューはサポートされていません';
   }
+
+  @override
+  String get errorOperationFailedTryAgain => '操作を完了できませんでした。もう一度お試しください。';
 
   @override
   String galleryCameraFailed(String error) {

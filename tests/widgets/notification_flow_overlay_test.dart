@@ -153,6 +153,32 @@ Future<void> _waitForBall(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('a burst of formal events remains readable and actionable', (
+    tester,
+  ) async {
+    final container = await _pumpOverlay(tester, disableAnimations: true);
+    final inbox = container.read(notificationInboxProvider.notifier);
+    for (var index = 0; index < 20; index++) {
+      await inbox.add(_payload('burst-$index:1', 'Task result $index'));
+    }
+    container.read(notificationAnnouncementProvider.notifier).state++;
+    await tester.pumpAndSettle();
+
+    expect(container.read(notificationInboxProvider), hasLength(20));
+    expect(find.text('20'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    container.read(notificationBannerRequestProvider.notifier).state++;
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('notification-banner-panel')),
+      findsOneWidget,
+    );
+    expect(find.text('Task result 19'), findsOneWidget);
+    expect(find.text('Mark all read'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('local feedback replaces the formal island temporarily', (
     tester,
   ) async {

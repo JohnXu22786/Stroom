@@ -54,7 +54,13 @@ void main() {
       isNull,
     );
     expect(find.text('Photo saved'), findsNothing);
-    expect(find.textContaining('Could not take a photo'), findsOneWidget);
+    expect(
+      find.text(
+        'Could not take a photo: The operation could not be completed. Please try again.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('FormatException'), findsNothing);
 
     final surface = find.byKey(const ValueKey('island-feedback-surface'));
     expect(surface, findsOneWidget);

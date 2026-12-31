@@ -169,7 +169,17 @@ void main() {
     )!
         .ankiNoCardsToStudy;
     expect(find.text(noCardsLabel), findsNothing);
-    expect(find.textContaining('database unavailable'), findsOneWidget);
+    expect(
+      find.text(
+        AppLocalizations.of(tester.element(find.byType(Scaffold)))!
+            .ankiCardBrowserLoadError(
+              AppLocalizations.of(tester.element(find.byType(Scaffold)))!
+                  .errorOperationFailedTryAgain,
+            ),
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('database unavailable'), findsNothing);
     final retryLabel = AppLocalizations.of(
       tester.element(find.byType(Scaffold)),
     )!

@@ -78,7 +78,9 @@ class AnkiDroidPage extends ConsumerWidget {
                 child: Text(
                   e is AnkiStatsUnsupportedException
                       ? l10n.ankiWebDecksUnsupportedPlatform
-                      : l10n.ankiDeckLoadError(e.toString()),
+                      : l10n.ankiDeckLoadError(
+                          l10n.errorOperationFailedTryAgain,
+                        ),
                 ),
               ),
             ),
@@ -766,7 +768,7 @@ class _AnkiStudyPageState extends ConsumerState<AnkiStudyPage> {
       if (!mounted) return;
       setState(() => _currentAnswered = true);
       await _load();
-    } catch (error) {
+    } catch (_) {
       if (!mounted) return;
       if (!answerSaved) {
         setState(() => _currentAnswered = true);
@@ -774,7 +776,7 @@ class _AnkiStudyPageState extends ConsumerState<AnkiStudyPage> {
           await _load();
         } catch (loadError) {
           if (!mounted) return;
-          _showRetryLoadError(loadError);
+          _showRetryLoadError();
           return;
         }
         if (!mounted) return;
@@ -783,7 +785,9 @@ class _AnkiStudyPageState extends ConsumerState<AnkiStudyPage> {
         final navigator = Navigator.of(context);
         _answerFeedback = IslandFeedback.show(
           context,
-          content: Text(error.toString()),
+          content: Text(
+            AppLocalizations.of(context)!.errorOperationFailedTryAgain,
+          ),
           kind: IslandFeedbackKind.error,
           actionLabel:
               showBackAction ? AppLocalizations.of(context)!.ankiBack : null,
@@ -797,17 +801,17 @@ class _AnkiStudyPageState extends ConsumerState<AnkiStudyPage> {
         );
         return;
       }
-      _showRetryLoadError(error);
+      _showRetryLoadError();
     } finally {
       if (mounted) setState(() => _answering = false);
     }
   }
 
-  void _showRetryLoadError(Object error) {
+  void _showRetryLoadError() {
     final route = ModalRoute.of(context);
     _answerFeedback = IslandFeedback.show(
       context,
-      content: Text(error.toString()),
+      content: Text(AppLocalizations.of(context)!.errorOperationFailedTryAgain),
       kind: IslandFeedbackKind.error,
       actionLabel: AppLocalizations.of(context)!.actionRetry,
       onAction: () {
@@ -827,7 +831,7 @@ class _AnkiStudyPageState extends ConsumerState<AnkiStudyPage> {
       if (retryingInitialLoad) {
         setState(() => _initialLoadError = error);
       } else {
-        _showRetryLoadError(error);
+        _showRetryLoadError();
       }
     } finally {
       if (mounted) setState(() => _answering = false);
@@ -914,7 +918,9 @@ class _AnkiStudyPageState extends ConsumerState<AnkiStudyPage> {
                   Icon(Icons.error_outline, size: 64, color: cs.error),
                   const SizedBox(height: 16),
                   Text(
-                    l10n.ankiCardBrowserLoadError(_initialLoadError.toString()),
+                    l10n.ankiCardBrowserLoadError(
+                      l10n.errorOperationFailedTryAgain,
+                    ),
                     style: TextStyle(fontSize: 16, color: cs.onSurface),
                     textAlign: TextAlign.center,
                   ),

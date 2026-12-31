@@ -418,11 +418,13 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
         );
       });
       success = true;
-    } catch (e) {
+    } catch (_) {
       if (mounted) {
         feedback.show(
           kind: IslandFeedbackKind.error,
-          content: Text(strings.galleryCameraFailed(e.toString())),
+          content: Text(
+            strings.galleryCameraFailed(strings.errorOperationFailedTryAgain),
+          ),
         );
       }
     }
@@ -580,7 +582,7 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
         );
       }
       _isImporting = false;
-    } catch (e) {
+    } catch (_) {
       _isImporting = false;
       if (mounted) {
         await refreshAfterPartialImport(count, () async {
@@ -596,7 +598,9 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
       if (mounted) {
         feedback.show(
           kind: IslandFeedbackKind.error,
-          content: Text(strings.galleryImportFailed(e.toString())),
+          content: Text(
+            strings.galleryImportFailed(strings.errorOperationFailedTryAgain),
+          ),
         );
       }
     }
@@ -654,11 +658,13 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
           content: Text(strings.galleryExportedTo(outputPath)),
         );
       }
-    } catch (e) {
+    } catch (_) {
       if (mounted) {
         feedback.show(
           kind: IslandFeedbackKind.error,
-          content: Text(strings.galleryExportFailed(e.toString())),
+          content: Text(
+            strings.galleryExportFailed(strings.errorOperationFailedTryAgain),
+          ),
         );
       }
     }
@@ -757,11 +763,13 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
         );
       }
       return outputDir;
-    } catch (e) {
+    } catch (_) {
       if (mounted) {
         feedback.show(
           kind: IslandFeedbackKind.error,
-          content: Text(strings.galleryExportFailed(e.toString())),
+          content: Text(
+            strings.galleryExportFailed(strings.errorOperationFailedTryAgain),
+          ),
         );
       }
       return null;
@@ -948,11 +956,13 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
         );
       }
       return outputDir;
-    } catch (e) {
+    } catch (_) {
       if (mounted) {
         feedback.show(
           kind: IslandFeedbackKind.error,
-          content: Text(strings.galleryExportFailed(e.toString())),
+          content: Text(
+            strings.galleryExportFailed(strings.errorOperationFailedTryAgain),
+          ),
         );
       }
       return null;

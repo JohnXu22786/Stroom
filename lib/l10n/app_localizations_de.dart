@@ -9684,6 +9684,10 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get errorOperationFailedTryAgain =>
+      'Der Vorgang konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut.';
+
+  @override
   String galleryCameraFailed(String error) {
     return 'Foto konnte nicht aufgenommen werden: $error';
   }
@@ -22681,6 +22685,10 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
   String galleryUnsupportedPreview(String format) {
     return 'Vorschau für .$format-Dateien nicht verfügbar';
   }
+
+  @override
+  String get errorOperationFailedTryAgain =>
+      'Der Vorgang konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut.';
 
   @override
   String galleryCameraFailed(String error) {

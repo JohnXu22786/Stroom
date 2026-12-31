@@ -5129,6 +5129,7 @@
   "platformTutorialPageTitle": "أدلة الأنظمة الأساسية",
   "browserRecoveryOpenPage": "فتح صفحة الاستعادة",
   "galleryUnsupportedPreview": "المعاينة غير مدعومة لملفات .{format}",
+  "errorOperationFailedTryAgain": "تعذّر إكمال العملية. يُرجى المحاولة مرة أخرى.",
   "galleryCameraFailed": "تعذّر التقاط صورة: {error}",
   "galleryPhotoSaved": "تم حفظ الصورة",
   "galleryUnsupportedImportFormat": "تم تخطي تنسيق غير مدعوم: {format}",
