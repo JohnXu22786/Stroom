@@ -16,6 +16,7 @@ import '../models/mcp.dart';
 import 'sse_client.dart';
 import 'app_log_service.dart';
 import 'mobile_node_runtime.dart';
+import 'custom_mcp_script_service.dart';
 
 // ============================================================================
 // MCP 远程传输函数类型（可注入以便测试）
@@ -417,6 +418,14 @@ class McpClient {
       throw UnsupportedError('stdio MCP 在 Web 平台上不可用。请使用 SSE (远程) MCP 服务器。');
     }
 
+    final customScript = config.customScriptId == null
+        ? null
+        : await CustomMcpScriptService().load(config.customScriptId!);
+    final command = customScript == null ? config.command! : 'node';
+    final args = customScript == null
+        ? (config.args ?? const <String>[])
+        : [customScript.file.path];
+
     if (_usesMobileStdio) {
       final root = await _mobileNodeRuntime.packageRoot;
       if (_state == _McpClientState.disposed) return;
@@ -448,8 +457,8 @@ class McpClient {
       });
       try {
         _mobileServerId = await _mobileNodeRuntime.startMcpServerAt(
-          command: config.command!,
-          args: List<String>.from(config.args ?? const []),
+          command: command,
+          args: List<String>.from(args),
           env: Map<String, String>.from(config.env),
           packageRoot: root.path,
         );
@@ -469,8 +478,8 @@ class McpClient {
 
     try {
       _process = await Process.start(
-        config.command!,
-        config.args ?? [],
+        command,
+        args,
         environment: config.env.isNotEmpty ? config.env : null,
         mode: ProcessStartMode.normal,
       );
