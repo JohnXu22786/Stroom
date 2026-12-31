@@ -125,11 +125,16 @@ void main() {
       find.byKey(const ValueKey('island-feedback-close')),
     );
     final closeGlyph = tester.getRect(find.byIcon(Icons.close));
+    final message = tester.getRect(find.text('Imported image'));
 
     expect(status.left - surface.left, closeTo(12, 0.1));
     expect(surface.right - closeGlyph.right, closeTo(12, 0.1));
+    expect(closeGlyph.left - message.right, closeTo(12, 0.1));
     expect(closeHitArea.width, 48);
     expect(closeHitArea.right, closeTo(surface.right, 0.1));
+    await tester.tap(find.byKey(const ValueKey('island-feedback-close')));
+    await tester.pump();
+    expect(find.text('Imported image'), findsNothing);
   });
 
   testWidgets('aligns close glyph and preserves its hit area with text action',
@@ -172,9 +177,16 @@ void main() {
       find.byKey(const ValueKey('island-feedback-close')),
     );
     final closeGlyph = tester.getRect(find.byIcon(Icons.close));
+    final actionLabel = tester.getRect(find.text('Undo'));
+    final actionTarget = tester.getRect(
+      find.widgetWithText(TextButton, 'Undo'),
+    );
 
     expect(status.left - surface.left, closeTo(12, 0.1));
     expect(surface.right - closeGlyph.right, closeTo(12, 0.1));
+    expect(closeGlyph.left - actionLabel.right, inInclusiveRange(12, 16));
+    expect(actionTarget.width, greaterThanOrEqualTo(48));
+    expect(actionTarget.height, greaterThanOrEqualTo(48));
     expect(closeHitArea.width, 48);
     expect(closeHitArea.right, closeTo(surface.right, 0.1));
   });
@@ -195,7 +207,11 @@ void main() {
       ),
     );
 
-    Future<void> showAt({required double width, double textScale = 1}) async {
+    Future<void> showAt({
+      required double width,
+      double textScale = 1,
+      IslandFeedbackKind kind = IslandFeedbackKind.success,
+    }) async {
       await tester.binding.setSurfaceSize(Size(width, 844));
       await tester.pumpWidget(
         MaterialApp(
@@ -216,6 +232,7 @@ void main() {
       IslandFeedback.showText(
         caller,
         '图片已添加',
+        kind: kind,
         actionLabel: '撤销',
         onAction: () {},
       );
@@ -223,16 +240,44 @@ void main() {
     }
 
     await showAt(width: 390);
-    expect(
-      tester.getCenter(find.text('撤销')).dy,
-      closeTo(tester.getCenter(find.text('图片已添加')).dy, 1),
+    final inlineActionLabel = tester.getRect(find.text('撤销'));
+    final inlineMessage = tester.getRect(find.text('图片已添加'));
+    final inlineClose = tester.getRect(find.byIcon(Icons.close));
+    final inlineCloseTarget = tester.getRect(
+      find.byKey(const ValueKey('island-feedback-close')),
     );
+    final inlineActionTarget = tester.getRect(
+      find.widgetWithText(TextButton, '撤销'),
+    );
+    expect(
+      inlineActionLabel.center.dy,
+      closeTo(inlineMessage.center.dy, 1),
+    );
+    expect(
+        inlineClose.left - inlineActionLabel.right, inInclusiveRange(12, 16));
+    expect(inlineActionTarget.width, greaterThanOrEqualTo(48));
+    expect(inlineCloseTarget.width, 48);
+    expect(inlineActionTarget.right, lessThanOrEqualTo(inlineCloseTarget.left));
 
     await showAt(width: 320);
+    final stackedActionLabel = tester.getRect(find.text('撤销'));
+    final stackedClose = tester.getRect(find.byIcon(Icons.close));
+    final stackedCloseTarget = tester.getRect(
+      find.byKey(const ValueKey('island-feedback-close')),
+    );
+    final stackedActionTarget = tester.getRect(
+      find.widgetWithText(TextButton, '撤销'),
+    );
     expect(
       tester.getCenter(find.text('撤销')).dy,
       greaterThan(tester.getCenter(find.text('图片已添加')).dy),
     );
+    expect(
+        stackedClose.left - stackedActionLabel.right, inInclusiveRange(12, 16));
+    expect(stackedActionTarget.width, greaterThanOrEqualTo(48));
+    expect(stackedCloseTarget.width, 48);
+    expect(
+        stackedActionTarget.right, lessThanOrEqualTo(stackedCloseTarget.left));
     final narrowSurface = tester.getRect(
       find.byKey(const ValueKey('island-feedback-surface')),
     );
@@ -246,6 +291,37 @@ void main() {
       tester.getCenter(find.text('撤销')).dy,
       greaterThan(tester.getCenter(find.text('图片已添加')).dy),
     );
+    expect(
+      tester.getRect(find.byIcon(Icons.close)).left -
+          tester.getRect(find.text('撤销')).right,
+      inInclusiveRange(12, 16),
+    );
+
+    await showAt(width: 700);
+    expect(
+      tester.getRect(find.byIcon(Icons.close)).left -
+          tester.getRect(find.text('撤销')).right,
+      inInclusiveRange(12, 16),
+    );
+    for (final kind in IslandFeedbackKind.values) {
+      await showAt(width: 390, kind: kind);
+      expect(
+        tester.getRect(find.byIcon(Icons.close)).left -
+            tester.getRect(find.text('撤销')).right,
+        inInclusiveRange(12, 16),
+        reason: 'close spacing for $kind feedback',
+      );
+      expect(
+        tester.getRect(find.widgetWithText(TextButton, '撤销')).width,
+        greaterThanOrEqualTo(48),
+      );
+      expect(
+        tester
+            .getRect(find.byKey(const ValueKey('island-feedback-close')))
+            .width,
+        48,
+      );
+    }
     await tester.binding.setSurfaceSize(null);
   });
 
@@ -700,6 +776,10 @@ void main() {
     expect(scrollViews, findsNWidgets(2));
     final surfaceRect = tester.getRect(surface);
     final closeRect = tester.getRect(close);
+    final closeGlyphRect = tester.getRect(find.byIcon(Icons.close));
+    final actionRect = tester.getRect(action);
+    final actionTargetRect = tester.getRect(find.widgetWithText(TextButton,
+        'Restore the original image and keep the imported copy available'));
     final messageViewportRect = tester.getRect(scrollViews.first);
     final actionViewportRect = tester.getRect(scrollViews.last);
     expect(surfaceRect.left, greaterThanOrEqualTo(0));
@@ -712,6 +792,9 @@ void main() {
       surfaceRect.left - tester.getRect(find.byIcon(Icons.close)).left,
       closeTo(-12, 0.1),
     );
+    expect(closeRect.width, 48);
+    expect(actionTargetRect.width, greaterThanOrEqualTo(48));
+    expect(actionRect.left - closeGlyphRect.right, inInclusiveRange(12, 16));
     expect(closeRect.top, greaterThanOrEqualTo(surfaceRect.top));
     expect(closeRect.bottom, lessThanOrEqualTo(surfaceRect.bottom));
     expect(

@@ -890,16 +890,18 @@ class _FeedbackPresentationState extends State<_FeedbackPresentation>
                                   child: TextButton(
                                     style: TextButton.styleFrom(
                                       minimumSize: const Size(48, 48),
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 12,
-                                        vertical: 8,
+                                      alignment: AlignmentDirectional.centerEnd,
+                                      padding: const EdgeInsetsDirectional.only(
+                                        start: 12,
+                                        top: 8,
+                                        bottom: 8,
                                       ),
                                     ),
                                     onPressed: () =>
                                         widget.host.action(item.id),
                                     child: Text(
                                       item.actionLabel!,
-                                      textAlign: TextAlign.center,
+                                      textAlign: TextAlign.end,
                                     ),
                                   ),
                                 ),
