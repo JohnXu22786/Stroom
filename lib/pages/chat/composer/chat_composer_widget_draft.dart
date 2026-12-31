@@ -21,10 +21,20 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
   /// 产物）也会触发一次保存，把可零等待的载荷落进草稿。
   List<String> _draftAttSignature([List<Attachment>? attachments]) =>
       (attachments ?? _pendingAttachments)
-          .map(
-            (a) =>
-                '${a.id}:${a.hash}:${a.fileType}:${a.base64Data?.length ?? 0}',
-          )
+          .map((a) => jsonEncode([
+            a.id,
+            a.hash,
+            a.fileType,
+            a.base64Data?.length,
+            a.fileName,
+            a.mimeType,
+            a.storagePath,
+            a.fileSize,
+            a.createdAt.toIso8601String(),
+            a.thumbnailPath,
+            a.missingOriginal,
+            a.conversationId,
+          ]))
           .toList();
 
   /// Stable signature for occurrence metadata that can change while its
@@ -86,15 +96,46 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
       return;
     }
     final textToSave = _serializedEditorText;
+    final draftAttachments = _draftAttachmentSnapshot();
     _conversationsNotifier.saveDraft(
       convId,
       textToSave,
-      draftAttachments: _draftAttachmentSnapshot(),
+      draftAttachments: draftAttachments,
       draftInlineReferences: draftInlineReferences,
     );
     _lastSavedDraft = textToSave;
-    _lastSavedDraftAttSignature = _draftAttSignature();
+    _lastSavedDraftAttSignature = _draftAttSignature(draftAttachments);
     _lastSavedDraftInlineReferenceSignature = inlineReferenceSignature;
+  }
+
+  /// Persist the latest provider-owned snapshot when the app backgrounds.
+  /// Dirty composer input is copied only while the provider still matches the
+  /// last value this composer saved, so a stale composer cannot undo a newer
+  /// clear, send, or draft update.
+  Future<bool> _flushDraftForLifecycle(ChatComposerWidget w) async {
+    final convId = w.conversationId;
+    if (convId == null || w.editingMessageId != null) {
+      return _conversationsNotifier.persistSnapshotForAttachmentCleanup();
+    }
+    final references = _draftInlineReferenceSnapshot;
+    final referenceSignature = _draftInlineReferenceSignature(references);
+    final attachments = _draftAttachmentSnapshot(w);
+    final attachmentSignature = _draftAttSignature(attachments);
+    final isDirty = _lastSavedDraft != _serializedEditorText ||
+        _lastSavedDraftAttSignature.toString() !=
+            attachmentSignature.toString() ||
+        _lastSavedDraftInlineReferenceSignature != referenceSignature;
+    if (isDirty &&
+        _conversationsNotifier.draftSnapshotMatches(
+          convId,
+          _lastSavedDraft,
+          attachmentSignature: _lastSavedDraftAttSignature.toString(),
+          inlineReferenceSignature:
+              _lastSavedDraftInlineReferenceSignature,
+        )) {
+      return _persistDraftSnapshotImmediately(w);
+    }
+    return _conversationsNotifier.persistSnapshotForAttachmentCleanup();
   }
 
   /// Capture the draft while this State is still alive, then update Riverpod
@@ -107,44 +148,38 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
     final inlineReferenceSignature = _draftInlineReferenceSignature(
       draftInlineReferences,
     );
+    final draftAttachments = _draftAttachmentSnapshot(w);
+    final attachmentSignature = _draftAttSignature(draftAttachments);
     if (_lastSavedDraft == _serializedEditorText &&
         _lastSavedDraftAttSignature.toString() ==
-            _draftAttSignature().toString() &&
+            attachmentSignature.toString() &&
         _lastSavedDraftInlineReferenceSignature == inlineReferenceSignature) {
       return;
     }
-
     final textToSave = _serializedEditorText;
-    final draftAttachments = _draftAttachmentSnapshot(w);
-    final attachmentSignature = _draftAttSignature(draftAttachments);
+    final token = _conversationsNotifier.stageDraftForTeardown(
+      convId,
+      textToSave,
+      draftAttachments: draftAttachments,
+      draftInlineReferences: draftInlineReferences,
+      expectedDraftText: _lastSavedDraft,
+      expectedDraftAttachmentSignature: _lastSavedDraftAttSignature.toString(),
+      expectedDraftInlineReferenceSignature:
+          _lastSavedDraftInlineReferenceSignature,
+    );
+    if (token == null) return;
     _lastSavedDraft = textToSave;
     _lastSavedDraftAttSignature = attachmentSignature;
     _lastSavedDraftInlineReferenceSignature = inlineReferenceSignature;
 
     scheduleMicrotask(() {
-      try {
-        unawaited(
-          _conversationsNotifier
-              .saveDraftAndWait(
-                convId,
-                textToSave,
-                draftAttachments: draftAttachments,
-                draftInlineReferences: draftInlineReferences,
-              )
-              .then((saved) {
-                if (!saved) {
-                  debugPrint('[ChatComposer] draft save after dispose failed');
-                }
-              })
-              .catchError((Object e) {
-                debugPrint(
-                  '[ChatComposer] failed to save draft after dispose: $e',
-                );
-              }),
-        );
-      } catch (e) {
-        debugPrint('[ChatComposer] failed to save draft after dispose: $e');
-      }
+      unawaited(
+        _conversationsNotifier.flushStagedDraft(convId, token).catchError((
+          Object e,
+        ) {
+          debugPrint('[ChatComposer] failed to save draft after dispose: $e');
+        }),
+      );
     });
   }
 

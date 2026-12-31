@@ -6,12 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/models/chat_message.dart';
 import 'package:stroom/pages/chat_page.dart';
-import 'package:stroom/providers/conversation_provider.dart'
-    show
-        Conversation,
-        ConversationsNotifier,
-        conversationsProvider,
-        kTemporaryConversationDuration;
+import 'package:stroom/providers/conversation_provider.dart';
 
 void main() {
   group('chat fallback conversation preservation', () {
@@ -182,6 +177,187 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
       final saved = jsonDecode(prefs.getString('conversations')!) as List;
       expect((saved.single as Map)['id'], 'second');
+    });
+
+    test('teardown draft keeps serialized text, refs, and attachment', () async {
+      const conversationId = 'teardown-draft';
+      SharedPreferences.setMockInitialValues({
+        'conversations': jsonEncode([
+          Conversation(
+            id: conversationId,
+            title: 'Draft',
+            messages: const [],
+            draftText: 'old',
+          ).toMap(),
+        ]),
+      });
+      final container = ProviderContainer(
+        overrides: [
+          conversationsProvider.overrideWith((ref) {
+            final notifier = ConversationsNotifier(ref);
+            notifier.loadForTesting();
+            return notifier;
+          }),
+        ],
+      );
+      final notifier = container.read(conversationsProvider.notifier);
+      await notifier.ready;
+      final attachment = Attachment(
+        id: 'draft-file',
+        fileName: 'note.txt',
+        mimeType: 'text/plain',
+        fileType: 'file',
+        hash: 'draft-hash',
+        storagePath: '/draft/note.txt',
+        fileSize: 4,
+      );
+      const reference = InlineMessageReference(
+        id: 'ref-1',
+        name: 'person',
+        skill: false,
+        start: 7,
+        end: 14,
+      );
+
+      notifier.updateDraftInMemory(
+        conversationId,
+        'typing @person',
+        draftAttachments: [attachment],
+        draftInlineReferences: [reference],
+      );
+      notifier.stageDraftForTeardown(
+        conversationId,
+        'typing @person',
+        draftAttachments: [attachment],
+        draftInlineReferences: [reference],
+        expectedDraftText: 'old',
+        expectedDraftAttachmentSignature: '[]',
+        expectedDraftInlineReferenceSignature: '[]',
+      );
+      container.dispose();
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+
+      final prefs = await SharedPreferences.getInstance();
+      final saved = (jsonDecode(prefs.getString('conversations')!) as List)
+          .single as Map<String, dynamic>;
+      final restored = Conversation.fromMap(saved);
+      expect(restored.draftText, 'typing @person');
+      expect(restored.draftInlineReferences.single.toMap(), reference.toMap());
+      expect(restored.draftAttachments.single.id, attachment.id);
+      expect(restored.draftAttachments.single.storagePath, attachment.storagePath);
+    });
+
+    test('newer draft mutation supersedes staged teardown text', () async {
+      const conversationId = 'teardown-draft-newer';
+      SharedPreferences.setMockInitialValues({
+        'conversations': jsonEncode([
+          Conversation(
+            id: conversationId,
+            title: 'Draft',
+            messages: const [],
+            draftText: 'before',
+          ).toMap(),
+        ]),
+      });
+      final container = ProviderContainer(
+        overrides: [
+          conversationsProvider.overrideWith((ref) {
+            final notifier = ConversationsNotifier(ref);
+            notifier.loadForTesting();
+            return notifier;
+          }),
+        ],
+      );
+      final notifier = container.read(conversationsProvider.notifier);
+      await notifier.ready;
+
+      notifier.stageDraftForTeardown(conversationId, 'stale composer text');
+      notifier.saveDraft(conversationId, 'newer text');
+      container.dispose();
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+
+      final prefs = await SharedPreferences.getInstance();
+      final saved = jsonDecode(prefs.getString('conversations')!) as List;
+      expect((saved.single as Map)['draftText'], 'newer text');
+    });
+
+    test('attachment updates invalidate a stale teardown snapshot', () async {
+      const conversationId = 'teardown-attachment';
+      final originalAttachment = Attachment(
+        id: 'draft-file',
+        fileName: 'note.txt',
+        mimeType: 'text/plain',
+        fileType: 'file',
+        hash: 'draft-hash',
+        storagePath: '/draft/old.txt',
+        fileSize: 4,
+        conversationId: conversationId,
+      );
+      final newestAttachment = Attachment.fromMap(
+        originalAttachment.toMap()..['storagePath'] = '/draft/new.txt',
+      );
+      SharedPreferences.setMockInitialValues({
+        'conversations': jsonEncode([
+          Conversation(
+            id: conversationId,
+            title: 'Draft',
+            messages: const [],
+            draftText: 'same text',
+            draftAttachments: [originalAttachment],
+          ).toMap(),
+        ]),
+      });
+      final container = ProviderContainer(
+        overrides: [
+          conversationsProvider.overrideWith((ref) {
+            final notifier = ConversationsNotifier(ref);
+            notifier.loadForTesting();
+            return notifier;
+          }),
+        ],
+      );
+      final notifier = container.read(conversationsProvider.notifier);
+      await notifier.ready;
+
+      notifier.saveDraft(
+        conversationId,
+        'same text',
+        draftAttachments: [newestAttachment],
+      );
+      final oldAttachmentSignature = [
+        jsonEncode([
+          originalAttachment.id,
+          originalAttachment.hash,
+          originalAttachment.fileType,
+          originalAttachment.base64Data?.length,
+          originalAttachment.fileName,
+          originalAttachment.mimeType,
+          originalAttachment.storagePath,
+          originalAttachment.fileSize,
+          originalAttachment.createdAt.toIso8601String(),
+          originalAttachment.thumbnailPath,
+          originalAttachment.missingOriginal,
+          originalAttachment.conversationId,
+        ]),
+      ].toString();
+      final staged = notifier.stageDraftForTeardown(
+        conversationId,
+        'same text',
+        draftAttachments: [originalAttachment],
+        expectedDraftText: 'same text',
+        expectedDraftAttachmentSignature: oldAttachmentSignature,
+      );
+      expect(staged, isNull);
+      container.dispose();
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+
+      final prefs = await SharedPreferences.getInstance();
+      final saved = (jsonDecode(prefs.getString('conversations')!) as List)
+          .single as Map<String, dynamic>;
+      expect(
+        Conversation.fromMap(saved).draftAttachments.single.storagePath,
+        '/draft/new.txt',
+      );
     });
 
     test(

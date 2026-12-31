@@ -1147,6 +1147,7 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
     List<Attachment>? draftAttachments,
     List<InlineMessageReference>? draftInlineReferences,
   ) {
+    _teardownDrafts.remove(conversationId);
     state = state.map((c) {
       if (c.id != conversationId) return c;
       c.draftText = draftText;

@@ -692,6 +692,13 @@ final conversationsInitialLoadProvider = FutureProvider<void>((ref) async {
 });
 
 class ConversationsNotifier extends StateNotifier<List<Conversation>> {
+  final Map<String, ({
+    int token,
+    String text,
+    List<Attachment>? attachments,
+    List<InlineMessageReference>? references,
+  })> _teardownDrafts = {};
+  int _teardownDraftToken = 0;
   final Map<String, int> _temporaryVisibilityRequestById = {};
   final Set<String> _visibleTemporaryConversationIds = {};
   final Map<String, int> _temporaryGenerationHoldsById = {};
@@ -780,6 +787,134 @@ class ConversationsNotifier extends StateNotifier<List<Conversation>> {
 
   Timer? _persistTimer;
 
+  /// Captures a composer snapshot without changing provider state. Composer
+  /// disposal can happen while Riverpod is finalizing a widget subtree, so the
+  /// snapshot is merged either in a later microtask or in this notifier's
+  /// final persistence pass.
+  int? stageDraftForTeardown(
+    String conversationId,
+    String draftText, {
+    List<Attachment>? draftAttachments,
+    List<InlineMessageReference>? draftInlineReferences,
+    String? expectedDraftText,
+    String? expectedDraftAttachmentSignature,
+    String? expectedDraftInlineReferenceSignature,
+  }) {
+    if (expectedDraftText != null &&
+        !draftSnapshotMatches(
+              conversationId,
+              expectedDraftText,
+              attachmentSignature: expectedDraftAttachmentSignature,
+              inlineReferenceSignature: expectedDraftInlineReferenceSignature,
+            ) &&
+        !draftSnapshotMatches(
+          conversationId,
+          draftText,
+          attachmentSignature: draftAttachments == null
+              ? null
+              : _draftAttachmentSignature(draftAttachments),
+          inlineReferenceSignature: draftInlineReferences == null
+              ? null
+              : _draftInlineReferenceSignature(draftInlineReferences),
+        )) {
+      return null;
+    }
+    final token = ++_teardownDraftToken;
+    _teardownDrafts[conversationId] = (
+      token: token,
+      text: draftText,
+      attachments: draftAttachments,
+      references: draftInlineReferences,
+    );
+    return token;
+  }
+
+  /// Whether a composer may replace the current provider value based on the
+  /// last snapshot that composer itself saved.
+  bool draftSnapshotMatches(
+    String conversationId,
+    String expectedDraftText, {
+    String? attachmentSignature,
+    String? inlineReferenceSignature,
+  }) {
+    for (final conversation in state) {
+      if (conversation.id != conversationId ||
+          conversation.draftText != expectedDraftText) {
+        continue;
+      }
+      if (attachmentSignature != null &&
+          _draftAttachmentSignature(conversation.draftAttachments) !=
+              attachmentSignature) {
+        return false;
+      }
+      if (inlineReferenceSignature != null &&
+          _draftInlineReferenceSignature(
+                conversation.draftInlineReferences,
+              ) !=
+              inlineReferenceSignature) {
+        return false;
+      }
+      return true;
+    }
+    return false;
+  }
+
+  String _draftAttachmentSignature(List<Attachment> attachments) =>
+      attachments
+          .map((attachment) => jsonEncode([
+            attachment.id,
+            attachment.hash,
+            attachment.fileType,
+            attachment.base64Data?.length,
+            attachment.fileName,
+            attachment.mimeType,
+            attachment.storagePath,
+            attachment.fileSize,
+            attachment.createdAt.toIso8601String(),
+            attachment.thumbnailPath,
+            attachment.missingOriginal,
+            attachment.conversationId,
+          ]))
+          .toList()
+          .toString();
+
+  String _draftInlineReferenceSignature(
+    List<InlineMessageReference> references,
+  ) =>
+      jsonEncode(references.map((reference) => reference.toMap()).toList());
+
+  /// Applies a staged snapshot after widget teardown and starts the normal
+  /// serialized persistence path. A newer draft mutation invalidates the token.
+  Future<void> flushStagedDraft(String conversationId, int token) async {
+    if (!mounted) return;
+    final staged = _teardownDrafts[conversationId];
+    if (staged == null || staged.token != token) return;
+    _teardownDrafts.remove(conversationId);
+    _updateDraft(
+      conversationId,
+      staged.text,
+      staged.attachments,
+      staged.references,
+    );
+    final saved = await _persistNowChecked();
+    final currentMatchesStaged = draftSnapshotMatches(
+      conversationId,
+      staged.text,
+      attachmentSignature: staged.attachments == null
+          ? null
+          : _draftAttachmentSignature(staged.attachments!),
+      inlineReferenceSignature: staged.references != null
+          ? _draftInlineReferenceSignature(staged.references!)
+          : staged.text.isEmpty
+          ? '[]'
+          : null,
+    );
+    if (!saved && mounted && currentMatchesStaged) {
+      _teardownDrafts.putIfAbsent(conversationId, () => staged);
+      _persist();
+    }
+  }
+
   /// Whether the initial async _load has completed at least once.
   /// Used to skip a no-op persist triggered before any data has loaded.
   bool _loadHasRun = false;
@@ -795,6 +930,22 @@ class ConversationsNotifier extends StateNotifier<List<Conversation>> {
   void dispose() {
     _temporaryTimer?.cancel();
     _temporaryTimer = null;
+    // Merge only while the conversation still exists. This mutates the
+    // notifier-owned model before its final snapshot, without notifying
+    // Riverpod during provider teardown.
+    for (final entry in _teardownDrafts.entries) {
+      final index = state.indexWhere((c) => c.id == entry.key);
+      if (index < 0) continue;
+      final staged = entry.value;
+      final conversation = state[index];
+      conversation.draftText = staged.text;
+      conversation.draftInlineReferences = staged.references ??
+          (staged.text.isEmpty ? const [] : conversation.draftInlineReferences);
+      if (staged.attachments != null) {
+        conversation.draftAttachments = staged.attachments!;
+      }
+    }
+    _teardownDrafts.clear();
     _persistNow();
     super.dispose();
   }

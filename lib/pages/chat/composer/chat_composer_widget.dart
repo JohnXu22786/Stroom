@@ -1231,6 +1231,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
   final List<Attachment> _removedEditAttachments = [];
 
   Timer? _draftTimer;
+  bool _flushedDraftForBackground = false;
 
   /// Tracks the last draft text that was saved, so we can avoid redundant
   /// saves when the text hasn't actually changed.
@@ -2125,11 +2126,31 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     // Save draft immediately when the app goes to background, is hidden,
     // or is about to be terminated. This ensures unsent text is preserved
     // even if dispose() never runs (e.g. app was killed by OS).
+    if (state == AppLifecycleState.resumed) {
+      _flushedDraftForBackground = false;
+      return;
+    }
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.detached ||
         state == AppLifecycleState.hidden) {
+      if (_flushedDraftForBackground) return;
+      _flushedDraftForBackground = true;
       _draftTimer?.cancel();
-      _saveDraftImmediately(widget);
+      // Flush the provider's own 500ms timer too. The composer may already
+      // regard this exact snapshot as saved even though it is not durable yet.
+      unawaited(
+        _flushDraftForLifecycle(widget)
+            .then((saved) {
+              if (!saved) {
+                _flushedDraftForBackground = false;
+                debugPrint('[ChatComposer] lifecycle draft save failed');
+              }
+            })
+            .catchError((Object e) {
+              _flushedDraftForBackground = false;
+              debugPrint('[ChatComposer] lifecycle draft save failed: $e');
+            }),
+      );
     }
   }
 
