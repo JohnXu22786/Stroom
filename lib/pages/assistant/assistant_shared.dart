@@ -168,6 +168,7 @@ class AssistantEditorFields extends StatelessWidget {
   final ValueChanged<String>? onNameChanged;
   final List<String> skillIds;
   final Set<String> lockedSkillIds;
+  final String? assistantName;
   final ValueChanged<List<String>>? onSkillIdsChanged;
   final String? defaultModelSummary;
   final String? toolsSummary;
@@ -188,6 +189,7 @@ class AssistantEditorFields extends StatelessWidget {
     this.onNameChanged,
     this.skillIds = const [],
     this.lockedSkillIds = const {},
+    this.assistantName,
     this.onSkillIdsChanged,
     this.defaultModelSummary,
     this.toolsSummary,
@@ -353,6 +355,10 @@ class AssistantEditorFields extends StatelessWidget {
                                   context,
                                   skillIds,
                                   lockedIds: lockedSkillIds,
+                                  assistantName:
+                                      assistantName ??
+                                      nameController.text.trim(),
+                                  assistantEmoji: selectedEmoji,
                                 );
                                 if (selected != null) {
                                   onSkillIdsChanged!(selected);

@@ -21339,8 +21339,14 @@ abstract class AppLocalizations {
   /// No description provided for @skillDescriptionLabel.
   ///
   /// In en, this message translates to:
-  /// **'Description (optional)'**
+  /// **'Description'**
   String get skillDescriptionLabel;
+
+  /// No description provided for @skillDescriptionRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'A description is required.'**
+  String get skillDescriptionRequired;
 
   /// No description provided for @skillInstructionsLabel.
   ///

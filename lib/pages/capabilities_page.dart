@@ -411,7 +411,8 @@ class _CapabilitiesPageState extends ConsumerState<CapabilitiesPage>
   }) {
     final cs = Theme.of(context).colorScheme;
     final query = _search.text.trim().toLowerCase();
-    String description(LocalSkill skill) => skill.id == kIntelligentUiCapabilityId
+    String description(LocalSkill skill) =>
+        skill.id == kIntelligentUiCapabilityId
         ? strings.capabilitiesIntelligentUiDescription
         : skill.description;
     final builtIns = BuiltinSkills.listings.where(
@@ -420,6 +421,7 @@ class _CapabilitiesPageState extends ConsumerState<CapabilitiesPage>
           skill.name.toLowerCase().contains(query) ||
           description(skill).toLowerCase().contains(query),
     );
+    final visibleBuiltIns = builtIns.toList();
 
     return ListView(
       key: const Key('capabilities-skills-list'),
@@ -460,24 +462,46 @@ class _CapabilitiesPageState extends ConsumerState<CapabilitiesPage>
           ),
         ),
         const SizedBox(height: 20),
-        if (builtIns.isNotEmpty) ...[
+        if (visibleBuiltIns.isNotEmpty) ...[
           _section(strings.capabilitiesBuiltInSection),
-          for (final skill in builtIns)
-            _skillCard(
-              selected: wide && _selectedSkillId == skill.id,
-              onTap: () => _openSkill(skill.id, wide: wide),
-              child: ListTile(
-                leading: Icon(_skillIcon(skill), color: cs.primary),
-                title: Text(skill.name),
-                subtitle: ConstrainedText(description(skill), maxLines: 2),
-                trailing: Switch(
-                  value: _permissions.allowsSkill(skill.id),
-                  onChanged: !_permissions.skillsEnabled
-                      ? null
-                      : (enabled) => _setSkillGlobalEnabled(skill.id, enabled),
-                ),
-              ),
+          _skillCard(
+            selected: false,
+            child: Column(
+              children: [
+                for (
+                  var index = 0;
+                  index < visibleBuiltIns.length;
+                  index++
+                ) ...[
+                  if (index > 0)
+                    const Divider(height: 1, indent: 16, endIndent: 16),
+                  Builder(
+                    builder: (context) {
+                      final skill = visibleBuiltIns[index];
+                      return ListTile(
+                        selected: _selectedSkillId == skill.id,
+                        selectedTileColor: cs.secondaryContainer,
+                        leading: Icon(_skillIcon(skill), color: cs.primary),
+                        title: Text(skill.name),
+                        subtitle: ConstrainedText(
+                          description(skill),
+                          maxLines: 2,
+                        ),
+                        onTap: () => _openSkill(skill.id, wide: wide),
+                        trailing: Switch(
+                          value: _permissions.allowsSkill(skill.id),
+                          onChanged: !_permissions.skillsEnabled
+                              ? null
+                              : (enabled) =>
+                                    _setSkillGlobalEnabled(skill.id, enabled),
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ],
             ),
+          ),
           const SizedBox(height: 20),
         ],
         _section(strings.capabilitiesMySkillsSection),

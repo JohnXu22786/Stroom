@@ -22,6 +22,7 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       final skill = await SkillLibrary.instance.create(
         name: 'Snapshot skill',
+        description: 'Snapshot skill skill fixture.',
         body: 'Original private instructions.',
       );
       final snapshot = formatSkillContent(skill.id, skill.name, skill.body);
@@ -61,6 +62,7 @@ void main() {
       await SkillLibrary.instance.update(
         skill.id,
         name: skill.name,
+        description: 'Changed skill instructions.',
         body: 'Changed private instructions.',
       );
       final laterHistory = [
@@ -104,6 +106,7 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       final skill = await SkillLibrary.instance.create(
         name: 'Receipt skill',
+        description: 'Receipt skill skill fixture.',
         body: 'Private skill instructions',
       );
       final provider = _SkillReceiptProvider([
