@@ -56,14 +56,21 @@ void chatPageGroup3() {
       return navKey.currentState!;
     }
 
-    // ── Existing test: still passes ──
+    Future<void> tapBack(WidgetTester tester) async {
+      await tester.tap(find.byKey(const ValueKey('chat-more')));
+      // The loading indicator can continue animating behind the menu.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.byIcon(Icons.arrow_back));
+    }
+
     testWidgets('isStreaming=false: back pops page', (tester) async {
       await pushChatPage(tester, isStreaming: false);
 
       expect(find.byType(ChatPage), findsOneWidget);
 
       // Tap back
-      await tester.tap(find.byIcon(Icons.arrow_back));
+      await tapBack(tester);
       await tester.pump();
       await tester.pumpAndSettle();
 
@@ -81,7 +88,7 @@ void chatPageGroup3() {
       expect(find.byType(ChatPage), findsOneWidget);
 
       // Tap back — should pop even during streaming (this is the fix)
-      await tester.tap(find.byIcon(Icons.arrow_back));
+      await tapBack(tester);
       await tester.pump();
       await tester.pumpAndSettle();
 
@@ -97,7 +104,7 @@ void chatPageGroup3() {
       expect(find.byType(ChatPage), findsOneWidget);
 
       // Tap back — the old code showed a snackbar, new code should not
-      await tester.tap(find.byIcon(Icons.arrow_back));
+      await tapBack(tester);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 

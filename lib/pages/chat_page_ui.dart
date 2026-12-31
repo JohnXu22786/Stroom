@@ -2546,10 +2546,9 @@ extension _ChatPageUiExt on _ChatPageState {
     _showErrorDetailDialog(context, messageId);
   }
 
-  /// Top bar with title, temporary-conversation toggle and search toggle.
+  /// Top bar with title, temporary-conversation toggle and more actions.
   Widget _buildTopBar({
     required bool desktop,
-    required bool wide,
     required String title,
     Conversation? conversation,
     required bool showAssistant,
@@ -2764,25 +2763,8 @@ extension _ChatPageUiExt on _ChatPageState {
       Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (back)
-            IconButton(
-              icon: const Icon(Icons.arrow_back),
-              tooltip: l.actionBack,
-              onPressed: () => Navigator.pop(context),
-            ),
-          if (wide)
-            Semantics(
-              expanded: _railVisible,
-              child: IconButton(
-                key: const ValueKey('chat-toggle-rail'),
-                icon: const Icon(CupertinoIcons.person_crop_circle),
-                isSelected: _railVisible,
-                tooltip: l.chatAssistants,
-                onPressed: () => setState(() => _railVisible = !_railVisible),
-              ),
-            ),
           IconButton(
-            isSelected: wide ? _topicsVisible : null,
+            isSelected: desktop ? _sidebarVisible : null,
             icon: const Icon(Icons.menu),
             tooltip: l.chatTopics,
             onPressed: _toggleNavigation,
@@ -2799,16 +2781,6 @@ extension _ChatPageUiExt on _ChatPageState {
       Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (wide && !_isSearching)
-            IconButton(
-              key: const ValueKey('chat-wide-search'),
-              tooltip: l.chatSearchMessages,
-              icon: const Icon(Icons.search),
-              onPressed: () => setState(() {
-                _isSearching = true;
-                _searchMode = SearchMode.current;
-              }),
-            ),
           IconButton(
             key: const ValueKey('chat-temporary-toggle'),
             isSelected: isTemporary,
@@ -2825,7 +2797,9 @@ extension _ChatPageUiExt on _ChatPageState {
               iconColor: cs.primary,
               icon: const Icon(Icons.more_horiz),
               onSelected: (action) {
-                if (action == 'new') {
+                if (action == 'back') {
+                  Navigator.pop(context);
+                } else if (action == 'new') {
                   _newTopic(assistant);
                 } else if (action == 'search') {
                   setState(() {
@@ -2835,6 +2809,19 @@ extension _ChatPageUiExt on _ChatPageState {
                 }
               },
               itemBuilder: (_) => [
+                if (back)
+                  PopupMenuItem<String>(
+                    value: 'back',
+                    child: Row(
+                      children: [
+                        const Icon(Icons.arrow_back, size: 20),
+                        const SizedBox(width: 12),
+                        Flexible(
+                          child: ConstrainedText(l.actionBack, maxLines: 1),
+                        ),
+                      ],
+                    ),
+                  ),
                 PopupMenuItem<String>(
                   value: 'new',
                   child: Row(
@@ -2877,6 +2864,12 @@ extension _ChatPageUiExt on _ChatPageState {
                 title: l.chatManageTopics,
                 status: status,
                 actions: [
+                  if (back)
+                    ContextualAction(
+                      icon: Icons.arrow_back,
+                      label: l.actionBack,
+                      onPressed: () => Navigator.pop(context),
+                    ),
                   ContextualAction(
                     icon: CupertinoIcons.square_pencil,
                     label: l.topicSelectionNewTopic,
@@ -2919,71 +2912,57 @@ extension _ChatPageUiExt on _ChatPageState {
         ],
       ),
     );
-    // A pushed route adds a third leading button. Reserve equal space on
-    // both sides and keep all three 44 px targets even at a 320 px viewport.
-    final compactBack = back && !wide;
-    final sideWidth = wide ? (back ? 190.0 : 140.0) : (back ? 133.0 : 96.0);
+    const sideWidth = 96.0;
     return IconButtonTheme(
       data: IconButtonThemeData(
         style: IconButton.styleFrom(
           foregroundColor: cs.primary,
           iconSize: 19,
-          minimumSize: Size(compactBack ? 44 : 46, 44),
+          minimumSize: const Size(46, 44),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         ),
       ),
       child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: compactBack ? 3 : 8,
-          vertical: 6,
-        ),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final titlePadding = compactBack && constraints.maxWidth < 322
-                ? 2.0
-                : 6.0;
-            return Column(
-              mainAxisSize: MainAxisSize.min,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
               children: [
-                Row(
-                  children: [
-                    SizedBox(
-                      width: sideWidth,
-                      child: Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: left,
-                      ),
-                    ),
-                    Expanded(
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(horizontal: titlePadding),
-                        child: titleWidget,
-                      ),
-                    ),
-                    SizedBox(
-                      width: sideWidth,
-                      child: Align(
-                        alignment: AlignmentDirectional.centerEnd,
-                        child: right,
-                      ),
-                    ),
-                  ],
-                ),
-                if (isTemporary)
-                  TemporaryCountdownCapsule(
-                    key: ValueKey(conversation!.id),
-                    expiresAt: temporaryExpiresAt,
-                    staticRemaining: temporaryExpiresAt == null
-                        ? temporaryDuration
-                        : null,
-                    pausedRemainingMilliseconds: temporaryPausedRemaining,
-                    animationKey: conversation.temporaryExpiryRevision,
-                    animateOnMount: activatedTemporary,
-                    animateOnChange: true,
+                SizedBox(
+                  width: sideWidth,
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: left,
                   ),
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: titleWidget,
+                  ),
+                ),
+                SizedBox(
+                  width: sideWidth,
+                  child: Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: right,
+                  ),
+                ),
               ],
-            );
-          },
+            ),
+            if (isTemporary)
+              TemporaryCountdownCapsule(
+                key: ValueKey(conversation!.id),
+                expiresAt: temporaryExpiresAt,
+                staticRemaining:
+                    temporaryExpiresAt == null ? temporaryDuration : null,
+                pausedRemainingMilliseconds: temporaryPausedRemaining,
+                animationKey: conversation.temporaryExpiryRevision,
+                animateOnMount: activatedTemporary,
+                animateOnChange: true,
+              ),
+          ],
         ),
       ),
     );
