@@ -436,6 +436,7 @@ const moduleUrl: string = import.meta.url;
 const originalFilename: string = __filename;
 const ready: string = await Promise.resolve('typescript ready');
 `);
+  const generatedTsRealPath = fs.realpathSync(generatedTs);
   const generatedStart = await host.request('mcp.start', {
     serverId: generatedId, command: 'node', args: [generatedTs], env: {}, packageRoot,
   });
@@ -450,8 +451,8 @@ const ready: string = await Promise.resolve('typescript ready');
     {
       value,
       hasNodeImport: true,
-      moduleUrl: pathToFileURL(generatedTs).href,
-      filename: generatedTs,
+      moduleUrl: pathToFileURL(generatedTsRealPath).href,
+      filename: generatedTsRealPath,
       ready: 'typescript ready',
     });
   assert.deepEqual((await host.request('mcp.stop', { serverId: generatedId })).result,
