@@ -77,7 +77,12 @@ void main() {
     await tapSave(tester);
 
     expect(find.byType(ModelConfigPage), findsOneWidget);
-    expect(find.byType(SnackBar), findsOneWidget);
+    expect(
+        find.text(
+            AppLocalizations.of(tester.element(find.byType(ModelConfigPage)))!
+                .ttsRangeInvalid),
+        findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
   });
 
   testWidgets('reversed range is rejected without saving', (tester) async {
@@ -88,7 +93,12 @@ void main() {
     await tapSave(tester);
 
     expect(find.byType(ModelConfigPage), findsOneWidget);
-    expect(find.byType(SnackBar), findsOneWidget);
+    expect(
+        find.text(
+            AppLocalizations.of(tester.element(find.byType(ModelConfigPage)))!
+                .ttsRangeInvalid),
+        findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
   });
 
   testWidgets('valid range saves parsed values', (tester) async {

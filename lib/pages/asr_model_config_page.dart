@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+
+import '../widgets/island_feedback.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/widgets/stroom_menu_style.dart';
 
@@ -216,11 +218,10 @@ class _AsrModelConfigPageState extends State<AsrModelConfigPage> {
   void _save() {
     final modelId = _modelIdController.text.trim();
     if (modelId.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context)!.modelIdRequired),
-          behavior: SnackBarBehavior.floating,
-        ),
+      IslandFeedback.show(
+        context,
+        content: Text(AppLocalizations.of(context)!.modelIdRequired),
+        kind: IslandFeedbackKind.warning,
       );
       return;
     }
@@ -230,24 +231,22 @@ class _AsrModelConfigPageState extends State<AsrModelConfigPage> {
       final param = _customParams[i];
       final name = param.paramName.trim();
       if (name.isEmpty || param.defaultValue.trim().isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!.modelCustomParamRequired,
-            ),
-            behavior: SnackBarBehavior.floating,
+        IslandFeedback.show(
+          context,
+          content: Text(
+            AppLocalizations.of(context)!.modelCustomParamRequired,
           ),
+          kind: IslandFeedbackKind.warning,
         );
         return;
       }
       if (!seenNames.add(name)) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!.modelParamDuplicate(name),
-            ),
-            behavior: SnackBarBehavior.floating,
+        IslandFeedback.show(
+          context,
+          content: Text(
+            AppLocalizations.of(context)!.modelParamDuplicate(name),
           ),
+          kind: IslandFeedbackKind.warning,
         );
         return;
       }
@@ -255,14 +254,13 @@ class _AsrModelConfigPageState extends State<AsrModelConfigPage> {
         try {
           jsonDecode(param.defaultValue.trim());
         } catch (_) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                AppLocalizations.of(context)!
-                    .modelParamJsonInvalid(name, param.defaultValue),
-              ),
-              behavior: SnackBarBehavior.floating,
+          IslandFeedback.show(
+            context,
+            content: Text(
+              AppLocalizations.of(context)!
+                  .modelParamJsonInvalid(name, param.defaultValue),
             ),
+            kind: IslandFeedbackKind.warning,
           );
           return;
         }

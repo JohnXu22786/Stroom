@@ -188,49 +188,51 @@ extension _SettingsPageAboutExt on _SettingsPageState {
 
   Future<void> _checkForUpdate() async {
     // Show immediate feedback that the check is starting
-    final snackBar = ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            SizedBox(
-              width: 18,
-              height: 18,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: Colors.white,
-              ),
+    final snackBar = IslandFeedback.show(
+      context,
+      content: Row(
+        children: [
+          SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: Colors.white,
             ),
-            SizedBox(width: 12),
-            Flexible(
-              child: ConstrainedText(
-                AppLocalizations.of(context)!.aboutCheckingUpdates,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
+          ),
+          SizedBox(width: 12),
+          Flexible(
+            child: ConstrainedText(
+              AppLocalizations.of(context)!.aboutCheckingUpdates,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
-          ],
-        ),
-        duration: Duration(days: 1), // Keep visible until dismissed
+          ),
+        ],
       ),
+      kind: IslandFeedbackKind.info,
     );
 
     final notifier = ref.read(updateProvider.notifier);
     await notifier.checkForUpdate();
     if (!mounted) {
-      snackBar.close();
+      snackBar.dismiss();
       return;
     }
     final state = ref.read(updateProvider);
 
     // Dismiss the checking snackbar
-    snackBar.close();
+    snackBar.dismiss();
 
     if (state.error != null) {
-      _showSnackBar(_localizedUpdateError(state.error!));
+      _showFeedback(
+        _localizedUpdateError(state.error!),
+        kind: IslandFeedbackKind.error,
+      );
     } else if (state.updateAvailable) {
       _showUpdateDialog();
     } else {
-      _showSnackBar(AppLocalizations.of(context)!.aboutUpToDate);
+      _showFeedback(AppLocalizations.of(context)!.aboutUpToDate);
     }
   }
 
@@ -255,9 +257,14 @@ extension _SettingsPageAboutExt on _SettingsPageState {
     return strings.aboutUpdateCheckFailed;
   }
 
-  void _showSnackBar(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
+  void _showFeedback(
+    String message, {
+    IslandFeedbackKind kind = IslandFeedbackKind.success,
+  }) {
+    IslandFeedback.show(
+      context,
+      content: Text(message),
+      kind: kind,
     );
   }
 

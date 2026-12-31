@@ -3,6 +3,8 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart'
     show debugPrint, defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:flutter/material.dart';
+
+import '../widgets/island_feedback.dart';
 import 'package:flutter_background_service/flutter_background_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -704,12 +706,12 @@ class _BackgroundOptimizationPageState
             final saved = await setWatchdogEnabled(v);
             if (!saved) {
               if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      _strings.backgroundOptimizationSaveWatchdogFailed,
-                    ),
+                IslandFeedback.show(
+                  context,
+                  content: Text(
+                    _strings.backgroundOptimizationSaveWatchdogFailed,
                   ),
+                  kind: IslandFeedbackKind.error,
                 );
               }
               return;
@@ -718,12 +720,12 @@ class _BackgroundOptimizationPageState
             if (v) {
               final activated = await rearmBackgroundServiceWatchdog();
               if (!activated && mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      _strings.backgroundOptimizationWatchdogActivationFailed,
-                    ),
+                IslandFeedback.show(
+                  context,
+                  content: Text(
+                    _strings.backgroundOptimizationWatchdogActivationFailed,
                   ),
+                  kind: IslandFeedbackKind.error,
                 );
               }
             } else {
@@ -745,12 +747,12 @@ class _BackgroundOptimizationPageState
           final saved = await setColdStartRestoreEnabled(v);
           if (!saved) {
             if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    _strings.backgroundOptimizationSaveColdStartFailed,
-                  ),
+              IslandFeedback.show(
+                context,
+                content: Text(
+                  _strings.backgroundOptimizationSaveColdStartFailed,
                 ),
+                kind: IslandFeedbackKind.error,
               );
             }
             return;

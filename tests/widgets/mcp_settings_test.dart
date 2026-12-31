@@ -1307,12 +1307,10 @@ void main() {
       );
       expect(find.text('保存中…'), findsNothing);
       expect(
-        find.descendant(
-          of: find.byType(SnackBar),
-          matching: find.textContaining('storage unavailable'),
-        ),
+        find.textContaining('storage unavailable'),
         findsWidgets,
       );
+      expect(find.byType(SnackBar), findsNothing);
       expect(_readOnlyDescriptionValueFinder('Retry this save'), findsNothing);
     });
   });
