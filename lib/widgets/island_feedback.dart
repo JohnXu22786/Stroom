@@ -91,17 +91,16 @@ class IslandFeedback {
     String? actionLabel,
     VoidCallback? onAction,
     Duration? duration,
-  }) =>
-      capture(context).showText(
-        message,
-        kind: kind,
-        mergeKey: mergeKey,
-        batchCount: batchCount,
-        batchMessageBuilder: batchMessageBuilder,
-        actionLabel: actionLabel,
-        onAction: onAction,
-        duration: duration,
-      );
+  }) => capture(context).showText(
+    message,
+    kind: kind,
+    mergeKey: mergeKey,
+    batchCount: batchCount,
+    batchMessageBuilder: batchMessageBuilder,
+    actionLabel: actionLabel,
+    onAction: onAction,
+    duration: duration,
+  );
 }
 
 /// A root-Navigator-bound feedback API safe to retain across async work.
@@ -124,7 +123,8 @@ class IslandFeedbackScope {
     if (navigator == null || !navigator.mounted || overlay == null) {
       return const IslandFeedbackHandle._(null, 0);
     }
-    final host = IslandFeedback._hosts[navigator] ??
+    final host =
+        IslandFeedback._hosts[navigator] ??
         (IslandFeedback._hosts[navigator] = _FeedbackHost(navigator, overlay));
     return host.show(
       _FeedbackItem(
@@ -149,17 +149,16 @@ class IslandFeedbackScope {
     String? actionLabel,
     VoidCallback? onAction,
     Duration? duration,
-  }) =>
-      show(
-        content: Text(message),
-        kind: kind,
-        mergeKey: mergeKey,
-        batchCount: batchCount,
-        batchMessageBuilder: batchMessageBuilder,
-        actionLabel: actionLabel,
-        onAction: onAction,
-        duration: duration,
-      );
+  }) => show(
+    content: Text(message),
+    kind: kind,
+    mergeKey: mergeKey,
+    batchCount: batchCount,
+    batchMessageBuilder: batchMessageBuilder,
+    actionLabel: actionLabel,
+    onAction: onAction,
+    duration: duration,
+  );
 }
 
 enum IslandFeedbackKind { success, info, warning, error }
@@ -189,14 +188,17 @@ class _FeedbackItem {
   IslandFeedbackKind kind;
   final String? mergeKey;
   int? batchCount;
-  final String Function(int count)? batchMessageBuilder;
+  String Function(int count)? batchMessageBuilder;
   String? actionLabel;
   VoidCallback? onAction;
   Duration? duration;
   int id = 0;
   int revision = 0;
-  DateTime? createdAt;
-  bool wasDeferred = false;
+  bool wasPresented = false;
+  bool mergeWindowOpen = false;
+  bool expired = false;
+  Timer? staleTimer;
+  Timer? burstTimer;
   Duration? pausedRemaining;
 }
 
@@ -211,6 +213,9 @@ class _FeedbackHost {
   void Function(bool)? _onChanged;
   void Function(bool)? _pausePresentation;
   bool _deferred = false;
+
+  static const _routineMaxAge = Duration(seconds: 5);
+  static const _batchCountLimit = 99;
 
   void attach(void Function(bool) onChanged) {
     _onChanged = onChanged;
@@ -232,6 +237,11 @@ class _FeedbackHost {
 
   void refresh() {
     if (_queue.isEmpty) return;
+    _expireUnseenRoutineFeedback();
+    if (_queue.isEmpty) {
+      _refresh();
+      return;
+    }
     if (_onChanged != null) {
       _onChanged!(true);
     } else {
@@ -241,13 +251,10 @@ class _FeedbackHost {
 
   void setDeferred(bool deferred) {
     if (_deferred == deferred) return;
+    if (!deferred) _expireUnseenRoutineFeedback();
     _deferred = deferred;
     _pausePresentation?.call(deferred);
-    if (deferred) {
-      for (final item in _queue) {
-        item.wasDeferred = true;
-      }
-    }
+    if (!deferred) _refresh();
   }
 
   void registerPresentationPause(void Function(bool) listener) {
@@ -257,6 +264,14 @@ class _FeedbackHost {
 
   void unregisterPresentationPause(void Function(bool) listener) {
     if (identical(_pausePresentation, listener)) _pausePresentation = null;
+  }
+
+  void presentationDisposed() {
+    for (final item in _queue) {
+      item.burstTimer?.cancel();
+      item.burstTimer = null;
+      item.mergeWindowOpen = false;
+    }
   }
 
   void pauseDwell(int id, int revision, Duration remaining) {
@@ -270,45 +285,149 @@ class _FeedbackHost {
     if (_disposed || !navigator.mounted) {
       return const IslandFeedbackHandle._(null, 0);
     }
+    _expireUnseenRoutineFeedback();
     item.id = ++_nextId;
-    item.createdAt = DateTime.now();
-    item.wasDeferred = _deferred;
     final compatible = item.mergeKey == null
         ? null
         : _queue
-            .where((queued) => queued.mergeKey == item.mergeKey)
-            .firstOrNull;
+              .where(
+                (queued) =>
+                    queued.mergeKey == item.mergeKey &&
+                    _isRoutine(queued) &&
+                    _isRoutine(item) &&
+                    queued.kind == item.kind &&
+                    queued.mergeWindowOpen,
+              )
+              .firstOrNull;
     if (compatible != null) {
-      compatible.content = item.content;
-      compatible.kind = item.kind;
-      compatible.batchCount =
-          (compatible.batchCount ?? 1) + (item.batchCount ?? 1);
-      compatible.actionLabel = item.actionLabel;
-      compatible.onAction = item.onAction;
-      compatible.duration = item.duration;
-      compatible.createdAt = DateTime.now();
-      compatible.revision++;
-      compatible.pausedRemaining = null;
+      _replace(compatible, item, countCompatibleBatch: true);
       item.id = compatible.id;
+    } else if (item.mergeKey == null && _isCoalescibleRoutine(item)) {
+      final unkeyed = _queue
+          .where(
+            (queued) =>
+                queued.mergeKey == null &&
+                _isCoalescibleRoutine(queued) &&
+                queued.mergeWindowOpen,
+          )
+          .lastOrNull;
+      if (unkeyed == null) {
+        _queue.add(item);
+        _scheduleRoutineTimers(item);
+      } else {
+        _replace(unkeyed, item);
+        item.id = unkeyed.id;
+      }
     } else {
+      if (item.kind == IslandFeedbackKind.error) {
+        _removeRoutineFeedback();
+      }
       if (item.kind == IslandFeedbackKind.error || item.onAction != null) {
-        final firstOrdinary = _queue.indexWhere(
-          (queued) =>
-              queued.kind != IslandFeedbackKind.error &&
-              queued.onAction == null,
-        );
+        final firstOrdinary = _queue.indexWhere(_isRoutine);
         _queue.insert(firstOrdinary < 0 ? _queue.length : firstOrdinary, item);
       } else {
         _queue.add(item);
+        if (_isRoutine(item)) _scheduleRoutineTimers(item);
       }
+    }
+    if (item.batchMessageBuilder != null && item.batchCount != null) {
+      item.batchCount = item.batchCount!.clamp(1, _batchCountLimit).toInt();
     }
     _ensureEntry();
     _entry?.markNeedsBuild();
     return IslandFeedbackHandle._(this, item.id);
   }
 
+  bool _isRoutine(_FeedbackItem item) =>
+      item.kind != IslandFeedbackKind.error && item.onAction == null;
+
+  bool _isCoalescibleRoutine(_FeedbackItem item) =>
+      item.onAction == null &&
+      (item.kind == IslandFeedbackKind.success ||
+          item.kind == IslandFeedbackKind.info);
+
+  void _replace(
+    _FeedbackItem existing,
+    _FeedbackItem incoming, {
+    bool countCompatibleBatch = false,
+  }) {
+    final canCount =
+        countCompatibleBatch &&
+        existing.batchMessageBuilder != null &&
+        incoming.batchMessageBuilder != null;
+    existing.content = incoming.content;
+    existing.kind = incoming.kind;
+    existing.duration = incoming.duration;
+    existing.actionLabel = incoming.actionLabel;
+    existing.onAction = incoming.onAction;
+    existing.batchMessageBuilder = incoming.batchMessageBuilder;
+    if (canCount) {
+      existing.batchCount =
+          ((existing.batchCount ?? 1) + (incoming.batchCount ?? 1))
+              .clamp(1, _batchCountLimit)
+              .toInt();
+    } else {
+      existing.batchCount = incoming.batchMessageBuilder == null
+          ? null
+          : incoming.batchCount;
+    }
+    existing.revision++;
+    existing.pausedRemaining = null;
+    _scheduleRoutineTimers(existing);
+  }
+
+  void _scheduleRoutineTimers(_FeedbackItem item) {
+    item.burstTimer?.cancel();
+    item.mergeWindowOpen = _isRoutine(item);
+    if (item.mergeWindowOpen) {
+      item.burstTimer = Timer(_routineMaxAge, () {
+        item.mergeWindowOpen = false;
+        item.burstTimer = null;
+      });
+    }
+    item.staleTimer?.cancel();
+    item.staleTimer = null;
+    item.expired = false;
+    if (!_isRoutine(item) || item.wasPresented) return;
+    item.staleTimer = Timer(_routineMaxAge, () {
+      item.staleTimer = null;
+      if (!_queue.contains(item) || !_isRoutine(item) || item.wasPresented) {
+        return;
+      }
+      item.expired = true;
+      _queue.remove(item);
+      _cancelItemTimers(item);
+      _refresh();
+    });
+  }
+
+  void _cancelItemTimers(_FeedbackItem item) {
+    item.staleTimer?.cancel();
+    item.staleTimer = null;
+    item.burstTimer?.cancel();
+    item.burstTimer = null;
+    item.mergeWindowOpen = false;
+  }
+
+  void _removeRoutineFeedback() {
+    for (final item in _queue.where(_isRoutine).toList()) {
+      _queue.remove(item);
+      _cancelItemTimers(item);
+    }
+  }
+
+  void _expireUnseenRoutineFeedback() {
+    _queue.removeWhere(
+      (item) => _isRoutine(item) && !item.wasPresented && item.expired,
+    );
+  }
+
   void dismiss(int id) {
-    _queue.removeWhere((item) => item.id == id);
+    final removed = _queue.where((item) => item.id == id).toList();
+    for (final item in removed) {
+      _queue.remove(item);
+      _cancelItemTimers(item);
+    }
     _refresh();
   }
 
@@ -349,16 +468,9 @@ class _FeedbackHost {
 
   void complete(int id, int revision) {
     if (current?.id == id && current?.revision == revision) {
-      _queue.removeAt(0);
-      final now = DateTime.now();
-      _queue.removeWhere(
-        (item) =>
-            item.kind != IslandFeedbackKind.error &&
-            item.onAction == null &&
-            !item.wasDeferred &&
-            item.createdAt != null &&
-            now.difference(item.createdAt!) > const Duration(seconds: 5),
-      );
+      final item = _queue.removeAt(0);
+      _cancelItemTimers(item);
+      _expireUnseenRoutineFeedback();
       _refresh();
     }
   }
@@ -413,6 +525,7 @@ class _FeedbackPresentationState extends State<_FeedbackPresentation>
     _exitGeneration++;
     _timer?.cancel();
     _fadeStartTimer?.cancel();
+    widget.host.presentationDisposed();
     final item = widget.host.current;
     if (item != null &&
         item.id == _shownId &&
@@ -517,25 +630,38 @@ class _FeedbackPresentationState extends State<_FeedbackPresentation>
 
   void _startDwell(_FeedbackItem item) {
     if (_shownId == item.id && _shownRevision == item.revision) return;
+    item.wasPresented = true;
+    item.staleTimer?.cancel();
+    item.staleTimer = null;
+    item.expired = false;
     final previousId = _shownId;
     final sameItem = previousId == item.id;
+    final reversing = _animation.status == AnimationStatus.reverse;
     _shownId = item.id;
     _shownRevision = item.revision;
     _timer?.cancel();
-    final restartedEntrance =
-        !sameItem || _animation.status == AnimationStatus.reverse;
-    if (restartedEntrance) {
+    final restartedEntrance = !sameItem;
+    if (sameItem && reversing) {
+      _exitGeneration++;
+      _animation.stop();
+      _fade.stop();
+      _fadeStartTimer?.cancel();
+      _fadeStartTimer = null;
+      _fadePending = false;
+      _animation.value = 1;
+      _fade.value = 1;
+    } else if (restartedEntrance) {
       _startEntrance();
     }
     final dwell = item.actionLabel == null
         ? _dwell(item)
         : (_dwell(item) < const Duration(seconds: 5)
-            ? const Duration(seconds: 5)
-            : _dwell(item));
+              ? const Duration(seconds: 5)
+              : _dwell(item));
     final accessibleDwell = MediaQuery.accessibleNavigationOf(context)
         ? (dwell < const Duration(seconds: 10)
-            ? const Duration(seconds: 10)
-            : dwell)
+              ? const Duration(seconds: 10)
+              : dwell)
         : dwell;
     final remaining = item.pausedRemaining;
     item.pausedRemaining = null;
@@ -543,7 +669,7 @@ class _FeedbackPresentationState extends State<_FeedbackPresentation>
       item,
       remaining == null
           ? accessibleDwell +
-              (restartedEntrance ? _entryDuration : Duration.zero)
+                (restartedEntrance ? _entryDuration : Duration.zero)
           : remaining + (restartedEntrance ? _entryDuration : Duration.zero),
     );
   }
@@ -608,6 +734,19 @@ class _FeedbackPresentationState extends State<_FeedbackPresentation>
     final text = count != null && count > 1 && item.batchMessageBuilder != null
         ? item.batchMessageBuilder!(count)
         : null;
+    final hasAction = item.actionLabel != null && item.onAction != null;
+    final maximumWidth = math.max(
+      0.0,
+      media.size.width - media.padding.horizontal * 2 - 24,
+    );
+    if (maximumWidth < 102) return const SizedBox.shrink();
+    final availableHeight = math.max(
+      0.0,
+      media.size.height - media.padding.vertical - 4,
+    );
+    if (availableHeight < 48) return const SizedBox.shrink();
+    final maximumHeight = math.min(320.0, availableHeight);
+    final verticalPadding = maximumHeight < 108 ? 0.0 : 6.0;
     return Positioned(
       top: media.padding.top + 4,
       left: media.padding.left + 12,
@@ -626,7 +765,9 @@ class _FeedbackPresentationState extends State<_FeedbackPresentation>
                   key: const ValueKey('island-feedback-surface'),
                   clipBehavior: Clip.antiAlias,
                   color: scheme.surfaceContainerHigh,
-                  shape: const StadiumBorder(),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(24),
+                  ),
                   elevation: 6,
                   child: Align(
                     alignment: Alignment.center,
@@ -639,67 +780,86 @@ class _FeedbackPresentationState extends State<_FeedbackPresentation>
                 child: ConstrainedBox(
                   constraints: BoxConstraints(
                     minHeight: 48,
-                    maxWidth: media.size.width - media.padding.horizontal - 24,
+                    maxWidth: maximumWidth,
+                    maxHeight: maximumHeight,
                   ),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(
+                    padding: EdgeInsets.symmetric(
                       horizontal: 12,
-                      vertical: 6,
+                      vertical: verticalPadding,
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (item.kind == IslandFeedbackKind.success ||
-                            item.kind == IslandFeedbackKind.error)
-                          TweenAnimationBuilder<double>(
-                            key: ValueKey(item.kind),
-                            duration: media.disableAnimations
-                                ? Duration.zero
-                                : const Duration(milliseconds: 420),
-                            tween: Tween(begin: 0, end: 1),
-                            builder: (context, progress, _) => CustomPaint(
-                              size: const Size.square(22),
-                              painter: _FeedbackStatusPainter(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final largeText = media.textScaler.scale(1) >= 1.25;
+                        final stackedAction =
+                            hasAction &&
+                            (constraints.maxWidth < 360 || largeText);
+                        final verticalGap =
+                            stackedAction && constraints.maxHeight >= 100
+                            ? 4.0
+                            : 0.0;
+                        final actionMaxHeight = stackedAction
+                            ? math.min(
+                                108.0,
+                                math.max(
+                                  48.0,
+                                  constraints.maxHeight - 48 - verticalGap,
+                                ),
+                              )
+                            : constraints.maxHeight;
+                        final messageMaxHeight = stackedAction
+                            ? math.max(
+                                48.0,
+                                constraints.maxHeight -
+                                    actionMaxHeight -
+                                    verticalGap,
+                              )
+                            : constraints.maxHeight;
+                        final message = ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxHeight: messageMaxHeight,
+                          ),
+                          child: SingleChildScrollView(
+                            primary: false,
+                            child: DefaultTextStyle(
+                              style: Theme.of(context).textTheme.bodyMedium!
+                                  .copyWith(color: scheme.onSurface),
+                              child: text == null ? item.content : Text(text),
+                            ),
+                          ),
+                        );
+                        final indicator =
+                            item.kind == IslandFeedbackKind.success ||
+                                item.kind == IslandFeedbackKind.error
+                            ? TweenAnimationBuilder<double>(
+                                key: ValueKey((item.kind, item.revision)),
+                                duration: media.disableAnimations
+                                    ? Duration.zero
+                                    : const Duration(milliseconds: 420),
+                                tween: Tween(begin: 0, end: 1),
+                                builder: (context, progress, _) => CustomPaint(
+                                  size: const Size.square(22),
+                                  painter: _FeedbackStatusPainter(
+                                    color: status.$2,
+                                    success:
+                                        item.kind == IslandFeedbackKind.success,
+                                    progress: progress,
+                                  ),
+                                ),
+                              )
+                            : Icon(
+                                item.kind == IslandFeedbackKind.info
+                                    ? Icons.info_outline
+                                    : Icons.warning_amber_rounded,
                                 color: status.$2,
-                                success:
-                                    item.kind == IslandFeedbackKind.success,
-                                progress: progress,
-                              ),
-                            ),
-                          )
-                        else
-                          Icon(
-                            item.kind == IslandFeedbackKind.info
-                                ? Icons.info_outline
-                                : Icons.warning_amber_rounded,
-                            color: status.$2,
-                            size: 22,
-                          ),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: DefaultTextStyle(
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodyMedium!
-                                .copyWith(color: scheme.onSurface),
-                            child: text == null ? item.content : Text(text),
-                          ),
-                        ),
-                        if (item.actionLabel != null && item.onAction != null)
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(
-                              maxWidth: 128,
-                            ),
-                            child: TextButton(
-                              onPressed: () => widget.host.action(item.id),
-                              child: Text(item.actionLabel!),
-                            ),
-                          ),
-                        Semantics(
+                                size: 22,
+                              );
+                        final close = Semantics(
                           button: true,
                           label: MaterialLocalizations.of(context)
                               .closeButtonTooltip,
                           child: InkWell(
+                            key: const ValueKey('island-feedback-close'),
                             customBorder: const CircleBorder(),
                             onTap: () => widget.host.dismiss(item.id),
                             child: const SizedBox.square(
@@ -707,8 +867,72 @@ class _FeedbackPresentationState extends State<_FeedbackPresentation>
                               child: Icon(Icons.close),
                             ),
                           ),
-                        ),
-                      ],
+                        );
+                        final action = hasAction
+                            ? ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  minWidth: 48,
+                                  minHeight: 48,
+                                  maxHeight: actionMaxHeight,
+                                  maxWidth: stackedAction
+                                      ? constraints.maxWidth
+                                      : 128,
+                                ),
+                                child: SingleChildScrollView(
+                                  primary: false,
+                                  child: TextButton(
+                                    style: TextButton.styleFrom(
+                                      minimumSize: const Size(48, 48),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 8,
+                                      ),
+                                    ),
+                                    onPressed: () =>
+                                        widget.host.action(item.id),
+                                    child: Text(
+                                      item.actionLabel!,
+                                      textAlign: TextAlign.center,
+                                    ),
+                                  ),
+                                ),
+                              )
+                            : null;
+                        final messageRow = Row(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.only(top: 3),
+                              child: indicator,
+                            ),
+                            const SizedBox(width: 8),
+                            Flexible(child: message),
+                            if (action != null && !stackedAction) action,
+                            close,
+                          ],
+                        );
+                        if (!stackedAction) return messageRow;
+                        final stackedContent = Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            messageRow,
+                            if (verticalGap > 0) SizedBox(height: verticalGap),
+                            Align(
+                              alignment: AlignmentDirectional.centerEnd,
+                              child: action!,
+                            ),
+                          ],
+                        );
+                        if (constraints.maxHeight < 96) {
+                          return SingleChildScrollView(
+                            primary: false,
+                            child: stackedContent,
+                          );
+                        }
+                        return stackedContent;
+                      },
                     ),
                   ),
                 ),
@@ -750,12 +974,12 @@ class _FeedbackStatusPainter extends CustomPainter {
     );
     final path = success
         ? (Path()
-          ..moveTo(7, 12)
-          ..lineTo(10.5, 15.5)
-          ..lineTo(17, 8.5))
+            ..moveTo(7, 12)
+            ..lineTo(10.5, 15.5)
+            ..lineTo(17, 8.5))
         : (Path()
-          ..moveTo(12, 7)
-          ..lineTo(12, 13));
+            ..moveTo(12, 7)
+            ..lineTo(12, 13));
     final metric = path.computeMetrics().first;
     canvas.drawPath(
       metric.extractPath(

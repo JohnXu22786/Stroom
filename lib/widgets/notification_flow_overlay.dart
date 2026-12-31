@@ -656,7 +656,12 @@ class _NotificationFlowOverlayState
     final navigator = _feedbackNavigator;
     if (navigator == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) IslandFeedback.refresh(navigator);
+      if (!mounted) return;
+      if (IslandFeedback.isShowing(navigator)) {
+        IslandFeedback.refresh(navigator);
+      } else {
+        IslandFeedback.setDeferred(navigator, false);
+      }
     });
   }
 
@@ -1117,7 +1122,9 @@ class _NotificationFlowOverlayState
                         _startIslandDrag();
                       } else {
                         _draggingBall = true;
-                        _feedbackChangeCallback?.call(true);
+                        _feedbackChangeCallback?.call(
+                          IslandFeedback.isShowing(_feedbackNavigator),
+                        );
                       }
                     },
                     onPanCancel: () {

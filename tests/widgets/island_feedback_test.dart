@@ -2,6 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/widgets/island_feedback.dart';
 
+double _feedbackStatusProgress(WidgetTester tester) {
+  final finder = find.byWidgetPredicate(
+    (widget) =>
+        widget is CustomPaint &&
+        widget.painter.runtimeType.toString().contains('FeedbackStatusPainter'),
+  );
+  final painter = tester.widget<CustomPaint>(finder).painter as dynamic;
+  return painter.progress as double;
+}
+
 void main() {
   testWidgets('shows and scopes feedback without a Scaffold', (tester) async {
     late BuildContext caller;
@@ -78,7 +88,53 @@ void main() {
     expect(find.text('Image added'), findsNothing);
   });
 
-  testWidgets('merged feedback keeps its handles and localized batch text', (
+  testWidgets('unkeyed ordinary updates replace in place and refresh dwell', (
+    tester,
+  ) async {
+    late BuildContext caller;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) {
+            caller = context;
+            return const SizedBox.shrink();
+          },
+        ),
+      ),
+    );
+
+    IslandFeedback.showText(
+      caller,
+      'First import result',
+      duration: const Duration(milliseconds: 500),
+      batchCount: 1,
+      batchMessageBuilder: (count) => 'Imported $count images',
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    final surface = find.byKey(const ValueKey('island-feedback-surface'));
+    final fullWidth = tester.getSize(surface).width;
+
+    IslandFeedback.showText(
+      caller,
+      'Latest import result',
+      kind: IslandFeedbackKind.info,
+      duration: const Duration(milliseconds: 1000),
+      batchCount: 1,
+      batchMessageBuilder: (count) => 'Imported $count images',
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 160));
+    expect(tester.getSize(surface).width, greaterThan(fullWidth));
+    expect(find.text('Latest import result'), findsOneWidget);
+    expect(find.text('First import result'), findsNothing);
+    expect(find.text('Imported 2 images'), findsNothing);
+
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(find.text('Latest import result'), findsOneWidget);
+  });
+
+  testWidgets('batch feedback keeps handles, localizes, and caps its burst', (
     tester,
   ) async {
     late BuildContext caller;
@@ -111,16 +167,78 @@ void main() {
     first.dismiss();
     await tester.pump();
     expect(find.text('Imported 2 images'), findsNothing);
+
+    final unrelated = IslandFeedback.showText(
+      caller,
+      'Unrelated routine update',
+      duration: const Duration(seconds: 30),
+    );
+    final photoBatch = IslandFeedback.showText(
+      caller,
+      'Imported photo',
+      mergeKey: 'photo-import-batch',
+      batchCount: 1,
+      batchMessageBuilder: (count) => 'Imported $count photos',
+      duration: const Duration(seconds: 30),
+    );
+    IslandFeedback.showText(
+      caller,
+      'Imported another photo',
+      mergeKey: 'photo-import-batch',
+      batchCount: 1,
+      batchMessageBuilder: (count) => 'Imported $count photos',
+      duration: const Duration(seconds: 30),
+    );
+    await tester.pump();
+    expect(find.text('Unrelated routine update'), findsOneWidget);
+    unrelated.dismiss();
+    await tester.pump();
+    expect(find.text('Imported 2 photos'), findsOneWidget);
+    photoBatch.dismiss();
+    await tester.pump();
+
+    final bounded = IslandFeedback.showText(
+      caller,
+      'Image imported',
+      mergeKey: 'bounded-import-batch',
+      batchCount: 1,
+      batchMessageBuilder: (count) => 'Imported $count images',
+      duration: const Duration(seconds: 30),
+    );
+    for (var index = 0; index < 120; index++) {
+      IslandFeedback.showText(
+        caller,
+        'Image imported again',
+        mergeKey: 'bounded-import-batch',
+        batchCount: 1,
+        batchMessageBuilder: (count) => 'Imported $count images',
+        duration: const Duration(seconds: 30),
+      );
+    }
+    await tester.pump();
+    expect(find.text('Imported 99 images'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 6));
+    IslandFeedback.showText(
+      caller,
+      'Image imported later',
+      mergeKey: 'bounded-import-batch',
+      batchCount: 1,
+      batchMessageBuilder: (count) => 'Imported $count images',
+      duration: const Duration(seconds: 30),
+    );
+    bounded.dismiss();
+    await tester.pump();
+    expect(find.text('Image imported later'), findsOneWidget);
+    expect(find.text('Imported 100 images'), findsNothing);
   });
 
-  testWidgets('merging visible feedback restarts its dwell', (tester) async {
+  testWidgets('merging visible feedback refreshes its dwell and status', (
+    tester,
+  ) async {
     late BuildContext caller;
     await tester.pumpWidget(
       MaterialApp(
-        builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(disableAnimations: true),
-          child: child!,
-        ),
         home: Builder(
           builder: (context) {
             caller = context;
@@ -133,18 +251,22 @@ void main() {
       caller,
       'Imported one image',
       mergeKey: 'merge-visible',
-      duration: const Duration(milliseconds: 200),
+      duration: const Duration(seconds: 2),
     );
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 150));
+    await tester.pump(const Duration(milliseconds: 420));
+    expect(_feedbackStatusProgress(tester), closeTo(1, .001));
     IslandFeedback.showText(
       caller,
       'Imported two images',
       mergeKey: 'merge-visible',
-      duration: const Duration(milliseconds: 200),
+      duration: const Duration(milliseconds: 1500),
     );
     await tester.pump();
+    expect(_feedbackStatusProgress(tester), closeTo(0, .001));
     await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Imported two images'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 700));
     expect(find.text('Imported two images'), findsOneWidget);
   });
 
@@ -273,7 +395,9 @@ void main() {
     expect(find.textContaining('image could not be imported'), findsOneWidget);
   });
 
-  testWidgets('supports dark RTL feedback at large text scale', (tester) async {
+  testWidgets('stacks large RTL action and scrolls long feedback safely', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -306,21 +430,97 @@ void main() {
         ),
       ),
     );
-    IslandFeedback.showText(
+    final longFeedback = IslandFeedback.showText(
       caller,
-      'A longer confirmation remains readable in this layout.',
+      List.filled(
+        60,
+        'The selected image remains available for recovery.',
+      ).join(' '),
       kind: IslandFeedbackKind.warning,
       duration: const Duration(seconds: 3),
-      actionLabel: 'Restore the original image now',
+      actionLabel:
+          'Restore the original image and keep the imported copy available',
       onAction: () {},
     );
     await tester.pump();
-    expect(
-      find.text('A longer confirmation remains readable in this layout.'),
-      findsOneWidget,
+    final surface = find.byKey(const ValueKey('island-feedback-surface'));
+    final close = find.byKey(const ValueKey('island-feedback-close'));
+    final message = find.textContaining('The selected image remains');
+    final action = find.text(
+      'Restore the original image and keep the imported copy available',
     );
-    expect(find.text('Restore the original image now'), findsOneWidget);
+    expect(message, findsOneWidget);
+    expect(action, findsOneWidget);
+    final scrollViews = find.descendant(
+      of: surface,
+      matching: find.byType(SingleChildScrollView),
+    );
+    expect(scrollViews, findsNWidgets(2));
+    final surfaceRect = tester.getRect(surface);
+    final closeRect = tester.getRect(close);
+    final messageViewportRect = tester.getRect(scrollViews.first);
+    final actionViewportRect = tester.getRect(scrollViews.last);
+    expect(surfaceRect.left, greaterThanOrEqualTo(0));
+    expect(surfaceRect.right, lessThanOrEqualTo(320));
+    expect(surfaceRect.height, lessThanOrEqualTo(360));
+    expect(closeRect.left, greaterThanOrEqualTo(surfaceRect.left));
+    expect(closeRect.right, lessThanOrEqualTo(surfaceRect.right));
+    expect(closeRect.top, greaterThanOrEqualTo(surfaceRect.top));
+    expect(closeRect.bottom, lessThanOrEqualTo(surfaceRect.bottom));
+    expect(
+      actionViewportRect.top,
+      greaterThanOrEqualTo(messageViewportRect.bottom),
+    );
     expect(tester.takeException(), isNull);
+
+    longFeedback.dismiss();
+    await tester.pump();
+    tester.view.physicalSize = const Size(320, 100);
+    await tester.pump();
+    final shortFeedback = IslandFeedback.showText(
+      caller,
+      'Image imported.',
+      actionLabel: 'Undo',
+      onAction: () {},
+    );
+    await tester.pump();
+    final shortSurface = find.byKey(const ValueKey('island-feedback-surface'));
+    final shortRect = tester.getRect(shortSurface);
+    final shortClose = tester.getRect(
+      find.byKey(const ValueKey('island-feedback-close')),
+    );
+    expect(shortRect.bottom, lessThanOrEqualTo(100));
+    expect(shortClose.bottom, lessThanOrEqualTo(shortRect.bottom));
+    expect(find.text('Undo'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    shortFeedback.dismiss();
+    await tester.pump();
+
+    tester.view.physicalSize = const Size(320, 40);
+    final tooShort = IslandFeedback.showText(caller, 'Image imported.');
+    await tester.pump();
+    expect(find.byKey(const ValueKey('island-feedback-surface')), findsNothing);
+    expect(tester.takeException(), isNull);
+    tooShort.dismiss();
+    await tester.pump();
+
+    tester.view.physicalSize = const Size(100, 200);
+    final tooNarrow = IslandFeedback.showText(caller, 'Image imported.');
+    await tester.pump();
+    expect(find.byKey(const ValueKey('island-feedback-surface')), findsNothing);
+    expect(tester.takeException(), isNull);
+    tooNarrow.dismiss();
+    await tester.pump();
+
+    tester.view.physicalSize = const Size(160, 200);
+    tester.view.padding = const FakeViewPadding(left: 10, right: 10);
+    addTearDown(tester.view.resetPadding);
+    final safeInsetFeedback = IslandFeedback.showText(caller, 'Image imported.');
+    await tester.pump();
+    expect(find.byKey(const ValueKey('island-feedback-surface')), findsNothing);
+    expect(tester.takeException(), isNull);
+    safeInsetFeedback.dismiss();
+    await tester.pump();
   });
 
   testWidgets('skips feedback exit animation when animations are disabled', (
