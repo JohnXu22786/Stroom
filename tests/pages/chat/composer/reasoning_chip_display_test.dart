@@ -141,6 +141,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         tester.widget<Dialog>(find.byType(Dialog)).backgroundColor,
+        Colors.transparent,
+      );
+      expect(
+        tester
+            .widget<Material>(
+              find.byKey(const ValueKey('composer-panel-surface')),
+            )
+            .color,
         isNot(Colors.transparent),
       );
       expect(find.text('推理设置'), findsOneWidget);

@@ -1271,8 +1271,8 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     super.initState();
     _mentionTransitionController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 240),
-      reverseDuration: const Duration(milliseconds: 180),
+      duration: const Duration(milliseconds: 320),
+      reverseDuration: const Duration(milliseconds: 250),
     )..addListener(() => _mentionOverlayEntry?.markNeedsBuild());
     HardwareKeyboard.instance.addHandler(_handleComposerGlobalKey);
     _conversationsNotifier = ref.read(conversationsProvider.notifier);

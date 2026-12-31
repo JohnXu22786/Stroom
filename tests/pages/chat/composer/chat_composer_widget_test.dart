@@ -13,6 +13,7 @@ import 'package:stroom/providers/chat_stream_provider.dart';
 import 'package:stroom/providers/conversation_provider.dart';
 import 'package:stroom/pages/chat_page.dart';
 import 'package:stroom/providers/provider_config.dart';
+import 'package:stroom/models/tool_call.dart';
 
 /// Helper that creates a MaterialApp wrapped in ProviderScope with
 /// all providers needed to render ChatPage.
@@ -102,10 +103,10 @@ void main() {
     expect(find.text('Aucun modèle disponible'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.close));
     await tester.pumpAndSettle();
-    expect(find.byType(Dialog), findsNothing);
+    expect(find.byKey(const ValueKey('composer-panel-surface')), findsNothing);
   });
 
-  testWidgets('floating panel animates in and reverses before dismissal', (
+  testWidgets('floating panel grows from its anchored bottom edge', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
@@ -134,35 +135,50 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('chat-model')));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 60));
-    final openingScale = tester
-        .widget<ScaleTransition>(find.byType(ScaleTransition).last)
-        .scale
-        .value;
-    final openingTranslation = tester
-        .widget<Transform>(
-          find.byKey(const ValueKey('composer-panel-translation')),
-        )
-        .transform
-        .getTranslation()
-        .y;
-    expect(openingScale, greaterThan(.95));
-    expect(openingScale, lessThan(1));
-    expect(openingTranslation, greaterThan(0));
-    expect(openingTranslation, lessThan(10));
-    expect(find.byType(Dialog), findsOneWidget);
+    final panel = find.byKey(const ValueKey('composer-panel-surface'));
+    final panelRoute = ModalRoute.of(tester.element(panel))! as DialogRoute;
+    final frameStep = panelRoute.transitionDuration ~/ 4;
+    final bottom = tester.getRect(panel).bottom;
+    final heights = <double>[];
+    for (var frame = 0; frame < 3; frame++) {
+      await tester.pump(frameStep);
+      final rect = tester.getRect(panel);
+      heights.add(rect.height);
+      expect(rect.bottom, closeTo(bottom, 1));
+    }
+    await tester.pump(frameStep);
+    final fullHeight = tester.getRect(panel).height;
+    expect(heights.first, greaterThan(0));
+    expect(heights.first, lessThan(fullHeight / 2));
+    expect(heights.first, lessThan(heights[1]));
+    expect(heights[1], lessThan(heights[2]));
+    expect(heights[2], lessThanOrEqualTo(fullHeight));
+    expect(
+      find.byKey(const ValueKey('composer-panel-surface')),
+      findsOneWidget,
+    );
 
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 60));
-    final reversingScale = tester
-        .widget<ScaleTransition>(find.byType(ScaleTransition).last)
-        .scale
-        .value;
-    expect(reversingScale, lessThan(openingScale));
+    final reversingHeight = tester.getRect(panel).height;
+    expect(reversingHeight, greaterThan(0));
+    expect(reversingHeight, lessThan(fullHeight));
 
     await tester.pumpAndSettle();
-    expect(find.byType(Dialog), findsNothing);
+    expect(find.byKey(const ValueKey('composer-panel-surface')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('chat-model')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    final interruptedHeight = tester.getRect(panel).height;
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    final reversedHeight = tester.getRect(panel).height;
+    expect(reversedHeight, greaterThan(0));
+    expect(reversedHeight, lessThan(interruptedHeight));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('floating panel honors reduced motion', (tester) async {
@@ -192,10 +208,135 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('chat-model')));
     await tester.pump();
-    expect(find.byType(Dialog), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('composer-panel-surface')),
+      findsOneWidget,
+    );
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump();
-    expect(find.byType(Dialog), findsNothing);
+    expect(find.byKey(const ValueKey('composer-panel-surface')), findsNothing);
+  });
+
+  testWidgets('filtered reference rows move by stable typed identity', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.bottomCenter,
+              child: ChatComposerWidget(
+                mcpTools: const [
+                  ToolDefinition(
+                    name: 'Alpha tool',
+                    description: 'first',
+                    parameters: {},
+                  ),
+                  ToolDefinition(
+                    name: 'Beta tool',
+                    description: 'second',
+                    parameters: {},
+                  ),
+                ],
+                onSend: (text, attachments) {},
+                onStop: () {},
+                onModelSelected: (_) {},
+                onEnabledToolsChanged: (_) {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final composerInput = find.byType(TextField).first;
+    await tester.tap(composerInput);
+    await tester.enterText(composerInput, '@');
+    await tester.pumpAndSettle();
+    final beta = find.byKey(
+      const ValueKey('chat-reference-option-tool-Beta tool'),
+    );
+    final referencePanel = find.byKey(const ValueKey('chat-reference-panel'));
+    final startY =
+        tester.getTopLeft(beta).dy - tester.getTopLeft(referencePanel).dy;
+    await tester.enterText(composerInput, '@Beta');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    final middleY =
+        tester.getTopLeft(beta).dy - tester.getTopLeft(referencePanel).dy;
+    await tester.pumpAndSettle();
+    final endY =
+        tester.getTopLeft(beta).dy - tester.getTopLeft(referencePanel).dy;
+    expect(endY, lessThan(startY));
+    expect(middleY, lessThan(startY));
+    expect(middleY, greaterThan(endY));
+    expect(
+      find.byKey(const ValueKey('chat-reference-option-tool-Alpha tool')),
+      findsNothing,
+    );
+  });
+
+  testWidgets('reference picker bounds and scrolls long lists above keyboard', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 500));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    tester.view.viewInsets = const FakeViewPadding(bottom: 140);
+    addTearDown(() => tester.view.resetViewInsets());
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.bottomCenter,
+              child: ChatComposerWidget(
+                mcpTools: List.generate(
+                  30,
+                  (index) => ToolDefinition(
+                    name: 'Tool $index',
+                    description: 'Tool description $index',
+                    parameters: const {},
+                  ),
+                ),
+                onSend: (text, attachments) {},
+                onStop: () {},
+                onModelSelected: (_) {},
+                onEnabledToolsChanged: (_) {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-add')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-tools-open')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('chat-reference-route-panel')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('chat-reference-option-tool-Tool 29')),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+    final list = find.descendant(
+      of: find.byKey(const ValueKey('chat-reference-route-panel')),
+      matching: find.byType(SingleChildScrollView),
+    );
+    expect(list, findsOneWidget);
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('chat-reference-option-tool-Tool 29')),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('add menu skill chooser closes with Escape without input focus', (
@@ -213,12 +354,15 @@ void main() {
             child: child!,
           ),
           home: Scaffold(
-            body: ChatComposerWidget(
-              skillIds: const ['example-skill'],
-              onSend: (text, attachments) {},
-              onStop: () {},
-              onModelSelected: (_) {},
-              onEnabledToolsChanged: (_) {},
+            body: Align(
+              alignment: Alignment.bottomCenter,
+              child: ChatComposerWidget(
+                skillIds: const ['example-skill'],
+                onSend: (text, attachments) {},
+                onStop: () {},
+                onModelSelected: (_) {},
+                onEnabledToolsChanged: (_) {},
+              ),
             ),
           ),
         ),
@@ -227,26 +371,27 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('chat-add')));
     await tester.pumpAndSettle();
+    final parentHeight = tester
+        .getRect(find.byKey(const ValueKey('composer-panel-surface')))
+        .height;
     await tester.tap(find.text('技能').last);
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 60));
-    final openingOpacity = tester
-        .widget<FadeTransition>(
-          find.byKey(const ValueKey('chat-reference-transition')),
-        )
-        .opacity
-        .value;
-    expect(openingOpacity, greaterThan(0));
-    expect(openingOpacity, lessThan(1));
-    expect(find.byKey(const ValueKey('chat-reference-panel')), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 120));
+    final routePanel = find.byKey(const ValueKey('chat-reference-route-panel'));
+    final switchingHeight = tester
+        .getRect(find.byKey(const ValueKey('composer-panel-surface')))
+        .height;
+    expect(switchingHeight, greaterThan(0));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('chat-reference-panel')), findsOneWidget);
-    final fullyOpenOpacity = tester
-        .widget<FadeTransition>(
-          find.byKey(const ValueKey('chat-reference-transition')),
-        )
-        .opacity
-        .value;
+    expect(routePanel, findsOneWidget);
+    final fullHeight = tester.getRect(routePanel).height;
+    expect(
+      switchingHeight,
+      inInclusiveRange(
+        fullHeight < parentHeight ? fullHeight : parentHeight,
+        fullHeight > parentHeight ? fullHeight : parentHeight,
+      ),
+    );
     expect(
       tester
           .widget<EditableText>(find.byType(EditableText).first)
@@ -258,42 +403,18 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 80));
-    expect(find.byKey(const ValueKey('chat-reference-panel')), findsOneWidget);
-    final closingOpacity = tester
-        .widget<FadeTransition>(
-          find.byKey(const ValueKey('chat-reference-transition')),
-        )
-        .opacity
-        .value;
-    expect(closingOpacity, lessThan(fullyOpenOpacity));
-    expect(closingOpacity, greaterThan(0));
     expect(
-      tester
-          .widget<IgnorePointer>(
-            find.byKey(const ValueKey('chat-reference-exiting-pointer')),
-          )
-          .ignoring,
-      isTrue,
+      find.byKey(const ValueKey('chat-custom-parameters-open')),
+      findsOneWidget,
     );
-    expect(
-      tester
-          .widget<ExcludeSemantics>(
-            find.byKey(const ValueKey('chat-reference-exiting-semantics')),
-          )
-          .excluding,
-      isTrue,
-    );
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(1, 1));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(TextField).first);
     await tester.enterText(find.byType(TextField).first, '@');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 60));
     expect(find.byKey(const ValueKey('chat-reference-panel')), findsOneWidget);
-    final reopenedOpacity = tester
-        .widget<FadeTransition>(
-          find.byKey(const ValueKey('chat-reference-transition')),
-        )
-        .opacity
-        .value;
-    expect(reopenedOpacity, greaterThan(closingOpacity));
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
@@ -326,15 +447,46 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('chat-add')));
     await tester.pumpAndSettle();
+    final panelSurface = find.byKey(const ValueKey('composer-panel-surface'));
+    final parentBounds = tester.getRect(panelSurface);
     await tester.tap(find.byKey(const ValueKey('chat-custom-parameters-open')));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 60));
+    final transitionHeights = <double>[tester.getRect(panelSurface).height];
+    for (var frame = 0; frame < 2; frame++) {
+      await tester.pump(const Duration(milliseconds: 40));
+      transitionHeights.add(tester.getRect(panelSurface).height);
+    }
+    final drillingBounds = tester.getRect(panelSurface);
+    expect(drillingBounds.bottom, closeTo(parentBounds.bottom, 1));
     final visibleScrimCount = tester
         .widgetList<AnimatedModalBarrier>(find.byType(AnimatedModalBarrier))
         .where((barrier) => (barrier.color.value?.a ?? 0) > 0)
         .length;
     expect(visibleScrimCount, 1);
     await tester.pumpAndSettle();
+    final childHeight = tester.getRect(panelSurface).height;
+    final minimumHeight = childHeight < parentBounds.height
+        ? childHeight
+        : parentBounds.height;
+    final maximumHeight = childHeight > parentBounds.height
+        ? childHeight
+        : parentBounds.height;
+    expect(
+      transitionHeights.every(
+        (height) => height >= minimumHeight - 1 && height <= maximumHeight + 1,
+      ),
+      isTrue,
+      reason:
+          'drill heights $transitionHeights should stay in '
+          '[$minimumHeight, $maximumHeight]',
+    );
+    expect(
+      drillingBounds.height,
+      inInclusiveRange(
+        childHeight < parentBounds.height ? childHeight : parentBounds.height,
+        childHeight > parentBounds.height ? childHeight : parentBounds.height,
+      ),
+    );
     expect(
       find.byKey(const ValueKey('chat-custom-parameters-open')),
       findsNothing,
@@ -357,12 +509,20 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('chat-add')));
     await tester.pumpAndSettle();
+    final returnStartBounds = tester.getRect(panelSurface);
     await tester.tap(find.byKey(const ValueKey('chat-custom-parameters-open')));
     await tester.pumpAndSettle();
+    final childBackHeight = tester.getRect(panelSurface).height;
 
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 60));
+    final returnHeights = <double>[childBackHeight];
+    for (var frame = 0; frame < 2; frame++) {
+      await tester.pump(const Duration(milliseconds: 40));
+      returnHeights.add(tester.getRect(panelSurface).height);
+    }
+    final returningBounds = tester.getRect(panelSurface);
+    expect(returningBounds.bottom, closeTo(returnStartBounds.bottom, 1));
     final returningScrimCount = tester
         .widgetList<AnimatedModalBarrier>(find.byType(AnimatedModalBarrier))
         .where((barrier) => (barrier.color.value?.a ?? 0) > 0)
@@ -373,6 +533,22 @@ void main() {
     expect(
       find.byKey(const ValueKey('chat-custom-parameters-open')),
       findsOneWidget,
+    );
+    final returnedHeight = tester.getRect(panelSurface).height;
+    final returnMinimum = returnedHeight < childBackHeight
+        ? returnedHeight
+        : childBackHeight;
+    final returnMaximum = returnedHeight > childBackHeight
+        ? returnedHeight
+        : childBackHeight;
+    expect(
+      returnHeights.every(
+        (height) => height >= returnMinimum - 1 && height <= returnMaximum + 1,
+      ),
+      isTrue,
+      reason:
+          'return heights $returnHeights should stay in '
+          '[$returnMinimum, $returnMaximum]',
     );
     final parentScrimOpacity = tester
         .widgetList<AnimatedModalBarrier>(find.byType(AnimatedModalBarrier))
@@ -432,7 +608,10 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('chat-model')));
     await tester.pumpAndSettle();
-    expect(find.byType(Dialog), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('composer-panel-surface')),
+      findsOneWidget,
+    );
     expect(focusNode.hasFocus, isTrue);
     expect(tester.view.viewInsets.bottom, 280);
     expect(find.text('draft text'), findsOneWidget);
@@ -446,7 +625,7 @@ void main() {
 
     await tester.tapAt(const Offset(400, 80));
     await tester.pumpAndSettle();
-    expect(find.byType(Dialog), findsNothing);
+    expect(find.byKey(const ValueKey('composer-panel-surface')), findsNothing);
     expect(focusNode.hasFocus, isTrue);
     expect(tester.view.viewInsets.bottom, 280);
     expect(
@@ -466,13 +645,16 @@ void main() {
 
     await tester.tap(find.text('effort'));
     await tester.pumpAndSettle();
-    expect(find.byType(Dialog), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('composer-panel-surface')),
+      findsOneWidget,
+    );
     expect(focusNode.hasFocus, isTrue);
     expect(tester.view.viewInsets.bottom, 280);
     expect(find.text('draft text'), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.byType(Dialog), findsNothing);
+    expect(find.byKey(const ValueKey('composer-panel-surface')), findsNothing);
     expect(focusNode.hasFocus, isTrue);
 
     focusNode.unfocus();
@@ -480,7 +662,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('chat-model')));
     await tester.pumpAndSettle();
-    expect(find.byType(Dialog), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('composer-panel-surface')),
+      findsOneWidget,
+    );
     expect(focusNode.hasFocus, isFalse);
     expect(tester.view.viewInsets.bottom, 0);
   });

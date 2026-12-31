@@ -299,12 +299,7 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
     final label = model == null ? selected : _modelLabel(model);
     // Rebuild the menu from the current provider values after Back so the
     // tools count and reasoning status reflect changes made in subpanels.
-    _openAddMenu = () => _showAttachmentPicker((ctx) {
-      void open(VoidCallback panel) {
-        Navigator.pop(ctx);
-        panel();
-      }
-
+    _openAddMenu = () => _showAttachmentPicker((_) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -313,8 +308,7 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
             icon: Icons.tune,
             label: l.chatCustomParameters,
             color: customParamsColor,
-            onTap: () =>
-                open(() => _showCustomParamsPanel(back: () => _openAddMenu())),
+            onTap: () => _showCustomParamsPanel(back: () => _openAddMenu()),
             badgeCount: customParamsBadgeCountOrNull,
           ),
           const SizedBox(height: 8),
@@ -332,19 +326,22 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
                       ? null
                       : '${_selectedSkillIds.length}',
                   enabled: widget.skillIds.isNotEmpty,
-                  onTap: () => open(() => _showReferenceChooser('skill')),
+                  onTap: () =>
+                      _showReferencePanel('skill', back: () => _openAddMenu()),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 8),
           _SettingsChip(
+            key: const ValueKey('chat-tools-open'),
             icon: Icons.build_outlined,
             label: l.chatTools,
             color: _selectedToolNames.isEmpty
                 ? cs.outline
                 : const Color(0xFF16A893),
-            onTap: () => open(() => _showReferenceChooser('tool')),
+            onTap: () =>
+                _showReferencePanel('tool', back: () => _openAddMenu()),
             badgeCount: _selectedToolNames.isEmpty
                 ? null
                 : _selectedToolNames.length,
