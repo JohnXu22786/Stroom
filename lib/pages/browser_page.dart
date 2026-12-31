@@ -1401,123 +1401,123 @@ class _BrowserPageState extends State<BrowserPage> {
       ),
       bottomNavigationBar: NotificationAvoidanceObstacle(
         child: BottomAppBar(
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: [
-            IconButton(
-              icon: const Icon(Icons.arrow_back),
-              onPressed: () {
-                _pauseRecoveryRetriesForUserAction();
-                _webViewController?.goBack();
-              },
-            ),
-            IconButton(
-              icon: const Icon(Icons.arrow_forward),
-              onPressed: () {
-                _pauseRecoveryRetriesForUserAction();
-                _webViewController?.goForward();
-              },
-            ),
-            IconButton(
-              icon: const Icon(Icons.refresh),
-              onPressed: () {
-                _pauseRecoveryRetriesForUserAction();
-                _webViewController?.reload();
-              },
-            ),
-            // Desktop / Mobile UA toggle
-            IconButton(
-              icon: Icon(
-                _isDesktopMode ? Icons.phone_android : Icons.desktop_windows,
-                size: 20,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              IconButton(
+                icon: const Icon(Icons.arrow_back),
+                onPressed: () {
+                  _pauseRecoveryRetriesForUserAction();
+                  _webViewController?.goBack();
+                },
               ),
-              tooltip: _isDesktopMode
-                  ? l10n.browserSwitchToMobile
-                  : l10n.browserSwitchToDesktop,
-              onPressed: () async {
-                _pauseRecoveryRetriesForUserAction();
-                final controller = _webViewController;
-                if (controller == null) return;
-                final feedbackScope = IslandFeedback.capture(context);
-                setState(() {
-                  _isDesktopMode = !_isDesktopMode;
-                });
-                // Apply all mode-appropriate settings atomically before
-                // reloading. This ensures useWideViewPort,
-                // loadWithOverviewMode, and userAgent are all consistent
-                // with the selected mode when the page starts loading.
-                try {
-                  await controller.setSettings(
-                    settings: _buildSettings(isDesktopMode: _isDesktopMode),
-                  );
-                  controller.reload();
-                } catch (e) {
-                  debugPrint('[BrowserPage] UA switch failed: $e');
-                  if (mounted) {
-                    setState(() => _isDesktopMode = !_isDesktopMode);
-                  }
-                  return;
-                }
-                feedbackScope.show(
-                    content: Text(
-                      _isDesktopMode
-                          ? l10n.browserUaSwitchedDesktop
-                          : l10n.browserUaSwitchedMobile,
-                    ),
-                    kind: IslandFeedbackKind.info);
-              },
-            ),
-            // Cookie retention toggle
-            IconButton(
-              icon: Icon(
-                Icons.cookie,
-                color: _cookieRetentionEnabled
-                    ? Colors.orange
-                    : Theme.of(context).colorScheme.onSurfaceVariant,
+              IconButton(
+                icon: const Icon(Icons.arrow_forward),
+                onPressed: () {
+                  _pauseRecoveryRetriesForUserAction();
+                  _webViewController?.goForward();
+                },
               ),
-              tooltip: _cookieRetentionEnabled
-                  ? l10n.browserCookieRetentionOnTooltip
-                  : l10n.browserCookieRetentionOffTooltip,
-              onPressed: () async {
-                final feedbackScope = IslandFeedback.capture(context);
-                final newValue =
-                    await BrowserCookieService.toggleRetentionMode();
-                if (!mounted) return;
-                setState(() => _cookieRetentionEnabled = newValue);
-                feedbackScope.show(
-                    content: Text(
-                      newValue
-                          ? l10n.browserCookiePersistenceEnabled
-                          : l10n.browserCookiePersistenceDisabled,
-                    ),
-                    kind: IslandFeedbackKind.info);
-              },
-            ),
-            // CatCatch panel show/hide toggle
-            IconButton(
-              icon: SvgPicture.asset(
-                'assets/images/cat_head.svg',
-                width: 24,
-                height: 24,
-                colorFilter: ColorFilter.mode(
-                  _catCatchPanelVisible
-                      ? Theme.of(context).colorScheme.primary
-                      : Theme.of(context).colorScheme.onSurfaceVariant,
-                  BlendMode.srcIn,
+              IconButton(
+                icon: const Icon(Icons.refresh),
+                onPressed: () {
+                  _pauseRecoveryRetriesForUserAction();
+                  _webViewController?.reload();
+                },
+              ),
+              // Desktop / Mobile UA toggle
+              IconButton(
+                icon: Icon(
+                  _isDesktopMode ? Icons.phone_android : Icons.desktop_windows,
+                  size: 20,
                 ),
+                tooltip: _isDesktopMode
+                    ? l10n.browserSwitchToMobile
+                    : l10n.browserSwitchToDesktop,
+                onPressed: () async {
+                  _pauseRecoveryRetriesForUserAction();
+                  final controller = _webViewController;
+                  if (controller == null) return;
+                  final feedbackScope = IslandFeedback.capture(context);
+                  setState(() {
+                    _isDesktopMode = !_isDesktopMode;
+                  });
+                  // Apply all mode-appropriate settings atomically before
+                  // reloading. This ensures useWideViewPort,
+                  // loadWithOverviewMode, and userAgent are all consistent
+                  // with the selected mode when the page starts loading.
+                  try {
+                    await controller.setSettings(
+                      settings: _buildSettings(isDesktopMode: _isDesktopMode),
+                    );
+                    controller.reload();
+                  } catch (e) {
+                    debugPrint('[BrowserPage] UA switch failed: $e');
+                    if (mounted) {
+                      setState(() => _isDesktopMode = !_isDesktopMode);
+                    }
+                    return;
+                  }
+                  feedbackScope.show(
+                      content: Text(
+                        _isDesktopMode
+                            ? l10n.browserUaSwitchedDesktop
+                            : l10n.browserUaSwitchedMobile,
+                      ),
+                      kind: IslandFeedbackKind.info);
+                },
               ),
-              tooltip: _catCatchPanelVisible
-                  ? l10n.browserSniffPanelHideTooltip
-                  : l10n.browserSniffPanelShowTooltip,
-              onPressed: () {
-                setState(() {
-                  _catCatchPanelVisible = !_catCatchPanelVisible;
-                });
-              },
-            ),
-          ],
+              // Cookie retention toggle
+              IconButton(
+                icon: Icon(
+                  Icons.cookie,
+                  color: _cookieRetentionEnabled
+                      ? Colors.orange
+                      : Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+                tooltip: _cookieRetentionEnabled
+                    ? l10n.browserCookieRetentionOnTooltip
+                    : l10n.browserCookieRetentionOffTooltip,
+                onPressed: () async {
+                  final feedbackScope = IslandFeedback.capture(context);
+                  final newValue =
+                      await BrowserCookieService.toggleRetentionMode();
+                  if (!mounted) return;
+                  setState(() => _cookieRetentionEnabled = newValue);
+                  feedbackScope.show(
+                      content: Text(
+                        newValue
+                            ? l10n.browserCookiePersistenceEnabled
+                            : l10n.browserCookiePersistenceDisabled,
+                      ),
+                      kind: IslandFeedbackKind.info);
+                },
+              ),
+              // CatCatch panel show/hide toggle
+              IconButton(
+                icon: SvgPicture.asset(
+                  'assets/images/cat_head.svg',
+                  width: 24,
+                  height: 24,
+                  colorFilter: ColorFilter.mode(
+                    _catCatchPanelVisible
+                        ? Theme.of(context).colorScheme.primary
+                        : Theme.of(context).colorScheme.onSurfaceVariant,
+                    BlendMode.srcIn,
+                  ),
+                ),
+                tooltip: _catCatchPanelVisible
+                    ? l10n.browserSniffPanelHideTooltip
+                    : l10n.browserSniffPanelShowTooltip,
+                onPressed: () {
+                  setState(() {
+                    _catCatchPanelVisible = !_catCatchPanelVisible;
+                  });
+                },
+              ),
+            ],
+          ),
         ),
-      ),
       ),
     );
   }

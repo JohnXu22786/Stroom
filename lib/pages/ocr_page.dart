@@ -738,7 +738,8 @@ class _OcrPageState extends ConsumerState<OcrPage> {
           if (_errorMessage != null) _buildErrorBanner(cs),
         ],
       ),
-      bottomNavigationBar: NotificationAvoidanceObstacle(child: _buildBottomBar(cs)),
+      bottomNavigationBar:
+          NotificationAvoidanceObstacle(child: _buildBottomBar(cs)),
     );
   }
 

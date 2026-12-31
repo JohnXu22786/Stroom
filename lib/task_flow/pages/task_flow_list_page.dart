@@ -41,13 +41,13 @@ class TaskFlowListPage extends ConsumerWidget {
       ),
       floatingActionButton: NotificationAvoidanceObstacle(
         child: FloatingActionButton.extended(
-        onPressed: () => _createNewFlow(context, ref),
-        icon: const Icon(Icons.add),
-        label: ConstrainedText(
-          strings.taskFlowUiCreateTitle,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
+          onPressed: () => _createNewFlow(context, ref),
+          icon: const Icon(Icons.add),
+          label: ConstrainedText(
+            strings.taskFlowUiCreateTitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
         ),
       ),
       body: _buildFlowList(flows, cs, context, ref),

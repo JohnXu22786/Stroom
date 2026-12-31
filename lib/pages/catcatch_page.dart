@@ -312,7 +312,8 @@ class _CatCatchPageState extends ConsumerState<CatCatchPage> {
           ),
         ],
       ),
-      bottomNavigationBar: NotificationAvoidanceObstacle(child: _buildBottomBar(colorScheme)),
+      bottomNavigationBar:
+          NotificationAvoidanceObstacle(child: _buildBottomBar(colorScheme)),
     );
   }
 

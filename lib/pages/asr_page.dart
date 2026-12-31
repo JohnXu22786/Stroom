@@ -582,7 +582,8 @@ class _AsrPageState extends ConsumerState<AsrPage> {
           if (_transcriptionResult != null) _buildResultBanner(cs),
         ],
       ),
-      bottomNavigationBar: NotificationAvoidanceObstacle(child: _buildBottomBar(cs)),
+      bottomNavigationBar:
+          NotificationAvoidanceObstacle(child: _buildBottomBar(cs)),
     );
   }
 

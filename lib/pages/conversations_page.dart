@@ -505,27 +505,27 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
       floatingActionButton: _selectionMode && _selectedIds.isNotEmpty
           ? NotificationAvoidanceObstacle(
               child: FloatingActionButton.extended(
-              onPressed: _batchDelete,
-              backgroundColor: cs.error,
-              foregroundColor: cs.onError,
-              icon: const Icon(Icons.delete),
-              label: ConstrainedBox(
-                constraints: BoxConstraints(
-                  // Leave room for the FAB's 32 dp outer inset, 32 dp label
-                  // padding, icon, and icon-label gap.
-                  maxWidth: (MediaQuery.sizeOf(context).width - 100)
-                      .clamp(0.0, double.infinity)
-                      .toDouble(),
-                ),
-                child: ConstrainedText(
-                  AppLocalizations.of(context)!
-                      .conversationDeleteCount(_selectedIds.length),
-                  maxLines: 1,
-                  overflow: TextOverflow.clip,
+                onPressed: _batchDelete,
+                backgroundColor: cs.error,
+                foregroundColor: cs.onError,
+                icon: const Icon(Icons.delete),
+                label: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    // Leave room for the FAB's 32 dp outer inset, 32 dp label
+                    // padding, icon, and icon-label gap.
+                    maxWidth: (MediaQuery.sizeOf(context).width - 100)
+                        .clamp(0.0, double.infinity)
+                        .toDouble(),
+                  ),
+                  child: ConstrainedText(
+                    AppLocalizations.of(context)!
+                        .conversationDeleteCount(_selectedIds.length),
+                    maxLines: 1,
+                    overflow: TextOverflow.clip,
+                  ),
                 ),
               ),
-            ),
-          )
+            )
           : null,
     );
   }
