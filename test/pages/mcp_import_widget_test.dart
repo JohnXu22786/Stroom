@@ -306,9 +306,8 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
       final strings = McpImportStrings.current;
-      final scriptStudioTitle = locale.languageCode == 'en'
-          ? 'Custom scripts'
-          : '自定义脚本';
+      final scriptStudioTitle =
+          locale.languageCode == 'en' ? 'Custom scripts' : '自定义脚本';
       final notifier = _ImportNotifier(withReviewRecord: true);
       await tester.pumpWidget(ProviderScope(
         overrides: [providerEntriesProvider.overrideWith((ref) => notifier)],
