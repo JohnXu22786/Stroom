@@ -33,7 +33,8 @@ extension _ChatPageUiExt on _ChatPageState {
     var jumpInProgress = false;
     var didRevealInitialSelection = false;
     final messageTileKeys = <String, GlobalKey>{};
-    final headingTileKeys = <String, GlobalKey>{};
+    var headingTileKeys = <String, GlobalKey>{};
+    String? renderedOutline;
     final messageListController = ScrollController();
     final headingListControllers = <String, ScrollController>{};
     final activeId = ref.read(activeConversationIdProvider);
@@ -151,6 +152,11 @@ extension _ChatPageUiExt on _ChatPageState {
           message: availableMessages.lastOrNull,
         );
       }
+      // Outgoing and incoming outlines coexist during the fade, even on A → B → A.
+      if (renderedOutline != selectedMessageId) {
+        renderedOutline = selectedMessageId;
+        headingTileKeys = <String, GlobalKey>{};
+      }
       final selectedOutlineMessage = availableMessages
           .where((message) => message.id == selectedMessageId)
           .firstOrNull;
@@ -250,14 +256,18 @@ extension _ChatPageUiExt on _ChatPageState {
                     '$id\u0000${entry.needle}\u0000${entry.occurrence}' ==
                     headingKey,
               );
-        final targetIndex = entryIndex + 1;
+        final targetIndex = entryIndex;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!panelContext.mounted || !controller.hasClients) {
             return;
           }
-          final key = entryIndex < 0
-              ? '$id\u0000message-start'
-              : '$id\u0000${entries[entryIndex].needle}\u0000${entries[entryIndex].occurrence}';
+          if (entryIndex < 0) {
+            if (controller.positions.length == 1 && controller.offset != 0) {
+              controller.jumpTo(0);
+            }
+            return;
+          }
+          final key = headingKey!;
           final tileContext = headingTileKeys[key]?.currentContext;
           if (tileContext != null) {
             Scrollable.ensureVisible(
@@ -269,9 +279,9 @@ extension _ChatPageUiExt on _ChatPageState {
             );
             return;
           }
-          if (attempt >= 8) return;
+          if (attempt >= 8 || controller.positions.length != 1) return;
           final position = controller.position;
-          final divisor = entries.length > 0 ? entries.length : 1;
+          final divisor = entries.length > 1 ? entries.length - 1 : 1;
           controller.jumpTo(
             (position.maxScrollExtent * targetIndex / divisor).clamp(
               0.0,
@@ -343,10 +353,38 @@ extension _ChatPageUiExt on _ChatPageState {
           (message) => message.id == selectedMessageId,
         );
         if (selected >= 0) revealMessage(selectedMessageId!, selected);
-        if (selected >= 0)
+        if (selected >= 0) {
           revealHeading(selectedMessageId!, selectedHeadingKey);
+        }
       }
 
+      final scale = MediaQuery.textScalerOf(panelContext);
+      final roles = [l.chatJumpAll, l.chatJumpUser, l.chatJumpAssistant];
+      final showSegments =
+          wide ||
+          (!compactPanel &&
+              panelViewportWidth >= 380 &&
+              scale.scale(14) <= 15 &&
+              roles.every((label) => label.runes.length <= 9));
+      Widget roleSegments() => SegmentedButton<int>(
+        showSelectedIcon: wide,
+        style: wide
+            ? null
+            : const ButtonStyle(
+                padding: WidgetStatePropertyAll(
+                  EdgeInsets.symmetric(horizontal: 4),
+                ),
+              ),
+        segments: [
+          for (final (index, label) in roles.indexed)
+            ButtonSegment(
+              value: index,
+              label: ConstrainedText(label, maxLines: 1),
+            ),
+        ],
+        selected: {roleFilter},
+        onSelectionChanged: (selection) => selectRoleFilter(selection.first),
+      );
       return RepaintBoundary(
         key: const ValueKey('chat-jump-panel'),
         child: SafeArea(
@@ -398,47 +436,50 @@ extension _ChatPageUiExt on _ChatPageState {
                     if (!wide)
                       Row(
                         children: [
-                          PopupMenuButton<int>(
-                            useRootNavigator: true,
-                            clipBehavior: Clip.antiAlias,
-                            tooltip: l.chatJumpMessages,
-                            initialValue: roleFilter,
-                            onSelected: selectRoleFilter,
-                            itemBuilder: (context) => [
-                              PopupMenuItem(
-                                value: 0,
-                                child: Text(l.chatJumpAll),
-                              ),
-                              PopupMenuItem(
-                                value: 1,
-                                child: Text(l.chatJumpUser),
-                              ),
-                              PopupMenuItem(
-                                value: 2,
-                                child: Text(l.chatJumpAssistant),
-                              ),
-                            ],
-                            child: SizedBox(
-                              height: 36,
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
+                          if (showSegments)
+                            Expanded(child: roleSegments())
+                          else
+                            PopupMenuButton<int>(
+                              useRootNavigator: true,
+                              clipBehavior: Clip.antiAlias,
+                              tooltip: l.chatJumpMessages,
+                              initialValue: roleFilter,
+                              onSelected: selectRoleFilter,
+                              itemBuilder: (context) => [
+                                PopupMenuItem(
+                                  value: 0,
+                                  child: Text(l.chatJumpAll),
                                 ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(switch (roleFilter) {
-                                      1 => l.chatJumpUser,
-                                      2 => l.chatJumpAssistant,
-                                      _ => l.chatJumpAll,
-                                    }),
-                                    const Icon(Icons.arrow_drop_down),
-                                  ],
+                                PopupMenuItem(
+                                  value: 1,
+                                  child: Text(l.chatJumpUser),
+                                ),
+                                PopupMenuItem(
+                                  value: 2,
+                                  child: Text(l.chatJumpAssistant),
+                                ),
+                              ],
+                              child: SizedBox(
+                                height: 36,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(switch (roleFilter) {
+                                        1 => l.chatJumpUser,
+                                        2 => l.chatJumpAssistant,
+                                        _ => l.chatJumpAll,
+                                      }),
+                                      const Icon(Icons.arrow_drop_down),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                          const Spacer(),
+                          if (!showSegments) const Spacer(),
                           IconButton(
                             tooltip: l.chatJumpPrevious,
                             onPressed: selectedIndex <= 0
@@ -490,27 +531,7 @@ extension _ChatPageUiExt on _ChatPageState {
                     else ...[
                       Row(
                         children: [
-                          Expanded(
-                            child: SegmentedButton<int>(
-                              segments: [
-                                ButtonSegment(
-                                  value: 0,
-                                  label: Text(l.chatJumpAll),
-                                ),
-                                ButtonSegment(
-                                  value: 1,
-                                  label: Text(l.chatJumpUser),
-                                ),
-                                ButtonSegment(
-                                  value: 2,
-                                  label: Text(l.chatJumpAssistant),
-                                ),
-                              ],
-                              selected: {roleFilter},
-                              onSelectionChanged: (selection) =>
-                                  selectRoleFilter(selection.first),
-                            ),
-                          ),
+                          Expanded(child: roleSegments()),
                           IconButton(
                             tooltip: l.chatJumpFirst,
                             onPressed: messages.isEmpty
@@ -548,23 +569,24 @@ extension _ChatPageUiExt on _ChatPageState {
                     Flexible(
                       child: LayoutBuilder(
                         builder: (context, constraints) {
-                          final messagePaneHeight = wide
-                              ? constraints.maxHeight
-                              : () {
-                                  final minPaneHeight =
-                                      constraints.maxHeight < 192
-                                      ? constraints.maxHeight / 2
-                                      : 96.0;
-                                  final maxPaneHeight =
-                                      (constraints.maxHeight - minPaneHeight)
-                                          .clamp(
-                                            minPaneHeight,
-                                            constraints.maxHeight,
-                                          );
-                                  return (constraints.maxHeight *
-                                          narrowMessagePaneFraction)
-                                      .clamp(minPaneHeight, maxPaneHeight);
-                                }();
+                          final dividerHeight = constraints.maxHeight < 240
+                              ? 20.0
+                              : 40.0;
+                          final listSpace =
+                              (constraints.maxHeight - dividerHeight).clamp(
+                                0.0,
+                                constraints.maxHeight,
+                              );
+                          final minimum =
+                              (96.0 / (listSpace == 0 ? 1 : listSpace)).clamp(
+                                .2,
+                                .5,
+                              );
+                          final fraction = narrowMessagePaneFraction.clamp(
+                            minimum,
+                            1 - minimum,
+                          );
+                          final messagePaneHeight = listSpace * fraction;
                           final messagesList = messages.isEmpty
                               ? Center(child: Text(l.chatEmptyConversation))
                               : ListView.builder(
@@ -661,6 +683,43 @@ extension _ChatPageUiExt on _ChatPageState {
                                     );
                                   },
                                 );
+                          Future<void> jump(
+                            String id,
+                            _MarkdownJumpEntry? entry,
+                          ) async {
+                            if (jumpInProgress) return;
+                            jumpInProgress = true;
+                            try {
+                              final panelRoute = ModalRoute.of(panelContext);
+                              final succeeded = entry == null
+                                  ? await _jumpToChatMessage(id, alignment: 0)
+                                  : await _jumpToMarkdownBlock(id, entry);
+                              if (!mounted ||
+                                  !panelContext.mounted ||
+                                  panelRoute?.isCurrent != true)
+                                return;
+                              if (!succeeded) {
+                                _showJumpRetry(
+                                  id,
+                                  entry: entry,
+                                  panelRoute: panelRoute,
+                                  selectionContext: panelContext,
+                                  onSelectionChanged: (key) =>
+                                      update(() => selectedHeadingKey = key),
+                                );
+                                return;
+                              }
+                              _jumpPanelSelectedConversationId = activeId;
+                              _jumpPanelSelectedMessageId = id;
+                              _jumpPanelSelectedHeadingKey = entry == null
+                                  ? null
+                                  : '$id\u0000${entry.needle}\u0000${entry.occurrence}';
+                              Navigator.of(panelContext).pop();
+                            } finally {
+                              jumpInProgress = false;
+                            }
+                          }
+
                           final headingsList = AnimatedSwitcher(
                             duration: MediaQuery.disableAnimationsOf(context)
                                 ? Duration.zero
@@ -694,59 +753,12 @@ extension _ChatPageUiExt on _ChatPageState {
                                   : panelViewportWidth >= 600
                                   ? (panelViewportWidth - 48).clamp(0.0, 640.0)
                                   : panelViewportWidth,
-                              (id, entry) async {
-                                if (jumpInProgress) return;
-                                jumpInProgress = true;
-                                try {
-                                  final panelRoute = ModalRoute.of(
-                                    panelContext,
-                                  );
-                                  final succeeded = entry == null
-                                      ? await _jumpToChatMessage(
-                                          id,
-                                          alignment: 0,
-                                        )
-                                      : await _jumpToMarkdownBlock(id, entry);
-                                  if (!succeeded) {
-                                    _showJumpRetry(
-                                      id,
-                                      entry: entry,
-                                      panelRoute: panelRoute,
-                                      selectionContext: panelContext,
-                                      onSelectionChanged: (key) => update(
-                                        () => selectedHeadingKey = key,
-                                      ),
-                                    );
-                                    return;
-                                  }
-                                  _jumpPanelSelectedConversationId = activeId;
-                                  _jumpPanelSelectedMessageId = id;
-                                  _jumpPanelSelectedHeadingKey = entry == null
-                                      ? null
-                                      : '${id}\u0000${entry.needle}\u0000${entry.occurrence}';
-                                  update(() {
-                                    selectedHeadingKey =
-                                        _jumpPanelSelectedHeadingKey;
-                                  });
-                                  revealHeading(
-                                    id,
-                                    _jumpPanelSelectedHeadingKey,
-                                  );
-                                  if (!wide && panelContext.mounted) {
-                                    Navigator.of(panelContext).pop();
-                                  }
-                                } finally {
-                                  jumpInProgress = false;
-                                }
-                              },
+                              jump,
                             ),
                           );
                           void adjustMessagePane(double delta) => update(() {
-                            narrowMessagePaneFraction =
-                                (narrowMessagePaneFraction + delta).clamp(
-                                  .2,
-                                  .8,
-                                );
+                            narrowMessagePaneFraction = (fraction + delta)
+                                .clamp(minimum, 1 - minimum);
                           });
                           final paneDivider = wide
                               ? const SizedBox(width: 1)
@@ -776,23 +788,21 @@ extension _ChatPageUiExt on _ChatPageState {
                                     focusable: true,
                                     label:
                                         '${l.chatJumpMessages}, ${l.chatJumpParagraphs}',
-                                    value:
-                                        '${(narrowMessagePaneFraction * 100).round()}%',
+                                    value: '${(fraction * 100).round()}%',
                                     increasedValue:
-                                        '${((narrowMessagePaneFraction + .05).clamp(.2, .8) * 100).round()}%',
+                                        '${((fraction + .05).clamp(minimum, 1 - minimum) * 100).round()}%',
                                     decreasedValue:
-                                        '${((narrowMessagePaneFraction - .05).clamp(.2, .8) * 100).round()}%',
+                                        '${((fraction - .05).clamp(minimum, 1 - minimum) * 100).round()}%',
                                     onIncrease: () => adjustMessagePane(.05),
                                     onDecrease: () => adjustMessagePane(-.05),
                                     child: GestureDetector(
                                       behavior: HitTestBehavior.opaque,
                                       onVerticalDragUpdate: (details) =>
                                           adjustMessagePane(
-                                            details.delta.dy /
-                                                constraints.maxHeight,
+                                            details.delta.dy / listSpace,
                                           ),
                                       child: SizedBox(
-                                        height: 20,
+                                        height: dividerHeight,
                                         child: Row(
                                           children: [
                                             Expanded(
@@ -808,7 +818,7 @@ extension _ChatPageUiExt on _ChatPageState {
                                               child: Icon(
                                                 Icons.drag_handle,
                                                 size: 18,
-                                                color: cs.onSurfaceVariant,
+                                                color: cs.primary,
                                               ),
                                             ),
                                             Expanded(
@@ -840,17 +850,16 @@ extension _ChatPageUiExt on _ChatPageState {
                                   child: Row(
                                     children: [
                                       Expanded(
-                                        child: Text(
+                                        child: ConstrainedText(
                                           title,
+                                          maxLines: 1,
                                           style: Theme.of(context)
                                               .textTheme
                                               .titleSmall
-                                              ?.copyWith(
-                                                color: cs.onSurfaceVariant,
-                                              ),
+                                              ?.copyWith(color: cs.primary),
                                         ),
                                       ),
-                                      if (trailing != null) trailing,
+                                      ?trailing,
                                     ],
                                   ),
                                 ),
@@ -858,6 +867,57 @@ extension _ChatPageUiExt on _ChatPageState {
                               ],
                             ),
                           );
+                          final counter = Text(
+                            '${selectedIndex < 0 ? 0 : selectedIndex + 1} / ${messages.length}',
+                            style: Theme.of(context).textTheme.labelMedium
+                                ?.copyWith(color: cs.onSurfaceVariant),
+                          );
+                          final iconOnly =
+                              compactPanel ||
+                              scale.scale(14) > 18 ||
+                              (!wide && panelViewportWidth < 360);
+                          void startMessage() =>
+                              jump(messages[selectedIndex].id, null);
+                          const startKey = ValueKey('chat-jump-message-start');
+                          final startAction = selectedIndex < 0
+                              ? null
+                              : iconOnly
+                              ? IconButton(
+                                  key: startKey,
+                                  tooltip: l.chatJumpMessageStart,
+                                  onPressed: startMessage,
+                                  icon: const Icon(
+                                    Icons.vertical_align_top,
+                                    size: 20,
+                                  ),
+                                  visualDensity: VisualDensity.compact,
+                                )
+                              : Flexible(
+                                  child: Align(
+                                    alignment: AlignmentDirectional.centerEnd,
+                                    widthFactor: 1,
+                                    child: TextButton.icon(
+                                      key: startKey,
+                                      style: TextButton.styleFrom(
+                                        visualDensity: VisualDensity.compact,
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 6,
+                                        ),
+                                        tapTargetSize:
+                                            MaterialTapTargetSize.shrinkWrap,
+                                      ),
+                                      icon: const Icon(
+                                        Icons.vertical_align_top,
+                                        size: 18,
+                                      ),
+                                      label: ConstrainedText(
+                                        l.chatJumpMessageStart,
+                                        maxLines: 1,
+                                      ),
+                                      onPressed: startMessage,
+                                    ),
+                                  ),
+                                );
                           if (wide) {
                             return Row(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -866,6 +926,7 @@ extension _ChatPageUiExt on _ChatPageState {
                                   child: pane(
                                     l.chatJumpMessages,
                                     messagesList,
+                                    trailing: counter,
                                     height: constraints.maxHeight,
                                   ),
                                 ),
@@ -883,15 +944,7 @@ extension _ChatPageUiExt on _ChatPageState {
                                     l.chatJumpParagraphs,
                                     headingsList,
                                     height: constraints.maxHeight,
-                                    trailing: Text(
-                                      '${l.chatJumpMessages} ${selectedIndex < 0 ? 0 : selectedIndex + 1} / ${messages.length}',
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .labelMedium
-                                          ?.copyWith(
-                                            color: cs.onSurfaceVariant,
-                                          ),
-                                    ),
+                                    trailing: startAction,
                                   ),
                                 ),
                               ],
@@ -903,6 +956,7 @@ extension _ChatPageUiExt on _ChatPageState {
                               pane(
                                 l.chatJumpMessages,
                                 messagesList,
+                                trailing: counter,
                                 height: messageHeight,
                               ),
                               paneDivider,
@@ -913,14 +967,8 @@ extension _ChatPageUiExt on _ChatPageState {
                                   height:
                                       constraints.maxHeight -
                                       messageHeight -
-                                      20,
-                                  trailing: Text(
-                                    '${l.chatJumpMessages} ${selectedIndex < 0 ? 0 : selectedIndex + 1} / ${messages.length}',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .labelMedium
-                                        ?.copyWith(color: cs.onSurfaceVariant),
-                                  ),
+                                      dividerHeight,
+                                  trailing: startAction,
                                 ),
                               ),
                             ],
@@ -1270,29 +1318,8 @@ extension _ChatPageUiExt on _ChatPageState {
       controller: scrollController,
       primary: false,
       key: ValueKey('chat-jump-headings-${message.id}'),
-      itemCount: entries.isEmpty ? 2 : entries.length + 1,
+      itemCount: entries.isEmpty ? 1 : entries.length,
       itemBuilder: (context, index) {
-        if (index == 0) {
-          return Semantics(
-            key: const ValueKey('chat-jump-message-start-semantics'),
-            button: true,
-            label: l.chatJumpMessageStart,
-            child: Material(
-              key: itemKeys?.putIfAbsent(
-                '${message.id}\u0000message-start',
-                GlobalKey.new,
-              ),
-              color: Colors.transparent,
-              child: ListTile(
-                key: const ValueKey('chat-jump-message-start'),
-                dense: true,
-                leading: const Icon(Icons.vertical_align_top),
-                title: Text(l.chatJumpMessageStart),
-                onTap: () => onJump(message.id, null),
-              ),
-            ),
-          );
-        }
         if (entries.isEmpty) {
           return Padding(
             padding: const EdgeInsets.all(12),
@@ -1304,7 +1331,7 @@ extension _ChatPageUiExt on _ChatPageState {
             ),
           );
         }
-        final entryIndex = index - 1;
+        final entryIndex = index;
         final entry = entries[entryIndex];
         final key =
             '${message.id}\u0000${entry.needle}\u0000${entry.occurrence}';
@@ -2038,26 +2065,19 @@ extension _ChatPageUiExt on _ChatPageState {
     if (!hasAttachedMessage) {
       final boundary = _chatContentStackKey.currentContext?.findRenderObject();
       if (boundary is RenderRepaintBoundary && boundary.attached) {
-        final capture = boundary.toImage(
-          pixelRatio: View.of(context).devicePixelRatio,
-        );
+        // Keep lazy-list materialization behind the last painted frame.
+        // toImageSync schedules rasterization without waiting for GPU readback.
         try {
-          final snapshot = await capture.timeout(
-            const Duration(milliseconds: 180),
+          final snapshot = boundary.toImageSync(
+            pixelRatio: View.of(context).devicePixelRatio,
           );
-          if (mounted && generation == _conversationLoadGeneration) {
-            final previous = _jumpViewportSnapshot;
-            setState(() => _jumpViewportSnapshot = snapshot);
-            if (previous != null) {
-              WidgetsBinding.instance.addPostFrameCallback(
-                (_) => previous.dispose(),
-              );
-            }
-          } else {
-            snapshot.dispose();
+          final previous = _jumpViewportSnapshot;
+          setState(() => _jumpViewportSnapshot = snapshot);
+          if (previous != null) {
+            WidgetsBinding.instance.addPostFrameCallback(
+              (_) => previous.dispose(),
+            );
           }
-        } on TimeoutException {
-          capture.then((snapshot) => snapshot.dispose());
         } on Object {
           // The heading jump still works if the transient viewport capture
           // cannot be produced on a platform without a readable layer.

@@ -3124,6 +3124,54 @@ void main() {
     }
   });
 
+  testWidgets(
+    'Jump keeps the split and the start action stable across rapid selections',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        shell(
+          initialMessages: [
+            for (final id in ['a', 'b'])
+              ChatMessage(
+                id: id,
+                role: 'assistant',
+                content: List.generate(
+                  14,
+                  (i) => '## Heading $id $i',
+                ).join('\n\n'),
+              ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('chat-jump')));
+      await tester.pumpAndSettle();
+      final divider = find.byKey(const ValueKey('chat-jump-pane-resize'));
+      final start = find.byKey(const ValueKey('chat-jump-message-start'));
+      final before = tester.getCenter(divider).dy;
+      await tester.drag(divider, const Offset(0, 85));
+      await tester.pumpAndSettle();
+      final after = tester.getCenter(divider).dy;
+      expect(after, greaterThan(before + 40));
+      for (final id in ['a', 'b', 'a']) {
+        await tester.tap(find.byKey(ValueKey('chat-jump-message-$id')));
+        await tester.pump(const Duration(milliseconds: 40));
+      }
+      await tester.pumpAndSettle();
+      expect(tester.getCenter(divider).dy, closeTo(after, 1));
+      final pinned = tester.getCenter(start);
+      await tester.drag(
+        find.byKey(const ValueKey('chat-jump-headings-a')),
+        const Offset(0, -180),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.getCenter(start), pinned);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('wide jump panel stays in a bounded floating dialog', (
     tester,
   ) async {
@@ -5753,6 +5801,9 @@ void main() {
     await tester.tap(headingRow);
     await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 1));
+    expect(panel, findsNothing);
+    await tester.tap(find.byKey(const ValueKey('chat-jump')));
+    await tester.pumpAndSettle();
     expect(
       tester.getSemantics(headingRow).hasFlag(ui.SemanticsFlag.isSelected),
       isTrue,
