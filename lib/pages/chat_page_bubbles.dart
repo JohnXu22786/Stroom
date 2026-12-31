@@ -1269,10 +1269,11 @@ extension _ChatPageBubblesExt on _ChatPageState {
     required bool isDark,
     required bool isStreaming,
     required String? activeId,
+    required ChatMessage? savedMessage,
   }) {
     final reasoningSections = _reasoningContents[message.id];
     final segments = _chatSegments[message.id];
-    final saved = _history.where((item) => item.id == message.id).firstOrNull;
+    final saved = savedMessage;
     final assistantAttachments = saved?.attachments ?? const <Attachment>[];
     final canFold = saved?.isStreaming != true && saved?.isError != true;
     final isWaitingForFirstToken =
@@ -1376,7 +1377,7 @@ extension _ChatPageBubblesExt on _ChatPageState {
     required int index,
     required bool isSentByMe,
   }) {
-    final chatMsg = _history.where((m) => m.id == message.id).firstOrNull;
+    final chatMsg = _historyMessageById(message.id);
     final hasAttachments = chatMsg?.attachments.isNotEmpty == true;
     // Only render the text bubble when the message actually has text:
     // attachment-only messages (files/images without any text) would

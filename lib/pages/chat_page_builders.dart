@@ -138,6 +138,13 @@ extension _ChatPageBuildersExt on _ChatPageState {
     required String? activeId,
     required InMemoryChatController controller,
   }) {
+    TextMessage? cachedActionMessage;
+    MessageActionRow? cachedActionRow;
+    bool? cachedActionStreaming;
+    late final activeHistoryMessage = _history
+        .where((message) => message.id == initialMessage.id)
+        .firstOrNull;
+
     Widget buildContents(Message message) {
       if (message is TextMessage) {
         return _buildTextMessage(
@@ -149,6 +156,16 @@ extension _ChatPageBuildersExt on _ChatPageState {
           isDark: isDark,
           isStreaming: isStreaming,
           activeId: activeId,
+          savedMessage: message.authorId == _aiUser.id
+              ? message.id == _streamingMsgId
+                    ? activeHistoryMessage
+                    : _historyMessageById(message.id)
+              : null,
+          cachedActions:
+              identical(cachedActionMessage, message) &&
+                  cachedActionStreaming == isStreaming
+              ? cachedActionRow
+              : null,
         );
       }
       if (message is TextStreamMessage) {
@@ -170,6 +187,31 @@ extension _ChatPageBuildersExt on _ChatPageState {
     // The same turn can expose process rows before and after the first
     // text token replaces TextStreamMessage with TextMessage.
     Widget buildMessage(Message message) {
+      if (message is TextMessage) {
+        final hasVisibleText =
+            _chatSegments[message.id]?.whereType<TextSegment>().any(
+              (segment) => segment.hasVisibleText,
+            ) ==
+            true;
+        if (message.id == _streamingMsgId && hasVisibleText) {
+          if (!identical(cachedActionMessage, message) ||
+              cachedActionStreaming != isStreaming ||
+              cachedActionRow == null) {
+            cachedActionRow = _buildMessageActionButtons(
+              context: context,
+              message: message,
+              isAi: message.authorId == _aiUser.id,
+              isStreaming: isStreaming,
+            );
+            cachedActionMessage = message;
+            cachedActionStreaming = isStreaming;
+          }
+        } else {
+          cachedActionMessage = null;
+          cachedActionRow = null;
+          cachedActionStreaming = null;
+        }
+      }
       final bubble = NotificationListener<ReadingSelectionStarted>(
         onNotification: (selection) {
           _readingSelections.add(selection);
@@ -206,10 +248,13 @@ extension _ChatPageBuildersExt on _ChatPageState {
       valueListenable: _streamingBubbleRevision,
       builder: (context, _, __) {
         final latestMessage =
-            controller.messages
-                .where((message) => message.id == initialMessage.id)
-                .firstOrNull ??
-            initialMessage;
+            index < controller.messages.length &&
+                controller.messages[index].id == initialMessage.id
+            ? controller.messages[index]
+            : controller.messages
+                      .where((message) => message.id == initialMessage.id)
+                      .firstOrNull ??
+                  initialMessage;
         return buildMessage(latestMessage);
       },
     );
@@ -350,18 +395,22 @@ extension _ChatPageBuildersExt on _ChatPageState {
     required bool isDark,
     required bool isStreaming,
     required String? activeId,
+    required ChatMessage? savedMessage,
+    MessageActionRow? cachedActions,
   }) {
     final isAi = message.authorId == _aiUser.id;
 
-    final actions = _buildMessageActionButtons(
-      context: context,
-      message: message,
-      isAi: isAi,
-      isStreaming: isStreaming,
-    );
+    final actions =
+        cachedActions ??
+        _buildMessageActionButtons(
+          context: context,
+          message: message,
+          isAi: isAi,
+          isStreaming: isStreaming,
+        );
     Widget? messageBubble;
     if (isAi) {
-      final chatMsg = _history.where((m) => m.id == message.id).firstOrNull;
+      final chatMsg = savedMessage;
       final hasStructuredPartialError =
           chatMsg?.isError == true &&
           chatMsg!.blocks?.any((block) => block is ErrorBlock) == true;
@@ -379,6 +428,7 @@ extension _ChatPageBuildersExt on _ChatPageState {
           isDark: isDark,
           isStreaming: isStreaming,
           activeId: activeId,
+          savedMessage: savedMessage,
         );
       }
     } else {
