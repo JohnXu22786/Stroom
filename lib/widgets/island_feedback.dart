@@ -891,14 +891,18 @@ class _FeedbackPresentationState extends State<_FeedbackPresentation>
                                     style: TextButton.styleFrom(
                                       minimumSize: const Size(48, 48),
                                       alignment: AlignmentDirectional.centerEnd,
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(12),
+                                      shape:
+                                          _TrailingInsetRoundedRectangleBorder(
+                                        textDirection:
+                                            Directionality.of(context),
                                       ),
-                                      padding: const EdgeInsetsDirectional.only(
-                                        start: 6,
-                                        end: 6,
+                                      padding: EdgeInsetsDirectional.only(
                                         top: 8,
                                         bottom: 8,
+                                        start: Directionality.of(context) ==
+                                                TextDirection.ltr
+                                            ? 14
+                                            : 17,
                                       ),
                                     ),
                                     onPressed: () =>
@@ -1016,4 +1020,25 @@ class _FeedbackStatusPainter extends CustomPainter {
       color != oldDelegate.color ||
       success != oldDelegate.success ||
       progress != oldDelegate.progress;
+}
+
+class _TrailingInsetRoundedRectangleBorder extends RoundedRectangleBorder {
+  const _TrailingInsetRoundedRectangleBorder({
+    required this.textDirection,
+  }) : super(borderRadius: const BorderRadius.all(Radius.circular(12)));
+
+  final TextDirection textDirection;
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) {
+    final direction = textDirection ?? this.textDirection;
+    final visualRect = direction == TextDirection.ltr
+        ? Rect.fromLTRB(rect.left + 14, rect.top, rect.right, rect.bottom)
+        : Rect.fromLTRB(rect.left, rect.top, rect.right - 10, rect.bottom);
+    return super.getOuterPath(visualRect, textDirection: direction);
+  }
+
+  @override
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
+      getOuterPath(rect, textDirection: textDirection);
 }

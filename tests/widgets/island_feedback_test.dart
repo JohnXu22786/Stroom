@@ -1,6 +1,66 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/widgets/island_feedback.dart';
+
+Rect _textRunRect(
+  WidgetTester tester,
+  Finder finder,
+  String text,
+) {
+  final paragraph = tester.renderObject<RenderParagraph>(finder);
+  final boxes = paragraph.getBoxesForSelection(
+    TextSelection(baseOffset: 0, extentOffset: text.length),
+  );
+  return boxes.map((box) {
+    final topLeft = paragraph.localToGlobal(Offset(box.left, box.top));
+    final bottomRight = paragraph.localToGlobal(Offset(box.right, box.bottom));
+    return Rect.fromPoints(topLeft, bottomRight);
+  }).reduce((a, b) => a.expandToInclude(b));
+}
+
+Rect _singleLineTextRunRect(
+  WidgetTester tester,
+  Finder finder,
+  String text,
+) {
+  final paragraph = tester.renderObject<RenderParagraph>(finder);
+  final painter = TextPainter(
+    text: paragraph.text,
+    textDirection: paragraph.textDirection,
+    textScaler: paragraph.textScaler,
+    locale: paragraph.locale,
+    strutStyle: paragraph.strutStyle,
+    textHeightBehavior: paragraph.textHeightBehavior,
+    textWidthBasis: paragraph.textWidthBasis,
+    maxLines: 1,
+  )..layout();
+  final box = painter
+      .getBoxesForSelection(
+        TextSelection(baseOffset: 0, extentOffset: text.length),
+      )
+      .single;
+  final unusedWidth = math.max(0, paragraph.size.width - painter.width);
+  final horizontalOffset = switch (paragraph.textAlign) {
+    TextAlign.center => unusedWidth / 2,
+    TextAlign.right => unusedWidth,
+    TextAlign.end =>
+      paragraph.textDirection == TextDirection.ltr ? unusedWidth : 0.0,
+    TextAlign.start =>
+      paragraph.textDirection == TextDirection.ltr ? 0.0 : unusedWidth,
+    _ => 0.0,
+  };
+  final topLeft = paragraph.localToGlobal(
+    Offset(box.left + horizontalOffset, box.top),
+  );
+  final bottomRight = paragraph.localToGlobal(
+    Offset(box.right + horizontalOffset, box.bottom),
+  );
+  painter.dispose();
+  return Rect.fromPoints(topLeft, bottomRight);
+}
 
 double _feedbackStatusProgress(WidgetTester tester) {
   final finder = find.byWidgetPredicate(
@@ -125,11 +185,16 @@ void main() {
       find.byKey(const ValueKey('island-feedback-close')),
     );
     final closeGlyph = tester.getRect(find.byIcon(Icons.close));
-    final message = tester.getRect(find.text('Imported image'));
+    final message = _singleLineTextRunRect(
+      tester,
+      find.text('Imported image'),
+      'Imported image',
+    );
 
     expect(status.left - surface.left, closeTo(12, 0.1));
     expect(surface.right - closeGlyph.right, closeTo(12, 0.1));
-    expect(closeGlyph.left - message.right, closeTo(12, 0.1));
+    expect(closeGlyph.left - message.right, closeTo(12, 0.25));
+    expect(closeGlyph.left + 5 - message.right, closeTo(17, 1));
     expect(closeHitArea.width, 48);
     expect(closeHitArea.right, closeTo(surface.right, 0.1));
     await tester.tap(find.byKey(const ValueKey('island-feedback-close')));
@@ -153,11 +218,12 @@ void main() {
       ),
     );
 
+    var actionCalls = 0;
     IslandFeedback.showText(
       caller,
       'Image added',
       actionLabel: 'Undo',
-      onAction: () {},
+      onAction: () => actionCalls++,
     );
     await tester.pumpAndSettle();
 
@@ -177,14 +243,19 @@ void main() {
       find.byKey(const ValueKey('island-feedback-close')),
     );
     final closeGlyph = tester.getRect(find.byIcon(Icons.close));
-    final actionLabel = tester.getRect(find.text('Undo'));
+    final actionInkRect = _singleLineTextRunRect(
+      tester,
+      find.text('Undo'),
+      'Undo',
+    );
     final actionTarget = tester.getRect(
       find.widgetWithText(TextButton, 'Undo'),
     );
 
     expect(status.left - surface.left, closeTo(12, 0.1));
     expect(surface.right - closeGlyph.right, closeTo(12, 0.1));
-    expect(closeGlyph.left - actionLabel.right, closeTo(18, 0.5));
+    expect(closeGlyph.left - actionInkRect.right, closeTo(12, 0.5));
+    expect(closeGlyph.left + 5 - actionInkRect.right, closeTo(17, 1));
     expect(actionTarget.width, greaterThanOrEqualTo(48));
     expect(actionTarget.height, greaterThanOrEqualTo(48));
     final actionStyle = tester
@@ -197,11 +268,43 @@ void main() {
     }) {
       final shape = actionStyle.shape!.resolve({state})!;
       expect(shape, isA<RoundedRectangleBorder>());
-      expect((shape as RoundedRectangleBorder).borderRadius,
-          BorderRadius.circular(12));
+      final inkBounds = (shape as RoundedRectangleBorder)
+          .getOuterPath(actionTarget)
+          .getBounds();
+      expect(inkBounds.left, closeTo(actionTarget.left + 14, 0.01));
+      expect(inkBounds.top, closeTo(actionTarget.top, 0.01));
+      expect(inkBounds.right, closeTo(actionTarget.right, 0.01));
+      expect(inkBounds.bottom, closeTo(actionTarget.bottom, 0.01));
     }
+    expect(actionInkRect.left, greaterThanOrEqualTo(actionTarget.left + 14));
+    expect(actionInkRect.right, lessThanOrEqualTo(actionTarget.right + 0.1));
     expect(closeHitArea.width, 48);
     expect(closeHitArea.right, closeTo(surface.right, 0.1));
+    await tester.tapAt(
+      Offset(actionTarget.left + 2, actionTarget.center.dy),
+    );
+    await tester.pump();
+    expect(actionCalls, 1);
+    expect(find.text('Image added'), findsNothing);
+
+    IslandFeedback.showText(
+      caller,
+      'Image added',
+      actionLabel: 'Undo',
+      onAction: () => actionCalls++,
+    );
+    await tester.pumpAndSettle();
+    final actionInkAtTextEnd = _singleLineTextRunRect(
+      tester,
+      find.text('Undo'),
+      'Undo',
+    );
+    await tester.tapAt(
+      Offset(actionInkAtTextEnd.right - 1, actionInkAtTextEnd.center.dy),
+    );
+    await tester.pump();
+    expect(actionCalls, 2);
+    expect(find.text('Image added'), findsNothing);
   });
 
   testWidgets('keeps compact actions inline and stacks narrow or large text', (
@@ -253,7 +356,11 @@ void main() {
     }
 
     await showAt(width: 390);
-    final inlineActionLabel = tester.getRect(find.text('撤销'));
+    final inlineActionInk = _singleLineTextRunRect(
+      tester,
+      find.text('撤销'),
+      '撤销',
+    );
     final inlineMessage = tester.getRect(find.text('图片已添加'));
     final inlineClose = tester.getRect(find.byIcon(Icons.close));
     final inlineCloseTarget = tester.getRect(
@@ -263,20 +370,33 @@ void main() {
       find.widgetWithText(TextButton, '撤销'),
     );
     expect(
-      inlineActionLabel.center.dy,
+      inlineActionInk.center.dy,
       closeTo(inlineMessage.center.dy, 1),
     );
-    expect(inlineClose.left - inlineActionLabel.right, closeTo(18, 0.5));
+    expect(inlineClose.left - inlineActionInk.right, closeTo(12, 0.5));
+    expect(inlineClose.left + 5 - inlineActionInk.right, closeTo(17, 1));
     expect(inlineActionTarget.width, greaterThanOrEqualTo(48));
     expect(inlineCloseTarget.width, 48);
+    final inlineShape = tester
+        .widget<TextButton>(find.widgetWithText(TextButton, '撤销'))
+        .style!
+        .shape!
+        .resolve({WidgetState.pressed})!;
+    final inlineInkBounds =
+        inlineShape.getOuterPath(inlineActionTarget).getBounds();
+    expect(inlineActionInk.left, greaterThanOrEqualTo(inlineInkBounds.left));
     expect(
-      inlineActionLabel.center.dx - inlineActionTarget.center.dx,
-      closeTo(4, 1),
+      inlineActionInk.right,
+      lessThanOrEqualTo(inlineInkBounds.right + 0.1),
     );
     expect(inlineActionTarget.right, lessThanOrEqualTo(inlineCloseTarget.left));
 
     await showAt(width: 320);
-    final stackedActionLabel = tester.getRect(find.text('撤销'));
+    final stackedActionInk = _singleLineTextRunRect(
+      tester,
+      find.text('撤销'),
+      '撤销',
+    );
     final stackedClose = tester.getRect(find.byIcon(Icons.close));
     final stackedCloseTarget = tester.getRect(
       find.byKey(const ValueKey('island-feedback-close')),
@@ -288,7 +408,8 @@ void main() {
       tester.getCenter(find.text('撤销')).dy,
       greaterThan(tester.getCenter(find.text('图片已添加')).dy),
     );
-    expect(stackedClose.left - stackedActionLabel.right, closeTo(18, 0.5));
+    expect(stackedClose.left - stackedActionInk.right, closeTo(12, 0.5));
+    expect(stackedClose.left + 5 - stackedActionInk.right, closeTo(17, 1));
     expect(stackedActionTarget.width, greaterThanOrEqualTo(48));
     expect(stackedCloseTarget.width, 48);
     expect(
@@ -308,23 +429,42 @@ void main() {
     );
     expect(
       tester.getRect(find.byIcon(Icons.close)).left -
-          tester.getRect(find.text('撤销')).right,
-      closeTo(18, 0.5),
+          _singleLineTextRunRect(tester, find.text('撤销'), '撤销').right,
+      closeTo(12, 0.5),
+    );
+    expect(
+      tester.getRect(find.byIcon(Icons.close)).left +
+          5 -
+          _singleLineTextRunRect(tester, find.text('撤销'), '撤销').right,
+      closeTo(17, 1),
     );
 
     await showAt(width: 700);
     expect(
       tester.getRect(find.byIcon(Icons.close)).left -
-          tester.getRect(find.text('撤销')).right,
-      closeTo(18, 0.5),
+          _singleLineTextRunRect(tester, find.text('撤销'), '撤销').right,
+      closeTo(12, 0.5),
+    );
+    expect(
+      tester.getRect(find.byIcon(Icons.close)).left +
+          5 -
+          _singleLineTextRunRect(tester, find.text('撤销'), '撤销').right,
+      closeTo(17, 1),
     );
     for (final kind in IslandFeedbackKind.values) {
       await showAt(width: 390, kind: kind);
       expect(
         tester.getRect(find.byIcon(Icons.close)).left -
-            tester.getRect(find.text('撤销')).right,
-        closeTo(18, 0.5),
+            _singleLineTextRunRect(tester, find.text('撤销'), '撤销').right,
+        closeTo(12, 0.5),
         reason: 'close spacing for $kind feedback',
+      );
+      expect(
+        tester.getRect(find.byIcon(Icons.close)).left +
+            5 -
+            _singleLineTextRunRect(tester, find.text('撤销'), '撤销').right,
+        closeTo(17, 1),
+        reason: 'painted close gap for $kind feedback',
       );
       expect(
         tester.getRect(find.widgetWithText(TextButton, '撤销')).width,
@@ -779,9 +919,9 @@ void main() {
     final surface = find.byKey(const ValueKey('island-feedback-surface'));
     final close = find.byKey(const ValueKey('island-feedback-close'));
     final message = find.textContaining('The selected image remains');
-    final action = find.text(
-      'Restore the original image and keep the imported copy available',
-    );
+    const actionText =
+        'Restore the original image and keep the imported copy available';
+    final action = find.text(actionText);
     expect(message, findsOneWidget);
     expect(action, findsOneWidget);
     final scrollViews = find.descendant(
@@ -792,9 +932,10 @@ void main() {
     final surfaceRect = tester.getRect(surface);
     final closeRect = tester.getRect(close);
     final closeGlyphRect = tester.getRect(find.byIcon(Icons.close));
-    final actionRect = tester.getRect(action);
-    final actionTargetRect = tester.getRect(find.widgetWithText(TextButton,
-        'Restore the original image and keep the imported copy available'));
+    final actionInkRect = _textRunRect(tester, action, actionText);
+    final actionTargetRect = tester.getRect(
+      find.widgetWithText(TextButton, actionText),
+    );
     final messageViewportRect = tester.getRect(scrollViews.first);
     final actionViewportRect = tester.getRect(scrollViews.last);
     expect(surfaceRect.left, greaterThanOrEqualTo(0));
@@ -809,7 +950,18 @@ void main() {
     );
     expect(closeRect.width, 48);
     expect(actionTargetRect.width, greaterThanOrEqualTo(48));
-    expect(actionRect.left - closeGlyphRect.right, closeTo(18, 0.5));
+    expect(actionInkRect.left - closeGlyphRect.right, closeTo(12, 0.5));
+    expect(actionInkRect.left - (closeGlyphRect.right - 5), closeTo(17, 1));
+    final rtlActionShape = tester
+        .widget<TextButton>(find.widgetWithText(TextButton, actionText))
+        .style!
+        .shape!
+        .resolve({WidgetState.pressed})!;
+    final rtlInkBounds = rtlActionShape
+        .getOuterPath(actionTargetRect, textDirection: TextDirection.rtl)
+        .getBounds();
+    expect(actionInkRect.left, greaterThanOrEqualTo(rtlInkBounds.left));
+    expect(actionInkRect.right, lessThanOrEqualTo(rtlInkBounds.right));
     expect(closeRect.top, greaterThanOrEqualTo(surfaceRect.top));
     expect(closeRect.bottom, lessThanOrEqualTo(surfaceRect.bottom));
     expect(
