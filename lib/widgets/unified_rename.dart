@@ -31,9 +31,27 @@ abstract final class UnifiedRenameAdapter {
     List<String> selectedPaths, {
     List<String>? renameFormatOptions,
     bool forceBatch = false,
+    Map<String, (bool, String?)>? expectedSources,
+    bool Function()? canContinue,
   }) async {
+    bool active() => context.mounted && (canContinue?.call() ?? true);
     final snapshot = await _readSnapshot();
-    if (!context.mounted) return null;
+    if (!active()) return null;
+    if (expectedSources != null) {
+      for (final entry in expectedSources.entries) {
+        final isFolder = snapshot.folders.contains(entry.key);
+        final stat = snapshot.files[entry.key];
+        final version = stat == null
+            ? null
+            : '${stat.size}:${stat.modified.microsecondsSinceEpoch}';
+        if (isFolder != entry.value.$1) {
+          throw DirectoryEntryUnavailable(entry.key);
+        }
+        if (!isFolder && version != entry.value.$2) {
+          throw DirectoryEntryUnavailable(entry.key);
+        }
+      }
+    }
     final strings = AppLocalizations.of(context)!;
     final selected = selectedPaths.toSet();
     final audioPaths = snapshot.audioPaths;
@@ -85,11 +103,16 @@ abstract final class UnifiedRenameAdapter {
             }
           },
         );
-        if (name == null) return null;
+        if (name == null || !active()) return null;
         final newName = normalizeSingleFolderName(name, path, currentName);
         if (newName == null || newName.isEmpty) return null;
         final target = _sibling(path, newName);
-        final result = await _rename(path, target);
+        final result = await _rename(
+          path,
+          target,
+          expectedSources: expectedSources,
+          canContinue: canContinue,
+        );
         return UnifiedRenameSession._create(
           [result],
           folderChanges: [true],
@@ -150,7 +173,7 @@ abstract final class UnifiedRenameAdapter {
           }
         },
       );
-      if (result == null) return null;
+      if (result == null || !active()) return null;
       final target = singleFileTargetPath(
         path,
         result.$1,
@@ -159,7 +182,12 @@ abstract final class UnifiedRenameAdapter {
         result.$2,
       );
       if (target == null) return null;
-      final change = await _rename(path, target);
+      final change = await _rename(
+        path,
+        target,
+        expectedSources: expectedSources,
+        canContinue: canContinue,
+      );
       return UnifiedRenameSession._create(
         [change],
         folderChanges: [false],
@@ -199,14 +227,25 @@ abstract final class UnifiedRenameAdapter {
         initialConfig: const BatchRenameConfig(sortField: SortField.name),
       ),
     );
-    if (plan == null || !context.mounted) return null;
+    if (plan == null || !active()) return null;
     final result = await showBatchRenameRunDialog(
       context: context,
       plan: plan,
       bridge: _bridge,
       readSnapshot: _readBatchSnapshot,
-      renameFile: (path, name) => _renameFileBase(path, name),
-      renameFolder: (path, name) => _renameFolderBase(path, name),
+      canContinue: canContinue,
+      renameFile: (path, name) => _renameFileBase(
+        path,
+        name,
+        expectedSources: expectedSources,
+        canContinue: canContinue,
+      ),
+      renameFolder: (path, name) => _renameFolderBase(
+        path,
+        name,
+        expectedSources: expectedSources,
+        canContinue: canContinue,
+      ),
     );
     if (result == null) return null;
     return UnifiedRenameSession._create(
@@ -451,7 +490,12 @@ abstract final class UnifiedRenameAdapter {
     String source,
     String target, {
     Set<String>? audioPaths,
+    Map<String, (bool, String?)>? expectedSources,
+    bool Function()? canContinue,
   }) async {
+    if (!(canContinue?.call() ?? true)) {
+      throw DirectoryEntryUnavailable(source);
+    }
     audioPaths ??= (await _readSnapshot()).audioPaths;
     final operation = await UnifiedFileOperations.plan(
       UnifiedFileAction.rename,
@@ -459,6 +503,15 @@ abstract final class UnifiedRenameAdapter {
       destination: target,
       audioPaths: audioPaths,
     );
+    final expected = expectedSources?[source];
+    if (expected != null &&
+        (operation.isFolder != expected.$1 ||
+            operation.sourceVersion != expected.$2)) {
+      throw DirectoryEntryUnavailable(source);
+    }
+    if (!(canContinue?.call() ?? true)) {
+      throw DirectoryEntryUnavailable(source);
+    }
     if (operation.hasConflict) throw DirectoryConflict(target);
     final actual = await operation.commit(
       policy: UnifiedConflictPolicy.keepBoth,
@@ -473,12 +526,16 @@ abstract final class UnifiedRenameAdapter {
     String path,
     String name, {
     Set<String>? audioPaths,
+    Map<String, (bool, String?)>? expectedSources,
+    bool Function()? canContinue,
   }) async {
     final extension = p.posix.extension(path);
     await _rename(
       path,
       _sibling(path, '$name$extension'),
       audioPaths: audioPaths,
+      expectedSources: expectedSources,
+      canContinue: canContinue,
     );
   }
 
@@ -486,8 +543,16 @@ abstract final class UnifiedRenameAdapter {
     String path,
     String name, {
     Set<String>? audioPaths,
+    Map<String, (bool, String?)>? expectedSources,
+    bool Function()? canContinue,
   }) async =>
-      _rename(path, _sibling(path, name), audioPaths: audioPaths);
+      _rename(
+        path,
+        _sibling(path, name),
+        audioPaths: audioPaths,
+        expectedSources: expectedSources,
+        canContinue: canContinue,
+      );
 
   static Future<String?> _singleName(
     BuildContext context,

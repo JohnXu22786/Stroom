@@ -27,6 +27,8 @@ Future<UnifiedTransferResult> showUnifiedTransfer(
   required Iterable<String> sourceFiles,
   String? destinationFolder,
   Set<String> audioPaths = const {},
+  Map<String, (bool, String?)>? expectedSources,
+  bool Function()? canContinue,
 }) async {
   final completed = <String, String>{};
   final skipped = <String>[];
@@ -40,7 +42,9 @@ Future<UnifiedTransferResult> showUnifiedTransfer(
       );
 
   bool active() =>
-      context.mounted && (ModalRoute.of(context)?.isCurrent ?? true);
+      context.mounted &&
+      (ModalRoute.of(context)?.isCurrent ?? true) &&
+      (canContinue?.call() ?? true);
 
   try {
     final folders = sourceFolders.toSet();
@@ -87,7 +91,11 @@ Future<UnifiedTransferResult> showUnifiedTransfer(
         audioPaths: audioPaths,
       );
       if (!context.mounted || !active()) return result(cancelled: true);
-      if (plan.isFolder != folders.contains(source)) {
+      final expected = expectedSources?[source];
+      if (plan.isFolder != folders.contains(source) ||
+          expected != null &&
+              (plan.isFolder != expected.$1 ||
+                  plan.sourceVersion != expected.$2)) {
         throw DirectoryEntryUnavailable(source);
       }
 

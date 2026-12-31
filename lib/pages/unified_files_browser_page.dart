@@ -1613,6 +1613,69 @@ class _UnifiedFilesBrowserPageState
       ? null
       : '${stat.size}:${stat.modified.microsecondsSinceEpoch}';
 
+  Map<String, (bool, String?)>? _captureSelectionRoots(Iterable<String> paths) {
+    final roots = paths.toSet();
+    if (roots.isEmpty) return null;
+    final result = <String, (bool, String?)>{};
+    for (final path in roots) {
+      final isFolder = _snapshot.folders.contains(path);
+      final stat = _snapshot.files[path];
+      if (isFolder == (stat != null)) return null;
+      final version = isFolder ? null : _versionForStat(stat);
+      result[path] = (isFolder, version);
+    }
+    return result;
+  }
+
+  Future<bool> _selectionRootsMatch(
+    Map<String, (bool, String?)> expected,
+  ) async {
+    try {
+      final store = await DirectoryMode.store('files');
+      for (final entry in expected.entries) {
+        if (entry.value.$1) {
+          final parent = FolderPathUtils.getParentFolderPath(entry.key);
+          final children = await store.list(parent);
+          if (!children.any(
+            (child) => child.path == entry.key && child.isFolder,
+          )) {
+            return false;
+          }
+        } else {
+          if (entry.value.$2 == null ||
+              await store.version(entry.key) != entry.value.$2) {
+            return false;
+          }
+        }
+      }
+      return mounted;
+    } on StateError {
+      return false;
+    } on FileSystemException {
+      return false;
+    }
+  }
+
+  void _reportUnavailableSelection(int count, {bool refresh = true}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          AppLocalizations.of(context)!
+              .taskFlowUiSelectedFilesUnavailable(count),
+        ),
+      ),
+    );
+    if (refresh) unawaited(_refresh.refresh());
+  }
+
+  bool _selectionMatches(Set<String> expected) {
+    final current = _activeSelection.toSet();
+    return mounted &&
+        current.length == expected.length &&
+        expected.containsAll(current);
+  }
+
   Future<void> _toggleMiniAudio(String path) async {
     _cancelPendingFileActivation();
     if (!widget.isVisible || !mounted) return;
@@ -1993,9 +2056,22 @@ class _UnifiedFilesBrowserPageState
     UnifiedDestinationOperation operation, {
     Set<String>? paths,
     String? destinationFolder,
+    Map<String, (bool, String?)>? expectedRoots,
+    bool Function()? canContinue,
   }) async {
-    final sources = _actionableSelection(paths ?? _activeSelection);
+    final selectionAtStart = (paths ?? _activeSelection).toSet();
+    final sources = _actionableSelection(selectionAtStart);
     if (sources.isEmpty) return;
+    bool isCurrent() =>
+        canContinue?.call() ?? _selectionMatches(selectionAtStart);
+    final expected = expectedRoots ?? _captureSelectionRoots(sources);
+    if (expected == null || !await _selectionRootsMatch(expected)) {
+      if (isCurrent()) {
+        _reportUnavailableSelection(expected?.length ?? sources.length);
+      }
+      return;
+    }
+    if (!mounted || !isCurrent()) return;
     final result = await showUnifiedTransfer(
       context,
       initialFolder: _folder,
@@ -2004,19 +2080,30 @@ class _UnifiedFilesBrowserPageState
       sourceFiles: sources.where(_snapshot.files.containsKey),
       destinationFolder: destinationFolder,
       audioPaths: _audioPaths,
+      expectedSources: expected,
+      canContinue: isCurrent,
     );
-    if (!mounted || result.cancelled) return;
+    if (!mounted || (result.cancelled && result.completed.isEmpty)) return;
     if (result.error != null) {
       final strings = AppLocalizations.of(context)!;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            operation == UnifiedDestinationOperation.copy
-                ? strings.fileManagerCopyFailed(result.error!)
-                : strings.fileManagerMoveFailed(result.error!),
+      if (result.error is StateError || result.error is FileSystemException) {
+        if (!isCurrent()) return;
+        _reportUnavailableSelection(
+          expected.length,
+          refresh: result.completed.isEmpty,
+        );
+        if (result.completed.isEmpty) return;
+      } else if (isCurrent()) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              operation == UnifiedDestinationOperation.copy
+                  ? strings.fileManagerCopyFailed(result.error!)
+                  : strings.fileManagerMoveFailed(result.error!),
+            ),
           ),
-        ),
-      );
+        );
+      }
     }
     if (result.completed.isNotEmpty) {
       await _refresh.refresh();
@@ -2083,8 +2170,10 @@ class _UnifiedFilesBrowserPageState
   Future<void> _renameSelection({
     Set<String>? paths,
     bool forceBatch = false,
+    Map<String, (bool, String?)>? expectedRoots,
   }) async {
-    final sources = _actionableSelection(paths ?? _activeSelection);
+    final selectionAtStart = (paths ?? _activeSelection).toSet();
+    final sources = _actionableSelection(selectionAtStart);
     if (sources.isEmpty || _renameRunning) return;
     final validSources = sources
         .where(
@@ -2094,6 +2183,14 @@ class _UnifiedFilesBrowserPageState
         )
         .toList();
     if (validSources.isEmpty) return;
+    final expected = expectedRoots ?? _captureSelectionRoots(validSources);
+    if (expected == null || !await _selectionRootsMatch(expected)) {
+      if (_selectionMatches(selectionAtStart)) {
+        _reportUnavailableSelection(expected?.length ?? validSources.length);
+      }
+      return;
+    }
+    if (!mounted || !_selectionMatches(selectionAtStart)) return;
     setState(() => _renameRunning = true);
     try {
       final session = await UnifiedRenameAdapter.show(
@@ -2101,6 +2198,8 @@ class _UnifiedFilesBrowserPageState
         validSources,
         renameFormatOptions: kTextFileFormats,
         forceBatch: forceBatch,
+        expectedSources: expected,
+        canContinue: () => _selectionMatches(selectionAtStart),
       );
       if (!mounted || session == null) return;
       _applyRenamePathChanges(session.changes, reverse: false);
@@ -2127,14 +2226,22 @@ class _UnifiedFilesBrowserPageState
       }
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppLocalizations.of(context)!
-                .fileManagerRenameFailed(error.toString()),
+      if (error is StateError || error is FileSystemException) {
+        if (_selectionMatches(selectionAtStart)) {
+          _reportUnavailableSelection(expected.length, refresh: false);
+        }
+        return;
+      }
+      if (_selectionMatches(selectionAtStart)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              AppLocalizations.of(context)!
+                  .fileManagerRenameFailed(error.toString()),
+            ),
           ),
-        ),
-      );
+        );
+      }
       await _load();
     } finally {
       if (mounted) {
@@ -2189,10 +2296,20 @@ class _UnifiedFilesBrowserPageState
     }
   }
 
-  Future<void> _deleteSelection({Set<String>? paths}) async {
-    final sources = _actionableSelection(paths ?? _activeSelection);
+  Future<void> _deleteSelection({
+    Set<String>? paths,
+    Map<String, (bool, String?)>? expectedRoots,
+  }) async {
+    final selectionAtStart = (paths ?? _activeSelection).toSet();
+    final sources = _actionableSelection(selectionAtStart);
     if (sources.isEmpty) return;
     final strings = AppLocalizations.of(context)!;
+    final expected = expectedRoots ?? _captureSelectionRoots(sources);
+    if (expected == null ||
+        sources.any((source) => !expected.containsKey(source))) {
+      _reportUnavailableSelection(sources.length);
+      return;
+    }
     final ordered = sources.toList()
       ..sort((a, b) => a.length.compareTo(b.length));
     final roots = <String>[];
@@ -2210,16 +2327,33 @@ class _UnifiedFilesBrowserPageState
           protectedSources: sources,
           audioPaths: _audioPaths,
         );
+        if (plan.isFolder != expected[source]!.$1 ||
+            plan.sourceVersion != expected[source]!.$2) {
+          throw DirectoryEntryUnavailable(source);
+        }
         plans.add((source, plan));
       }
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(strings.fileManagerDeleteFailed(error))),
-      );
+      if ((error is StateError || error is FileSystemException) &&
+          _selectionMatches(selectionAtStart)) {
+        _reportUnavailableSelection(expected.length);
+        return;
+      }
+      if (_selectionMatches(selectionAtStart)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(strings.fileManagerDeleteFailed(error))),
+        );
+        unawaited(_refresh.refresh());
+      }
       return;
     }
-    if (!mounted) return;
+    if (!mounted || !_selectionMatches(selectionAtStart)) return;
+    if (!await _selectionRootsMatch(expected)) {
+      if (!mounted || !_selectionMatches(selectionAtStart)) return;
+      _reportUnavailableSelection(expected.length);
+      return;
+    }
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -2249,7 +2383,16 @@ class _UnifiedFilesBrowserPageState
         ],
       ),
     );
-    if (confirmed != true || !mounted) return;
+    if (confirmed != true || !mounted || !_selectionMatches(selectionAtStart)) {
+      return;
+    }
+    if (!await _selectionRootsMatch(expected)) {
+      if (mounted && _selectionMatches(selectionAtStart)) {
+        _reportUnavailableSelection(expected.length);
+      }
+      return;
+    }
+    if (!mounted || !_selectionMatches(selectionAtStart)) return;
     Object? error;
     final completed = <String>{};
     final generation = _refresh.changeGeneration;
@@ -2263,6 +2406,7 @@ class _UnifiedFilesBrowserPageState
       }
     }
     if (!mounted) return;
+    final selectionWasCurrent = _selectionMatches(selectionAtStart);
     setState(() {
       _selection.removeAll(completed);
       if (completed.contains(_selected)) _selected = null;
@@ -2275,9 +2419,14 @@ class _UnifiedFilesBrowserPageState
       }
     } catch (_) {}
     if (error != null && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(strings.fileManagerDeleteFailed(error))),
-      );
+      if ((error is StateError || error is FileSystemException) &&
+          selectionWasCurrent) {
+        _reportUnavailableSelection(expected.length, refresh: false);
+      } else if (selectionWasCurrent) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(strings.fileManagerDeleteFailed(error))),
+        );
+      }
     }
   }
 
@@ -2285,21 +2434,13 @@ class _UnifiedFilesBrowserPageState
     _cancelPendingFileActivation();
     if (_isAudioCompanion(path)) return;
     final strings = AppLocalizations.of(context)!;
-    void showUnavailable() {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(strings.taskFlowUiSelectedFilesUnavailable(1)),
-        ),
-      );
-    }
+    void showUnavailable(int count) => _reportUnavailableSelection(count);
 
     final isFolder = _snapshot.folders.contains(path);
     final displayedVersion =
         isFolder ? null : _versionForStat(_snapshot.files[path]);
     if (!isFolder && displayedVersion == null) {
-      showUnavailable();
-      unawaited(_refresh.refresh());
+      showUnavailable(1);
       return;
     }
     _prepareItemSelection(path);
@@ -2310,6 +2451,12 @@ class _UnifiedFilesBrowserPageState
           widget.isVisible &&
           selectedAtOpen.length == selectedNow.length &&
           selectedAtOpen.containsAll(selectedNow);
+    }
+
+    final expectedRoots = _captureSelectionRoots(selectedAtOpen);
+    if (expectedRoots == null) {
+      if (selectionIsCurrent()) showUnavailable(selectedAtOpen.length);
+      return;
     }
 
     var toolActions = const <media_actions.UnifiedFileAction>[];
@@ -2332,30 +2479,13 @@ class _UnifiedFilesBrowserPageState
       }
     }
     if (!selectionIsCurrent()) return;
-    if (isFolder) {
-      if (!_snapshot.folders.contains(path)) return;
-    } else {
-      final currentSnapshotVersion = _versionForStat(_snapshot.files[path]);
-      if (currentSnapshotVersion != displayedVersion) {
-        if (!specializedRefreshNotified) showUnavailable();
-        unawaited(_refresh.refresh());
-        return;
+    if (!await _selectionRootsMatch(expectedRoots)) {
+      if (selectionIsCurrent() && !specializedRefreshNotified) {
+        showUnavailable(expectedRoots.length);
       }
-      try {
-        final store = await DirectoryMode.store('files');
-        if (await store.version(path) != displayedVersion) {
-          if (!specializedRefreshNotified) showUnavailable();
-          unawaited(_refresh.refresh());
-          return;
-        }
-        if (!selectionIsCurrent()) return;
-      } on DirectoryEntryUnavailable {
-        if (!specializedRefreshNotified) showUnavailable();
-        unawaited(_refresh.refresh());
-        return;
-      }
-      if (!selectionIsCurrent()) return;
+      return;
     }
+    if (!selectionIsCurrent()) return;
     final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
     final local = overlay.globalToLocal(position);
     final result = await showMenu<String>(
@@ -2401,20 +2531,12 @@ class _UnifiedFilesBrowserPageState
       ],
     );
     if (!selectionIsCurrent()) return;
-    if (result != null && !isFolder) {
-      try {
-        final store = await DirectoryMode.store('files');
-        if (await store.version(path) != displayedVersion) {
-          showUnavailable();
-          unawaited(_refresh.refresh());
-          return;
-        }
-        if (!selectionIsCurrent()) return;
-      } on DirectoryEntryUnavailable {
-        showUnavailable();
-        unawaited(_refresh.refresh());
+    if (result != null) {
+      if (!await _selectionRootsMatch(expectedRoots)) {
+        if (selectionIsCurrent()) showUnavailable(expectedRoots.length);
         return;
       }
+      if (!selectionIsCurrent()) return;
       if (!mounted) return;
     }
     if (result != null && result.startsWith('tool_')) {
@@ -2428,6 +2550,7 @@ class _UnifiedFilesBrowserPageState
       result,
       itemPath: path,
       selectionPaths: selectedAtOpen,
+      expectedRoots: expectedRoots,
     );
   }
 
@@ -2446,6 +2569,7 @@ class _UnifiedFilesBrowserPageState
     String? result, {
     String? itemPath,
     Set<String>? selectionPaths,
+    Map<String, (bool, String?)>? expectedRoots,
   }) async {
     final selected = selectionPaths ?? _activeSelection;
     switch (result) {
@@ -2459,21 +2583,23 @@ class _UnifiedFilesBrowserPageState
           }
         }
       case 'rename':
-        await _renameSelection(paths: selected);
+        await _renameSelection(paths: selected, expectedRoots: expectedRoots);
       case 'copy':
         await _transferSelection(
           UnifiedDestinationOperation.copy,
           paths: selected,
+          expectedRoots: expectedRoots,
         );
       case 'move':
         await _transferSelection(
           UnifiedDestinationOperation.move,
           paths: selected,
+          expectedRoots: expectedRoots,
         );
       case 'export':
         await _exportSelection(paths: selected);
       case 'delete':
-        await _deleteSelection(paths: selected);
+        await _deleteSelection(paths: selected, expectedRoots: expectedRoots);
     }
   }
 
@@ -2547,13 +2673,19 @@ class _UnifiedFilesBrowserPageState
       return KeyEventResult.handled;
     }
     if (command && key == LogicalKeyboardKey.keyV && _clipboard.isNotEmpty) {
+      final clipboardPaths = Set<String>.of(_clipboard);
+      final clipboardMoves = _clipboardMoves;
       unawaited(
         _transferSelection(
-          _clipboardMoves
+          clipboardMoves
               ? UnifiedDestinationOperation.move
               : UnifiedDestinationOperation.copy,
-          paths: Set<String>.of(_clipboard),
+          paths: clipboardPaths,
           destinationFolder: _folder,
+          canContinue: () =>
+              _clipboardMoves == clipboardMoves &&
+              _clipboard.length == clipboardPaths.length &&
+              _clipboard.containsAll(clipboardPaths),
         ),
       );
       return KeyEventResult.handled;
