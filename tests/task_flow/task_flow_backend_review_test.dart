@@ -971,14 +971,32 @@ void main() {
           .single;
       await Future<void>.delayed(const Duration(milliseconds: 550));
       final firstTaskId = downloads.idsByUrl['https://example.com/first']!;
-      await service.launchFlowMany(
-          'flow', [const FlowRunInput(text: 'https://example.com/second')]);
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+      // A fixed delay can leave the first flow holding its slot on slower
+      // runners. In that state the manual action bypasses the queue and can
+      // complete before the pause/cancel below.
+      final releaseDeadline = DateTime.now().add(const Duration(seconds: 5));
+      while (scheduler.holds(firstId) &&
+          DateTime.now().isBefore(releaseDeadline)) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+      expect(scheduler.holds(firstId), isFalse,
+          reason: 'CatCatch must release its slot while awaiting selection');
+      final secondId = (await service.launchFlowMany(
+          'flow', [const FlowRunInput(text: 'https://example.com/second')]))
+          .single;
+      final secondStartDeadline = DateTime.now().add(const Duration(seconds: 5));
+      while (!scheduler.holds(secondId) &&
+          DateTime.now().isBefore(secondStartDeadline)) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+      expect(scheduler.holds(secondId), isTrue,
+          reason: 'the second CatCatch flow must occupy the available slot');
       const media =
           MediaResource(url: 'https://x/one.mp4', name: 'one', ext: 'mp4');
       final selecting = service.performManualCatCatchAction(firstTaskId, true,
           (notifier) => notifier.selectMedia(firstTaskId, media));
-      expect(scheduler.queuedCount, 1);
+      expect(scheduler.queuedCount, 1,
+          reason: 'the manual selection must wait behind the second flow');
       if (stop == 'pause') {
         await service.pauseExecution(firstId);
       } else {
