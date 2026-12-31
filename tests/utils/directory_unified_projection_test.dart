@@ -59,8 +59,8 @@ class _FailingRecordDirectoryStore extends DirectoryStore {
 }
 
 class _SyntheticMediaStore extends DirectoryStore {
-  _SyntheticMediaStore(String base)
-      : super.native('files', documentsPath: base);
+  _SyntheticMediaStore(String base, {String root = 'files'})
+      : super.native(root, documentsPath: base);
 
   @override
   bool get canReuseNativeProbes => true;
@@ -95,23 +95,6 @@ void main() {
       await base.delete(recursive: true);
     }
   });
-
-  test('large media lists reuse recent probes and evict the oldest', () async {
-    final store = _SyntheticMediaStore(base.path);
-    final paths = List.generate(513, (index) => 'clip-$index.avi');
-    var probes = 0;
-    DirectoryLibrary.audioProbeOverrideForTesting = (_) async {
-      probes++;
-      return CatCatchMediaKind.audio;
-    };
-    final classify = DirectoryLibrary.audioOnlySharedContainerPathsForPaths;
-    expect(await classify(store, paths), hasLength(513));
-    expect(probes, 513);
-    expect(await classify(store, paths.skip(1)), hasLength(512));
-    expect(probes, 513);
-    expect(await classify(store, [paths.first]), {paths.first});
-    expect(probes, 514);
-  }, skip: kIsWeb);
 
   test('ambiguous media probes reuse only matching file versions', () async {
     final store = await DirectoryMode.store('files');
@@ -243,6 +226,31 @@ void main() {
         ['clip.avi'],
       ),
       {'clip.avi'},
+    );
+    expect(probes, 2);
+  }, skip: kIsWeb);
+
+  test('unrecognized media probes are retried instead of cached', () async {
+    final store = _SyntheticMediaStore(base.path);
+    var probes = 0;
+    DirectoryLibrary.audioProbeOverrideForTesting = (_) async {
+      probes++;
+      return probes == 1 ? CatCatchMediaKind.other : CatCatchMediaKind.audio;
+    };
+
+    expect(
+      await DirectoryLibrary.audioOnlySharedContainerPathsForPaths(
+        store,
+        ['uncertain.avi'],
+      ),
+      isEmpty,
+    );
+    expect(
+      await DirectoryLibrary.audioOnlySharedContainerPathsForPaths(
+        store,
+        ['uncertain.avi'],
+      ),
+      {'uncertain.avi'},
     );
     expect(probes, 2);
   }, skip: kIsWeb);
@@ -843,4 +851,38 @@ void main() {
       unorderedEquals(['voice.wav']),
     );
   });
+
+  test('media probe cache resists repeated scans and one-off paths', () async {
+    var probes = 0;
+    DirectoryLibrary.audioProbeOverrideForTesting = (_) async {
+      probes++;
+      return CatCatchMediaKind.audio;
+    };
+    final classify = DirectoryLibrary.audioOnlySharedContainerPathsForPaths;
+    final store = _SyntheticMediaStore(base.path, root: 'videos');
+    final paths = List.generate(10000, (index) => 'scan-$index.avi');
+    expect(await classify(store, paths), hasLength(paths.length));
+    for (final count in [513, 1000, 10000]) {
+      final repeatedPaths = paths.take(count).toList();
+      for (var scan = 0; scan < 2; scan++) {
+        final beforeScan = probes;
+        expect(await classify(store, repeatedPaths), hasLength(count));
+        expect(probes - beforeScan, lessThan(count - 400));
+      }
+    }
+
+    final replacementPaths =
+        List.generate(1000, (index) => 'replacement-$index.avi');
+    await classify(store, replacementPaths);
+    await classify(store, replacementPaths);
+    final beforeReplacementHit = probes;
+    await classify(store, replacementPaths);
+    expect(probes - beforeReplacementHit, lessThan(600));
+
+    final hotPaths = replacementPaths.take(10).toList();
+    final afterHotPaths = probes;
+    await classify(store, List.generate(1000, (index) => 'one-off-$index.avi'));
+    await classify(store, hotPaths);
+    expect(probes - afterHotPaths, 1000);
+  }, skip: kIsWeb);
 }
