@@ -6116,7 +6116,34 @@ class BackupService {
     final candidates = incomingFiles.toList();
     final store = await DirectoryMode.store('files');
     final currentFiles = await store.scanFiles();
-    final audioPaths = await _unifiedAudioPathsFor(store, currentFiles.keys);
+    final existingTextPathsByPrimary = <String, String>{
+      for (final path in currentFiles.keys)
+        if (path.toLowerCase().endsWith('.txt'))
+          path.substring(0, path.length - 4): path,
+    };
+    final incomingPrimaryPaths = <String>{};
+    final incomingAudioPaths = <String>{};
+    for (final incoming in candidates) {
+      final separator = incoming.path.indexOf('/');
+      if (separator < 0) continue;
+      final root = incoming.path.substring(0, separator);
+      if (!const {'files', 'pictures', 'videos', 'texts', 'tts_audio'}
+          .contains(root)) {
+        continue;
+      }
+      final path = incoming.path.substring(separator + 1);
+      if (path.toLowerCase().endsWith('.txt')) {
+        incomingPrimaryPaths.add(path.substring(0, path.length - 4));
+      }
+      if (root == 'tts_audio' ||
+          DirectoryFileKindClassifier.matches(path, DirectoryFileKind.audio)) {
+        incomingAudioPaths.add(path);
+      }
+    }
+    final audioPaths = await _unifiedAudioPathsFor(
+      store,
+      currentFiles.keys.where(incomingPrimaryPaths.contains),
+    );
     final fullLibraryRestoreWillClearCurrentFiles =
         _unifiedSelectionIncludesAllLibraries(selection) &&
             completeFileInventories.contains(
@@ -6128,15 +6155,15 @@ class BackupService {
             audioPaths: audioPaths) ||
         (completeFileInventories.contains(_unifiedUnknownFilesArchivePrefix) &&
             !_unifiedPathIsKnownType(path, audioPaths: audioPaths));
-    final remainingFiles = currentFiles.keys
-        .where((path) => !currentPathWillBeRemoved(path))
-        .toSet();
     final remainingAudio =
         audioPaths.where((path) => !currentPathWillBeRemoved(path)).toSet();
-    final remainingCompanionPrimaries = remainingFiles
-        .where((path) => path.toLowerCase().endsWith('.txt'))
-        .map((path) => path.substring(0, path.length - 4))
-        .toSet();
+    final remainingCompanionPrimaries = <String>{};
+    for (final path in incomingAudioPaths) {
+      final textPath = existingTextPathsByPrimary[path];
+      if (textPath != null && !currentPathWillBeRemoved(textPath)) {
+        remainingCompanionPrimaries.add(path);
+      }
+    }
     const ambiguousSharedAudioExtensions = {'avi', 'flv', 'mov', 'mpeg', 'mpg'};
     final incomingAudioOnly = <String>{};
     if (!kIsWeb) {
@@ -6148,9 +6175,11 @@ class BackupService {
           continue;
         }
         final path = incoming.path.substring(separator + 1);
+        final retainedTextPath = existingTextPathsByPrimary[path];
         if (!ambiguousSharedAudioExtensions
                 .contains(DirectoryFileKindClassifier.extension(path)) ||
-            !remainingCompanionPrimaries.contains(path)) {
+            retainedTextPath == null ||
+            currentPathWillBeRemoved(retainedTextPath)) {
           continue;
         }
         String? probePath = incoming.stagedPath;
@@ -6199,7 +6228,9 @@ class BackupService {
           ) ||
           root == 'tts_audio' ||
           incomingAudioOnly.contains(path);
-      if (isAudio && remainingCompanionPrimaries.contains(path)) {
+      if (isAudio &&
+          (remainingCompanionPrimaries.contains(path) ||
+              incomingAudioOnly.contains(path))) {
         throw const DataManagementPreflightException(
           '恢复音频会与保留的配对文本冲突。为避免数据丢失，已取消导入。',
         );
