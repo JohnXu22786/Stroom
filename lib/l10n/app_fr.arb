@@ -7629,5 +7629,13 @@
   "builtInPromptAlreadyAdded": "Ajouté",
   "builtInPromptCreateCopy": "Créer une copie",
   "builtInPromptAddedSnackbar": "{name} ajouté",
-  "builtInPromptAddFailed": "Impossible d’ajouter l’assistant. Réessayez."
+  "builtInPromptAddFailed": "Impossible d’ajouter l’assistant. Réessayez.",
+  "assistantImportUrlLabel": "URL du catalogue ou du fichier assistant",
+  "assistantImportAutomaticUpdates": "Mises à jour automatiques",
+  "assistantImportAutomaticUpdatesHint": "Vérifier les mises à jour des assistants importés.",
+  "assistantImportSafetyReview": "Examen de sécurité",
+  "assistantImportSafetyReviewHint": "Examiner les prompts avec le modèle configuré ; une utilisation de l’API peut être facturée.",
+  "assistantImportFileSection": "Depuis une URL de fichier",
+  "assistantImportLoadCatalog": "Lire le catalogue",
+  "assistantImportFileAction": "Importer le fichier assistant"
 }

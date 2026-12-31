@@ -7662,5 +7662,13 @@
   "inlineCameraBack": "Back",
   "inlineCameraTakePhoto": "Take photo",
   "inlineCameraMoreOptions": "More camera options",
-  "cameraCaptureSaveFailed": "Could not save camera preference."
+  "cameraCaptureSaveFailed": "Could not save camera preference.",
+  "assistantImportUrlLabel": "Catalog or assistant file URL",
+  "assistantImportAutomaticUpdates": "Automatic updates",
+  "assistantImportAutomaticUpdatesHint": "Check for updates to imported assistants.",
+  "assistantImportSafetyReview": "Safety review",
+  "assistantImportSafetyReviewHint": "Review prompts with the configured model; API usage may apply.",
+  "assistantImportFileSection": "From a file URL",
+  "assistantImportLoadCatalog": "Read catalog",
+  "assistantImportFileAction": "Import assistant file"
 }

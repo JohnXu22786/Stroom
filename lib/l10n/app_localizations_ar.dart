@@ -13398,6 +13398,32 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get cameraCaptureSaveFailed => 'تعذّر حفظ تفضيل الكاميرا.';
+
+  @override
+  String get assistantImportUrlLabel => 'عنوان الكتالوج أو ملف المساعد';
+
+  @override
+  String get assistantImportAutomaticUpdates => 'التحديثات التلقائية';
+
+  @override
+  String get assistantImportAutomaticUpdatesHint =>
+      'التحقق من تحديثات المساعدين المستوردين.';
+
+  @override
+  String get assistantImportSafetyReview => 'مراجعة السلامة';
+
+  @override
+  String get assistantImportSafetyReviewHint =>
+      'مراجعة المطالبات باستخدام النموذج المُعد؛ قد يؤدي ذلك إلى استخدام واجهة API.';
+
+  @override
+  String get assistantImportFileSection => 'من عنوان ملف';
+
+  @override
+  String get assistantImportLoadCatalog => 'قراءة الكتالوج';
+
+  @override
+  String get assistantImportFileAction => 'استيراد ملف المساعد';
 }
 
 /// The translations for Arabic, as used in Saudi Arabia (`ar_SA`).
@@ -26787,4 +26813,30 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String get cameraCaptureSaveFailed => 'تعذّر حفظ تفضيل الكاميرا.';
+
+  @override
+  String get assistantImportUrlLabel => 'عنوان الكتالوج أو ملف المساعد';
+
+  @override
+  String get assistantImportAutomaticUpdates => 'التحديثات التلقائية';
+
+  @override
+  String get assistantImportAutomaticUpdatesHint =>
+      'التحقق من تحديثات المساعدين المستوردين.';
+
+  @override
+  String get assistantImportSafetyReview => 'مراجعة السلامة';
+
+  @override
+  String get assistantImportSafetyReviewHint =>
+      'مراجعة المطالبات باستخدام النموذج المُعد؛ قد يؤدي ذلك إلى استخدام واجهة API.';
+
+  @override
+  String get assistantImportFileSection => 'من عنوان ملف';
+
+  @override
+  String get assistantImportLoadCatalog => 'قراءة الكتالوج';
+
+  @override
+  String get assistantImportFileAction => 'استيراد ملف المساعد';
 }

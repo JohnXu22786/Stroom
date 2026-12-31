@@ -13523,6 +13523,33 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get cameraCaptureSaveFailed =>
       'No se pudo guardar la preferencia de cámara.';
+
+  @override
+  String get assistantImportUrlLabel =>
+      'URL del catálogo o del archivo del asistente';
+
+  @override
+  String get assistantImportAutomaticUpdates => 'Actualizaciones automáticas';
+
+  @override
+  String get assistantImportAutomaticUpdatesHint =>
+      'Buscar actualizaciones de los asistentes importados.';
+
+  @override
+  String get assistantImportSafetyReview => 'Revisión de seguridad';
+
+  @override
+  String get assistantImportSafetyReviewHint =>
+      'Revisar las instrucciones con el modelo configurado; puede haber uso de API.';
+
+  @override
+  String get assistantImportFileSection => 'Desde una URL de archivo';
+
+  @override
+  String get assistantImportLoadCatalog => 'Leer catálogo';
+
+  @override
+  String get assistantImportFileAction => 'Importar archivo del asistente';
 }
 
 /// The translations for Spanish Castilian, as used in Spain (`es_ES`).
@@ -27039,4 +27066,31 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
   @override
   String get cameraCaptureSaveFailed =>
       'No se pudo guardar la preferencia de cámara.';
+
+  @override
+  String get assistantImportUrlLabel =>
+      'URL del catálogo o del archivo del asistente';
+
+  @override
+  String get assistantImportAutomaticUpdates => 'Actualizaciones automáticas';
+
+  @override
+  String get assistantImportAutomaticUpdatesHint =>
+      'Buscar actualizaciones de los asistentes importados.';
+
+  @override
+  String get assistantImportSafetyReview => 'Revisión de seguridad';
+
+  @override
+  String get assistantImportSafetyReviewHint =>
+      'Revisar las instrucciones con el modelo configurado; puede haber uso de API.';
+
+  @override
+  String get assistantImportFileSection => 'Desde una URL de archivo';
+
+  @override
+  String get assistantImportLoadCatalog => 'Leer catálogo';
+
+  @override
+  String get assistantImportFileAction => 'Importar archivo del asistente';
 }

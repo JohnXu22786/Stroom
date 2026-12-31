@@ -7596,5 +7596,13 @@
   "builtInPromptAlreadyAdded": "Added",
   "builtInPromptCreateCopy": "Create a copy",
   "builtInPromptAddedSnackbar": "Added {name}",
-  "builtInPromptAddFailed": "Could not add assistant. Try again."
+  "builtInPromptAddFailed": "Could not add assistant. Try again.",
+  "assistantImportUrlLabel": "Catalog or assistant file URL",
+  "assistantImportAutomaticUpdates": "Automatic updates",
+  "assistantImportAutomaticUpdatesHint": "Check for updates to imported assistants.",
+  "assistantImportSafetyReview": "Safety review",
+  "assistantImportSafetyReviewHint": "Review prompts with the configured model; API usage may apply.",
+  "assistantImportFileSection": "From a file URL",
+  "assistantImportLoadCatalog": "Read catalog",
+  "assistantImportFileAction": "Import assistant file"
 }

@@ -12628,6 +12628,30 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get cameraCaptureSaveFailed => '无法保存相机偏好设置。';
+
+  @override
+  String get assistantImportUrlLabel => '目录清单或助手文件 URL';
+
+  @override
+  String get assistantImportAutomaticUpdates => '自动更新';
+
+  @override
+  String get assistantImportAutomaticUpdatesHint => '检查已导入助手的更新。';
+
+  @override
+  String get assistantImportSafetyReview => '安全审查';
+
+  @override
+  String get assistantImportSafetyReviewHint => '使用当前配置的模型审查提示词，可能产生 API 用量。';
+
+  @override
+  String get assistantImportFileSection => '从文件 URL 导入';
+
+  @override
+  String get assistantImportLoadCatalog => '读取目录';
+
+  @override
+  String get assistantImportFileAction => '导入助手文件';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -25210,4 +25234,28 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get cameraCaptureSaveFailed => '无法保存相机偏好设置。';
+
+  @override
+  String get assistantImportUrlLabel => '目录清单或助手文件 URL';
+
+  @override
+  String get assistantImportAutomaticUpdates => '自动更新';
+
+  @override
+  String get assistantImportAutomaticUpdatesHint => '检查已导入助手的更新。';
+
+  @override
+  String get assistantImportSafetyReview => '安全审查';
+
+  @override
+  String get assistantImportSafetyReviewHint => '使用当前配置的模型审查提示词，可能产生 API 用量。';
+
+  @override
+  String get assistantImportFileSection => '从文件 URL 导入';
+
+  @override
+  String get assistantImportLoadCatalog => '读取目录';
+
+  @override
+  String get assistantImportFileAction => '导入助手文件';
 }

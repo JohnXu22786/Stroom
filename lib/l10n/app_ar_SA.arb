@@ -7676,5 +7676,13 @@
   "builtInPromptAlreadyAdded": "تمت الإضافة",
   "builtInPromptCreateCopy": "إنشاء نسخة",
   "builtInPromptAddedSnackbar": "تمت إضافة {name}",
-  "builtInPromptAddFailed": "تعذرت إضافة المساعد. حاول مرة أخرى."
+  "builtInPromptAddFailed": "تعذرت إضافة المساعد. حاول مرة أخرى.",
+  "assistantImportUrlLabel": "عنوان الكتالوج أو ملف المساعد",
+  "assistantImportAutomaticUpdates": "التحديثات التلقائية",
+  "assistantImportAutomaticUpdatesHint": "التحقق من تحديثات المساعدين المستوردين.",
+  "assistantImportSafetyReview": "مراجعة السلامة",
+  "assistantImportSafetyReviewHint": "مراجعة المطالبات باستخدام النموذج المُعد؛ قد يؤدي ذلك إلى استخدام واجهة API.",
+  "assistantImportFileSection": "من عنوان ملف",
+  "assistantImportLoadCatalog": "قراءة الكتالوج",
+  "assistantImportFileAction": "استيراد ملف المساعد"
 }

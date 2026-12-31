@@ -12956,6 +12956,31 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get cameraCaptureSaveFailed => 'カメラ設定を保存できませんでした。';
+
+  @override
+  String get assistantImportUrlLabel => 'カタログまたはアシスタントファイルの URL';
+
+  @override
+  String get assistantImportAutomaticUpdates => '自動更新';
+
+  @override
+  String get assistantImportAutomaticUpdatesHint => 'インポートしたアシスタントの更新を確認します。';
+
+  @override
+  String get assistantImportSafetyReview => '安全性の確認';
+
+  @override
+  String get assistantImportSafetyReviewHint =>
+      '設定済みモデルでプロンプトを確認します。API 使用料が発生する場合があります。';
+
+  @override
+  String get assistantImportFileSection => 'ファイル URL から';
+
+  @override
+  String get assistantImportLoadCatalog => 'カタログを読み込む';
+
+  @override
+  String get assistantImportFileAction => 'アシスタントファイルをインポート';
 }
 
 /// The translations for Japanese, as used in Japan (`ja_JP`).
@@ -25903,4 +25928,29 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get cameraCaptureSaveFailed => 'カメラ設定を保存できませんでした。';
+
+  @override
+  String get assistantImportUrlLabel => 'カタログまたはアシスタントファイルの URL';
+
+  @override
+  String get assistantImportAutomaticUpdates => '自動更新';
+
+  @override
+  String get assistantImportAutomaticUpdatesHint => 'インポートしたアシスタントの更新を確認します。';
+
+  @override
+  String get assistantImportSafetyReview => '安全性の確認';
+
+  @override
+  String get assistantImportSafetyReviewHint =>
+      '設定済みモデルでプロンプトを確認します。API 使用料が発生する場合があります。';
+
+  @override
+  String get assistantImportFileSection => 'ファイル URL から';
+
+  @override
+  String get assistantImportLoadCatalog => 'カタログを読み込む';
+
+  @override
+  String get assistantImportFileAction => 'アシスタントファイルをインポート';
 }

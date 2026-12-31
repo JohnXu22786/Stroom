@@ -13322,6 +13322,32 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cameraCaptureSaveFailed => 'Could not save camera preference.';
+
+  @override
+  String get assistantImportUrlLabel => 'Catalog or assistant file URL';
+
+  @override
+  String get assistantImportAutomaticUpdates => 'Automatic updates';
+
+  @override
+  String get assistantImportAutomaticUpdatesHint =>
+      'Check for updates to imported assistants.';
+
+  @override
+  String get assistantImportSafetyReview => 'Safety review';
+
+  @override
+  String get assistantImportSafetyReviewHint =>
+      'Review prompts with the configured model; API usage may apply.';
+
+  @override
+  String get assistantImportFileSection => 'From a file URL';
+
+  @override
+  String get assistantImportLoadCatalog => 'Read catalog';
+
+  @override
+  String get assistantImportFileAction => 'Import assistant file';
 }
 
 /// The translations for English, as used in the United States (`en_US`).
@@ -26497,4 +26523,30 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
 
   @override
   String get cameraCaptureSaveFailed => 'Could not save camera preference.';
+
+  @override
+  String get assistantImportUrlLabel => 'Catalog or assistant file URL';
+
+  @override
+  String get assistantImportAutomaticUpdates => 'Automatic updates';
+
+  @override
+  String get assistantImportAutomaticUpdatesHint =>
+      'Check for updates to imported assistants.';
+
+  @override
+  String get assistantImportSafetyReview => 'Safety review';
+
+  @override
+  String get assistantImportSafetyReviewHint =>
+      'Review prompts with the configured model; API usage may apply.';
+
+  @override
+  String get assistantImportFileSection => 'From a file URL';
+
+  @override
+  String get assistantImportLoadCatalog => 'Read catalog';
+
+  @override
+  String get assistantImportFileAction => 'Import assistant file';
 }

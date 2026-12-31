@@ -13491,6 +13491,33 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get cameraCaptureSaveFailed =>
       'Não foi possível salvar a preferência da câmera.';
+
+  @override
+  String get assistantImportUrlLabel =>
+      'URL do catálogo ou do arquivo do assistente';
+
+  @override
+  String get assistantImportAutomaticUpdates => 'Atualizações automáticas';
+
+  @override
+  String get assistantImportAutomaticUpdatesHint =>
+      'Verificar atualizações dos assistentes importados.';
+
+  @override
+  String get assistantImportSafetyReview => 'Revisão de segurança';
+
+  @override
+  String get assistantImportSafetyReviewHint =>
+      'Revisar prompts com o modelo configurado; pode haver uso de API.';
+
+  @override
+  String get assistantImportFileSection => 'De um URL de arquivo';
+
+  @override
+  String get assistantImportLoadCatalog => 'Ler catálogo';
+
+  @override
+  String get assistantImportFileAction => 'Importar arquivo do assistente';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -26974,4 +27001,31 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get cameraCaptureSaveFailed =>
       'Não foi possível salvar a preferência da câmera.';
+
+  @override
+  String get assistantImportUrlLabel =>
+      'URL do catálogo ou do arquivo do assistente';
+
+  @override
+  String get assistantImportAutomaticUpdates => 'Atualizações automáticas';
+
+  @override
+  String get assistantImportAutomaticUpdatesHint =>
+      'Verificar atualizações dos assistentes importados.';
+
+  @override
+  String get assistantImportSafetyReview => 'Revisão de segurança';
+
+  @override
+  String get assistantImportSafetyReviewHint =>
+      'Revisar prompts com o modelo configurado; pode haver uso de API.';
+
+  @override
+  String get assistantImportFileSection => 'De um URL de arquivo';
+
+  @override
+  String get assistantImportLoadCatalog => 'Ler catálogo';
+
+  @override
+  String get assistantImportFileAction => 'Importar arquivo do assistente';
 }

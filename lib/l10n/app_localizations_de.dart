@@ -13496,6 +13496,32 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get cameraCaptureSaveFailed =>
       'Kameraeinstellung konnte nicht gespeichert werden.';
+
+  @override
+  String get assistantImportUrlLabel => 'Katalog- oder Assistentendatei-URL';
+
+  @override
+  String get assistantImportAutomaticUpdates => 'Automatische Updates';
+
+  @override
+  String get assistantImportAutomaticUpdatesHint =>
+      'Nach Updates für importierte Assistenten suchen.';
+
+  @override
+  String get assistantImportSafetyReview => 'Sicherheitsprüfung';
+
+  @override
+  String get assistantImportSafetyReviewHint =>
+      'Prompts mit dem konfigurierten Modell prüfen; API-Nutzung kann anfallen.';
+
+  @override
+  String get assistantImportFileSection => 'Über eine Datei-URL';
+
+  @override
+  String get assistantImportLoadCatalog => 'Katalog lesen';
+
+  @override
+  String get assistantImportFileAction => 'Assistentendatei importieren';
 }
 
 /// The translations for German, as used in Germany (`de_DE`).
@@ -26983,4 +27009,30 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
   @override
   String get cameraCaptureSaveFailed =>
       'Kameraeinstellung konnte nicht gespeichert werden.';
+
+  @override
+  String get assistantImportUrlLabel => 'Katalog- oder Assistentendatei-URL';
+
+  @override
+  String get assistantImportAutomaticUpdates => 'Automatische Updates';
+
+  @override
+  String get assistantImportAutomaticUpdatesHint =>
+      'Nach Updates für importierte Assistenten suchen.';
+
+  @override
+  String get assistantImportSafetyReview => 'Sicherheitsprüfung';
+
+  @override
+  String get assistantImportSafetyReviewHint =>
+      'Prompts mit dem konfigurierten Modell prüfen; API-Nutzung kann anfallen.';
+
+  @override
+  String get assistantImportFileSection => 'Über eine Datei-URL';
+
+  @override
+  String get assistantImportLoadCatalog => 'Katalog lesen';
+
+  @override
+  String get assistantImportFileAction => 'Assistentendatei importieren';
 }

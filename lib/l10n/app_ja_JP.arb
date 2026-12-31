@@ -7629,5 +7629,13 @@
   "builtInPromptAlreadyAdded": "追加済み",
   "builtInPromptCreateCopy": "コピーを作成",
   "builtInPromptAddedSnackbar": "{name}を追加しました",
-  "builtInPromptAddFailed": "アシスタントを追加できませんでした。もう一度お試しください。"
+  "builtInPromptAddFailed": "アシスタントを追加できませんでした。もう一度お試しください。",
+  "assistantImportUrlLabel": "カタログまたはアシスタントファイルの URL",
+  "assistantImportAutomaticUpdates": "自動更新",
+  "assistantImportAutomaticUpdatesHint": "インポートしたアシスタントの更新を確認します。",
+  "assistantImportSafetyReview": "安全性の確認",
+  "assistantImportSafetyReviewHint": "設定済みモデルでプロンプトを確認します。API 使用料が発生する場合があります。",
+  "assistantImportFileSection": "ファイル URL から",
+  "assistantImportLoadCatalog": "カタログを読み込む",
+  "assistantImportFileAction": "アシスタントファイルをインポート"
 }

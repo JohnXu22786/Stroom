@@ -1192,12 +1192,21 @@ void main() {
       await tester.tap(find.text('导入助手'));
       await tester.pumpAndSettle();
       expect(find.text('连接远程助手目录，或通过助手文件 URL 导入。'), findsOneWidget);
-      expect(find.text('连接目录或导入文件'), findsOneWidget);
+      await tester.enterText(find.byType(TextField).last, 'https://example.com/catalog.json');
+      await tester.pumpAndSettle();
+      expect(find.text('读取目录'), findsOneWidget);
+      await tester.tap(find.widgetWithText(SwitchListTile, '自动更新'));
+      await tester.tap(find.widgetWithText(SwitchListTile, '安全审查'));
+      await tester.pumpAndSettle();
 
-      await tester.tap(find.text('连接目录或导入文件'));
+      await tester.tap(find.text('读取目录'));
       await tester.pumpAndSettle();
       expect(find.text('接入远程助手'), findsOneWidget);
-      expect(find.text('目录清单或助手文件 URL'), findsOneWidget);
+      expect(find.text('目录清单或助手文件 URL'), findsWidgets);
+      expect(
+        tester.widgetList<SwitchListTile>(find.byType(SwitchListTile)).map((tile) => tile.value),
+        everyElement(isTrue),
+      );
     });
 
     testWidgets('source tabs fit a narrow mobile viewport', (tester) async {
@@ -1220,7 +1229,9 @@ void main() {
 
       await tester.tap(find.text('导入助手'));
       await tester.pumpAndSettle();
-      expect(find.text('连接目录或导入文件'), findsOneWidget);
+      await tester.enterText(find.byType(TextField).last, 'https://example.com/catalog.json');
+      await tester.pumpAndSettle();
+      expect(find.text('读取目录'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       await tester.tap(find.byIcon(Icons.arrow_back));
@@ -1259,7 +1270,9 @@ void main() {
       expect(hintText.maxLines, isNull);
       expect(hintText.overflow, isNull);
       expect(find.byType(SingleChildScrollView), findsWidgets);
-      final importAction = find.text('连接目录或导入文件');
+      await tester.enterText(find.byType(TextField).last, 'https://example.com/catalog.json');
+      await tester.pumpAndSettle();
+      final importAction = find.text('读取目录');
       expect(importAction, findsOneWidget);
       await tester.ensureVisible(importAction);
       await tester.pumpAndSettle();

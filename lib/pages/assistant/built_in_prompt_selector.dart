@@ -5,7 +5,6 @@ import '../../l10n/app_localizations.dart';
 import '../../models/assistant.dart';
 import '../../models/built_in_prompts.dart';
 import '../../providers/assistant_provider.dart';
-import '../../services/assistant_catalog_service.dart';
 import 'assistant_remote_source_dialog.dart';
 
 import '../../widgets/constrained_text.dart';
@@ -268,11 +267,15 @@ class _BuiltInPromptSelectorDialogState
                         onPromptOpenExisting: _openExisting,
                       ),
                       _AssistantImportTab(
-                        onImport: () => showAssistantRemoteSourceDialog(
-                          context,
-                          ref,
-                          initialUrl: kDefaultAssistantCatalogUrl,
-                        ),
+                        onImport: (url, autoUpdate, reviewSafety) =>
+                            showAssistantRemoteSourceDialog(
+                              context,
+                              ref,
+                              initialUrl: url,
+                              initialAutoUpdate: autoUpdate,
+                              initialReviewSafety: reviewSafety,
+                              autoLoadCatalog: false,
+                            ),
                       ),
                     ],
                   ),
@@ -560,10 +563,25 @@ class _BuiltInPromptRow extends StatelessWidget {
   }
 }
 
-class _AssistantImportTab extends StatelessWidget {
-  final VoidCallback onImport;
+class _AssistantImportTab extends StatefulWidget {
+  final void Function(String url, bool autoUpdate, bool reviewSafety) onImport;
 
   const _AssistantImportTab({required this.onImport});
+
+  @override
+  State<_AssistantImportTab> createState() => _AssistantImportTabState();
+}
+
+class _AssistantImportTabState extends State<_AssistantImportTab> {
+  final _urlController = TextEditingController();
+  bool _autoUpdate = false;
+  bool _reviewSafety = false;
+
+  @override
+  void dispose() {
+    _urlController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -571,32 +589,88 @@ class _AssistantImportTab extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(24, 36, 24, 24),
+      padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Icon(Icons.link, size: 48, color: colorScheme.primary),
-          const SizedBox(height: 20),
-          ConstrainedText(
+          Text(
             strings.assistantImportTab,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.headlineSmall,
+            style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: 12),
           Text(
             strings.assistantImportHint,
-            textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodyLarge
                 ?.copyWith(color: colorScheme.onSurfaceVariant),
           ),
-          const SizedBox(height: 28),
+          const SizedBox(height: 20),
+          TextField(
+            controller: _urlController,
+            keyboardType: TextInputType.url,
+            textInputAction: TextInputAction.done,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              labelText: strings.assistantImportUrlLabel,
+              hintText: 'https://',
+              border: const OutlineInputBorder(),
+              suffixIcon: IconButton(
+                tooltip: strings.assistantImportUrlLabel,
+                onPressed: () {
+                  _urlController.clear();
+                  setState(() {});
+                },
+                icon: const Icon(Icons.close),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(strings.assistantImportAutomaticUpdates),
+            subtitle: Text(strings.assistantImportAutomaticUpdatesHint),
+            value: _autoUpdate,
+            onChanged: (value) => setState(() => _autoUpdate = value),
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(strings.assistantImportSafetyReview),
+            subtitle: Text(strings.assistantImportSafetyReviewHint),
+            value: _reviewSafety,
+            onChanged: (value) => setState(() => _reviewSafety = value),
+          ),
+          const Divider(height: 24),
+          Text(
+            strings.assistantImportFileSection,
+            style: Theme.of(context).textTheme.labelLarge,
+          ),
+          const SizedBox(height: 8),
           FilledButton.icon(
-            onPressed: onImport,
-            icon: const Icon(Icons.download),
+            onPressed: _urlController.text.trim().isEmpty
+                ? null
+                : () => widget.onImport(
+                    _urlController.text.trim(),
+                    _autoUpdate,
+                    _reviewSafety,
+                  ),
+            icon: const Icon(Icons.link),
             label: ConstrainedText(
-              strings.assistantImportAction,
+              strings.assistantImportLoadCatalog,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: _urlController.text.trim().isEmpty
+                ? null
+                : () => widget.onImport(
+                    _urlController.text.trim(),
+                    _autoUpdate,
+                    _reviewSafety,
+                  ),
+            icon: const Icon(Icons.upload_file),
+            label: ConstrainedText(
+              strings.assistantImportFileAction,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),

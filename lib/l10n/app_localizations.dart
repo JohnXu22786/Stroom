@@ -22127,6 +22127,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not save camera preference.'**
   String get cameraCaptureSaveFailed;
+
+  /// No description provided for @assistantImportUrlLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Catalog or assistant file URL'**
+  String get assistantImportUrlLabel;
+
+  /// No description provided for @assistantImportAutomaticUpdates.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic updates'**
+  String get assistantImportAutomaticUpdates;
+
+  /// No description provided for @assistantImportAutomaticUpdatesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Check for updates to imported assistants.'**
+  String get assistantImportAutomaticUpdatesHint;
+
+  /// No description provided for @assistantImportSafetyReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Safety review'**
+  String get assistantImportSafetyReview;
+
+  /// No description provided for @assistantImportSafetyReviewHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Review prompts with the configured model; API usage may apply.'**
+  String get assistantImportSafetyReviewHint;
+
+  /// No description provided for @assistantImportFileSection.
+  ///
+  /// In en, this message translates to:
+  /// **'From a file URL'**
+  String get assistantImportFileSection;
+
+  /// No description provided for @assistantImportLoadCatalog.
+  ///
+  /// In en, this message translates to:
+  /// **'Read catalog'**
+  String get assistantImportLoadCatalog;
+
+  /// No description provided for @assistantImportFileAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Import assistant file'**
+  String get assistantImportFileAction;
 }
 
 class _AppLocalizationsDelegate

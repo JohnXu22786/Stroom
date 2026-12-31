@@ -7629,5 +7629,13 @@
   "builtInPromptAlreadyAdded": "Hinzugefügt",
   "builtInPromptCreateCopy": "Kopie erstellen",
   "builtInPromptAddedSnackbar": "{name} hinzugefügt",
-  "builtInPromptAddFailed": "Assistent konnte nicht hinzugefügt werden. Erneut versuchen."
+  "builtInPromptAddFailed": "Assistent konnte nicht hinzugefügt werden. Erneut versuchen.",
+  "assistantImportUrlLabel": "Katalog- oder Assistentendatei-URL",
+  "assistantImportAutomaticUpdates": "Automatische Updates",
+  "assistantImportAutomaticUpdatesHint": "Nach Updates für importierte Assistenten suchen.",
+  "assistantImportSafetyReview": "Sicherheitsprüfung",
+  "assistantImportSafetyReviewHint": "Prompts mit dem konfigurierten Modell prüfen; API-Nutzung kann anfallen.",
+  "assistantImportFileSection": "Über eine Datei-URL",
+  "assistantImportLoadCatalog": "Katalog lesen",
+  "assistantImportFileAction": "Assistentendatei importieren"
 }

@@ -12948,6 +12948,31 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get cameraCaptureSaveFailed => '카메라 설정을 저장하지 못했습니다.';
+
+  @override
+  String get assistantImportUrlLabel => '카탈로그 또는 어시스턴트 파일 URL';
+
+  @override
+  String get assistantImportAutomaticUpdates => '자동 업데이트';
+
+  @override
+  String get assistantImportAutomaticUpdatesHint => '가져온 어시스턴트의 업데이트를 확인합니다.';
+
+  @override
+  String get assistantImportSafetyReview => '안전성 검토';
+
+  @override
+  String get assistantImportSafetyReviewHint =>
+      '설정된 모델로 프롬프트를 검토합니다. API 사용량이 발생할 수 있습니다.';
+
+  @override
+  String get assistantImportFileSection => '파일 URL에서';
+
+  @override
+  String get assistantImportLoadCatalog => '카탈로그 읽기';
+
+  @override
+  String get assistantImportFileAction => '어시스턴트 파일 가져오기';
 }
 
 /// The translations for Korean, as used in Republic of Korea (`ko_KR`).
@@ -25887,4 +25912,29 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get cameraCaptureSaveFailed => '카메라 설정을 저장하지 못했습니다.';
+
+  @override
+  String get assistantImportUrlLabel => '카탈로그 또는 어시스턴트 파일 URL';
+
+  @override
+  String get assistantImportAutomaticUpdates => '자동 업데이트';
+
+  @override
+  String get assistantImportAutomaticUpdatesHint => '가져온 어시스턴트의 업데이트를 확인합니다.';
+
+  @override
+  String get assistantImportSafetyReview => '안전성 검토';
+
+  @override
+  String get assistantImportSafetyReviewHint =>
+      '설정된 모델로 프롬프트를 검토합니다. API 사용량이 발생할 수 있습니다.';
+
+  @override
+  String get assistantImportFileSection => '파일 URL에서';
+
+  @override
+  String get assistantImportLoadCatalog => '카탈로그 읽기';
+
+  @override
+  String get assistantImportFileAction => '어시스턴트 파일 가져오기';
 }

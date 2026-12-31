@@ -13557,6 +13557,33 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get cameraCaptureSaveFailed =>
       'Impossible d’enregistrer la préférence de caméra.';
+
+  @override
+  String get assistantImportUrlLabel =>
+      'URL du catalogue ou du fichier assistant';
+
+  @override
+  String get assistantImportAutomaticUpdates => 'Mises à jour automatiques';
+
+  @override
+  String get assistantImportAutomaticUpdatesHint =>
+      'Vérifier les mises à jour des assistants importés.';
+
+  @override
+  String get assistantImportSafetyReview => 'Examen de sécurité';
+
+  @override
+  String get assistantImportSafetyReviewHint =>
+      'Examiner les prompts avec le modèle configuré ; une utilisation de l’API peut être facturée.';
+
+  @override
+  String get assistantImportFileSection => 'Depuis une URL de fichier';
+
+  @override
+  String get assistantImportLoadCatalog => 'Lire le catalogue';
+
+  @override
+  String get assistantImportFileAction => 'Importer le fichier assistant';
 }
 
 /// The translations for French, as used in France (`fr_FR`).
@@ -27105,4 +27132,31 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
   @override
   String get cameraCaptureSaveFailed =>
       'Impossible d’enregistrer la préférence de caméra.';
+
+  @override
+  String get assistantImportUrlLabel =>
+      'URL du catalogue ou du fichier assistant';
+
+  @override
+  String get assistantImportAutomaticUpdates => 'Mises à jour automatiques';
+
+  @override
+  String get assistantImportAutomaticUpdatesHint =>
+      'Vérifier les mises à jour des assistants importés.';
+
+  @override
+  String get assistantImportSafetyReview => 'Examen de sécurité';
+
+  @override
+  String get assistantImportSafetyReviewHint =>
+      'Examiner les prompts avec le modèle configuré ; une utilisation de l’API peut être facturée.';
+
+  @override
+  String get assistantImportFileSection => 'Depuis une URL de fichier';
+
+  @override
+  String get assistantImportLoadCatalog => 'Lire le catalogue';
+
+  @override
+  String get assistantImportFileAction => 'Importer le fichier assistant';
 }
