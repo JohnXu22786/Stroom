@@ -7666,5 +7666,484 @@
   "inlineCameraBack": "رجوع",
   "inlineCameraTakePhoto": "التقاط صورة",
   "inlineCameraMoreOptions": "المزيد من خيارات الكاميرا",
-  "cameraCaptureSaveFailed": "تعذّر حفظ تفضيل الكاميرا."
+  "cameraCaptureSaveFailed": "تعذّر حفظ تفضيل الكاميرا.",
+  "llmCliLogin": "تسجيل الدخول عبر المتصفح",
+  "llmWebsiteImportGuide": "سجّل الدخول في المتصفح المدمج وتحقق من الحساب. إذا توفر الاستيراد، استورد البيانات واحفظها هنا. يمكنك أيضًا إدخالها يدويًا.",
+  "llmWebsiteImported": "تم استيراد بيانات الدخول. تحقق من الحساب واحفظه.",
+  "llmWebsiteManualReturn": "بعد تسجيل الدخول، عُد إلى هنا وأدخل بيانات الاعتماد يدويًا ثم احفظها.",
+  "llmAccountAuthSource": "مصدر المصادقة: {source}",
+  "llmAccountUiAWSCredentials": "بيانات اعتماد AWS JSON",
+  "@llmAccountUiAWSCredentials": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAuthenticationMethod": "طريقة المصادقة",
+  "@llmAccountUiAuthenticationMethod": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiCheckZed": "تحقق من سلسلة المفاتيح Zed؟",
+  "@llmAccountUiCheckZed": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiCredentialsNot": "لم يتم استيراد بيانات الاعتماد. ربما تم تغيير عنصر سلسلة المفاتيح، أو تم رفض الوصول إليه، أو أن التخزين الآمن غير متوفر.",
+  "@llmAccountUiCredentialsNot": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiCredentialsText": "أوراق الاعتماد",
+  "@llmAccountUiCredentialsText": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLegacyOAuth": "OAuth القديم (غير مدعوم)",
+  "@llmAccountUiLegacyOAuth": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLogIn": "قم بتسجيل الدخول إلى Trae SOLO داخل Stroom",
+  "@llmAccountUiLogIn": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLoginCallbacks": "يتم تلقي عمليات رد اتصال تسجيل الدخول محليًا فقط وكتابتها إلى مخزن بيانات الاعتماد الآمن؛ لا يتم حفظ عناوين رد الاتصال أو سجل التصفح.",
+  "@llmAccountUiLoginCallbacks": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLoginMeta": "تسجيل الدخول كود ميتا ميوز",
+  "@llmAccountUiLoginMeta": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLoginTo": "قم بتسجيل الدخول إلى Kimi Code CLI",
+  "@llmAccountUiLoginTo": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLoginToKilo": "الدخول إلى كيلو كود",
+  "@llmAccountUiLoginToKilo": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiMetaMuseOAuth": "يفتح Meta Muse OAuth فقط دليل النموذج الذي حصل عليه حساب الاشتراك من واجهة برمجة التطبيقات (API).",
+  "@llmAccountUiMetaMuseOAuth": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPleaseEnterYourCredentials": "الرجاء إدخال بيانات الاعتماد الخاصة بك.",
+  "@llmAccountUiPleaseEnterYourCredentials": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiProviderText": "مزود",
+  "@llmAccountUiProviderText": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiQoderOAuth": "يتطلب Qoder OAuth من مسؤول الخدمة توفير تفويض OAuth الكامل والرمز المميز وعنوان URL لمعلومات المستخدم وبيانات اعتماد العميل. يتم فقط حفظ مفتاح DashScope API وبيانات اعتماد OAuth الحساسة في التخزين الآمن للنظام الأساسي بعد التفويض؛ لا يتم استخدام ملفات تعريف الارتباط للمتصفح. لم يتم تعريف منحة التحديث المنبع؛ يرجى إعادة التفويض إذا انتهت صلاحية بيانات الاعتماد.",
+  "@llmAccountUiQoderOAuth": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiReAuthentication": "إعادة المصادقة مطلوبة",
+  "@llmAccountUiReAuthentication": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiReauthenticateThe": "قم بإعادة مصادقة تكوين تسجيل الدخول المستقل لـ CLI لهذا الحساب.",
+  "@llmAccountUiReauthenticateThe": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiServiceProvider": "الافتراضي لمزود الخدمة",
+  "@llmAccountUiServiceProvider": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiThisAuthentication": "لا تتطلب طريقة المصادقة هذه إدخال بيانات الاعتماد",
+  "@llmAccountUiThisAuthentication": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiUpstreamAuthentication": "فشلت المصادقة الأولية",
+  "@llmAccountUiUpstreamAuthentication": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiXAIOAuth": "يفتح xAI OAuth فقط دليل النموذج الذي حصل عليه الحساب من واجهة برمجة التطبيقات (API).",
+  "@llmAccountUiXAIOAuth": {
+    "description": "Account management UI copy."
+  },
+  "llmAmazonQOAuthPrerequisites": "استورد JSON لبيانات OAuth في AWS Builder ID يتضمن refresh_token؛ أما access_token وclientId وclientSecret فهي اختيارية. عند غياب بيانات العميل، يسجل Stroom عميلًا عبر AWS OIDC لتحديث الرمز. تُحفظ الرموز مباشرة بأمان ولا تُقرأ ملفات تعريف ارتباط المتصفح. المناطق المدعومة: us-east-1 وeu-central-1.",
+  "llmAuthenticationMethodLabel": "طريقة المصادقة",
+  "llmAuthorizationSource": "مصدر التفويض: {source}",
+  "llmCheckZedKeychain": "هل تريد فحص سلسلة مفاتيح Zed؟",
+  "llmConfirmDeleteAccountWithOAuth": "هل تريد حذف “{account}” وإلغاء تفويض OAuth وإزالة الحساب من مجموعات النماذج؟",
+  "@llmConfirmDeleteAccountWithOAuth": {
+    "description": "LLM account management UI text.",
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "llmDevinReauthSubtitle": "أعد مصادقة تسجيل CLI المستقل لهذا الحساب.",
+  "llmDevinReauthTitle": "تسجيل الدخول مجددًا إلى Devin CLI الرسمي",
+  "llmGitlabOAuthPrerequisites": "يتطلب OAuth لـ GitLab Duo تطبيق GitLab مسجلًا مع callback ‏http://localhost:20128/callback وإذن ai_features read_user. أدخل client ID وclient secret بحسب نوع التطبيق. تُحفظ الرموز بأمان وتُحدّث عند الدعم. ويمكن اختيار PAT بشكل منفصل.",
+  "llmGoogleOAuthPrerequisites": "يستخدم هذا الاتصال OAuth لـ Google Generative Language API. ويتطلب مشروع Google Cloud تديره بنفسك، وتفعيل Generative Language API، وعميل OAuth Desktop مُعدًا. تُحتسب الطلبات على المشروع، ولا يستخدم Code Assist أو تسجيل الدخول إلى AI Studio على الويب.",
+  "llmImportCredentialsConfirmTitle": "هل تريد استيراد بيانات اعتماد {provider}؟",
+  "llmImportStoppedAfterCredentialFailure": "تم استيراد {count} حساب. لم يتم استيراد بيانات الاعتماد المتبقية لأن عنصر سلسلة المفاتيح تغير أو رُفض الوصول أو تعذر استخدام التخزين الآمن.",
+  "@llmImportStoppedAfterCredentialFailure": {
+    "description": "LLM account import and route diagnostic text.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "llmImportZedCredentials": "استيراد بيانات اعتماد API من Zed",
+  "llmKeepOAuthClientSecretHelp": "يُحفظ فقط في مخزن النظام الأساسي الآمن؛ اتركه فارغًا للاحتفاظ بسر عميل OAuth الحالي.",
+  "llmOAuthInstructions": "افتح صفحة تفويض {provider} وأدخل الرمز أدناه. سيحفظ Stroom الحساب بعد التفويض.",
+  "llmOAuthLimitationSaveMessage": "{limitation}\nاختر طريقة مصادقة مدعومة قبل حفظ هذا الحساب.",
+  "@llmOAuthLimitationSaveMessage": {
+    "description": "LLM account management UI text.",
+    "placeholders": {
+      "limitation": {
+        "type": "String"
+      }
+    }
+  },
+  "llmOpenProviderAuthorization": "فتح {provider}",
+  "llmProviderAuthorizationFailed": "فشل تفويض {provider}. يرجى بدء تسجيل الدخول مرة أخرى.",
+  "@llmProviderAuthorizationFailed": {
+    "description": "LLM account management UI text.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmProviderCredential": "بيانات الاعتماد المقدمة من {provider}",
+  "@llmProviderCredential": {
+    "description": "LLM account management UI text.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmProviderEnterpriseCredentials": "بيانات اعتماد المؤسسة المقدمة من {provider}",
+  "@llmProviderEnterpriseCredentials": {
+    "description": "LLM account management UI text.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmProviderPresetLabel": "إعداد مسبق للمزوّد",
+  "llmProviderSessionToken": "رمز الجلسة المقدم من {provider}",
+  "@llmProviderSessionToken": {
+    "description": "LLM account management UI text.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmPublicOauthClientSecretHelp": "يُحفظ فقط في مخزن النظام الأساسي الآمن؛ يمكن للعملاء العموميين تركه فارغًا.",
+  "llmReauthorize": "إعادة التفويض",
+  "llmRouteDecisionRequestAuthentication": "رفض الطرف الأعلى مستوى المصادقة",
+  "@llmRouteDecisionRequestAuthentication": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmSignInProvider": "تسجيل الدخول إلى {provider}",
+  "llmSupportedAuthRequired": "اختر طريقة مصادقة مدعومة قبل حفظ هذا الحساب.",
+  "traeAuthorizationLoadError": "تعذر تحميل صفحة تسجيل الدخول. ألغِ العملية وحاول مرة أخرى.",
+  "traeAuthorizationTitle": "الاتصال بـ Trae SOLO",
+  "llmAccountUiEditCredentials": "تحديث بيانات اعتماد API",
+  "providerSetupTitle": "إضافة مزود ذكاء اصطناعي",
+  "providerSetupDescription": "اختر واجهة API مدعومة ثم أدخل نقطة النهاية ومفتاح API عند الحاجة.",
+  "providerSetupChooseProvider": "اختر مزودًا",
+  "providerSetupSearchProviders": "البحث عن مزودين",
+  "providerSetupFilterAll": "الكل",
+  "providerSetupCustomEndpoint": "نقطة نهاية مخصصة",
+  "providerSetupNoProviders": "لا توجد مزودات مطابقة.",
+  "providerSetupFilterOpenAi": "OpenAI Chat",
+  "providerSetupFilterAnthropic": "رسائل Anthropic",
+  "providerSetupFilterResponses": "Responses API",
+  "llmAccountUiAuthUnavailable": "غير متاح",
+  "@llmAccountUiAuthUnavailable": {
+    "description": "Account authentication label."
+  },
+  "llmSearchProvidersAndPresets": "البحث عن موفّرين وإعدادات مسبقة",
+  "providerSurfacesBack": "رجوع",
+  "providerSurfacesAdd": "إضافة",
+  "providerSurfacesProviders": "المزوّدون",
+  "providerSurfacesModels": "النماذج",
+  "providerSurfacesClear": "مسح البحث",
+  "providerSurfacesSearchProviders": "البحث عن المزوّدين",
+  "providerSurfacesSearchModels": "البحث عن النماذج",
+  "providerSurfacesNoResults": "لا توجد نتائج",
+  "providerSurfacesAccountCount": "عدد الحسابات: {count}",
+  "providerSurfacesModelCount": "عدد النماذج: {count}",
+  "providerSurfacesAccountActions": "إجراءات الحساب",
+  "providerSurfacesManageGroups": "إدارة مجموعات النماذج",
+  "providerSurfacesReuseAccount": "استخدام حساب موجود",
+  "providerSurfacesAvailableAccounts": "الحسابات المتاحة: {count}",
+  "providerSurfacesChooseAccount": "اختيار حساب",
+  "providerSurfacesClose": "إغلاق",
+  "providerSurfacesSearchAccounts": "البحث عن أسماء الحسابات",
+  "providerSurfacesNoAccountsFound": "لم يتم العثور على حسابات مطابقة",
+  "providerSurfacesAccountName": "اسم الحساب",
+  "providerSurfacesApiKey": "مفتاح API",
+  "providerSurfacesServiceUrl": "عنوان الخدمة",
+  "providerSurfacesProtocol": "البروتوكول",
+  "providerSurfacesHideKey": "إخفاء مفتاح API",
+  "providerSurfacesShowKey": "إظهار مفتاح API",
+  "providerSurfacesAccountNameHint": "مثال: حسابي",
+  "providerSurfacesApiKeyHint": "ألصق مفتاح API",
+  "providerSurfacesServiceUrlHint": "https://api.example.com/v1",
+  "providerSurfacesRevealUnavailable": "لا يمكن عرض مفتاح API",
+  "@providerSurfacesAccountCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@providerSurfacesModelCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@providerSurfacesAvailableAccounts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "llmChangeProvider": "Change",
+  "llmOAuthBrowserChoiceTitle": "Choose sign-in browser",
+  "llmOAuthBrowserInApp": "Built-in browser",
+  "llmOAuthBrowserSystem": "System browser",
+  "llmGoogleOAuthBilling": "Requests are billed to your Google Cloud project. Personal subscriptions do not apply.",
+  "llmGoogleOAuthSetup": "Google OAuth setup",
+  "llmOAuthGuideTitle": "Connect {provider}",
+  "llmOAuthGuideStepOne": "Open the authorization page.",
+  "llmOAuthGuideStepTwo": "Sign in and approve access on this same device. Keep Stroom open.",
+  "llmOAuthGuideStepThree": "Stroom waits for and validates the callback, then saves the account automatically.",
+  "llmOAuthGuideWaiting": "Waiting for authorization…",
+  "llmOAuthSystemOnly": "In-app sign-in is unavailable. Use the system browser.",
+  "llmOAuthCopyLink": "Copy sign-in link",
+  "llmOAuthGuideTroubleshootTitle": "If authorization does not return",
+  "llmOAuthGuideTroubleshoot": "Use the same device and leave Stroom open while you sign in. You can reopen the authorization page. If it fails, cancel and start authorization again from the account editor; the existing account is kept.",
+  "llmOAuthGuideOpenAction": "Open authorization",
+  "llmOAuthGuideOpenAgain": "Open again",
+  "llmOAuthGuideOpenFailed": "Could not open the system browser. Try again or cancel.",
+  "llmOAuthGuideInAppSteps": "Open the authorization page in Stroom.\nSign in and approve access on this device. Keep Stroom open.\nStroom checks the callback and saves the account automatically.",
+  "llmOAuthGuideOpenInApp": "Open in Stroom",
+  "llmOAuthGuideChatGpt": "This connects with your ChatGPT plan. Model access and usage limits follow that plan.",
+  "llmOAuthGuideGoogle": "Use a Google Cloud project you manage, enable the Generative Language API, and provide a Desktop OAuth client. Requests are billed to that project.",
+  "llmOAuthGuideGitLab": "Register a GitLab OAuth application with callback http://localhost:20128/callback and scopes ai_features read_user. Enter its client ID and, when required, client secret.",
+  "llmOAuthGuideQoder": "Ask your Qoder service administrator for the authorization, token, user-info URLs, client ID, and client secret required by setup.",
+  "llmDeviceAuthorizationTitle": "Connect {provider}",
+  "@llmDeviceAuthorizationTitle": {
+    "description": "Device authorization guide title.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmDeviceAuthorizationCompleteLink": "Open the {provider} link; it may fill in the code automatically.",
+  "@llmDeviceAuthorizationCompleteLink": {
+    "description": "Guidance when a provider returns a complete verification URI.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmDeviceAuthorizationPasteCode": "Open {provider} verification and enter this code.",
+  "@llmDeviceAuthorizationPasteCode": {
+    "description": "Guidance when a provider does not return a complete verification URI.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmDeviceAuthorizationCopyCode": "Copy code",
+  "@llmDeviceAuthorizationCopyCode": {
+    "description": "Copy device verification code action."
+  },
+  "llmDeviceAuthorizationCodeCopied": "Verification code copied.",
+  "@llmDeviceAuthorizationCodeCopied": {
+    "description": "Copy confirmation for a device verification code."
+  },
+  "llmDeviceAuthorizationCopyFailed": "Could not copy the code. Select it above and copy it manually.",
+  "@llmDeviceAuthorizationCopyFailed": {
+    "description": "Manual recovery when copying a device verification code fails."
+  },
+  "llmDeviceAuthorizationExpiresIn": "Code expires in {time}",
+  "@llmDeviceAuthorizationExpiresIn": {
+    "description": "Remaining validity time for a device code.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "llmDeviceAuthorizationExpiryUnavailable": "The provider does not publish a code expiry. Keep this dialog open; cancel and start again if approval stops responding.",
+  "@llmDeviceAuthorizationExpiryUnavailable": {
+    "description": "Honest device code guidance when the provider supplies no expiry."
+  },
+  "llmDeviceAuthorizationWaiting": "Waiting for {provider}…",
+  "@llmDeviceAuthorizationWaiting": {
+    "description": "Device authorization polling status.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmDeviceAuthorizationExpired": "This code has expired. Start a new authorization to get another code.",
+  "@llmDeviceAuthorizationExpired": {
+    "description": "Expired device code recovery guidance."
+  },
+  "llmDeviceAuthorizationRetry": "Get a new code",
+  "@llmDeviceAuthorizationRetry": {
+    "description": "Retry device authorization after failure or expiry."
+  },
+  "llmDeviceAuthorizationOpenFailed": "Could not open the verification page. Try the other browser option or copy the code.",
+  "@llmDeviceAuthorizationOpenFailed": {
+    "description": "Recovery guidance when opening a verification page fails."
+  },
+  "llmDeviceAuthorizationOpenInApp": "Open {provider} in Stroom",
+  "@llmDeviceAuthorizationOpenInApp": {
+    "description": "Open the named provider verification page in Stroom.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmDeviceAuthorizationOpenSystem": "Open {provider} in system browser",
+  "@llmDeviceAuthorizationOpenSystem": {
+    "description": "Open the named provider verification page in the system browser.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmDeviceAuthorizationInAppShort": "In Stroom",
+  "@llmDeviceAuthorizationInAppShort": {
+    "description": "Short label for opening provider verification inside Stroom."
+  },
+  "llmDeviceAuthorizationSystemBrowserShort": "System browser",
+  "@llmDeviceAuthorizationSystemBrowserShort": {
+    "description": "Short label for opening provider verification in the system browser."
+  },
+  "llmDeviceAuthorizationApproveStep": "Sign in to {provider} and approve access; enter the code if asked.",
+  "@llmDeviceAuthorizationApproveStep": {
+    "description": "Second step in device authorization.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmDeviceAuthorizationFinishStep": "Stroom checks for approval and saves the account automatically.",
+  "@llmDeviceAuthorizationFinishStep": {
+    "description": "Final step in device authorization."
+  },
+  "llmDeviceAuthorizationFinishing": "Approval received. Finishing {provider} setup…",
+  "@llmDeviceAuthorizationFinishing": {
+    "description": "Provider approval succeeded; Stroom is finishing account setup.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmDeviceAuthorizationLinuxBrowserFailed": "Could not open {provider}. Set a default system browser, then retry or copy the code.",
+  "@llmDeviceAuthorizationLinuxBrowserFailed": {
+    "description": "Linux fallback when opening a verification page fails and the in-app browser is unavailable.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmAccountGuideGetCredential": "Get the required {authentication} for {provider} from its official account console. Confirm the API is enabled and the credential has model access.",
+  "@llmAccountGuideGetCredential": {
+    "description": "Where to obtain credentials for a provider.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      },
+      "authentication": {
+        "type": "String"
+      }
+    }
+  },
+  "llmAccountGuideOAuth": "For a new account, save to start provider authorization and follow the sign-in prompt. Existing authorization is reused; repeat it only if it expires or its configuration changes.",
+  "@llmAccountGuideOAuth": {
+    "description": "OAuth setup guidance."
+  },
+  "llmAccountGuideNoCredential": "This authentication mode needs no credential. Confirm that the provider allows access without one.",
+  "@llmAccountGuideNoCredential": {
+    "description": "Guidance for routes that do not use a credential."
+  },
+  "llmAccountGuideCustomNoAuth": "Enter the service base URL below. Use this option only if the service accepts requests without an API key.",
+  "@llmAccountGuideCustomNoAuth": {
+    "description": "Guidance for custom endpoints that do not require authentication."
+  },
+  "llmAccountGuideCustomCredential": "Get the API key from the operator of the service at the configured endpoint.",
+  "@llmAccountGuideCustomCredential": {
+    "description": "API key source for custom endpoints."
+  },
+  "mediaProviderAddAccount": "Add {brand} account",
+  "@mediaProviderAddAccount": {
+    "placeholders": {
+      "brand": {
+        "type": "String"
+      }
+    }
+  },
+  "mediaProviderEditAccount": "Edit {brand} account",
+  "@mediaProviderEditAccount": {
+    "placeholders": {
+      "brand": {
+        "type": "String"
+      }
+    }
+  },
+  "mediaProviderAccountService": "Account and {service} service",
+  "@mediaProviderAccountService": {
+    "placeholders": {
+      "service": {
+        "type": "String"
+      }
+    }
+  },
+  "mediaProviderProtocolOcr": "OpenAI Chat Completions",
+  "mediaProviderProtocolAsr": "OpenAI Audio Transcriptions",
+  "mediaProviderProtocolTts": "OpenAI Audio Speech",
+  "mediaProviderAdvancedSettings": "Advanced settings",
+  "mediaProviderReplaceCredential": "Replace API key",
+  "mediaProviderRequiredFields": "Enter an account name and a complete API endpoint.",
+  "mediaProviderSaveFailed": "Could not save the account configuration. Try again.",
+  "mediaProviderConfirmDestinationTitle": "Confirm service destination",
+  "mediaProviderConfirmDestinationMessage": "Stroom will send requests and, if provided, the API key to this service origin:\n{origin}\nContinue only if you trust it.",
+  "@mediaProviderConfirmDestinationMessage": {
+    "placeholders": {
+      "origin": {
+        "type": "String"
+      }
+    }
+  },
+  "mediaProviderRotateCredentialTitle": "Replace shared API key",
+  "mediaProviderRotateCredentialMessage": "This changes the API key used by {count} linked services: {services}.",
+  "@mediaProviderRotateCredentialMessage": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "services": {
+        "type": "String"
+      }
+    }
+  },
+  "mediaProviderConfirmButton": "Continue",
+  "mediaProviderTestSucceeded": "Connection test succeeded",
+  "mediaProviderTestFailed": "Connection test failed",
+  "mediaProviderNoCredential": "No API key"
 }

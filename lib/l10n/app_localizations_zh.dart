@@ -12596,6 +12596,576 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get cameraCaptureSaveFailed => '无法保存相机偏好设置。';
+
+  @override
+  String get llmCliLogin => '通过浏览器登录';
+
+  @override
+  String get llmWebsiteImportGuide => '在内置浏览器中登录并核对账号。如有导入按钮，点按后返回保存。也可以手动填写。';
+
+  @override
+  String get llmWebsiteImported => '登录信息已导入。请核对账号并保存。';
+
+  @override
+  String get llmWebsiteManualReturn => '登录后请返回此处，手动填写凭据并保存。';
+
+  @override
+  String llmAccountAuthSource(Object source) {
+    return '认证来源：$source';
+  }
+
+  @override
+  String get llmAccountUiAWSCredentials => 'AWS 凭据 JSON';
+
+  @override
+  String get llmAccountUiAuthenticationMethod => '认证方式';
+
+  @override
+  String get llmAccountUiCheckZed => '检查 Zed 钥匙串？';
+
+  @override
+  String get llmAccountUiCredentialsNot => '凭据未导入。钥匙串项目可能已更改、访问被拒绝，或安全存储不可用。';
+
+  @override
+  String get llmAccountUiCredentialsText => '凭据';
+
+  @override
+  String get llmChangeProvider => '更换';
+
+  @override
+  String get llmAccountUiLegacyOAuth => '旧版 OAuth（不支持）';
+
+  @override
+  String get llmAccountUiLogIn => '在 Stroom 内登录 Trae SOLO';
+
+  @override
+  String get llmAccountUiLoginCallbacks => '登录回调只在本机接收并写入安全凭据存储；不会保存回调地址或浏览记录。';
+
+  @override
+  String get llmAccountUiLoginMeta => '登录 Meta Muse Code';
+
+  @override
+  String get llmAccountUiLoginTo => '登录 Kimi Code CLI';
+
+  @override
+  String get llmAccountUiLoginToKilo => '登录 Kilo Code';
+
+  @override
+  String get llmAccountUiMetaMuseOAuth =>
+      'Meta Muse OAuth 仅开放该订阅账号从 API 获取的模型目录。';
+
+  @override
+  String get llmAccountUiPleaseEnterYourCredentials => '请输入凭据。';
+
+  @override
+  String get llmAccountUiProviderText => '提供商';
+
+  @override
+  String get llmAccountUiQoderOAuth =>
+      'Qoder OAuth 需要服务管理员提供完整的 OAuth authorize、token、user-info URL 和 client credentials。授权后只将 DashScope API key 与敏感 OAuth 凭据保存在平台安全存储中；不会使用浏览器 Cookie。上游未定义 refresh grant；凭据失效时请重新授权。';
+
+  @override
+  String get llmAccountUiReAuthentication => '需要重新认证';
+
+  @override
+  String get llmAccountUiReauthenticateThe => '重新认证此账号的独立 CLI 登录配置。';
+
+  @override
+  String get llmAccountUiServiceProvider => '服务商预设';
+
+  @override
+  String get llmAccountUiThisAuthentication => '该认证方式无需输入凭据';
+
+  @override
+  String get llmAccountUiUpstreamAuthentication => '上游认证失败';
+
+  @override
+  String get llmAccountUiXAIOAuth => 'xAI OAuth 仅开放该账号从 API 获取的模型目录。';
+
+  @override
+  String get llmAmazonQOAuthPrerequisites =>
+      '导入 AWS Builder ID OAuth 凭据 JSON，必须包含 refresh_token；access_token、clientId 和 clientSecret 可选。缺少客户端凭据时，Stroom 会通过 AWS OIDC 注册客户端后刷新令牌。令牌直接写入安全存储；Stroom 不读取浏览器 Cookie。仅支持 us-east-1 和 eu-central-1。';
+
+  @override
+  String get llmAuthenticationMethodLabel => '认证方式';
+
+  @override
+  String llmAuthorizationSource(Object source) {
+    return '授权来源：$source';
+  }
+
+  @override
+  String get llmCheckZedKeychain => '检查 Zed 钥匙串？';
+
+  @override
+  String llmConfirmDeleteAccountWithOAuth(String account) {
+    return '删除“$account”、撤销 OAuth 授权并从模型组中移除该账号？';
+  }
+
+  @override
+  String get llmDevinReauthSubtitle => '重新认证此账号独立的 CLI 登录。';
+
+  @override
+  String get llmDevinReauthTitle => '重新登录官方 Devin CLI';
+
+  @override
+  String get llmGitlabOAuthPrerequisites =>
+      'GitLab Duo OAuth 需要先注册 GitLab 应用，并设置回调 http://localhost:20128/callback 和 ai_features read_user 权限。填写 client ID，并按应用类型填写 client secret。令牌会安全保存，并在支持时自动刷新。也可单独选择 PAT。';
+
+  @override
+  String get llmGoogleOAuthPrerequisites =>
+      '此连接使用 Google Generative Language API OAuth；需要你管理的 Google Cloud 项目、已启用 Generative Language API 和配置好的 OAuth Desktop 客户端。请求按此项目计费，不使用 Code Assist 或 AI Studio 网页登录。';
+
+  @override
+  String llmImportCredentialsConfirmTitle(Object provider) {
+    return '导入 $provider 凭据？';
+  }
+
+  @override
+  String llmImportStoppedAfterCredentialFailure(int count) {
+    return '已导入 $count 个账号；后续凭据未导入，因为钥匙串项目已更改、访问被拒绝或安全存储不可用。';
+  }
+
+  @override
+  String get llmImportZedCredentials => '从 Zed 导入 API 凭据';
+
+  @override
+  String get llmKeepOAuthClientSecretHelp =>
+      '仅保存在平台安全存储中；留空以保留现有 OAuth client secret。';
+
+  @override
+  String get llmOAuthBrowserChoiceTitle => '选择登录方式';
+
+  @override
+  String get llmOAuthBrowserInApp => '应用内浏览器';
+
+  @override
+  String get llmOAuthBrowserSystem => '系统浏览器';
+
+  @override
+  String get llmGoogleOAuthBilling =>
+      'Requests are billed to your Google Cloud project. Personal subscriptions do not apply.';
+
+  @override
+  String get llmGoogleOAuthSetup => 'Google OAuth setup';
+
+  @override
+  String llmOAuthGuideTitle(Object provider) {
+    return '连接 $provider';
+  }
+
+  @override
+  String get llmOAuthGuideStepOne => '打开授权页面。';
+
+  @override
+  String get llmOAuthGuideStepTwo => '在同一设备上登录并同意授权。请保持 Stroom 打开。';
+
+  @override
+  String get llmOAuthGuideStepThree => 'Stroom 会自动接收并验证授权结果。';
+
+  @override
+  String get llmOAuthGuideWaiting => '正在等待授权…';
+
+  @override
+  String get llmOAuthSystemOnly => '此处无法在应用内登录，请使用系统浏览器。';
+
+  @override
+  String get llmOAuthCopyLink => '复制登录链接';
+
+  @override
+  String get llmOAuthGuideTroubleshootTitle => '登录后没有返回？';
+
+  @override
+  String get llmOAuthGuideTroubleshoot =>
+      '请保持 Stroom 打开，在同一台设备上完成登录。可以重新打开授权页。若仍无响应，请取消后重新登录，原账号会保留。';
+
+  @override
+  String get llmOAuthGuideOpenAction => '打开授权页';
+
+  @override
+  String get llmOAuthGuideOpenAgain => '重新打开';
+
+  @override
+  String get llmOAuthGuideOpenFailed => '无法打开浏览器，请重试或取消。';
+
+  @override
+  String get llmOAuthGuideInAppSteps =>
+      'Open the authorization page in Stroom.\nSign in and approve access on this device. Keep Stroom open.\nStroom checks the callback and saves the account automatically.';
+
+  @override
+  String get llmOAuthGuideOpenInApp => '在 Stroom 中打开';
+
+  @override
+  String get llmOAuthGuideChatGpt => '使用你的 ChatGPT 套餐，模型和额度取决于当前套餐。';
+
+  @override
+  String get llmOAuthGuideGoogle =>
+      '请在你管理的 Google Cloud 项目中启用 Generative Language API，并提供桌面版 OAuth 客户端。费用由该项目承担。';
+
+  @override
+  String get llmOAuthGuideGitLab =>
+      '注册 GitLab OAuth 应用，回调地址填 http://localhost:20128/callback，权限选 ai_features 和 read_user。输入客户端 ID，按需填写密钥。';
+
+  @override
+  String get llmOAuthGuideQoder => '请向 Qoder 管理员索取授权、令牌和用户信息地址，以及客户端 ID 和密钥。';
+
+  @override
+  String llmOAuthInstructions(Object provider) {
+    return '打开 $provider 授权页面并输入下方代码。授权完成后 Stroom 会保存账号。';
+  }
+
+  @override
+  String llmOAuthLimitationSaveMessage(String limitation) {
+    return '$limitation\n请选择受支持的认证方式后再保存此账号。';
+  }
+
+  @override
+  String llmOpenProviderAuthorization(Object provider) {
+    return '打开 $provider';
+  }
+
+  @override
+  String llmProviderAuthorizationFailed(String provider) {
+    return '$provider 授权失败，请重新开始登录。';
+  }
+
+  @override
+  String llmProviderCredential(String provider) {
+    return '$provider 提供的凭据';
+  }
+
+  @override
+  String llmProviderEnterpriseCredentials(String provider) {
+    return '$provider 企业服务凭据';
+  }
+
+  @override
+  String get llmProviderPresetLabel => '服务商预设';
+
+  @override
+  String llmProviderSessionToken(String provider) {
+    return '$provider 用户提供的会话令牌';
+  }
+
+  @override
+  String get llmPublicOauthClientSecretHelp => '仅保存在平台安全存储中；公开客户端可留空。';
+
+  @override
+  String get llmReauthorize => '重新授权';
+
+  @override
+  String get llmRouteDecisionRequestAuthentication => '上游拒绝了认证';
+
+  @override
+  String llmSignInProvider(Object provider) {
+    return '登录 $provider';
+  }
+
+  @override
+  String get llmSupportedAuthRequired => '请选择受支持的认证方式后再保存此账号。';
+
+  @override
+  String get traeAuthorizationLoadError => '登录页面加载失败，请取消后重试。';
+
+  @override
+  String get traeAuthorizationTitle => '连接 Trae SOLO';
+
+  @override
+  String get llmAccountUiEditCredentials => '更新 API 凭据';
+
+  @override
+  String get providerSetupTitle => '添加 AI 供应商';
+
+  @override
+  String get providerSetupDescription => '选择受支持的 API，然后填写端点，并在需要时填写 API 密钥。';
+
+  @override
+  String get providerSetupChooseProvider => '选择供应商';
+
+  @override
+  String get providerSetupSearchProviders => '搜索供应商';
+
+  @override
+  String get providerSetupFilterAll => '全部';
+
+  @override
+  String get providerSetupCustomEndpoint => '自定义端点';
+
+  @override
+  String get providerSetupNoProviders => '没有匹配的供应商。';
+
+  @override
+  String get providerSetupFilterOpenAi => 'OpenAI Chat';
+
+  @override
+  String get providerSetupFilterAnthropic => 'Anthropic 消息';
+
+  @override
+  String get providerSetupFilterResponses => 'Responses API';
+
+  @override
+  String get llmAccountUiAuthUnavailable => '不可用';
+
+  @override
+  String get llmSearchProvidersAndPresets => '搜索服务商或接入方式';
+
+  @override
+  String llmDeviceAuthorizationTitle(String provider) {
+    return 'Connect $provider';
+  }
+
+  @override
+  String llmDeviceAuthorizationCompleteLink(String provider) {
+    return 'Open the $provider link; it may fill in the code automatically.';
+  }
+
+  @override
+  String llmDeviceAuthorizationPasteCode(String provider) {
+    return 'Open $provider verification and enter this code.';
+  }
+
+  @override
+  String get llmDeviceAuthorizationCopyCode => 'Copy code';
+
+  @override
+  String get llmDeviceAuthorizationCodeCopied => 'Verification code copied.';
+
+  @override
+  String get llmDeviceAuthorizationCopyFailed =>
+      'Could not copy the code. Select it above and copy it manually.';
+
+  @override
+  String llmDeviceAuthorizationExpiresIn(String time) {
+    return 'Code expires in $time';
+  }
+
+  @override
+  String get llmDeviceAuthorizationExpiryUnavailable =>
+      'The provider does not publish a code expiry. Keep this dialog open; cancel and start again if approval stops responding.';
+
+  @override
+  String llmDeviceAuthorizationWaiting(String provider) {
+    return 'Waiting for $provider…';
+  }
+
+  @override
+  String get llmDeviceAuthorizationExpired =>
+      'This code has expired. Start a new authorization to get another code.';
+
+  @override
+  String get llmDeviceAuthorizationRetry => 'Get a new code';
+
+  @override
+  String get llmDeviceAuthorizationOpenFailed =>
+      'Could not open the verification page. Try the other browser option or copy the code.';
+
+  @override
+  String llmDeviceAuthorizationOpenInApp(String provider) {
+    return 'Open $provider in Stroom';
+  }
+
+  @override
+  String llmDeviceAuthorizationOpenSystem(String provider) {
+    return 'Open $provider in system browser';
+  }
+
+  @override
+  String get llmDeviceAuthorizationInAppShort => 'In Stroom';
+
+  @override
+  String get llmDeviceAuthorizationSystemBrowserShort => 'System browser';
+
+  @override
+  String llmDeviceAuthorizationApproveStep(String provider) {
+    return 'Sign in to $provider and approve access; enter the code if asked.';
+  }
+
+  @override
+  String get llmDeviceAuthorizationFinishStep =>
+      'Stroom checks for approval and saves the account automatically.';
+
+  @override
+  String llmDeviceAuthorizationFinishing(String provider) {
+    return 'Approval received. Finishing $provider setup…';
+  }
+
+  @override
+  String llmDeviceAuthorizationLinuxBrowserFailed(String provider) {
+    return 'Could not open $provider. Set a default system browser, then retry or copy the code.';
+  }
+
+  @override
+  String llmAccountGuideGetCredential(String provider, String authentication) {
+    return '请在 $provider 的控制台获取 $authentication，并确认已开通模型访问权限。';
+  }
+
+  @override
+  String get llmAccountGuideOAuth =>
+      '新账号请先保存以启动服务商授权，并按提示登录。已有授权会继续使用；只有授权过期或配置发生变化时才需重新授权。';
+
+  @override
+  String get llmAccountGuideNoCredential => '此认证方式无需凭据；请确认服务商允许无凭据访问。';
+
+  @override
+  String get llmAccountGuideCustomNoAuth =>
+      '请在下方填写服务的基础地址。仅当服务允许匿名访问时，才选择“无需密钥”。';
+
+  @override
+  String get llmAccountGuideCustomCredential => '请向服务商获取 API 密钥（API Key）。';
+
+  @override
+  String get providerSurfacesBack => '返回';
+
+  @override
+  String get providerSurfacesAdd => '添加';
+
+  @override
+  String get providerSurfacesProviders => '供应商';
+
+  @override
+  String get providerSurfacesModels => '模型';
+
+  @override
+  String get providerSurfacesClear => '清除搜索';
+
+  @override
+  String get providerSurfacesSearchProviders => '搜索供应商';
+
+  @override
+  String get providerSurfacesSearchModels => '搜索模型';
+
+  @override
+  String get providerSurfacesNoResults => '没有结果';
+
+  @override
+  String providerSurfacesAccountCount(int count) {
+    return '账号数：$count';
+  }
+
+  @override
+  String providerSurfacesModelCount(int count) {
+    return '模型数：$count';
+  }
+
+  @override
+  String get providerSurfacesAccountActions => '账号操作';
+
+  @override
+  String get providerSurfacesManageGroups => '管理模型分组';
+
+  @override
+  String get providerSurfacesReuseAccount => '复用已有账号';
+
+  @override
+  String providerSurfacesAvailableAccounts(int count) {
+    return '可用账号数：$count';
+  }
+
+  @override
+  String get providerSurfacesChooseAccount => '选择账号';
+
+  @override
+  String get providerSurfacesClose => '关闭';
+
+  @override
+  String get providerSurfacesSearchAccounts => '搜索账号名称';
+
+  @override
+  String get providerSurfacesNoAccountsFound => '没有匹配的账号';
+
+  @override
+  String get providerSurfacesAccountName => '账号名称';
+
+  @override
+  String get providerSurfacesApiKey => 'API 密钥';
+
+  @override
+  String get providerSurfacesServiceUrl => '服务地址';
+
+  @override
+  String get providerSurfacesProtocol => '接口协议';
+
+  @override
+  String get providerSurfacesHideKey => '隐藏 API 密钥';
+
+  @override
+  String get providerSurfacesShowKey => '显示 API 密钥';
+
+  @override
+  String get providerSurfacesAccountNameHint => '例如：我的账号';
+
+  @override
+  String get providerSurfacesApiKeyHint => '粘贴 API 密钥';
+
+  @override
+  String get providerSurfacesServiceUrlHint => 'https://api.example.com/v1';
+
+  @override
+  String get providerSurfacesRevealUnavailable => '无法显示 API 密钥';
+
+  @override
+  String mediaProviderAddAccount(String brand) {
+    return '添加$brand账号';
+  }
+
+  @override
+  String mediaProviderEditAccount(String brand) {
+    return '编辑$brand账号';
+  }
+
+  @override
+  String mediaProviderAccountService(String service) {
+    return '账号与$service服务';
+  }
+
+  @override
+  String get mediaProviderProtocolOcr => 'OpenAI 对话补全';
+
+  @override
+  String get mediaProviderProtocolAsr => 'OpenAI 语音转写';
+
+  @override
+  String get mediaProviderProtocolTts => 'OpenAI 语音合成';
+
+  @override
+  String get mediaProviderAdvancedSettings => '高级设置';
+
+  @override
+  String get mediaProviderReplaceCredential => '更换 API 密钥';
+
+  @override
+  String get mediaProviderRequiredFields => '请输入账号名称和完整 API 端点。';
+
+  @override
+  String get mediaProviderSaveFailed => '无法保存账号配置，请重试。';
+
+  @override
+  String get mediaProviderConfirmDestinationTitle => '确认服务目标';
+
+  @override
+  String mediaProviderConfirmDestinationMessage(String origin) {
+    return 'Stroom 将向此服务域名发送请求，并可能发送 API 密钥：\n$origin\n仅在你信任此目标时继续。';
+  }
+
+  @override
+  String get mediaProviderRotateCredentialTitle => '更换共享 API 密钥';
+
+  @override
+  String mediaProviderRotateCredentialMessage(int count, String services) {
+    return '这会更改以下 $count 个关联服务使用的 API 密钥：$services。';
+  }
+
+  @override
+  String get mediaProviderConfirmButton => '继续';
+
+  @override
+  String get mediaProviderTestSucceeded => '连通性测试成功';
+
+  @override
+  String get mediaProviderTestFailed => '连通性测试失败';
+
+  @override
+  String get mediaProviderNoCredential => '无需 API 密钥';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -24977,6 +25547,28 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get settingsDestinationAbout => '关于 Stroom';
 
   @override
+  String get providerSearchServicesAndTools => 'Search services and tools';
+
+  @override
+  String get providerClearSearch => 'Clear search';
+
+  @override
+  String get providerManageGroups => 'Manage groups';
+
+  @override
+  String providerSearchGroupSummary(int count) {
+    return '$count tools · web search and search services';
+  }
+
+  @override
+  String providerMcpGroupSummary(int count) {
+    return '$count services';
+  }
+
+  @override
+  String get providerTodoToolTitle => 'To-do';
+
+  @override
   String get capabilitiesPageTitle => '能力管理';
 
   @override
@@ -25146,4 +25738,576 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get cameraCaptureSaveFailed => '无法保存相机偏好设置。';
+
+  @override
+  String get llmCliLogin => '通过浏览器登录';
+
+  @override
+  String get llmWebsiteImportGuide => '在内置浏览器中登录并核对账号。如有导入按钮，点按后返回保存。也可以手动填写。';
+
+  @override
+  String get llmWebsiteImported => '登录信息已导入。请核对账号并保存。';
+
+  @override
+  String get llmWebsiteManualReturn => '登录后请返回此处，手动填写凭据并保存。';
+
+  @override
+  String llmAccountAuthSource(Object source) {
+    return '认证来源：$source';
+  }
+
+  @override
+  String get llmAccountUiAWSCredentials => 'AWS 凭据 JSON';
+
+  @override
+  String get llmAccountUiAuthenticationMethod => '认证方式';
+
+  @override
+  String get llmAccountUiCheckZed => '检查 Zed 钥匙串？';
+
+  @override
+  String get llmAccountUiCredentialsNot => '凭据未导入。钥匙串项目可能已更改、访问被拒绝，或安全存储不可用。';
+
+  @override
+  String get llmAccountUiCredentialsText => '凭据';
+
+  @override
+  String get llmChangeProvider => 'Change';
+
+  @override
+  String get llmAccountUiLegacyOAuth => '旧版 OAuth（不支持）';
+
+  @override
+  String get llmAccountUiLogIn => '在 Stroom 内登录 Trae SOLO';
+
+  @override
+  String get llmAccountUiLoginCallbacks => '登录回调只在本机接收并写入安全凭据存储；不会保存回调地址或浏览记录。';
+
+  @override
+  String get llmAccountUiLoginMeta => '登录 Meta Muse Code';
+
+  @override
+  String get llmAccountUiLoginTo => '登录 Kimi Code CLI';
+
+  @override
+  String get llmAccountUiLoginToKilo => '登录 Kilo Code';
+
+  @override
+  String get llmAccountUiMetaMuseOAuth =>
+      'Meta Muse OAuth 仅开放该订阅账号从 API 获取的模型目录。';
+
+  @override
+  String get llmAccountUiPleaseEnterYourCredentials => '请输入凭据。';
+
+  @override
+  String get llmAccountUiProviderText => '提供商';
+
+  @override
+  String get llmAccountUiQoderOAuth =>
+      'Qoder OAuth 需要服务管理员提供完整的 OAuth authorize、token、user-info URL 和 client credentials。授权后只将 DashScope API key 与敏感 OAuth 凭据保存在平台安全存储中；不会使用浏览器 Cookie。上游未定义 refresh grant；凭据失效时请重新授权。';
+
+  @override
+  String get llmAccountUiReAuthentication => '需要重新认证';
+
+  @override
+  String get llmAccountUiReauthenticateThe => '重新认证此账号的独立 CLI 登录配置。';
+
+  @override
+  String get llmAccountUiServiceProvider => '服务商预设';
+
+  @override
+  String get llmAccountUiThisAuthentication => '该认证方式无需输入凭据';
+
+  @override
+  String get llmAccountUiUpstreamAuthentication => '上游认证失败';
+
+  @override
+  String get llmAccountUiXAIOAuth => 'xAI OAuth 仅开放该账号从 API 获取的模型目录。';
+
+  @override
+  String get llmAmazonQOAuthPrerequisites =>
+      '导入 AWS Builder ID OAuth 凭据 JSON，必须包含 refresh_token；access_token、clientId 和 clientSecret 可选。缺少客户端凭据时，Stroom 会通过 AWS OIDC 注册客户端后刷新令牌。令牌直接写入安全存储；Stroom 不读取浏览器 Cookie。仅支持 us-east-1 和 eu-central-1。';
+
+  @override
+  String get llmAuthenticationMethodLabel => '认证方式';
+
+  @override
+  String llmAuthorizationSource(Object source) {
+    return '授权来源：$source';
+  }
+
+  @override
+  String get llmCheckZedKeychain => '检查 Zed 钥匙串？';
+
+  @override
+  String llmConfirmDeleteAccountWithOAuth(String account) {
+    return '删除“$account”、撤销 OAuth 授权并从模型组中移除该账号？';
+  }
+
+  @override
+  String get llmDevinReauthSubtitle => '重新认证此账号独立的 CLI 登录。';
+
+  @override
+  String get llmDevinReauthTitle => '重新登录官方 Devin CLI';
+
+  @override
+  String get llmGitlabOAuthPrerequisites =>
+      'GitLab Duo OAuth 需要先注册 GitLab 应用，并设置回调 http://localhost:20128/callback 和 ai_features read_user 权限。填写 client ID，并按应用类型填写 client secret。令牌会安全保存，并在支持时自动刷新。也可单独选择 PAT。';
+
+  @override
+  String get llmGoogleOAuthPrerequisites =>
+      '此连接使用 Google Generative Language API OAuth；需要你管理的 Google Cloud 项目、已启用 Generative Language API 和配置好的 OAuth Desktop 客户端。请求按此项目计费，不使用 Code Assist 或 AI Studio 网页登录。';
+
+  @override
+  String llmImportCredentialsConfirmTitle(Object provider) {
+    return '导入 $provider 凭据？';
+  }
+
+  @override
+  String llmImportStoppedAfterCredentialFailure(int count) {
+    return '已导入 $count 个账号；后续凭据未导入，因为钥匙串项目已更改、访问被拒绝或安全存储不可用。';
+  }
+
+  @override
+  String get llmImportZedCredentials => '从 Zed 导入 API 凭据';
+
+  @override
+  String get llmKeepOAuthClientSecretHelp =>
+      '仅保存在平台安全存储中；留空以保留现有 OAuth client secret。';
+
+  @override
+  String get llmOAuthBrowserChoiceTitle => '选择登录浏览器';
+
+  @override
+  String get llmOAuthBrowserInApp => '应用内浏览器';
+
+  @override
+  String get llmOAuthBrowserSystem => '系统浏览器';
+
+  @override
+  String get llmGoogleOAuthBilling => '请求按 Google Cloud 项目计费，不使用个人订阅额度。';
+
+  @override
+  String get llmGoogleOAuthSetup => '如何配置 Google OAuth';
+
+  @override
+  String llmOAuthGuideTitle(Object provider) {
+    return '连接 $provider';
+  }
+
+  @override
+  String get llmOAuthGuideStepOne => '打开授权页面。';
+
+  @override
+  String get llmOAuthGuideStepTwo => '在同一设备上登录并同意授权。请保持 Stroom 打开。';
+
+  @override
+  String get llmOAuthGuideStepThree => 'Stroom 会等待并验证回调，然后自动保存账号。';
+
+  @override
+  String get llmOAuthGuideWaiting => '正在等待授权…';
+
+  @override
+  String get llmOAuthSystemOnly => '应用内登录不可用，请使用系统浏览器。';
+
+  @override
+  String get llmOAuthCopyLink => '复制登录链接';
+
+  @override
+  String get llmOAuthGuideTroubleshootTitle => '授权后没有自动返回？';
+
+  @override
+  String get llmOAuthGuideTroubleshoot =>
+      '请在同一设备上完成登录，并保持 Stroom 打开。你可以重新打开授权页面。如果仍失败，请取消后从账号编辑器重新发起授权；原有账号会保留。';
+
+  @override
+  String get llmOAuthGuideOpenAction => '打开授权页面';
+
+  @override
+  String get llmOAuthGuideOpenAgain => '重新打开';
+
+  @override
+  String get llmOAuthGuideOpenFailed => '无法打开系统浏览器。请重试或取消。';
+
+  @override
+  String get llmOAuthGuideInAppSteps =>
+      '在 Stroom 内打开授权页面。\n在此设备上登录并同意授权。请保持 Stroom 打开。\nStroom 会检查回调并自动保存账号。';
+
+  @override
+  String get llmOAuthGuideOpenInApp => '在 Stroom 中打开';
+
+  @override
+  String get llmOAuthGuideChatGpt => '此连接使用你的 ChatGPT 订阅计划。可用模型和使用限额由该计划决定。';
+
+  @override
+  String get llmOAuthGuideGoogle =>
+      '请使用你管理的 Google Cloud 项目，启用 Generative Language API，并提供 Desktop OAuth 客户端。请求费用计入该项目。';
+
+  @override
+  String get llmOAuthGuideGitLab =>
+      '请注册 GitLab OAuth 应用，并配置回调 http://localhost:20128/callback 和权限 ai_features read_user。填写 Client ID，以及应用要求的 Client Secret。';
+
+  @override
+  String get llmOAuthGuideQoder =>
+      '请向 Qoder 服务管理员获取设置所需的授权、令牌、用户信息 URL、Client ID 和 Client Secret。';
+
+  @override
+  String llmOAuthInstructions(Object provider) {
+    return '打开 $provider 授权页面并输入下方代码。授权完成后 Stroom 会保存账号。';
+  }
+
+  @override
+  String llmOAuthLimitationSaveMessage(String limitation) {
+    return '$limitation\n请选择受支持的认证方式后再保存此账号。';
+  }
+
+  @override
+  String llmOpenProviderAuthorization(Object provider) {
+    return '打开 $provider';
+  }
+
+  @override
+  String llmProviderAuthorizationFailed(String provider) {
+    return '$provider 授权失败，请重新开始登录。';
+  }
+
+  @override
+  String llmProviderCredential(String provider) {
+    return '$provider 提供的凭据';
+  }
+
+  @override
+  String llmProviderEnterpriseCredentials(String provider) {
+    return '$provider 企业服务凭据';
+  }
+
+  @override
+  String get llmProviderPresetLabel => '服务商预设';
+
+  @override
+  String llmProviderSessionToken(String provider) {
+    return '$provider 用户提供的会话令牌';
+  }
+
+  @override
+  String get llmPublicOauthClientSecretHelp => '仅保存在平台安全存储中；公开客户端可留空。';
+
+  @override
+  String get llmReauthorize => '重新授权';
+
+  @override
+  String get llmRouteDecisionRequestAuthentication => '上游拒绝了认证';
+
+  @override
+  String llmSignInProvider(Object provider) {
+    return '登录 $provider';
+  }
+
+  @override
+  String get llmSupportedAuthRequired => '请选择受支持的认证方式后再保存此账号。';
+
+  @override
+  String get traeAuthorizationLoadError => '登录页面加载失败，请取消后重试。';
+
+  @override
+  String get traeAuthorizationTitle => '连接 Trae SOLO';
+
+  @override
+  String get llmAccountUiEditCredentials => '更新 API 凭据';
+
+  @override
+  String get providerSetupTitle => '添加 AI 供应商';
+
+  @override
+  String get providerSetupDescription => '选择受支持的 API，然后填写端点，并在需要时填写 API 密钥。';
+
+  @override
+  String get providerSetupChooseProvider => '选择供应商';
+
+  @override
+  String get providerSetupSearchProviders => '搜索供应商';
+
+  @override
+  String get providerSetupFilterAll => '全部';
+
+  @override
+  String get providerSetupCustomEndpoint => '自定义端点';
+
+  @override
+  String get providerSetupNoProviders => '没有匹配的供应商。';
+
+  @override
+  String get providerSetupFilterOpenAi => 'OpenAI Chat';
+
+  @override
+  String get providerSetupFilterAnthropic => 'Anthropic 消息';
+
+  @override
+  String get providerSetupFilterResponses => 'Responses API';
+
+  @override
+  String get llmAccountUiAuthUnavailable => '不可用';
+
+  @override
+  String get llmSearchProvidersAndPresets => '搜索服务商或接入方式';
+
+  @override
+  String llmDeviceAuthorizationTitle(String provider) {
+    return '连接 $provider';
+  }
+
+  @override
+  String llmDeviceAuthorizationCompleteLink(String provider) {
+    return '打开 $provider 验证链接；如果支持，页面会自动填入代码。';
+  }
+
+  @override
+  String llmDeviceAuthorizationPasteCode(String provider) {
+    return '打开 $provider 验证页面并输入此代码。';
+  }
+
+  @override
+  String get llmDeviceAuthorizationCopyCode => '复制代码';
+
+  @override
+  String get llmDeviceAuthorizationCodeCopied => '验证码已复制。';
+
+  @override
+  String get llmDeviceAuthorizationCopyFailed => '无法复制验证码。请选中上方代码并手动复制。';
+
+  @override
+  String llmDeviceAuthorizationExpiresIn(String time) {
+    return '代码将在 $time 后过期';
+  }
+
+  @override
+  String get llmDeviceAuthorizationExpiryUnavailable =>
+      '供应商未提供代码有效期。请保持此窗口打开；如果授权一直没有响应，可取消后重新开始。';
+
+  @override
+  String llmDeviceAuthorizationWaiting(String provider) {
+    return '正在等待 $provider…';
+  }
+
+  @override
+  String get llmDeviceAuthorizationExpired => '此代码已过期。请重新授权以获取新代码。';
+
+  @override
+  String get llmDeviceAuthorizationRetry => '获取新代码';
+
+  @override
+  String get llmDeviceAuthorizationOpenFailed =>
+      '无法打开验证页面。请尝试另一种浏览器，或复制代码后手动输入。';
+
+  @override
+  String llmDeviceAuthorizationOpenInApp(String provider) {
+    return '在 Stroom 中打开 $provider';
+  }
+
+  @override
+  String llmDeviceAuthorizationOpenSystem(String provider) {
+    return '在系统浏览器中打开 $provider';
+  }
+
+  @override
+  String get llmDeviceAuthorizationInAppShort => '应用内';
+
+  @override
+  String get llmDeviceAuthorizationSystemBrowserShort => '系统浏览器';
+
+  @override
+  String llmDeviceAuthorizationApproveStep(String provider) {
+    return '登录 $provider 并同意授权；如有提示，请输入代码。';
+  }
+
+  @override
+  String get llmDeviceAuthorizationFinishStep => 'Stroom 会自动检查授权并保存账号。';
+
+  @override
+  String llmDeviceAuthorizationFinishing(String provider) {
+    return '已收到授权，正在完成 $provider 账号设置…';
+  }
+
+  @override
+  String llmDeviceAuthorizationLinuxBrowserFailed(String provider) {
+    return '无法打开 $provider。请先设置默认系统浏览器，然后重试或复制验证码。';
+  }
+
+  @override
+  String llmAccountGuideGetCredential(String provider, String authentication) {
+    return 'Get the required $authentication for $provider from its official account console. Confirm the API is enabled and the credential has model access.';
+  }
+
+  @override
+  String get llmAccountGuideOAuth =>
+      'For a new account, save to start provider authorization and follow the sign-in prompt. Existing authorization is reused; repeat it only if it expires or its configuration changes.';
+
+  @override
+  String get llmAccountGuideNoCredential =>
+      'This authentication mode needs no credential. Confirm that the provider allows access without one.';
+
+  @override
+  String get llmAccountGuideCustomNoAuth =>
+      'Enter the service base URL below. Use this option only if the service accepts requests without an API key.';
+
+  @override
+  String get llmAccountGuideCustomCredential =>
+      'Get the API key from the operator of the service at the configured endpoint.';
+
+  @override
+  String get providerSurfacesBack => '返回';
+
+  @override
+  String get providerSurfacesAdd => '添加';
+
+  @override
+  String get providerSurfacesProviders => '供应商';
+
+  @override
+  String get providerSurfacesModels => '模型';
+
+  @override
+  String get providerSurfacesClear => '清除搜索';
+
+  @override
+  String get providerSurfacesSearchProviders => '搜索供应商';
+
+  @override
+  String get providerSurfacesSearchModels => '搜索模型';
+
+  @override
+  String get providerSurfacesNoResults => '没有结果';
+
+  @override
+  String providerSurfacesAccountCount(int count) {
+    return '账号数：$count';
+  }
+
+  @override
+  String providerSurfacesModelCount(int count) {
+    return '模型数：$count';
+  }
+
+  @override
+  String get providerSurfacesAccountActions => '账号操作';
+
+  @override
+  String get providerSurfacesManageGroups => '管理模型分组';
+
+  @override
+  String get providerSurfacesReuseAccount => '复用已有账号';
+
+  @override
+  String providerSurfacesAvailableAccounts(int count) {
+    return '可用账号数：$count';
+  }
+
+  @override
+  String get providerSurfacesChooseAccount => '选择账号';
+
+  @override
+  String get providerSurfacesClose => '关闭';
+
+  @override
+  String get providerSurfacesSearchAccounts => '搜索账号名称';
+
+  @override
+  String get providerSurfacesNoAccountsFound => '没有匹配的账号';
+
+  @override
+  String get providerSurfacesAccountName => '账号名称';
+
+  @override
+  String get providerSurfacesApiKey => 'API 密钥';
+
+  @override
+  String get providerSurfacesServiceUrl => '服务地址';
+
+  @override
+  String get providerSurfacesProtocol => '接口协议';
+
+  @override
+  String get providerSurfacesHideKey => '隐藏 API 密钥';
+
+  @override
+  String get providerSurfacesShowKey => '显示 API 密钥';
+
+  @override
+  String get providerSurfacesAccountNameHint => '例如：我的账号';
+
+  @override
+  String get providerSurfacesApiKeyHint => '粘贴 API 密钥';
+
+  @override
+  String get providerSurfacesServiceUrlHint => 'https://api.example.com/v1';
+
+  @override
+  String get providerSurfacesRevealUnavailable => '无法显示 API 密钥';
+
+  @override
+  String mediaProviderAddAccount(String brand) {
+    return 'Add $brand account';
+  }
+
+  @override
+  String mediaProviderEditAccount(String brand) {
+    return 'Edit $brand account';
+  }
+
+  @override
+  String mediaProviderAccountService(String service) {
+    return 'Account and $service service';
+  }
+
+  @override
+  String get mediaProviderProtocolOcr => 'OpenAI Chat Completions';
+
+  @override
+  String get mediaProviderProtocolAsr => 'OpenAI Audio Transcriptions';
+
+  @override
+  String get mediaProviderProtocolTts => 'OpenAI Audio Speech';
+
+  @override
+  String get mediaProviderAdvancedSettings => 'Advanced settings';
+
+  @override
+  String get mediaProviderReplaceCredential => 'Replace API key';
+
+  @override
+  String get mediaProviderRequiredFields =>
+      'Enter an account name and a complete API endpoint.';
+
+  @override
+  String get mediaProviderSaveFailed =>
+      'Could not save the account configuration. Try again.';
+
+  @override
+  String get mediaProviderConfirmDestinationTitle =>
+      'Confirm service destination';
+
+  @override
+  String mediaProviderConfirmDestinationMessage(String origin) {
+    return 'Stroom will send requests and, if provided, the API key to this service origin:\n$origin\nContinue only if you trust it.';
+  }
+
+  @override
+  String get mediaProviderRotateCredentialTitle => 'Replace shared API key';
+
+  @override
+  String mediaProviderRotateCredentialMessage(int count, String services) {
+    return 'This changes the API key used by $count linked services: $services.';
+  }
+
+  @override
+  String get mediaProviderConfirmButton => 'Continue';
+
+  @override
+  String get mediaProviderTestSucceeded => 'Connection test succeeded';
+
+  @override
+  String get mediaProviderTestFailed => 'Connection test failed';
+
+  @override
+  String get mediaProviderNoCredential => 'No API key';
 }

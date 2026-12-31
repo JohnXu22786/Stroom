@@ -13366,6 +13366,604 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get cameraCaptureSaveFailed => 'تعذّر حفظ تفضيل الكاميرا.';
+
+  @override
+  String get llmCliLogin => 'تسجيل الدخول عبر المتصفح';
+
+  @override
+  String get llmWebsiteImportGuide =>
+      'سجّل الدخول في المتصفح المدمج وتحقق من الحساب. إذا توفر الاستيراد، استورد البيانات واحفظها هنا. يمكنك أيضًا إدخالها يدويًا.';
+
+  @override
+  String get llmWebsiteImported =>
+      'تم استيراد بيانات الدخول. تحقق من الحساب واحفظه.';
+
+  @override
+  String get llmWebsiteManualReturn =>
+      'بعد تسجيل الدخول، عُد إلى هنا وأدخل بيانات الاعتماد يدويًا ثم احفظها.';
+
+  @override
+  String llmAccountAuthSource(Object source) {
+    return 'مصدر المصادقة: $source';
+  }
+
+  @override
+  String get llmAccountUiAWSCredentials => 'بيانات اعتماد AWS JSON';
+
+  @override
+  String get llmAccountUiAuthenticationMethod => 'طريقة المصادقة';
+
+  @override
+  String get llmAccountUiCheckZed => 'تحقق من سلسلة المفاتيح Zed؟';
+
+  @override
+  String get llmAccountUiCredentialsNot =>
+      'لم يتم استيراد بيانات الاعتماد. ربما تم تغيير عنصر سلسلة المفاتيح، أو تم رفض الوصول إليه، أو أن التخزين الآمن غير متوفر.';
+
+  @override
+  String get llmAccountUiCredentialsText => 'أوراق الاعتماد';
+
+  @override
+  String get llmChangeProvider => 'Change';
+
+  @override
+  String get llmAccountUiLegacyOAuth => 'OAuth القديم (غير مدعوم)';
+
+  @override
+  String get llmAccountUiLogIn => 'قم بتسجيل الدخول إلى Trae SOLO داخل Stroom';
+
+  @override
+  String get llmAccountUiLoginCallbacks =>
+      'يتم تلقي عمليات رد اتصال تسجيل الدخول محليًا فقط وكتابتها إلى مخزن بيانات الاعتماد الآمن؛ لا يتم حفظ عناوين رد الاتصال أو سجل التصفح.';
+
+  @override
+  String get llmAccountUiLoginMeta => 'تسجيل الدخول كود ميتا ميوز';
+
+  @override
+  String get llmAccountUiLoginTo => 'قم بتسجيل الدخول إلى Kimi Code CLI';
+
+  @override
+  String get llmAccountUiLoginToKilo => 'الدخول إلى كيلو كود';
+
+  @override
+  String get llmAccountUiMetaMuseOAuth =>
+      'يفتح Meta Muse OAuth فقط دليل النموذج الذي حصل عليه حساب الاشتراك من واجهة برمجة التطبيقات (API).';
+
+  @override
+  String get llmAccountUiPleaseEnterYourCredentials =>
+      'الرجاء إدخال بيانات الاعتماد الخاصة بك.';
+
+  @override
+  String get llmAccountUiProviderText => 'مزود';
+
+  @override
+  String get llmAccountUiQoderOAuth =>
+      'يتطلب Qoder OAuth من مسؤول الخدمة توفير تفويض OAuth الكامل والرمز المميز وعنوان URL لمعلومات المستخدم وبيانات اعتماد العميل. يتم فقط حفظ مفتاح DashScope API وبيانات اعتماد OAuth الحساسة في التخزين الآمن للنظام الأساسي بعد التفويض؛ لا يتم استخدام ملفات تعريف الارتباط للمتصفح. لم يتم تعريف منحة التحديث المنبع؛ يرجى إعادة التفويض إذا انتهت صلاحية بيانات الاعتماد.';
+
+  @override
+  String get llmAccountUiReAuthentication => 'إعادة المصادقة مطلوبة';
+
+  @override
+  String get llmAccountUiReauthenticateThe =>
+      'قم بإعادة مصادقة تكوين تسجيل الدخول المستقل لـ CLI لهذا الحساب.';
+
+  @override
+  String get llmAccountUiServiceProvider => 'الافتراضي لمزود الخدمة';
+
+  @override
+  String get llmAccountUiThisAuthentication =>
+      'لا تتطلب طريقة المصادقة هذه إدخال بيانات الاعتماد';
+
+  @override
+  String get llmAccountUiUpstreamAuthentication => 'فشلت المصادقة الأولية';
+
+  @override
+  String get llmAccountUiXAIOAuth =>
+      'يفتح xAI OAuth فقط دليل النموذج الذي حصل عليه الحساب من واجهة برمجة التطبيقات (API).';
+
+  @override
+  String get llmAmazonQOAuthPrerequisites =>
+      'استورد JSON لبيانات OAuth في AWS Builder ID يتضمن refresh_token؛ أما access_token وclientId وclientSecret فهي اختيارية. عند غياب بيانات العميل، يسجل Stroom عميلًا عبر AWS OIDC لتحديث الرمز. تُحفظ الرموز مباشرة بأمان ولا تُقرأ ملفات تعريف ارتباط المتصفح. المناطق المدعومة: us-east-1 وeu-central-1.';
+
+  @override
+  String get llmAuthenticationMethodLabel => 'طريقة المصادقة';
+
+  @override
+  String llmAuthorizationSource(Object source) {
+    return 'مصدر التفويض: $source';
+  }
+
+  @override
+  String get llmCheckZedKeychain => 'هل تريد فحص سلسلة مفاتيح Zed؟';
+
+  @override
+  String llmConfirmDeleteAccountWithOAuth(String account) {
+    return 'هل تريد حذف “$account” وإلغاء تفويض OAuth وإزالة الحساب من مجموعات النماذج؟';
+  }
+
+  @override
+  String get llmDevinReauthSubtitle =>
+      'أعد مصادقة تسجيل CLI المستقل لهذا الحساب.';
+
+  @override
+  String get llmDevinReauthTitle => 'تسجيل الدخول مجددًا إلى Devin CLI الرسمي';
+
+  @override
+  String get llmGitlabOAuthPrerequisites =>
+      'يتطلب OAuth لـ GitLab Duo تطبيق GitLab مسجلًا مع callback ‏http://localhost:20128/callback وإذن ai_features read_user. أدخل client ID وclient secret بحسب نوع التطبيق. تُحفظ الرموز بأمان وتُحدّث عند الدعم. ويمكن اختيار PAT بشكل منفصل.';
+
+  @override
+  String get llmGoogleOAuthPrerequisites =>
+      'يستخدم هذا الاتصال OAuth لـ Google Generative Language API. ويتطلب مشروع Google Cloud تديره بنفسك، وتفعيل Generative Language API، وعميل OAuth Desktop مُعدًا. تُحتسب الطلبات على المشروع، ولا يستخدم Code Assist أو تسجيل الدخول إلى AI Studio على الويب.';
+
+  @override
+  String llmImportCredentialsConfirmTitle(Object provider) {
+    return 'هل تريد استيراد بيانات اعتماد $provider؟';
+  }
+
+  @override
+  String llmImportStoppedAfterCredentialFailure(int count) {
+    return 'تم استيراد $count حساب. لم يتم استيراد بيانات الاعتماد المتبقية لأن عنصر سلسلة المفاتيح تغير أو رُفض الوصول أو تعذر استخدام التخزين الآمن.';
+  }
+
+  @override
+  String get llmImportZedCredentials => 'استيراد بيانات اعتماد API من Zed';
+
+  @override
+  String get llmKeepOAuthClientSecretHelp =>
+      'يُحفظ فقط في مخزن النظام الأساسي الآمن؛ اتركه فارغًا للاحتفاظ بسر عميل OAuth الحالي.';
+
+  @override
+  String get llmOAuthBrowserChoiceTitle => 'Choose sign-in browser';
+
+  @override
+  String get llmOAuthBrowserInApp => 'Built-in browser';
+
+  @override
+  String get llmOAuthBrowserSystem => 'System browser';
+
+  @override
+  String get llmGoogleOAuthBilling =>
+      'Requests are billed to your Google Cloud project. Personal subscriptions do not apply.';
+
+  @override
+  String get llmGoogleOAuthSetup => 'Google OAuth setup';
+
+  @override
+  String llmOAuthGuideTitle(Object provider) {
+    return 'Connect $provider';
+  }
+
+  @override
+  String get llmOAuthGuideStepOne => 'Open the authorization page.';
+
+  @override
+  String get llmOAuthGuideStepTwo =>
+      'Sign in and approve access on this same device. Keep Stroom open.';
+
+  @override
+  String get llmOAuthGuideStepThree =>
+      'Stroom waits for and validates the callback, then saves the account automatically.';
+
+  @override
+  String get llmOAuthGuideWaiting => 'Waiting for authorization…';
+
+  @override
+  String get llmOAuthSystemOnly =>
+      'In-app sign-in is unavailable. Use the system browser.';
+
+  @override
+  String get llmOAuthCopyLink => 'Copy sign-in link';
+
+  @override
+  String get llmOAuthGuideTroubleshootTitle =>
+      'If authorization does not return';
+
+  @override
+  String get llmOAuthGuideTroubleshoot =>
+      'Use the same device and leave Stroom open while you sign in. You can reopen the authorization page. If it fails, cancel and start authorization again from the account editor; the existing account is kept.';
+
+  @override
+  String get llmOAuthGuideOpenAction => 'Open authorization';
+
+  @override
+  String get llmOAuthGuideOpenAgain => 'Open again';
+
+  @override
+  String get llmOAuthGuideOpenFailed =>
+      'Could not open the system browser. Try again or cancel.';
+
+  @override
+  String get llmOAuthGuideInAppSteps =>
+      'Open the authorization page in Stroom.\nSign in and approve access on this device. Keep Stroom open.\nStroom checks the callback and saves the account automatically.';
+
+  @override
+  String get llmOAuthGuideOpenInApp => 'Open in Stroom';
+
+  @override
+  String get llmOAuthGuideChatGpt =>
+      'This connects with your ChatGPT plan. Model access and usage limits follow that plan.';
+
+  @override
+  String get llmOAuthGuideGoogle =>
+      'Use a Google Cloud project you manage, enable the Generative Language API, and provide a Desktop OAuth client. Requests are billed to that project.';
+
+  @override
+  String get llmOAuthGuideGitLab =>
+      'Register a GitLab OAuth application with callback http://localhost:20128/callback and scopes ai_features read_user. Enter its client ID and, when required, client secret.';
+
+  @override
+  String get llmOAuthGuideQoder =>
+      'Ask your Qoder service administrator for the authorization, token, user-info URLs, client ID, and client secret required by setup.';
+
+  @override
+  String llmOAuthInstructions(Object provider) {
+    return 'افتح صفحة تفويض $provider وأدخل الرمز أدناه. سيحفظ Stroom الحساب بعد التفويض.';
+  }
+
+  @override
+  String llmOAuthLimitationSaveMessage(String limitation) {
+    return '$limitation\nاختر طريقة مصادقة مدعومة قبل حفظ هذا الحساب.';
+  }
+
+  @override
+  String llmOpenProviderAuthorization(Object provider) {
+    return 'فتح $provider';
+  }
+
+  @override
+  String llmProviderAuthorizationFailed(String provider) {
+    return 'فشل تفويض $provider. يرجى بدء تسجيل الدخول مرة أخرى.';
+  }
+
+  @override
+  String llmProviderCredential(String provider) {
+    return 'بيانات الاعتماد المقدمة من $provider';
+  }
+
+  @override
+  String llmProviderEnterpriseCredentials(String provider) {
+    return 'بيانات اعتماد المؤسسة المقدمة من $provider';
+  }
+
+  @override
+  String get llmProviderPresetLabel => 'إعداد مسبق للمزوّد';
+
+  @override
+  String llmProviderSessionToken(String provider) {
+    return 'رمز الجلسة المقدم من $provider';
+  }
+
+  @override
+  String get llmPublicOauthClientSecretHelp =>
+      'يُحفظ فقط في مخزن النظام الأساسي الآمن؛ يمكن للعملاء العموميين تركه فارغًا.';
+
+  @override
+  String get llmReauthorize => 'إعادة التفويض';
+
+  @override
+  String get llmRouteDecisionRequestAuthentication =>
+      'رفض الطرف الأعلى مستوى المصادقة';
+
+  @override
+  String llmSignInProvider(Object provider) {
+    return 'تسجيل الدخول إلى $provider';
+  }
+
+  @override
+  String get llmSupportedAuthRequired =>
+      'اختر طريقة مصادقة مدعومة قبل حفظ هذا الحساب.';
+
+  @override
+  String get traeAuthorizationLoadError =>
+      'تعذر تحميل صفحة تسجيل الدخول. ألغِ العملية وحاول مرة أخرى.';
+
+  @override
+  String get traeAuthorizationTitle => 'الاتصال بـ Trae SOLO';
+
+  @override
+  String get llmAccountUiEditCredentials => 'تحديث بيانات اعتماد API';
+
+  @override
+  String get providerSetupTitle => 'إضافة مزود ذكاء اصطناعي';
+
+  @override
+  String get providerSetupDescription =>
+      'اختر واجهة API مدعومة ثم أدخل نقطة النهاية ومفتاح API عند الحاجة.';
+
+  @override
+  String get providerSetupChooseProvider => 'اختر مزودًا';
+
+  @override
+  String get providerSetupSearchProviders => 'البحث عن مزودين';
+
+  @override
+  String get providerSetupFilterAll => 'الكل';
+
+  @override
+  String get providerSetupCustomEndpoint => 'نقطة نهاية مخصصة';
+
+  @override
+  String get providerSetupNoProviders => 'لا توجد مزودات مطابقة.';
+
+  @override
+  String get providerSetupFilterOpenAi => 'OpenAI Chat';
+
+  @override
+  String get providerSetupFilterAnthropic => 'رسائل Anthropic';
+
+  @override
+  String get providerSetupFilterResponses => 'Responses API';
+
+  @override
+  String get llmAccountUiAuthUnavailable => 'غير متاح';
+
+  @override
+  String get llmSearchProvidersAndPresets => 'البحث عن موفّرين وإعدادات مسبقة';
+
+  @override
+  String llmDeviceAuthorizationTitle(String provider) {
+    return 'Connect $provider';
+  }
+
+  @override
+  String llmDeviceAuthorizationCompleteLink(String provider) {
+    return 'Open the $provider link; it may fill in the code automatically.';
+  }
+
+  @override
+  String llmDeviceAuthorizationPasteCode(String provider) {
+    return 'Open $provider verification and enter this code.';
+  }
+
+  @override
+  String get llmDeviceAuthorizationCopyCode => 'Copy code';
+
+  @override
+  String get llmDeviceAuthorizationCodeCopied => 'Verification code copied.';
+
+  @override
+  String get llmDeviceAuthorizationCopyFailed =>
+      'Could not copy the code. Select it above and copy it manually.';
+
+  @override
+  String llmDeviceAuthorizationExpiresIn(String time) {
+    return 'Code expires in $time';
+  }
+
+  @override
+  String get llmDeviceAuthorizationExpiryUnavailable =>
+      'The provider does not publish a code expiry. Keep this dialog open; cancel and start again if approval stops responding.';
+
+  @override
+  String llmDeviceAuthorizationWaiting(String provider) {
+    return 'Waiting for $provider…';
+  }
+
+  @override
+  String get llmDeviceAuthorizationExpired =>
+      'This code has expired. Start a new authorization to get another code.';
+
+  @override
+  String get llmDeviceAuthorizationRetry => 'Get a new code';
+
+  @override
+  String get llmDeviceAuthorizationOpenFailed =>
+      'Could not open the verification page. Try the other browser option or copy the code.';
+
+  @override
+  String llmDeviceAuthorizationOpenInApp(String provider) {
+    return 'Open $provider in Stroom';
+  }
+
+  @override
+  String llmDeviceAuthorizationOpenSystem(String provider) {
+    return 'Open $provider in system browser';
+  }
+
+  @override
+  String get llmDeviceAuthorizationInAppShort => 'In Stroom';
+
+  @override
+  String get llmDeviceAuthorizationSystemBrowserShort => 'System browser';
+
+  @override
+  String llmDeviceAuthorizationApproveStep(String provider) {
+    return 'Sign in to $provider and approve access; enter the code if asked.';
+  }
+
+  @override
+  String get llmDeviceAuthorizationFinishStep =>
+      'Stroom checks for approval and saves the account automatically.';
+
+  @override
+  String llmDeviceAuthorizationFinishing(String provider) {
+    return 'Approval received. Finishing $provider setup…';
+  }
+
+  @override
+  String llmDeviceAuthorizationLinuxBrowserFailed(String provider) {
+    return 'Could not open $provider. Set a default system browser, then retry or copy the code.';
+  }
+
+  @override
+  String llmAccountGuideGetCredential(String provider, String authentication) {
+    return 'Get the required $authentication for $provider from its official account console. Confirm the API is enabled and the credential has model access.';
+  }
+
+  @override
+  String get llmAccountGuideOAuth =>
+      'For a new account, save to start provider authorization and follow the sign-in prompt. Existing authorization is reused; repeat it only if it expires or its configuration changes.';
+
+  @override
+  String get llmAccountGuideNoCredential =>
+      'This authentication mode needs no credential. Confirm that the provider allows access without one.';
+
+  @override
+  String get llmAccountGuideCustomNoAuth =>
+      'Enter the service base URL below. Use this option only if the service accepts requests without an API key.';
+
+  @override
+  String get llmAccountGuideCustomCredential =>
+      'Get the API key from the operator of the service at the configured endpoint.';
+
+  @override
+  String get providerSurfacesBack => 'رجوع';
+
+  @override
+  String get providerSurfacesAdd => 'إضافة';
+
+  @override
+  String get providerSurfacesProviders => 'المزوّدون';
+
+  @override
+  String get providerSurfacesModels => 'النماذج';
+
+  @override
+  String get providerSurfacesClear => 'مسح البحث';
+
+  @override
+  String get providerSurfacesSearchProviders => 'البحث عن المزوّدين';
+
+  @override
+  String get providerSurfacesSearchModels => 'البحث عن النماذج';
+
+  @override
+  String get providerSurfacesNoResults => 'لا توجد نتائج';
+
+  @override
+  String providerSurfacesAccountCount(int count) {
+    return 'عدد الحسابات: $count';
+  }
+
+  @override
+  String providerSurfacesModelCount(int count) {
+    return 'عدد النماذج: $count';
+  }
+
+  @override
+  String get providerSurfacesAccountActions => 'إجراءات الحساب';
+
+  @override
+  String get providerSurfacesManageGroups => 'إدارة مجموعات النماذج';
+
+  @override
+  String get providerSurfacesReuseAccount => 'استخدام حساب موجود';
+
+  @override
+  String providerSurfacesAvailableAccounts(int count) {
+    return 'الحسابات المتاحة: $count';
+  }
+
+  @override
+  String get providerSurfacesChooseAccount => 'اختيار حساب';
+
+  @override
+  String get providerSurfacesClose => 'إغلاق';
+
+  @override
+  String get providerSurfacesSearchAccounts => 'البحث عن أسماء الحسابات';
+
+  @override
+  String get providerSurfacesNoAccountsFound =>
+      'لم يتم العثور على حسابات مطابقة';
+
+  @override
+  String get providerSurfacesAccountName => 'اسم الحساب';
+
+  @override
+  String get providerSurfacesApiKey => 'مفتاح API';
+
+  @override
+  String get providerSurfacesServiceUrl => 'عنوان الخدمة';
+
+  @override
+  String get providerSurfacesProtocol => 'البروتوكول';
+
+  @override
+  String get providerSurfacesHideKey => 'إخفاء مفتاح API';
+
+  @override
+  String get providerSurfacesShowKey => 'إظهار مفتاح API';
+
+  @override
+  String get providerSurfacesAccountNameHint => 'مثال: حسابي';
+
+  @override
+  String get providerSurfacesApiKeyHint => 'ألصق مفتاح API';
+
+  @override
+  String get providerSurfacesServiceUrlHint => 'https://api.example.com/v1';
+
+  @override
+  String get providerSurfacesRevealUnavailable => 'لا يمكن عرض مفتاح API';
+
+  @override
+  String mediaProviderAddAccount(String brand) {
+    return 'Add $brand account';
+  }
+
+  @override
+  String mediaProviderEditAccount(String brand) {
+    return 'Edit $brand account';
+  }
+
+  @override
+  String mediaProviderAccountService(String service) {
+    return 'Account and $service service';
+  }
+
+  @override
+  String get mediaProviderProtocolOcr => 'OpenAI Chat Completions';
+
+  @override
+  String get mediaProviderProtocolAsr => 'OpenAI Audio Transcriptions';
+
+  @override
+  String get mediaProviderProtocolTts => 'OpenAI Audio Speech';
+
+  @override
+  String get mediaProviderAdvancedSettings => 'Advanced settings';
+
+  @override
+  String get mediaProviderReplaceCredential => 'Replace API key';
+
+  @override
+  String get mediaProviderRequiredFields =>
+      'Enter an account name and a complete API endpoint.';
+
+  @override
+  String get mediaProviderSaveFailed =>
+      'Could not save the account configuration. Try again.';
+
+  @override
+  String get mediaProviderConfirmDestinationTitle =>
+      'Confirm service destination';
+
+  @override
+  String mediaProviderConfirmDestinationMessage(String origin) {
+    return 'Stroom will send requests and, if provided, the API key to this service origin:\n$origin\nContinue only if you trust it.';
+  }
+
+  @override
+  String get mediaProviderRotateCredentialTitle => 'Replace shared API key';
+
+  @override
+  String mediaProviderRotateCredentialMessage(int count, String services) {
+    return 'This changes the API key used by $count linked services: $services.';
+  }
+
+  @override
+  String get mediaProviderConfirmButton => 'Continue';
+
+  @override
+  String get mediaProviderTestSucceeded => 'Connection test succeeded';
+
+  @override
+  String get mediaProviderTestFailed => 'Connection test failed';
+
+  @override
+  String get mediaProviderNoCredential => 'No API key';
 }
 
 /// The translations for Arabic, as used in Saudi Arabia (`ar_SA`).
@@ -26723,4 +27321,602 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String get cameraCaptureSaveFailed => 'تعذّر حفظ تفضيل الكاميرا.';
+
+  @override
+  String get llmCliLogin => 'تسجيل الدخول عبر المتصفح';
+
+  @override
+  String get llmWebsiteImportGuide =>
+      'سجّل الدخول في المتصفح المدمج وتحقق من الحساب. إذا توفر الاستيراد، استورد البيانات واحفظها هنا. يمكنك أيضًا إدخالها يدويًا.';
+
+  @override
+  String get llmWebsiteImported =>
+      'تم استيراد بيانات الدخول. تحقق من الحساب واحفظه.';
+
+  @override
+  String get llmWebsiteManualReturn =>
+      'بعد تسجيل الدخول، عُد إلى هنا وأدخل بيانات الاعتماد يدويًا ثم احفظها.';
+
+  @override
+  String llmAccountAuthSource(Object source) {
+    return 'مصدر المصادقة: $source';
+  }
+
+  @override
+  String get llmAccountUiAWSCredentials => 'بيانات اعتماد AWS JSON';
+
+  @override
+  String get llmAccountUiAuthenticationMethod => 'طريقة المصادقة';
+
+  @override
+  String get llmAccountUiCheckZed => 'تحقق من سلسلة المفاتيح Zed؟';
+
+  @override
+  String get llmAccountUiCredentialsNot =>
+      'لم يتم استيراد بيانات الاعتماد. ربما تم تغيير عنصر سلسلة المفاتيح، أو تم رفض الوصول إليه، أو أن التخزين الآمن غير متوفر.';
+
+  @override
+  String get llmAccountUiCredentialsText => 'أوراق الاعتماد';
+
+  @override
+  String get llmChangeProvider => 'Change';
+
+  @override
+  String get llmAccountUiLegacyOAuth => 'OAuth القديم (غير مدعوم)';
+
+  @override
+  String get llmAccountUiLogIn => 'قم بتسجيل الدخول إلى Trae SOLO داخل Stroom';
+
+  @override
+  String get llmAccountUiLoginCallbacks =>
+      'يتم تلقي عمليات رد اتصال تسجيل الدخول محليًا فقط وكتابتها إلى مخزن بيانات الاعتماد الآمن؛ لا يتم حفظ عناوين رد الاتصال أو سجل التصفح.';
+
+  @override
+  String get llmAccountUiLoginMeta => 'تسجيل الدخول كود ميتا ميوز';
+
+  @override
+  String get llmAccountUiLoginTo => 'قم بتسجيل الدخول إلى Kimi Code CLI';
+
+  @override
+  String get llmAccountUiLoginToKilo => 'الدخول إلى كيلو كود';
+
+  @override
+  String get llmAccountUiMetaMuseOAuth =>
+      'يفتح Meta Muse OAuth فقط دليل النموذج الذي حصل عليه حساب الاشتراك من واجهة برمجة التطبيقات (API).';
+
+  @override
+  String get llmAccountUiPleaseEnterYourCredentials =>
+      'الرجاء إدخال بيانات الاعتماد الخاصة بك.';
+
+  @override
+  String get llmAccountUiProviderText => 'مزود';
+
+  @override
+  String get llmAccountUiQoderOAuth =>
+      'يتطلب Qoder OAuth من مسؤول الخدمة توفير تفويض OAuth الكامل والرمز المميز وعنوان URL لمعلومات المستخدم وبيانات اعتماد العميل. يتم فقط حفظ مفتاح DashScope API وبيانات اعتماد OAuth الحساسة في التخزين الآمن للنظام الأساسي بعد التفويض؛ لا يتم استخدام ملفات تعريف الارتباط للمتصفح. لم يتم تعريف منحة التحديث المنبع؛ يرجى إعادة التفويض إذا انتهت صلاحية بيانات الاعتماد.';
+
+  @override
+  String get llmAccountUiReAuthentication => 'إعادة المصادقة مطلوبة';
+
+  @override
+  String get llmAccountUiReauthenticateThe =>
+      'قم بإعادة مصادقة تكوين تسجيل الدخول المستقل لـ CLI لهذا الحساب.';
+
+  @override
+  String get llmAccountUiServiceProvider => 'الافتراضي لمزود الخدمة';
+
+  @override
+  String get llmAccountUiThisAuthentication =>
+      'لا تتطلب طريقة المصادقة هذه إدخال بيانات الاعتماد';
+
+  @override
+  String get llmAccountUiUpstreamAuthentication => 'فشلت المصادقة الأولية';
+
+  @override
+  String get llmAccountUiXAIOAuth =>
+      'يفتح xAI OAuth فقط دليل النموذج الذي حصل عليه الحساب من واجهة برمجة التطبيقات (API).';
+
+  @override
+  String get llmAmazonQOAuthPrerequisites =>
+      'استورد JSON لبيانات OAuth في AWS Builder ID يتضمن refresh_token؛ أما access_token وclientId وclientSecret فهي اختيارية. عند غياب بيانات العميل، يسجل Stroom عميلًا عبر AWS OIDC لتحديث الرمز. تُحفظ الرموز مباشرة بأمان ولا تُقرأ ملفات تعريف ارتباط المتصفح. المناطق المدعومة: us-east-1 وeu-central-1.';
+
+  @override
+  String get llmAuthenticationMethodLabel => 'طريقة المصادقة';
+
+  @override
+  String llmAuthorizationSource(Object source) {
+    return 'مصدر التفويض: $source';
+  }
+
+  @override
+  String get llmCheckZedKeychain => 'هل تريد فحص سلسلة مفاتيح Zed؟';
+
+  @override
+  String llmConfirmDeleteAccountWithOAuth(String account) {
+    return 'هل تريد حذف “$account” وإلغاء تفويض OAuth وإزالة الحساب من مجموعات النماذج؟';
+  }
+
+  @override
+  String get llmDevinReauthSubtitle =>
+      'أعد مصادقة تسجيل CLI المستقل لهذا الحساب.';
+
+  @override
+  String get llmDevinReauthTitle => 'تسجيل الدخول مجددًا إلى Devin CLI الرسمي';
+
+  @override
+  String get llmGitlabOAuthPrerequisites =>
+      'يتطلب OAuth لـ GitLab Duo تطبيق GitLab مسجلًا مع callback ‏http://localhost:20128/callback وإذن ai_features read_user. أدخل client ID وclient secret بحسب نوع التطبيق. تُحفظ الرموز بأمان وتُحدّث عند الدعم. ويمكن اختيار PAT بشكل منفصل.';
+
+  @override
+  String get llmGoogleOAuthPrerequisites =>
+      'يستخدم هذا الاتصال OAuth لـ Google Generative Language API. ويتطلب مشروع Google Cloud تديره بنفسك، وتفعيل Generative Language API، وعميل OAuth Desktop مُعدًا. تُحتسب الطلبات على المشروع، ولا يستخدم Code Assist أو تسجيل الدخول إلى AI Studio على الويب.';
+
+  @override
+  String llmImportCredentialsConfirmTitle(Object provider) {
+    return 'هل تريد استيراد بيانات اعتماد $provider؟';
+  }
+
+  @override
+  String llmImportStoppedAfterCredentialFailure(int count) {
+    return 'تم استيراد $count حساب. لم يتم استيراد بيانات الاعتماد المتبقية لأن عنصر سلسلة المفاتيح تغير أو رُفض الوصول أو تعذر استخدام التخزين الآمن.';
+  }
+
+  @override
+  String get llmImportZedCredentials => 'استيراد بيانات اعتماد API من Zed';
+
+  @override
+  String get llmKeepOAuthClientSecretHelp =>
+      'يُحفظ فقط في مخزن النظام الأساسي الآمن؛ اتركه فارغًا للاحتفاظ بسر عميل OAuth الحالي.';
+
+  @override
+  String get llmOAuthBrowserChoiceTitle => 'Choose sign-in browser';
+
+  @override
+  String get llmOAuthBrowserInApp => 'Built-in browser';
+
+  @override
+  String get llmOAuthBrowserSystem => 'System browser';
+
+  @override
+  String get llmGoogleOAuthBilling =>
+      'Requests are billed to your Google Cloud project. Personal subscriptions do not apply.';
+
+  @override
+  String get llmGoogleOAuthSetup => 'Google OAuth setup';
+
+  @override
+  String llmOAuthGuideTitle(Object provider) {
+    return 'Connect $provider';
+  }
+
+  @override
+  String get llmOAuthGuideStepOne => 'Open the authorization page.';
+
+  @override
+  String get llmOAuthGuideStepTwo =>
+      'Sign in and approve access on this same device. Keep Stroom open.';
+
+  @override
+  String get llmOAuthGuideStepThree =>
+      'Stroom waits for and validates the callback, then saves the account automatically.';
+
+  @override
+  String get llmOAuthGuideWaiting => 'Waiting for authorization…';
+
+  @override
+  String get llmOAuthSystemOnly =>
+      'In-app sign-in is unavailable. Use the system browser.';
+
+  @override
+  String get llmOAuthCopyLink => 'Copy sign-in link';
+
+  @override
+  String get llmOAuthGuideTroubleshootTitle =>
+      'If authorization does not return';
+
+  @override
+  String get llmOAuthGuideTroubleshoot =>
+      'Use the same device and leave Stroom open while you sign in. You can reopen the authorization page. If it fails, cancel and start authorization again from the account editor; the existing account is kept.';
+
+  @override
+  String get llmOAuthGuideOpenAction => 'Open authorization';
+
+  @override
+  String get llmOAuthGuideOpenAgain => 'Open again';
+
+  @override
+  String get llmOAuthGuideOpenFailed =>
+      'Could not open the system browser. Try again or cancel.';
+
+  @override
+  String get llmOAuthGuideInAppSteps =>
+      'Open the authorization page in Stroom.\nSign in and approve access on this device. Keep Stroom open.\nStroom checks the callback and saves the account automatically.';
+
+  @override
+  String get llmOAuthGuideOpenInApp => 'Open in Stroom';
+
+  @override
+  String get llmOAuthGuideChatGpt =>
+      'This connects with your ChatGPT plan. Model access and usage limits follow that plan.';
+
+  @override
+  String get llmOAuthGuideGoogle =>
+      'Use a Google Cloud project you manage, enable the Generative Language API, and provide a Desktop OAuth client. Requests are billed to that project.';
+
+  @override
+  String get llmOAuthGuideGitLab =>
+      'Register a GitLab OAuth application with callback http://localhost:20128/callback and scopes ai_features read_user. Enter its client ID and, when required, client secret.';
+
+  @override
+  String get llmOAuthGuideQoder =>
+      'Ask your Qoder service administrator for the authorization, token, user-info URLs, client ID, and client secret required by setup.';
+
+  @override
+  String llmOAuthInstructions(Object provider) {
+    return 'افتح صفحة تفويض $provider وأدخل الرمز أدناه. سيحفظ Stroom الحساب بعد التفويض.';
+  }
+
+  @override
+  String llmOAuthLimitationSaveMessage(String limitation) {
+    return '$limitation\nاختر طريقة مصادقة مدعومة قبل حفظ هذا الحساب.';
+  }
+
+  @override
+  String llmOpenProviderAuthorization(Object provider) {
+    return 'فتح $provider';
+  }
+
+  @override
+  String llmProviderAuthorizationFailed(String provider) {
+    return 'فشل تفويض $provider. يرجى بدء تسجيل الدخول مرة أخرى.';
+  }
+
+  @override
+  String llmProviderCredential(String provider) {
+    return 'بيانات الاعتماد المقدمة من $provider';
+  }
+
+  @override
+  String llmProviderEnterpriseCredentials(String provider) {
+    return 'بيانات اعتماد المؤسسة المقدمة من $provider';
+  }
+
+  @override
+  String get llmProviderPresetLabel => 'إعداد مسبق للمزوّد';
+
+  @override
+  String llmProviderSessionToken(String provider) {
+    return 'رمز الجلسة المقدم من $provider';
+  }
+
+  @override
+  String get llmPublicOauthClientSecretHelp =>
+      'يُحفظ فقط في مخزن النظام الأساسي الآمن؛ يمكن للعملاء العموميين تركه فارغًا.';
+
+  @override
+  String get llmReauthorize => 'إعادة التفويض';
+
+  @override
+  String get llmRouteDecisionRequestAuthentication =>
+      'رفض الطرف الأعلى مستوى المصادقة';
+
+  @override
+  String llmSignInProvider(Object provider) {
+    return 'تسجيل الدخول إلى $provider';
+  }
+
+  @override
+  String get llmSupportedAuthRequired =>
+      'اختر طريقة مصادقة مدعومة قبل حفظ هذا الحساب.';
+
+  @override
+  String get traeAuthorizationLoadError =>
+      'تعذر تحميل صفحة تسجيل الدخول. ألغِ العملية وحاول مرة أخرى.';
+
+  @override
+  String get traeAuthorizationTitle => 'الاتصال بـ Trae SOLO';
+
+  @override
+  String get llmAccountUiEditCredentials => 'تحديث بيانات اعتماد API';
+
+  @override
+  String get providerSetupTitle => 'إضافة مزود ذكاء اصطناعي';
+
+  @override
+  String get providerSetupDescription =>
+      'اختر واجهة API مدعومة ثم أدخل نقطة النهاية ومفتاح API عند الحاجة.';
+
+  @override
+  String get providerSetupChooseProvider => 'اختر مزودًا';
+
+  @override
+  String get providerSetupSearchProviders => 'البحث عن مزودين';
+
+  @override
+  String get providerSetupFilterAll => 'الكل';
+
+  @override
+  String get providerSetupCustomEndpoint => 'نقطة نهاية مخصصة';
+
+  @override
+  String get providerSetupNoProviders => 'لا توجد مزودات مطابقة.';
+
+  @override
+  String get providerSetupFilterOpenAi => 'OpenAI Chat';
+
+  @override
+  String get providerSetupFilterAnthropic => 'رسائل Anthropic';
+
+  @override
+  String get providerSetupFilterResponses => 'Responses API';
+
+  @override
+  String get llmAccountUiAuthUnavailable => 'غير متاح';
+
+  @override
+  String get llmSearchProvidersAndPresets => 'البحث عن موفّرين وإعدادات مسبقة';
+
+  @override
+  String llmDeviceAuthorizationTitle(String provider) {
+    return 'Connect $provider';
+  }
+
+  @override
+  String llmDeviceAuthorizationCompleteLink(String provider) {
+    return 'Open the $provider link; it may fill in the code automatically.';
+  }
+
+  @override
+  String llmDeviceAuthorizationPasteCode(String provider) {
+    return 'Open $provider verification and enter this code.';
+  }
+
+  @override
+  String get llmDeviceAuthorizationCopyCode => 'Copy code';
+
+  @override
+  String get llmDeviceAuthorizationCodeCopied => 'Verification code copied.';
+
+  @override
+  String get llmDeviceAuthorizationCopyFailed =>
+      'Could not copy the code. Select it above and copy it manually.';
+
+  @override
+  String llmDeviceAuthorizationExpiresIn(String time) {
+    return 'Code expires in $time';
+  }
+
+  @override
+  String get llmDeviceAuthorizationExpiryUnavailable =>
+      'The provider does not publish a code expiry. Keep this dialog open; cancel and start again if approval stops responding.';
+
+  @override
+  String llmDeviceAuthorizationWaiting(String provider) {
+    return 'Waiting for $provider…';
+  }
+
+  @override
+  String get llmDeviceAuthorizationExpired =>
+      'This code has expired. Start a new authorization to get another code.';
+
+  @override
+  String get llmDeviceAuthorizationRetry => 'Get a new code';
+
+  @override
+  String get llmDeviceAuthorizationOpenFailed =>
+      'Could not open the verification page. Try the other browser option or copy the code.';
+
+  @override
+  String llmDeviceAuthorizationOpenInApp(String provider) {
+    return 'Open $provider in Stroom';
+  }
+
+  @override
+  String llmDeviceAuthorizationOpenSystem(String provider) {
+    return 'Open $provider in system browser';
+  }
+
+  @override
+  String get llmDeviceAuthorizationInAppShort => 'In Stroom';
+
+  @override
+  String get llmDeviceAuthorizationSystemBrowserShort => 'System browser';
+
+  @override
+  String llmDeviceAuthorizationApproveStep(String provider) {
+    return 'Sign in to $provider and approve access; enter the code if asked.';
+  }
+
+  @override
+  String get llmDeviceAuthorizationFinishStep =>
+      'Stroom checks for approval and saves the account automatically.';
+
+  @override
+  String llmDeviceAuthorizationFinishing(String provider) {
+    return 'Approval received. Finishing $provider setup…';
+  }
+
+  @override
+  String llmDeviceAuthorizationLinuxBrowserFailed(String provider) {
+    return 'Could not open $provider. Set a default system browser, then retry or copy the code.';
+  }
+
+  @override
+  String llmAccountGuideGetCredential(String provider, String authentication) {
+    return 'Get the required $authentication for $provider from its official account console. Confirm the API is enabled and the credential has model access.';
+  }
+
+  @override
+  String get llmAccountGuideOAuth =>
+      'For a new account, save to start provider authorization and follow the sign-in prompt. Existing authorization is reused; repeat it only if it expires or its configuration changes.';
+
+  @override
+  String get llmAccountGuideNoCredential =>
+      'This authentication mode needs no credential. Confirm that the provider allows access without one.';
+
+  @override
+  String get llmAccountGuideCustomNoAuth =>
+      'Enter the service base URL below. Use this option only if the service accepts requests without an API key.';
+
+  @override
+  String get llmAccountGuideCustomCredential =>
+      'Get the API key from the operator of the service at the configured endpoint.';
+
+  @override
+  String get providerSurfacesBack => 'رجوع';
+
+  @override
+  String get providerSurfacesAdd => 'إضافة';
+
+  @override
+  String get providerSurfacesProviders => 'المزوّدون';
+
+  @override
+  String get providerSurfacesModels => 'النماذج';
+
+  @override
+  String get providerSurfacesClear => 'مسح البحث';
+
+  @override
+  String get providerSurfacesSearchProviders => 'البحث عن المزوّدين';
+
+  @override
+  String get providerSurfacesSearchModels => 'البحث عن النماذج';
+
+  @override
+  String get providerSurfacesNoResults => 'لا توجد نتائج';
+
+  @override
+  String providerSurfacesAccountCount(int count) {
+    return 'عدد الحسابات: $count';
+  }
+
+  @override
+  String providerSurfacesModelCount(int count) {
+    return 'عدد النماذج: $count';
+  }
+
+  @override
+  String get providerSurfacesAccountActions => 'إجراءات الحساب';
+
+  @override
+  String get providerSurfacesManageGroups => 'إدارة مجموعات النماذج';
+
+  @override
+  String get providerSurfacesReuseAccount => 'استخدام حساب موجود';
+
+  @override
+  String providerSurfacesAvailableAccounts(int count) {
+    return 'الحسابات المتاحة: $count';
+  }
+
+  @override
+  String get providerSurfacesChooseAccount => 'اختيار حساب';
+
+  @override
+  String get providerSurfacesClose => 'إغلاق';
+
+  @override
+  String get providerSurfacesSearchAccounts => 'البحث عن أسماء الحسابات';
+
+  @override
+  String get providerSurfacesNoAccountsFound =>
+      'لم يتم العثور على حسابات مطابقة';
+
+  @override
+  String get providerSurfacesAccountName => 'اسم الحساب';
+
+  @override
+  String get providerSurfacesApiKey => 'مفتاح API';
+
+  @override
+  String get providerSurfacesServiceUrl => 'عنوان الخدمة';
+
+  @override
+  String get providerSurfacesProtocol => 'البروتوكول';
+
+  @override
+  String get providerSurfacesHideKey => 'إخفاء مفتاح API';
+
+  @override
+  String get providerSurfacesShowKey => 'إظهار مفتاح API';
+
+  @override
+  String get providerSurfacesAccountNameHint => 'مثال: حسابي';
+
+  @override
+  String get providerSurfacesApiKeyHint => 'ألصق مفتاح API';
+
+  @override
+  String get providerSurfacesServiceUrlHint => 'https://api.example.com/v1';
+
+  @override
+  String get providerSurfacesRevealUnavailable => 'لا يمكن عرض مفتاح API';
+
+  @override
+  String mediaProviderAddAccount(String brand) {
+    return 'Add $brand account';
+  }
+
+  @override
+  String mediaProviderEditAccount(String brand) {
+    return 'Edit $brand account';
+  }
+
+  @override
+  String mediaProviderAccountService(String service) {
+    return 'Account and $service service';
+  }
+
+  @override
+  String get mediaProviderProtocolOcr => 'OpenAI Chat Completions';
+
+  @override
+  String get mediaProviderProtocolAsr => 'OpenAI Audio Transcriptions';
+
+  @override
+  String get mediaProviderProtocolTts => 'OpenAI Audio Speech';
+
+  @override
+  String get mediaProviderAdvancedSettings => 'Advanced settings';
+
+  @override
+  String get mediaProviderReplaceCredential => 'Replace API key';
+
+  @override
+  String get mediaProviderRequiredFields =>
+      'Enter an account name and a complete API endpoint.';
+
+  @override
+  String get mediaProviderSaveFailed =>
+      'Could not save the account configuration. Try again.';
+
+  @override
+  String get mediaProviderConfirmDestinationTitle =>
+      'Confirm service destination';
+
+  @override
+  String mediaProviderConfirmDestinationMessage(String origin) {
+    return 'Stroom will send requests and, if provided, the API key to this service origin:\n$origin\nContinue only if you trust it.';
+  }
+
+  @override
+  String get mediaProviderRotateCredentialTitle => 'Replace shared API key';
+
+  @override
+  String mediaProviderRotateCredentialMessage(int count, String services) {
+    return 'This changes the API key used by $count linked services: $services.';
+  }
+
+  @override
+  String get mediaProviderConfirmButton => 'Continue';
+
+  @override
+  String get mediaProviderTestSucceeded => 'Connection test succeeded';
+
+  @override
+  String get mediaProviderTestFailed => 'Connection test failed';
+
+  @override
+  String get mediaProviderNoCredential => 'No API key';
 }

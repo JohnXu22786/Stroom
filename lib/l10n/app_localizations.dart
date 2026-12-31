@@ -22067,6 +22067,978 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not save camera preference.'**
   String get cameraCaptureSaveFailed;
+
+  /// No description provided for @llmCliLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with browser'**
+  String get llmCliLogin;
+
+  /// No description provided for @llmWebsiteImportGuide.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with the built-in browser and check the account. If Import is available, use it and save here. You can also enter credentials manually.'**
+  String get llmWebsiteImportGuide;
+
+  /// No description provided for @llmWebsiteImported.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in details imported. Check the account and save.'**
+  String get llmWebsiteImported;
+
+  /// No description provided for @llmWebsiteManualReturn.
+  ///
+  /// In en, this message translates to:
+  /// **'After signing in, return here to enter your credentials manually and save.'**
+  String get llmWebsiteManualReturn;
+
+  /// No description provided for @llmAccountAuthSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Authentication source: {source}'**
+  String llmAccountAuthSource(Object source);
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'AWS Credentials JSON'**
+  String get llmAccountUiAWSCredentials;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Authentication method'**
+  String get llmAccountUiAuthenticationMethod;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Check Zed Keychain?'**
+  String get llmAccountUiCheckZed;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Credentials not imported. The keychain item might have been changed, access was denied, or secure storage is unavailable.'**
+  String get llmAccountUiCredentialsNot;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Credentials'**
+  String get llmAccountUiCredentialsText;
+
+  /// No description provided for @llmChangeProvider.
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get llmChangeProvider;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Legacy OAuth (not supported)'**
+  String get llmAccountUiLegacyOAuth;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Log in to Trae SOLO within Stroom'**
+  String get llmAccountUiLogIn;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Login callbacks are only received locally and written to the secure credential store; no callback addresses or browsing history are saved.'**
+  String get llmAccountUiLoginCallbacks;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Login Meta Muse Code'**
+  String get llmAccountUiLoginMeta;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Login to Kimi Code CLI'**
+  String get llmAccountUiLoginTo;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Login to Kilo Code'**
+  String get llmAccountUiLoginToKilo;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Meta Muse OAuth only opens the model directory obtained by the subscription account from the API.'**
+  String get llmAccountUiMetaMuseOAuth;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter your credentials.'**
+  String get llmAccountUiPleaseEnterYourCredentials;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'provider'**
+  String get llmAccountUiProviderText;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Qoder OAuth requires the service administrator to provide the complete OAuth authorize, token, user-info URL, and client credentials. Only the DashScope API key and sensitive OAuth credentials are saved in platform secure storage after authorization; browser cookies are not used. Refresh grant is not defined upstream; please reauthorize if credentials expire.'**
+  String get llmAccountUiQoderOAuth;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Re-authentication required'**
+  String get llmAccountUiReAuthentication;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Reauthenticate the standalone CLI login configuration for this account.'**
+  String get llmAccountUiReauthenticateThe;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Service provider default'**
+  String get llmAccountUiServiceProvider;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'This authentication method does not require entering credentials'**
+  String get llmAccountUiThisAuthentication;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Upstream authentication failed'**
+  String get llmAccountUiUpstreamAuthentication;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'xAI OAuth only opens the model directory obtained by the account from the API.'**
+  String get llmAccountUiXAIOAuth;
+
+  /// No description provided for @llmAmazonQOAuthPrerequisites.
+  ///
+  /// In en, this message translates to:
+  /// **'Import AWS Builder ID OAuth credential JSON with a refresh_token; access_token, clientId, and clientSecret are optional. If client credentials are missing, Stroom registers a client through AWS OIDC to refresh the token. Tokens go directly to secure storage; browser cookies are not read. Supported regions: us-east-1 and eu-central-1.'**
+  String get llmAmazonQOAuthPrerequisites;
+
+  /// No description provided for @llmAuthenticationMethodLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Authentication method'**
+  String get llmAuthenticationMethodLabel;
+
+  /// No description provided for @llmAuthorizationSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Authorization source: {source}'**
+  String llmAuthorizationSource(Object source);
+
+  /// No description provided for @llmCheckZedKeychain.
+  ///
+  /// In en, this message translates to:
+  /// **'Check Zed keychain?'**
+  String get llmCheckZedKeychain;
+
+  /// LLM account management UI text.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete “{account}”, revoke its OAuth authorization, and remove the account from model groups?'**
+  String llmConfirmDeleteAccountWithOAuth(String account);
+
+  /// No description provided for @llmDevinReauthSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reauthenticate this account’s separate CLI sign-in.'**
+  String get llmDevinReauthSubtitle;
+
+  /// No description provided for @llmDevinReauthTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to the official Devin CLI again'**
+  String get llmDevinReauthTitle;
+
+  /// No description provided for @llmGitlabOAuthPrerequisites.
+  ///
+  /// In en, this message translates to:
+  /// **'GitLab Duo OAuth requires a registered GitLab application with callback http://localhost:20128/callback and ai_features read_user permission. Enter its client ID and, when required by the app type, its client secret. Tokens are stored securely and refreshed when supported. A PAT can be selected separately.'**
+  String get llmGitlabOAuthPrerequisites;
+
+  /// No description provided for @llmGoogleOAuthPrerequisites.
+  ///
+  /// In en, this message translates to:
+  /// **'This uses Google Generative Language API OAuth. It requires a Google Cloud project you manage, the Generative Language API enabled, and a configured Desktop OAuth client. Requests are billed to that project; this does not use Code Assist or AI Studio web sign-in.'**
+  String get llmGoogleOAuthPrerequisites;
+
+  /// No description provided for @llmImportCredentialsConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Import {provider} credentials?'**
+  String llmImportCredentialsConfirmTitle(Object provider);
+
+  /// LLM account import and route diagnostic text.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported {count} account(s). Remaining credentials were not imported because the keychain item changed, access was denied, or secure storage is unavailable.'**
+  String llmImportStoppedAfterCredentialFailure(int count);
+
+  /// No description provided for @llmImportZedCredentials.
+  ///
+  /// In en, this message translates to:
+  /// **'Import API credentials from Zed'**
+  String get llmImportZedCredentials;
+
+  /// No description provided for @llmKeepOAuthClientSecretHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Stored only in secure platform storage; leave empty to keep the current OAuth client secret.'**
+  String get llmKeepOAuthClientSecretHelp;
+
+  /// No description provided for @llmOAuthBrowserChoiceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose sign-in browser'**
+  String get llmOAuthBrowserChoiceTitle;
+
+  /// No description provided for @llmOAuthBrowserInApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Built-in browser'**
+  String get llmOAuthBrowserInApp;
+
+  /// No description provided for @llmOAuthBrowserSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System browser'**
+  String get llmOAuthBrowserSystem;
+
+  /// No description provided for @llmGoogleOAuthBilling.
+  ///
+  /// In en, this message translates to:
+  /// **'Requests are billed to your Google Cloud project. Personal subscriptions do not apply.'**
+  String get llmGoogleOAuthBilling;
+
+  /// No description provided for @llmGoogleOAuthSetup.
+  ///
+  /// In en, this message translates to:
+  /// **'Google OAuth setup'**
+  String get llmGoogleOAuthSetup;
+
+  /// No description provided for @llmOAuthGuideTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect {provider}'**
+  String llmOAuthGuideTitle(Object provider);
+
+  /// No description provided for @llmOAuthGuideStepOne.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the authorization page.'**
+  String get llmOAuthGuideStepOne;
+
+  /// No description provided for @llmOAuthGuideStepTwo.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in and approve access on this same device. Keep Stroom open.'**
+  String get llmOAuthGuideStepTwo;
+
+  /// No description provided for @llmOAuthGuideStepThree.
+  ///
+  /// In en, this message translates to:
+  /// **'Stroom waits for and validates the callback, then saves the account automatically.'**
+  String get llmOAuthGuideStepThree;
+
+  /// No description provided for @llmOAuthGuideWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for authorization…'**
+  String get llmOAuthGuideWaiting;
+
+  /// No description provided for @llmOAuthSystemOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'In-app sign-in is unavailable. Use the system browser.'**
+  String get llmOAuthSystemOnly;
+
+  /// No description provided for @llmOAuthCopyLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy sign-in link'**
+  String get llmOAuthCopyLink;
+
+  /// No description provided for @llmOAuthGuideTroubleshootTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'If authorization does not return'**
+  String get llmOAuthGuideTroubleshootTitle;
+
+  /// No description provided for @llmOAuthGuideTroubleshoot.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the same device and leave Stroom open while you sign in. You can reopen the authorization page. If it fails, cancel and start authorization again from the account editor; the existing account is kept.'**
+  String get llmOAuthGuideTroubleshoot;
+
+  /// No description provided for @llmOAuthGuideOpenAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Open authorization'**
+  String get llmOAuthGuideOpenAction;
+
+  /// No description provided for @llmOAuthGuideOpenAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Open again'**
+  String get llmOAuthGuideOpenAgain;
+
+  /// No description provided for @llmOAuthGuideOpenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the system browser. Try again or cancel.'**
+  String get llmOAuthGuideOpenFailed;
+
+  /// No description provided for @llmOAuthGuideInAppSteps.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the authorization page in Stroom.\nSign in and approve access on this device. Keep Stroom open.\nStroom checks the callback and saves the account automatically.'**
+  String get llmOAuthGuideInAppSteps;
+
+  /// No description provided for @llmOAuthGuideOpenInApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Open in Stroom'**
+  String get llmOAuthGuideOpenInApp;
+
+  /// No description provided for @llmOAuthGuideChatGpt.
+  ///
+  /// In en, this message translates to:
+  /// **'This connects with your ChatGPT plan. Model access and usage limits follow that plan.'**
+  String get llmOAuthGuideChatGpt;
+
+  /// No description provided for @llmOAuthGuideGoogle.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a Google Cloud project you manage, enable the Generative Language API, and provide a Desktop OAuth client. Requests are billed to that project.'**
+  String get llmOAuthGuideGoogle;
+
+  /// No description provided for @llmOAuthGuideGitLab.
+  ///
+  /// In en, this message translates to:
+  /// **'Register a GitLab OAuth application with callback http://localhost:20128/callback and scopes ai_features read_user. Enter its client ID and, when required, client secret.'**
+  String get llmOAuthGuideGitLab;
+
+  /// No description provided for @llmOAuthGuideQoder.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask your Qoder service administrator for the authorization, token, user-info URLs, client ID, and client secret required by setup.'**
+  String get llmOAuthGuideQoder;
+
+  /// No description provided for @llmOAuthInstructions.
+  ///
+  /// In en, this message translates to:
+  /// **'Open {provider} authorization and enter the code below. Stroom saves the account after authorization.'**
+  String llmOAuthInstructions(Object provider);
+
+  /// LLM account management UI text.
+  ///
+  /// In en, this message translates to:
+  /// **'{limitation}\nSelect a supported authentication method before saving this account.'**
+  String llmOAuthLimitationSaveMessage(String limitation);
+
+  /// No description provided for @llmOpenProviderAuthorization.
+  ///
+  /// In en, this message translates to:
+  /// **'Open {provider}'**
+  String llmOpenProviderAuthorization(Object provider);
+
+  /// LLM account management UI text.
+  ///
+  /// In en, this message translates to:
+  /// **'{provider} authorization failed. Please start sign-in again.'**
+  String llmProviderAuthorizationFailed(String provider);
+
+  /// LLM account management UI text.
+  ///
+  /// In en, this message translates to:
+  /// **'Credentials provided by {provider}'**
+  String llmProviderCredential(String provider);
+
+  /// LLM account management UI text.
+  ///
+  /// In en, this message translates to:
+  /// **'Enterprise credentials provided by {provider}'**
+  String llmProviderEnterpriseCredentials(String provider);
+
+  /// No description provided for @llmProviderPresetLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Provider preset'**
+  String get llmProviderPresetLabel;
+
+  /// LLM account management UI text.
+  ///
+  /// In en, this message translates to:
+  /// **'Session token provided by {provider}'**
+  String llmProviderSessionToken(String provider);
+
+  /// No description provided for @llmPublicOauthClientSecretHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Stored only in secure platform storage; public clients may leave this empty.'**
+  String get llmPublicOauthClientSecretHelp;
+
+  /// No description provided for @llmReauthorize.
+  ///
+  /// In en, this message translates to:
+  /// **'Reauthorize'**
+  String get llmReauthorize;
+
+  /// Route diagnostic reason shown on account/model-group cards.
+  ///
+  /// In en, this message translates to:
+  /// **'Upstream rejected the authentication'**
+  String get llmRouteDecisionRequestAuthentication;
+
+  /// No description provided for @llmSignInProvider.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to {provider}'**
+  String llmSignInProvider(Object provider);
+
+  /// No description provided for @llmSupportedAuthRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a supported authentication method before saving this account.'**
+  String get llmSupportedAuthRequired;
+
+  /// No description provided for @traeAuthorizationLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the sign-in page. Cancel and try again.'**
+  String get traeAuthorizationLoadError;
+
+  /// No description provided for @traeAuthorizationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect Trae SOLO'**
+  String get traeAuthorizationTitle;
+
+  /// No description provided for @llmAccountUiEditCredentials.
+  ///
+  /// In en, this message translates to:
+  /// **'Update API credentials'**
+  String get llmAccountUiEditCredentials;
+
+  /// No description provided for @providerSetupTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add an AI provider'**
+  String get providerSetupTitle;
+
+  /// No description provided for @providerSetupDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a supported API, then enter its endpoint and, if needed, its API key.'**
+  String get providerSetupDescription;
+
+  /// No description provided for @providerSetupChooseProvider.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a provider'**
+  String get providerSetupChooseProvider;
+
+  /// No description provided for @providerSetupSearchProviders.
+  ///
+  /// In en, this message translates to:
+  /// **'Search providers'**
+  String get providerSetupSearchProviders;
+
+  /// No description provided for @providerSetupFilterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get providerSetupFilterAll;
+
+  /// No description provided for @providerSetupCustomEndpoint.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom endpoint'**
+  String get providerSetupCustomEndpoint;
+
+  /// No description provided for @providerSetupNoProviders.
+  ///
+  /// In en, this message translates to:
+  /// **'No providers match your search.'**
+  String get providerSetupNoProviders;
+
+  /// No description provided for @providerSetupFilterOpenAi.
+  ///
+  /// In en, this message translates to:
+  /// **'OpenAI Chat'**
+  String get providerSetupFilterOpenAi;
+
+  /// No description provided for @providerSetupFilterAnthropic.
+  ///
+  /// In en, this message translates to:
+  /// **'Anthropic Messages'**
+  String get providerSetupFilterAnthropic;
+
+  /// No description provided for @providerSetupFilterResponses.
+  ///
+  /// In en, this message translates to:
+  /// **'Responses API'**
+  String get providerSetupFilterResponses;
+
+  /// Account authentication label.
+  ///
+  /// In en, this message translates to:
+  /// **'Unavailable'**
+  String get llmAccountUiAuthUnavailable;
+
+  /// No description provided for @llmSearchProvidersAndPresets.
+  ///
+  /// In en, this message translates to:
+  /// **'Search providers or sign-in methods'**
+  String get llmSearchProvidersAndPresets;
+
+  /// Device authorization guide title.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect {provider}'**
+  String llmDeviceAuthorizationTitle(String provider);
+
+  /// Guidance when a provider returns a complete verification URI.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the {provider} link; it may fill in the code automatically.'**
+  String llmDeviceAuthorizationCompleteLink(String provider);
+
+  /// Guidance when a provider does not return a complete verification URI.
+  ///
+  /// In en, this message translates to:
+  /// **'Open {provider} verification and enter this code.'**
+  String llmDeviceAuthorizationPasteCode(String provider);
+
+  /// Copy device verification code action.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy code'**
+  String get llmDeviceAuthorizationCopyCode;
+
+  /// Copy confirmation for a device verification code.
+  ///
+  /// In en, this message translates to:
+  /// **'Verification code copied.'**
+  String get llmDeviceAuthorizationCodeCopied;
+
+  /// Manual recovery when copying a device verification code fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not copy the code. Select it above and copy it manually.'**
+  String get llmDeviceAuthorizationCopyFailed;
+
+  /// Remaining validity time for a device code.
+  ///
+  /// In en, this message translates to:
+  /// **'Code expires in {time}'**
+  String llmDeviceAuthorizationExpiresIn(String time);
+
+  /// Honest device code guidance when the provider supplies no expiry.
+  ///
+  /// In en, this message translates to:
+  /// **'The provider does not publish a code expiry. Keep this dialog open; cancel and start again if approval stops responding.'**
+  String get llmDeviceAuthorizationExpiryUnavailable;
+
+  /// Device authorization polling status.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for {provider}…'**
+  String llmDeviceAuthorizationWaiting(String provider);
+
+  /// Expired device code recovery guidance.
+  ///
+  /// In en, this message translates to:
+  /// **'This code has expired. Start a new authorization to get another code.'**
+  String get llmDeviceAuthorizationExpired;
+
+  /// Retry device authorization after failure or expiry.
+  ///
+  /// In en, this message translates to:
+  /// **'Get a new code'**
+  String get llmDeviceAuthorizationRetry;
+
+  /// Recovery guidance when opening a verification page fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the verification page. Try the other browser option or copy the code.'**
+  String get llmDeviceAuthorizationOpenFailed;
+
+  /// Open the named provider verification page in Stroom.
+  ///
+  /// In en, this message translates to:
+  /// **'Open {provider} in Stroom'**
+  String llmDeviceAuthorizationOpenInApp(String provider);
+
+  /// Open the named provider verification page in the system browser.
+  ///
+  /// In en, this message translates to:
+  /// **'Open {provider} in system browser'**
+  String llmDeviceAuthorizationOpenSystem(String provider);
+
+  /// Short label for opening provider verification inside Stroom.
+  ///
+  /// In en, this message translates to:
+  /// **'In Stroom'**
+  String get llmDeviceAuthorizationInAppShort;
+
+  /// Short label for opening provider verification in the system browser.
+  ///
+  /// In en, this message translates to:
+  /// **'System browser'**
+  String get llmDeviceAuthorizationSystemBrowserShort;
+
+  /// Second step in device authorization.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to {provider} and approve access; enter the code if asked.'**
+  String llmDeviceAuthorizationApproveStep(String provider);
+
+  /// Final step in device authorization.
+  ///
+  /// In en, this message translates to:
+  /// **'Stroom checks for approval and saves the account automatically.'**
+  String get llmDeviceAuthorizationFinishStep;
+
+  /// Provider approval succeeded; Stroom is finishing account setup.
+  ///
+  /// In en, this message translates to:
+  /// **'Approval received. Finishing {provider} setup…'**
+  String llmDeviceAuthorizationFinishing(String provider);
+
+  /// Linux fallback when opening a verification page fails and the in-app browser is unavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open {provider}. Set a default system browser, then retry or copy the code.'**
+  String llmDeviceAuthorizationLinuxBrowserFailed(String provider);
+
+  /// Where to obtain credentials for a provider.
+  ///
+  /// In en, this message translates to:
+  /// **'Get the required {authentication} for {provider} from its official account console. Confirm the API is enabled and the credential has model access.'**
+  String llmAccountGuideGetCredential(String provider, String authentication);
+
+  /// OAuth setup guidance.
+  ///
+  /// In en, this message translates to:
+  /// **'For a new account, save to start provider authorization and follow the sign-in prompt. Existing authorization is reused; repeat it only if it expires or its configuration changes.'**
+  String get llmAccountGuideOAuth;
+
+  /// Guidance for routes that do not use a credential.
+  ///
+  /// In en, this message translates to:
+  /// **'This authentication mode needs no credential. Confirm that the provider allows access without one.'**
+  String get llmAccountGuideNoCredential;
+
+  /// Guidance for custom endpoints that do not require authentication.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the service base URL below. Use this option only if the service accepts requests without an API key.'**
+  String get llmAccountGuideCustomNoAuth;
+
+  /// API key source for custom endpoints.
+  ///
+  /// In en, this message translates to:
+  /// **'Get the API key from the operator of the service at the configured endpoint.'**
+  String get llmAccountGuideCustomCredential;
+
+  /// No description provided for @providerSurfacesBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get providerSurfacesBack;
+
+  /// No description provided for @providerSurfacesAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get providerSurfacesAdd;
+
+  /// No description provided for @providerSurfacesProviders.
+  ///
+  /// In en, this message translates to:
+  /// **'Providers'**
+  String get providerSurfacesProviders;
+
+  /// No description provided for @providerSurfacesModels.
+  ///
+  /// In en, this message translates to:
+  /// **'Models'**
+  String get providerSurfacesModels;
+
+  /// No description provided for @providerSurfacesClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear search'**
+  String get providerSurfacesClear;
+
+  /// No description provided for @providerSurfacesSearchProviders.
+  ///
+  /// In en, this message translates to:
+  /// **'Search providers'**
+  String get providerSurfacesSearchProviders;
+
+  /// No description provided for @providerSurfacesSearchModels.
+  ///
+  /// In en, this message translates to:
+  /// **'Search models'**
+  String get providerSurfacesSearchModels;
+
+  /// No description provided for @providerSurfacesNoResults.
+  ///
+  /// In en, this message translates to:
+  /// **'No results found'**
+  String get providerSurfacesNoResults;
+
+  /// No description provided for @providerSurfacesAccountCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No accounts} =1{1 account} other{{count} accounts}}'**
+  String providerSurfacesAccountCount(int count);
+
+  /// No description provided for @providerSurfacesModelCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No models} =1{1 model} other{{count} models}}'**
+  String providerSurfacesModelCount(int count);
+
+  /// No description provided for @providerSurfacesAccountActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Account actions'**
+  String get providerSurfacesAccountActions;
+
+  /// No description provided for @providerSurfacesManageGroups.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage model groups'**
+  String get providerSurfacesManageGroups;
+
+  /// No description provided for @providerSurfacesReuseAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Reuse an existing account'**
+  String get providerSurfacesReuseAccount;
+
+  /// No description provided for @providerSurfacesAvailableAccounts.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 available account} other{{count} available accounts}}'**
+  String providerSurfacesAvailableAccounts(int count);
+
+  /// No description provided for @providerSurfacesChooseAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose an account'**
+  String get providerSurfacesChooseAccount;
+
+  /// No description provided for @providerSurfacesClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get providerSurfacesClose;
+
+  /// No description provided for @providerSurfacesSearchAccounts.
+  ///
+  /// In en, this message translates to:
+  /// **'Search account names'**
+  String get providerSurfacesSearchAccounts;
+
+  /// No description provided for @providerSurfacesNoAccountsFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching accounts found'**
+  String get providerSurfacesNoAccountsFound;
+
+  /// No description provided for @providerSurfacesAccountName.
+  ///
+  /// In en, this message translates to:
+  /// **'Account name'**
+  String get providerSurfacesAccountName;
+
+  /// No description provided for @providerSurfacesApiKey.
+  ///
+  /// In en, this message translates to:
+  /// **'API key'**
+  String get providerSurfacesApiKey;
+
+  /// No description provided for @providerSurfacesServiceUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'Service URL'**
+  String get providerSurfacesServiceUrl;
+
+  /// No description provided for @providerSurfacesProtocol.
+  ///
+  /// In en, this message translates to:
+  /// **'Protocol'**
+  String get providerSurfacesProtocol;
+
+  /// No description provided for @providerSurfacesHideKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide API key'**
+  String get providerSurfacesHideKey;
+
+  /// No description provided for @providerSurfacesShowKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Show API key'**
+  String get providerSurfacesShowKey;
+
+  /// No description provided for @providerSurfacesAccountNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. My account'**
+  String get providerSurfacesAccountNameHint;
+
+  /// No description provided for @providerSurfacesApiKeyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste an API key'**
+  String get providerSurfacesApiKeyHint;
+
+  /// No description provided for @providerSurfacesServiceUrlHint.
+  ///
+  /// In en, this message translates to:
+  /// **'https://api.example.com/v1'**
+  String get providerSurfacesServiceUrlHint;
+
+  /// No description provided for @providerSurfacesRevealUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'API key cannot be revealed'**
+  String get providerSurfacesRevealUnavailable;
+
+  /// No description provided for @mediaProviderAddAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Add {brand} account'**
+  String mediaProviderAddAccount(String brand);
+
+  /// No description provided for @mediaProviderEditAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit {brand} account'**
+  String mediaProviderEditAccount(String brand);
+
+  /// No description provided for @mediaProviderAccountService.
+  ///
+  /// In en, this message translates to:
+  /// **'Account and {service} service'**
+  String mediaProviderAccountService(String service);
+
+  /// No description provided for @mediaProviderProtocolOcr.
+  ///
+  /// In en, this message translates to:
+  /// **'OpenAI Chat Completions'**
+  String get mediaProviderProtocolOcr;
+
+  /// No description provided for @mediaProviderProtocolAsr.
+  ///
+  /// In en, this message translates to:
+  /// **'OpenAI Audio Transcriptions'**
+  String get mediaProviderProtocolAsr;
+
+  /// No description provided for @mediaProviderProtocolTts.
+  ///
+  /// In en, this message translates to:
+  /// **'OpenAI Audio Speech'**
+  String get mediaProviderProtocolTts;
+
+  /// No description provided for @mediaProviderAdvancedSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced settings'**
+  String get mediaProviderAdvancedSettings;
+
+  /// No description provided for @mediaProviderReplaceCredential.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace API key'**
+  String get mediaProviderReplaceCredential;
+
+  /// No description provided for @mediaProviderRequiredFields.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an account name and a complete API endpoint.'**
+  String get mediaProviderRequiredFields;
+
+  /// No description provided for @mediaProviderSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the account configuration. Try again.'**
+  String get mediaProviderSaveFailed;
+
+  /// No description provided for @mediaProviderConfirmDestinationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm service destination'**
+  String get mediaProviderConfirmDestinationTitle;
+
+  /// No description provided for @mediaProviderConfirmDestinationMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Stroom will send requests and, if provided, the API key to this service origin:\n{origin}\nContinue only if you trust it.'**
+  String mediaProviderConfirmDestinationMessage(String origin);
+
+  /// No description provided for @mediaProviderRotateCredentialTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace shared API key'**
+  String get mediaProviderRotateCredentialTitle;
+
+  /// No description provided for @mediaProviderRotateCredentialMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'This changes the API key used by {count} linked services: {services}.'**
+  String mediaProviderRotateCredentialMessage(int count, String services);
+
+  /// No description provided for @mediaProviderConfirmButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get mediaProviderConfirmButton;
+
+  /// No description provided for @mediaProviderTestSucceeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection test succeeded'**
+  String get mediaProviderTestSucceeded;
+
+  /// No description provided for @mediaProviderTestFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection test failed'**
+  String get mediaProviderTestFailed;
+
+  /// No description provided for @mediaProviderNoCredential.
+  ///
+  /// In en, this message translates to:
+  /// **'No API key'**
+  String get mediaProviderNoCredential;
 }
 
 class _AppLocalizationsDelegate

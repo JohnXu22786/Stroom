@@ -110,6 +110,11 @@ dependencies:
   flutter_math_fork: ^0.7.4
   markdown: ^7.3.1
   protobuf: ^6.1.0
+  http2: ^3.1.0
+  googleapis_auth: ^2.3.4
+  jose: ^0.3.5+2
+  pointycastle: ^4.0.0
+  web_socket_channel: ^3.0.3
   web: ^1.1.2
   ai_sdk_openui: 4.0.0
   open_intelligent_ui_core: 4.0.0
@@ -160,6 +165,7 @@ flutter:
 
   assets:
     - assets/images/
+    - assets/images/providers/
     - assets/icons/phosphor/
     - assets/icons/mingcute/
     # Official prompts are versioned and loaded through this explicit
