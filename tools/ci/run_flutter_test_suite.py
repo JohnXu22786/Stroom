@@ -57,6 +57,7 @@ FUNCTIONAL_SUITES: dict[str, tuple[str, ...]] = {
         "services/provider_file_reference_test.dart",
         "services/provider_file_upload_streaming_test.dart",
         "services/anthropic_provider_test.dart",
+        "services/presentation_only_tool_history_test.dart",
         "services/assistant_catalog_service_test.dart",
         "services/assistant_market_cache_test.dart",
         "services/bundled_official_assistant_catalog_test.dart",
