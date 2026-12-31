@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -34,6 +35,7 @@ Widget _composerApp({
   required Brightness brightness,
   String initialText = '',
   Future<void> Function()? beforeConversationPersistForTesting,
+  ValueListenable<bool>? showComposer,
 }) => ProviderScope(
   overrides: [
     streamingConversationsProvider.overrideWith((ref) => const {}),
@@ -67,23 +69,43 @@ Widget _composerApp({
     home: Scaffold(
       body: Align(
         alignment: Alignment.bottomCenter,
-        child: ChatComposerWidget(
-          conversationId: 'refs-test-conversation',
-          assistantId: 'assistant-test',
-          skillIds: const [],
-          initialDraftText: initialText,
-          onSend: (text, attachments) async {},
-          onStop: () {},
-          onEnabledToolsChanged: (_) {},
-          modelNames: const ['model-a'],
-          selectedModelIndex: 0,
-          onModelSelected: (_) {},
-          mcpTools: const [],
+        child: _ComposerVisibility(
+          showComposer: showComposer,
+          child: ChatComposerWidget(
+            conversationId: 'refs-test-conversation',
+            assistantId: 'assistant-test',
+            skillIds: const [],
+            initialDraftText: initialText,
+            onSend: (text, attachments) async {},
+            onStop: () {},
+            onEnabledToolsChanged: (_) {},
+            modelNames: const ['model-a'],
+            selectedModelIndex: 0,
+            onModelSelected: (_) {},
+            mcpTools: const [],
+          ),
         ),
       ),
     ),
   ),
 );
+
+class _ComposerVisibility extends StatelessWidget {
+  const _ComposerVisibility({required this.showComposer, required this.child});
+
+  final ValueListenable<bool>? showComposer;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final visible = showComposer;
+    if (visible == null) return child;
+    return ValueListenableBuilder<bool>(
+      valueListenable: visible,
+      builder: (context, show, _) => show ? child : const SizedBox.shrink(),
+    );
+  }
+}
 
 void main() {
   const conversationId = 'refs-test-conversation';
@@ -211,15 +233,21 @@ void main() {
     }
 
     updateComposition(const TextRange(start: 1, end: 2));
-    await tester.pump(const Duration(milliseconds: 3100));
+    // A commit followed by another composition must not reset the ceiling.
+    await tester.pump(const Duration(milliseconds: 1200));
+    updateComposition(TextRange.empty);
+    await tester.pump(const Duration(milliseconds: 200));
+    updateComposition(const TextRange(start: 1, end: 2));
+    await tester.pump(const Duration(milliseconds: 1400));
     await tester.pump();
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 20)),
     );
     expect(await savedDraft(), isNot('an'));
 
+    // The maximum elapsed during composition. Commit is due right away.
     updateComposition(TextRange.empty);
-    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(Duration.zero);
     await tester.pump();
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 20)),
@@ -229,6 +257,54 @@ void main() {
     expect(await savedDraft(), 'an');
     expect(writes, 1);
   });
+
+  for (final exitPath in ['background', 'teardown']) {
+    testWidgets('composer $exitPath captures the active composition', (
+      tester,
+    ) async {
+      await seedConversation();
+      final showComposer = ValueNotifier(true);
+      await tester.pumpWidget(
+        _composerApp(
+          brightness: Brightness.light,
+          initialText: 'old',
+          showComposer: showComposer,
+        ),
+      );
+      await tester.pumpAndSettle();
+      final notifier = ProviderScope.containerOf(
+        tester.element(find.byType(ChatComposerWidget)),
+        listen: false,
+      ).read(conversationsProvider.notifier);
+      await tester.runAsync(() => notifier.loadForTesting());
+
+      await tester.enterText(find.byType(TextField).first, 'typed prefix');
+      tester.testTextInput.updateEditingValue(
+        const TextEditingValue(
+          text: 'typed prefix',
+          selection: TextSelection.collapsed(offset: 12),
+          composing: TextRange(start: 6, end: 12),
+        ),
+      );
+      await tester.pump();
+      if (exitPath == 'background') {
+        tester
+            .state<ChatComposerWidgetState>(find.byType(ChatComposerWidget))
+            .didChangeAppLifecycleState(AppLifecycleState.paused);
+      } else {
+        showComposer.value = false;
+        await tester.pump();
+      }
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 60)),
+      );
+      await tester.pump();
+      await tester.runAsync(() => notifier.waitForPersistenceQueueForTesting());
+
+      expect(await savedDraft(), 'typed prefix');
+      showComposer.dispose();
+    });
+  }
 
   testWidgets('a ready wait cannot flush an edit canceled by edit mode', (
     tester,
