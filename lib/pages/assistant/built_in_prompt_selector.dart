@@ -677,12 +677,6 @@ class _AssistantImportTabState extends State<_AssistantImportTab> {
             value: _reviewSafety,
             onChanged: (value) => setState(() => _reviewSafety = value),
           ),
-          const Divider(height: 24),
-          Text(
-            strings.assistantImportFileSection,
-            style: Theme.of(context).textTheme.labelLarge,
-          ),
-          const SizedBox(height: 8),
           FilledButton.icon(
             onPressed: _urlController.text.trim().isEmpty
                 ? null
@@ -698,6 +692,12 @@ class _AssistantImportTabState extends State<_AssistantImportTab> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
+          ),
+          const SizedBox(height: 8),
+          const Divider(height: 24),
+          Text(
+            strings.assistantImportFileSection,
+            style: Theme.of(context).textTheme.labelLarge,
           ),
           const SizedBox(height: 8),
           OutlinedButton.icon(

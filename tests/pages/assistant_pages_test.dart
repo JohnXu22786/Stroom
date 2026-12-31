@@ -1219,6 +1219,10 @@ void main() {
       await tester.tap(find.widgetWithText(TextButton, '关闭'));
       await tester.pumpAndSettle();
       expect(find.text('连接远程助手'), findsNothing);
+      expect(
+        tester.getTopLeft(find.text('助手文件 URL')).dy,
+        greaterThan(tester.getTopLeft(find.text('读取目录')).dy),
+      );
       final directImport = find.text('导入助手文件');
       await tester.ensureVisible(directImport);
       await tester.pumpAndSettle();
