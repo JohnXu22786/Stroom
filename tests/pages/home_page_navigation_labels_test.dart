@@ -118,7 +118,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('bottom navigation uses compact full-width targets and open ink',
+  testWidgets('bottom navigation clips ink to the floating capsule',
       (tester) async {
     await pumpNavigation(tester, const Size(390, 844), bottomInset: 24);
 
@@ -128,15 +128,21 @@ void main() {
     final navigationRect = tester.getRect(navigation);
     expect(navigationRect.left, closeTo(44.14, .02));
     expect(navigationRect.right, closeTo(345.86, .02));
-    expect(navigationRect.bottom, 820);
+    expect(navigationRect.bottom, 812);
     final navigationMaterial = find
         .ancestor(of: navigation, matching: find.byType(Material))
         .first;
     final navigationSurface = tester.widget<Material>(navigationMaterial);
     expect(
       navigationSurface.color,
-      Theme.of(tester.element(navigation)).scaffoldBackgroundColor,
+      Theme.of(tester.element(navigation)).colorScheme.surfaceContainerLowest,
     );
+
+    expect(tester.getRect(navigationMaterial), navigationRect);
+    expect(navigationSurface.clipBehavior, Clip.antiAlias);
+    final shape = navigationSurface.shape! as RoundedRectangleBorder;
+    expect(shape.borderRadius, BorderRadius.circular(28));
+    expect(shape.side.width, .5);
 
     final destinations = find.descendant(
       of: row,
@@ -145,12 +151,22 @@ void main() {
     expect(destinations, findsNWidgets(4));
     for (final destination in destinations.evaluate()) {
       final ink = destination.widget as InkResponse;
-      expect(
-          tester.getSize(find.byWidget(ink)).height, greaterThanOrEqualTo(48));
+      final target = tester.getSize(find.byWidget(ink));
+      expect(target.width, closeTo(navigationRect.width / 4, .01));
+      expect(target.height, 56);
       expect(ink.containedInkWell, isFalse);
       expect(ink.highlightShape, BoxShape.circle);
       expect(ink.onTap, isNotNull);
     }
+
+    await tester.tapAt(navigationRect.centerRight - const Offset(2, 0));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    expectDestination(tester, 'settings', true, compact: true);
+    await tester.tapAt(navigationRect.centerLeft + const Offset(2, 0));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    expectDestination(tester, 'home', true, compact: true);
 
     await pumpNavigation(tester, const Size(320, 640),
         reduced: true, textScale: 2);
@@ -172,7 +188,7 @@ void main() {
     final shortPortraitRect = tester.getRect(shortPortraitNavigation);
     expect(shortPortraitRect.left, closeTo(43.33, .02));
     expect(shortPortraitRect.right, closeTo(343.67, .02));
-    expect(shortPortraitRect.bottom, 492);
+    expect(shortPortraitRect.bottom, 484);
     final shortPortraitRow = find.descendant(
       of: shortPortraitNavigation,
       matching: find.byType(Row),
@@ -210,7 +226,7 @@ void main() {
     await pumpNavigation(tester, const Size(360, 1000));
     final navigation = find.byKey(const ValueKey('home-bottom-navigation'));
     final cases = <(double, double)>[
-      (280, 280),
+      (280, 256),
       (360, 288),
       (395, 304),
       (430, 320),
@@ -233,7 +249,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('dark bottom navigation keeps the page surface continuous', (
+  testWidgets('dark bottom navigation uses a raised surface', (
     tester,
   ) async {
     await pumpNavigation(tester, const Size(320, 640), reduced: true);
@@ -244,7 +260,7 @@ void main() {
     final colors = Theme.of(tester.element(navigation)).colorScheme;
     expect(colors.brightness, Brightness.dark);
     expect(tester.widget<Material>(navigationMaterial).color,
-        Theme.of(tester.element(navigation)).scaffoldBackgroundColor);
+        colors.surfaceContainerHigh);
     expect(tester.takeException(), isNull);
   });
 
