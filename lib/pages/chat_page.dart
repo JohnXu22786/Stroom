@@ -314,6 +314,15 @@ class _ChatPageState extends ConsumerState<ChatPage>
   late final User _aiUser;
   final List<ChatMessage> _history = [];
 
+  /// The message bubble can rebuild once per stream publication. Reuse an
+  /// O(1) tail lookup for the active reply; older history keeps its existing
+  /// first-match behavior.
+  ChatMessage? _historyMessageById(String id) {
+    final last = _history.lastOrNull;
+    if (last?.id == id) return last;
+    return _history.where((message) => message.id == id).firstOrNull;
+  }
+
   /// Shortcut to the app-level [ChatAdapter] managed by [ChatStreamManager].
   /// The manager owns the adapter lifecycle, not the page.
   ChatAdapter get _adapter => ref.read(chatStreamManagerProvider).adapter;

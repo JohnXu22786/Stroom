@@ -123,7 +123,9 @@ extension _ChatPageUiExt on _ChatPageState {
       final selectedOutlineMessage = availableMessages
           .where((message) => message.id == selectedMessageId)
           .firstOrNull;
-      if (selectedHeadingKey != null && selectedOutlineMessage != null) {
+      if (section == 1 &&
+          selectedHeadingKey != null &&
+          selectedOutlineMessage != null) {
         final entries = _markdownJumpEntriesForMessage(selectedOutlineMessage);
         final retainedKeyExists = entries.any(
           (entry) =>
@@ -3094,7 +3096,7 @@ extension _ChatPageUiExt on _ChatPageState {
     required bool isAi,
     required bool isStreaming,
   }) {
-    final index = _history.indexWhere((m) => m.id == message.id);
+    final index = _history.lastIndexWhere((m) => m.id == message.id);
     final stored = index < 0 ? null : _history[index];
     // Retry resends the immediately preceding message. A deleted prompt or
     // stopped placeholder must not leave a dead button or resend a reply.

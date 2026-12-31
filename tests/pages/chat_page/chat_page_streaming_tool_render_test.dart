@@ -17,6 +17,7 @@ import 'package:stroom/pages/chat/render/markdown_math.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show SelectedContent;
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -739,6 +740,7 @@ void main() {
             ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
         const id = 'test-conv';
         c.read(isStreamingProvider(id).notifier).state = true;
+        c.read(streamingConversationsProvider.notifier).state = {id};
         c.read(streamingHasFirstTokenProvider(id).notifier).state = true;
         var sequence = 0;
         var snapshot = '';
@@ -773,8 +775,37 @@ void main() {
           expect(find.byType(BottomSheet), findsNothing);
         }
         await publish('answer', true);
+        final actionRow = tester.widget<MessageActionRow>(
+          find.byType(MessageActionRow).last,
+        );
         await publish('  ', true);
+        expect(
+          tester.widget<MessageActionRow>(find.byType(MessageActionRow).last),
+          same(actionRow),
+          reason: 'streaming updates should reuse the stable action row',
+        );
+        final copiedTexts = <String>[];
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          (call) async {
+            if (call.method == 'Clipboard.setData') {
+              copiedTexts.add((call.arguments as Map)['text'] as String);
+            }
+            return null;
+          },
+        );
+        addTearDown(
+          () => tester.binding.defaultBinaryMessenger
+              .setMockMethodCallHandler(SystemChannels.platform, null),
+        );
+        await tester.tap(find.byIcon(Icons.copy).last);
+        await tester.pump();
+        expect(copiedTexts.single, endsWith('answer  '));
         if (legacy) await publish('', false);
+        c.read(streamingConversationsProvider.notifier).state = {};
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump(const Duration(seconds: 1));
       });
