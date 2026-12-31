@@ -340,6 +340,26 @@ void main() {
       findsNothing,
     );
 
+    final openScrimOpacity = tester
+        .widgetList<AnimatedModalBarrier>(find.byType(AnimatedModalBarrier))
+        .map((barrier) => barrier.color.value?.a ?? 0)
+        .reduce((a, b) => a > b ? a : b);
+    await tester.tapAt(const Offset(1, 1));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 90));
+    final exitingScrimOpacity = tester
+        .widgetList<AnimatedModalBarrier>(find.byType(AnimatedModalBarrier))
+        .map((barrier) => barrier.color.value?.a ?? 0)
+        .fold<double>(0, (a, b) => a > b ? a : b);
+    expect(exitingScrimOpacity, lessThan(openScrimOpacity));
+    expect(exitingScrimOpacity, greaterThan(0));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('chat-add')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-custom-parameters-open')));
+    await tester.pumpAndSettle();
+
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 60));
@@ -354,6 +374,20 @@ void main() {
       find.byKey(const ValueKey('chat-custom-parameters-open')),
       findsOneWidget,
     );
+    final parentScrimOpacity = tester
+        .widgetList<AnimatedModalBarrier>(find.byType(AnimatedModalBarrier))
+        .map((barrier) => barrier.color.value?.a ?? 0)
+        .reduce((a, b) => a > b ? a : b);
+    await tester.tapAt(const Offset(1, 1));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 90));
+    final parentExitingScrimOpacity = tester
+        .widgetList<AnimatedModalBarrier>(find.byType(AnimatedModalBarrier))
+        .map((barrier) => barrier.color.value?.a ?? 0)
+        .fold<double>(0, (a, b) => a > b ? a : b);
+    expect(parentExitingScrimOpacity, lessThan(parentScrimOpacity));
+    expect(parentExitingScrimOpacity, greaterThan(0));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('floating composer panels preserve IME focus and draft', (

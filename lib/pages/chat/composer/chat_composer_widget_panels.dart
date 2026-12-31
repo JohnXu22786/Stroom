@@ -23,10 +23,62 @@ class _ComposerPanelRoute extends DialogRoute<void> {
   final bool reducedMotion;
   final double initialBarrierProgress;
   bool _barrierTransferred = false;
+  Animation<double>? _observedAnimation;
+  double? _reverseStartValue;
+  double? _reverseStartOpacity;
 
   void transferBarrier() {
     _barrierTransferred = true;
     changedInternalState();
+  }
+
+  @override
+  TickerFuture didPush() {
+    final push = super.didPush();
+    _observedAnimation = animation;
+    _observedAnimation?.addStatusListener(_onAnimationStatusChanged);
+    return push;
+  }
+
+  void _onAnimationStatusChanged(AnimationStatus status) {
+    if (status == AnimationStatus.reverse && _reverseStartValue == null) {
+      final value = animation?.value ?? 0;
+      final opacity = _barrierOpacity(value);
+      _reverseStartValue = value;
+      _reverseStartOpacity = opacity;
+    }
+    changedInternalState();
+  }
+
+  double _barrierOpacity(double progress) {
+    if (_barrierTransferred) return 0;
+    final reverseStart = _reverseStartValue;
+    if (reverseStart != null) {
+      if (reverseStart <= 0) return 0;
+      return ((_reverseStartOpacity ?? 0) * progress / reverseStart).clamp(
+        0.0,
+        1.0,
+      );
+    }
+    return initialBarrierProgress +
+        (1 - initialBarrierProgress) * barrierCurve.transform(progress);
+  }
+
+  double get currentBarrierOpacity => _barrierOpacity(animation?.value ?? 0);
+
+  @override
+  bool didPop(void result) {
+    final value = animation?.value ?? 0;
+    final opacity = _barrierOpacity(value);
+    _reverseStartValue = value;
+    _reverseStartOpacity = opacity;
+    return super.didPop(result);
+  }
+
+  @override
+  void dispose() {
+    _observedAnimation?.removeStatusListener(_onAnimationStatusChanged);
+    super.dispose();
   }
 
   @override
@@ -78,23 +130,19 @@ class _ComposerPanelRoute extends DialogRoute<void> {
   @override
   Widget buildModalBarrier() {
     final scrimColor = barrierColor ?? Colors.transparent;
-    final beginColor = _barrierTransferred
-        ? Colors.transparent
-        : scrimColor.withValues(
-            alpha: scrimColor.a * initialBarrierProgress,
-          );
-    final endColor = _barrierTransferred ? Colors.transparent : scrimColor;
-    return AnimatedModalBarrier(
-      color: animation!.drive(
-        ColorTween(
-          begin: beginColor,
-          end: endColor,
-        ).chain(CurveTween(curve: barrierCurve)),
+    return AnimatedBuilder(
+      animation: animation!,
+      builder: (context, _) => AnimatedModalBarrier(
+        color: AlwaysStoppedAnimation(
+          scrimColor.withValues(
+            alpha: scrimColor.a * _barrierOpacity(animation!.value),
+          ),
+        ),
+        semanticsLabel: barrierLabel,
+        onDismiss: () {
+          if (isCurrent) navigator?.pop();
+        },
       ),
-      semanticsLabel: barrierLabel,
-      onDismiss: () {
-        if (isCurrent) navigator?.pop();
-      },
     );
   }
 }
