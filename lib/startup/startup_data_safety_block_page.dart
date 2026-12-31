@@ -41,14 +41,12 @@ class _StartupDataSafetyBlockPageState
   bool _loadingRollback = false;
   bool _rollbackLookupComplete = false;
   StartupRollbackCandidate? _rollbackCandidate;
-  final Set<IslandFeedbackHandle> _updateCheckFeedbacks = {};
+  IslandFeedbackHandle? _updateCheckFeedback;
 
   @override
   void dispose() {
-    for (final feedback in _updateCheckFeedbacks) {
-      feedback.dismiss();
-    }
-    _updateCheckFeedbacks.clear();
+    _updateCheckFeedback?.dismiss();
+    _updateCheckFeedback = null;
     super.dispose();
   }
 
@@ -204,61 +202,71 @@ class _StartupDataSafetyBlockPageState
   }
 
   Future<void> _checkForUpdate() async {
+    _updateCheckFeedback?.dismiss();
     final l10n = AppLocalizations.of(context)!;
     final feedback = IslandFeedback.show(
       context,
-      content: Row(
-        children: [
-          SizedBox(
-            width: 18,
-            height: 18,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: Colors.white,
-            ),
-          ),
-          SizedBox(width: 12),
-          Expanded(
-            child: ConstrainedText(
-              l10n.startupSafetyCheckingUpdates,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        ],
+      content: ConstrainedText(
+        l10n.startupSafetyCheckingUpdates,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
       ),
-      kind: IslandFeedbackKind.info,
+      kind: IslandFeedbackKind.progress,
       // The check dismisses this progress indicator when it completes or the
       // startup safety route is disposed.
-      duration: const Duration(days: 1),
+      duration: const Duration(minutes: 1),
     );
-    _updateCheckFeedbacks.add(feedback);
+    await _runUpdateCheck(feedback, showProgress: false);
+  }
 
-    await ref.read(updateProvider.notifier).checkForUpdate();
-    if (!mounted) {
+  Future<void> _runUpdateCheck(
+    IslandFeedbackHandle feedback, {
+    bool showProgress = true,
+  }) async {
+    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) {
       feedback.dismiss();
       return;
     }
+    _updateCheckFeedback = feedback;
+    final l10n = AppLocalizations.of(context)!;
+    if (showProgress) {
+      feedback.update(
+        content: ConstrainedText(
+          l10n.startupSafetyCheckingUpdates,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+        kind: IslandFeedbackKind.progress,
+        duration: const Duration(minutes: 1),
+      );
+    }
+    await ref.read(updateProvider.notifier).checkForUpdate();
+    if (!identical(_updateCheckFeedback, feedback)) return;
+    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) {
+      feedback.dismiss();
+      _updateCheckFeedback = null;
+      return;
+    }
     final state = ref.read(updateProvider);
-    feedback.dismiss();
-    _updateCheckFeedbacks.remove(feedback);
+    if (state.error == null) _updateCheckFeedback = null;
 
     if (state.error != null) {
-      IslandFeedback.show(
-        context,
-        content: Text(state.error!),
+      feedback.updateText(
+        l10n.aboutUpdateCheckFailed,
         kind: IslandFeedbackKind.error,
+        actionLabel: l10n.actionRetry,
+        onAction: () => _runUpdateCheck(feedback),
       );
     } else if (state.updateAvailable) {
+      feedback.dismiss();
       showDialog(
         context: context,
         barrierDismissible: true,
         builder: (context) => const UpdateDialog(),
       );
     } else {
-      IslandFeedback.show(
-        context,
-        content: Text(l10n.startupSafetyUpToDate),
+      feedback.updateText(
+        l10n.startupSafetyUpToDate,
         kind: IslandFeedbackKind.success,
       );
     }

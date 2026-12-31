@@ -45,14 +45,12 @@ class SettingsPage extends ConsumerStatefulWidget {
 
 class _SettingsPageState extends ConsumerState<SettingsPage> {
   final ScrollController _scrollController = ScrollController();
-  final Set<IslandFeedbackHandle> _updateCheckFeedbacks = {};
+  IslandFeedbackHandle? _updateCheckFeedback;
 
   @override
   void dispose() {
-    for (final feedback in _updateCheckFeedbacks) {
-      feedback.dismiss();
-    }
-    _updateCheckFeedbacks.clear();
+    _updateCheckFeedback?.dismiss();
+    _updateCheckFeedback = null;
     _scrollController.dispose();
     super.dispose();
   }

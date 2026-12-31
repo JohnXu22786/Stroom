@@ -123,7 +123,7 @@ class IslandFeedbackScope {
     final navigator = _navigator;
     final overlay = navigator?.overlay;
     if (navigator == null || !navigator.mounted || overlay == null) {
-      return const IslandFeedbackHandle._(null, 0);
+      return const IslandFeedbackHandle._(null, 0, null);
     }
     final host = IslandFeedback._hosts[navigator] ??
         (IslandFeedback._hosts[navigator] = _FeedbackHost(navigator, overlay));
@@ -163,15 +163,51 @@ class IslandFeedbackScope {
       );
 }
 
-enum IslandFeedbackKind { success, info, warning, error }
+enum IslandFeedbackKind { success, info, progress, warning, error }
 
 /// The returned handle dismisses only the feedback created by that call.
 class IslandFeedbackHandle {
-  const IslandFeedbackHandle._(this._host, this._id);
+  const IslandFeedbackHandle._(this._host, this._id, this._operationToken);
   final _FeedbackHost? _host;
   final int _id;
+  final Object? _operationToken;
 
-  void dismiss() => _host?.dismiss(_id);
+  void dismiss() => _host?.dismiss(_id, token: _operationToken);
+
+  /// Updates this operation in place, keeping its queue position and identity.
+  /// This is useful for progress, completion, and retry states that belong to
+  /// one asynchronous operation.
+  void update({
+    required Widget content,
+    required IslandFeedbackKind kind,
+    String? actionLabel,
+    VoidCallback? onAction,
+    Duration? duration,
+  }) =>
+      _host?.update(
+        _id,
+        operationToken: _operationToken,
+        content: content,
+        kind: kind,
+        actionLabel: actionLabel,
+        onAction: onAction,
+        duration: duration,
+      );
+
+  void updateText(
+    String message, {
+    required IslandFeedbackKind kind,
+    String? actionLabel,
+    VoidCallback? onAction,
+    Duration? duration,
+  }) =>
+      update(
+        content: Text(message),
+        kind: kind,
+        actionLabel: actionLabel,
+        onAction: onAction,
+        duration: duration,
+      );
 }
 
 class _FeedbackItem {
@@ -195,7 +231,10 @@ class _FeedbackItem {
   VoidCallback? onAction;
   Duration? duration;
   int id = 0;
+  Object operationToken = Object();
   int revision = 0;
+  int transitionRevision = 0;
+  int sizeEpoch = 0;
   bool wasPresented = false;
   bool mergeWindowOpen = false;
   bool expired = false;
@@ -301,7 +340,7 @@ class _FeedbackHost {
 
   IslandFeedbackHandle show(_FeedbackItem item) {
     if (_disposed || !navigator.mounted) {
-      return const IslandFeedbackHandle._(null, 0);
+      return const IslandFeedbackHandle._(null, 0, null);
     }
     _expireUnseenRoutineFeedback();
     item.id = ++_nextId;
@@ -320,6 +359,7 @@ class _FeedbackHost {
     if (compatible != null) {
       _replace(compatible, item, countCompatibleBatch: true);
       item.id = compatible.id;
+      item.operationToken = compatible.operationToken;
     } else if (item.mergeKey == null && _isCoalescibleRoutine(item)) {
       final unkeyed = _queue
           .where(
@@ -372,7 +412,7 @@ class _FeedbackHost {
     }
     _ensureEntry();
     _entry?.markNeedsBuild();
-    return IslandFeedbackHandle._(this, item.id);
+    return IslandFeedbackHandle._(this, item.id, item.operationToken);
   }
 
   bool _isRoutine(_FeedbackItem item) =>
@@ -400,6 +440,9 @@ class _FeedbackHost {
     existing.actionLabel = incoming.actionLabel;
     existing.onAction = incoming.onAction;
     existing.batchMessageBuilder = incoming.batchMessageBuilder;
+    if (!countCompatibleBatch) {
+      existing.operationToken = incoming.operationToken;
+    }
     if (canCount) {
       existing.batchCount =
           (existing.batchCount ?? 1) + math.max(1, incoming.batchCount ?? 1);
@@ -408,6 +451,7 @@ class _FeedbackHost {
           incoming.batchMessageBuilder == null ? null : incoming.batchCount;
     }
     if (!preservePriorityExit) existing.revision++;
+    existing.sizeEpoch++;
     existing.pausedRemaining = null;
     if (_exitingId == existing.id && !preservePriorityExit) _exitingId = null;
     _scheduleRoutineTimers(existing);
@@ -494,7 +538,12 @@ class _FeedbackHost {
     );
   }
 
-  void dismiss(int id) {
+  void dismiss(int id, {Object? token}) {
+    if (token != null &&
+        !_queue.any(
+            (item) => item.id == id && identical(item.operationToken, token))) {
+      return;
+    }
     final removed = _queue.where((item) => item.id == id).toList();
     for (final item in removed) {
       if (identical(item, current)) {
@@ -537,8 +586,46 @@ class _FeedbackHost {
     final item = current;
     if (item == null || item.id != id || _exitingId == id) return;
     final callback = item.onAction;
-    _requestExit(id);
-    callback?.call();
+    final revision = item.revision;
+    try {
+      callback?.call();
+    } catch (_) {
+      _requestExit(id);
+      rethrow;
+    }
+    if (current?.id == id && current?.revision == revision) {
+      _requestExit(id);
+    }
+  }
+
+  void update(
+    int id, {
+    required Object? operationToken,
+    required Widget content,
+    required IslandFeedbackKind kind,
+    String? actionLabel,
+    VoidCallback? onAction,
+    Duration? duration,
+  }) {
+    final item = _queue.where((queued) => queued.id == id).firstOrNull;
+    if (item == null ||
+        item.expired ||
+        !identical(item.operationToken, operationToken) ||
+        _exitingId == id) {
+      return;
+    }
+    item.batchCount = null;
+    item.batchMessageBuilder = null;
+    item.content = content;
+    item.kind = kind;
+    item.actionLabel = actionLabel;
+    item.onAction = onAction;
+    item.duration = duration;
+    item.revision++;
+    item.transitionRevision++;
+    item.pausedRemaining = null;
+    _scheduleRoutineTimers(item);
+    _refresh();
   }
 
   void complete(int id, int revision) {
@@ -778,6 +865,8 @@ class _FeedbackPresentationState extends State<_FeedbackPresentation>
         return const Duration(milliseconds: 1600);
       case IslandFeedbackKind.info:
         return const Duration(milliseconds: 2000);
+      case IslandFeedbackKind.progress:
+        return const Duration(seconds: 30);
       case IslandFeedbackKind.warning:
         return const Duration(milliseconds: 2500);
       case IslandFeedbackKind.error:
@@ -889,6 +978,7 @@ class _FeedbackPresentationState extends State<_FeedbackPresentation>
     final status = switch (item.kind) {
       IslandFeedbackKind.success => (true, scheme.primary),
       IslandFeedbackKind.info => (false, scheme.primary),
+      IslandFeedbackKind.progress => (false, scheme.primary),
       IslandFeedbackKind.warning => (false, scheme.tertiary),
       IslandFeedbackKind.error => (false, scheme.error),
     };
@@ -896,7 +986,8 @@ class _FeedbackPresentationState extends State<_FeedbackPresentation>
     final text = count != null && count > 1 && item.batchMessageBuilder != null
         ? item.batchMessageBuilder!(count)
         : null;
-    final hasAction = item.actionLabel != null && item.onAction != null;
+    final actionLabel = item.actionLabel;
+    final hasAction = actionLabel != null && item.onAction != null;
     final availableWidth = math.max(
       0.0,
       media.size.width - media.padding.horizontal - 24,
@@ -951,14 +1042,12 @@ class _FeedbackPresentationState extends State<_FeedbackPresentation>
                   child: Padding(
                     padding: EdgeInsetsDirectional.only(
                       start: 12,
-                      top: verticalPadding,
-                      bottom: verticalPadding,
                     ),
                     child: LayoutBuilder(
                       builder: (context, constraints) {
                         final largeText = media.textScaler.scale(1) >= 1.25;
-                        final stackedAction = hasAction &&
-                            (constraints.maxWidth < 300 || largeText);
+                        final narrow = constraints.maxWidth < 300 || largeText;
+                        final stackedAction = hasAction && narrow;
                         final verticalGap =
                             stackedAction && constraints.maxHeight >= 100
                                 ? 4.0
@@ -980,48 +1069,60 @@ class _FeedbackPresentationState extends State<_FeedbackPresentation>
                                     verticalGap,
                               )
                             : constraints.maxHeight;
+                        final transitionRevision = item.transitionRevision;
                         final message = ConstrainedBox(
-                          constraints: BoxConstraints(
-                            maxHeight: messageMaxHeight,
-                          ),
-                          child: SingleChildScrollView(
-                            primary: false,
-                            padding: const EdgeInsets.symmetric(vertical: 6),
-                            child: DefaultTextStyle(
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodyMedium!
-                                  .copyWith(color: scheme.onSurface),
-                              child: text == null ? item.content : Text(text),
+                            constraints: BoxConstraints(
+                              maxHeight: math.max(
+                                  0, messageMaxHeight - verticalPadding * 2),
                             ),
-                          ),
-                        );
+                            child: SingleChildScrollView(
+                              primary: false,
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 6,
+                              ),
+                              child: DefaultTextStyle(
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodyMedium!
+                                    .copyWith(color: scheme.onSurface),
+                                child: text == null ? item.content : Text(text),
+                              ),
+                            ));
                         final indicator = item.kind ==
-                                    IslandFeedbackKind.success ||
-                                item.kind == IslandFeedbackKind.error
-                            ? TweenAnimationBuilder<double>(
-                                key: ValueKey((item.kind, item.revision)),
-                                duration: media.disableAnimations
-                                    ? Duration.zero
-                                    : const Duration(milliseconds: 420),
-                                tween: Tween(begin: 0, end: 1),
-                                builder: (context, progress, _) => CustomPaint(
-                                  size: const Size.square(22),
-                                  painter: _FeedbackStatusPainter(
-                                    color: status.$2,
-                                    success:
-                                        item.kind == IslandFeedbackKind.success,
-                                    progress: progress,
-                                  ),
+                                IslandFeedbackKind.progress
+                            ? SizedBox.square(
+                                dimension: 22,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: status.$2,
                                 ),
                               )
-                            : Icon(
-                                item.kind == IslandFeedbackKind.info
-                                    ? Icons.info_outline
-                                    : Icons.warning_amber_rounded,
-                                color: status.$2,
-                                size: 22,
-                              );
+                            : item.kind == IslandFeedbackKind.success ||
+                                    item.kind == IslandFeedbackKind.error
+                                ? TweenAnimationBuilder<double>(
+                                    key: ValueKey((item.kind, item.revision)),
+                                    duration: media.disableAnimations
+                                        ? Duration.zero
+                                        : const Duration(milliseconds: 420),
+                                    tween: Tween(begin: 0, end: 1),
+                                    builder: (context, progress, _) =>
+                                        CustomPaint(
+                                      size: const Size.square(22),
+                                      painter: _FeedbackStatusPainter(
+                                        color: status.$2,
+                                        success: item.kind ==
+                                            IslandFeedbackKind.success,
+                                        progress: progress,
+                                      ),
+                                    ),
+                                  )
+                                : Icon(
+                                    item.kind == IslandFeedbackKind.info
+                                        ? Icons.info_outline
+                                        : Icons.warning_amber_rounded,
+                                    color: status.$2,
+                                    size: 22,
+                                  );
                         final close = Semantics(
                           button: true,
                           label: MaterialLocalizations.of(context)
@@ -1041,7 +1142,8 @@ class _FeedbackPresentationState extends State<_FeedbackPresentation>
                                 constraints: BoxConstraints(
                                   minWidth: 48,
                                   minHeight: 48,
-                                  maxHeight: actionMaxHeight,
+                                  maxHeight: math.max(48,
+                                      actionMaxHeight - verticalPadding * 2),
                                   maxWidth: stackedAction
                                       ? math.max(48, constraints.maxWidth - 48)
                                       : 128,
@@ -1092,13 +1194,70 @@ class _FeedbackPresentationState extends State<_FeedbackPresentation>
                                     onPressed: () =>
                                         widget.host.action(item.id),
                                     child: Text(
-                                      item.actionLabel!,
+                                      actionLabel,
                                       textAlign: TextAlign.end,
                                     ),
                                   ),
                                 ),
                               )
                             : null;
+                        // Keep this element mounted from the first frame. Creating it
+                        // only at the first update loses the previous measured width.
+                        final content = AnimatedSwitcher(
+                          duration: media.disableAnimations
+                              ? Duration.zero
+                              : const Duration(milliseconds: 180),
+                          switchInCurve:
+                              const Interval(.5, 1, curve: Curves.easeOut),
+                          switchOutCurve:
+                              const Interval(.5, 1, curve: Curves.easeIn),
+                          layoutBuilder: (current, outgoing) => Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              for (final old in outgoing)
+                                Positioned.fill(
+                                    child: IgnorePointer(
+                                        child: ExcludeFocus(
+                                            child: ExcludeSemantics(
+                                                child: OverflowBox(
+                                                    maxWidth: math.max(
+                                                        0,
+                                                        constraints.maxWidth -
+                                                            30 -
+                                                            (stackedAction
+                                                                ? 0
+                                                                : 48)),
+                                                    minWidth: 0,
+                                                    child: old))))),
+                              if (current != null) current,
+                            ],
+                          ),
+                          child: Padding(
+                            key: ValueKey((item.id, transitionRevision)),
+                            padding:
+                                EdgeInsets.symmetric(vertical: verticalPadding),
+                            child:
+                                Row(mainAxisSize: MainAxisSize.min, children: [
+                              Flexible(child: message),
+                              if (action != null && !stackedAction) action,
+                            ]),
+                          ),
+                        );
+                        Widget resize(Widget child) => media.disableAnimations
+                            ? child
+                            : AnimatedSize(
+                                key: ValueKey((
+                                  item.id,
+                                  item.sizeEpoch,
+                                  constraints.maxWidth,
+                                  largeText
+                                )),
+                                alignment: Alignment.center,
+                                duration: const Duration(milliseconds: 260),
+                                curve: Curves.easeInOutCubic,
+                                child: child,
+                              );
+                        final body = narrow ? content : resize(content);
                         final messageRow = SizedBox(
                           width: stackedAction ? constraints.maxWidth : null,
                           child: Row(
@@ -1109,13 +1268,13 @@ class _FeedbackPresentationState extends State<_FeedbackPresentation>
                             children: [
                               indicator,
                               const SizedBox(width: 8),
-                              Flexible(child: message),
-                              if (action != null && !stackedAction) action,
+                              Flexible(child: body),
                               if (!stackedAction) close,
                             ],
                           ),
                         );
-                        if (!stackedAction) return messageRow;
+                        if (!stackedAction)
+                          return narrow ? resize(messageRow) : messageRow;
                         final stackedContent = Column(
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1132,12 +1291,12 @@ class _FeedbackPresentationState extends State<_FeedbackPresentation>
                           ],
                         );
                         if (constraints.maxHeight < 96) {
-                          return SingleChildScrollView(
+                          return resize(SingleChildScrollView(
                             primary: false,
                             child: stackedContent,
-                          );
+                          ));
                         }
-                        return stackedContent;
+                        return resize(stackedContent);
                       },
                     ),
                   ),

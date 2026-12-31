@@ -187,57 +187,67 @@ extension _SettingsPageAboutExt on _SettingsPageState {
   }
 
   Future<void> _checkForUpdate() async {
-    // Show immediate feedback that the check is starting
+    _updateCheckFeedback?.dismiss();
+    final strings = AppLocalizations.of(context)!;
     final feedback = IslandFeedback.show(
       context,
-      content: Row(
-        children: [
-          SizedBox(
-            width: 18,
-            height: 18,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: Colors.white,
-            ),
-          ),
-          SizedBox(width: 12),
-          Flexible(
-            child: ConstrainedText(
-              AppLocalizations.of(context)!.aboutCheckingUpdates,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        ],
+      content: ConstrainedText(
+        strings.aboutCheckingUpdates,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
       ),
-      kind: IslandFeedbackKind.info,
+      kind: IslandFeedbackKind.progress,
       // The check dismisses this progress indicator when it completes or the
       // Settings route is disposed.
-      duration: const Duration(days: 1),
+      duration: const Duration(minutes: 1),
     );
-    _updateCheckFeedbacks.add(feedback);
+    await _runUpdateCheck(feedback, showProgress: false);
+  }
 
+  Future<void> _runUpdateCheck(
+    IslandFeedbackHandle feedback, {
+    bool showProgress = true,
+  }) async {
+    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) {
+      feedback.dismiss();
+      return;
+    }
+    _updateCheckFeedback = feedback;
+    if (showProgress) {
+      feedback.update(
+        content: ConstrainedText(
+          AppLocalizations.of(context)!.aboutCheckingUpdates,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        kind: IslandFeedbackKind.progress,
+        duration: const Duration(minutes: 1),
+      );
+    }
     final notifier = ref.read(updateProvider.notifier);
     await notifier.checkForUpdate();
-    if (!mounted) {
+    if (!identical(_updateCheckFeedback, feedback)) return;
+    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) {
       feedback.dismiss();
+      _updateCheckFeedback = null;
       return;
     }
     final state = ref.read(updateProvider);
 
-    // Dismiss the temporary checking feedback.
-    feedback.dismiss();
-    _updateCheckFeedbacks.remove(feedback);
+    if (state.error == null) _updateCheckFeedback = null;
 
     if (state.error != null) {
-      _showFeedback(
+      feedback.updateText(
         _localizedUpdateError(state.error!),
         kind: IslandFeedbackKind.error,
+        actionLabel: AppLocalizations.of(context)!.actionRetry,
+        onAction: () => _runUpdateCheck(feedback),
       );
     } else if (state.updateAvailable) {
+      feedback.dismiss();
       _showUpdateDialog();
     } else {
-      _showFeedback(
+      feedback.updateText(
         AppLocalizations.of(context)!.aboutUpToDate,
         kind: IslandFeedbackKind.success,
       );
@@ -263,17 +273,6 @@ extension _SettingsPageAboutExt on _SettingsPageState {
     }
 
     return strings.aboutUpdateCheckFailed;
-  }
-
-  void _showFeedback(
-    String message, {
-    IslandFeedbackKind kind = IslandFeedbackKind.success,
-  }) {
-    IslandFeedback.show(
-      context,
-      content: Text(message),
-      kind: kind,
-    );
   }
 
   void _showVersionInfoDialog() {
