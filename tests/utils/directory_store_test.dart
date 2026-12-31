@@ -109,6 +109,36 @@ void main() {
       expect(await destination.readAsBytes(), [7]);
     });
 
+    test('source edit rejects companion changes during primary verification',
+        () async {
+      final primary = Uint8List.fromList([1, 2, 3]);
+      final originalText = Uint8List.fromList([65]);
+      await store.write('track.wav', primary);
+      await store.write('track.wav.txt', originalText);
+      final primaryPath = File('${base.path}/texts/track.wav');
+      final textPath = File('${base.path}/texts/track.wav.txt');
+
+      await expectLater(
+        store.edit(
+          'track.wav.txt',
+          Uint8List.fromList([66]),
+          source: 'track.wav.txt',
+          before: await store.version('track.wav.txt'),
+          prepare: (_) async {},
+          expectedBytes: originalText,
+          guardPath: 'track.wav',
+          guardVersion: await store.version('track.wav'),
+          guardFingerprint: await store.fingerprint('track.wav'),
+          afterPrimaryGuardCheck: () async {
+            await textPath.writeAsBytes([67]);
+          },
+        ),
+        throwsA(isA<DirectoryEntryUnavailable>()),
+      );
+      expect(await primaryPath.readAsBytes(), primary);
+      expect(await textPath.readAsBytes(), [67]);
+    });
+
     test('renamed edit preserves an intervening destination', () async {
       await store.write('old.txt', bytes);
       await expectLater(

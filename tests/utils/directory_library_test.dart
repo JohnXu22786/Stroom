@@ -150,6 +150,7 @@ class _ReplaceAudioBeforeSourceEdit extends DirectoryStore {
     String? guardVersion,
     Uint8List? guardBytes,
     String? guardFingerprint,
+    Future<void> Function()? afterPrimaryGuardCheck,
   }) async {
     if (path.startsWith('$audioPath.') && path.toLowerCase().endsWith('.txt')) {
       replaced = true;
@@ -185,6 +186,7 @@ class _ReplaceAudioBeforeSourceEdit extends DirectoryStore {
       guardVersion: guardVersion,
       guardBytes: guardBytes,
       guardFingerprint: guardFingerprint,
+      afterPrimaryGuardCheck: afterPrimaryGuardCheck,
     );
   }
 }

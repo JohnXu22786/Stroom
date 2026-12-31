@@ -53,7 +53,7 @@ Future<String?> sha256OfBlob(Object? value) async {
   } finally {
     if (!complete) {
       try {
-        await reader.cancel().toDart;
+        await reader.cancel().toDart.timeout(const Duration(seconds: 30));
       } catch (_) {
         // Preserve the read/timeout error while stopping the underlying stream.
       }

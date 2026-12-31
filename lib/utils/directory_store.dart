@@ -715,6 +715,7 @@ class DirectoryStore {
     String? guardVersion,
     Uint8List? guardBytes,
     String? guardFingerprint,
+    Future<void> Function()? afterPrimaryGuardCheck,
   }) async {
     // An unrelated async write would let IndexedDB auto-commit the
     // directory transaction. Prepare first and verify the source in it.
@@ -736,6 +737,7 @@ class DirectoryStore {
         guardVersion: guardVersion,
         guardBytes: guardBytes,
         guardFingerprint: guardFingerprint,
+        afterPrimaryGuardCheck: afterPrimaryGuardCheck,
       );
     }
     return _write(
@@ -751,6 +753,7 @@ class DirectoryStore {
       guardVersion: guardVersion,
       guardBytes: guardBytes,
       guardFingerprint: guardFingerprint,
+      afterPrimaryGuardCheck: afterPrimaryGuardCheck,
     );
   }
 
@@ -844,6 +847,7 @@ class DirectoryStore {
     Future<void> Function(String)? prepare,
     bool publishWithoutReplacement = false,
     Future<void> Function()? afterDestinationCheck,
+    Future<void> Function()? afterPrimaryGuardCheck,
     Future<void> Function(String stagedPath, String targetPath)? beforeStage,
     String? webReceiptKey,
     Future<Uint8List> Function(String targetPath)? webReceipt,
@@ -859,22 +863,30 @@ class DirectoryStore {
           final stat = await s.stat(source);
           final identity =
               '${stat.size}:${stat.modified.microsecondsSinceEpoch}';
+          final nativeChanged = s.web == null
+              ? (await FileStat.stat(s.local(source)))
+                  .changed
+                  .microsecondsSinceEpoch
+              : null;
           if (identity != version ||
               (content != null && !await _matchesContent(s, source, content)) ||
               (fingerprint != null &&
                   !await _matchesFingerprint(s, source, fingerprint))) {
             throw DirectoryEntryUnavailable(source);
           }
-          // Content verification can stream a large file for a while. Recheck
-          // the path after that read so a replacement during the stream cannot
-          // pass with stale metadata captured before the read began.
+          // Recheck path metadata after streaming. Native change time detects
+          // an atomic replacement that preserves both size and modification
+          // time without needing a second full content pass.
           await s.require(source, folder: false);
           final current = await s.stat(source);
+          final currentChanged = s.web == null
+              ? (await FileStat.stat(s.local(source)))
+                  .changed
+                  .microsecondsSinceEpoch
+              : null;
           if ('${current.size}:${current.modified.microsecondsSinceEpoch}' !=
                   identity ||
-              (content != null && !await _matchesContent(s, source, content)) ||
-              (fingerprint != null &&
-                  !await _matchesFingerprint(s, source, fingerprint))) {
+              (nativeChanged != null && currentChanged != nativeChanged)) {
             throw DirectoryEntryUnavailable(source);
           }
         }
@@ -891,6 +903,7 @@ class DirectoryStore {
               guardBytes,
               guardFingerprint,
             );
+            await afterPrimaryGuardCheck?.call();
           }
           if (expected != null) {
             await verifyFile(
