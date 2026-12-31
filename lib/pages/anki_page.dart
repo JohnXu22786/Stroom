@@ -778,17 +778,22 @@ class _AnkiStudyPageState extends ConsumerState<AnkiStudyPage> {
           return;
         }
         if (!mounted) return;
+        final route = ModalRoute.of(context);
+        final showBackAction = _current?.id == answeredCardId;
         final navigator = Navigator.of(context);
         _answerFeedback = IslandFeedback.show(
           context,
           content: Text(error.toString()),
           kind: IslandFeedbackKind.error,
-          actionLabel: _current?.id == answeredCardId
-              ? AppLocalizations.of(context)!.ankiBack
+          actionLabel:
+              showBackAction ? AppLocalizations.of(context)!.ankiBack : null,
+          onAction: showBackAction
+              ? () {
+                  if (navigator.mounted && route?.isCurrent == true) {
+                    navigator.maybePop();
+                  }
+                }
               : null,
-          onAction: () {
-            if (navigator.mounted) navigator.maybePop();
-          },
         );
         return;
       }
@@ -809,7 +814,7 @@ class _AnkiStudyPageState extends ConsumerState<AnkiStudyPage> {
   }
 
   Future<void> _retryLoad() async {
-    if (_answering) return;
+    if (!mounted || _answering) return;
     final retryingInitialLoad = _initialLoadError != null;
     setState(() => _answering = true);
     try {

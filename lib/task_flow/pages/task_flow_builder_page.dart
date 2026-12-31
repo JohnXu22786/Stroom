@@ -802,6 +802,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
     // Keep the id on failure so retry replaces the same in-memory draft.
     _editingFlowId = flow.id;
     final feedbackScope = IslandFeedback.capture(context);
+    final saveRoute = ModalRoute.of(context);
     setState(() => _isSaving = true);
     final saved = await notifier.saveFlow(flow);
     if (!mounted) return;
@@ -813,7 +814,9 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
         content: Text(AppLocalizations.of(context)!.taskFlowUiSaveFailed),
         kind: IslandFeedbackKind.error,
         actionLabel: AppLocalizations.of(context)!.taskFlowUiRetry,
-        onAction: _saveFlow,
+        onAction: () {
+          if (mounted && saveRoute?.isCurrent == true) _saveFlow();
+        },
       );
       return;
     }
@@ -823,7 +826,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
             ? AppLocalizations.of(context)!.taskFlowUiUpdated
             : AppLocalizations.of(context)!.taskFlowUiCreated,
       ),
-      kind: IslandFeedbackKind.info,
+      kind: IslandFeedbackKind.success,
     );
     _isEditing = true;
 

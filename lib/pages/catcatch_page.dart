@@ -250,6 +250,7 @@ class _CatCatchPageState extends ConsumerState<CatCatchPage> {
             audioFolder: _audioFolder,
           );
       if (!mounted) return;
+      final route = ModalRoute.of(context);
       final navigator = Navigator.of(context);
       IslandFeedback.show(
         context,
@@ -257,7 +258,7 @@ class _CatCatchPageState extends ConsumerState<CatCatchPage> {
         kind: IslandFeedbackKind.success,
         actionLabel: _l10n.catCatchViewTaskList,
         onAction: () {
-          if (!navigator.mounted) return;
+          if (!navigator.mounted || route?.isCurrent != true) return;
           navigator.push(
             MaterialPageRoute(builder: (_) => const UnifiedTaskListPage()),
           );
