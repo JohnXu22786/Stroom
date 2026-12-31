@@ -134,7 +134,10 @@ extension ChatServiceStreamingExt on ChatService {
   }) {
     AppLogService.info(
         'ChatService', 'sendStreamWithTools 开始: ${userMessage.length} 字符');
+    _cancelMcpRequests();
     _isCancelledByUser = false;
+    final mcpGeneration = ++_chatRequestGeneration;
+    _activeMcpChatGeneration = mcpGeneration;
     _reasoningBuffer = '';
     _contentBuffer = '';
     _lastReasoningLength = 0;
@@ -142,6 +145,7 @@ extension ChatServiceStreamingExt on ChatService {
 
     final controller = StreamController<ChatEvent>(
       onCancel: () {
+        _cancelMcpRequests(mcpGeneration);
         _cancelToken?.cancel();
         _cancelToken = null;
         _streamSubscription?.cancel();
@@ -462,6 +466,7 @@ extension ChatServiceStreamingExt on ChatService {
   /// Cancel the current stream
   void cancel() {
     _isCancelledByUser = true;
+    _cancelMcpRequests();
     _cancelToken?.cancel();
     _cancelToken = null;
     // 中止所有进行中的内部任务（压缩/标题请求）

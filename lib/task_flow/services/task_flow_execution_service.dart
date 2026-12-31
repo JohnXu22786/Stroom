@@ -34,6 +34,7 @@ import '../providers/task_flow_provider.dart';
 import 'block_executors/block_executors.dart';
 import 'task_flow_scheduler.dart';
 import 'task_flow_validator.dart';
+import 'task_flow_mcp.dart';
 
 final taskFlowExecutionServiceProvider = Provider<TaskFlowExecutionService>(
   (ref) {
@@ -64,6 +65,8 @@ String subTaskTypeFor(BlockType? typeKey) {
       return 'catcatch';
     case BlockType.tts:
       return 'synthesis';
+    case BlockType.mcp:
+      return 'mcp';
     default:
       return 'background';
   }
@@ -141,6 +144,8 @@ class TaskFlowExecutionService {
   final Map<String, BlockType> _activeBlockTypes = {};
   final Map<String, void Function(TaskFlowExecution)> _stopActions = {};
   final Map<String, CancelToken> _activeRequestCancelTokens = {};
+  final Map<String, void Function()> _activeFlowCancels = {};
+  final FlowMcpToolService _flowMcpToolService = FlowMcpToolService();
   final Map<String, Future<void>> _workers = {};
   final Map<String, Future<void>> _restoredBatchPredecessors = {};
   final Map<String, Completer<void>> _restoredBatchBarriers = {};
@@ -263,6 +268,7 @@ class TaskFlowExecutionService {
   }
 
   void cancelActiveRequest(String id) {
+    _activeFlowCancels.remove(id)?.call();
     final token = _activeRequestCancelTokens.remove(id);
     if (token != null && !token.isCancelled) token.cancel();
   }
@@ -328,7 +334,10 @@ class TaskFlowExecutionService {
         final def = block.getDefinition();
         return FlowSubTask(
             blockTypeKey: block.typeKey.name,
-            blockLabel: def?.label ?? block.typeKey.name,
+            blockLabel: block.typeKey == BlockType.mcp &&
+                    (block.params['toolName']?.toString().isNotEmpty ?? false)
+                ? 'MCP · ${block.params['toolName']}'
+                : def?.label ?? block.typeKey.name,
             subTaskId: 'pending_${block.typeKey.name}_${entry.key}',
             subTaskType: subTaskTypeFor(def?.typeKey),
             status: TaskStatus.waiting);
@@ -711,8 +720,21 @@ class TaskFlowExecutionService {
           _ref.read(catcatchTasksProvider.notifier).pauseTask(step.subTaskId);
         case 'synthesis':
           _ref.read(taskListProvider.notifier).pauseTask(step.subTaskId);
+        case 'mcp':
+          _activeFlowCancels.remove(id)?.call();
         default:
           break; // network/convert blocks finish into a saved checkpoint
+      }
+    }
+    if (_activeBlockTypes[id] == BlockType.mcp) {
+      _activeFlowCancels.remove(id)?.call();
+      final worker = _workers[id];
+      if (worker != null) {
+        await worker;
+        if (identical(_workers[id], worker)) {
+          _workers.remove(id);
+          _releaseRestoredBatchBarrier(id);
+        }
       }
     }
     final activeType = _activeBlockTypes[id];
@@ -950,6 +972,13 @@ class TaskFlowExecutionService {
       if (!_live(id)) {
         return;
       }
+      if (error is FlowMcpCancelledException &&
+          _execution(id)?.status == FlowExecutionStatus.paused &&
+          activeStepId != null) {
+        _notifier.updateSubTaskStatus(id, activeStepId, TaskStatus.paused);
+        await _notifier.persist();
+        return;
+      }
       if (error is TaskFlowPersistenceException) {
         _notifier.interruptExecution(id, error: error.toString());
       } else {
@@ -983,6 +1012,10 @@ class TaskFlowExecutionService {
       if (!token.isCancelled) token.cancel();
     }
     _activeRequestCancelTokens.clear();
+    for (final cancel in _activeFlowCancels.values.toList()) {
+      cancel();
+    }
+    _activeFlowCancels.clear();
     for (final e in records) {
       _scheduler.cancel(e.id);
       _scheduler.release(e.id);
@@ -1037,6 +1070,8 @@ class TaskFlowExecutionService {
           if (catcatchNotifier.mounted) catcatchNotifier.removeTask(realId);
         case 'synthesis':
           if (taskListNotifier.mounted) taskListNotifier.removeTask(realId);
+        case 'mcp':
+          break;
         default:
           manager?.cancel('flow_${execId}_${flowSubTask.id}');
           if (bgNotifier.mounted) bgNotifier.removeTask(realId);
@@ -1223,6 +1258,34 @@ class TaskFlowExecutionService {
                       .endpointType),
             ),
             def.outputType);
+      case BlockType.mcp:
+        final configId = block.params['configId'];
+        final timeoutSeconds = block.params['timeoutSeconds'];
+        if (configId is! String || configId.trim().isEmpty) {
+          throw BlockExecutionException('请选择 MCP 配置');
+        }
+        if (timeoutSeconds is! num ||
+            timeoutSeconds < 1 ||
+            timeoutSeconds % 1 != 0 ||
+            timeoutSeconds > 30) {
+          throw BlockExecutionException('MCP 超时必须是 1 到 30 的整数秒');
+        }
+        final output = await _flowMcpToolService.call(
+          providers: _ref.read(providerEntriesProvider),
+          configId: configId,
+          toolName: block.params['toolName']?.toString() ?? '',
+          input: input.value.toString(),
+          argumentsJson: block.params['argumentsJson']?.toString() ?? '{}',
+          timeout: Duration(seconds: timeoutSeconds.toInt()),
+          onCancelChanged: (cancel) {
+            if (cancel == null) {
+              _activeFlowCancels.remove(execId);
+            } else {
+              _activeFlowCancels[execId] = cancel;
+            }
+          },
+        );
+        return FlowPayload.fromValue(output, def.outputType);
       case BlockType.custom:
         execNotifier.updateSubTaskStatus(
           execId,
