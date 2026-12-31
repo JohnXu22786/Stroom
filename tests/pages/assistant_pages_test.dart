@@ -1535,6 +1535,40 @@ void main() {
       expect(assistants.where((a) => a.builtInPromptId == null), hasLength(1));
     });
 
+    testWidgets('tapping an added row previews an explicit copy', (tester) async {
+      await tester.pumpWidget(createTestApp(assistants: []));
+      await tester.pumpAndSettle();
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(_AssistantDialogTestHarness)),
+      );
+      container.read(assistantProvider.notifier).createAssistant(
+        name: '我的通用助手',
+        prompt: 'P1',
+        builtInPromptId: 'general',
+      );
+      await tester.tap(find.byIcon(Icons.storefront));
+      await tester.pumpAndSettle();
+      final prompt = _firstLocalizedPrompt(tester);
+
+      await tester.tap(find.text(prompt.name).first);
+      await tester.pumpAndSettle();
+      expect(find.text('创建副本'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, '添加助手'), findsNothing);
+
+      await tester.tap(find.widgetWithText(FilledButton, '创建副本'));
+      await tester.pumpAndSettle();
+      final assistants = container.read(assistantProvider);
+      expect(assistants, hasLength(2));
+      expect(
+        assistants.where((assistant) => assistant.builtInPromptId == 'general'),
+        hasLength(1),
+      );
+      expect(
+        assistants.where((assistant) => assistant.builtInPromptId == null),
+        hasLength(1),
+      );
+    });
+
     testWidgets('preview keeps retry visible after a failed save', (tester) async {
       var persistCount = 0;
       final notifier = AssistantsNotifier(

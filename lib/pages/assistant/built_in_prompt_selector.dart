@@ -379,7 +379,7 @@ class _BuiltInPromptList extends StatelessWidget {
   final ValueChanged<String> onQueryChanged;
   final ValueChanged<String> onCategoryChanged;
   final Set<String> creatingPromptIds;
-  final void Function(BuiltInPrompt prompt) onPromptTap;
+  final void Function(BuiltInPrompt prompt, {Assistant? existing}) onPromptTap;
   final void Function(BuiltInPrompt prompt) onPromptAdd;
   final void Function(BuiltInPrompt prompt) onPromptOpenExisting;
 
@@ -476,7 +476,9 @@ class _BuiltInPromptList extends StatelessWidget {
                 prompt: prompt,
                 alreadyAdded: existingAssistant != null,
                 isAdding: isAdding,
-                onTap: isAdding ? null : () => onPromptTap(prompt),
+                onTap: isAdding
+                    ? null
+                    : () => onPromptTap(prompt, existing: existingAssistant),
                 onAdd: isAdding || existingAssistant != null
                     ? null
                     : () => onPromptAdd(prompt),
