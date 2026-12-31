@@ -19,6 +19,7 @@ import '../providers/conversation_provider.dart';
 import '../providers/notification_provider.dart';
 import '../providers/task_provider.dart';
 import '../services/notification_service.dart';
+import 'island_feedback.dart';
 
 enum _OverlayMode { hidden, island, ball, banner }
 
@@ -91,6 +92,9 @@ class _NotificationFlowOverlayState
   Duration _animationDuration = _flightDuration;
   bool _draggingIsland = false;
   bool _openingAction = false;
+  bool _feedbackShowing = false;
+  NavigatorState? _feedbackNavigator;
+  void Function(bool)? _feedbackChangeCallback;
 
   @override
   void initState() {
@@ -124,6 +128,30 @@ class _NotificationFlowOverlayState
     _loadBallPosition();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      final navigator = widget.navigatorKey.currentState;
+      if (navigator != null) {
+        _feedbackNavigator = navigator;
+        _feedbackChangeCallback = (showing) {
+          if (!mounted) return;
+          final shouldShow = showing &&
+              _mode != _OverlayMode.banner &&
+              !_morphActive &&
+              !_flight.isAnimating &&
+              !_draggingIsland &&
+              !_draggingBall;
+          IslandFeedback.setDeferred(navigator, showing && !shouldShow);
+          if (_feedbackShowing != shouldShow) {
+            _feedbackShowing = shouldShow;
+            if (shouldShow) {
+              _pauseDwellTimer();
+            } else {
+              _resumeDwellTimer();
+            }
+          }
+          setState(() {});
+        };
+        IslandFeedback.attach(navigator, _feedbackChangeCallback!);
+      }
       if (_mode == _OverlayMode.hidden &&
           ref.read(notificationInboxProvider).isNotEmpty) {
         setState(() => _mode = _OverlayMode.ball);
@@ -276,6 +304,7 @@ class _NotificationFlowOverlayState
       _dragOffset = Offset.zero;
       _hasBall = false;
     });
+    _refreshDeferredFeedback();
     if (_pendingIsland) {
       _pendingIsland = false;
       _openIsland();
@@ -299,6 +328,7 @@ class _NotificationFlowOverlayState
     setState(() {
       _flight.forward(from: 0);
     });
+    _refreshDeferredFeedback();
   }
 
   void _openIsland() {
@@ -355,16 +385,20 @@ class _NotificationFlowOverlayState
             .map((e) => e.identityKey)
             .toList(growable: false);
       });
+      _refreshDeferredFeedback();
       return;
     }
     final media = MediaQuery.of(context);
     final size = media.size;
     final top = media.padding.top + 12;
-    final available = math.max(0.0,
-        size.height - media.padding.vertical - media.viewInsets.bottom - 28);
+    final available = math.max(
+      0.0,
+      size.height - media.padding.vertical - media.viewInsets.bottom - 28,
+    );
     final height = math.min(
-        math.max(0.0, size.height - media.padding.vertical - 20),
-        math.max(160.0, math.min(available, math.max(240.0, available * .62))));
+      math.max(0.0, size.height - media.padding.vertical - 20),
+      math.max(160.0, math.min(available, math.max(240.0, available * .62))),
+    );
     final width = math.max(0.0, math.min(size.width - 32, 560)).toDouble();
     final source = _surfaceRect(size, media.padding.top, fromBall: fromBall);
     setState(() {
@@ -383,6 +417,7 @@ class _NotificationFlowOverlayState
           .map((e) => e.identityKey)
           .toList(growable: false);
     });
+    _refreshDeferredFeedback();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_morphActive || !_morphToBanner) return;
       final box =
@@ -432,22 +467,27 @@ class _NotificationFlowOverlayState
       _dwellRemaining = _islandDwell;
       _resumeDwellTimer();
     }
+    _refreshDeferredFeedback();
   }
 
   void _collapseBanner() {
     if (!_previewActive && ref.read(notificationInboxProvider).isEmpty) {
       setState(() => _mode = _OverlayMode.hidden);
+      _refreshDeferredFeedback();
       return;
     }
     if (_mode != _OverlayMode.banner || _morphActive) return;
     final media = MediaQuery.of(context);
     final size = media.size;
     final top = media.padding.top + 12;
-    final available = math.max(0.0,
-        size.height - media.padding.vertical - media.viewInsets.bottom - 28);
+    final available = math.max(
+      0.0,
+      size.height - media.padding.vertical - media.viewInsets.bottom - 28,
+    );
     final height = math.min(
-        math.max(0.0, size.height - media.padding.vertical - 20),
-        math.max(160.0, math.min(available, math.max(240.0, available * .62))));
+      math.max(0.0, size.height - media.padding.vertical - 20),
+      math.max(160.0, math.min(available, math.max(240.0, available * .62))),
+    );
     final width = math.max(0.0, math.min(size.width - 32, 560)).toDouble();
     final islandWidth = math.min(_islandWidth, size.width - 24);
     final currentBanner =
@@ -533,7 +573,10 @@ class _NotificationFlowOverlayState
       );
     }
     final top = _clampedBallTop(
-        size, MediaQuery.viewInsetsOf(context).bottom, _ballVerticalFraction);
+      size,
+      MediaQuery.viewInsetsOf(context).bottom,
+      _ballVerticalFraction,
+    );
     final left = _ballOnLeft
         ? MediaQuery.paddingOf(context).left + _horizontalInset
         : size.width -
@@ -587,6 +630,7 @@ class _NotificationFlowOverlayState
     if (!mounted ||
         _paused ||
         _mode != _OverlayMode.island ||
+        _feedbackShowing ||
         _islandEntry.isAnimating ||
         _draggingIsland) {
       return;
@@ -605,6 +649,19 @@ class _NotificationFlowOverlayState
       _dwellTimer = null;
       _dwellDeadline = null;
       _dwellRemaining = null;
+    });
+  }
+
+  void _refreshDeferredFeedback() {
+    final navigator = _feedbackNavigator;
+    if (navigator == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (IslandFeedback.isShowing(navigator)) {
+        IslandFeedback.refresh(navigator);
+      } else {
+        IslandFeedback.setDeferred(navigator, false);
+      }
     });
   }
 
@@ -667,6 +724,7 @@ class _NotificationFlowOverlayState
     }
     setState(() => _dragOffset = Offset.zero);
     _resumeDwellTimer();
+    _refreshDeferredFeedback();
   }
 
   Future<void> _openTask(NotificationPayload payload, [Widget? retry]) async {
@@ -694,9 +752,7 @@ class _NotificationFlowOverlayState
     }
     try {
       final future = navigator.push<void>(
-        MaterialPageRoute<void>(
-          builder: (_) => retry,
-        ),
+        MaterialPageRoute<void>(builder: (_) => retry),
       );
       await ref
           .read(notificationInboxProvider.notifier)
@@ -754,10 +810,9 @@ class _NotificationFlowOverlayState
         NotificationSource.catCatch,
       }.contains(payload.source);
       if (!taskResult) {
-        await ref.read(notificationInboxProvider.notifier).markRead(
-              payload.eventId,
-              source: payload.source,
-            );
+        await ref
+            .read(notificationInboxProvider.notifier)
+            .markRead(payload.eventId, source: payload.source);
       }
       if (mounted && ref.read(notificationInboxProvider).isNotEmpty) {
         setState(() => _mode = _OverlayMode.ball);
@@ -769,10 +824,14 @@ class _NotificationFlowOverlayState
 
   void _showActionError() {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(AppLocalizations.of(context)!.notificationUnknownError),
-      ),
+    final navigator = widget.navigatorKey.currentState;
+    if (navigator == null) return;
+    final overlay = navigator.overlay;
+    if (overlay == null) return;
+    IslandFeedback.showText(
+      overlay.context,
+      AppLocalizations.of(context)!.notificationUnknownError,
+      kind: IslandFeedbackKind.error,
     );
   }
 
@@ -862,6 +921,7 @@ class _NotificationFlowOverlayState
         _pendingIsland = false;
         _storedCount = 0;
         setState(() => _mode = _OverlayMode.hidden);
+        _refreshDeferredFeedback();
       } else if (!_previewActive &&
           previous?.isEmpty == true &&
           next.isNotEmpty) {
@@ -875,7 +935,8 @@ class _NotificationFlowOverlayState
       });
     }
 
-    if ((_mode == _OverlayMode.hidden && !_morphActive) || items.isEmpty) {
+    if (!_feedbackShowing &&
+        ((_mode == _OverlayMode.hidden && !_morphActive) || items.isEmpty)) {
       return const SizedBox.shrink();
     }
 
@@ -893,7 +954,9 @@ class _NotificationFlowOverlayState
     if (_mode == _OverlayMode.ball && !_previewActive) {
       _storedCount = items.length;
     }
-    if (size.width < 88 || size.height < 64) return const SizedBox.shrink();
+    if ((size.width < 88 || size.height < 64) && !_feedbackShowing) {
+      return const SizedBox.shrink();
+    }
     final isOrbVisible =
         _mode == _OverlayMode.island || _mode == _OverlayMode.ball;
 
@@ -902,7 +965,9 @@ class _NotificationFlowOverlayState
       child: Stack(
         fit: StackFit.expand,
         children: [
-          if (_mode == _OverlayMode.banner && !_morphActive)
+          if (!_feedbackShowing &&
+              _mode == _OverlayMode.banner &&
+              !_morphActive)
             Positioned.fill(
               child: GestureDetector(
                 behavior: HitTestBehavior.translucent,
@@ -945,7 +1010,12 @@ class _NotificationFlowOverlayState
                     child: KeyedSubtree(
                       key: _bannerMeasureKey,
                       child: _buildBanner(
-                          morphItems, strings, colorScheme, size, bottomInset),
+                        morphItems,
+                        strings,
+                        colorScheme,
+                        size,
+                        bottomInset,
+                      ),
                     ),
                   ),
                 ),
@@ -953,51 +1023,65 @@ class _NotificationFlowOverlayState
             ),
           if (!_morphActive && island && (_hasBall || _draggingIsland))
             Positioned(
-                left: ballLeft,
-                top: ballTop,
-                width: _ballSize,
-                height: _ballSize,
-                child: Opacity(
-                    opacity: _hasBall ? 1 : .45,
-                    child: GestureDetector(
-                        onTap: () => _openBanner(fromBall: true),
-                        child: DecoratedBox(
-                            decoration: BoxDecoration(
-                                color: colorScheme.primaryContainer,
-                                shape: BoxShape.circle),
-                            child: _hasBall
-                                ? _buildBall(_storedCount, colorScheme)
-                                : const Icon(Icons.notifications_outlined))))),
-          if (!_morphActive && island && _flight.isAnimating)
+              left: ballLeft,
+              top: ballTop,
+              width: _ballSize,
+              height: _ballSize,
+              child: Opacity(
+                opacity: _hasBall ? 1 : .45,
+                child: GestureDetector(
+                  onTap: () => _openBanner(fromBall: true),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: colorScheme.primaryContainer,
+                      shape: BoxShape.circle,
+                    ),
+                    child: _hasBall
+                        ? _buildBall(_storedCount, colorScheme)
+                        : const Icon(Icons.notifications_outlined),
+                  ),
+                ),
+              ),
+            ),
+          if (!_feedbackShowing &&
+              !_morphActive &&
+              island &&
+              _flight.isAnimating)
             AnimatedBuilder(
-                animation: _flight,
-                builder: (context, child) {
-                  final t = Curves.easeInOutCubic.transform(_flight.value);
-                  final start =
-                      Offset(size.width / 2, titleCenterY) + _dragOffset;
-                  final end = destination + const Offset(28, 28);
-                  final mid = Offset(end.dx, start.dy);
-                  final center = start * ((1 - t) * (1 - t)) +
-                      mid * (2 * t * (1 - t)) +
-                      end * (t * t);
-                  final width = 42 + (islandWidth - 42) * math.pow(1 - t, 4);
-                  return Positioned(
-                      left: center.dx - width / 2,
-                      top: center.dy - 24,
-                      width: width.toDouble(),
-                      height: 48,
-                      child: DecoratedBox(
-                          decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(28),
-                              color: colorScheme.surfaceContainerHighest),
-                          child: Center(
-                              child: Icon(
-                                  items.first.success
-                                      ? Icons.check
-                                      : Icons.priority_high,
-                                  color: colorScheme.primary))));
-                })
-          else if (!_morphActive && isOrbVisible)
+              animation: _flight,
+              builder: (context, child) {
+                final t = Curves.easeInOutCubic.transform(_flight.value);
+                final start =
+                    Offset(size.width / 2, titleCenterY) + _dragOffset;
+                final end = destination + const Offset(28, 28);
+                final mid = Offset(end.dx, start.dy);
+                final center = start * ((1 - t) * (1 - t)) +
+                    mid * (2 * t * (1 - t)) +
+                    end * (t * t);
+                final width = 42 + (islandWidth - 42) * math.pow(1 - t, 4);
+                return Positioned(
+                  left: center.dx - width / 2,
+                  top: center.dy - 24,
+                  width: width.toDouble(),
+                  height: 48,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(28),
+                      color: colorScheme.surfaceContainerHighest,
+                    ),
+                    child: Center(
+                      child: Icon(
+                        items.first.success ? Icons.check : Icons.priority_high,
+                        color: colorScheme.primary,
+                      ),
+                    ),
+                  ),
+                );
+              },
+            )
+          else if (!_morphActive &&
+              isOrbVisible &&
+              (!_feedbackShowing || _mode == _OverlayMode.ball))
             AnimatedBuilder(
               animation: _islandEntry,
               builder: (context, _) {
@@ -1038,12 +1122,16 @@ class _NotificationFlowOverlayState
                         _startIslandDrag();
                       } else {
                         _draggingBall = true;
+                        _feedbackChangeCallback?.call(
+                          IslandFeedback.isShowing(_feedbackNavigator),
+                        );
                       }
                     },
                     onPanCancel: () {
                       _draggingIsland = _draggingBall = false;
                       setState(() => _dragOffset = Offset.zero);
                       _resumeDwellTimer();
+                      _refreshDeferredFeedback();
                     },
                     onPanUpdate: (details) {
                       setState(() {
@@ -1052,10 +1140,15 @@ class _NotificationFlowOverlayState
                           _dragOffset = Offset(
                             _dragOffset.dx
                                 .clamp(
-                                    16 - ballLeft, size.width - 72 - ballLeft)
+                                  16 - ballLeft,
+                                  size.width - 72 - ballLeft,
+                                )
                                 .toDouble(),
-                            _clampedBallTop(size, bottomInset,
-                                    (ballTop + _dragOffset.dy) / size.height) -
+                            _clampedBallTop(
+                                  size,
+                                  bottomInset,
+                                  (ballTop + _dragOffset.dy) / size.height,
+                                ) -
                                 ballTop,
                           );
                         }
@@ -1082,6 +1175,7 @@ class _NotificationFlowOverlayState
                           _pendingIsland = false;
                           _openIsland();
                         }
+                        _refreshDeferredFeedback();
                       }
                     },
                     child: DecoratedBox(
@@ -1090,18 +1184,21 @@ class _NotificationFlowOverlayState
                           : null,
                       decoration: BoxDecoration(
                         color: _mode == _OverlayMode.island
-                            ? colorScheme.surfaceContainerHigh
-                                .withValues(alpha: entering ? surfaceSmooth : 1)
+                            ? colorScheme.surfaceContainerHigh.withValues(
+                                alpha: entering ? surfaceSmooth : 1,
+                              )
                             : colorScheme.primaryContainer,
                         borderRadius: BorderRadius.circular(island ? 32 : 28),
                         border: Border.all(
-                          color: colorScheme.outlineVariant
-                              .withValues(alpha: entering ? surfaceSmooth : 1),
+                          color: colorScheme.outlineVariant.withValues(
+                            alpha: entering ? surfaceSmooth : 1,
+                          ),
                         ),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black
-                                .withValues(alpha: entering ? .16 * raw : .16),
+                            color: Colors.black.withValues(
+                              alpha: entering ? .16 * raw : .16,
+                            ),
                             blurRadius: 16,
                             offset: const Offset(0, 4),
                           ),
@@ -1147,10 +1244,12 @@ class _NotificationFlowOverlayState
                 final t = _morphToBanner
                     ? Curves.easeInOutCubicEmphasized.transform(progress)
                     : collapseCurve.transform(progress);
-                final heightT =
-                    collapseCurve.transform((progress / .9).clamp(0.0, 1.0));
-                final widthT = collapseCurve
-                    .transform(((progress - .1) / .9).clamp(0.0, 1.0));
+                final heightT = collapseCurve.transform(
+                  (progress / .9).clamp(0.0, 1.0),
+                );
+                final widthT = collapseCurve.transform(
+                  ((progress - .1) / .9).clamp(0.0, 1.0),
+                );
                 final rect = _morphToBanner
                     ? Rect.lerp(_morphFrom, _morphTo, t)!
                     : Rect.fromCenter(
@@ -1180,12 +1279,15 @@ class _NotificationFlowOverlayState
                             ? 1
                             : -1)
                     : _collapseHeaderAlignmentOffset(
-                        Directionality.of(context));
+                        Directionality.of(context),
+                      );
                 final headerRect = !_morphToBanner
                     ? Rect.fromCenter(
                         center: Offset.lerp(
-                          Offset(_morphFrom!.center.dx + titleOffset,
-                              followTitle ? titleY : startY),
+                          Offset(
+                            _morphFrom!.center.dx + titleOffset,
+                            followTitle ? titleY : startY,
+                          ),
                           _morphTo!.center,
                           heightT,
                         )!,
@@ -1201,8 +1303,9 @@ class _NotificationFlowOverlayState
                 final sourceFade = _morphToBanner
                     ? ((t - .1) / .35).clamp(0.0, 1.0)
                     : 1 -
-                        Curves.easeInOutCubic
-                            .transform((progress / .4).clamp(0.0, 1.0));
+                        Curves.easeInOutCubic.transform(
+                          (progress / .4).clamp(0.0, 1.0),
+                        );
                 final bannerFade =
                     _morphToBanner ? ((t - .5) / .5).clamp(0.0, 1.0) : 1.0;
                 final sourceColor = _morphToBanner && _morphFromBall
@@ -1214,14 +1317,18 @@ class _NotificationFlowOverlayState
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       color: Color.lerp(
-                          sourceColor, colorScheme.surfaceContainerHigh, t),
+                        sourceColor,
+                        colorScheme.surfaceContainerHigh,
+                        t,
+                      ),
                       borderRadius: BorderRadius.circular(radius),
                       border: Border.all(color: colorScheme.outlineVariant),
                       boxShadow: [
                         BoxShadow(
-                            color: Colors.black.withValues(alpha: .16),
-                            blurRadius: 16,
-                            offset: const Offset(0, 4))
+                          color: Colors.black.withValues(alpha: .16),
+                          blurRadius: 16,
+                          offset: const Offset(0, 4),
+                        ),
                       ],
                     ),
                     child: _morphToBanner
@@ -1264,7 +1371,8 @@ class _NotificationFlowOverlayState
                               children: [
                                 Opacity(
                                   key: const ValueKey(
-                                      'notification-collapse-source'),
+                                    'notification-collapse-source',
+                                  ),
                                   opacity: sourceFade,
                                   child: _buildMorphBanner(
                                     morphItems,
@@ -1276,7 +1384,8 @@ class _NotificationFlowOverlayState
                                 ),
                                 Opacity(
                                   key: const ValueKey(
-                                      'notification-collapse-target'),
+                                    'notification-collapse-target',
+                                  ),
                                   opacity: bannerFade,
                                   child: Stack(
                                     fit: StackFit.expand,
@@ -1312,16 +1421,22 @@ class _NotificationFlowOverlayState
                 child: const ColoredBox(color: Colors.transparent),
               ),
             ),
+          if (_feedbackShowing)
+            if (widget.navigatorKey.currentState case final navigator?)
+              IslandFeedback.layer(navigator),
         ],
       ),
     );
   }
 
-  Widget _buildIsland(List<NotificationPayload> items, ColorScheme colorScheme,
-      AppLocalizations strings,
-      {bool animateStatus = true,
-      double detailOpacity = 1,
-      double? entryProgress}) {
+  Widget _buildIsland(
+    List<NotificationPayload> items,
+    ColorScheme colorScheme,
+    AppLocalizations strings, {
+    bool animateStatus = true,
+    double detailOpacity = 1,
+    double? entryProgress,
+  }) {
     final latest = items.first;
     final statusPayload = items.firstWhere(
       (item) => !item.success,
@@ -1335,9 +1450,10 @@ class _NotificationFlowOverlayState
         : '${items.length}${failures > 0 ? " · ! $failures" : ""}';
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: LayoutBuilder(builder: (context, constraints) {
-        if (constraints.maxWidth < 176) {
-          return Align(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth < 176) {
+            return Align(
               alignment: Alignment.centerLeft,
               child: _StatusIcon(
                 key: const ValueKey('notification-island-status'),
@@ -1345,53 +1461,63 @@ class _NotificationFlowOverlayState
                 size: 26,
                 animate: animateStatus,
                 progress: entryProgress,
-              ));
-        }
-        return Row(
-          children: [
-            // A grouped heading starts without an icon. Make room as it appears.
-            Opacity(
-              opacity: items.length >= 3 ? detailOpacity : 1,
-              child: Align(
-                widthFactor: items.length >= 3 ? detailOpacity : 1,
-                child: _StatusIcon(
-                  key: const ValueKey('notification-island-status'),
-                  payload: statusPayload,
-                  size: 26,
-                  animate: animateStatus,
-                  progress: entryProgress,
+              ),
+            );
+          }
+          return Row(
+            children: [
+              // A grouped heading starts without an icon. Make room as it appears.
+              Opacity(
+                opacity: items.length >= 3 ? detailOpacity : 1,
+                child: Align(
+                  widthFactor: items.length >= 3 ? detailOpacity : 1,
+                  child: _StatusIcon(
+                    key: const ValueKey('notification-island-status'),
+                    payload: statusPayload,
+                    size: 26,
+                    animate: animateStatus,
+                    progress: entryProgress,
+                  ),
                 ),
               ),
-            ),
-            SizedBox(width: items.length >= 3 ? 10 * detailOpacity : 10),
-            Expanded(
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      color: colorScheme.onSurface,
-                      fontWeight: FontWeight.w600,
-                    ),
+              SizedBox(width: items.length >= 3 ? 10 * detailOpacity : 10),
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        color: colorScheme.onSurface,
+                        fontWeight: FontWeight.w600,
+                      ),
+                ),
               ),
-            ),
-            if (items.length > 1)
-              Opacity(
+              if (items.length > 1)
+                Opacity(
                   opacity: detailOpacity,
                   child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 72),
-                      child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(counter,
-                              style: Theme.of(context).textTheme.labelLarge)))),
-            const SizedBox(width: 8),
-            Opacity(
+                    constraints: const BoxConstraints(maxWidth: 72),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        counter,
+                        style: Theme.of(context).textTheme.labelLarge,
+                      ),
+                    ),
+                  ),
+                ),
+              const SizedBox(width: 8),
+              Opacity(
                 opacity: detailOpacity,
-                child: Icon(Icons.keyboard_arrow_down,
-                    color: colorScheme.onSurfaceVariant)),
-          ],
-        );
-      }),
+                child: Icon(
+                  Icons.keyboard_arrow_down,
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          );
+        },
+      ),
     );
   }
 
@@ -1416,11 +1542,13 @@ class _NotificationFlowOverlayState
               animation: _ballStatus,
               builder: (context, _) {
                 final rawProgress = _ballStatus.value;
-                final statusProgress = Curves.easeOutCubic
-                    .transform((rawProgress / .38).clamp(0.0, 1.0));
+                final statusProgress = Curves.easeOutCubic.transform(
+                  (rawProgress / .38).clamp(0.0, 1.0),
+                );
                 final statusOpacity = 1 -
-                    Curves.easeInOut
-                        .transform(((rawProgress - .66) / .34).clamp(0.0, 1.0));
+                    Curves.easeInOut.transform(
+                      ((rawProgress - .66) / .34).clamp(0.0, 1.0),
+                    );
                 final statusPayload = _ballStatusPayload;
                 return Stack(
                   alignment: Alignment.center,
@@ -1443,7 +1571,9 @@ class _NotificationFlowOverlayState
                             size: const Size.square(24),
                             painter: _StatusPainter(
                               _notificationStatusColor(
-                                  colorScheme, payload.success),
+                                colorScheme,
+                                payload.success,
+                              ),
                               payload.success,
                               statusProgress,
                             ),
@@ -1492,58 +1622,74 @@ class _NotificationFlowOverlayState
   }) {
     final single = items.length == 1;
     final media = MediaQuery.of(context);
-    final available =
-        math.max(0.0, size.height - media.padding.vertical - bottomInset - 28);
+    final available = math.max(
+      0.0,
+      size.height - media.padding.vertical - bottomInset - 28,
+    );
     final height = math.min(available, math.max(240.0, available * .62));
     // With an IME covering nearly the whole screen, borrow enough room
     // above it to keep both actions reachable and the list scrollable.
     final panelHeight = math.min(
-        math.max(0.0, size.height - media.padding.vertical - 20),
-        math.max(160.0, height));
+      math.max(0.0, size.height - media.padding.vertical - 20),
+      math.max(160.0, height),
+    );
     final barHeight = math.min(64.0, panelHeight * .30);
     final list = _orderedBannerItems(items);
     final collapse = IconButton(
-        onPressed: _collapseBanner,
-        icon: Icon(Icons.keyboard_arrow_up,
-            semanticLabel:
-                MaterialLocalizations.of(context).closeButtonTooltip));
-    final header = Row(children: [
-      const SizedBox(width: 18),
-      Expanded(
+      onPressed: _collapseBanner,
+      icon: Icon(
+        Icons.keyboard_arrow_up,
+        semanticLabel: MaterialLocalizations.of(context).closeButtonTooltip,
+      ),
+    );
+    final header = Row(
+      children: [
+        const SizedBox(width: 18),
+        Expanded(
           child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: AlignmentDirectional.centerStart,
-              child: Text(
-                  '${strings.notificationInboxHeading}  ${items.length}',
-                  key: !_morphActive && items.length >= 3
-                      ? _collapseHeaderMeasureKey
-                      : null,
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleMedium
-                      ?.copyWith(fontWeight: FontWeight.w700)))),
-      collapse,
-    ]);
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(
+              '${strings.notificationInboxHeading}  ${items.length}',
+              key: !_morphActive && items.length >= 3
+                  ? _collapseHeaderMeasureKey
+                  : null,
+              style: Theme.of(context)
+                  .textTheme
+                  .titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w700),
+            ),
+          ),
+        ),
+        collapse,
+      ],
+    );
     final footer = Align(
-        alignment: Alignment.centerRight,
-        child: TextButton(
-            onPressed: _markAllRead,
-            child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(strings.notificationInboxReadAll))));
+      alignment: Alignment.centerRight,
+      child: TextButton(
+        onPressed: _markAllRead,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(strings.notificationInboxReadAll),
+        ),
+      ),
+    );
     return ConstrainedBox(
       constraints: BoxConstraints(
-          maxWidth: math.max(0, math.min(size.width - 32, 560)),
-          maxHeight: panelHeight),
+        maxWidth: math.max(0, math.min(size.width - 32, 560)),
+        maxHeight: panelHeight,
+      ),
       child: Material(
         color: colorScheme.surfaceContainerHigh,
         elevation: 2,
         shadowColor: Colors.black.withValues(alpha: .16),
         borderRadius: BorderRadius.circular(22),
         clipBehavior: Clip.antiAlias,
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          if (!single)
-            ConstrainedBox(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (!single)
+              ConstrainedBox(
                 constraints: BoxConstraints(maxHeight: barHeight),
                 child: hideCollapseHeader && items.length >= 3
                     ? Visibility(
@@ -1553,60 +1699,70 @@ class _NotificationFlowOverlayState
                         maintainSize: true,
                         child: header,
                       )
-                    : header),
-          Flexible(
+                    : header,
+              ),
+            Flexible(
               child: ListView(
-            controller: _bannerScroll,
-            shrinkWrap: true,
-            padding: EdgeInsets.zero,
-            children: [
-              if (_newItemsCount > 0)
-                TextButton.icon(
-                    onPressed: () {
-                      setState(() {
-                        _bannerOrder = list
-                            .map((e) => e.identityKey)
-                            .toList(growable: false);
-                        _newItemsCount = 0;
-                      });
-                      if (_bannerScroll.hasClients) _bannerScroll.jumpTo(0);
-                    },
-                    icon: const Icon(Icons.arrow_upward, size: 16),
-                    label: Text(strings.notificationInboxNewItems)),
-              for (final item in list)
-                _NotificationRow(
-                  key: ValueKey(item.identityKey),
-                  payload: item,
-                  isPreview: _previewActive,
-                  collapse: single ? collapse : null,
-                  hideHeader: hideCollapseHeader &&
-                      items.length < 3 &&
-                      item.identityKey == items.first.identityKey,
-                  animateStatus: !hideCollapseHeader,
-                  measureHeaderKey: items.length < 3 &&
-                          !_morphActive &&
-                          _mode == _OverlayMode.banner &&
-                          item.identityKey == items.first.identityKey
-                      ? _collapseHeaderMeasureKey
-                      : null,
-                  onOpenTask: () => _openTask(item),
-                  onRetry: (page) => _openTask(item, page),
-                  onOpenResult: (path) => _openResult(item, path),
-                  onRead: () => _markRead(item),
-                ),
-            ],
-          )),
-          if (!single)
-            ConstrainedBox(
+                controller: _bannerScroll,
+                shrinkWrap: true,
+                padding: EdgeInsets.zero,
+                children: [
+                  if (_newItemsCount > 0)
+                    TextButton.icon(
+                      onPressed: () {
+                        setState(() {
+                          _bannerOrder = list
+                              .map((e) => e.identityKey)
+                              .toList(growable: false);
+                          _newItemsCount = 0;
+                        });
+                        if (_bannerScroll.hasClients) _bannerScroll.jumpTo(0);
+                      },
+                      icon: const Icon(Icons.arrow_upward, size: 16),
+                      label: Text(strings.notificationInboxNewItems),
+                    ),
+                  for (final item in list)
+                    _NotificationRow(
+                      key: ValueKey(item.identityKey),
+                      payload: item,
+                      isPreview: _previewActive,
+                      collapse: single ? collapse : null,
+                      hideHeader: hideCollapseHeader &&
+                          items.length < 3 &&
+                          item.identityKey == items.first.identityKey,
+                      animateStatus: !hideCollapseHeader,
+                      measureHeaderKey: items.length < 3 &&
+                              !_morphActive &&
+                              _mode == _OverlayMode.banner &&
+                              item.identityKey == items.first.identityKey
+                          ? _collapseHeaderMeasureKey
+                          : null,
+                      onOpenTask: () => _openTask(item),
+                      onRetry: (page) => _openTask(item, page),
+                      onOpenResult: (path) => _openResult(item, path),
+                      onRead: () => _markRead(item),
+                    ),
+                ],
+              ),
+            ),
+            if (!single)
+              ConstrainedBox(
                 constraints: BoxConstraints(maxHeight: barHeight),
-                child: footer),
-        ]),
+                child: footer,
+              ),
+          ],
+        ),
       ),
     );
   }
 
   @override
   void dispose() {
+    final navigator = _feedbackNavigator;
+    final callback = _feedbackChangeCallback;
+    if (navigator != null && callback != null) {
+      IslandFeedback.detach(navigator, callback);
+    }
     _flight.dispose();
     _surfaceMorph.dispose();
     _ballStatus.dispose();
@@ -1629,18 +1785,19 @@ class _NotificationRow extends ConsumerWidget {
   final bool animateStatus;
   final bool hideHeader;
   final GlobalKey? measureHeaderKey;
-  const _NotificationRow(
-      {super.key,
-      required this.payload,
-      required this.isPreview,
-      required this.onOpenTask,
-      required this.onOpenResult,
-      required this.onRetry,
-      required this.onRead,
-      this.collapse,
-      required this.animateStatus,
-      this.hideHeader = false,
-      this.measureHeaderKey});
+  const _NotificationRow({
+    super.key,
+    required this.payload,
+    required this.isPreview,
+    required this.onOpenTask,
+    required this.onOpenResult,
+    required this.onRetry,
+    required this.onRead,
+    this.collapse,
+    required this.animateStatus,
+    this.hideHeader = false,
+    this.measureHeaderKey,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1722,11 +1879,14 @@ class _NotificationRow extends ConsumerWidget {
             case BackgroundTaskType.asr:
               onRetry(AsrPage(retryData: task.retryData, retryTaskId: task.id));
             case BackgroundTaskType.ocr:
-              onRetry(OcrPage(
+              onRetry(
+                OcrPage(
                   retryData: task.retryData,
                   retryTaskId: task.id,
                   retryTaskGeneration: task,
-                  retryPageOutcomes: task.ocrPageOutcomes));
+                  retryPageOutcomes: task.ocrPageOutcomes,
+                ),
+              );
             case BackgroundTaskType.audioSeparation:
               onRetry(AudioSeparationPage(retryData: task.retryData));
             case BackgroundTaskType.chat:
@@ -1784,76 +1944,110 @@ class _NotificationRow extends ConsumerWidget {
       ),
     );
     final read = TextButton(
-        key: ValueKey('notification-read-${payload.identityKey}'),
-        onPressed: onRead,
-        child: Text(strings.notificationInboxRead));
+      key: ValueKey('notification-read-${payload.identityKey}'),
+      onPressed: onRead,
+      child: Text(strings.notificationInboxRead),
+    );
     return InkWell(
       onTap: isPreview ? null : onOpenTask,
       child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 6, 2),
-          child: Column(children: [
-            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 6, 2),
+        child: Column(
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
                   padding: const EdgeInsets.only(top: 7),
                   child: Visibility.maintain(
-                      visible: !hideHeader,
-                      child: _StatusIcon(
-                          payload: payload, size: 23, animate: animateStatus))),
-              const SizedBox(width: 10),
-              Expanded(
-                  child: Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Visibility.maintain(
-                                visible: !hideHeader,
-                                child: Text(payload.title,
-                                    key: measureHeaderKey,
-                                    style: theme.textTheme.titleMedium
-                                        ?.copyWith(
-                                            fontWeight: FontWeight.w600))),
-                            const SizedBox(height: 3),
-                            Text(
-                                payload.source ==
-                                        NotificationSource.conversation
-                                    ? safeConversationTitle
-                                    : '${payload.typeLabel} · ${payload.success ? strings.notificationBannerTaskCompletedHeading : strings.notificationBannerTaskFailedHeading}',
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                    color: theme.colorScheme.onSurfaceVariant)),
-                          ]))),
-              if (collapse != null) collapse!,
-            ]),
-            const SizedBox(height: 4),
-            LayoutBuilder(builder: (context, box) {
-              if (box.maxWidth < 240 ||
-                  MediaQuery.textScalerOf(context).scale(14) > 21) {
-                return Column(children: [
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(start: 33),
-                    child: Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: action),
+                    visible: !hideHeader,
+                    child: _StatusIcon(
+                      payload: payload,
+                      size: 23,
+                      animate: animateStatus,
+                    ),
                   ),
-                  Align(alignment: AlignmentDirectional.centerEnd, child: read)
-                ]);
-              }
-              return Row(children: [
+                ),
+                const SizedBox(width: 10),
                 Expanded(
-                    flex: 2,
-                    child: Padding(
-                      padding: const EdgeInsetsDirectional.only(start: 33),
-                      child: Align(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Visibility.maintain(
+                          visible: !hideHeader,
+                          child: Text(
+                            payload.title,
+                            key: measureHeaderKey,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          payload.source == NotificationSource.conversation
+                              ? safeConversationTitle
+                              : '${payload.typeLabel} · ${payload.success ? strings.notificationBannerTaskCompletedHeading : strings.notificationBannerTaskFailedHeading}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (collapse != null) collapse!,
+              ],
+            ),
+            const SizedBox(height: 4),
+            LayoutBuilder(
+              builder: (context, box) {
+                if (box.maxWidth < 240 ||
+                    MediaQuery.textScalerOf(context).scale(14) > 21) {
+                  return Column(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(start: 33),
+                        child: Align(
                           alignment: AlignmentDirectional.centerStart,
-                          child: action),
-                    )),
-                Flexible(
-                    child: Align(
-                        alignment: AlignmentDirectional.centerEnd, child: read))
-              ]);
-            }),
+                          child: action,
+                        ),
+                      ),
+                      Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: read,
+                      ),
+                    ],
+                  );
+                }
+                return Row(
+                  children: [
+                    Expanded(
+                      flex: 2,
+                      child: Padding(
+                        padding: const EdgeInsetsDirectional.only(start: 33),
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: action,
+                        ),
+                      ),
+                    ),
+                    Flexible(
+                      child: Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: read,
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
             if (collapse == null) const Divider(height: 1, endIndent: 10),
-          ])),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -1899,8 +2093,9 @@ class _StatusIcon extends StatelessWidget {
       builder: (_, t, child) => Transform.scale(
         scale: 1 + .11 * math.sin(math.pi * ((t - .72) / .28).clamp(0, 1)),
         child: CustomPaint(
-            size: Size.square(size),
-            painter: _StatusPainter(color, payload.success, t)),
+          size: Size.square(size),
+          painter: _StatusPainter(color, payload.success, t),
+        ),
       ),
     );
   }
@@ -1920,8 +2115,13 @@ class _StatusPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
-    canvas.drawArc(const Rect.fromLTWH(1.5, 1.5, 21, 21), -math.pi / 2,
-        2 * math.pi * (progress * 2).clamp(0, 1), false, pen);
+    canvas.drawArc(
+      const Rect.fromLTWH(1.5, 1.5, 21, 21),
+      -math.pi / 2,
+      2 * math.pi * (progress * 2).clamp(0, 1),
+      false,
+      pen,
+    );
     final path = success
         ? (Path()
           ..moveTo(7, 12)
@@ -1932,9 +2132,12 @@ class _StatusPainter extends CustomPainter {
           ..lineTo(12, 13));
     final metric = path.computeMetrics().first;
     canvas.drawPath(
-        metric.extractPath(
-            0, metric.length * ((progress - .35) * 2.4).clamp(0, 1)),
-        pen);
+      metric.extractPath(
+        0,
+        metric.length * ((progress - .35) * 2.4).clamp(0, 1),
+      ),
+      pen,
+    );
     if (!success && progress > .7) {
       canvas.drawCircle(const Offset(12, 17), 1.2, Paint()..color = color);
     }
