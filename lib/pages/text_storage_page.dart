@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import '../widgets/island_feedback.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -85,6 +86,7 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
   Future<void> _importTextFile() async {
     final l10n = AppLocalizations.of(context)!;
     if (_isImporting) return;
+    final feedback = IslandFeedback.capture(context);
     _isImporting = true;
     // 记录加载对话框是否弹出：异常发生在弹窗之前（如文件选择器/系统
     // 相册抛错）或成功弹出之后（如 loadRecords 抛错）时，catch 中的
@@ -134,10 +136,9 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
         final format = ext.isNotEmpty ? ext : 'txt';
         if (!_supportedFormats.contains(format)) {
           if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(l10n.textStorageSkipUnsupportedFormat(format)),
-              ),
+            feedback.show(
+              kind: IslandFeedbackKind.warning,
+              content: Text(l10n.textStorageSkipUnsupportedFormat(format)),
             );
           }
           continue;
@@ -175,11 +176,9 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
       await ref.read(textFolderListProvider.notifier).loadFolders();
       // 没有任何文件被导入（如全部跳过）时不显示成功提示
       if (mounted && importedCount > 0) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(l10n.textStorageImportSuccess(importedCount)),
-            duration: const Duration(seconds: 2),
-          ),
+        feedback.show(
+          kind: IslandFeedbackKind.success,
+          content: Text(l10n.textStorageImportSuccess(importedCount)),
         );
       }
     } catch (e) {
@@ -199,12 +198,9 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
         }
       }
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(l10n.textStorageImportFailed(e.toString())),
-            backgroundColor: Colors.red,
-            duration: const Duration(seconds: 3),
-          ),
+        feedback.show(
+          kind: IslandFeedbackKind.error,
+          content: Text(l10n.textStorageImportFailed(e.toString())),
         );
       }
     } finally {
@@ -218,6 +214,7 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
 
   Future<void> _createNewText() async {
     final l10n = AppLocalizations.of(context)!;
+    final feedback = IslandFeedback.capture(context);
     final result = await Navigator.push<String>(
       context,
       MaterialPageRoute(
@@ -229,11 +226,9 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
       await ref.read(textRecordsProvider.notifier).loadRecords();
       await ref.read(textFolderListProvider.notifier).loadFolders();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(l10n.textStorageSaved),
-          duration: const Duration(seconds: 2),
-        ),
+      feedback.show(
+        kind: IslandFeedbackKind.success,
+        content: Text(l10n.textStorageSaved),
       );
     }
   }
@@ -243,13 +238,14 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
   // ====================================================================
 
   Future<void> _previewText(TextRecord file) async {
+    final feedback = IslandFeedback.capture(context);
+    final l10n = AppLocalizations.of(context)!;
     final content = await TextManifest.readText(file.storagePath);
     if (!mounted) return;
     if (content == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context)!.textStorageLoadFailed),
-        ),
+      feedback.show(
+        kind: IslandFeedbackKind.error,
+        content: Text(l10n.textStorageLoadFailed),
       );
       return;
     }
@@ -286,6 +282,7 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
 
   Future<void> _exportFile(String id) async {
     final l10n = AppLocalizations.of(context)!;
+    final feedback = IslandFeedback.capture(context);
     try {
       final records = ref.read(textRecordsProvider);
       final file = records.firstWhere((r) => r.id == id);
@@ -293,9 +290,10 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
       final content = await TextManifest.readText(file.storagePath);
       if (content == null) {
         if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(l10n.textStorageReadFailed)));
+          feedback.show(
+            kind: IslandFeedbackKind.error,
+            content: Text(l10n.textStorageReadFailed),
+          );
         }
         return;
       }
@@ -311,20 +309,16 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
       );
       if (outputUri != null && mounted) {
         final outputPath = filePickerLocationLabel(outputUri);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(l10n.textStorageExportedTo(outputPath)),
-            duration: const Duration(seconds: 3),
-          ),
+        feedback.show(
+          kind: IslandFeedbackKind.success,
+          content: Text(l10n.textStorageExportedTo(outputPath)),
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(l10n.textStorageExportFailed(e.toString())),
-            duration: const Duration(seconds: 3),
-          ),
+        feedback.show(
+          kind: IslandFeedbackKind.error,
+          content: Text(l10n.textStorageExportFailed(e.toString())),
         );
       }
     }
@@ -334,6 +328,7 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
   /// （用户取消目录选择或导出失败时返回 null；归档导出返回 ''）。
   Future<String?> _exportFiles(List<String> ids, String targetDirectory) async {
     final l10n = AppLocalizations.of(context)!;
+    final feedback = IslandFeedback.capture(context);
     try {
       final useArchive = kIsWeb || SystemPickDirectories.isNativeMobile;
       String? outputDir;
@@ -417,21 +412,17 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
       // 保持选择模式不退出），且不显示「已导出 0 个文件」提示
       if (useArchive && exportedCount == 0) return null;
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(l10n.textStorageExportedFiles(exportedCount)),
-            duration: const Duration(seconds: 2),
-          ),
+        feedback.show(
+          kind: IslandFeedbackKind.success,
+          content: Text(l10n.textStorageExportedFiles(exportedCount)),
         );
       }
       return useArchive ? '' : outputDir;
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(l10n.textStorageExportFailed(e.toString())),
-            duration: const Duration(seconds: 3),
-          ),
+        feedback.show(
+          kind: IslandFeedbackKind.error,
+          content: Text(l10n.textStorageExportFailed(e.toString())),
         );
       }
       return null;
@@ -445,6 +436,7 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
     String targetDirectory,
   ) async {
     final l10n = AppLocalizations.of(context)!;
+    final feedback = IslandFeedback.capture(context);
     try {
       if (kIsWeb || SystemPickDirectories.isNativeMobile) {
         if (kIsWeb) {
@@ -531,11 +523,9 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
         );
         if (saved == null) return null;
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(l10n.textStorageExportedFiles(exportedCount)),
-              duration: const Duration(seconds: 2),
-            ),
+          feedback.show(
+            kind: IslandFeedbackKind.success,
+            content: Text(l10n.textStorageExportedFiles(exportedCount)),
           );
         }
         return '';
@@ -609,21 +599,17 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
       }
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(l10n.textStorageExportedFiles(exportedCount)),
-            duration: const Duration(seconds: 2),
-          ),
+        feedback.show(
+          kind: IslandFeedbackKind.success,
+          content: Text(l10n.textStorageExportedFiles(exportedCount)),
         );
       }
       return outputDir;
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(l10n.textStorageExportFailed(e.toString())),
-            duration: const Duration(seconds: 3),
-          ),
+        feedback.show(
+          kind: IslandFeedbackKind.error,
+          content: Text(l10n.textStorageExportFailed(e.toString())),
         );
       }
       return null;

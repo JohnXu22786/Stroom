@@ -1475,7 +1475,8 @@ void main() {
       expect(pickerResult, isNull);
     });
 
-    testWidgets('handles file read failure with snackbar (single-select)', (
+    testWidgets(
+        'handles file read failure with island feedback (single-select)', (
       tester,
     ) async {
       final records = [
@@ -1517,13 +1518,15 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
-      // Should show error snackbar (may appear in both SnackBar and overlay)
+      // Read failures appear as island feedback and keep the picker open.
       expect(find.text('无法读取文件'), findsAtLeastNWidgets(1));
+      expect(find.byType(SnackBar), findsNothing);
       // Dialog should remain open
       expect(find.text('测试选择器'), findsOneWidget);
     });
 
-    testWidgets('handles file read failure with snackbar (multi-select)', (
+    testWidgets('handles file read failure with island feedback (multi-select)',
+        (
       tester,
     ) async {
       final records = [
@@ -1566,8 +1569,9 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
-      // Should show error snackbar (may appear in both SnackBar and overlay)
+      // Read failures appear as island feedback and keep the picker open.
       expect(find.text('无法读取文件'), findsAtLeastNWidgets(1));
+      expect(find.byType(SnackBar), findsNothing);
       // Dialog should remain open
       expect(find.text('测试选择器'), findsOneWidget);
     });

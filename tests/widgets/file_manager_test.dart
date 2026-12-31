@@ -2815,7 +2815,7 @@ void main() {
       },
     );
 
-    testWidgets('refresh failure shows an error snackbar', (tester) async {
+    testWidgets('refresh failure shows error island feedback', (tester) async {
       await tester.pumpWidget(
         _buildTestApp(
           buildBatchFM(
@@ -2830,6 +2830,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.textContaining('刷新失败'), findsOneWidget);
+      expect(find.byKey(const ValueKey('island-feedback-surface')),
+          findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
     });
 
     testWidgets('batch copy aborts files when a folder copy fails', (
