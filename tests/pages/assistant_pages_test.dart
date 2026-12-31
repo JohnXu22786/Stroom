@@ -1163,6 +1163,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('代码专家'), findsOneWidget);
       expect(find.text('翻译助手'), findsNothing);
+
+      await tester.tap(find.text('学习'));
+      await tester.pumpAndSettle();
+      expect(find.text('通用助手'), findsNothing);
+      expect(find.text('英语老师'), findsOneWidget);
     });
 
     testWidgets('search uses assistant market copy instead of skill picker copy', (

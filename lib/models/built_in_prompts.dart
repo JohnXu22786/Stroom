@@ -35,6 +35,7 @@ class BuiltInPrompt {
 const List<BuiltInPrompt> builtInPrompts = [
   BuiltInPrompt(
     id: 'general',
+    category: 'other',
     name: '通用助手',
     emoji: '🤖',
     description: '全能型AI助手，适用于日常对话和各类问题解答',
