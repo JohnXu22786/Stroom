@@ -229,10 +229,9 @@ class _MediaProviderConfigEditorPageState
               : {},
         );
     _credentialConnector = _storedConnector(_initialConfig);
-    _endpointType = _initialConfig.endpointType;
-    if (!_availableProtocols.contains(_endpointType)) {
-      _endpointType = 'openai';
-    }
+    _endpointType = widget.providerType == 'ocr'
+        ? _initialOcrProtocol
+        : _initialConfig.endpointType;
     _nameController = TextEditingController(text: _initialConfig.providerName);
     _hostController = TextEditingController(text: _initialConfig.host);
     _keyController = TextEditingController();
@@ -253,11 +252,21 @@ class _MediaProviderConfigEditorPageState
     });
   }
 
-  List<String> get _availableProtocols =>
-      widget.providerType == 'ocr' &&
-          _credentialConnector == 'openai-compatibility'
-      ? const ['openai', 'responses']
-      : const ['openai'];
+  String get _initialOcrProtocol => switch (_initialConfig.apiProtocol) {
+    'openai.responses' => 'responses',
+    'openai.chat_completions' => 'openai',
+    null || '' => _initialConfig.endpointType,
+    final protocol => protocol,
+  };
+
+  List<String> get _availableProtocols => widget.providerType == 'ocr'
+      ? [
+          'openai',
+          'responses',
+          if (_initialOcrProtocol != 'openai' && _initialOcrProtocol != 'responses')
+            _initialOcrProtocol,
+        ]
+      : [_initialConfig.endpointType];
 
   String _storedConnector(ProviderConfigItem config) {
     final saved =
@@ -393,7 +402,7 @@ class _MediaProviderConfigEditorPageState
   String _protocolLabel(AppLocalizations l10n, String protocol) =>
       switch ((widget.providerType, protocol)) {
         ('ocr', 'responses') => l10n.providerSetupFilterResponses,
-        ('ocr', _) => l10n.mediaProviderProtocolOcr,
+        ('ocr', 'openai') => l10n.mediaProviderProtocolOcr,
         ('asr', _) => l10n.mediaProviderProtocolAsr,
         ('tts', _) => l10n.mediaProviderProtocolTts,
         _ => protocol,
@@ -427,7 +436,13 @@ class _MediaProviderConfigEditorPageState
     template.providerName = _nameController.text.trim();
     template.host = _hostController.text.trim();
     template.key = '';
-    template.endpointType = _endpointType;
+    if (widget.providerType == 'ocr' &&
+        (!_isEditing || _endpointType != _initialOcrProtocol)) {
+      template.endpointType = _endpointType;
+      template.apiProtocol = _endpointType == 'responses'
+          ? 'openai.responses'
+          : 'openai.chat_completions';
+    }
     final approvedOrigin = _approvedOrigin;
     final typeConfig = {
       ...template.typeConfig,
@@ -439,11 +454,6 @@ class _MediaProviderConfigEditorPageState
       typeConfig.remove('credentialOrigin');
     }
     template.typeConfig = {...typeConfig};
-    if (widget.providerType == 'ocr' && _endpointType == 'responses') {
-      template.apiProtocol = 'openai.responses';
-    } else if (widget.providerType == 'ocr') {
-      template.apiProtocol = 'openai.chat_completions';
-    }
     return template;
   }
 

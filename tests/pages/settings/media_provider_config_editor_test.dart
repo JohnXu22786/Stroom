@@ -323,6 +323,36 @@ void main() {
     });
   }
 
+  testWidgets('OCR edit preserves the declared Responses protocol', (tester) async {
+    _setPortraitViewport(tester);
+    final notifier = _MediaEntriesNotifier(
+      type: 'ocr',
+      configs: [
+        ProviderConfigItem(
+          id: 'responses',
+          providerName: 'OCR',
+          host: 'https://api.openai.com/v1/responses',
+          apiProtocol: 'openai.responses',
+          typeConfig: const {'credentialOrigin': 'https://api.openai.com'},
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      _editorApp(notifier, providerType: 'ocr', configId: 'responses'),
+    );
+    await tester.pumpAndSettle();
+    final form = find.byType(ProviderFormSurface);
+    expect(tester.widget<ProviderFormSurface>(form).protocol, 'responses');
+    tester.widget<ProviderFormSurface>(form).nameController.text = 'Edited OCR';
+    final l10n = AppLocalizations.of(tester.element(form))!;
+    await tester.tap(find.widgetWithText(FilledButton, l10n.mermaidSaveButton));
+    await tester.pumpAndSettle();
+    final saved = notifier._entry('media-entry').configs.single;
+    expect(saved.providerName, 'Edited OCR');
+    expect(saved.apiProtocol, 'openai.responses');
+    expect(saved.host, 'https://api.openai.com/v1/responses');
+  });
+
   testWidgets('manual key add writes one secure config with its stable ID', (
     tester,
   ) async {
