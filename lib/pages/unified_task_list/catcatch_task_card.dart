@@ -50,6 +50,16 @@ String _localizedCatCatchStep(
       catcatch.StepType.saving => strings.catcatchStepSaving,
     };
 
+String _mediaDisplayName(MediaResource media) {
+  final name = media.name.trim();
+  final extension = media.ext.trim().replaceFirst(RegExp(r'^\.+'), '');
+  if (extension.isEmpty || name.isEmpty) return name;
+  final suffix = '.$extension';
+  return name.toLowerCase().endsWith(suffix.toLowerCase())
+      ? name
+      : '$name$suffix';
+}
+
 // =============================================================================
 // CatCatch 任务卡片
 // =============================================================================
@@ -69,6 +79,8 @@ class CatCatchTaskCard extends ConsumerStatefulWidget {
   final catcatch.CatCatchTask task;
   final bool isUnread;
   final bool isFlowManaged;
+  final bool inlineFlowAction;
+  final bool showOpenFileAction;
   final double? taskListViewportHeight;
   final CatCatchTaskCardViewState? viewState;
   final DateTime Function()? now;
@@ -78,6 +90,8 @@ class CatCatchTaskCard extends ConsumerStatefulWidget {
     required this.task,
     this.isUnread = false,
     this.isFlowManaged = false,
+    this.inlineFlowAction = false,
+    this.showOpenFileAction = true,
     this.taskListViewportHeight,
     this.viewState,
     this.now,
@@ -249,6 +263,7 @@ class _CatCatchTaskCardState extends ConsumerState<CatCatchTaskCard> {
       _expanded = widget.task.status == catcatch.TaskStatus.running;
       _viewState.initialized = true;
     }
+    if (widget.inlineFlowAction) _expanded = true;
     _scheduleVisibilitySync();
     _openRecoveryPageWhenReady();
   }
@@ -263,6 +278,7 @@ class _CatCatchTaskCardState extends ConsumerState<CatCatchTaskCard> {
         oldWidget.task.status != catcatch.TaskStatus.running) {
       setState(() => _expanded = true);
     }
+    if (widget.inlineFlowAction) _expanded = true;
     _scheduleVisibilitySync();
     _openRecoveryPageWhenReady();
   }
@@ -328,6 +344,7 @@ class _CatCatchTaskCardState extends ConsumerState<CatCatchTaskCard> {
         createdAt: task.createdAt,
         now: widget.now,
         nested: widget.isFlowManaged,
+        hideHeader: widget.inlineFlowAction,
         isUnread: widget.isUnread,
         expanded: _expanded,
         onToggle: () {
@@ -337,14 +354,30 @@ class _CatCatchTaskCardState extends ConsumerState<CatCatchTaskCard> {
         progress: progress ? task.progress / 100 : null,
         progressLabel: '${task.progress}%',
         error: task.status == catcatch.TaskStatus.failed ? failure : null,
-        quickAction: task.status == catcatch.TaskStatus.completed &&
+        quickAction: widget.showOpenFileAction &&
+                task.status == catcatch.TaskStatus.completed &&
                 task.downloadedFilePath != null
             ? IconButton(
                 tooltip: strings.unifiedTaskOpenFile,
                 icon: Icon(Icons.folder_open, color: colorScheme.primary),
-                onPressed: () => openFile(task.downloadedFilePath!, context))
+                onPressed: () => openFile(task.downloadedFilePath!, context),
+              )
             : null,
         children: [
+          if (widget.inlineFlowAction)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+              child: Semantics(
+                header: true,
+                child: Text(
+                  _taskDisplayTitle(task),
+                  key: ValueKey('catcatch_inline_action_title_${task.id}'),
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                ),
+              ),
+            ),
           if (task.metadata[catcatch.CatCatchTask.webViewRecoveryRequiredKey] ==
               'true')
             Padding(
@@ -376,7 +409,8 @@ class _CatCatchTaskCardState extends ConsumerState<CatCatchTaskCard> {
               ),
             ),
           if (_expanded) ...[
-            const Divider(height: 1, indent: 12, endIndent: 12),
+            if (!widget.inlineFlowAction)
+              const Divider(height: 1, indent: 12, endIndent: 12),
             if (isSelectingMedia)
               ConstrainedBox(
                 key: const Key('catcatch_task_resource_viewport'),
@@ -394,12 +428,15 @@ class _CatCatchTaskCardState extends ConsumerState<CatCatchTaskCard> {
                         key: const Key('catcatch_resource_scroll_view'),
                         shrinkWrap: true,
                         slivers: [
-                          SliverToBoxAdapter(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 8),
-                              child: _buildStepTimeline(task, colorScheme),
+                          if (!widget.inlineFlowAction)
+                            SliverToBoxAdapter(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 8,
+                                ),
+                                child: _buildStepTimeline(task, colorScheme),
+                              ),
                             ),
-                          ),
                           if (task.metadata['pendingConfirm'] ==
                               'special_format')
                             SliverToBoxAdapter(
@@ -417,15 +454,18 @@ class _CatCatchTaskCardState extends ConsumerState<CatCatchTaskCard> {
                 ),
               )
             else ...[
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: _buildStepTimeline(task, colorScheme),
-              ),
+              if (!widget.inlineFlowAction)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: _buildStepTimeline(task, colorScheme),
+                ),
               if (task.metadata['pendingConfirm'] == 'special_format')
                 _buildSpecialFormatConfirm(task, colorScheme),
             ],
-            const Divider(height: 1, indent: 12, endIndent: 12),
-            _buildActionButtons(task, colorScheme),
+            if (!widget.inlineFlowAction) ...[
+              const Divider(height: 1, indent: 12, endIndent: 12),
+              _buildActionButtons(task, colorScheme),
+            ],
           ],
         ],
       ),
@@ -485,8 +525,11 @@ class _CatCatchTaskCardState extends ConsumerState<CatCatchTaskCard> {
                   child: Column(
                     children: [
                       if (step.running && blocked)
-                        Icon(state.icon,
-                            color: state.color(colorScheme), size: 20)
+                        Icon(
+                          state.icon,
+                          color: state.color(colorScheme),
+                          size: 20,
+                        )
                       else
                         stepIcon(step),
                       if (!isLast)
@@ -525,8 +568,9 @@ class _CatCatchTaskCardState extends ConsumerState<CatCatchTaskCard> {
                                     ?.copyWith(
                                       fontWeight: FontWeight.w500,
                                       color: step.completed
-                                          ? TaskStateStyle.completed
-                                              .color(colorScheme)
+                                          ? TaskStateStyle.completed.color(
+                                              colorScheme,
+                                            )
                                           : step.skipped
                                               ? colorScheme.onSurfaceVariant
                                               : step.running
@@ -621,12 +665,14 @@ class _CatCatchTaskCardState extends ConsumerState<CatCatchTaskCard> {
                             task.downloadedBytes > 0) ...[
                           const SizedBox(height: 2),
                           Text(
-                            formatSize(task.downloadedBytes,
-                                AppLocalizations.of(context)!),
-                            style:
-                                Theme.of(context).textTheme.bodySmall?.copyWith(
-                                      color: colorScheme.onSurfaceVariant,
-                                    ),
+                            formatSize(
+                              task.downloadedBytes,
+                              AppLocalizations.of(context)!,
+                            ),
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodySmall
+                                ?.copyWith(color: colorScheme.onSurfaceVariant),
                           ),
                         ],
                         if (step.failed && step.error != null) ...[
@@ -674,6 +720,15 @@ class _CatCatchTaskCardState extends ConsumerState<CatCatchTaskCard> {
         );
       },
     );
+  }
+
+  String _taskDisplayTitle(catcatch.CatCatchTask task) {
+    final rawPageTitle = task.metadata['pageTitle'];
+    if (rawPageTitle is String && rawPageTitle.trim().isNotEmpty) {
+      return rawPageTitle.trim();
+    }
+    final title = task.title.trim();
+    return title.isNotEmpty ? title : task.url;
   }
 
   ({
@@ -774,10 +829,7 @@ class _CatCatchTaskCardState extends ConsumerState<CatCatchTaskCard> {
     if (mediaList.isEmpty) return const [];
 
     final selectedIdentities = _getSelectedIdentities(task.id);
-    final rawPageTitle = task.metadata['pageTitle'];
-    final pageTitle = rawPageTitle is String && rawPageTitle.trim().isNotEmpty
-        ? rawPageTitle.trim()
-        : task.title.trim();
+    final pageTitle = _taskDisplayTitle(task);
     final isSegment = (MediaResource media) => media.isPlaylistSegment;
     final selectableMedia = selection.selectableMedia;
     final segments = selectableMedia.where(isSegment).toList();
@@ -792,24 +844,28 @@ class _CatCatchTaskCardState extends ConsumerState<CatCatchTaskCard> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ConstrainedText(
-                pageTitle.isNotEmpty ? pageTitle : task.url,
-                key: const Key('catcatch_selection_title'),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context)
-                    .textTheme
-                    .titleMedium
-                    ?.copyWith(fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 8),
+              if (!widget.inlineFlowAction) ...[
+                ConstrainedText(
+                  pageTitle,
+                  key: const Key('catcatch_selection_title'),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context)
+                      .textTheme
+                      .titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 8),
+              ],
               Text(
                 selectedIdentities.isNotEmpty
                     ? AppLocalizations.of(context)!.catcatchSelectedResources(
                         selectedIdentities.length,
                         mediaList.length,
                       )
-                    : AppLocalizations.of(context)!
+                    : AppLocalizations.of(
+                          context,
+                        )!
                             .catcatchDetectedMediaResources(mediaList.length) +
                         (widget.isFlowManaged
                             ? AppLocalizations.of(context)!
@@ -825,7 +881,11 @@ class _CatCatchTaskCardState extends ConsumerState<CatCatchTaskCard> {
               if (splitGroups.isNotEmpty) ...[
                 for (final entry in splitGroups.entries)
                   _buildSplitTrackGroup(
-                      context, task, entry.value, colorScheme),
+                    context,
+                    task,
+                    entry.value,
+                    colorScheme,
+                  ),
                 const SizedBox(height: 12),
               ],
             ],
@@ -934,15 +994,15 @@ class _CatCatchTaskCardState extends ConsumerState<CatCatchTaskCard> {
                 ? Icons.hourglass_top
                 : Icons.download,
           ),
-          label: ConstrainedText(
+          label: Text(
             _isFlowActionPending(task.id)
                 ? AppLocalizations.of(context)!.catcatchWaitingForResources
                 : selectedIdentities.isNotEmpty
                     ? AppLocalizations.of(context)!
                         .catcatchDownloadSelected(selectedIdentities.length)
                     : AppLocalizations.of(context)!.catcatchSelectResources,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+            softWrap: true,
+            textAlign: TextAlign.center,
           ),
           style: FilledButton.styleFrom(
             shape: RoundedRectangleBorder(
@@ -980,8 +1040,11 @@ class _CatCatchTaskCardState extends ConsumerState<CatCatchTaskCard> {
         children: [
           Row(
             children: [
-              Icon(Icons.info_outline,
-                  size: 18, color: TaskStateStyle.waiting.color(colorScheme)),
+              Icon(
+                Icons.info_outline,
+                size: 18,
+                color: TaskStateStyle.waiting.color(colorScheme),
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -999,7 +1062,9 @@ class _CatCatchTaskCardState extends ConsumerState<CatCatchTaskCard> {
           Text(
             AppLocalizations.of(context)!.catcatchSplitExplanation,
             style: TextStyle(
-                fontSize: 12, color: TaskStateStyle.waiting.color(colorScheme)),
+              fontSize: 12,
+              color: TaskStateStyle.waiting.color(colorScheme),
+            ),
           ),
           const SizedBox(height: 12),
           if (audioResources.isNotEmpty) ...[
@@ -1181,75 +1246,80 @@ class _CatCatchTaskCardState extends ConsumerState<CatCatchTaskCard> {
         ),
       ),
       child: Semantics(
-          selected: isSelected,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(8),
-            onTap: _isFlowActionPending(task.id)
-                ? null
-                : () => _toggleSelection(task.id, identity),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-              child: Row(
-                children: [
-                  Icon(
-                    isSelected
-                        ? Icons.check_box
-                        : Icons.check_box_outline_blank,
-                    size: 18,
-                    color: isSelected
+        selected: isSelected,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: _isFlowActionPending(task.id)
+              ? null
+              : () => _toggleSelection(task.id, identity),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            child: Row(
+              children: [
+                Icon(
+                  isSelected ? Icons.check_box : Icons.check_box_outline_blank,
+                  size: 18,
+                  color: isSelected
+                      ? colorScheme.primary
+                      : colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      ConstrainedText(
+                        _mediaDisplayName(media),
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight:
+                              isSelected ? FontWeight.w600 : FontWeight.normal,
+                        ),
+                      ),
+                      Text(
+                        formatSize(media.size, AppLocalizations.of(context)!),
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton(
+                  icon: Icon(
+                    Icons.play_circle_filled,
+                    size: 26,
+                    color: media.canPreview
                         ? colorScheme.primary
-                        : colorScheme.onSurfaceVariant,
+                        : Theme.of(context).disabledColor,
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                      child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                        ConstrainedText('${media.name}.${media.ext}',
-                            maxLines: 1,
-                            style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: isSelected
-                                    ? FontWeight.w600
-                                    : FontWeight.normal)),
-                        Text(
-                            formatSize(
-                                media.size, AppLocalizations.of(context)!),
-                            style: TextStyle(
-                                fontSize: 11,
-                                color: colorScheme.onSurfaceVariant)),
-                      ])),
-                  const SizedBox(width: 8),
-                  IconButton(
-                    icon: Icon(
-                      Icons.play_circle_filled,
-                      size: 26,
-                      color: media.canPreview
-                          ? colorScheme.primary
-                          : Theme.of(context).disabledColor,
-                    ),
-                    tooltip: media.isPlaylistSegment
-                        ? AppLocalizations.of(context)!
-                            .catcatchSegmentsPlaylistPreview
-                        : isAudio
-                            ? AppLocalizations.of(context)!.catcatchPreviewAudio
-                            : AppLocalizations.of(context)!
-                                .catcatchPreviewVideo,
-                    onPressed: media.canPreview
-                        ? () => showMediaPreview(
-                              context,
-                              media,
-                              task.title.isNotEmpty ? task.title : task.url,
-                            )
-                        : null,
-                    padding: EdgeInsets.zero,
-                    constraints:
-                        const BoxConstraints(minWidth: 48, minHeight: 48),
+                  tooltip: media.isPlaylistSegment
+                      ? AppLocalizations.of(context)!
+                          .catcatchSegmentsPlaylistPreview
+                      : isAudio
+                          ? AppLocalizations.of(context)!.catcatchPreviewAudio
+                          : AppLocalizations.of(context)!.catcatchPreviewVideo,
+                  onPressed: media.canPreview
+                      ? () => showMediaPreview(
+                            context,
+                            media,
+                            task.title.isNotEmpty ? task.title : task.url,
+                          )
+                      : null,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(
+                    minWidth: 48,
+                    minHeight: 48,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-          )),
+          ),
+        ),
+      ),
     );
   }
 
@@ -1380,155 +1450,154 @@ class _CatCatchTaskCardState extends ConsumerState<CatCatchTaskCard> {
         ),
       ),
       child: Semantics(
-          selected: isSelected,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(8),
-            onTap: _isFlowActionPending(task.id)
-                ? null
-                : () => _toggleSelection(task.id, identity),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-              child: Row(
-                children: [
-                  Icon(
-                    isAudioType ? Icons.audiotrack : Icons.videocam,
-                    size: 18,
-                    color: isAudioType
-                        ? colorScheme.tertiary
-                        : colorScheme.primary,
+        selected: isSelected,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: _isFlowActionPending(task.id)
+              ? null
+              : () => _toggleSelection(task.id, identity),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+            child: Row(
+              children: [
+                Icon(
+                  isAudioType ? Icons.audiotrack : Icons.videocam,
+                  size: 18,
+                  color:
+                      isAudioType ? colorScheme.tertiary : colorScheme.primary,
+                ),
+                const SizedBox(width: 8),
+                Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: Icon(
+                    isSelected
+                        ? Icons.check_box
+                        : Icons.check_box_outline_blank,
+                    color: isSelected
+                        ? colorScheme.primary
+                        : colorScheme.onSurfaceVariant,
+                    size: 20,
                   ),
-                  const SizedBox(width: 8),
-                  Padding(
-                    padding: const EdgeInsets.only(right: 4),
-                    child: Icon(
-                      isSelected
-                          ? Icons.check_box
-                          : Icons.check_box_outline_blank,
-                      color: isSelected
-                          ? colorScheme.primary
-                          : colorScheme.onSurfaceVariant,
-                      size: 20,
-                    ),
-                  ),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        LayoutBuilder(
-                          builder: (context, constraints) {
-                            final badge = _ResourceKindBadge(
-                              label: media.isPlaylistSegment
-                                  ? AppLocalizations.of(context)!
-                                      .catcatchSegment
-                                  : media.isPlaylist
-                                      ? AppLocalizations.of(context)!
-                                          .catcatchPlaylist
-                                      : AppLocalizations.of(context)!
-                                          .catcatchFullVideo,
-                            );
-                            final filename = ConstrainedText(
-                              '${media.name}.${media.ext}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodyMedium
-                                  ?.copyWith(fontWeight: FontWeight.w500),
-                            );
-
-                            if (constraints.maxWidth < 240) {
-                              return Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  badge,
-                                  const SizedBox(height: 2),
-                                  filename,
-                                ],
-                              );
-                            }
-
-                            return Row(
-                              children: [
-                                Flexible(child: badge),
-                                const SizedBox(width: 6),
-                                Expanded(flex: 2, child: filename),
-                              ],
-                            );
-                          },
-                        ),
-                        const SizedBox(height: 2),
-                        ConstrainedText(
-                          '${formatSize(media.size, AppLocalizations.of(context)!)} · ${media.mimeType ?? formatDisplayName(media.ext)}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodySmall
-                              ?.copyWith(color: colorScheme.onSurfaceVariant),
-                        ),
-                        if (!media.canPreview) ...[
-                          const SizedBox(height: 2),
-                          ConstrainedText(
-                            previewUnavailableLabel,
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          final badge = _ResourceKindBadge(
+                            label: media.isPlaylistSegment
+                                ? AppLocalizations.of(context)!.catcatchSegment
+                                : media.isPlaylist
+                                    ? AppLocalizations.of(context)!
+                                        .catcatchPlaylist
+                                    : AppLocalizations.of(context)!
+                                        .catcatchFullVideo,
+                          );
+                          final filename = ConstrainedText(
+                            _mediaDisplayName(media),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                        if (media.isLikelySplitTrack) ...[
-                          const SizedBox(height: 2),
-                          Row(
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodyMedium
+                                ?.copyWith(fontWeight: FontWeight.w500),
+                          );
+
+                          if (constraints.maxWidth < 240) {
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                badge,
+                                const SizedBox(height: 2),
+                                filename,
+                              ],
+                            );
+                          }
+
+                          return Row(
                             children: [
-                              Icon(
-                                Icons.call_split,
-                                size: 12,
-                                color:
-                                    TaskStateStyle.waiting.color(colorScheme),
-                              ),
-                              const SizedBox(width: 2),
-                              Expanded(
-                                child: ConstrainedText(
-                                  AppLocalizations.of(context)!
-                                      .catcatchSeparateTracks,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    color: TaskStateStyle.waiting
-                                        .color(colorScheme),
+                              Flexible(child: badge),
+                              const SizedBox(width: 6),
+                              Expanded(flex: 2, child: filename),
+                            ],
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 2),
+                      ConstrainedText(
+                        '${formatSize(media.size, AppLocalizations.of(context)!)} · ${media.mimeType ?? formatDisplayName(media.ext)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodySmall
+                            ?.copyWith(color: colorScheme.onSurfaceVariant),
+                      ),
+                      if (!media.canPreview) ...[
+                        const SizedBox(height: 2),
+                        ConstrainedText(
+                          previewUnavailableLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                      if (media.isLikelySplitTrack) ...[
+                        const SizedBox(height: 2),
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.call_split,
+                              size: 12,
+                              color: TaskStateStyle.waiting.color(colorScheme),
+                            ),
+                            const SizedBox(width: 2),
+                            Expanded(
+                              child: ConstrainedText(
+                                AppLocalizations.of(context)!
+                                    .catcatchSeparateTracks,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  color: TaskStateStyle.waiting.color(
+                                    colorScheme,
                                   ),
                                 ),
                               ),
-                            ],
-                          ),
-                        ],
+                            ),
+                          ],
+                        ),
                       ],
-                    ),
+                    ],
                   ),
-                  if (media.canPreview)
-                    IconButton(
-                      icon: Icon(
-                        Icons.play_circle_filled,
-                        color: colorScheme.primary,
-                      ),
-                      tooltip: isAudioType
-                          ? AppLocalizations.of(context)!.catcatchPreviewAudio
-                          : AppLocalizations.of(context)!.catcatchPreviewVideo,
-                      onPressed: () {
-                        showMediaPreview(
-                          context,
-                          media,
-                          task.title.isNotEmpty ? task.title : task.url,
-                        );
-                      },
-                    )
-                ],
-              ),
+                ),
+                if (media.canPreview)
+                  IconButton(
+                    icon: Icon(
+                      Icons.play_circle_filled,
+                      color: colorScheme.primary,
+                    ),
+                    tooltip: isAudioType
+                        ? AppLocalizations.of(context)!.catcatchPreviewAudio
+                        : AppLocalizations.of(context)!.catcatchPreviewVideo,
+                    onPressed: () {
+                      showMediaPreview(
+                        context,
+                        media,
+                        task.title.isNotEmpty ? task.title : task.url,
+                      );
+                    },
+                  ),
+              ],
             ),
-          )),
+          ),
+        ),
+      ),
     );
   }
 
@@ -1543,8 +1612,11 @@ class _CatCatchTaskCardState extends ConsumerState<CatCatchTaskCard> {
       actionPending: _isFlowActionPending(task.id),
       onConfirm: () async {
         if (widget.isFlowManaged) {
-          await _performFlowAction(task.id, false,
-              (notifier) => notifier.confirmAndContinue(task.id));
+          await _performFlowAction(
+            task.id,
+            false,
+            (notifier) => notifier.confirmAndContinue(task.id),
+          );
         } else {
           ref.read(catcatchTasksProvider.notifier).confirmAndContinue(task.id);
         }
@@ -1552,7 +1624,10 @@ class _CatCatchTaskCardState extends ConsumerState<CatCatchTaskCard> {
       onKeepOriginal: () async {
         if (widget.isFlowManaged) {
           await _performFlowAction(
-              task.id, false, (notifier) => notifier.skipConversion(task.id));
+            task.id,
+            false,
+            (notifier) => notifier.skipConversion(task.id),
+          );
         } else {
           ref.read(catcatchTasksProvider.notifier).skipConversion(task.id);
         }
@@ -1604,7 +1679,7 @@ class _CatCatchTaskCardState extends ConsumerState<CatCatchTaskCard> {
                             : colorScheme.onSurfaceVariant,
                       ),
                     ),
-                  )
+                  ),
                 ],
               ),
             ),
@@ -1653,7 +1728,8 @@ class _CatCatchTaskCardState extends ConsumerState<CatCatchTaskCard> {
                 ),
               ],
               if (task.status == catcatch.TaskStatus.completed) ...[
-                if (task.downloadedFilePath != null)
+                if (widget.showOpenFileAction &&
+                    task.downloadedFilePath != null)
                   _actionButton(
                     icon: Icons.folder_open,
                     label: AppLocalizations.of(context)!.unifiedTaskOpenFile,
@@ -1772,37 +1848,44 @@ class SpecialFormatConfirmation extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Icon(Icons.settings_suggest, size: 20, color: colorScheme.primary),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    playlist
-                        ? strings.catcatchNeedPlaylistProcessing
-                        : strings.catcatchSpecialFormatDetected,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      color: colorScheme.primary,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    playlist
-                        ? strings.catcatchPlaylistInfo(format)
-                        : strings.catcatchFormatInfo(format),
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: colorScheme.onSurfaceVariant,
-                      height: 1.35,
-                    ),
-                  ),
-                ],
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                Icons.settings_suggest,
+                size: 20,
+                color: colorScheme.primary,
               ),
-            ),
-          ]),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      playlist
+                          ? strings.catcatchNeedPlaylistProcessing
+                          : strings.catcatchSpecialFormatDetected,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: colorScheme.primary,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      playlist
+                          ? strings.catcatchPlaylistInfo(format)
+                          : strings.catcatchFormatInfo(format),
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: colorScheme.onSurfaceVariant,
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
           if (flowPaused) Text(strings.catcatchContinueBeforeConfirm),
           if (actionPending) Text(strings.catcatchWaitingForResources),
           const SizedBox(height: 8),

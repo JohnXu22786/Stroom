@@ -2785,14 +2785,14 @@ class AppLocalizationsDe extends AppLocalizations {
   String get taskFlowCardContinueExecution => 'Diese Ausführung fortsetzen';
 
   @override
-  String get taskFlowCardRetryAsNew => 'Als neue Ausführung wiederholen';
+  String get taskFlowCardRetryAsNew => 'Erneut ausführen';
 
   @override
-  String get taskFlowCheckpointTitle => 'Gespeicherte Prüfpunkte';
+  String get taskFlowCheckpointTitle => 'Dateien und gespeicherte Ergebnisse';
 
   @override
   String taskFlowCheckpointLastSuccess(String step) {
-    return 'Letzter erfolgreicher Schritt: $step';
+    return 'Schrittergebnis: $step';
   }
 
   @override
@@ -2818,11 +2818,43 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String taskFlowCheckpointMissingFile(String name) {
-    return 'Der gespeicherte Prüfpunkt „$name“ ist nicht verfügbar. Du kannst die Ausführung neu starten.';
+    return 'Die gespeicherte Datei „$name“ ist nicht verfügbar. Du kannst die Ausführung neu starten.';
   }
 
   @override
   String get taskFlowCheckpointUnknownFile => 'Datei';
+
+  @override
+  String get taskFlowDetails => 'Details';
+
+  @override
+  String get taskFlowDetailsUnavailable =>
+      'Dieser Aufgabeneintrag ist nicht mehr verfügbar.';
+
+  @override
+  String get taskFlowDetailsProgress => 'Schritte und Elementergebnisse';
+
+  @override
+  String get taskFlowDetailsFiles => 'Eingaben und gespeicherte Dateien';
+
+  @override
+  String get taskFlowTechnicalDetails => 'Technische Details';
+
+  @override
+  String taskFlowTechnicalIds(String executionId, String flowId) {
+    return 'Ausführungs-ID: $executionId\nAblauf-ID: $flowId';
+  }
+
+  @override
+  String taskFlowTechnicalStatus(String status) {
+    return 'Status: $status';
+  }
+
+  @override
+  String get taskFlowDetailsCopied => 'Sichere Details kopiert';
+
+  @override
+  String get taskFlowDetailsCopySafe => 'Sichere Details kopieren';
 
   @override
   String get taskFlowCardDeleteRecord => 'Aufgabenablauf-Datensatz löschen';
@@ -3227,8 +3259,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get catcatchSelectResources =>
-      'Ressourcen zum Herunterladen auswählen';
+  String get catcatchSelectResources => 'Ressourcen wählen';
 
   @override
   String get catcatchPossibleSplit =>
@@ -15751,14 +15782,14 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
   String get taskFlowCardContinueExecution => 'Diese Ausführung fortsetzen';
 
   @override
-  String get taskFlowCardRetryAsNew => 'Als neue Ausführung wiederholen';
+  String get taskFlowCardRetryAsNew => 'Erneut ausführen';
 
   @override
-  String get taskFlowCheckpointTitle => 'Gespeicherte Prüfpunkte';
+  String get taskFlowCheckpointTitle => 'Dateien und gespeicherte Ergebnisse';
 
   @override
   String taskFlowCheckpointLastSuccess(String step) {
-    return 'Letzter erfolgreicher Schritt: $step';
+    return 'Schrittergebnis: $step';
   }
 
   @override
@@ -15784,11 +15815,43 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
 
   @override
   String taskFlowCheckpointMissingFile(String name) {
-    return 'Der gespeicherte Prüfpunkt „$name“ ist nicht verfügbar. Du kannst die Ausführung neu starten.';
+    return 'Die gespeicherte Datei „$name“ ist nicht verfügbar. Du kannst die Ausführung neu starten.';
   }
 
   @override
   String get taskFlowCheckpointUnknownFile => 'Datei';
+
+  @override
+  String get taskFlowDetails => 'Details';
+
+  @override
+  String get taskFlowDetailsUnavailable =>
+      'Dieser Aufgabeneintrag ist nicht mehr verfügbar.';
+
+  @override
+  String get taskFlowDetailsProgress => 'Schritte und Elementergebnisse';
+
+  @override
+  String get taskFlowDetailsFiles => 'Eingaben und gespeicherte Dateien';
+
+  @override
+  String get taskFlowTechnicalDetails => 'Technische Details';
+
+  @override
+  String taskFlowTechnicalIds(String executionId, String flowId) {
+    return 'Ausführungs-ID: $executionId\nAblauf-ID: $flowId';
+  }
+
+  @override
+  String taskFlowTechnicalStatus(String status) {
+    return 'Status: $status';
+  }
+
+  @override
+  String get taskFlowDetailsCopied => 'Sichere Details kopiert';
+
+  @override
+  String get taskFlowDetailsCopySafe => 'Sichere Details kopieren';
 
   @override
   String get taskFlowCardDeleteRecord => 'Aufgabenablauf-Datensatz löschen';
@@ -16193,8 +16256,7 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
   }
 
   @override
-  String get catcatchSelectResources =>
-      'Ressourcen zum Herunterladen auswählen';
+  String get catcatchSelectResources => 'Ressourcen wählen';
 
   @override
   String get catcatchPossibleSplit =>

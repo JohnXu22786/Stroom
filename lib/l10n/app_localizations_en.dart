@@ -2745,14 +2745,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get taskFlowCardContinueExecution => 'Continue this execution';
 
   @override
-  String get taskFlowCardRetryAsNew => 'Retry as new execution';
+  String get taskFlowCardRetryAsNew => 'Run again';
 
   @override
-  String get taskFlowCheckpointTitle => 'Saved checkpoints';
+  String get taskFlowCheckpointTitle => 'Files and saved results';
 
   @override
   String taskFlowCheckpointLastSuccess(String step) {
-    return 'Last successful step: $step';
+    return 'Step result: $step';
   }
 
   @override
@@ -2778,11 +2778,43 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String taskFlowCheckpointMissingFile(String name) {
-    return 'Saved checkpoint “$name” is unavailable. You can retry as a new execution.';
+    return 'Saved file “$name” is unavailable. You can retry as a new execution.';
   }
 
   @override
   String get taskFlowCheckpointUnknownFile => 'file';
+
+  @override
+  String get taskFlowDetails => 'Details';
+
+  @override
+  String get taskFlowDetailsUnavailable =>
+      'This task record is no longer available.';
+
+  @override
+  String get taskFlowDetailsProgress => 'Steps and item results';
+
+  @override
+  String get taskFlowDetailsFiles => 'Inputs and saved files';
+
+  @override
+  String get taskFlowTechnicalDetails => 'Technical details';
+
+  @override
+  String taskFlowTechnicalIds(String executionId, String flowId) {
+    return 'Execution ID: $executionId\nFlow ID: $flowId';
+  }
+
+  @override
+  String taskFlowTechnicalStatus(String status) {
+    return 'Status: $status';
+  }
+
+  @override
+  String get taskFlowDetailsCopied => 'Safe details copied';
+
+  @override
+  String get taskFlowDetailsCopySafe => 'Copy safe details';
 
   @override
   String get taskFlowCardDeleteRecord => 'Delete task flow record';
@@ -3181,7 +3213,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get catcatchSelectResources => 'Select resources to download';
+  String get catcatchSelectResources => 'Select resources';
 
   @override
   String get catcatchPossibleSplit =>
@@ -15538,14 +15570,14 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   String get taskFlowCardContinueExecution => 'Continue this execution';
 
   @override
-  String get taskFlowCardRetryAsNew => 'Retry as new execution';
+  String get taskFlowCardRetryAsNew => 'Run again';
 
   @override
-  String get taskFlowCheckpointTitle => 'Saved checkpoints';
+  String get taskFlowCheckpointTitle => 'Files and saved results';
 
   @override
   String taskFlowCheckpointLastSuccess(String step) {
-    return 'Last successful step: $step';
+    return 'Step result: $step';
   }
 
   @override
@@ -15571,11 +15603,43 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
 
   @override
   String taskFlowCheckpointMissingFile(String name) {
-    return 'Saved checkpoint “$name” is unavailable. You can retry as a new execution.';
+    return 'Saved file “$name” is unavailable. You can retry as a new execution.';
   }
 
   @override
   String get taskFlowCheckpointUnknownFile => 'file';
+
+  @override
+  String get taskFlowDetails => 'Details';
+
+  @override
+  String get taskFlowDetailsUnavailable =>
+      'This task record is no longer available.';
+
+  @override
+  String get taskFlowDetailsProgress => 'Steps and item results';
+
+  @override
+  String get taskFlowDetailsFiles => 'Inputs and saved files';
+
+  @override
+  String get taskFlowTechnicalDetails => 'Technical details';
+
+  @override
+  String taskFlowTechnicalIds(String executionId, String flowId) {
+    return 'Execution ID: $executionId\nFlow ID: $flowId';
+  }
+
+  @override
+  String taskFlowTechnicalStatus(String status) {
+    return 'Status: $status';
+  }
+
+  @override
+  String get taskFlowDetailsCopied => 'Safe details copied';
+
+  @override
+  String get taskFlowDetailsCopySafe => 'Copy safe details';
 
   @override
   String get taskFlowCardDeleteRecord => 'Delete task flow record';
@@ -15974,7 +16038,7 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   }
 
   @override
-  String get catcatchSelectResources => 'Select resources to download';
+  String get catcatchSelectResources => 'Select resources';
 
   @override
   String get catcatchPossibleSplit =>

@@ -49,6 +49,18 @@ final taskFlowExecutionServiceProvider = Provider<TaskFlowExecutionService>((
   return service;
 });
 
+typedef TaskFlowCheckpointAvailabilityCheck = Future<bool> Function(
+  String executionId,
+  String blockId,
+  FlowPayload payload,
+);
+
+final taskFlowCheckpointAvailabilityCheckProvider =
+    Provider<TaskFlowCheckpointAvailabilityCheck>((ref) {
+  final service = ref.read(taskFlowExecutionServiceProvider);
+  return service.checkpointArtifactIsReadable;
+});
+
 /// Resource-aware scheduler shared by all concurrent flow executions.
 final taskFlowSchedulerProvider = Provider<TaskFlowScheduler>(
   (ref) => TaskFlowScheduler(),

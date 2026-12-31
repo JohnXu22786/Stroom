@@ -79,6 +79,7 @@ class BackgroundTaskCard extends ConsumerStatefulWidget {
   final BackgroundTask task;
   final bool isUnread;
   final bool isFlowManaged;
+  final bool showOpenFileAction;
   final String? flowBlockTypeKey;
   final BackgroundTaskCardViewState? viewState;
   final DateTime Function()? now;
@@ -88,6 +89,7 @@ class BackgroundTaskCard extends ConsumerStatefulWidget {
     required this.task,
     this.isUnread = false,
     this.isFlowManaged = false,
+    this.showOpenFileAction = true,
     this.flowBlockTypeKey,
     this.viewState,
     this.now,
@@ -235,7 +237,8 @@ class _BackgroundTaskCardState extends ConsumerState<BackgroundTaskCard> {
           _scheduleVisibilitySync();
         },
         error: !_expanded && task.status == TaskStatus.failed ? failure : null,
-        quickAction: task.status == TaskStatus.completed &&
+        quickAction: widget.showOpenFileAction &&
+                task.status == TaskStatus.completed &&
                 task.downloadedFilePath != null
             ? IconButton(
                 tooltip: strings.unifiedTaskOpenFile,
@@ -678,7 +681,8 @@ class _BackgroundTaskCardState extends ConsumerState<BackgroundTaskCard> {
             onPressed: () => _navigateToTaskPage(context, task),
           ),
         // Open file button for completed tasks
-        if (task.status == TaskStatus.completed &&
+        if (widget.showOpenFileAction &&
+            task.status == TaskStatus.completed &&
             task.downloadedFilePath != null)
           _actionButton(
             icon: Icons.folder_open,

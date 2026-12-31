@@ -2785,14 +2785,14 @@ class AppLocalizationsAr extends AppLocalizations {
   String get taskFlowCardContinueExecution => 'متابعة هذا التنفيذ';
 
   @override
-  String get taskFlowCardRetryAsNew => 'إعادة المحاولة كتنفيذ جديد';
+  String get taskFlowCardRetryAsNew => 'إعادة التشغيل';
 
   @override
-  String get taskFlowCheckpointTitle => 'نقاط الحفظ';
+  String get taskFlowCheckpointTitle => 'الملفات والنتائج المحفوظة';
 
   @override
   String taskFlowCheckpointLastSuccess(String step) {
-    return 'آخر خطوة ناجحة: $step';
+    return 'نتيجة الخطوة: $step';
   }
 
   @override
@@ -2818,11 +2818,42 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String taskFlowCheckpointMissingFile(String name) {
-    return 'نقطة الحفظ «$name» غير متاحة. يمكنك إعادة المحاولة كتنفيذ جديد.';
+    return 'الملف المحفوظ «$name» غير متاح. يمكنك إعادة المحاولة كتَنفيذ جديد.';
   }
 
   @override
   String get taskFlowCheckpointUnknownFile => 'ملف';
+
+  @override
+  String get taskFlowDetails => 'التفاصيل';
+
+  @override
+  String get taskFlowDetailsUnavailable => 'لم يعد سجل المهمة هذا متاحًا.';
+
+  @override
+  String get taskFlowDetailsProgress => 'الخطوات ونتائج العناصر';
+
+  @override
+  String get taskFlowDetailsFiles => 'المدخلات والملفات المحفوظة';
+
+  @override
+  String get taskFlowTechnicalDetails => 'تفاصيل تقنية';
+
+  @override
+  String taskFlowTechnicalIds(String executionId, String flowId) {
+    return 'معرّف التنفيذ: $executionId\nمعرّف التدفق: $flowId';
+  }
+
+  @override
+  String taskFlowTechnicalStatus(String status) {
+    return 'الحالة: $status';
+  }
+
+  @override
+  String get taskFlowDetailsCopied => 'تم نسخ التفاصيل الآمنة';
+
+  @override
+  String get taskFlowDetailsCopySafe => 'نسخ التفاصيل الآمنة';
 
   @override
   String get taskFlowCardDeleteRecord => 'حذف سجل مسار المهام';
@@ -3222,7 +3253,7 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get catcatchSelectResources => 'اختر موارد لتنزيلها';
+  String get catcatchSelectResources => 'اختر موارد';
 
   @override
   String get catcatchPossibleSplit => '⚠ قد يكون الصوت والفيديو منفصلين';
@@ -15687,14 +15718,14 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   String get taskFlowCardContinueExecution => 'متابعة هذا التنفيذ';
 
   @override
-  String get taskFlowCardRetryAsNew => 'إعادة المحاولة كتنفيذ جديد';
+  String get taskFlowCardRetryAsNew => 'إعادة التشغيل';
 
   @override
-  String get taskFlowCheckpointTitle => 'نقاط الحفظ';
+  String get taskFlowCheckpointTitle => 'الملفات والنتائج المحفوظة';
 
   @override
   String taskFlowCheckpointLastSuccess(String step) {
-    return 'آخر خطوة ناجحة: $step';
+    return 'نتيجة الخطوة: $step';
   }
 
   @override
@@ -15720,11 +15751,42 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String taskFlowCheckpointMissingFile(String name) {
-    return 'نقطة الحفظ «$name» غير متاحة. يمكنك إعادة المحاولة كتنفيذ جديد.';
+    return 'الملف المحفوظ «$name» غير متاح. يمكنك إعادة المحاولة كتَنفيذ جديد.';
   }
 
   @override
   String get taskFlowCheckpointUnknownFile => 'ملف';
+
+  @override
+  String get taskFlowDetails => 'التفاصيل';
+
+  @override
+  String get taskFlowDetailsUnavailable => 'لم يعد سجل المهمة هذا متاحًا.';
+
+  @override
+  String get taskFlowDetailsProgress => 'الخطوات ونتائج العناصر';
+
+  @override
+  String get taskFlowDetailsFiles => 'المدخلات والملفات المحفوظة';
+
+  @override
+  String get taskFlowTechnicalDetails => 'تفاصيل تقنية';
+
+  @override
+  String taskFlowTechnicalIds(String executionId, String flowId) {
+    return 'معرّف التنفيذ: $executionId\nمعرّف التدفق: $flowId';
+  }
+
+  @override
+  String taskFlowTechnicalStatus(String status) {
+    return 'الحالة: $status';
+  }
+
+  @override
+  String get taskFlowDetailsCopied => 'تم نسخ التفاصيل الآمنة';
+
+  @override
+  String get taskFlowDetailsCopySafe => 'نسخ التفاصيل الآمنة';
 
   @override
   String get taskFlowCardDeleteRecord => 'حذف سجل مسار المهام';
@@ -16124,7 +16186,7 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   }
 
   @override
-  String get catcatchSelectResources => 'اختر موارد لتنزيلها';
+  String get catcatchSelectResources => 'اختر موارد';
 
   @override
   String get catcatchPossibleSplit => '⚠ قد يكون الصوت والفيديو منفصلين';

@@ -87,9 +87,9 @@ void main() {
                 body: TaskFlowCard(execution: executions.state.single)))));
     await tester.pumpAndSettle();
     expect(find.text('Previous failure'), findsOneWidget);
-    await tester.tap(find.text('作为新执行重试'));
+    await tester.tap(find.text('重新运行'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, '作为新执行重试'));
+    await tester.tap(find.widgetWithText(FilledButton, '重新运行'));
     await tester.pumpAndSettle();
     expect(find.text('助手对话 设置'), findsOneWidget);
     expect(executions.state, hasLength(1));
