@@ -111,8 +111,12 @@ class _BuiltInPromptSelectorDialogState
             if (assistant == null) return false;
             // If the user dismissed the preview during the save, leave the
             // route stack alone. A still-mounted outgoing route is not safe
-            // to pop because its market dialog may already be current.
-            if (!ctx.mounted || route?.isCurrent != true) return true;
+            // to pop because its market dialog may already be current. The
+            // market still owns the messenger and can provide confirmation.
+            if (!ctx.mounted || route?.isCurrent != true) {
+              _showAddedFeedback(assistant);
+              return true;
+            }
             Navigator.of(ctx).pop();
             _showAddedFeedback(assistant);
             return true;

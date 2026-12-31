@@ -517,7 +517,7 @@ void main() {
 
     expect(find.text('Connect remote assistants'), findsOneWidget);
     expect(find.text('Automatic updates'), findsOneWidget);
-    expect(find.text('Review with the built-in safety agent'), findsOneWidget);
+    expect(find.text('Safety review'), findsOneWidget);
     expect(find.byTooltip('Parameter reference'), findsOneWidget);
     expect(find.byType(SwitchListTile), findsNWidgets(2));
 

@@ -373,10 +373,8 @@ class _AssistantRemoteSourceDialogState
               const SizedBox(height: 10),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: Text(_isZh ? '自动更新' : 'Automatic updates'),
-                subtitle: Text(
-                  _isZh ? '关闭时进入该助手的对话选择页再提醒更新。' : 'When off, check and notify on the assistant topic page.',
-                ),
+                title: Text(strings.assistantImportAutomaticUpdates),
+                subtitle: Text(strings.assistantImportAutomaticUpdatesHint),
                 value: _autoUpdate,
                 onChanged: _busy
                     ? null
@@ -384,14 +382,8 @@ class _AssistantRemoteSourceDialogState
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: Text(
-                  _isZh
-                      ? '使用内置安全审查 agent'
-                      : 'Review with the built-in safety agent',
-                ),
-                subtitle: Text(
-                  _isZh ? '首次接入及每次更新前审查提示词；会发送给当前配置的首个 LLM，可能产生 API 用量。' : 'Reviews imports and updates using the first configured LLM; this may incur API usage.',
-                ),
+                title: Text(strings.assistantImportSafetyReview),
+                subtitle: Text(strings.assistantImportSafetyReviewHint),
                 value: _reviewSafety,
                 onChanged: _busy
                     ? null
