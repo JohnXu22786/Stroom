@@ -62,6 +62,38 @@ String repairStreamingMarkdown(String text) {
 /// Where the last block starts and whether the text ends inside a fence.
 class _BlockScan {
   _BlockScan(String text) {
+    // Most stream updates contain plain prose. Avoid split()'s list and
+    // per-line substrings on that path; only the last blank block boundary
+    // can affect the rendering of an unfinished tail.
+    if (!text.contains('`') && !text.contains('~') && !text.contains('>')) {
+      var lineEnd = text.length;
+      // split('\n') treats one trailing LF as a terminator, not a blank
+      // line. Any additional trailing LF still represents a blank block.
+      if (lineEnd > 0 && text.codeUnitAt(lineEnd - 1) == 10) lineEnd--;
+      while (true) {
+        final newline = lineEnd == 0
+            ? -1
+            : text.lastIndexOf('\n', lineEnd - 1);
+        final lineStart = newline + 1;
+        var blank = true;
+        for (var i = lineStart; i < lineEnd; i++) {
+          final c = text.codeUnitAt(i);
+          final isAsciiSpace =
+              c == 32 || c == 9 || c == 10 || c == 11 || c == 12 || c == 13;
+          if (!isAsciiSpace && !String.fromCharCode(c).trim().isEmpty) {
+            blank = false;
+            break;
+          }
+        }
+        if (blank) {
+          lastBlockStart = (lineEnd + 1).clamp(0, text.length);
+          break;
+        }
+        if (newline == -1) break;
+        lineEnd = newline;
+      }
+      return;
+    }
     var offset = 0;
     String? fenceChar;
     var fenceLength = 0;
@@ -108,6 +140,7 @@ final _delimiterCell = RegExp(r'^\s*:?-+:?\s*$');
 /// not complete yet (-1 when there is none): its header row would otherwise
 /// show as a paragraph of pipes and then jump into a grid.
 int _unfinishedTableAt(String tail) {
+  if (!tail.contains('|')) return -1;
   final lines = tail.replaceFirst(RegExp(r'\n+$'), '').split('\n');
   var first = lines.length;
   while (first > 0 && _tableRow.hasMatch(lines[first - 1])) {
