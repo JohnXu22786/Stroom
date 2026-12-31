@@ -332,6 +332,7 @@ extension _ChatPageAttachmentsExt on _ChatPageState {
     }
     showDialog(
       context: context,
+      useRootNavigator: true,
       builder: (ctx) => Dialog(
         insetPadding: const EdgeInsets.all(16),
         child: Column(
