@@ -7,11 +7,10 @@ extension _ProviderSettingsPanelSaveExt on _ProviderSettingsPanelState {
     final key = _keyController.text.trim();
 
     if (name.isEmpty || host.isEmpty || key.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context)!.providerRequiredFields),
-          behavior: SnackBarBehavior.floating,
-        ),
+      IslandFeedback.show(
+        context,
+        content: Text(AppLocalizations.of(context)!.providerRequiredFields),
+        kind: IslandFeedbackKind.warning,
       );
       return false;
     }
@@ -33,10 +32,10 @@ extension _ProviderSettingsPanelSaveExt on _ProviderSettingsPanelState {
               _ocrRequestSizeBudgetController.text,
             ) ==
             null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context)!.providerJsonSizePositive),
-        ),
+      IslandFeedback.show(
+        context,
+        content: Text(AppLocalizations.of(context)!.providerJsonSizePositive),
+        kind: IslandFeedbackKind.warning,
       );
       return false;
     }
@@ -53,36 +52,33 @@ extension _ProviderSettingsPanelSaveExt on _ProviderSettingsPanelState {
                   ? param.options.first.trim().isNotEmpty
                   : param.defaultValue.trim().isNotEmpty);
       if (pn.isEmpty || !hasValue) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!.providerCustomParamRequired,
-            ),
-            behavior: SnackBarBehavior.floating,
+        IslandFeedback.show(
+          context,
+          content: Text(
+            AppLocalizations.of(context)!.providerCustomParamRequired,
           ),
+          kind: IslandFeedbackKind.warning,
         );
         return false;
       }
       // 点号分段名（provider.only）不允许空段。
       if (!isValidParamName(pn)) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!.providerParamNameInvalid(pn),
-            ),
-            behavior: SnackBarBehavior.floating,
+        IslandFeedback.show(
+          context,
+          content: Text(
+            AppLocalizations.of(context)!.providerParamNameInvalid(pn),
           ),
+          kind: IslandFeedbackKind.warning,
         );
         return false;
       }
       if (!seenNames.add(pn)) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!.providerParamAlreadyExists(pn),
-            ),
-            behavior: SnackBarBehavior.floating,
+        IslandFeedback.show(
+          context,
+          content: Text(
+            AppLocalizations.of(context)!.providerParamAlreadyExists(pn),
           ),
+          kind: IslandFeedbackKind.warning,
         );
         return false;
       }
@@ -91,14 +87,13 @@ extension _ProviderSettingsPanelSaveExt on _ProviderSettingsPanelState {
         try {
           jsonDecode(param.defaultValue.trim());
         } catch (_) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                AppLocalizations.of(context)!
-                    .providerParamInvalidJson(pn, param.defaultValue),
-              ),
-              behavior: SnackBarBehavior.floating,
+          IslandFeedback.show(
+            context,
+            content: Text(
+              AppLocalizations.of(context)!
+                  .providerParamInvalidJson(pn, param.defaultValue),
             ),
+            kind: IslandFeedbackKind.warning,
           );
           return false;
         }
@@ -108,25 +103,24 @@ extension _ProviderSettingsPanelSaveExt on _ProviderSettingsPanelState {
             param.options.isNotEmpty ? param.options : [param.defaultValue];
         for (final value in values) {
           if (value.trim().isEmpty) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  AppLocalizations.of(context)!
-                      .providerParamOptionsRequired(pn),
-                ),
+            IslandFeedback.show(
+              context,
+              content: Text(
+                AppLocalizations.of(context)!.providerParamOptionsRequired(pn),
               ),
+              kind: IslandFeedbackKind.warning,
             );
             return false;
           }
           final number = double.tryParse(value);
           if (number == null || !number.isFinite) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  AppLocalizations.of(context)!
-                      .providerParamInvalidNumber(pn, value),
-                ),
+            IslandFeedback.show(
+              context,
+              content: Text(
+                AppLocalizations.of(context)!
+                    .providerParamInvalidNumber(pn, value),
               ),
+              kind: IslandFeedbackKind.warning,
             );
             return false;
           }
@@ -139,13 +133,12 @@ extension _ProviderSettingsPanelSaveExt on _ProviderSettingsPanelState {
       if (param.isReasoningToggle || param.isEffortParam) continue;
       if (param.type == 'boolean') continue;
       if (param.paramName.trim().isNotEmpty && param.options.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!.modelReasoningOptionsRequired,
-            ),
-            behavior: SnackBarBehavior.floating,
+        IslandFeedback.show(
+          context,
+          content: Text(
+            AppLocalizations.of(context)!.modelReasoningOptionsRequired,
           ),
+          kind: IslandFeedbackKind.warning,
         );
         return false;
       }
@@ -154,13 +147,12 @@ extension _ProviderSettingsPanelSaveExt on _ProviderSettingsPanelState {
     for (final param in _reasoningParams) {
       final error = param.validationError;
       if (error != null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!.providerReasoningError(error),
-            ),
-            behavior: SnackBarBehavior.floating,
+        IslandFeedback.show(
+          context,
+          content: Text(
+            AppLocalizations.of(context)!.providerReasoningError(error),
           ),
+          kind: IslandFeedbackKind.error,
         );
         return false;
       }
@@ -171,13 +163,12 @@ extension _ProviderSettingsPanelSaveExt on _ProviderSettingsPanelState {
       final pn = param.paramName.trim();
       if (pn.isEmpty) continue;
       if (!seenNames.add(pn)) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!.providerParamNameConflict(pn),
-            ),
-            behavior: SnackBarBehavior.floating,
+        IslandFeedback.show(
+          context,
+          content: Text(
+            AppLocalizations.of(context)!.providerParamNameConflict(pn),
           ),
+          kind: IslandFeedbackKind.warning,
         );
         return false;
       }
@@ -187,24 +178,22 @@ extension _ProviderSettingsPanelSaveExt on _ProviderSettingsPanelState {
     // 校验一致——开关显示开启但请求侧永不发送，用户被误导）
     final maxTokensStr = _maxTokensController.text.trim();
     if (_enableMaxTokens && maxTokensStr.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context)!.providerMaxTokensMissing),
-          behavior: SnackBarBehavior.floating,
-        ),
+      IslandFeedback.show(
+        context,
+        content: Text(AppLocalizations.of(context)!.providerMaxTokensMissing),
+        kind: IslandFeedbackKind.warning,
       );
       return false;
     }
     if (maxTokensStr.isNotEmpty) {
       final maxTokens = int.tryParse(maxTokensStr);
       if (maxTokens == null || maxTokens <= 0) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!.providerMaxTokensPositive,
-            ),
-            behavior: SnackBarBehavior.floating,
+        IslandFeedback.show(
+          context,
+          content: Text(
+            AppLocalizations.of(context)!.providerMaxTokensPositive,
           ),
+          kind: IslandFeedbackKind.warning,
         );
         return false;
       }
@@ -214,20 +203,18 @@ extension _ProviderSettingsPanelSaveExt on _ProviderSettingsPanelState {
     final seedStr = _seedController.text.trim();
     if (seedStr.isNotEmpty) {
       if (int.tryParse(seedStr) == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(AppLocalizations.of(context)!.providerSeedInteger),
-            behavior: SnackBarBehavior.floating,
-          ),
+        IslandFeedback.show(
+          context,
+          content: Text(AppLocalizations.of(context)!.providerSeedInteger),
+          kind: IslandFeedbackKind.warning,
         );
         return false;
       }
     } else if (_enableSeed) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context)!.modelSeedRequired),
-          behavior: SnackBarBehavior.floating,
-        ),
+      IslandFeedback.show(
+        context,
+        content: Text(AppLocalizations.of(context)!.modelSeedRequired),
+        kind: IslandFeedbackKind.warning,
       );
       return false;
     }

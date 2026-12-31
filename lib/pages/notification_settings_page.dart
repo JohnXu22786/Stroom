@@ -3,6 +3,8 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:flutter/material.dart';
+
+import '../widgets/island_feedback.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
 
@@ -187,14 +189,14 @@ class _NotificationSettingsPageState
   void _showNotificationSaveError() {
     if (!mounted) return;
     final isChinese = Localizations.localeOf(context).languageCode == 'zh';
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          isChinese
-              ? '通知设置保存失败，请重试。'
-              : 'Could not save notification settings. Please try again.',
-        ),
+    IslandFeedback.show(
+      context,
+      content: Text(
+        isChinese
+            ? '通知设置保存失败，请重试。'
+            : 'Could not save notification settings. Please try again.',
       ),
+      kind: IslandFeedbackKind.error,
     );
   }
 

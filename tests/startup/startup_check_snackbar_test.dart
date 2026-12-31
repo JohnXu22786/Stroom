@@ -27,6 +27,51 @@ class _PendingUpdateNotifier extends UpdateNotifier {
 
 void main() {
   testWidgets(
+    'update-check feedback is dismissed when its route is removed',
+    (tester) async {
+      final locale = const Locale('fr', 'FR');
+      final l10n = appLocalizationsForLocale(locale);
+      final notifier = _PendingUpdateNotifier(const UpdateState());
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            updateProvider.overrideWith((ref) => notifier),
+          ],
+          child: MaterialApp(
+            locale: locale,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: const StartupDataSafetyBlockPage(
+              block: StartupBlock(
+                reason: StartupBlockReason.dataVersionAhead,
+                message: 'Local safety fixture',
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.byType(OutlinedButton).first);
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(find.text(l10n.startupSafetyCheckingUpdates), findsOneWidget);
+
+      Navigator.of(tester.element(find.byType(StartupDataSafetyBlockPage)))
+          .pushReplacement<void, void>(
+        MaterialPageRoute<void>(builder: (_) => const SizedBox.shrink()),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(StartupDataSafetyBlockPage), findsNothing);
+      expect(find.text(l10n.startupSafetyCheckingUpdates), findsNothing);
+
+      notifier.check.complete();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text(l10n.startupSafetyCheckingUpdates), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
     'narrow scaled update-check feedback stays readable through completion',
     (tester) async {
       tester.view.physicalSize = const Size(320, 640);
@@ -66,6 +111,8 @@ void main() {
         );
         await tester.tap(find.byType(OutlinedButton).first);
         await tester.pump(const Duration(milliseconds: 350));
+        expect(find.text(l10n.startupSafetyCheckingUpdates), findsOneWidget);
+        await tester.pump(const Duration(seconds: 3));
         expect(find.text(l10n.startupSafetyCheckingUpdates), findsOneWidget);
         expect(find.byType(CircularProgressIndicator), findsWidgets);
         expect(tester.takeException(), isNull);

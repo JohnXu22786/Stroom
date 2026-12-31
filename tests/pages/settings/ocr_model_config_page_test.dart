@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/models/tts_models.dart';
 import 'package:stroom/pages/ocr_model_config_page.dart';
 import 'package:stroom/widgets/constrained_text.dart';
+import 'package:stroom/widgets/notification_flow_overlay.dart';
 
 /// Pumps a host screen with a button that pushes [OcrModelConfigPage] and
 /// delivers the popped [ModelConfig] result via [onSaved] (mirrors the real
@@ -14,24 +16,35 @@ Future<void> _pumpConfigPage(
   ModelConfig? model,
   void Function(ModelConfig?)? onSaved,
 }) async {
+  final navigatorKey = GlobalKey<NavigatorState>();
   await tester.pumpWidget(
-    MaterialApp(
-      locale: const Locale('zh', 'CN'),
-      supportedLocales: AppLocalizations.supportedLocales,
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      home: Builder(
-        builder: (context) => Center(
-          child: ElevatedButton(
-            onPressed: () async {
-              final result = await Navigator.push<ModelConfig>(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => OcrModelConfigPage(model: model),
-                ),
-              );
-              onSaved?.call(result);
-            },
-            child: const Text('打开配置'),
+    ProviderScope(
+      child: MaterialApp(
+        navigatorKey: navigatorKey,
+        locale: const Locale('zh', 'CN'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        builder: (context, child) => Stack(
+          fit: StackFit.expand,
+          children: [
+            child ?? const SizedBox.shrink(),
+            NotificationFlowOverlay(navigatorKey: navigatorKey),
+          ],
+        ),
+        home: Builder(
+          builder: (context) => Center(
+            child: ElevatedButton(
+              onPressed: () async {
+                final result = await Navigator.push<ModelConfig>(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => OcrModelConfigPage(model: model),
+                  ),
+                );
+                onSaved?.call(result);
+              },
+              child: const Text('打开配置'),
+            ),
           ),
         ),
       ),
@@ -424,15 +437,20 @@ void main() {
         expect(find.text('不支持的类型：legacy_blob'), findsOneWidget);
 
         await tester.tap(find.text('保存'));
-        await tester.pumpAndSettle();
+        await tester.pump(const Duration(milliseconds: 500));
 
         expect(saved, isNull);
+        expect(
+          find.byKey(const ValueKey('island-feedback-surface')),
+          findsOneWidget,
+        );
         expect(
           find.text(
             '参数“legacy”使用了不支持的类型“legacy_blob”，请替换为支持的类型或删除该参数后再保存。',
           ),
           findsOneWidget,
         );
+        expect(find.byType(SnackBar), findsNothing);
       },
     );
 

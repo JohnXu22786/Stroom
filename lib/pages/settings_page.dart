@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../widgets/island_feedback.dart';
 import 'package:flutter/foundation.dart' show kIsWeb, debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -43,9 +45,14 @@ class SettingsPage extends ConsumerStatefulWidget {
 
 class _SettingsPageState extends ConsumerState<SettingsPage> {
   final ScrollController _scrollController = ScrollController();
+  final Set<IslandFeedbackHandle> _updateCheckFeedbacks = {};
 
   @override
   void dispose() {
+    for (final feedback in _updateCheckFeedbacks) {
+      feedback.dismiss();
+    }
+    _updateCheckFeedbacks.clear();
     _scrollController.dispose();
     super.dispose();
   }

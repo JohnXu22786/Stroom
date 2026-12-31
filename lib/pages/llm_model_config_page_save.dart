@@ -14,32 +14,29 @@ extension _SaveExt on _LlmModelConfigPageState {
   void _save() {
     final modelId = _modelIdController.text.trim();
     if (modelId.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context)!.modelIdRequired),
-          behavior: SnackBarBehavior.floating,
-        ),
+      IslandFeedback.show(
+        context,
+        content: Text(AppLocalizations.of(context)!.modelIdRequired),
+        kind: IslandFeedbackKind.warning,
       );
       return;
     }
 
     final contextStr = _contextController.text.trim();
     if (contextStr.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context)!.modelContextReq),
-          behavior: SnackBarBehavior.floating,
-        ),
+      IslandFeedback.show(
+        context,
+        content: Text(AppLocalizations.of(context)!.modelContextReq),
+        kind: IslandFeedbackKind.warning,
       );
       return;
     }
     final contextValue = int.tryParse(contextStr);
     if (contextValue == null || contextValue <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context)!.modelContextPositive),
-          behavior: SnackBarBehavior.floating,
-        ),
+      IslandFeedback.show(
+        context,
+        content: Text(AppLocalizations.of(context)!.modelContextPositive),
+        kind: IslandFeedbackKind.warning,
       );
       return;
     }
@@ -64,37 +61,34 @@ extension _SaveExt on _LlmModelConfigPageState {
               : param.options.any((o) => o.trim().isNotEmpty) ||
                   param.defaultValue.trim().isNotEmpty);
       if (name.isEmpty || !hasValue) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!.modelCustomParamRequired,
-            ),
-            behavior: SnackBarBehavior.floating,
+        IslandFeedback.show(
+          context,
+          content: Text(
+            AppLocalizations.of(context)!.modelCustomParamRequired,
           ),
+          kind: IslandFeedbackKind.warning,
         );
         return;
       }
       // 点号分段名（provider.only）不允许空段（.only / provider. /
       // provider..only 会在请求构建时产生空键或嵌套错误）。
       if (!isValidParamName(name)) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!.modelParamNameInvalid(name),
-            ),
-            behavior: SnackBarBehavior.floating,
+        IslandFeedback.show(
+          context,
+          content: Text(
+            AppLocalizations.of(context)!.modelParamNameInvalid(name),
           ),
+          kind: IslandFeedbackKind.warning,
         );
         return;
       }
       if (!seenNames.add(name)) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!.modelParamDuplicate(name),
-            ),
-            behavior: SnackBarBehavior.floating,
+        IslandFeedback.show(
+          context,
+          content: Text(
+            AppLocalizations.of(context)!.modelParamDuplicate(name),
           ),
+          kind: IslandFeedbackKind.warning,
         );
         return;
       }
@@ -107,14 +101,13 @@ extension _SaveExt on _LlmModelConfigPageState {
         for (final value in values) {
           final parsed = double.tryParse(value.trim());
           if (parsed == null || !parsed.isFinite) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  AppLocalizations.of(context)!
-                      .modelParamFinite(name, valueLabel, value),
-                ),
-                behavior: SnackBarBehavior.floating,
+            IslandFeedback.show(
+              context,
+              content: Text(
+                AppLocalizations.of(context)!
+                    .modelParamFinite(name, valueLabel, value),
               ),
+              kind: IslandFeedbackKind.warning,
             );
             return;
           }
@@ -125,14 +118,13 @@ extension _SaveExt on _LlmModelConfigPageState {
         try {
           jsonDecode(param.defaultValue.trim());
         } catch (_) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                AppLocalizations.of(context)!
-                    .modelParamJsonInvalid(name, param.defaultValue),
-              ),
-              behavior: SnackBarBehavior.floating,
+          IslandFeedback.show(
+            context,
+            content: Text(
+              AppLocalizations.of(context)!
+                  .modelParamJsonInvalid(name, param.defaultValue),
             ),
+            kind: IslandFeedbackKind.warning,
           );
           return;
         }
@@ -149,13 +141,12 @@ extension _SaveExt on _LlmModelConfigPageState {
       if (param.isEffortParam) continue;
       if (param.type == 'boolean') continue;
       if (param.paramName.trim().isNotEmpty && param.options.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!.modelReasoningOptionsRequired,
-            ),
-            behavior: SnackBarBehavior.floating,
+        IslandFeedback.show(
+          context,
+          content: Text(
+            AppLocalizations.of(context)!.modelReasoningOptionsRequired,
           ),
+          kind: IslandFeedbackKind.warning,
         );
         return;
       }
@@ -166,13 +157,12 @@ extension _SaveExt on _LlmModelConfigPageState {
       final param = _reasoningParams[i];
       final error = param.validationError;
       if (error != null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!.modelReasoningError(error),
-            ),
-            behavior: SnackBarBehavior.floating,
+        IslandFeedback.show(
+          context,
+          content: Text(
+            AppLocalizations.of(context)!.modelReasoningError(error),
           ),
+          kind: IslandFeedbackKind.error,
         );
         return;
       }
@@ -186,13 +176,12 @@ extension _SaveExt on _LlmModelConfigPageState {
         continue; // Empty names are caught by validationError above
       }
       if (!reasoningSeenNames.add(name)) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!.modelReasoningDuplicate(name),
-            ),
-            behavior: SnackBarBehavior.floating,
+        IslandFeedback.show(
+          context,
+          content: Text(
+            AppLocalizations.of(context)!.modelReasoningDuplicate(name),
           ),
+          kind: IslandFeedbackKind.warning,
         );
         return;
       }
@@ -205,13 +194,12 @@ extension _SaveExt on _LlmModelConfigPageState {
       final name = param.paramName.trim();
       if (name.isEmpty) continue;
       if (seenNames.contains(name)) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!.modelReasoningCustomDuplicate(name),
-            ),
-            behavior: SnackBarBehavior.floating,
+        IslandFeedback.show(
+          context,
+          content: Text(
+            AppLocalizations.of(context)!.modelReasoningCustomDuplicate(name),
           ),
+          kind: IslandFeedbackKind.warning,
         );
         return;
       }
@@ -254,11 +242,10 @@ extension _SaveExt on _LlmModelConfigPageState {
     if (maxTokensStr.isNotEmpty) {
       final maxTokens = int.tryParse(maxTokensStr);
       if (maxTokens == null || maxTokens <= 0) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(AppLocalizations.of(context)!.modelMaxTokensPositive),
-            behavior: SnackBarBehavior.floating,
-          ),
+        IslandFeedback.show(
+          context,
+          content: Text(AppLocalizations.of(context)!.modelMaxTokensPositive),
+          kind: IslandFeedbackKind.warning,
         );
         setState(() => _isSaving = false);
         return;
@@ -266,11 +253,10 @@ extension _SaveExt on _LlmModelConfigPageState {
       typeConfig['maxTokens'] = maxTokens;
     } else if (_enableMaxTokens) {
       // If enabled but empty, show error
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context)!.modelUnsavedMaxTokens),
-          behavior: SnackBarBehavior.floating,
-        ),
+      IslandFeedback.show(
+        context,
+        content: Text(AppLocalizations.of(context)!.modelUnsavedMaxTokens),
+        kind: IslandFeedbackKind.warning,
       );
       setState(() => _isSaving = false);
       return;
@@ -281,22 +267,20 @@ extension _SaveExt on _LlmModelConfigPageState {
     if (seedStr.isNotEmpty) {
       final seed = int.tryParse(seedStr);
       if (seed == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(AppLocalizations.of(context)!.modelSeedInteger),
-            behavior: SnackBarBehavior.floating,
-          ),
+        IslandFeedback.show(
+          context,
+          content: Text(AppLocalizations.of(context)!.modelSeedInteger),
+          kind: IslandFeedbackKind.warning,
         );
         setState(() => _isSaving = false);
         return;
       }
       typeConfig['seed'] = seed;
     } else if (_enableSeed) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context)!.modelSeedRequired),
-          behavior: SnackBarBehavior.floating,
-        ),
+      IslandFeedback.show(
+        context,
+        content: Text(AppLocalizations.of(context)!.modelSeedRequired),
+        kind: IslandFeedbackKind.warning,
       );
       setState(() => _isSaving = false);
       return;

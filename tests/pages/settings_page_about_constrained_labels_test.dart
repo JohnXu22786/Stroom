@@ -213,6 +213,8 @@ void main() {
     );
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     _expectLabelOverflow(tester, 'Checking for updates…', overflows: false);
+    await tester.pump(const Duration(seconds: 3));
+    expect(find.text('Checking for updates…'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     notifier.check.complete();
@@ -242,6 +244,8 @@ void main() {
     );
     await tester.pump();
     expect(find.byType(SettingsPage), findsNothing);
+    await tester.pump();
+    expect(find.text('Checking for updates…'), findsNothing);
 
     notifier.check.complete();
     await tester.pump();

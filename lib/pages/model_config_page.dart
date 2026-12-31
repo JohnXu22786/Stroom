@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:flutter/material.dart';
+
+import '../widgets/island_feedback.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/widgets/stroom_menu_style.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -435,26 +437,23 @@ class _ModelConfigPageState extends ConsumerState<ModelConfigPage> {
                 final name = nameCtrl.text.trim();
                 final durationText = durationCtrl.text.trim();
                 if (name.isEmpty || durationText.isEmpty) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        AppLocalizations.of(context)!
-                            .trimNameAndDurationRequired,
-                      ),
-                      behavior: SnackBarBehavior.floating,
+                  IslandFeedback.show(
+                    context,
+                    content: Text(
+                      AppLocalizations.of(context)!.trimNameAndDurationRequired,
                     ),
+                    kind: IslandFeedbackKind.warning,
                   );
                   return;
                 }
                 final duration = double.tryParse(durationText);
                 if (duration == null || duration <= 0) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        AppLocalizations.of(context)!.trimDurationInvalid,
-                      ),
-                      behavior: SnackBarBehavior.floating,
+                  IslandFeedback.show(
+                    context,
+                    content: Text(
+                      AppLocalizations.of(context)!.trimDurationInvalid,
                     ),
+                    kind: IslandFeedbackKind.warning,
                   );
                   return;
                 }
@@ -566,26 +565,23 @@ class _ModelConfigPageState extends ConsumerState<ModelConfigPage> {
                 final name = nameCtrl.text.trim();
                 final durationText = durationCtrl.text.trim();
                 if (name.isEmpty || durationText.isEmpty) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        AppLocalizations.of(context)!
-                            .trimNameAndDurationRequired,
-                      ),
-                      behavior: SnackBarBehavior.floating,
+                  IslandFeedback.show(
+                    context,
+                    content: Text(
+                      AppLocalizations.of(context)!.trimNameAndDurationRequired,
                     ),
+                    kind: IslandFeedbackKind.warning,
                   );
                   return;
                 }
                 final duration = double.tryParse(durationText);
                 if (duration == null || duration <= 0) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        AppLocalizations.of(context)!.trimDurationInvalid,
-                      ),
-                      behavior: SnackBarBehavior.floating,
+                  IslandFeedback.show(
+                    context,
+                    content: Text(
+                      AppLocalizations.of(context)!.trimDurationInvalid,
                     ),
+                    kind: IslandFeedbackKind.warning,
                   );
                   return;
                 }
@@ -846,11 +842,10 @@ class _ModelConfigPageState extends ConsumerState<ModelConfigPage> {
     // 验证模型ID必填
     final modelId = _modelIdController.text.trim();
     if (modelId.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context)!.modelIdRequired),
-          behavior: SnackBarBehavior.floating,
-        ),
+      IslandFeedback.show(
+        context,
+        content: Text(AppLocalizations.of(context)!.modelIdRequired),
+        kind: IslandFeedbackKind.warning,
       );
       return;
     }
@@ -859,13 +854,12 @@ class _ModelConfigPageState extends ConsumerState<ModelConfigPage> {
     final maxWordsText = _maxWordsController.text.trim();
     final maxWords = int.tryParse(maxWordsText);
     if (maxWordsText.isEmpty || maxWords == null || maxWords <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppLocalizations.of(context)!.ttsMaxAudioLengthRequired,
-          ),
-          behavior: SnackBarBehavior.floating,
+      IslandFeedback.show(
+        context,
+        content: Text(
+          AppLocalizations.of(context)!.ttsMaxAudioLengthRequired,
         ),
+        kind: IslandFeedbackKind.warning,
       );
       return;
     }
@@ -877,24 +871,22 @@ class _ModelConfigPageState extends ConsumerState<ModelConfigPage> {
       final param = _customParams[i];
       final name = param.paramName.trim();
       if (name.isEmpty || param.defaultValue.trim().isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!.modelCustomParamRequired,
-            ),
-            behavior: SnackBarBehavior.floating,
+        IslandFeedback.show(
+          context,
+          content: Text(
+            AppLocalizations.of(context)!.modelCustomParamRequired,
           ),
+          kind: IslandFeedbackKind.warning,
         );
         return;
       }
       if (!seenNames.add(name)) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!.modelParamDuplicate(name),
-            ),
-            behavior: SnackBarBehavior.floating,
+        IslandFeedback.show(
+          context,
+          content: Text(
+            AppLocalizations.of(context)!.modelParamDuplicate(name),
           ),
+          kind: IslandFeedbackKind.warning,
         );
         return;
       }
@@ -903,14 +895,13 @@ class _ModelConfigPageState extends ConsumerState<ModelConfigPage> {
         try {
           jsonDecode(param.defaultValue.trim());
         } catch (_) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                AppLocalizations.of(context)!
-                    .modelParamJsonInvalid(name, param.defaultValue),
-              ),
-              behavior: SnackBarBehavior.floating,
+          IslandFeedback.show(
+            context,
+            content: Text(
+              AppLocalizations.of(context)!
+                  .modelParamJsonInvalid(name, param.defaultValue),
             ),
+            kind: IslandFeedbackKind.warning,
           );
           return;
         }
@@ -921,14 +912,13 @@ class _ModelConfigPageState extends ConsumerState<ModelConfigPage> {
     final volMinText = _volumeMinController.text.trim();
     final volMaxText = _volumeMaxController.text.trim();
     if (volMinText.isNotEmpty != volMaxText.isNotEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppLocalizations.of(context)!
-                .ttsRangePair(AppLocalizations.of(context)!.ttsVoiceRangeTitle),
-          ),
-          behavior: SnackBarBehavior.floating,
+      IslandFeedback.show(
+        context,
+        content: Text(
+          AppLocalizations.of(context)!
+              .ttsRangePair(AppLocalizations.of(context)!.ttsVoiceRangeTitle),
         ),
+        kind: IslandFeedbackKind.warning,
       );
       setState(() => _isSaving = false);
       return;
@@ -938,14 +928,13 @@ class _ModelConfigPageState extends ConsumerState<ModelConfigPage> {
     final spdMinText = _speedMinController.text.trim();
     final spdMaxText = _speedMaxController.text.trim();
     if (spdMinText.isNotEmpty != spdMaxText.isNotEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppLocalizations.of(context)!
-                .ttsRangePair(AppLocalizations.of(context)!.ttsSpeedRangeTitle),
-          ),
-          behavior: SnackBarBehavior.floating,
+      IslandFeedback.show(
+        context,
+        content: Text(
+          AppLocalizations.of(context)!
+              .ttsRangePair(AppLocalizations.of(context)!.ttsSpeedRangeTitle),
         ),
+        kind: IslandFeedbackKind.warning,
       );
       setState(() => _isSaving = false);
       return;
@@ -966,11 +955,10 @@ class _ModelConfigPageState extends ConsumerState<ModelConfigPage> {
         (speedMax != null && !speedMax.isFinite) ||
         (speedMin != null && speedMax != null && speedMin > speedMax);
     if (hasInvalidRange) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context)!.ttsRangeInvalid),
-          behavior: SnackBarBehavior.floating,
-        ),
+      IslandFeedback.show(
+        context,
+        content: Text(AppLocalizations.of(context)!.ttsRangeInvalid),
+        kind: IslandFeedbackKind.warning,
       );
       return;
     }
@@ -1063,22 +1051,20 @@ class _ModelConfigPageState extends ConsumerState<ModelConfigPage> {
     } catch (_) {
       if (!mounted) return;
       setState(() => _isSaving = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context)!.taskFlowUiSaveFailed),
-          behavior: SnackBarBehavior.floating,
-        ),
+      IslandFeedback.show(
+        context,
+        content: Text(AppLocalizations.of(context)!.taskFlowUiSaveFailed),
+        kind: IslandFeedbackKind.error,
       );
       return;
     }
 
     if (!mounted) return;
     setState(() => _isSaving = false);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(AppLocalizations.of(context)!.modelSaveSuccess),
-        behavior: SnackBarBehavior.floating,
-      ),
+    IslandFeedback.show(
+      context,
+      content: Text(AppLocalizations.of(context)!.modelSaveSuccess),
+      kind: IslandFeedbackKind.success,
     );
     Navigator.pop(context, true);
   }

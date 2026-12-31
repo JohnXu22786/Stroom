@@ -3,6 +3,8 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+
+import '../widgets/island_feedback.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
@@ -86,6 +88,7 @@ class _LogViewerPageState extends State<LogViewerPage>
   }
 
   Future<void> _loadLogFiles() async {
+    if (!mounted) return;
     setState(() => _isLoading = true);
     try {
       final files = await AppLogService.listLogFiles();
@@ -105,12 +108,12 @@ class _LogViewerPageState extends State<LogViewerPage>
       if (mounted) {
         setState(() => _isLoading = false);
         _scheduleRetry(); // Retry on error too
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!.appLogLoadFilesError(e),
-            ),
+        IslandFeedback.show(
+          context,
+          content: Text(
+            AppLocalizations.of(context)!.appLogLoadFilesError(e),
           ),
+          kind: IslandFeedbackKind.error,
         );
       }
     }
@@ -145,17 +148,17 @@ class _LogViewerPageState extends State<LogViewerPage>
       await _loadPolicyAndUsage();
       await _loadLogFiles();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context)!.appLogSettingsSaved),
-        ),
+      IslandFeedback.show(
+        context,
+        content: Text(AppLocalizations.of(context)!.appLogSettingsSaved),
+        kind: IslandFeedbackKind.success,
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context)!.appLogSettingsError(e)),
-        ),
+      IslandFeedback.show(
+        context,
+        content: Text(AppLocalizations.of(context)!.appLogSettingsError(e)),
+        kind: IslandFeedbackKind.error,
       );
     }
   }
@@ -169,6 +172,7 @@ class _LogViewerPageState extends State<LogViewerPage>
       if (content == null) {
         final logDir = await AppLogService.getLogDir();
         if (!mounted) return;
+        final route = ModalRoute.of(context);
         final filePath = p.join(logDir.path, fileName);
         final file = File(filePath);
         final fileExists = await file.exists();
@@ -183,18 +187,16 @@ class _LogViewerPageState extends State<LogViewerPage>
         }
 
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(errorMsg),
-              duration: const Duration(seconds: 3),
-              action: SnackBarAction(
-                label: l10n.appLogRefresh,
-                onPressed: () {
-                  _retryCount = 0;
-                  _loadLogFiles();
-                },
-              ),
-            ),
+          IslandFeedback.show(
+            context,
+            content: Text(errorMsg),
+            kind: IslandFeedbackKind.error,
+            actionLabel: l10n.appLogRefresh,
+            onAction: () {
+              if (!mounted || route?.isCurrent != true) return;
+              _retryCount = 0;
+              _loadLogFiles();
+            },
           );
         }
         return;
@@ -209,10 +211,10 @@ class _LogViewerPageState extends State<LogViewerPage>
       );
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(AppLocalizations.of(context)!.appLogReadFileError(e)),
-          ),
+        IslandFeedback.show(
+          context,
+          content: Text(AppLocalizations.of(context)!.appLogReadFileError(e)),
+          kind: IslandFeedbackKind.error,
         );
       }
     }
@@ -233,8 +235,15 @@ class _LogViewerPageState extends State<LogViewerPage>
         : deleted == true
             ? l10n.appLogDeleteDone(fileName)
             : l10n.appLogDeleteUnconfirmed;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+    IslandFeedback.show(
+      context,
+      content: Text(message),
+      kind: deleteError != null
+          ? IslandFeedbackKind.error
+          : deleted == true
+              ? IslandFeedbackKind.success
+              : IslandFeedbackKind.warning,
+    );
     await _loadLogFiles();
     await _loadPolicyAndUsage();
   }
@@ -249,12 +258,12 @@ class _LogViewerPageState extends State<LogViewerPage>
       final file = File(filePath);
       if (!await file.exists()) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                AppLocalizations.of(context)!.appLogExportMissing(fileName),
-              ),
+          IslandFeedback.show(
+            context,
+            content: Text(
+              AppLocalizations.of(context)!.appLogExportMissing(fileName),
             ),
+            kind: IslandFeedbackKind.warning,
           );
         }
         return;
@@ -262,20 +271,20 @@ class _LogViewerPageState extends State<LogViewerPage>
 
       await Clipboard.setData(ClipboardData(text: filePath));
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!.appLogPathCopied(filePath),
-            ),
+        IslandFeedback.show(
+          context,
+          content: Text(
+            AppLocalizations.of(context)!.appLogPathCopied(filePath),
           ),
+          kind: IslandFeedbackKind.success,
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(AppLocalizations.of(context)!.appLogExportError(e)),
-          ),
+        IslandFeedback.show(
+          context,
+          content: Text(AppLocalizations.of(context)!.appLogExportError(e)),
+          kind: IslandFeedbackKind.error,
         );
       }
     }
@@ -317,9 +326,11 @@ class _LogViewerPageState extends State<LogViewerPage>
               await _loadLogFiles();
               await _loadPolicyAndUsage();
               if (!context.mounted) return;
-              ScaffoldMessenger.of(
+              IslandFeedback.show(
                 context,
-              ).showSnackBar(SnackBar(content: Text(l10n.appLogCleanupDone)));
+                content: Text(l10n.appLogCleanupDone),
+                kind: IslandFeedbackKind.success,
+              );
             },
           ),
         ],
@@ -860,20 +871,19 @@ class _LogContentPageState extends State<LogContentPage> {
       await Clipboard.setData(ClipboardData(text: widget.content));
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context)!.appLogCopyError(e)),
-        ),
+      IslandFeedback.show(
+        context,
+        content: Text(AppLocalizations.of(context)!.appLogCopyError(e)),
+        kind: IslandFeedbackKind.error,
       );
       return;
     }
     if (!mounted) return;
     final l10n = AppLocalizations.of(context)!;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(l10n.appLogCopyDone),
-        duration: const Duration(seconds: 2),
-      ),
+    IslandFeedback.show(
+      context,
+      content: Text(l10n.appLogCopyDone),
+      kind: IslandFeedbackKind.success,
     );
   }
 

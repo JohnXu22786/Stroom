@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+
+import '../widgets/island_feedback.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart' show SystemNavigator;
 
@@ -39,6 +41,16 @@ class _StartupDataSafetyBlockPageState
   bool _loadingRollback = false;
   bool _rollbackLookupComplete = false;
   StartupRollbackCandidate? _rollbackCandidate;
+  final Set<IslandFeedbackHandle> _updateCheckFeedbacks = {};
+
+  @override
+  void dispose() {
+    for (final feedback in _updateCheckFeedbacks) {
+      feedback.dismiss();
+    }
+    _updateCheckFeedbacks.clear();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -183,50 +195,59 @@ class _StartupDataSafetyBlockPageState
     setState(() => _loadingRollback = false);
     final error = ref.read(updateProvider).downloadError;
     if (error != null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(error)));
+      IslandFeedback.show(
+        context,
+        content: Text(error),
+        kind: IslandFeedbackKind.error,
+      );
     }
   }
 
   Future<void> _checkForUpdate() async {
     final l10n = AppLocalizations.of(context)!;
-    final snackBar = ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            SizedBox(
-              width: 18,
-              height: 18,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: Colors.white,
-              ),
+    final feedback = IslandFeedback.show(
+      context,
+      content: Row(
+        children: [
+          SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: Colors.white,
             ),
-            SizedBox(width: 12),
-            Expanded(
-              child: ConstrainedText(
-                l10n.startupSafetyCheckingUpdates,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
+          ),
+          SizedBox(width: 12),
+          Expanded(
+            child: ConstrainedText(
+              l10n.startupSafetyCheckingUpdates,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
-          ],
-        ),
-        duration: Duration(days: 1),
+          ),
+        ],
       ),
+      kind: IslandFeedbackKind.info,
+      // The check dismisses this progress indicator when it completes or the
+      // startup safety route is disposed.
+      duration: const Duration(days: 1),
     );
+    _updateCheckFeedbacks.add(feedback);
 
     await ref.read(updateProvider.notifier).checkForUpdate();
-    if (!mounted) return;
+    if (!mounted) {
+      feedback.dismiss();
+      return;
+    }
     final state = ref.read(updateProvider);
-    snackBar.close();
+    feedback.dismiss();
+    _updateCheckFeedbacks.remove(feedback);
 
     if (state.error != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(state.error!),
-          duration: const Duration(seconds: 2),
-        ),
+      IslandFeedback.show(
+        context,
+        content: Text(state.error!),
+        kind: IslandFeedbackKind.error,
       );
     } else if (state.updateAvailable) {
       showDialog(
@@ -235,11 +256,10 @@ class _StartupDataSafetyBlockPageState
         builder: (context) => const UpdateDialog(),
       );
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(l10n.startupSafetyUpToDate),
-          duration: Duration(seconds: 2),
-        ),
+      IslandFeedback.show(
+        context,
+        content: Text(l10n.startupSafetyUpToDate),
+        kind: IslandFeedbackKind.success,
       );
     }
   }
@@ -259,8 +279,10 @@ class _StartupDataSafetyBlockPageState
       // BackupService already shows a localized success message with the saved path.
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.backupServiceExportFailed(e.toString()))),
+      IslandFeedback.show(
+        context,
+        content: Text(l10n.backupServiceExportFailed(e.toString())),
+        kind: IslandFeedbackKind.error,
       );
     } finally {
       if (mounted) setState(() => _exporting = false);

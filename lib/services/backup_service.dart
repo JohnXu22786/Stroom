@@ -7,6 +7,8 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart'
     show debugPrint, kIsWeb, visibleForTesting;
 import 'package:flutter/material.dart';
+
+import '../widgets/island_feedback.dart';
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:archive/archive.dart' hide ZLibDecoder;
 import 'package:crypto/crypto.dart';
@@ -6515,6 +6517,7 @@ class BackupService {
     BackupSelection selection = BackupSelection.all,
     void Function(String errorDetail)? onError,
   }) async {
+    final feedbackScope = IslandFeedback.capture(context);
     final l10n = AppLocalizations.of(context)!;
     final operationClock = Stopwatch()..start();
     await AppLogService.info(
@@ -6622,13 +6625,10 @@ class BackupService {
         );
         return false;
       }
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(l10n.backupServiceExportSavedTo(savedLocation)),
-          ),
-        );
-      }
+      feedbackScope.show(
+        content: Text(l10n.backupServiceExportSavedTo(savedLocation)),
+        kind: IslandFeedbackKind.success,
+      );
       await AppLogService.info(
         'BackupService',
         'exportBackup: success, elapsedMs=${operationClock.elapsedMilliseconds}',

@@ -13,6 +13,7 @@ import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/providers/theme_provider.dart';
 import 'package:stroom/providers/update_provider.dart';
 import 'package:stroom/widgets/constrained_text.dart';
+import 'package:stroom/widgets/notification_flow_overlay.dart';
 
 /// Builds the test app with all required provider overrides.
 /// Uses a large screen size to avoid needing to scroll.
@@ -22,6 +23,7 @@ Widget _buildTestApp({
   Widget? home,
   Locale locale = const Locale('zh', 'CN'),
 }) {
+  final navigatorKey = GlobalKey<NavigatorState>();
   return ProviderScope(
     overrides: [
       themeProvider.overrideWith((ref) => ThemeNotifier()),
@@ -38,9 +40,17 @@ Widget _buildTestApp({
       updateProvider.overrideWith((ref) => UpdateNotifier()),
     ],
     child: MaterialApp(
+      navigatorKey: navigatorKey,
       locale: locale,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
+      builder: (context, child) => Stack(
+        fit: StackFit.expand,
+        children: [
+          child ?? const SizedBox.shrink(),
+          NotificationFlowOverlay(navigatorKey: navigatorKey),
+        ],
+      ),
       home: home ?? const SettingsPage(),
     ),
   );
@@ -1297,7 +1307,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(_descriptionFieldFinder(), 'Retry this save');
       await tester.tap(find.text('保存'));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 500));
 
       expect(find.byType(Dialog), findsOneWidget);
       expect(_descriptionFieldFinder(), findsOneWidget);
@@ -1308,11 +1318,12 @@ void main() {
       expect(find.text('保存中…'), findsNothing);
       expect(
         find.descendant(
-          of: find.byType(SnackBar),
+          of: find.byKey(const ValueKey('island-feedback-surface')),
           matching: find.textContaining('storage unavailable'),
         ),
-        findsWidgets,
+        findsOneWidget,
       );
+      expect(find.byType(SnackBar), findsNothing);
       expect(_readOnlyDescriptionValueFinder('Retry this save'), findsNothing);
     });
   });
