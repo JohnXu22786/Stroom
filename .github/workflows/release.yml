@@ -20,6 +20,14 @@ on:
         required: true
         default: true
         type: boolean
+      macos_runner:
+        description: macOS runner for manually dispatched platform builds
+        required: true
+        default: macos-26-intel
+        type: choice
+        options:
+          - macos-26-intel
+          - macos-15
 
 permissions:
   contents: write
@@ -166,11 +174,12 @@ jobs:
 
 
 
-  # Builds native arm64 binary on Apple Silicon (ARM64) runner.
+  # Builds arm64 macOS target; manual dispatch can use the Intel macOS 26 runner
+  # to avoid the current Apple Silicon runner capacity bottleneck.
   macos-arm64:
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',macos-arm64,') }}
     needs: prepare-version
-    runs-on: macos-15
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && inputs.macos_runner || 'macos-15' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -238,12 +247,11 @@ jobs:
           draft: ${{ github.event_name == 'push' }}
           files: stroom-macos-arm64-release-*.zip
 
-  # x86_64 is cross-compiled on ARM64 via Xcode cross-compilation.
-  # GitHub no longer provides Intel macOS runners (macos-13 removed).
+  # x86_64 can build natively on macos-26-intel when manually dispatched.
   macos-x64:
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',macos-x64,') }}
     needs: prepare-version
-    runs-on: macos-15
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && inputs.macos_runner || 'macos-15' }}
     steps:
       - uses: actions/checkout@v4
         with:
