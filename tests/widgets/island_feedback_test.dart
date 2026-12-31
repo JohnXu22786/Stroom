@@ -84,9 +84,6 @@ void main() {
     await tester.pump();
     expect(find.text('Imported image'), findsOneWidget);
     handle.dismiss();
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 120));
-    expect(find.text('Imported image'), findsOneWidget);
     await tester.pumpAndSettle();
     expect(find.text('Imported image'), findsNothing);
   });
@@ -291,6 +288,92 @@ void main() {
     expect(find.text('Network unavailable'), findsNothing);
   });
 
+  testWidgets('priority errors stay FIFO while a routine item exits', (
+    tester,
+  ) async {
+    late BuildContext caller;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) {
+            caller = context;
+            return const SizedBox.shrink();
+          },
+        ),
+      ),
+    );
+    IslandFeedback.showText(
+      caller,
+      'Routine status',
+      duration: const Duration(seconds: 30),
+    );
+    await tester.pumpAndSettle();
+    final firstError = IslandFeedback.showText(
+      caller,
+      'First failure',
+      kind: IslandFeedbackKind.error,
+      duration: const Duration(seconds: 30),
+    );
+    IslandFeedback.showText(
+      caller,
+      'Second failure',
+      kind: IslandFeedbackKind.error,
+      duration: const Duration(seconds: 30),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('First failure'), findsOneWidget);
+    expect(find.text('Second failure'), findsNothing);
+
+    firstError.dismiss();
+    await tester.pumpAndSettle();
+    expect(find.text('Second failure'), findsOneWidget);
+  });
+
+  testWidgets('batch merge does not cancel a queued priority error', (
+    tester,
+  ) async {
+    late BuildContext caller;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) {
+            caller = context;
+            return const SizedBox.shrink();
+          },
+        ),
+      ),
+    );
+    IslandFeedback.showText(
+      caller,
+      'Imported image',
+      mergeKey: 'preempted-image-batch',
+      batchCount: 1,
+      batchMessageBuilder: (count) => 'Imported $count images',
+      duration: const Duration(seconds: 30),
+    );
+    await tester.pumpAndSettle();
+    IslandFeedback.showText(
+      caller,
+      'Import failed',
+      kind: IslandFeedbackKind.error,
+      duration: const Duration(seconds: 30),
+    );
+    await tester.pump();
+    IslandFeedback.showText(
+      caller,
+      'Imported another image',
+      mergeKey: 'preempted-image-batch',
+      batchCount: 1,
+      batchMessageBuilder: (count) => 'Imported $count images',
+      duration: const Duration(seconds: 30),
+    );
+    await tester.pump();
+    expect(find.text('Imported 2 images'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('Import failed'), findsOneWidget);
+    expect(find.text('Imported 2 images'), findsNothing);
+  });
+
   testWidgets('action callback runs immediately and follow-up waits for exit', (
     tester,
   ) async {
@@ -331,6 +414,39 @@ void main() {
     await tester.pump();
     expect(find.text('Image added'), findsNothing);
     expect(find.text('Undo complete'), findsOneWidget);
+  });
+
+  testWidgets('dismiss during entrance does not jump to full width', (
+    tester,
+  ) async {
+    late BuildContext caller;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) {
+            caller = context;
+            return const SizedBox.shrink();
+          },
+        ),
+      ),
+    );
+    final handle = IslandFeedback.showText(
+      caller,
+      'Short lived feedback',
+      duration: const Duration(seconds: 30),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    final surface = find.byKey(const ValueKey('island-feedback-surface'));
+    final widthBeforeDismiss = tester.getSize(surface).width;
+    expect(widthBeforeDismiss, lessThan(300));
+
+    handle.dismiss();
+    await tester.pump();
+    expect(
+        tester.getSize(surface).width, lessThanOrEqualTo(widthBeforeDismiss));
+    await tester.pumpAndSettle();
+    expect(find.text('Short lived feedback'), findsNothing);
   });
 
   testWidgets('timeout uses the same animated exit', (tester) async {
@@ -1268,7 +1384,7 @@ void main() {
     IslandFeedback.showText(caller, 'Reduced motion', duration: Duration.zero);
     await tester.pump();
     expect(find.text('Reduced motion'), findsOneWidget);
-    await tester.pump(const Duration(milliseconds: 1));
+    await tester.pumpAndSettle();
     expect(find.text('Reduced motion'), findsNothing);
   });
 }

@@ -348,11 +348,12 @@ class _FeedbackHost {
       if (item.kind == IslandFeedbackKind.error || item.onAction != null) {
         final firstOrdinary = _queue.indexWhere(_isRoutine);
         final keepCurrent = previous != null && _isRoutine(previous);
-        final insertAt = keepCurrent
-            ? 1
-            : firstOrdinary < 0
-                ? _queue.length
-                : firstOrdinary;
+        final laterOrdinary = keepCurrent
+            ? _queue.indexWhere(
+                (queued) => _isRoutine(queued) && !identical(queued, previous),
+              )
+            : firstOrdinary;
+        final insertAt = laterOrdinary < 0 ? _queue.length : laterOrdinary;
         _queue.insert(insertAt, item);
       } else {
         _queue.add(item);
@@ -386,6 +387,9 @@ class _FeedbackHost {
     _FeedbackItem incoming, {
     bool countCompatibleBatch = false,
   }) {
+    final preservePriorityExit = existing.id == _exitingId &&
+        _queue.indexWhere((queued) => identical(queued, existing)) == 0 &&
+        _queue.skip(1).any((queued) => !_isRoutine(queued));
     final canCount = countCompatibleBatch &&
         existing.batchMessageBuilder != null &&
         incoming.batchMessageBuilder != null;
@@ -402,9 +406,9 @@ class _FeedbackHost {
       existing.batchCount =
           incoming.batchMessageBuilder == null ? null : incoming.batchCount;
     }
-    existing.revision++;
+    if (!preservePriorityExit) existing.revision++;
     existing.pausedRemaining = null;
-    if (_exitingId == existing.id) _exitingId = null;
+    if (_exitingId == existing.id && !preservePriorityExit) _exitingId = null;
     _scheduleRoutineTimers(existing);
   }
 
@@ -683,8 +687,6 @@ class _FeedbackPresentationState extends State<_FeedbackPresentation>
     _exitGeneration++;
     _animation.stop();
     _fade.stop();
-    _animation.value = 1;
-    _fade.value = 1;
     _remaining = Duration.zero;
   }
 
@@ -711,8 +713,6 @@ class _FeedbackPresentationState extends State<_FeedbackPresentation>
       _pendingExitCompletion = onComplete;
       _presentationExitingId = id;
       _finishExit = onComplete;
-      _animation.value = 1;
-      _fade.value = 1;
       return;
     }
     _presentationExitingId = id;
@@ -723,9 +723,34 @@ class _FeedbackPresentationState extends State<_FeedbackPresentation>
     _fadePending = false;
     _animation.stop();
     _fade.stop();
-    _animation.value = 1;
-    _fade.value = 1;
-    await Future.wait<void>([_fade.reverse(), _animation.reverse()]);
+    final reduceMotion = _animation.reverseDuration == Duration.zero &&
+        _fade.reverseDuration == Duration.zero;
+    if (reduceMotion) {
+      _animation.value = 0;
+      _fade.value = 0;
+      _presentationExitingId = null;
+      _finishExit = null;
+      onComplete();
+      return;
+    }
+    final exits = <Future<void>>[];
+    if (_fade.value > 0) {
+      exits.add(
+        _fade.animateBack(
+          0,
+          duration: _fade.reverseDuration,
+        ),
+      );
+    }
+    if (_animation.value > 0) {
+      exits.add(
+        _animation.animateBack(
+          0,
+          duration: _animation.reverseDuration,
+        ),
+      );
+    }
+    if (exits.isNotEmpty) await Future.wait<void>(exits);
     if (!mounted ||
         generation != _exitGeneration ||
         _presentationExitingId != id) {
