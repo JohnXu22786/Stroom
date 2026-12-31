@@ -41,7 +41,7 @@ class _ProviderBadgesNotifier extends ProviderEntriesNotifier {
                   modelId: 'custom-service',
                   typeConfig: {
                     'transport': 'sse',
-                    'url': 'https://example.test'
+                    'url': 'https://example.test',
                   },
                 ),
               ],
@@ -78,11 +78,14 @@ class _ProviderBadgesNotifier extends ProviderEntriesNotifier {
   }
 
   @override
-  Future<void> update(String id, ProviderEntry updated,
-      {bool requirePersistence = true}) async {
+  Future<void> update(
+    String id,
+    ProviderEntry updated, {
+    bool requirePersistence = true,
+  }) async {
     state = ProviderEntriesState(
       entries: [
-        for (final entry in state.entries) entry.id == id ? updated : entry
+        for (final entry in state.entries) entry.id == id ? updated : entry,
       ],
       mcpGroups: state.mcpGroups,
     );
@@ -135,8 +138,10 @@ void main() {
       expect(
           find.descendant(
               of: find.byKey(const ValueKey('config_builtin_mcp_0')),
-              matching: find.text(l10n.providerBuiltinBadge)),
-          findsOneWidget);
+          matching: find.text(l10n.providerBuiltinBadge),
+        ),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
 
       // Reorder at the narrow viewport to cover the original interaction path.
@@ -163,10 +168,10 @@ void main() {
       final state = ProviderScope.containerOf(
         tester.element(find.byType(ProviderConfigPage)),
       ).read(providerEntriesProvider);
-      expect(
-        state.entries.first.configs.map((config) => config.id),
-        ['custom_service', 'vendor_service'],
-      );
+      expect(state.entries.first.configs.map((config) => config.id), [
+        'custom_service',
+        'vendor_service',
+      ]);
       expect(tester.takeException(), isNull);
 
       final customCard = find.byKey(const ValueKey('config_builtin_mcp_0'));
@@ -178,27 +183,35 @@ void main() {
           (secondCard, providerTitle),
         ]) {
           final cardRect = tester.getRect(row);
-          final title = tester.getRect(find.descendant(
+          final title = tester.getRect(
+            find.descendant(
             of: row,
             matching: find.byWidgetPredicate(
               (widget) => widget is ConstrainedText && widget.data == label,
             ),
-          ));
-          final toggle = tester.getRect(find
+            ),
+          );
+          final toggle = tester.getRect(
+            find
               .descendant(
                 of: row,
-                matching: find.byWidgetPredicate((widget) => widget is Switch),
+                  matching: find.byWidgetPredicate(
+                    (widget) => widget is Switch,
+                  ),
               )
-              .first);
+                .first,
+          );
           expect(title.width, greaterThan(cardRect.width * .30));
           expect(cardRect.intersect(title), title);
           expect(cardRect.intersect(toggle), toggle);
           expect(title.overlaps(toggle), isFalse);
           if (label == providerTitle) {
-            final badge = tester.getRect(find.descendant(
+            final badge = tester.getRect(
+              find.descendant(
               of: row,
               matching: find.text(l10n.providerBuiltinBadge),
-            ));
+              ),
+            );
             expect(cardRect.intersect(badge), badge);
             expect(badge.top, greaterThanOrEqualTo(title.bottom));
             expect(toggle.overlaps(badge), isFalse);
@@ -207,10 +220,9 @@ void main() {
         expect(tester.takeException(), isNull);
       }
       await tester.ensureVisible(customCard);
-      await tester.tap(find.descendant(
-        of: customCard,
-        matching: find.byIcon(Icons.more_vert),
-      ));
+      await tester.tap(
+        find.descendant(of: customCard, matching: find.byIcon(Icons.more_vert)),
+      );
       await tester.pumpAndSettle();
       expect(find.text(l10n.providerDeleteTooltip), findsOneWidget);
       expect(find.byType(PopupMenuDivider), findsOneWidget);
@@ -221,9 +233,8 @@ void main() {
   );
 
   testWidgets(
-      'ordinary provider cards retain the inline layout at standard width', (
-    tester,
-  ) async {
+    'ordinary OCR providers use the shared account group at standard width',
+    (tester) async {
     tester.view.physicalSize = const Size(700, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -232,8 +243,9 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          providerEntriesProvider
-              .overrideWith((ref) => _ProviderBadgesNotifier()),
+            providerEntriesProvider.overrideWith(
+              (ref) => _ProviderBadgesNotifier(),
+            ),
         ],
         child: MaterialApp(
           locale: const Locale('de', 'DE'),
@@ -249,21 +261,13 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 300));
 
-    const ordinaryTitle = 'Ordinary provider';
-    await tester.scrollUntilVisible(
-      find.byKey(const ValueKey('config_ordinary_ocr_0')),
-      180,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(find.byKey(const ValueKey('config_ordinary_ocr_0')), findsOneWidget);
-    expect(find.text(ordinaryTitle), findsWidgets);
-    expect(
-      tester
-          .getSize(find.byKey(const ValueKey('config_ordinary_ocr_0')))
-          .height,
-      lessThan(80),
-    );
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(ProviderConfigPage)),
+      )!;
+      expect(find.text('Ordinary provider'), findsWidgets);
+      expect(find.byIcon(Icons.person_outline), findsOneWidget);
+      expect(find.byTooltip(l10n.providerSurfacesAdd), findsOneWidget);
     expect(tester.takeException(), isNull);
-  });
+    },
+  );
 }

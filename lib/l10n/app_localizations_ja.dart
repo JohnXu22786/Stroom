@@ -14268,6 +14268,73 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get providerSurfacesRevealUnavailable => 'APIキーを表示できません';
+
+  @override
+  String mediaProviderAddAccount(String brand) {
+    return 'Add $brand account';
+  }
+
+  @override
+  String mediaProviderEditAccount(String brand) {
+    return 'Edit $brand account';
+  }
+
+  @override
+  String mediaProviderAccountService(String service) {
+    return 'Account and $service service';
+  }
+
+  @override
+  String get mediaProviderProtocolOcr => 'OpenAI Chat Completions';
+
+  @override
+  String get mediaProviderProtocolAsr => 'OpenAI Audio Transcriptions';
+
+  @override
+  String get mediaProviderProtocolTts => 'OpenAI Audio Speech';
+
+  @override
+  String get mediaProviderAdvancedSettings => 'Advanced settings';
+
+  @override
+  String get mediaProviderReplaceCredential => 'Replace API key';
+
+  @override
+  String get mediaProviderRequiredFields =>
+      'Enter an account name and a complete API endpoint.';
+
+  @override
+  String get mediaProviderSaveFailed =>
+      'Could not save the account configuration. Try again.';
+
+  @override
+  String get mediaProviderConfirmDestinationTitle =>
+      'Confirm service destination';
+
+  @override
+  String mediaProviderConfirmDestinationMessage(String origin) {
+    return 'Stroom will send requests and, if provided, the API key to this service origin:\n$origin\nContinue only if you trust it.';
+  }
+
+  @override
+  String get mediaProviderRotateCredentialTitle => 'Replace shared API key';
+
+  @override
+  String mediaProviderRotateCredentialMessage(int count, String services) {
+    return 'This changes the API key used by $count linked services: $services.';
+  }
+
+  @override
+  String get mediaProviderConfirmButton => 'Continue';
+
+  @override
+  String get mediaProviderTestSucceeded => 'Connection test succeeded';
+
+  @override
+  String get mediaProviderTestFailed => 'Connection test failed';
+
+  @override
+  String get mediaProviderNoCredential => 'No API key';
 }
 
 /// The translations for Japanese, as used in Japan (`ja_JP`).

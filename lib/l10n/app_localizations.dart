@@ -24145,6 +24145,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'API key cannot be revealed'**
   String get providerSurfacesRevealUnavailable;
+
+  /// No description provided for @mediaProviderAddAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Add {brand} account'**
+  String mediaProviderAddAccount(String brand);
+
+  /// No description provided for @mediaProviderEditAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit {brand} account'**
+  String mediaProviderEditAccount(String brand);
+
+  /// No description provided for @mediaProviderAccountService.
+  ///
+  /// In en, this message translates to:
+  /// **'Account and {service} service'**
+  String mediaProviderAccountService(String service);
+
+  /// No description provided for @mediaProviderProtocolOcr.
+  ///
+  /// In en, this message translates to:
+  /// **'OpenAI Chat Completions'**
+  String get mediaProviderProtocolOcr;
+
+  /// No description provided for @mediaProviderProtocolAsr.
+  ///
+  /// In en, this message translates to:
+  /// **'OpenAI Audio Transcriptions'**
+  String get mediaProviderProtocolAsr;
+
+  /// No description provided for @mediaProviderProtocolTts.
+  ///
+  /// In en, this message translates to:
+  /// **'OpenAI Audio Speech'**
+  String get mediaProviderProtocolTts;
+
+  /// No description provided for @mediaProviderAdvancedSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced settings'**
+  String get mediaProviderAdvancedSettings;
+
+  /// No description provided for @mediaProviderReplaceCredential.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace API key'**
+  String get mediaProviderReplaceCredential;
+
+  /// No description provided for @mediaProviderRequiredFields.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an account name and a complete API endpoint.'**
+  String get mediaProviderRequiredFields;
+
+  /// No description provided for @mediaProviderSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the account configuration. Try again.'**
+  String get mediaProviderSaveFailed;
+
+  /// No description provided for @mediaProviderConfirmDestinationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm service destination'**
+  String get mediaProviderConfirmDestinationTitle;
+
+  /// No description provided for @mediaProviderConfirmDestinationMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Stroom will send requests and, if provided, the API key to this service origin:\n{origin}\nContinue only if you trust it.'**
+  String mediaProviderConfirmDestinationMessage(String origin);
+
+  /// No description provided for @mediaProviderRotateCredentialTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace shared API key'**
+  String get mediaProviderRotateCredentialTitle;
+
+  /// No description provided for @mediaProviderRotateCredentialMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'This changes the API key used by {count} linked services: {services}.'**
+  String mediaProviderRotateCredentialMessage(int count, String services);
+
+  /// No description provided for @mediaProviderConfirmButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get mediaProviderConfirmButton;
+
+  /// No description provided for @mediaProviderTestSucceeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection test succeeded'**
+  String get mediaProviderTestSucceeded;
+
+  /// No description provided for @mediaProviderTestFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection test failed'**
+  String get mediaProviderTestFailed;
+
+  /// No description provided for @mediaProviderNoCredential.
+  ///
+  /// In en, this message translates to:
+  /// **'No API key'**
+  String get mediaProviderNoCredential;
 }
 
 class _AppLocalizationsDelegate

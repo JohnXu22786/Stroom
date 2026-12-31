@@ -6,7 +6,9 @@ extension _ProviderSettingsPanelSaveExt on _ProviderSettingsPanelState {
     final host = _hostController.text.trim();
     final key = _keyController.text.trim();
 
-    if (name.isEmpty || host.isEmpty || key.isEmpty) {
+    final credentialAvailable =
+        key.isNotEmpty || _reusedAccountName != null || _isMediaProvider;
+    if (name.isEmpty || host.isEmpty || !credentialAvailable) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(AppLocalizations.of(context)!.providerRequiredFields),

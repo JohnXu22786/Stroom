@@ -390,8 +390,16 @@ class ProviderAccountRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     return ListTile(
-      leading: const Icon(Icons.person_outline),
-      title: _providerLabel(title),
+      leading: Icon(
+        Icons.person_outline,
+        color: enabled ? null : Theme.of(context).colorScheme.outline,
+      ),
+      title: DefaultTextStyle.merge(
+        style: enabled
+            ? null
+            : TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+        child: _providerLabel(title),
+      ),
       subtitle: _providerLabel(
         '$authSummary · ${l10n.providerSurfacesModelCount(modelCount)}',
         maxLines: 2,
@@ -404,7 +412,8 @@ class ProviderAccountRow extends StatelessWidget {
             onPressed: onMenu,
             icon: const Icon(Icons.more_vert),
           ),
-      enabled: enabled,
+      // Disabled accounts still need edit, enable and delete controls.
+      enabled: true,
     );
   }
 }
@@ -418,11 +427,15 @@ class ProviderModelControls extends StatelessWidget {
     required this.filters,
     required this.selectedFilter,
     required this.onFilterChanged,
+    this.filterLabels = const {},
     this.onManageGroups,
     this.trailing,
   });
   final TextEditingController searchController;
+
+  /// Stable filter keys; callers can provide compact user-facing labels.
   final List<String> filters;
+  final Map<String, String> filterLabels;
   final String selectedFilter;
   final ValueChanged<String> onFilterChanged;
   final VoidCallback? onManageGroups;
@@ -451,7 +464,9 @@ class ProviderModelControls extends StatelessWidget {
                         Padding(
                           padding: const EdgeInsets.only(right: 8),
                           child: FilterChip(
-                            label: _providerLabel(filter),
+                            label: _providerLabel(
+                              filterLabels[filter] ?? filter,
+                            ),
                             selected: filter == selectedFilter,
                             onSelected: (_) => onFilterChanged(filter),
                           ),
@@ -1029,6 +1044,7 @@ class _ProviderFormSurfaceStatefulState
                 iconColor: protocolColor,
                 field: DropdownButtonFormField<String>(
                   key: ValueKey(widget.protocol),
+                  isExpanded: true,
                   initialValue: widget.protocols.contains(widget.protocol)
                       ? widget.protocol
                       : null,

@@ -13820,6 +13820,70 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get providerSurfacesRevealUnavailable => '无法显示 API 密钥';
+
+  @override
+  String mediaProviderAddAccount(String brand) {
+    return '添加$brand账号';
+  }
+
+  @override
+  String mediaProviderEditAccount(String brand) {
+    return '编辑$brand账号';
+  }
+
+  @override
+  String mediaProviderAccountService(String service) {
+    return '账号与$service服务';
+  }
+
+  @override
+  String get mediaProviderProtocolOcr => 'OpenAI 对话补全';
+
+  @override
+  String get mediaProviderProtocolAsr => 'OpenAI 语音转写';
+
+  @override
+  String get mediaProviderProtocolTts => 'OpenAI 语音合成';
+
+  @override
+  String get mediaProviderAdvancedSettings => '高级设置';
+
+  @override
+  String get mediaProviderReplaceCredential => '更换 API 密钥';
+
+  @override
+  String get mediaProviderRequiredFields => '请输入账号名称和完整 API 端点。';
+
+  @override
+  String get mediaProviderSaveFailed => '无法保存账号配置，请重试。';
+
+  @override
+  String get mediaProviderConfirmDestinationTitle => '确认服务目标';
+
+  @override
+  String mediaProviderConfirmDestinationMessage(String origin) {
+    return 'Stroom 将向此服务域名发送请求，并可能发送 API 密钥：\n$origin\n仅在你信任此目标时继续。';
+  }
+
+  @override
+  String get mediaProviderRotateCredentialTitle => '更换共享 API 密钥';
+
+  @override
+  String mediaProviderRotateCredentialMessage(int count, String services) {
+    return '这会更改以下 $count 个关联服务使用的 API 密钥：$services。';
+  }
+
+  @override
+  String get mediaProviderConfirmButton => '继续';
+
+  @override
+  String get mediaProviderTestSucceeded => '连通性测试成功';
+
+  @override
+  String get mediaProviderTestFailed => '连通性测试失败';
+
+  @override
+  String get mediaProviderNoCredential => '无需 API 密钥';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
