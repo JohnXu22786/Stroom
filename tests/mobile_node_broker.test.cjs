@@ -409,6 +409,13 @@ test('broker starts a Node MCP worker, exchanges UTF-8 JSON lines, and stops it'
   const generatedDirectory = path.join(packageRoot, '.stroom-scripts', 'generated-ts-test');
   fs.mkdirSync(generatedDirectory, { recursive: true });
   const generatedTs = path.join(generatedDirectory, 'server.ts');
+  const generatedId = serverId();
+  const preexistingTranspiledEntry = path.join(
+    generatedDirectory,
+    `.server.ts.${generatedId}.mjs`,
+  );
+  const preexistingTranspiledContents = 'keep this unrelated file intact\n';
+  fs.writeFileSync(preexistingTranspiledEntry, preexistingTranspiledContents);
   fs.writeFileSync(generatedTs, `
 type Request = { id: number; params: { value: string } };
 process.stdin.on('data', (chunk: Buffer) => {
@@ -430,10 +437,9 @@ const originalFilename: string = __filename;
 const ready: string = await Promise.resolve('typescript ready');
 `);
   const generatedStart = await host.request('mcp.start', {
-    serverId: serverId(), command: 'node', args: [generatedTs], env: {}, packageRoot,
+    serverId: generatedId, command: 'node', args: [generatedTs], env: {}, packageRoot,
   });
   assert.ok(generatedStart.result, generatedStart.error);
-  const generatedId = generatedStart.result.serverId;
   await host.request('mcp.write', {
     serverId: generatedId,
     line: JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'echo', params: { value } }),
@@ -451,13 +457,16 @@ const ready: string = await Promise.resolve('typescript ready');
   assert.deepEqual((await host.request('mcp.stop', { serverId: generatedId })).result,
     { stopped: true });
   assert.equal((await host.nextEvent('generated TypeScript worker exit')).event, 'mcp.exit');
+  assert.equal(fs.readFileSync(preexistingTranspiledEntry, 'utf8'), preexistingTranspiledContents);
   const invalidTs = path.join(generatedDirectory, 'invalid.ts');
   fs.writeFileSync(invalidTs, 'type Broken = ;\n');
   const invalidStart = await host.request('mcp.start', {
     serverId: serverId(), command: 'node', args: [invalidTs], env: {}, packageRoot,
   });
   assert.equal(invalidStart.error, 'MCP_WORKER_TYPESCRIPT_TRANSPILE_ERROR');
-  assert.deepEqual(fs.readdirSync(generatedDirectory).sort(), ['invalid.ts', 'server.ts']);
+  assert.deepEqual(fs.readdirSync(generatedDirectory).sort(), [
+    '.server.ts.' + generatedId + '.mjs', 'invalid.ts', 'server.ts',
+  ]);
   assert.deepEqual((await manage('remove')).result,
     { name: '@scope/fixture', version: null, bytes: 0 });
   assert.ok((await manage('remove')).result);

@@ -85,6 +85,11 @@ setImmediate(() => parentPort.postMessage({ type: 'ready' }));
 }
 `;
 
+function removeTranspiledEntry(file) {
+  if (!file) return;
+  try { fs.rmSync(file, { force: true }); } catch (_) {}
+}
+
 function proof(challenge) {
   return crypto.createHmac('sha256', token).update(challenge, 'utf8').digest('hex');
 }
@@ -314,11 +319,20 @@ function handle(request, socket) {
           const compiler = require('./packages.bundle.cjs');
           const source = fs.readFileSync(entry, 'utf8');
           const output = compiler.transpileTypescript(source, entry);
-          transpiledEntry = path.join(path.dirname(entry), `.${path.basename(entry)}.${id}.mjs`);
-          fs.writeFileSync(transpiledEntry, output, { flag: 'wx', mode: 0o600 });
+          const candidate = path.join(
+            path.dirname(entry),
+            `.${path.basename(entry)}.${id}.${crypto.randomUUID()}.mjs`,
+          );
+          const transpiledFd = fs.openSync(candidate, 'wx', 0o600);
+          transpiledEntry = candidate;
+          try {
+            fs.writeFileSync(transpiledFd, output);
+          } finally {
+            fs.closeSync(transpiledFd);
+          }
           workerEntry = transpiledEntry;
         } catch (_) {
-          if (transpiledEntry) fs.rmSync(transpiledEntry, { force: true });
+          removeTranspiledEntry(transpiledEntry);
           throw new Error('MCP_WORKER_TYPESCRIPT_TRANSPILE_ERROR');
         }
       }
@@ -329,7 +343,7 @@ function handle(request, socket) {
           workerData: { entry: workerEntry, env, packageRoot: root, stroomMobileMcpWorker: true },
         });
       } catch (_) {
-        if (transpiledEntry) fs.rmSync(transpiledEntry, { force: true });
+        removeTranspiledEntry(transpiledEntry);
         throw new Error('MCP_WORKER_STARTUP_ERROR');
       }
       let resolveReady;
@@ -341,7 +355,7 @@ function handle(request, socket) {
       runningEntries.set(worker, entry);
       worker.once('exit', () => {
         runningEntries.delete(worker);
-        if (transpiledEntry) fs.rmSync(transpiledEntry, { force: true });
+        removeTranspiledEntry(transpiledEntry);
       });
       const server = {
         worker,
