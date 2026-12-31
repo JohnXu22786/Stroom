@@ -9,6 +9,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import 'package:stroom/widgets/modal_bottom_sheet_constraints.dart';
+import 'package:stroom/widgets/island_feedback.dart';
 
 import '../l10n/app_localizations.dart';
 import '../catcatch/engine/js_hook_script.dart';
@@ -1025,14 +1026,11 @@ class _BrowserPageState extends State<BrowserPage> {
       },
       onNavigationFailure: () {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        IslandFeedback.show(context,
             content: Text(
               AppLocalizations.of(context)!.browserNavigationFailed,
             ),
-            backgroundColor: Colors.red,
-          ),
-        );
+            kind: IslandFeedbackKind.error);
       },
     );
   }
@@ -1438,7 +1436,7 @@ class _BrowserPageState extends State<BrowserPage> {
                 _pauseRecoveryRetriesForUserAction();
                 final controller = _webViewController;
                 if (controller == null) return;
-                final messenger = ScaffoldMessenger.of(context);
+                final feedbackScope = IslandFeedback.capture(context);
                 setState(() {
                   _isDesktopMode = !_isDesktopMode;
                 });
@@ -1458,16 +1456,13 @@ class _BrowserPageState extends State<BrowserPage> {
                   }
                   return;
                 }
-                messenger.showSnackBar(
-                  SnackBar(
+                feedbackScope.show(
                     content: Text(
                       _isDesktopMode
                           ? l10n.browserUaSwitchedDesktop
                           : l10n.browserUaSwitchedMobile,
                     ),
-                    duration: const Duration(seconds: 1),
-                  ),
-                );
+                    kind: IslandFeedbackKind.info);
               },
             ),
             // Cookie retention toggle
@@ -1482,21 +1477,18 @@ class _BrowserPageState extends State<BrowserPage> {
                   ? l10n.browserCookieRetentionOnTooltip
                   : l10n.browserCookieRetentionOffTooltip,
               onPressed: () async {
-                final messenger = ScaffoldMessenger.of(context);
+                final feedbackScope = IslandFeedback.capture(context);
                 final newValue =
                     await BrowserCookieService.toggleRetentionMode();
                 if (!mounted) return;
                 setState(() => _cookieRetentionEnabled = newValue);
-                messenger.showSnackBar(
-                  SnackBar(
+                feedbackScope.show(
                     content: Text(
                       newValue
                           ? l10n.browserCookiePersistenceEnabled
                           : l10n.browserCookiePersistenceDisabled,
                     ),
-                    duration: const Duration(seconds: 1),
-                  ),
-                );
+                    kind: IslandFeedbackKind.info);
               },
             ),
             // CatCatch panel show/hide toggle

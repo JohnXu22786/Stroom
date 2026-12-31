@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:stroom/widgets/constrained_text.dart';
 import 'package:stroom/widgets/modal_bottom_sheet_constraints.dart';
+import 'package:stroom/widgets/island_feedback.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../pages/unified_task_list/task_utils.dart';
@@ -489,11 +490,9 @@ class TaskFlowListPage extends ConsumerWidget {
               onTap: () {
                 Navigator.pop(ctx);
                 ref.read(taskFlowListProvider.notifier).duplicateFlow(flow.id);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
+                IslandFeedback.show(context,
                     content: Text(AppLocalizations.of(context)!.taskFlowCopied),
-                  ),
-                );
+                    kind: IslandFeedbackKind.success);
               },
             ),
             ListTile(

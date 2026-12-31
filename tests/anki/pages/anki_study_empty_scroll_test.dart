@@ -328,17 +328,13 @@ void main() {
 
     actions.persistFirstAnswerThenFail();
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 400));
 
     expect(actions.ratings, [1]);
     expect(actions.savedRatings, [(10, 1)]);
     expect(actions.getNextCardCalls, 2);
     expect(find.text('Siguiente'), findsOneWidget);
     expect(find.text('Mostrar respuesta'), findsOneWidget);
-    ScaffoldMessenger.of(
-      tester.element(find.byType(Scaffold)),
-    ).hideCurrentSnackBar();
-    await tester.pumpAndSettle();
 
     actions.failNextCardLoads = 1;
     await tester.tap(find.text('Mostrar respuesta'));
@@ -346,9 +342,10 @@ void main() {
     await tester.tap(find.text('Bien'));
     actions.answerCompletions.last.complete();
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Siguiente'), findsOneWidget);
     expect(actions.ratings, [1, 3]);
+    expect(find.byType(SnackBar), findsNothing);
     final retryLabel = AppLocalizations.of(
       tester.element(find.byType(Scaffold)),
     )!

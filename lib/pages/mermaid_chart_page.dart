@@ -17,6 +17,7 @@ import 'package:stroom/utils/text_manifest.dart';
 import 'package:stroom/widgets/folder_picker_dialog.dart';
 import 'package:stroom/widgets/mermaid_render_widget.dart';
 import 'package:stroom/widgets/mermaid_canvas.dart';
+import 'package:stroom/widgets/island_feedback.dart';
 
 import '../widgets/constrained_text.dart';
 import '../widgets/code_editor_field.dart';
@@ -333,15 +334,14 @@ class _MermaidChartPageState extends State<MermaidChartPage> {
   }
 
   void _showEmptyChartError() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
+    IslandFeedback.show(context,
         content: Text(AppLocalizations.of(context)!.mermaidEditorEmptyChart),
-      ),
-    );
+        kind: IslandFeedbackKind.warning);
   }
 
   Future<void> _saveChart() async {
     if (_isSaveFlowActive) return;
+    final feedbackScope = IslandFeedback.capture(context);
 
     if (_codeController.text.trim().isEmpty) {
       _showEmptyChartError();
@@ -384,9 +384,9 @@ class _MermaidChartPageState extends State<MermaidChartPage> {
       if (selectedFolder == null || !mounted) return;
 
       if (userFileName.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.mermaidEditorEmptyFileName)),
-        );
+        IslandFeedback.show(context,
+            content: Text(l10n.mermaidEditorEmptyFileName),
+            kind: IslandFeedbackKind.warning);
         return;
       }
 
@@ -394,9 +394,9 @@ class _MermaidChartPageState extends State<MermaidChartPage> {
           ? userFileName.substring(0, userFileName.length - '.mmd'.length)
           : userFileName;
       if (baseName.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.mermaidEditorEmptyFileName)),
-        );
+        IslandFeedback.show(context,
+            content: Text(l10n.mermaidEditorEmptyFileName),
+            kind: IslandFeedbackKind.warning);
         return;
       }
 
@@ -540,26 +540,20 @@ class _MermaidChartPageState extends State<MermaidChartPage> {
           _isSaving = false;
           _isSaveFlowActive = false;
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        feedbackScope.show(
             content: Text(
               l10n.mermaidEditorSavedToTextStorage(
                 '${selectedFolder.isEmpty ? l10n.rootFolder : selectedFolder}/$finalName.mmd',
               ),
             ),
-            duration: const Duration(seconds: 2),
-          ),
-        );
+            kind: IslandFeedbackKind.success);
         Navigator.pop(context, 'saved');
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        IslandFeedback.show(context,
             content: Text(l10n.mermaidEditorSaveFailed(e.toString())),
-            backgroundColor: Colors.red,
-          ),
-        );
+            kind: IslandFeedbackKind.error);
       }
     } finally {
       if (mounted && (_isSaving || _isSaveFlowActive)) {

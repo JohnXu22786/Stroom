@@ -10,6 +10,7 @@ import 'package:stroom/providers/image_provider.dart';
 import 'package:stroom/utils/folder_path_utils.dart';
 import 'package:stroom/utils/image_manifest.dart';
 import 'package:stroom/widgets/image_preview_dialog.dart';
+import 'package:stroom/widgets/island_feedback.dart';
 
 import '../../gallery_viewer_page.dart';
 import 'album_picker_shared.dart';
@@ -258,11 +259,9 @@ class _AppAlbumPickerDialogState extends ConsumerState<_AppAlbumPickerDialog> {
     });
     _notifyPendingSelectionChanged();
     if (!hasData && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
+      IslandFeedback.show(context,
           content: Text(AppLocalizations.of(context)!.appMediaUnreadable),
-        ),
-      );
+          kind: IslandFeedbackKind.error);
     }
   }
 

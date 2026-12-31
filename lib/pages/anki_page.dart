@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/widgets/stroom_menu_style.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:stroom/widgets/island_feedback.dart';
 
 import '../anki/providers/anki_provider.dart';
 import '../anki/providers/anki_actions.dart';
@@ -701,6 +702,7 @@ class _AnkiStudyPageState extends ConsumerState<AnkiStudyPage> {
   Object? _initialLoadError;
   bool _answering = false;
   bool _currentAnswered = false;
+  IslandFeedbackHandle? _answerFeedback;
   bool _whiteboardOn = false;
   final List<_DrawingStroke> _strokes = [];
   Color _penColor = Colors.orange;
@@ -752,6 +754,7 @@ class _AnkiStudyPageState extends ConsumerState<AnkiStudyPage> {
 
   Future<void> _answer(int rating) async {
     if (_current == null || _answering || _currentAnswered) return;
+    _answerFeedback?.dismiss();
     final answeredCardId = _current!.id;
     setState(() => _answering = true);
     var answerSaved = false;
@@ -775,16 +778,17 @@ class _AnkiStudyPageState extends ConsumerState<AnkiStudyPage> {
           return;
         }
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(error.toString()),
-            action: _current?.id == answeredCardId
-                ? SnackBarAction(
-                    label: AppLocalizations.of(context)!.ankiBack,
-                    onPressed: () => Navigator.of(context).maybePop(),
-                  )
-                : null,
-          ),
+        final navigator = Navigator.of(context);
+        _answerFeedback = IslandFeedback.show(
+          context,
+          content: Text(error.toString()),
+          kind: IslandFeedbackKind.error,
+          actionLabel: _current?.id == answeredCardId
+              ? AppLocalizations.of(context)!.ankiBack
+              : null,
+          onAction: () {
+            if (navigator.mounted) navigator.maybePop();
+          },
         );
         return;
       }
@@ -795,14 +799,12 @@ class _AnkiStudyPageState extends ConsumerState<AnkiStudyPage> {
   }
 
   void _showRetryLoadError(Object error) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(error.toString()),
-        action: SnackBarAction(
-          label: AppLocalizations.of(context)!.actionRetry,
-          onPressed: () => _retryLoad(),
-        ),
-      ),
+    _answerFeedback = IslandFeedback.show(
+      context,
+      content: Text(error.toString()),
+      kind: IslandFeedbackKind.error,
+      actionLabel: AppLocalizations.of(context)!.actionRetry,
+      onAction: () => _retryLoad(),
     );
   }
 

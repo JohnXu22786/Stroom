@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:visibility_detector/visibility_detector.dart';
+import 'package:stroom/widgets/island_feedback.dart';
 
 import '../../catcatch/models/media_resource.dart';
 import '../../catcatch/models/catcatch_step_detail_localizer.dart';
@@ -229,8 +230,8 @@ class _CatCatchTaskCardState extends ConsumerState<CatCatchTaskCard> {
   }
 
   void _showFlowActionError(String message) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+    IslandFeedback.show(context,
+        content: Text(message), kind: IslandFeedbackKind.error);
   }
 
   Set<String> _getSelectedIdentities(String taskId) =>

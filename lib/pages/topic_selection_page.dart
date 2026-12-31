@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/widgets/modal_bottom_sheet_constraints.dart';
+import 'package:stroom/widgets/island_feedback.dart';
 
 import '../pages/assistant_selection_page.dart';
 import '../models/assistant.dart';
@@ -193,14 +194,12 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
       }
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        IslandFeedback.show(context,
             content: Text(
               AppLocalizations.of(context)!
                   .topicAssistantUpdateCheckFailed(error.toString()),
             ),
-          ),
-        );
+            kind: IslandFeedbackKind.error);
       }
     }
   }
@@ -242,9 +241,9 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
     if (!saved) throw StateError('Could not save assistant update.');
     if (mounted) {
       final isZh = Localizations.localeOf(context).languageCode == 'zh';
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(isZh ? '助手已更新' : 'Assistant updated')),
-      );
+      IslandFeedback.show(context,
+          content: Text(isZh ? '助手已更新' : 'Assistant updated'),
+          kind: IslandFeedbackKind.info);
     }
   }
 
@@ -451,13 +450,11 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
           previousActiveConversationId: activeConversationId,
         );
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
+          IslandFeedback.show(context,
               content: Text(
                 l10n.fileManagerBatchDeleteFailed(failedPaths.join(', ')),
               ),
-            ),
-          );
+              kind: IslandFeedbackKind.error);
         }
       }
     }
@@ -541,13 +538,11 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
           previousActiveConversationId: activeConversationId,
         );
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
+          IslandFeedback.show(context,
               content: Text(
                 l10n.fileManagerDeleteFailed(failedPaths.join(', ')),
               ),
-            ),
-          );
+              kind: IslandFeedbackKind.error);
         }
       }
     }

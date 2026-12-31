@@ -37,6 +37,7 @@ import '../../widgets/constrained_text.dart';
 import '../../widgets/modal_bottom_sheet_constraints.dart';
 
 import 'package:visibility_detector/visibility_detector.dart';
+import 'package:stroom/widgets/island_feedback.dart';
 
 @visibleForTesting
 String flowReferenceDisplayName(String input, int index, {String? fallback}) {
@@ -1173,15 +1174,13 @@ class _FlowCheckpointDetails extends ConsumerWidget {
     final strings = AppLocalizations.of(context)!;
     if (!await _isAvailable(ref, step, child, payload)) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        IslandFeedback.show(context,
             content: Text(
               strings.taskFlowCheckpointMissingFile(
                 payload.fileName ?? strings.taskFlowCheckpointUnknownFile,
               ),
             ),
-          ),
-        );
+            kind: IslandFeedbackKind.warning);
       }
       return;
     }
@@ -1494,8 +1493,8 @@ class _ExpandedContent extends ConsumerWidget {
       await action();
     } catch (error) {
       if (context.mounted)
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(error.toString())));
+        IslandFeedback.show(context,
+            content: Text(error.toString()), kind: IslandFeedbackKind.error);
     }
   }
 
@@ -1594,8 +1593,8 @@ class _ExpandedContent extends ConsumerWidget {
           !ref
               .read(taskFlowListProvider)
               .any((f) => f.id == execution.flowId)) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(error.toString())));
+        IslandFeedback.show(context,
+            content: Text(error.toString()), kind: IslandFeedbackKind.error);
         return;
       }
       await Navigator.of(context).push(
@@ -1610,8 +1609,8 @@ class _ExpandedContent extends ConsumerWidget {
       );
     } catch (error) {
       if (context.mounted)
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(error.toString())));
+        IslandFeedback.show(context,
+            content: Text(error.toString()), kind: IslandFeedbackKind.error);
     }
   }
 
@@ -1731,8 +1730,8 @@ class _ExpandedContent extends ConsumerWidget {
                       strings.taskFlowCardBackgroundDeletePersistError,
                     _ => error.toString(),
                   };
-                  ScaffoldMessenger.of(context)
-                      .showSnackBar(SnackBar(content: Text(message)));
+                  IslandFeedback.show(context,
+                      content: Text(message), kind: IslandFeedbackKind.error);
                 }
               }
             },
@@ -2469,11 +2468,9 @@ class _TaskFlowDetailsPageState extends ConsumerState<TaskFlowDetailsPage> {
                           ),
                         );
                         if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
+                          IslandFeedback.show(context,
                               content: Text(strings.taskFlowDetailsCopied),
-                            ),
-                          );
+                              kind: IslandFeedbackKind.success);
                         }
                       },
                       icon: const Icon(Icons.copy, size: 18),

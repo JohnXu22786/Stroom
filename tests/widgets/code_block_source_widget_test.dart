@@ -1530,7 +1530,7 @@ void main() {
       await tester.tap(find.byIcon(Icons.copy));
       await tester.pump();
 
-      // The checkmark reverts and an error snackbar appears.
+      // The checkmark reverts and an error island appears.
       expect(find.byIcon(Icons.check), findsNothing);
       expect(find.byIcon(Icons.copy), findsOneWidget);
       expect(find.textContaining('复制失败'), findsOneWidget);
@@ -1636,7 +1636,7 @@ void main() {
       );
     });
 
-    testWidgets('successful save confirms the destination in a snackbar', (
+    testWidgets('successful save confirms the destination in an island', (
       tester,
     ) async {
       final picker = FakeFilePicker(
@@ -1652,9 +1652,10 @@ void main() {
       await tester.pump();
 
       expect(find.text('已保存到: /D:/docs/code.dart'), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
     });
 
-    testWidgets('cancelling the save panel shows no snackbar', (tester) async {
+    testWidgets('cancelling the save panel shows no island', (tester) async {
       final picker = FakeFilePicker(cancel: true);
       final originalPicker = FilePickerPlatform.instance;
       FilePickerPlatform.instance = picker;
@@ -1677,7 +1678,7 @@ void main() {
       );
     });
 
-    testWidgets('failed save shows an error snackbar', (tester) async {
+    testWidgets('failed save shows an error island', (tester) async {
       final picker = FakeFilePicker()..throwError = Exception('disk full');
       final originalPicker = FilePickerPlatform.instance;
       FilePickerPlatform.instance = picker;
@@ -1689,6 +1690,7 @@ void main() {
       await tester.pump();
 
       expect(find.textContaining('保存失败'), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
     });
 
     testWidgets('save on empty code hints and skips the save panel', (
@@ -1735,7 +1737,7 @@ void main() {
         reason: 'a second tap while the dialog is open must be ignored',
       );
 
-      // Completing the dialog shows the success snackbar exactly once.
+      // Completing the dialog shows the success island exactly once.
       completer.complete(Uri.parse('file:///C:/docs/code.txt'));
       await tester.pump();
       await tester.pump();
@@ -1747,7 +1749,7 @@ void main() {
     ) async {
       // Regression: the save flow crosses an async gap (the native dialog).
       // If the widget is gone when the dialog resolves, the result must be
-      // dropped silently — no snackbar, no exception.
+      // dropped silently — no island, no exception.
       final completer = Completer<Uri?>();
       final picker = FakeFilePicker(completer: completer);
       final originalPicker = FilePickerPlatform.instance;

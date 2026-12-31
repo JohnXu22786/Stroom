@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
+import 'package:stroom/widgets/island_feedback.dart';
 
 import '../../services/attachment_storage.dart';
 import '../../utils/duration_parser.dart';
@@ -269,6 +270,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
   bool _isStarting = false;
   bool _isPickingFiles = false;
   TaskFlowDefinition? _failedSave;
+  IslandFeedbackHandle? _saveFeedback;
 
   String _initialName = '';
   String _initialDesc = '';
@@ -493,7 +495,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
   /// On discard the local edits must be dropped — otherwise run mode would
   /// render the edited chain while [_startFlow] executes the persisted flow.
   void _goBackFromEdit() {
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    _saveFeedback?.dismiss();
     final failedSave = _failedSave;
     if (failedSave != null) {
       final notifier = ref.read(taskFlowListProvider.notifier);
@@ -698,7 +700,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
   }
 
   void _undoBlockEdit() {
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    _saveFeedback?.dismiss();
     setState(() => _chain.undo());
   }
 
@@ -736,18 +738,15 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
     if (!mounted || _isSaving || _isRunMode) return;
     final name = _nameController.text.trim();
     if (name.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
+      IslandFeedback.show(context,
           content: Text(AppLocalizations.of(context)!.taskFlowUiNameRequired),
-        ),
-      );
+          kind: IslandFeedbackKind.warning);
       return;
     }
 
     if (_chain.issues.isNotEmpty) {
       final issue = _chain.issues.first;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
+      IslandFeedback.show(context,
           content: Text(
             AppLocalizations.of(context)!.taskFlowUiStepNumber(
               issue.blockIndex + 1,
@@ -759,8 +758,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
               ),
             ),
           ),
-        ),
-      );
+          kind: IslandFeedbackKind.warning);
       return;
     }
 
@@ -773,8 +771,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
         if (!p.required) continue;
         final raw = block.params[p.key]?.toString() ?? '';
         if (raw.trim().isEmpty) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
+          IslandFeedback.show(context,
               content: Text(
                 AppLocalizations.of(context)!.taskFlowUiParameterRequired(
                   localizedBlockTypeLabel(def, AppLocalizations.of(context)!),
@@ -785,8 +782,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
                   ),
                 ),
               ),
-            ),
-          );
+              kind: IslandFeedbackKind.warning);
           return;
         }
       }
@@ -805,33 +801,29 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
     );
     // Keep the id on failure so retry replaces the same in-memory draft.
     _editingFlowId = flow.id;
+    final feedbackScope = IslandFeedback.capture(context);
     setState(() => _isSaving = true);
     final saved = await notifier.saveFlow(flow);
     if (!mounted) return;
     _failedSave = saved ? null : flow;
     setState(() => _isSaving = false);
-    final messenger = ScaffoldMessenger.of(context);
-    messenger.hideCurrentSnackBar();
+    _saveFeedback?.dismiss();
     if (!saved) {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context)!.taskFlowUiSaveFailed),
-          action: SnackBarAction(
-            label: AppLocalizations.of(context)!.taskFlowUiRetry,
-            onPressed: _saveFlow,
-          ),
-        ),
+      _saveFeedback = feedbackScope.show(
+        content: Text(AppLocalizations.of(context)!.taskFlowUiSaveFailed),
+        kind: IslandFeedbackKind.error,
+        actionLabel: AppLocalizations.of(context)!.taskFlowUiRetry,
+        onAction: _saveFlow,
       );
       return;
     }
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          _isEditing
-              ? AppLocalizations.of(context)!.taskFlowUiUpdated
-              : AppLocalizations.of(context)!.taskFlowUiCreated,
-        ),
+    _saveFeedback = feedbackScope.show(
+      content: Text(
+        _isEditing
+            ? AppLocalizations.of(context)!.taskFlowUiUpdated
+            : AppLocalizations.of(context)!.taskFlowUiCreated,
       ),
+      kind: IslandFeedbackKind.info,
     );
     _isEditing = true;
 
@@ -1532,16 +1524,14 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
                                 _ownedStoragePaths.remove(reference);
                               } catch (error) {
                                 if (mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
+                                  IslandFeedback.show(context,
                                       content: Text(
                                         AppLocalizations.of(context)!
                                             .taskFlowUiCleanupError(
                                           error.toString(),
                                         ),
                                       ),
-                                    ),
-                                  );
+                                      kind: IslandFeedbackKind.error);
                                 }
                               }
                             }
@@ -1787,14 +1777,12 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
         } catch (_) {}
       }
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        IslandFeedback.show(context,
             content: Text(
               AppLocalizations.of(context)!
                   .taskFlowUiFileSelectFailed(error.toString()),
             ),
-          ),
-        );
+            kind: IslandFeedbackKind.error);
       }
     }
   }
@@ -1950,14 +1938,12 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
     if (!mounted || _isStarting) return;
     final unavailableCount = unresolvedRecords + paths.length - valid.length;
     if (unavailableCount > 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
+      IslandFeedback.show(context,
           content: Text(
             AppLocalizations.of(context)!
                 .taskFlowUiSelectedFilesUnavailable(unavailableCount),
           ),
-        ),
-      );
+          kind: IslandFeedbackKind.warning);
       return;
     }
     // Skip paths already selected — re-picking the same file must not
@@ -2182,8 +2168,8 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
     final displayedMessage = error.blockIndex == null
         ? message
         : strings.taskFlowUiStepNumber(error.blockIndex! + 1, message);
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(displayedMessage)));
+    IslandFeedback.show(context,
+        content: Text(displayedMessage), kind: IslandFeedbackKind.warning);
     if (error.isInputError) return;
     setState(() => _isRunMode = false);
     await WidgetsBinding.instance.endOfFrame;
@@ -2216,13 +2202,11 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
         return path != null && execNotifier.referencesInputStoragePath(path);
       });
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        IslandFeedback.show(context,
             content: Text(
               taskFlowLaunchErrorMessage(error, AppLocalizations.of(context)!),
             ),
-          ),
-        );
+            kind: IslandFeedbackKind.error);
       }
       return;
     } finally {
@@ -2236,21 +2220,18 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
     }
 
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            inputs.length == 1
-                ? AppLocalizations.of(context)!.taskFlowUiQueuedOne
-                : AppLocalizations.of(context)!
-                    .taskFlowUiQueuedMany(inputs.length),
-          ),
-          duration: const Duration(seconds: 2),
-        ),
-      );
+      final feedbackScope = IslandFeedback.capture(context);
+      final queuedMessage = inputs.length == 1
+          ? AppLocalizations.of(context)!.taskFlowUiQueuedOne
+          : AppLocalizations.of(context)!.taskFlowUiQueuedMany(inputs.length);
       Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => TaskFlowRunPage(executionIds: executionIds),
         ),
+      );
+      feedbackScope.show(
+        content: Text(queuedMessage),
+        kind: IslandFeedbackKind.info,
       );
     }
   }
