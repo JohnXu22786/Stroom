@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,17 +8,22 @@ import '../models/tool_call.dart';
 import '../providers/provider_config.dart';
 import '../providers/provider_config_display_names.dart';
 import '../providers/provider_preset_localizations.dart';
+import '../ai_gateway/ai_gateway.dart';
+import '../services/llm_model_group_provider.dart';
 import '../services/connectivity_test_service.dart';
 import '../services/http_tool_service.dart';
 import '../services/todo_tool_service.dart';
 import '../services/web_search_service.dart';
 import 'connectivity_test_dialog.dart';
 import 'provider_config_detail_page.dart';
+import 'media_provider_setup_page.dart';
+import 'llm_account_management_page.dart';
 import 'mcp_server_config_page.dart';
 import 'provider_config_tool_dialogs.dart';
 import 'provider_settings_panel.dart';
 
 import '../widgets/constrained_text.dart';
+import '../widgets/provider_surfaces/provider_surfaces.dart';
 
 final _builtinToolDefinitions = [
   ...TodoToolService.toolDefinitions,
@@ -36,6 +43,20 @@ ToolDefinition? _httpToolDefinition(String providerName) {
     if (definition.name == toolName) return definition;
   }
   return null;
+}
+
+ProviderConfigItem syncLegacyLlmAccountCredentialReference(
+  ProviderConfigItem config,
+  AiGatewayAccount account,
+) {
+  final raw = config.toMap();
+  final credentialRef = account.credentialRef;
+  if (account.hasCredential) {
+    if (credentialRef != null) raw['credentialRef'] = credentialRef;
+  } else {
+    raw.remove('credentialRef');
+  }
+  return ProviderConfigItem.fromMap(raw);
 }
 
 class ProviderConfigPage extends ConsumerStatefulWidget {
@@ -60,6 +81,27 @@ class ProviderConfigPage extends ConsumerStatefulWidget {
 class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
   final Map<String, bool> _expandedMcpGroups = {};
   bool _builtinToolsExpanded = true;
+  final _surfaceSearch = TextEditingController();
+  String _surfaceModelFilter = '';
+  final Set<String> _collapsedProviderGroups = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _surfaceSearch.addListener(_refreshMediaSurface);
+  }
+
+  void _refreshMediaSurface() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _surfaceSearch.removeListener(_refreshMediaSurface);
+    _surfaceSearch.dispose();
+    super.dispose();
+  }
+
   ProviderEntry? get _entry {
     if (widget.entryId == kBuiltinWebSearchEntryId) {
       return createBuiltinWebSearchEntry();
@@ -82,6 +124,18 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
         entryId: widget.entryId,
         configIndex: -1,
         groupId: groupId,
+      );
+    } else if (const {'ocr', 'asr', 'tts'}.contains(entry.type)) {
+      final preset = await showMediaProviderSetup(
+        context: context,
+        providerType: entry.type,
+      );
+      if (!mounted || preset == null) return;
+      await showMediaProviderConfigEditor(
+        context: context,
+        entryId: widget.entryId,
+        providerType: entry.type,
+        preset: preset,
       );
     } else {
       await Navigator.push(
@@ -122,6 +176,39 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
         entryId: widget.entryId,
         configIndex: configIndex,
       );
+    } else if (const {'ocr', 'asr', 'tts'}.contains(entry.type)) {
+      final configId = entry.configs[configIndex].id;
+      await showMediaProviderConfigEditor(
+        context: context,
+        entryId: widget.entryId,
+        providerType: entry.type,
+        configId: configId,
+      );
+      final refreshed = _entry;
+      if (entry.type == 'ocr' && refreshed != null) {
+        final config = refreshed.configs
+            .where((item) => item.id == configId)
+            .firstOrNull;
+        if (config != null) {
+          try {
+            await ensureLegacyOcrProviderConfigGroups(
+              runtime: await AiGateway.sharedPlatform(),
+              config: config,
+            );
+          } catch (_) {
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    AppLocalizations.of(context)?.llmOcrAccountSyncFailed ??
+                        'OCR account sync failed.',
+                  ),
+                ),
+              );
+            }
+          }
+        }
+      }
     } else {
       await Navigator.push(
         context,
@@ -186,6 +273,45 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
     }
 
     final config = entry.configs[configIndex];
+    if (const {'ocr', 'asr', 'tts'}.contains(entry.type)) {
+      if (!await _confirmMediaTestDestination(entry.type, config)) return;
+      ProviderConfigItem resolved;
+      try {
+        resolved = await ref
+            .read(providerEntriesProvider.notifier)
+            .resolveServiceCredential(entry.id, config.id);
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                AppLocalizations.of(context)!.connectivityTestHttpFailure,
+              ),
+            ),
+          );
+        }
+        return;
+      }
+      if (!mounted) return;
+      final localizations = AppLocalizations.of(context)!;
+      await showDialog<void>(
+        context: context,
+        builder: (_) => ConnectivityTestDialog(
+          title: config.providerName,
+          initialContent: jsonEncode({'method': 'GET', 'path': '/models'}),
+          note: localizations.providerTestSafetyNote,
+          onSave: (content) =>
+              _saveProviderConnectivityTest(configIndex, content),
+          onRun: (content) => ConnectivityTestService.runMediaProviderTest(
+            config: config,
+            apiKey: resolved.key,
+            testContent: content,
+            localizations: localizations,
+          ),
+        ),
+      );
+      return;
+    }
     final typeConfig = config.models.isNotEmpty
         ? config.models[0].typeConfig
         : config.typeConfig;
@@ -210,6 +336,61 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
         ),
       ),
     );
+  }
+
+  Future<bool> _confirmMediaTestDestination(
+    String providerType,
+    ProviderConfigItem config,
+  ) async {
+    final uri = Uri.tryParse(config.host.trim());
+    if (uri == null ||
+        !uri.hasAuthority ||
+        (uri.scheme != 'https' && uri.scheme != 'http') ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty) {
+      return false;
+    }
+    final isDefaultPort =
+        !uri.hasPort ||
+        (uri.scheme == 'https' && uri.port == 443) ||
+        (uri.scheme == 'http' && uri.port == 80);
+    final origin =
+        '${uri.scheme.toLowerCase()}://${uri.host.toLowerCase()}'
+        '${isDefaultPort ? '' : ':${uri.port}'}';
+    final connector =
+        config.typeConfig['credentialConnector'] as String? ??
+        config.typeConfig['providerConnectorType'] as String?;
+    final expectedPath = mediaModuleEndpointPath(providerType);
+    final trustedOpenAi =
+        connector == 'openai-api' &&
+        origin == 'https://api.openai.com' &&
+        (uri.path == expectedPath ||
+            providerType == 'ocr' && uri.path == '/v1/responses') &&
+        uri.query.isEmpty &&
+        uri.fragment.isEmpty;
+    if (config.typeConfig['credentialOrigin'] == origin || trustedOpenAi) {
+      return true;
+    }
+
+    final l10n = AppLocalizations.of(context)!;
+    return await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(l10n.mediaProviderConfirmDestinationTitle),
+            content: Text(l10n.mediaProviderConfirmDestinationMessage(origin)),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: Text(l10n.batchDlgCancel),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: Text(l10n.mediaProviderConfirmButton),
+              ),
+            ],
+          ),
+        ) ??
+        false;
   }
 
   Future<void> _saveProviderConnectivityTest(
@@ -973,6 +1154,465 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
   }
 
   @override
+  Future<void> _syncLegacyLlmAccountConfig(AiGatewayAccount account) async {
+    final state = ref.read(providerEntriesProvider);
+    final entry = state.entries.where((item) => item.type == 'llm').firstOrNull;
+    if (entry == null ||
+        !entry.configs.any((config) => config.id == account.id)) {
+      return;
+    }
+    final configs = entry.configs
+        .map((config) {
+          if (config.id != account.id) return config;
+          final raw = config.toMap()
+            ..['providerName'] = account.displayName
+            ..['connectorType'] = account.connectorType
+            ..['authType'] = account.authType
+            ..['apiProtocol'] =
+                config.apiProtocol ??
+                apiProtocolFromLegacyEndpointType(config.endpointType)
+            ..['endpointType'] = legacyEndpointTypeForApiProtocol(
+              config.apiProtocol ??
+                  apiProtocolFromLegacyEndpointType(config.endpointType),
+            )
+            ..['models'] = account.models.map((model) {
+              final modelConfig = Map<String, dynamic>.from(model.config)
+                ..['id'] = model.id
+                ..['name'] = model.displayName
+                ..['modelId'] = model.upstreamModelId
+                ..['capabilities'] = Map<String, dynamic>.from(
+                  model.capabilities,
+                )
+                // Legacy imports default these two capabilities to true.
+                // Mark account-edited rows so an omitted value stays unknown.
+                ..['accountCapabilitiesEdited'] = true;
+              final streaming = model.capabilities['streaming'];
+              if (streaming is bool) {
+                modelConfig['supportStream'] = streaming;
+              } else {
+                modelConfig.remove('supportStream');
+              }
+              final instruction = model.capabilities['instruction'];
+              if (instruction is bool) {
+                modelConfig['supportInstruction'] = instruction;
+              } else {
+                modelConfig.remove('supportInstruction');
+              }
+              return modelConfig;
+            }).toList();
+          final endpoint =
+              account.endpointConfig['baseUrl'] ??
+              account.endpointConfig['host'] ??
+              account.endpointConfig['apiBase'];
+          raw['host'] = endpoint is String ? endpoint : '';
+          for (final key in const ['baseUrl', 'apiBase']) {
+            final value = account.endpointConfig[key];
+            if (value is String && value.isNotEmpty) {
+              raw[key] = value;
+            } else {
+              raw.remove(key);
+            }
+          }
+          return syncLegacyLlmAccountCredentialReference(
+            ProviderConfigItem.fromMap(raw),
+            account,
+          );
+        })
+        .toList(growable: false);
+    await ref
+        .read(providerEntriesProvider.notifier)
+        .update(
+          entry.id,
+          ProviderEntry(
+            id: entry.id,
+            type: entry.type,
+            name: entry.name,
+            enabled: entry.enabled,
+            legacyFields: entry.legacyFields,
+            configs: configs,
+          ),
+        );
+  }
+
+  Future<void> _removeLegacyLlmAccountConfig(AiGatewayAccount account) async {
+    final state = ref.read(providerEntriesProvider);
+    final next = removeLegacyLlmAccountSourceConfigsById(
+      state,
+      accountId: account.id,
+      endpointConfig: account.endpointConfig,
+    );
+    if (identical(next, state)) return;
+    final notifier = ref.read(providerEntriesProvider.notifier);
+    for (final updated in next.entries) {
+      final previous = state.entries
+          .where((entry) => entry.id == updated.id)
+          .firstOrNull;
+      if (previous != null && !identical(previous, updated)) {
+        await notifier.update(updated.id, updated);
+      }
+    }
+  }
+
+  Widget _buildMediaProviderSurface(ProviderEntry entry) {
+    final l10n = AppLocalizations.of(context)!;
+    final groups = <String, List<({int index, ProviderConfigItem config})>>{};
+    for (var index = 0; index < entry.configs.length; index++) {
+      final config = entry.configs[index];
+      final brand = _mediaBrandLabel(config, l10n);
+      groups.putIfAbsent(brand, () => []).add((index: index, config: config));
+    }
+    final query = _surfaceSearch.text.trim().toLowerCase();
+    final visibleGroups = groups.entries.where((group) {
+      return query.isEmpty ||
+          group.key.toLowerCase().contains(query) ||
+          group.value.any(
+            (item) =>
+                item.config.host.toLowerCase().contains(query) ||
+                item.config.models.any(
+                  (model) =>
+                      model.name.toLowerCase().contains(query) ||
+                      model.modelId.toLowerCase().contains(query),
+                ),
+          );
+    }).toList();
+
+    return Scaffold(
+      body: SafeArea(
+        child: ProviderSurfacesShell(
+          title: providerEntryDisplayName(entry, l10n),
+          onBack: () => Navigator.maybePop(context),
+          onAdd: () => _addConfig(),
+          onAddModel: () {
+            final candidates = entry.configs;
+            if (candidates.isNotEmpty) {
+              final matching = candidates
+                  .where((config) => config.id == _surfaceModelFilter)
+                  .firstOrNull;
+              _addModelForConfig((matching ?? candidates.first).id);
+            } else {
+              _addConfig();
+            }
+          },
+          providersBuilder: (_) => Column(
+            children: [
+              ProviderSurfaceSearchField(
+                controller: _surfaceSearch,
+                hintText: l10n.providerSurfacesSearchProviders,
+              ),
+              Expanded(
+                child: visibleGroups.isEmpty
+                    ? Center(child: Text(l10n.providerSurfacesNoResults))
+                    : ListView(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                        children: [
+                          for (final group in visibleGroups)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: ProviderGroupCard(
+                                name: group.key,
+                                accountCount: group.value.length,
+                                logo: const Icon(Icons.dns_outlined),
+                                expanded: !_collapsedProviderGroups.contains(
+                                  group.key,
+                                ),
+                                onToggle: () => setState(() {
+                                  if (!_collapsedProviderGroups.add(
+                                    group.key,
+                                  )) {
+                                    _collapsedProviderGroups.remove(group.key);
+                                  }
+                                }),
+                                children: [
+                                  for (final item in group.value)
+                                    ProviderAccountRow(
+                                      title: item.config.providerName.isEmpty
+                                          ? l10n.providerUnnamed
+                                          : item.config.providerName,
+                                      authSummary:
+                                          item.config.credentialRef != null ||
+                                              item.config.key.isNotEmpty
+                                          ? l10n.providerSurfacesApiKey
+                                          : l10n.mediaProviderNoCredential,
+                                      modelCount: item.config.models.length,
+                                      enabled: item.config.enabled,
+                                      onTap: () =>
+                                          _editConfigById(item.config.id),
+                                      onMenu: () => _showMediaAccountMenu(
+                                        entry,
+                                        item.config.id,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+              ),
+            ],
+          ),
+          modelsBuilder: (_) => _buildMediaModels(entry),
+        ),
+      ),
+    );
+  }
+
+  void _editConfigById(String configId) {
+    final entry = _entry;
+    if (entry == null) return;
+    final index = entry.configs.indexWhere((config) => config.id == configId);
+    if (index >= 0) _editConfig(index);
+  }
+
+  void _addModelForConfig(String configId) {
+    final entry = _entry;
+    if (entry == null) return;
+    final index = entry.configs.indexWhere((config) => config.id == configId);
+    if (index < 0) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ProviderConfigDetailPage(
+          entryId: widget.entryId,
+          configIndex: index,
+          initialAddModel: true,
+        ),
+      ),
+    ).then((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  Future<void> _showMediaAccountMenu(
+    ProviderEntry entry,
+    String configId,
+  ) async {
+    final configIndex = entry.configs.indexWhere(
+      (config) => config.id == configId,
+    );
+    if (configIndex < 0) return;
+    final l10n = AppLocalizations.of(context)!;
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SwitchListTile(
+              title: Text(l10n.providerEnabled),
+              value: entry.configs[configIndex].enabled,
+              onChanged: (value) async {
+                await _setMediaConfigEnabled(entry.id, configId, value);
+                if (sheetContext.mounted) Navigator.pop(sheetContext);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.tune),
+              title: Text(l10n.providerEditSettings),
+              onTap: () => Navigator.pop(sheetContext, 'edit'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.network_check),
+              title: Text(l10n.providerConnectivityTest),
+              onTap: () => Navigator.pop(sheetContext, 'test'),
+            ),
+            ListTile(
+              leading: Icon(
+                Icons.delete_outline,
+                color: Theme.of(context).colorScheme.error,
+              ),
+              title: Text(l10n.providerDeleteTooltip),
+              onTap: () => Navigator.pop(sheetContext, 'delete'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || action == null) return;
+    final current = _entry;
+    final currentIndex =
+        current?.configs.indexWhere((config) => config.id == configId) ?? -1;
+    if (current == null || currentIndex < 0) return;
+    switch (action) {
+      case 'edit':
+        _openSettingsPanel(currentIndex);
+      case 'test':
+        _testProviderConnectivity(currentIndex);
+      case 'delete':
+        _deleteConfig(currentIndex);
+    }
+  }
+
+  Future<void> _setMediaConfigEnabled(
+    String entryId,
+    String configId,
+    bool enabled,
+  ) async {
+    final current = _entry;
+    if (current == null || current.id != entryId) return;
+    final index = current.configs.indexWhere((config) => config.id == configId);
+    if (index < 0) return;
+    final configs = current.configs.map((config) => config.copy()).toList();
+    configs[index].enabled = enabled;
+    await ref
+        .read(providerEntriesProvider.notifier)
+        .update(
+          current.id,
+          ProviderEntry(
+            id: current.id,
+            type: current.type,
+            name: current.name,
+            configs: configs,
+            enabled: current.enabled,
+            legacyFields: current.legacyFields,
+          ),
+          requirePersistence: true,
+        );
+    if (mounted) setState(() {});
+  }
+
+  Widget _buildMediaModels(ProviderEntry entry) {
+    final l10n = AppLocalizations.of(context)!;
+    final query = _surfaceSearch.text.trim().toLowerCase();
+    final labelsByConfigId = _mediaFilterLabels(entry.configs);
+    final filters = <String>['', ...entry.configs.map((config) => config.id)];
+    final filterLabels = <String, String>{
+      '': l10n.providerConfigurationHeading,
+      ...labelsByConfigId,
+    };
+    final selected = filters.contains(_surfaceModelFilter)
+        ? _surfaceModelFilter
+        : filters.first;
+    final configs = entry.configs.where((config) {
+      if (selected.isNotEmpty && config.id != selected) {
+        return false;
+      }
+      return query.isEmpty ||
+          config.providerName.toLowerCase().contains(query) ||
+          config.models.any(
+            (model) =>
+                model.name.toLowerCase().contains(query) ||
+                model.modelId.toLowerCase().contains(query),
+          );
+    }).toList();
+    return Column(
+      children: [
+        ProviderModelControls(
+          searchController: _surfaceSearch,
+          filters: filters,
+          filterLabels: filterLabels,
+          selectedFilter: selected,
+          onFilterChanged: (value) =>
+              setState(() => _surfaceModelFilter = value),
+        ),
+        Expanded(
+          child:
+              configs.isEmpty ||
+                  configs.every(
+                    (config) => config.models
+                        .where(
+                          (model) =>
+                              query.isEmpty ||
+                              model.name.toLowerCase().contains(query) ||
+                              model.modelId.toLowerCase().contains(query),
+                        )
+                        .isEmpty,
+                  )
+              ? Center(
+                  child: Text(
+                    entry.configs.isNotEmpty && query.isEmpty
+                        ? l10n.providerNoModels
+                        : l10n.providerSurfacesNoResults,
+                  ),
+                )
+              : ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                  children: [
+                    for (final config in configs)
+                      for (final model in config.models.where(
+                        (model) =>
+                            query.isEmpty ||
+                            model.name.toLowerCase().contains(query) ||
+                            model.modelId.toLowerCase().contains(query),
+                      ))
+                        ListTile(
+                          leading: const Icon(Icons.smart_toy_outlined),
+                          title: ConstrainedText(
+                            model.name.isEmpty ? model.modelId : model.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          subtitle: ConstrainedText(
+                            '${config.providerName} · ${model.modelId}',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          onTap: () => _editModelForConfig(config.id, model),
+                        ),
+                  ],
+                ),
+        ),
+      ],
+    );
+  }
+
+  Map<String, String> _mediaFilterLabels(List<ProviderConfigItem> configs) {
+    final byBaseLabel = <String, List<ProviderConfigItem>>{};
+    for (final config in configs) {
+      final name = config.providerName.isEmpty
+          ? AppLocalizations.of(context)!.providerUnnamed
+          : config.providerName;
+      final host = Uri.tryParse(config.host.trim())?.host;
+      final baseLabel = host == null || host.isEmpty ? name : '$name · $host';
+      byBaseLabel.putIfAbsent(baseLabel, () => []).add(config);
+    }
+    return {
+      for (final group in byBaseLabel.entries)
+        for (var index = 0; index < group.value.length; index++)
+          group.value[index].id: group.value.length == 1
+              ? group.key
+              : '${group.key} · ${index + 1}',
+    };
+  }
+
+  String _mediaBrandLabel(ProviderConfigItem config, AppLocalizations l10n) {
+    final connector =
+        config.typeConfig['providerConnectorType'] as String? ??
+        config.typeConfig['credentialConnector'] as String?;
+    return switch (connector) {
+      'openai-api' => 'OpenAI',
+      'openai-compatibility' => 'OpenAI-compatible endpoint',
+      _ =>
+        config.providerName.trim().isEmpty
+            ? l10n.providerUnnamed
+            : config.providerName.trim(),
+    };
+  }
+
+  void _editModelForConfig(String configId, ModelConfig model) {
+    final entry = _entry;
+    if (entry == null) return;
+    final configIndex = entry.configs.indexWhere(
+      (config) => config.id == configId,
+    );
+    if (configIndex < 0) return;
+    final modelIndex = entry.configs[configIndex].models.indexWhere(
+      (candidate) => candidate.id == model.id,
+    );
+    if (modelIndex >= 0) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ProviderConfigDetailPage(
+            entryId: widget.entryId,
+            configIndex: configIndex,
+            initialModelConfigId:
+                entry.configs[configIndex].models[modelIndex].id,
+          ),
+        ),
+      );
+    }
+  }
+
   Widget build(BuildContext context) {
     final entriesState = ref.watch(providerEntriesProvider);
     final entry = widget.entryId == kBuiltinWebSearchEntryId
@@ -994,8 +1634,21 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
         ),
       );
     }
+    if (entry.type == 'llm' &&
+        !entriesState.llmCredentialMigrationUnavailable &&
+        !entriesState.llmModelGroupCatalogUnavailable) {
+      return LlmAccountManagementPage(
+        onConfigurationChanged: () =>
+            ref.read(providerEntriesProvider.notifier).load(),
+        onAccountSaved: _syncLegacyLlmAccountConfig,
+        onAccountDeleted: _removeLegacyLlmAccountConfig,
+      );
+    }
     if (entry.type == 'mcp') {
       return _buildMcpGroupsPage(entry, entriesState.mcpGroups);
+    }
+    if (const {'ocr', 'asr', 'tts'}.contains(entry.type)) {
+      return _buildMediaProviderSurface(entry);
     }
     final isBuiltinWebSearch = entry.id == kBuiltinWebSearchEntryId;
     final cs = Theme.of(context).colorScheme;

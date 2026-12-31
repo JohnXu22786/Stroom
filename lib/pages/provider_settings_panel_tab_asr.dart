@@ -21,9 +21,7 @@ extension _ProviderSettingsPanelTabAsrExt on _ProviderSettingsPanelState {
       const SizedBox(height: 8),
       Text(
         AppLocalizations.of(context)!.providerAudioChunkingHint,
-        style: Theme.of(context)
-            .textTheme
-            .bodyMedium
+        style: Theme.of(context).textTheme.bodyMedium
             ?.copyWith(color: cs.onSurfaceVariant, height: 1.4),
       ),
       const SizedBox(height: 16),
@@ -51,9 +49,7 @@ extension _ProviderSettingsPanelTabAsrExt on _ProviderSettingsPanelState {
                 _buildAsrSelectedDropdownText(
                   context,
                   AppLocalizations.of(context)!.providerChunkSmart,
-                  style: Theme.of(context)
-                      .textTheme
-                      .labelLarge
+                  style: Theme.of(context).textTheme.labelLarge
                       ?.copyWith(fontWeight: FontWeight.w600),
                 ),
                 _buildAsrSelectedDropdownText(
@@ -79,9 +75,7 @@ extension _ProviderSettingsPanelTabAsrExt on _ProviderSettingsPanelState {
                   value: 'silence',
                   child: ConstrainedText(
                     AppLocalizations.of(context)!.providerChunkSmart,
-                    style: Theme.of(context)
-                        .textTheme
-                        .labelLarge
+                    style: Theme.of(context).textTheme.labelLarge
                         ?.copyWith(fontWeight: FontWeight.w600),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -139,9 +133,7 @@ extension _ProviderSettingsPanelTabAsrExt on _ProviderSettingsPanelState {
       const SizedBox(height: 8),
       Text(
         AppLocalizations.of(context)!.providerCompressionHint,
-        style: Theme.of(context)
-            .textTheme
-            .bodyMedium
+        style: Theme.of(context).textTheme.bodyMedium
             ?.copyWith(color: cs.onSurfaceVariant, height: 1.4),
       ),
       const SizedBox(height: 16),
@@ -216,10 +208,8 @@ extension _ProviderSettingsPanelTabAsrExt on _ProviderSettingsPanelState {
         _compression == 'adpcm'
             ? AppLocalizations.of(context)!.providerCompressionAdpcmDescription
             : _compression == 'flac'
-                ? AppLocalizations.of(context)!
-                    .providerCompressionFlacDescription
-                : AppLocalizations.of(context)!
-                    .providerCompressionWavDescription,
+            ? AppLocalizations.of(context)!.providerCompressionFlacDescription
+            : AppLocalizations.of(context)!.providerCompressionWavDescription,
         style: TextStyle(
           fontSize: 12,
           color: cs.onSurfaceVariant.withAlpha(180),
