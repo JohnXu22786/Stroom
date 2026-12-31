@@ -251,6 +251,101 @@ void main() {
     expect(candidates, isEmpty);
   });
 
+  test('LLM reuse candidates filter disabled sources and canonicalize connector aliases', () async {
+    SharedPreferences.setMockInitialValues({});
+    final credentials = _MemoryCredentials()..values['enabled-ref'] = 'fixture-key';
+    final notifier = ProviderEntriesNotifier(
+      credentialStore: credentials,
+      gatewayFactory: () async => _Gateway(),
+    );
+    notifier.state = ProviderEntriesState(entries: [
+      ProviderEntry(id: 'ocr-entry', type: 'ocr', name: 'OCR', configs: [
+        ProviderConfigItem(id: 'enabled', providerName: 'OCR API', host: 'https://api.example.test/v1', credentialRef: 'enabled-ref', typeConfig: const {
+          'credentialConnector': 'openai',
+          'credentialOwnerType': 'service',
+          'credentialOrigin': 'https://api.example.test',
+        }),
+      ]),
+      ProviderEntry(id: 'tts-entry', type: 'tts', name: 'TTS', enabled: false, configs: [
+        ProviderConfigItem(id: 'disabled', providerName: 'disabled', host: 'https://api.example.test/v1', credentialRef: 'disabled-ref', typeConfig: const {
+          'credentialConnector': 'openai-compatibility',
+          'credentialOwnerType': 'service',
+          'credentialOrigin': 'https://api.example.test',
+        }),
+      ]),
+    ]);
+    final candidates = await notifier.eligibleLlmCredentialCandidates(
+      targetConnectorType: 'openai-compatibility',
+      targetOrigin: 'https://api.example.test',
+    );
+    expect(candidates.map((item) => item.reference), ['enabled-ref']);
+  });
+
+  test('credential reveal rechecks selected source and exact destination', () async {
+    SharedPreferences.setMockInitialValues({});
+    final credentials = _MemoryCredentials()..values['enabled-ref'] = 'fixture-key';
+    final notifier = ProviderEntriesNotifier(
+      credentialStore: credentials,
+      gatewayFactory: () async => _Gateway(),
+    );
+    final source = ProviderEntry(id: 'tts-entry', type: 'tts', name: 'TTS', configs: [
+      ProviderConfigItem(id: 'source', providerName: 'Voice key', host: 'https://api.example.test/v1', credentialRef: 'enabled-ref', typeConfig: const {
+        'credentialConnector': 'openai',
+        'credentialOwnerType': 'service',
+        'credentialOrigin': 'https://api.example.test',
+      }),
+    ]);
+    notifier.state = ProviderEntriesState(entries: [source]);
+    final candidate = (await notifier.eligibleLlmCredentialCandidates(
+      targetConnectorType: 'openai-compatibility',
+      targetOrigin: 'https://api.example.test',
+    )).single;
+
+    expect(
+      await notifier.revealLlmCredentialCandidate(
+        candidate: candidate,
+        targetConnectorType: 'openai-compatibility',
+        targetOrigin: 'https://api.example.test',
+      ),
+      'fixture-key',
+    );
+    expect(
+      await notifier.revealLlmCredentialCandidate(
+        candidate: candidate,
+        targetConnectorType: 'openai-compatibility',
+        targetOrigin: 'https://gateway.example.test',
+      ),
+      isNull,
+    );
+    expect(
+      await notifier.revealLlmCredentialCandidate(
+        candidate: candidate,
+        targetConnectorType: 'openai-compatibility',
+        targetOrigin: 'https://gateway.example.test',
+        allowDifferentOrigin: true,
+      ),
+      'fixture-key',
+    );
+
+    notifier.state = ProviderEntriesState(entries: [
+      ProviderEntry(
+        id: source.id,
+        type: source.type,
+        name: source.name,
+        enabled: false,
+        configs: source.configs,
+      ),
+    ]);
+    expect(
+      await notifier.revealLlmCredentialCandidate(
+        candidate: candidate,
+        targetConnectorType: 'openai-compatibility',
+        targetOrigin: 'https://api.example.test',
+      ),
+      isNull,
+    );
+  });
+
   test('approved cross-origin service link resolves through its source owner', () async {
     SharedPreferences.setMockInitialValues({
       'provider_entries': jsonEncode([

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:stroom/l10n/app_localizations.dart';
+import 'package:stroom/l10n/app_localizations_en.dart';
 import 'package:stroom/widgets/constrained_text.dart';
 
 import 'dart:math' as math;
@@ -17,6 +18,9 @@ Widget _providerLabel(
   style: style,
   textAlign: textAlign,
 );
+
+AppLocalizations _providerSurfaceL10n(BuildContext context) =>
+    AppLocalizations.of(context) ?? AppLocalizationsEnUs();
 
 /// Shared provider and model management scaffold. Feature pages own their data
 /// and can keep specialized controls in the supplied tab builders.
@@ -73,7 +77,7 @@ class _ProviderSurfacesShellState extends State<ProviderSurfacesShell>
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = _providerSurfaceL10n(context);
     return Column(
       children: [
         Row(
@@ -176,7 +180,7 @@ class _ProviderSurfaceSearchFieldState
         suffixIcon: widget.controller.text.isEmpty
             ? null
             : IconButton(
-                tooltip: AppLocalizations.of(context)!.providerSurfacesClear,
+                tooltip: _providerSurfaceL10n(context).providerSurfacesClear,
                 onPressed: () {
                   widget.controller.clear();
                   widget.onClear?.call();
@@ -258,7 +262,7 @@ class _ProviderBrandDirectoryState extends State<ProviderBrandDirectory> {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = _providerSurfaceL10n(context);
     final query = _searchController.text.trim().toLowerCase();
     final options = widget.options
         .where((option) => option.name.toLowerCase().contains(query))
@@ -319,7 +323,7 @@ class ProviderGroupCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = _providerSurfaceL10n(context);
     return Card(
       color: scheme.surfaceContainerLow,
       elevation: 0,
@@ -388,7 +392,7 @@ class ProviderAccountRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = _providerSurfaceL10n(context);
     return ListTile(
       leading: Icon(
         Icons.person_outline,
@@ -443,7 +447,7 @@ class ProviderModelControls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = _providerSurfaceL10n(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -511,11 +515,11 @@ class ProviderAccountReuseEntry extends StatelessWidget {
     child: ListTile(
       leading: const Icon(Icons.link),
       title: _providerLabel(
-        AppLocalizations.of(context)!.providerSurfacesReuseAccount,
+        _providerSurfaceL10n(context).providerSurfacesReuseAccount,
       ),
       subtitle: _providerLabel(
         subtitle ??
-            AppLocalizations.of(context)!
+            _providerSurfaceL10n(context)
                 .providerSurfacesAvailableAccounts(accountCount),
         maxLines: 2,
       ),
@@ -575,7 +579,7 @@ class _ProviderAccountPickerState extends State<_ProviderAccountPicker> {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = _providerSurfaceL10n(context);
     final filtered = widget.accounts.where((account) {
       final query = _search.text.trim().toLowerCase();
       return query.isEmpty || account.name.toLowerCase().contains(query);
@@ -667,6 +671,20 @@ class ProviderFormSurface extends StatelessWidget {
     this.protocolLabels = const {},
     this.credentialReadOnly = false,
     this.nameReadOnly = false,
+    this.urlReadOnly = false,
+    this.nameFieldKey,
+    this.apiKeyFieldKey,
+    this.urlFieldKey,
+    this.protocolFieldKey,
+    this.onNameChanged,
+    this.onApiKeyChanged,
+    this.onUrlChanged,
+    this.nameFocusNode,
+    this.apiKeyFocusNode,
+    this.urlFocusNode,
+    this.nameErrorText,
+    this.apiKeyErrorText,
+    this.urlErrorText,
     this.credentialMaskSuffix,
     this.onRevealCredential,
     this.advanced,
@@ -689,6 +707,20 @@ class ProviderFormSurface extends StatelessWidget {
   final ValueChanged<String?> onProtocolChanged;
   final bool credentialReadOnly;
   final bool nameReadOnly;
+  final bool urlReadOnly;
+  final Key? nameFieldKey;
+  final Key? apiKeyFieldKey;
+  final Key? urlFieldKey;
+  final Key? protocolFieldKey;
+  final ValueChanged<String>? onNameChanged;
+  final ValueChanged<String>? onApiKeyChanged;
+  final ValueChanged<String>? onUrlChanged;
+  final FocusNode? nameFocusNode;
+  final FocusNode? apiKeyFocusNode;
+  final FocusNode? urlFocusNode;
+  final String? nameErrorText;
+  final String? apiKeyErrorText;
+  final String? urlErrorText;
 
   /// A safe suffix such as `94b8` for a protected credential, never the secret.
   final String? credentialMaskSuffix;
@@ -713,6 +745,20 @@ class ProviderFormSurface extends StatelessWidget {
     onProtocolChanged: onProtocolChanged,
     credentialReadOnly: credentialReadOnly,
     nameReadOnly: nameReadOnly,
+    urlReadOnly: urlReadOnly,
+    nameFieldKey: nameFieldKey,
+    apiKeyFieldKey: apiKeyFieldKey,
+    urlFieldKey: urlFieldKey,
+    protocolFieldKey: protocolFieldKey,
+    onNameChanged: onNameChanged,
+    onApiKeyChanged: onApiKeyChanged,
+    onUrlChanged: onUrlChanged,
+    nameFocusNode: nameFocusNode,
+    apiKeyFocusNode: apiKeyFocusNode,
+    urlFocusNode: urlFocusNode,
+    nameErrorText: nameErrorText,
+    apiKeyErrorText: apiKeyErrorText,
+    urlErrorText: urlErrorText,
     credentialMaskSuffix: credentialMaskSuffix,
     onRevealCredential: onRevealCredential,
     advanced: advanced,
@@ -732,6 +778,20 @@ class _ProviderFormSurfaceStateful extends StatefulWidget {
     required this.onProtocolChanged,
     required this.credentialReadOnly,
     required this.nameReadOnly,
+    required this.urlReadOnly,
+    required this.nameFieldKey,
+    required this.apiKeyFieldKey,
+    required this.urlFieldKey,
+    required this.protocolFieldKey,
+    required this.onNameChanged,
+    required this.onApiKeyChanged,
+    required this.onUrlChanged,
+    required this.nameFocusNode,
+    required this.apiKeyFocusNode,
+    required this.urlFocusNode,
+    required this.nameErrorText,
+    required this.apiKeyErrorText,
+    required this.urlErrorText,
     required this.credentialMaskSuffix,
     required this.onRevealCredential,
     required this.advanced,
@@ -747,6 +807,20 @@ class _ProviderFormSurfaceStateful extends StatefulWidget {
   final ValueChanged<String?> onProtocolChanged;
   final bool credentialReadOnly;
   final bool nameReadOnly;
+  final bool urlReadOnly;
+  final Key? nameFieldKey;
+  final Key? apiKeyFieldKey;
+  final Key? urlFieldKey;
+  final Key? protocolFieldKey;
+  final ValueChanged<String>? onNameChanged;
+  final ValueChanged<String>? onApiKeyChanged;
+  final ValueChanged<String>? onUrlChanged;
+  final FocusNode? nameFocusNode;
+  final FocusNode? apiKeyFocusNode;
+  final FocusNode? urlFocusNode;
+  final String? nameErrorText;
+  final String? apiKeyErrorText;
+  final String? urlErrorText;
   final String? credentialMaskSuffix;
   final Future<String?> Function()? onRevealCredential;
   final Widget? advanced;
@@ -792,7 +866,6 @@ class _ProviderFormSurfaceStatefulState
         oldWidget.credentialIdentity != widget.credentialIdentity ||
         oldWidget.credentialReadOnly != widget.credentialReadOnly ||
         oldWidget.credentialMaskSuffix != widget.credentialMaskSuffix ||
-        oldWidget.onRevealCredential != widget.onRevealCredential ||
         oldWidget.apiKeyController != widget.apiKeyController;
     if (credentialSourceChanged) {
       _resetCredentialVisibility();
@@ -869,8 +942,7 @@ class _ProviderFormSurfaceStatefulState
       final credential = await revealCredential();
       if (!mounted ||
           generation != _revealGeneration ||
-          widget.credentialIdentity != identity ||
-          widget.onRevealCredential != revealCredential) {
+          widget.credentialIdentity != identity) {
         return;
       }
       if (credential == null || credential.isEmpty) {
@@ -922,7 +994,7 @@ class _ProviderFormSurfaceStatefulState
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = _providerSurfaceL10n(context);
     final scheme = Theme.of(context).colorScheme;
     final nameColor = _fieldAccent(0, scheme);
     final keyColor = _fieldAccent(1, scheme);
@@ -952,13 +1024,17 @@ class _ProviderFormSurfaceStatefulState
                 icon: Icons.label_outline,
                 iconColor: nameColor,
                 field: TextField(
+                  key: widget.nameFieldKey,
                   controller: widget.nameController,
+                  onChanged: widget.onNameChanged,
+                  focusNode: widget.nameFocusNode,
                   readOnly: widget.nameReadOnly,
                   decoration: InputDecoration(
                     label: _fieldLabel(l10n.providerSurfacesAccountName),
                     floatingLabelBehavior: FloatingLabelBehavior.always,
                     hintText: l10n.providerSurfacesAccountNameHint,
                     border: InputBorder.none,
+                    errorText: widget.nameErrorText,
                   ),
                 ),
               ),
@@ -972,10 +1048,13 @@ class _ProviderFormSurfaceStatefulState
                 icon: Icons.key_outlined,
                 iconColor: keyColor,
                 field: TextField(
+                  key: widget.apiKeyFieldKey,
                   controller: readOnlyKey
                       ? _readOnlyKeyController
                       : widget.apiKeyController,
+                  onChanged: readOnlyKey ? null : widget.onApiKeyChanged,
                   readOnly: readOnlyKey,
+                  focusNode: widget.apiKeyFocusNode,
                   enableInteractiveSelection: !readOnlyKey,
                   obscureText: !readOnlyKey && !_showKey,
                   decoration: InputDecoration(
@@ -985,6 +1064,7 @@ class _ProviderFormSurfaceStatefulState
                         ? null
                         : l10n.providerSurfacesApiKeyHint,
                     border: InputBorder.none,
+                    errorText: widget.apiKeyErrorText,
                     suffixIcon: IconButton(
                       tooltip: keyTooltip,
                       onPressed: readOnlyKey && !canRevealReadOnlyKey
@@ -1017,7 +1097,11 @@ class _ProviderFormSurfaceStatefulState
                 icon: Icons.link,
                 iconColor: urlColor,
                 field: TextField(
+                  key: widget.urlFieldKey,
                   controller: widget.urlController,
+                  onChanged: widget.onUrlChanged,
+                  focusNode: widget.urlFocusNode,
+                  readOnly: widget.urlReadOnly,
                   keyboardType: TextInputType.url,
                   textInputAction: TextInputAction.done,
                   minLines: 1,
@@ -1030,6 +1114,7 @@ class _ProviderFormSurfaceStatefulState
                     floatingLabelBehavior: FloatingLabelBehavior.always,
                     hintText: l10n.providerSurfacesServiceUrlHint,
                     border: InputBorder.none,
+                    errorText: widget.urlErrorText,
                   ),
                 ),
               ),
@@ -1043,8 +1128,8 @@ class _ProviderFormSurfaceStatefulState
                 icon: Icons.dns_outlined,
                 iconColor: protocolColor,
                 field: DropdownButtonFormField<String>(
-                  key: ValueKey(widget.protocol),
                   isExpanded: true,
+                  key: widget.protocolFieldKey ?? ValueKey(widget.protocol),
                   initialValue: widget.protocols.contains(widget.protocol)
                       ? widget.protocol
                       : null,

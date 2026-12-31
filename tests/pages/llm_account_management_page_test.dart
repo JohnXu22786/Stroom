@@ -7,6 +7,7 @@ import 'package:dio/dio.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,6 +18,8 @@ import 'package:stroom/l10n/app_localizations_en.dart';
 import 'package:stroom/models/llm_account.dart';
 import 'package:stroom/widgets/constrained_text.dart';
 import 'package:stroom/pages/llm_account_management_page.dart';
+import 'package:stroom/providers/provider_config.dart';
+import 'package:stroom/widgets/provider_surfaces/provider_surfaces.dart';
 import 'package:stroom/pages/assistant_selection_page.dart' show rootRouteObserver;
 import 'package:stroom/services/llm_account_migration_service.dart';
 import 'package:stroom/ai_gateway/ai_gateway.dart';
@@ -153,6 +156,13 @@ void main() {
 
   Future<void> selectCustom(WidgetTester tester) =>
       selectConnector(tester, 'openai-compatibility', 'api_key');
+
+  Future<void> openApiKeyForm(WidgetTester tester, String connectorId) async {
+    await tester.tap(find.byTooltip(AppLocalizationsEnUs().llmAccountAdd));
+    await tester.pumpAndSettle();
+    await selectConnector(tester, connectorId, 'api_key');
+    expect(find.byType(ProviderFormSurface), findsOneWidget);
+  }
 
   Future<void> selectPreset(WidgetTester tester, String id) async {
     if (id.isEmpty) {
@@ -4072,13 +4082,16 @@ void main() {
       await tester.enterText(field, value);
     }
 
-    await enterField(
-      'Azure resource / Foundry host',
+    await tester.enterText(
+      find.byKey(const ValueKey('llm_provider_form_url')),
       'https://example-resource.openai.azure.com',
     );
     await enterField('Azure deployment ID', 'gpt-4o-production');
     await enterField('Azure API version', '2024-12-01-preview');
-    await enterField('Azure API Key', 'synthetic-azure-secret');
+    await tester.enterText(
+      find.byKey(const ValueKey('llm_account_key')),
+      'synthetic-azure-secret',
+    );
     final protocol = find.byKey(const ValueKey('llm_account_protocol'));
     await tester.ensureVisible(protocol);
     await tester.tap(protocol);
@@ -4848,7 +4861,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byWidgetPredicate(
-        (widget) => widget is TextField && fieldLabel(widget) == '凭据',
+        (widget) => widget is TextField && (widget.key == const ValueKey('llm_account_key') || fieldLabel(widget) == '凭据'),
       ),
       'agentrouter-test-key',
     );
@@ -4953,7 +4966,7 @@ void main() {
       await tester.enterText(
         find.byWidgetPredicate(
           (widget) =>
-              widget is TextField && fieldLabel(widget) == '凭据',
+              widget is TextField && (widget.key == const ValueKey('llm_account_key') || fieldLabel(widget) == '凭据'),
         ),
         'gigachat-test-key',
       );
@@ -5002,7 +5015,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byWidgetPredicate(
-        (widget) => widget is TextField && fieldLabel(widget) == '凭据',
+        (widget) => widget is TextField && (widget.key == const ValueKey('llm_account_key') || fieldLabel(widget) == '凭据'),
       ),
       'dahl-test-key',
     );
@@ -5106,7 +5119,7 @@ void main() {
       await tester.enterText(
         find.byWidgetPredicate(
           (widget) =>
-              widget is TextField && fieldLabel(widget) == '凭据',
+              widget is TextField && (widget.key == const ValueKey('llm_account_key') || fieldLabel(widget) == '凭据'),
         ),
         'new-cheaperinference-key',
       );
@@ -5136,7 +5149,7 @@ void main() {
       await tester.enterText(
         find.byWidgetPredicate(
           (widget) =>
-              widget is TextField && fieldLabel(widget) == '凭据',
+              widget is TextField && (widget.key == const ValueKey('llm_account_key') || fieldLabel(widget) == '凭据'),
         ),
         'new-bazaarlink-key',
       );
@@ -5217,7 +5230,7 @@ void main() {
       await tester.enterText(
         find.byWidgetPredicate(
           (widget) =>
-              widget is TextField && fieldLabel(widget) == '凭据',
+              widget is TextField && (widget.key == const ValueKey('llm_account_key') || fieldLabel(widget) == '凭据'),
         ),
         'custom-endpoint-key',
       );
@@ -5375,7 +5388,7 @@ void main() {
 
     await tester.enterText(
       find.byWidgetPredicate(
-        (widget) => widget is TextField && fieldLabel(widget) == '凭据',
+        (widget) => widget is TextField && (widget.key == const ValueKey('llm_account_key') || fieldLabel(widget) == '凭据'),
       ),
       'new-bytez-key',
     );
@@ -5483,7 +5496,7 @@ void main() {
     expect(await service.readCredential('m37-preset-switch'), 'old-baidu-key');
     await tester.enterText(
       find.byWidgetPredicate(
-        (widget) => widget is TextField && fieldLabel(widget) == '凭据',
+        (widget) => widget is TextField && (widget.key == const ValueKey('llm_account_key') || fieldLabel(widget) == '凭据'),
       ),
       'new-agnes-key',
     );
@@ -5609,7 +5622,7 @@ void main() {
     );
     await tester.enterText(
       find.byWidgetPredicate(
-        (widget) => widget is TextField && fieldLabel(widget) == '凭据',
+        (widget) => widget is TextField && (widget.key == const ValueKey('llm_account_key') || fieldLabel(widget) == '凭据'),
       ),
       'new-daoxe-key',
     );
@@ -5732,7 +5745,7 @@ void main() {
     );
     await tester.enterText(
       find.byWidgetPredicate(
-        (widget) => widget is TextField && fieldLabel(widget) == '凭据',
+        (widget) => widget is TextField && (widget.key == const ValueKey('llm_account_key') || fieldLabel(widget) == '凭据'),
       ),
       'new-heroku-key',
     );
@@ -5855,7 +5868,7 @@ void main() {
       await tester.enterText(
         find.byWidgetPredicate(
           (widget) =>
-              widget is TextField && fieldLabel(widget) == '凭据',
+              widget is TextField && (widget.key == const ValueKey('llm_account_key') || fieldLabel(widget) == '凭据'),
         ),
         'new-international-key',
       );
@@ -9465,7 +9478,7 @@ void main() {
 
     expect(
       find.byWidgetPredicate(
-        (widget) => widget is TextField && fieldLabel(widget) == '凭据',
+        (widget) => widget is TextField && (widget.key == const ValueKey('llm_account_key') || fieldLabel(widget) == '凭据'),
       ),
       findsNothing,
     );
@@ -9487,7 +9500,7 @@ void main() {
     await chooseAuth(tester, 'api_key');
     await tester.enterText(
       find.byWidgetPredicate(
-        (widget) => widget is TextField && fieldLabel(widget) == '凭据',
+        (widget) => widget is TextField && (widget.key == const ValueKey('llm_account_key') || fieldLabel(widget) == '凭据'),
       ),
       'replacement-vertex-api-key',
     );
@@ -11042,6 +11055,718 @@ void main() {
     expect(find.text('最近错误：上游认证失败'), findsOneWidget);
     expect(find.textContaining('provider-response-with-secret'), findsNothing);
   });
+
+  testWidgets('provider groups start open and search keeps account details reachable', (
+    tester,
+  ) async {
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    for (final name in ['First key', 'Second key']) {
+      await service.saveAccount(
+        LlmAccount(
+          id: name.toLowerCase().replaceAll(' ', '-'),
+          connectorType: 'openai-compatibility',
+          authType: 'none',
+          displayName: name,
+          status: LlmAccountStatus.ready,
+        ),
+      );
+    }
+
+    await tester.pumpWidget(
+      MaterialApp(
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: LlmAccountManagementPage(gateway: _testGateway(service)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ProviderGroupCard), findsOneWidget);
+    expect(find.byType(ProviderAccountRow), findsNWidgets(2));
+    await tester.enterText(
+      find.byKey(const ValueKey('llm_provider_search')),
+      'Second key',
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(ProviderAccountRow), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(ProviderAccountRow),
+        matching: find.text('Second key'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('First key'), findsNothing);
+  });
+
+  testWidgets('model view includes grouped and ungrouped account models', (
+    tester,
+  ) async {
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    await service.saveAccount(
+      LlmAccount(
+        id: 'grouped-owner',
+        connectorType: 'openai-compatibility',
+        authType: 'none',
+        displayName: 'Same account',
+        status: LlmAccountStatus.ready,
+        models: const [
+          LlmUpstreamModel(
+            id: 'grouped-model',
+            upstreamModelId: 'gpt-grouped',
+            displayName: 'Grouped model',
+          ),
+        ],
+      ),
+    );
+    await service.saveAccount(
+      LlmAccount(
+        id: 'ungrouped-owner',
+        connectorType: 'openai-compatibility',
+        authType: 'none',
+        displayName: 'Same account',
+        status: LlmAccountStatus.ready,
+        models: const [
+          LlmUpstreamModel(
+            id: 'ungrouped-model',
+            upstreamModelId: 'gpt-ungrouped',
+            displayName: 'Unlinked model',
+          ),
+        ],
+      ),
+    );
+    await service.saveModelGroup(
+      LlmModelGroup(
+        id: 'cross-account-group',
+        displayName: 'Shared chat',
+        members: const [
+          LlmModelGroupMember(
+            accountId: 'grouped-owner',
+            upstreamModelId: 'gpt-grouped',
+            localModelId: 'grouped-local',
+          ),
+        ],
+      ),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: LlmAccountManagementPage(gateway: _testGateway(service)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(AppLocalizationsEnUs().providerSurfacesModels));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ProviderModelControls), findsOneWidget);
+    expect(find.text('Shared chat'), findsOneWidget);
+    expect(find.text('Unlinked model'), findsOneWidget);
+    expect(
+      find.text('Same account · gpt-ungrouped'),
+      findsOneWidget,
+    );
+    final controls = tester.widget<ProviderModelControls>(
+      find.byType(ProviderModelControls),
+    );
+    expect(controls.filterLabels['account:ungrouped-owner'],
+        isNot(controls.filterLabels['account:grouped-owner']));
+    controls.onFilterChanged('account:ungrouped-owner');
+    await tester.pumpAndSettle();
+    expect(find.text('Shared chat'), findsNothing);
+    expect(find.text('Unlinked model'), findsOneWidget);
+  });
+
+  testWidgets(
+    'API key form reuses a compatible credential after destination confirmation',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final sharedPreferences = await SharedPreferences.getInstance();
+      await sharedPreferences.setString(
+        'provider_credential_accounts',
+        jsonEncode({
+          'shared-service-key': {
+            'connectorType': 'openai',
+            'origin': 'https://api.openai.com',
+            'displayName': 'Shared voice key',
+          },
+        }),
+      );
+      final servicePreferences = _MemoryPreferences()
+        ..values['provider_credential_accounts'] = jsonEncode({
+          'shared-service-key': {
+            'connectorType': 'openai',
+            'origin': 'https://api.openai.com',
+            'displayName': 'Shared voice key',
+          },
+        });
+      final credentials = _MemoryCredentialStore()
+        ..values['shared-service-key'] = 'secret-from-service';
+      final service = LlmAccountConnectorService(
+        preferences: servicePreferences,
+        credentialStore: credentials,
+      );
+      final providerEntries = ProviderEntriesNotifier(
+        credentialStore: credentials,
+        gatewayFactory: () async => _testGateway(service),
+      );
+      await providerEntries.ready;
+      providerEntries.state = ProviderEntriesState(
+        entries: [
+          ProviderEntry(
+            id: 'tts-entry',
+            type: 'tts',
+            name: 'TTS',
+            configs: [
+              ProviderConfigItem(
+                id: 'tts-openai',
+                providerName: 'Shared voice key',
+                host: 'https://api.openai.com/v1',
+                credentialRef: 'shared-service-key',
+                typeConfig: const {
+                  'credentialConnector': 'openai',
+                  'credentialOwnerType': 'service',
+                  'credentialOrigin': 'https://api.openai.com',
+                },
+              ),
+            ],
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            providerEntriesProvider.overrideWith((ref) => providerEntries),
+          ],
+          child: MaterialApp(
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: LlmAccountManagementPage(gateway: _testGateway(service)),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip(AppLocalizationsEnUs().llmAccountAdd));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('llm_connector_picker_search')),
+        'OpenAI compatible',
+      );
+      await tester.pumpAndSettle();
+      final provider = find.byKey(
+        const ValueKey('llm_connector_choice_openai-compatibility'),
+      );
+      await tester.ensureVisible(provider);
+      await tester.tap(provider);
+      await tester.pumpAndSettle();
+      final apiKey = find.byKey(const ValueKey('llm_route_api_key'));
+      if (apiKey.evaluate().isNotEmpty) {
+        await tester.tap(apiKey);
+        await tester.pumpAndSettle();
+      }
+      expect(find.byType(ProviderFormSurface), findsOneWidget);
+      expect(find.text('secret-from-service'), findsNothing);
+      await tester.enterText(
+        find.byKey(const ValueKey('llm_provider_form_url')),
+        'https://gateway.example.test/v1',
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(ProviderAccountReuseEntry), findsOneWidget);
+      final reuseEntry = find.byType(ProviderAccountReuseEntry);
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      final reuseRect = tester.getRect(reuseEntry);
+      await tester.tapAt(
+        Offset(reuseRect.center.dx, reuseRect.top + 12),
+      );
+      await tester.pumpAndSettle();
+      final searchField = find.byWidgetPredicate(
+        (widget) =>
+            widget is TextField &&
+            widget.decoration?.hintText ==
+                AppLocalizationsEnUs().providerSurfacesSearchAccounts,
+      );
+      await tester.enterText(searchField, 'Shared voice');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Shared voice key'));
+      await tester.pumpAndSettle();
+      expect(find.text('secret-from-service'), findsNothing);
+      expect(
+        tester.widget<TextField>(find.byKey(const ValueKey('llm_account_name')))
+            .controller!.text,
+        'Shared voice key',
+      );
+      final keyField = find.byKey(const ValueKey('llm_account_key'));
+      expect(tester.widget<TextField>(keyField).controller!.text, '••••••••');
+      await tester.tap(
+        find.byTooltip(AppLocalizationsEnUs().providerSurfacesShowKey),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Continue'), findsOneWidget);
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(keyField).controller!.text,
+          'secret-from-service');
+      expect(find.text('secret-from-service'), findsOneWidget);
+      await tester.tap(
+        find.byTooltip(AppLocalizationsEnUs().providerSurfacesHideKey),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(keyField).controller!.text, '••••••••');
+      expect(find.text('secret-from-service'), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('llm_account_submit')));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('https://gateway.example.test'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      final saved = (await service.listAccounts()).single;
+      expect(saved.credentialRef, 'shared-service-key');
+      expect(find.text('secret-from-service'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'legacy API key forms use the searchable bounded credential picker',
+    (tester) async {
+      final index = {
+        for (var i = 0; i < 18; i++)
+          'opencode-ref-$i': {
+            'connectorType': 'opencode-go',
+            'origin': 'https://opencode.ai',
+            'displayName': 'OpenCode key ${i.toString().padLeft(2, '0')}',
+          },
+      };
+      SharedPreferences.setMockInitialValues({
+        'provider_credential_accounts': jsonEncode(index),
+      });
+      final credentials = _MemoryCredentialStore()
+        ..values.addEntries([
+          for (var i = 0; i < 18; i++)
+            MapEntry('opencode-ref-$i', 'private-opencode-key-$i'),
+        ]);
+      final service = LlmAccountConnectorService(
+        preferences: _MemoryPreferences(),
+        credentialStore: credentials,
+      );
+      final providerEntries = ProviderEntriesNotifier(
+        credentialStore: credentials,
+        gatewayFactory: () async => _testGateway(service),
+      );
+      await providerEntries.ready;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            providerEntriesProvider.overrideWith((ref) => providerEntries),
+          ],
+          child: MaterialApp(
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: LlmAccountManagementPage(gateway: _testGateway(service)),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip(AppLocalizationsEnUs().llmAccountAdd));
+      await tester.pumpAndSettle();
+      await selectConnector(tester, 'opencode-go', 'api_key');
+      final endpoint = find.byWidgetPredicate(
+        (widget) =>
+            widget is TextField &&
+            widget.decoration?.hintText == 'https://opencode.ai/zen/go/v1',
+      );
+      await tester.enterText(endpoint, 'https://opencode.ai/zen/go/v1');
+      await tester.pumpAndSettle();
+      expect(find.byType(ProviderAccountReuseEntry), findsOneWidget);
+      final reuseEntry = find.byType(ProviderAccountReuseEntry);
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      final reuseRect = tester.getRect(reuseEntry);
+      await tester.tapAt(Offset(reuseRect.center.dx, reuseRect.top + 12));
+      await tester.pumpAndSettle();
+      final searchField = find.byWidgetPredicate(
+        (widget) =>
+            widget is TextField &&
+            widget.decoration?.hintText ==
+                AppLocalizationsEnUs().providerSurfacesSearchAccounts,
+      );
+      await tester.enterText(searchField, 'OpenCode key 17');
+      await tester.pumpAndSettle();
+      final candidateRow = find.widgetWithText(ListTile, 'OpenCode key 17');
+      expect(candidateRow, findsOneWidget);
+      await tester.tap(candidateRow);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(
+          find.byKey(const ValueKey('llm_account_name')),
+        ).controller!.text,
+        'OpenCode key 17',
+      );
+      expect(find.text('private-opencode-key-17'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'ordinary API key form keeps optional settings collapsed initially',
+    (tester) async {
+      final service = LlmAccountConnectorService(
+        preferences: _MemoryPreferences(),
+        credentialStore: _MemoryCredentialStore(),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: LlmAccountManagementPage(gateway: _testGateway(service)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip(AppLocalizationsEnUs().llmAccountAdd));
+      await tester.pumpAndSettle();
+      await openRoutes(tester, 'openai-compatibility');
+      final apiKeyRoute = find.byKey(const ValueKey('llm_route_api_key'));
+      await tester.ensureVisible(apiKeyRoute);
+      await tester.tap(apiKeyRoute);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ProviderFormSurface), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('llm_account_details')),
+          matching: find.byIcon(Icons.expand_more),
+        ),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'API key drafts survive switching to another provider and back',
+    (tester) async {
+      final service = LlmAccountConnectorService(
+        preferences: _MemoryPreferences(),
+        credentialStore: _MemoryCredentialStore(),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: LlmAccountManagementPage(gateway: _testGateway(service)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await openApiKeyForm(tester, 'openai-compatibility');
+      await tester.enterText(
+        find.byKey(const ValueKey('llm_account_name')),
+        'Typed custom draft',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('llm_provider_form_url')),
+        'https://draft.example.test/v1',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('llm_account_key')),
+        'typed-draft-key',
+      );
+      await tester.pumpAndSettle();
+
+      await selectConnector(tester, 'deepseek', 'api_key');
+      await selectCustom(tester);
+
+      expect(
+        tester.widget<TextField>(find.byKey(const ValueKey('llm_account_name')))
+            .controller!.text,
+        'Typed custom draft',
+      );
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const ValueKey('llm_provider_form_url')))
+            .controller!
+            .text,
+        'https://draft.example.test/v1',
+      );
+      expect(
+        tester.widget<TextField>(find.byKey(const ValueKey('llm_account_key')))
+            .controller!.text,
+        'typed-draft-key',
+      );
+    },
+  );
+
+  testWidgets(
+    'trusted API key connection test uses remote discovery without saving the draft',
+    (tester) async {
+      final requests = <RequestOptions>[];
+      final credentials = _MemoryCredentialStore();
+      final dio = Dio()
+        ..httpClientAdapter = _FunctionalAdapter((options) async {
+          requests.add(options);
+          return ResponseBody.fromString(
+            jsonEncode({'data': [{'id': 'gpt-test'}]}),
+            200,
+            headers: {Headers.contentTypeHeader: [Headers.jsonContentType]},
+          );
+        });
+      final service = LlmAccountConnectorService(
+        preferences: _MemoryPreferences(),
+        credentialStore: credentials,
+        dio: dio,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: LlmAccountManagementPage(gateway: _testGateway(service)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await openApiKeyForm(tester, 'openai-api');
+      await tester.enterText(
+        find.byKey(const ValueKey('llm_provider_form_url')),
+        'https://api.openai.com/v1',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('llm_account_key')),
+        'draft-secret-for-test',
+      );
+      final testButton = find.byKey(
+        const ValueKey('llm_account_test_connection'),
+      );
+      await tester.ensureVisible(testButton);
+      await tester.tap(testButton);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(AppLocalizationsEnUs().connectivityTestHttpSuccess),
+        findsOneWidget,
+      );
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Text &&
+              (widget.data?.contains('draft-secret-for-test') ?? false),
+        ),
+        findsNothing,
+      );
+      expect(requests, hasLength(1));
+      expect(requests.single.uri.origin, 'https://api.openai.com');
+      expect(
+        requests.single.headers['Authorization'],
+        'Bearer draft-secret-for-test',
+      );
+      expect(await service.listAccounts(), isEmpty);
+      expect(credentials.values, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'custom API key connection test requires consent for its exact origin',
+    (tester) async {
+      final requests = <RequestOptions>[];
+      final credentials = _MemoryCredentialStore();
+      final dio = Dio()
+        ..httpClientAdapter = _FunctionalAdapter((options) async {
+          requests.add(options);
+          return ResponseBody.fromString(
+            jsonEncode({'data': [{'id': 'custom-test-model'}]}),
+            200,
+            headers: {Headers.contentTypeHeader: [Headers.jsonContentType]},
+          );
+        });
+      final service = LlmAccountConnectorService(
+        preferences: _MemoryPreferences(),
+        credentialStore: credentials,
+        dio: dio,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: LlmAccountManagementPage(gateway: _testGateway(service)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await openApiKeyForm(tester, 'openai-compatibility');
+      await tester.enterText(
+        find.byKey(const ValueKey('llm_provider_form_url')),
+        'https://gateway.example.test/v1',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('llm_account_key')),
+        'custom-draft-secret',
+      );
+      final testButton = find.byKey(
+        const ValueKey('llm_account_test_connection'),
+      );
+      await tester.ensureVisible(testButton);
+      await tester.tap(testButton);
+      await tester.pumpAndSettle();
+
+      expect(find.text('https://gateway.example.test'), findsOneWidget);
+      expect(requests, isEmpty);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Cancel'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(requests, isEmpty);
+
+      await tester.ensureVisible(testButton);
+      await tester.tap(testButton);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(AppLocalizationsEnUs().connectivityTestHttpSuccess),
+        findsOneWidget,
+      );
+      expect(requests, hasLength(1));
+      expect(requests.single.uri.origin, 'https://gateway.example.test');
+      expect(
+        requests.single.headers['Authorization'],
+        'Bearer custom-draft-secret',
+      );
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Text &&
+              (widget.data?.contains('custom-draft-secret') ?? false),
+        ),
+        findsNothing,
+      );
+      expect(await service.listAccounts(), isEmpty);
+      expect(credentials.values, isEmpty);
+    },
+  );
+
+  test('API key connection testing blocks credential-bearing redirects', () async {
+    final requests = <RequestOptions>[];
+    final credentials = _MemoryCredentialStore();
+    final dio = Dio()
+      ..httpClientAdapter = _FunctionalAdapter((options) async {
+        requests.add(options);
+        return ResponseBody.fromString(
+          '',
+          302,
+          headers: {
+            'location': ['https://attacker.example.test/models'],
+          },
+        );
+      });
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: credentials,
+      dio: dio,
+    );
+    final draft = LlmAccount(
+      id: 'redirect-draft',
+      connectorType: 'openai-compatibility',
+      authType: 'api_key',
+      displayName: 'Redirect draft',
+      endpointConfig: {
+        'baseUrl': 'https://gateway.example.test/v1',
+        'apiProtocol': 'openai.chat_completions',
+      },
+    );
+
+    Object? error;
+    try {
+      await service.testApiKeyConnection(draft, apiKey: 'redirect-secret');
+    } catch (caught) {
+      error = caught;
+    }
+    expect(error, isA<LlmAccountConnectorException>());
+    expect(requests, hasLength(1));
+    expect(requests.single.uri.origin, 'https://gateway.example.test');
+    expect(error.toString(), isNot(contains('redirect-secret')));
+    expect(await service.listAccounts(), isEmpty);
+    expect(credentials.values, isEmpty);
+
+    Object? crossOriginError;
+    try {
+      await service.testApiKeyConnection(
+        LlmAccount(
+          id: 'cross-origin-draft',
+          connectorType: 'openai-compatibility',
+          authType: 'api_key',
+          displayName: 'Cross-origin draft',
+          endpointConfig: {
+            'baseUrl': 'https://gateway.example.test/v1',
+            'modelsUrl': 'https://attacker.example.test/models',
+            'apiProtocol': 'openai.chat_completions',
+          },
+        ),
+        apiKey: 'cross-origin-secret',
+      );
+    } catch (caught) {
+      crossOriginError = caught;
+    }
+    expect(crossOriginError, isA<LlmAccountConnectorException>());
+    expect(crossOriginError.toString(), isNot(contains('cross-origin-secret')));
+    expect(requests, hasLength(1));
+
+    expect(
+      service.supportsApiKeyConnectionTest(
+        LlmAccount(
+          id: 'unsupported-draft',
+          connectorType: 'openai-compatibility',
+          authType: 'api_key',
+          displayName: 'Unsupported draft',
+          endpointConfig: {'providerPresetId': 'agentrouter'},
+        ),
+      ),
+      isFalse,
+    );
+  });
+
+  testWidgets(
+    'API key form labels an unsupported provider connection test clearly',
+    (tester) async {
+      final service = LlmAccountConnectorService(
+        preferences: _MemoryPreferences(),
+        credentialStore: _MemoryCredentialStore(),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: LlmAccountManagementPage(gateway: _testGateway(service)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip(AppLocalizationsEnUs().llmAccountAdd));
+      await tester.pumpAndSettle();
+      await selectPreset(tester, 'agentrouter');
+
+      final testButton = tester.widget<TextButton>(
+        find.byKey(const ValueKey('llm_account_test_connection')),
+      );
+      expect(testButton.onPressed, isNull);
+      expect(
+        find.text(AppLocalizationsEnUs().connectivityTestUnsupportedMethod),
+        findsOneWidget,
+      );
+    },
+  );
+
 }
 
 Future<void> _openManagementDetail(WidgetTester tester, String title) async {
