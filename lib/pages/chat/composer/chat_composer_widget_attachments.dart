@@ -405,10 +405,19 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
       _pendingAttachments.add(att);
     });
     if (widget.editingMessageId == null && widget.conversationId != null) {
+      final draftAttachments = _draftAttachmentSnapshot();
       _conversationsNotifier.updateDraftInMemory(
         widget.conversationId!,
         _serializedEditorText,
-        draftAttachments: _draftAttachmentSnapshot(),
+        draftAttachments: draftAttachments,
+        draftInlineReferences: _draftInlineReferenceSnapshot,
+      );
+      _lastDraftInMemory = _serializedEditorText;
+      _lastDraftInMemoryAttSignature = _draftAttSignature(draftAttachments);
+      _lastDraftInMemoryInlineReferenceSignature =
+          _draftInlineReferenceSignature();
+      _lastDraftMemoryRevision = _conversationsNotifier.draftRevision(
+        widget.conversationId!,
       );
     }
     // 附件变化触发草稿保存（文字未变时原有 skip 逻辑靠签名识别）

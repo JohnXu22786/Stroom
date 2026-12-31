@@ -1231,20 +1231,27 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
   final List<Attachment> _removedEditAttachments = [];
 
   Timer? _draftTimer;
+  bool _flushedDraftForBackground = false;
 
   /// Tracks the last draft text that was saved, so we can avoid redundant
-  /// saves when the text hasn't actually changed.
-  String _lastSavedDraft = '';
+  /// writes to provider memory when the text hasn't actually changed. This is
+  /// distinct from durable persistence, which is acknowledged by saveDraftAndWait.
+  String _lastDraftInMemory = '';
+  int _lastDraftMemoryRevision = 0;
+  // Tracks the last revision acknowledged by durable storage separately from
+  // provider memory. Normal typing still uses the provider's 500ms timer.
+  int _lastDurableDraftRevision = 0;
+  String? _lastDurableDraftConversationId;
 
   /// Tracks the persisted occurrence metadata as well as its readable text.
   /// Replacing literal `@name` text with an inline token leaves serialized
   /// text unchanged, but still needs a draft write to retain the reference.
-  String _lastSavedDraftInlineReferenceSignature = '[]';
+  String _lastDraftInMemoryInlineReferenceSignature = '[]';
 
   /// Tracks the last saved attachment-draft signature (per-attachment
   /// id/hash/type), so attachment changes also trigger a draft save even
   /// when the text is unchanged.
-  List<String> _lastSavedDraftAttSignature = const [];
+  List<String> _lastDraftInMemoryAttSignature = const [];
 
   /// Tracks the previous send-button enabled state to avoid calling
   /// setState on every keystroke. Only triggers a rebuild when the
@@ -1278,6 +1285,13 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     )..addListener(() => _mentionOverlayEntry?.markNeedsBuild());
     HardwareKeyboard.instance.addHandler(_handleComposerGlobalKey);
     _conversationsNotifier = ref.read(conversationsProvider.notifier);
+    if (widget.conversationId != null) {
+      _lastDraftMemoryRevision = _conversationsNotifier.draftRevision(
+        widget.conversationId!,
+      );
+      _lastDurableDraftConversationId = widget.conversationId;
+      _lastDurableDraftRevision = _lastDraftMemoryRevision;
+    }
     _focusNode.addListener(_onComposerFocusChanged);
     _composerFocusScopeNode.addListener(_onComposerFocusChanged);
     _textController.addListener(_syncInlineReferenceRanges);
@@ -1300,20 +1314,21 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
 
     // Restore draft text for the current conversation, if any
     if (widget.initialDraftText.isNotEmpty) {
-      _lastSavedDraft = widget.initialDraftText;
+      _lastDraftInMemory = widget.initialDraftText;
       _restoreEditorTextWithReferences(
         widget.initialDraftText,
         widget.initialDraftInlineReferences,
       );
     }
-    _lastSavedDraftInlineReferenceSignature = _draftInlineReferenceSignature();
+    _lastDraftInMemoryInlineReferenceSignature =
+        _draftInlineReferenceSignature();
     _lastHadText = _textController.text.trim().isNotEmpty;
 
     // Restore the conversation's unsent attachment draft (if any).
     // Edit mode populates its own attachments below.
     if (widget.editingMessageId == null) {
       _restoreDraftAttachments(widget.initialDraftAttachments);
-      _lastSavedDraftAttSignature = _draftAttSignature();
+      _lastDraftInMemoryAttSignature = _draftAttSignature();
     }
 
     // If entering edit mode, pre-fill with the message text
@@ -1330,9 +1345,9 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
         widget.editingInlineReferences,
         mergeSelections: true,
       );
-      _lastSavedDraftInlineReferenceSignature =
+      _lastDraftInMemoryInlineReferenceSignature =
           _draftInlineReferenceSignature();
-      _lastSavedDraft = widget.editingMessageText!;
+      _lastDraftInMemory = widget.editingMessageText!;
       _lastHadText = widget.editingMessageText!.trim().isNotEmpty;
       _loadEditingAttachments(widget.editingMessageAttachments);
       // Arm the data-loss warning: the pill replaces the edit capsule on
@@ -1870,9 +1885,9 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
           widget.editingInlineReferences,
           mergeSelections: true,
         );
-        _lastSavedDraftInlineReferenceSignature =
+        _lastDraftInMemoryInlineReferenceSignature =
             _draftInlineReferenceSignature();
-        _lastSavedDraft = widget.editingMessageText!;
+        _lastDraftInMemory = widget.editingMessageText!;
         _lastHadText = widget.editingMessageText!.trim().isNotEmpty;
         // Auto-focus the text field so keyboard appears on mobile
         _focusNode.requestFocus();
@@ -1892,9 +1907,9 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
         _draftTimer?.cancel();
         _textController.clear();
         _selectedSkillContentSnapshots.clear();
-        _lastSavedDraft = '';
-        _lastSavedDraftAttSignature = const [];
-        _lastSavedDraftInlineReferenceSignature = '[]';
+        _lastDraftInMemory = '';
+        _lastDraftInMemoryAttSignature = const [];
+        _lastDraftInMemoryInlineReferenceSignature = '[]';
         _lastHadText = false;
         _discardPendingEditReplacements(
           oldWidget.editingMessageAttachments,
@@ -1907,12 +1922,15 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
           widget.initialDraftText,
           widget.initialDraftInlineReferences,
         );
-        _lastSavedDraft = widget.initialDraftText;
-        _lastSavedDraftInlineReferenceSignature =
+        _lastDraftInMemory = widget.initialDraftText;
+        _lastDraftInMemoryInlineReferenceSignature =
             _draftInlineReferenceSignature();
         _lastHadText = _textController.text.trim().isNotEmpty;
         _restoreDraftAttachments(widget.initialDraftAttachments);
-        _lastSavedDraftAttSignature = _draftAttSignature();
+        _lastDraftInMemoryAttSignature = _draftAttSignature();
+        _lastDraftMemoryRevision = widget.conversationId == null
+            ? 0
+            : _conversationsNotifier.draftRevision(widget.conversationId!);
       }
       return;
     }
@@ -1961,6 +1979,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
         // 快照旧内容；且不能在 didUpdateWidget（构建阶段）同步修改
         // provider（Riverpod 调试断言），推迟到帧后执行。
         final oldConvId = oldWidget.conversationId;
+        final oldDraftRevision = _lastDraftMemoryRevision;
         final oldTextSnapshot = _serializedEditorText;
         final oldAttsSnapshot = _draftAttachmentSnapshot(oldWidget);
         final oldInlineReferences = _draftInlineReferenceSnapshot;
@@ -1970,8 +1989,9 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
           try {
             ref
                 .read(conversationsProvider.notifier)
-                .saveDraft(
+                .saveDraftIfRevision(
                   oldConvId,
+                  oldDraftRevision,
                   oldTextSnapshot,
                   draftAttachments: oldAttsSnapshot,
                   draftInlineReferences: oldInlineReferences,
@@ -1989,14 +2009,17 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
           widget.initialDraftText,
           widget.initialDraftInlineReferences,
         );
-        _lastSavedDraft = widget.initialDraftText;
-        _lastSavedDraftInlineReferenceSignature =
+        _lastDraftInMemory = widget.initialDraftText;
+        _lastDraftInMemoryInlineReferenceSignature =
             _draftInlineReferenceSignature();
         _lastHadText = widget.initialDraftText.trim().isNotEmpty;
         // 附件草稿同样按对话隔离：切走时已保存旧对话快照，切回时
         // 加载新对话的草稿附件（替换当前 pending）。
         _restoreDraftAttachments(widget.initialDraftAttachments);
-        _lastSavedDraftAttSignature = _draftAttSignature();
+        _lastDraftInMemoryAttSignature = _draftAttSignature();
+        _lastDraftMemoryRevision = widget.conversationId == null
+            ? 0
+            : _conversationsNotifier.draftRevision(widget.conversationId!);
       }
     }
   }
@@ -2125,11 +2148,31 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     // Save draft immediately when the app goes to background, is hidden,
     // or is about to be terminated. This ensures unsent text is preserved
     // even if dispose() never runs (e.g. app was killed by OS).
+    if (state == AppLifecycleState.resumed) {
+      _flushedDraftForBackground = false;
+      return;
+    }
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.detached ||
         state == AppLifecycleState.hidden) {
+      if (_flushedDraftForBackground) return;
+      _flushedDraftForBackground = true;
       _draftTimer?.cancel();
-      _saveDraftImmediately(widget);
+      // Flush the provider's own 500ms timer too. The composer may already
+      // regard this exact snapshot as saved even though it is not durable yet.
+      unawaited(
+        _flushDraftForLifecycle(widget)
+            .then((saved) {
+              if (!saved) {
+                _flushedDraftForBackground = false;
+                debugPrint('[ChatComposer] lifecycle draft save failed');
+              }
+            })
+            .catchError((Object e) {
+              _flushedDraftForBackground = false;
+              debugPrint('[ChatComposer] lifecycle draft save failed: $e');
+            }),
+      );
     }
   }
 
@@ -2160,6 +2203,12 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
           _pendingAttachments.removeAt(index);
           _pendingImageBytes.remove(event.before.id);
         });
+        if (event.messageId == null) {
+          _lastDraftInMemoryAttSignature = _draftAttSignature();
+          _lastDraftMemoryRevision = _conversationsNotifier.draftRevision(
+            event.conversationId,
+          );
+        }
         return;
       }
       final updated = Attachment.fromMap(
@@ -2172,6 +2221,12 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
         _pendingAttachments[index] = updated;
         if (!updated.missingOriginal) _pendingImageBytes.remove(updated.id);
       });
+      if (event.messageId == null) {
+        _lastDraftInMemoryAttSignature = _draftAttSignature();
+        _lastDraftMemoryRevision = _conversationsNotifier.draftRevision(
+          event.conversationId,
+        );
+      }
       if (!updated.missingOriginal) {
         unawaited(_restoreDraftAttachmentPayload(updated));
       }

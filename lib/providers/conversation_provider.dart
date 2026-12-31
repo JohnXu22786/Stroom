@@ -692,6 +692,14 @@ final conversationsInitialLoadProvider = FutureProvider<void>((ref) async {
 });
 
 class ConversationsNotifier extends StateNotifier<List<Conversation>> {
+  final Map<String, ({
+    int token,
+    String text,
+    List<Attachment>? attachments,
+    List<InlineMessageReference>? references,
+  })> _teardownDrafts = {};
+  int _teardownDraftToken = 0;
+  final Map<String, int> _draftRevisionByConversation = {};
   final Map<String, int> _temporaryVisibilityRequestById = {};
   final Set<String> _visibleTemporaryConversationIds = {};
   final Map<String, int> _temporaryGenerationHoldsById = {};
@@ -705,6 +713,8 @@ class ConversationsNotifier extends StateNotifier<List<Conversation>> {
   corruptConversationBackupWriter;
   @visibleForTesting
   final Future<void> Function()? corruptConversationBackupAfterWrite;
+  @visibleForTesting
+  final Future<void> Function()? beforeConversationPersistForTesting;
   List<dynamic> _unparsedConversationRecords = [];
   String? _corruptConversationDataAwaitingBackup;
   String? _corruptConversationRecoveryGuard;
@@ -715,6 +725,7 @@ class ConversationsNotifier extends StateNotifier<List<Conversation>> {
     this._ref, {
     @visibleForTesting this.corruptConversationBackupWriter,
     @visibleForTesting this.corruptConversationBackupAfterWrite,
+    @visibleForTesting this.beforeConversationPersistForTesting,
   }) : super([]);
 
   List<Conversation> get currentConversations => state;
@@ -780,6 +791,55 @@ class ConversationsNotifier extends StateNotifier<List<Conversation>> {
 
   Timer? _persistTimer;
 
+  /// Captures a composer snapshot without changing provider state. Composer
+  /// disposal can happen while Riverpod is finalizing a widget subtree, so the
+  /// snapshot is merged either in a later microtask or in this notifier's
+  /// final persistence pass.
+  int? stageDraftForTeardown(
+    String conversationId,
+    String draftText, {
+    List<Attachment>? draftAttachments,
+    List<InlineMessageReference>? draftInlineReferences,
+    int? expectedDraftRevision,
+  }) {
+    if (expectedDraftRevision != null &&
+        draftRevision(conversationId) != expectedDraftRevision) {
+      return null;
+    }
+    final token = ++_teardownDraftToken;
+    _teardownDrafts[conversationId] = (
+      token: token,
+      text: draftText,
+      attachments: draftAttachments,
+      references: draftInlineReferences,
+    );
+    return token;
+  }
+
+  /// Monotonic in-memory ownership revision; it does not imply durability.
+  int draftRevision(String conversationId) =>
+      _draftRevisionByConversation[conversationId] ?? 0;
+
+  /// Applies a staged snapshot after widget teardown and starts the normal
+  /// serialized persistence path. A newer draft mutation invalidates the token.
+  Future<void> flushStagedDraft(String conversationId, int token) async {
+    if (!mounted) return;
+    final staged = _teardownDrafts[conversationId];
+    if (staged == null || staged.token != token) return;
+    _teardownDrafts.remove(conversationId);
+    _updateDraft(
+      conversationId,
+      staged.text,
+      staged.attachments,
+      staged.references,
+    );
+    final saved = await _persistNowChecked();
+    if (!saved && mounted) {
+      // Retry current state, never restore the stale teardown payload.
+      await _persistNowChecked();
+    }
+  }
+
   /// Whether the initial async _load has completed at least once.
   /// Used to skip a no-op persist triggered before any data has loaded.
   bool _loadHasRun = false;
@@ -795,6 +855,22 @@ class ConversationsNotifier extends StateNotifier<List<Conversation>> {
   void dispose() {
     _temporaryTimer?.cancel();
     _temporaryTimer = null;
+    // Merge only while the conversation still exists. This mutates the
+    // notifier-owned model before its final snapshot, without notifying
+    // Riverpod during provider teardown.
+    for (final entry in _teardownDrafts.entries) {
+      final index = state.indexWhere((c) => c.id == entry.key);
+      if (index < 0) continue;
+      final staged = entry.value;
+      final conversation = state[index];
+      conversation.draftText = staged.text;
+      conversation.draftInlineReferences = staged.references ??
+          (staged.text.isEmpty ? const [] : conversation.draftInlineReferences);
+      if (staged.attachments != null) {
+        conversation.draftAttachments = staged.attachments!;
+      }
+    }
+    _teardownDrafts.clear();
     _persistNow();
     super.dispose();
   }
@@ -1006,6 +1082,11 @@ class ConversationsNotifier extends StateNotifier<List<Conversation>> {
                   updated[updated.indexOf(o.file)] = after;
                 }
                 if (i < 0) {
+                  // Recovery changes the provider-owned draft attachment
+                  // identity. Invalidate any older staged composer snapshot.
+                  _teardownDrafts.remove(c.id);
+                  _draftRevisionByConversation[c.id] =
+                      draftRevision(c.id) + 1;
                   c.draftAttachments = updated;
                 } else {
                   if (copied.add(c)) c.messages = [...c.messages];
@@ -1044,6 +1125,10 @@ class ConversationsNotifier extends StateNotifier<List<Conversation>> {
       for (final c in state) {
         final draft = c.draftAttachments.indexOf(from);
         if (draft >= 0) {
+          // A relink is a newer provider-owned draft mutation. Invalidate a
+          // staged composer snapshot so it cannot restore the old path.
+          _teardownDrafts.remove(c.id);
+          _draftRevisionByConversation[c.id] = draftRevision(c.id) + 1;
           c.draftAttachments = [...c.draftAttachments]..[draft] = to;
           _ref.read(attachmentRelinkProvider.notifier).state = (
             conversationId: c.id,
