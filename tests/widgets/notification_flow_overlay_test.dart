@@ -228,7 +228,8 @@ void main() {
   testWidgets('notification actions use aligned plain text controls',
       (tester) async {
     final container = await _pumpOverlay(tester);
-    await _announce(tester, container, _payload('plain-actions:1', 'Action title'));
+    await _announce(
+        tester, container, _payload('plain-actions:1', 'Action title'));
     await _waitForBall(tester);
     await tester.tap(find.byIcon(Icons.notifications_active));
     await tester.pumpAndSettle();

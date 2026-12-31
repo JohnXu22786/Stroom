@@ -1741,7 +1741,8 @@ class _NotificationRow extends ConsumerWidget {
                   Padding(
                     padding: const EdgeInsetsDirectional.only(start: 33),
                     child: Align(
-                        alignment: AlignmentDirectional.centerStart, child: action),
+                        alignment: AlignmentDirectional.centerStart,
+                        child: action),
                   ),
                   Align(alignment: AlignmentDirectional.centerEnd, child: read)
                 ]);
@@ -1752,7 +1753,8 @@ class _NotificationRow extends ConsumerWidget {
                     child: Padding(
                       padding: const EdgeInsetsDirectional.only(start: 33),
                       child: Align(
-                          alignment: AlignmentDirectional.centerStart, child: action),
+                          alignment: AlignmentDirectional.centerStart,
+                          child: action),
                     )),
                 Flexible(
                     child: Align(
