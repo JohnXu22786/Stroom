@@ -16,23 +16,135 @@ class _ComposerPanelRoute extends DialogRoute<void> {
     required super.themes,
     required super.barrierColor,
     super.requestFocus,
+    required this.reducedMotion,
+    this.initialBarrierProgress = 0,
   });
+
+  final bool reducedMotion;
+  final double initialBarrierProgress;
+  bool _barrierTransferred = false;
+  Animation<double>? _observedAnimation;
+  double? _reverseStartValue;
+  double? _reverseStartOpacity;
+
+  void transferBarrier() {
+    _barrierTransferred = true;
+    changedInternalState();
+  }
+
+  @override
+  TickerFuture didPush() {
+    final push = super.didPush();
+    _observedAnimation = animation;
+    _observedAnimation?.addStatusListener(_onAnimationStatusChanged);
+    return push;
+  }
+
+  void _onAnimationStatusChanged(AnimationStatus status) {
+    if (status == AnimationStatus.reverse && _reverseStartValue == null) {
+      final value = animation?.value ?? 0;
+      final opacity = _barrierOpacity(value);
+      _reverseStartValue = value;
+      _reverseStartOpacity = opacity;
+    }
+    changedInternalState();
+  }
+
+  double _barrierOpacity(double progress) {
+    if (_barrierTransferred) return 0;
+    final reverseStart = _reverseStartValue;
+    if (reverseStart != null) {
+      if (reverseStart <= 0) return 0;
+      return ((_reverseStartOpacity ?? 0) * progress / reverseStart).clamp(
+        0.0,
+        1.0,
+      );
+    }
+    return initialBarrierProgress +
+        (1 - initialBarrierProgress) * barrierCurve.transform(progress);
+  }
+
+  double get currentBarrierOpacity => _barrierOpacity(animation?.value ?? 0);
+
+  @override
+  bool didPop(void result) {
+    final value = animation?.value ?? 0;
+    final opacity = _barrierOpacity(value);
+    _reverseStartValue = value;
+    _reverseStartOpacity = opacity;
+    return super.didPop(result);
+  }
+
+  @override
+  void dispose() {
+    _observedAnimation?.removeStatusListener(_onAnimationStatusChanged);
+    super.dispose();
+  }
+
+  @override
+  Duration get transitionDuration =>
+      reducedMotion ? Duration.zero : const Duration(milliseconds: 240);
+
+  @override
+  Duration get reverseTransitionDuration =>
+      reducedMotion ? Duration.zero : const Duration(milliseconds: 180);
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    if (reducedMotion) return child;
+    final transform = CurvedAnimation(
+      parent: animation,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    );
+    return FadeTransition(
+      opacity: animation,
+      child: AnimatedBuilder(
+        animation: transform,
+        child: ScaleTransition(
+          alignment: Alignment.bottomCenter,
+          scale: transform.drive(
+            Tween<double>(
+              begin: .95,
+              end: 1,
+            ).chain(CurveTween(curve: Curves.easeOutCubic)),
+          ),
+          child: child,
+        ),
+        builder: (context, scaledChild) => Transform.translate(
+          key: const ValueKey('composer-panel-translation'),
+          offset: Offset(0, 10 * (1 - transform.value)),
+          child: scaledChild,
+        ),
+      ),
+    );
+  }
 
   VoidCallback? remeasure;
 
   @override
-  Widget buildModalBarrier() => AnimatedModalBarrier(
-    color: animation!.drive(
-      ColorTween(
-        begin: Colors.transparent,
-        end: barrierColor,
-      ).chain(CurveTween(curve: barrierCurve)),
-    ),
-    semanticsLabel: barrierLabel,
-    onDismiss: () {
-      if (isCurrent) navigator?.pop();
-    },
-  );
+  Widget buildModalBarrier() {
+    final scrimColor = barrierColor ?? Colors.transparent;
+    return AnimatedBuilder(
+      animation: animation!,
+      builder: (context, _) => AnimatedModalBarrier(
+        color: AlwaysStoppedAnimation(
+          scrimColor.withValues(
+            alpha: scrimColor.a * _barrierOpacity(animation!.value),
+          ),
+        ),
+        semanticsLabel: barrierLabel,
+        onDismiss: () {
+          if (isCurrent) navigator?.pop();
+        },
+      ),
+    );
+  }
 }
 
 extension _ChatComposerPanelsExt on ChatComposerWidgetState {
@@ -43,6 +155,9 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
   int get _mentionVisibleItemCount => _visibleMentionItems.length;
 
   List<_ReferenceItem> get _visibleMentionItems {
+    if (_mentionOverlayClosing && _mentionExitingItems != null) {
+      return _mentionExitingItems!;
+    }
     final query = (_mentionQuery ?? '').trim().toLowerCase();
     final skills = _mentionCategory == 'tool'
         ? const <LocalSkillDescriptor>[]
@@ -88,13 +203,20 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
     _mentionQuery = query;
     _mentionHighlightedIndex = 0;
     _mentionPanelOpen = true;
+    _mentionOverlayClosing = false;
+    _mentionExitingItems = null;
+    _mentionExitingLoading = false;
     if (_mentionOverlayEntry == null) {
       final overlay = Overlay.of(context, rootOverlay: true);
       _mentionOverlayEntry = OverlayEntry(builder: _buildReferenceOverlay);
       overlay.insert(_mentionOverlayEntry!);
-    } else {
-      _mentionOverlayEntry!.markNeedsBuild();
     }
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _mentionTransitionController.value = 1;
+    } else {
+      _mentionTransitionController.forward();
+    }
+    _mentionOverlayEntry?.markNeedsBuild();
     if (!_mentionCatalogLoaded && !_mentionCatalogLoading) {
       unawaited(_loadMentionSkillCatalog());
     }
@@ -121,21 +243,47 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
     }
   }
 
-  void _dismissReferenceChooser() {
+  void _dismissReferenceChooser({bool immediate = false}) {
     final entry = _mentionOverlayEntry;
-    _mentionOverlayEntry = null;
+    if (entry != null && !_mentionOverlayClosing) {
+      _mentionExitingItems ??= _visibleMentionItems;
+      _mentionExitingLoading = _mentionCatalogLoading;
+    }
     _mentionPanelOpen = false;
+    _mentionCatalogRequestId++;
+    _mentionCatalogLoading = false;
+    if (entry != null &&
+        !immediate &&
+        !MediaQuery.disableAnimationsOf(context)) {
+      if (_mentionOverlayClosing) return;
+      _mentionOverlayClosing = true;
+      _mentionTransitionController.reverse().whenComplete(() {
+        if (identical(entry, _mentionOverlayEntry) && _mentionOverlayClosing) {
+          _mentionOverlayEntry = null;
+          _mentionOverlayClosing = false;
+          _resetDismissedMentionChooser();
+          entry.remove();
+          entry.dispose();
+        }
+      });
+    } else if (entry != null) {
+      _mentionOverlayEntry = null;
+      _mentionOverlayClosing = false;
+      _resetDismissedMentionChooser();
+      _mentionTransitionController.value = 0;
+      entry.remove();
+      entry.dispose();
+    }
+  }
+
+  void _resetDismissedMentionChooser() {
+    _mentionExitingItems = null;
+    _mentionExitingLoading = false;
     _mentionCategory = 'all';
     _mentionQuery = null;
     _mentionStartOffset = null;
     _mentionEndOffset = null;
     _mentionHighlightedIndex = 0;
-    _mentionCatalogRequestId++;
-    _mentionCatalogLoading = false;
-    if (entry != null) {
-      entry.remove();
-      entry.dispose();
-    }
   }
 
   void _moveMentionHighlight(int delta) {
@@ -166,6 +314,7 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
   }
 
   void _selectReferenceItem(_ReferenceItem item) {
+    _mentionExitingItems = _visibleMentionItems;
     final undoSnapshot = _captureInlineEditorSnapshot();
     if (item.skill) {
       _skillNames[item.id] = item.name;
@@ -219,9 +368,6 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
     final left = (origin.dx + target.size.width / 2 - panelWidth / 2)
         .clamp(8.0, maxLeft)
         .toDouble();
-    final top = (origin.dy - panelHeight - 8)
-        .clamp(safeTop, overlay.size.height - panelHeight)
-        .toDouble();
     final strings = AppLocalizations.of(overlayContext)!;
     final cs = Theme.of(overlayContext).colorScheme;
     final panel = Material(
@@ -232,164 +378,197 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
       surfaceTintColor: Colors.transparent,
       borderRadius: BorderRadius.circular(24),
       clipBehavior: Clip.antiAlias,
-      child: SizedBox(
-        height: panelHeight,
-        child: Column(
-          mainAxisSize: MainAxisSize.max,
-          children: [
-            SizedBox(
-              height: 54,
-              child: Padding(
-                padding: const EdgeInsets.only(left: 20, right: 8),
-                child: Row(
-                  children: [
-                    Expanded(
+      child: AnimatedSize(
+        alignment: Alignment.bottomCenter,
+        duration: MediaQuery.disableAnimationsOf(overlayContext)
+            ? Duration.zero
+            : const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
+        clipBehavior: Clip.hardEdge,
+        child: SizedBox(
+          height: panelHeight,
+          child: Column(
+            mainAxisSize: MainAxisSize.max,
+            children: [
+              SizedBox(
+                height: 54,
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 20, right: 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          strings.chatReferenceSearch,
+                          style: Theme.of(overlayContext).textTheme.bodyMedium
+                              ?.copyWith(color: cs.onSurfaceVariant),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: strings.searchClose,
+                        onPressed: _dismissReferenceChooser,
+                        icon: Icon(Icons.close, color: cs.primary),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if ((_mentionOverlayClosing
+                      ? _mentionExitingLoading
+                      : _mentionCatalogLoading) &&
+                  items.isEmpty)
+                SizedBox(
+                  height: contentHeight,
+                  child: Center(
+                    child: SizedBox.square(
+                      dimension: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        semanticsLabel: strings.chatLoadingConversation,
+                      ),
+                    ),
+                  ),
+                )
+              else if (items.isEmpty)
+                SizedBox(
+                  height: contentHeight,
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
                       child: Text(
-                        strings.chatReferenceSearch,
+                        _mentionCatalogFailed
+                            ? strings.skillPickerNoMatches
+                            : strings.chatReferenceNoMatches,
                         style: Theme.of(overlayContext).textTheme.bodyMedium
                             ?.copyWith(color: cs.onSurfaceVariant),
                       ),
                     ),
-                    IconButton(
-                      tooltip: strings.searchClose,
-                      onPressed: _dismissReferenceChooser,
-                      icon: Icon(Icons.close, color: cs.primary),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            if (_mentionCatalogLoading && items.isEmpty)
-              SizedBox(
-                height: contentHeight,
-                child: Center(
-                  child: SizedBox.square(
-                    dimension: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      semanticsLabel: strings.chatLoadingConversation,
-                    ),
                   ),
-                ),
-              )
-            else if (items.isEmpty)
-              SizedBox(
-                height: contentHeight,
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: Text(
-                      _mentionCatalogFailed
-                          ? strings.skillPickerNoMatches
-                          : strings.chatReferenceNoMatches,
-                      style: Theme.of(overlayContext).textTheme.bodyMedium
-                          ?.copyWith(color: cs.onSurfaceVariant),
-                    ),
-                  ),
-                ),
-              )
-            else
-              SizedBox(
-                height: contentHeight,
-                child: ListView.builder(
-                  controller: _mentionListScrollController,
-                  shrinkWrap: true,
-                  padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-                  itemExtent: 54,
-                  itemCount: items.length,
-                  itemBuilder: (context, index) {
-                    final item = items[index];
-                    final accent = item.skill
-                        ? cs.primary
-                        : const Color(0xFF16A893);
-                    final selected = index == _mentionHighlightedIndex;
-                    final kind = item.skill ? strings.chatSkills : 'MCP';
-                    return Semantics(
-                      button: true,
-                      selected: selected,
-                      label: '${item.name}, $kind',
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 2),
-                        child: Material(
-                          color: selected
-                              ? cs.primary.withValues(alpha: .12)
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(16),
-                          child: InkWell(
-                            key: ValueKey(
-                              'chat-reference-option-${item.skill ? 'skill' : 'tool'}-${item.id}',
-                            ),
+                )
+              else
+                SizedBox(
+                  height: contentHeight,
+                  child: ListView.builder(
+                    controller: _mentionListScrollController,
+                    shrinkWrap: true,
+                    padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                    itemExtent: 54,
+                    itemCount: items.length,
+                    itemBuilder: (context, index) {
+                      final item = items[index];
+                      final accent = item.skill
+                          ? cs.primary
+                          : const Color(0xFF16A893);
+                      final selected = index == _mentionHighlightedIndex;
+                      final kind = item.skill ? strings.chatSkills : 'MCP';
+                      return Semantics(
+                        button: true,
+                        selected: selected,
+                        label: '${item.name}, $kind',
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 2),
+                          child: Material(
+                            color: selected
+                                ? cs.primary.withValues(alpha: .12)
+                                : Colors.transparent,
                             borderRadius: BorderRadius.circular(16),
-                            onTap: () => _selectReferenceItem(item),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
+                            child: InkWell(
+                              key: ValueKey(
+                                'chat-reference-option-${item.skill ? 'skill' : 'tool'}-${item.id}',
                               ),
-                              child: Row(
-                                children: [
-                                  Container(
-                                    width: 34,
-                                    height: 34,
-                                    decoration: BoxDecoration(
-                                      color: accent.withValues(alpha: .14),
-                                      borderRadius: BorderRadius.circular(11),
+                              borderRadius: BorderRadius.circular(16),
+                              onTap: () => _selectReferenceItem(item),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      width: 34,
+                                      height: 34,
+                                      decoration: BoxDecoration(
+                                        color: accent.withValues(alpha: .14),
+                                        borderRadius: BorderRadius.circular(11),
+                                      ),
+                                      child: Icon(
+                                        item.skill
+                                            ? Icons.auto_awesome_outlined
+                                            : Icons.build_outlined,
+                                        size: 20,
+                                        color: accent,
+                                      ),
                                     ),
-                                    child: Icon(
-                                      item.skill
-                                          ? Icons.auto_awesome_outlined
-                                          : Icons.build_outlined,
-                                      size: 20,
-                                      color: accent,
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Text(
+                                        item.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: Theme.of(overlayContext)
+                                            .textTheme
+                                            .bodyLarge,
+                                      ),
                                     ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Text(
-                                      item.name,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      kind,
                                       style: Theme.of(overlayContext)
                                           .textTheme
-                                          .bodyLarge,
+                                          .labelLarge
+                                          ?.copyWith(color: accent),
                                     ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    kind,
-                                    style: Theme.of(overlayContext)
-                                        .textTheme
-                                        .labelLarge
-                                        ?.copyWith(color: accent),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                    );
-                  },
+                      );
+                    },
+                  ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
     return Positioned(
       left: left,
-      top: top,
-      child: TapRegion(
-        groupId: chatComposerTapRegionGroupId,
-        onTapOutside: (_) => _dismissReferenceChooser(),
-        child: TweenAnimationBuilder<double>(
-          tween: Tween(begin: 0, end: 1),
-          duration: const Duration(milliseconds: 180),
-          curve: Curves.easeOutCubic,
-          child: SizedBox(width: panelWidth, child: panel),
-          builder: (context, value, child) => Transform.translate(
-            offset: Offset(0, 8 * (1 - value)),
-            child: Opacity(opacity: value, child: child),
+      bottom: overlay.size.height - origin.dy + 8,
+      child: IgnorePointer(
+        key: const ValueKey('chat-reference-exiting-pointer'),
+        ignoring: _mentionOverlayClosing,
+        child: TapRegion(
+          groupId: chatComposerTapRegionGroupId,
+          onTapOutside: _mentionOverlayClosing
+              ? null
+              : (_) => _dismissReferenceChooser(),
+          child: ExcludeSemantics(
+            key: const ValueKey('chat-reference-exiting-semantics'),
+            excluding: _mentionOverlayClosing,
+            child: FadeTransition(
+              key: const ValueKey('chat-reference-transition'),
+              opacity: _mentionTransitionController,
+              child: SlideTransition(
+                position: _mentionTransitionController.drive(
+                  Tween<Offset>(
+                    begin: const Offset(0, .025),
+                    end: Offset.zero,
+                  ).chain(CurveTween(curve: Curves.easeOutCubic)),
+                ),
+                child: ScaleTransition(
+                  alignment: Alignment.bottomCenter,
+                  scale: _mentionTransitionController.drive(
+                    Tween<double>(
+                      begin: .95,
+                      end: 1,
+                    ).chain(CurveTween(curve: Curves.easeOutCubic)),
+                  ),
+                  child: SizedBox(width: panelWidth, child: panel),
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -401,6 +580,15 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
     double width = 460,
     VoidCallback? back,
   }) {
+    final outgoingRoute = _panelRoutes
+        .where(
+          (existing) => existing.animation?.status == AnimationStatus.reverse,
+        )
+        .lastOrNull;
+    final initialBarrierProgress = outgoingRoute == null
+        ? 0.0
+        : outgoingRoute.currentBarrierOpacity;
+    outgoingRoute?.transferBarrier();
     final box = context.findRenderObject() as RenderBox;
     final overlay =
         Navigator.of(context).overlay!.context.findRenderObject() as RenderBox;
@@ -445,6 +633,8 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
       themes: InheritedTheme.capture(from: context, to: navigator.context),
       // Composer panels must not take focus from the composing field.
       requestFocus: false,
+      reducedMotion: MediaQuery.disableAnimationsOf(context),
+      initialBarrierProgress: initialBarrierProgress,
       barrierColor: Theme.of(context).colorScheme.scrim.withValues(alpha: .12),
       builder: (ctx) {
         return LayoutBuilder(
@@ -511,7 +701,9 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
                     elevation: 5,
                     shadowColor: cs.shadow.withValues(alpha: .25),
                     surfaceTintColor: Colors.transparent,
-                    insetAnimationDuration: const Duration(milliseconds: 100),
+                    insetAnimationDuration: route.reducedMotion
+                        ? Duration.zero
+                        : const Duration(milliseconds: 100),
                     insetPadding: EdgeInsets.fromLTRB(
                       14,
                       compact ? 0 : 12,

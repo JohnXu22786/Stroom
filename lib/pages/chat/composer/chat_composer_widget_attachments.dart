@@ -57,6 +57,9 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
 
   Future<void> _pickFromCamera() async {
     final origin = _capturePendingAttachmentOrigin();
+    setState(() {
+      _cameraCapturePreviewMotionKey = null;
+    });
     final restoreFocus = _focusNode.hasFocus;
     if (restoreFocus) _focusNode.unfocus();
     try {
@@ -70,7 +73,11 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
               captureDestinationKey: _cameraPreviewDestinationKey,
               onCapturedPreview: (bytes) async {
                 if (!mounted) return;
-                setState(() => _cameraCapturePreview = bytes);
+                setState(() {
+                  _cameraCapturePreview = bytes;
+                  _cameraCapturePreviewMotionKey =
+                      'camera_capture_preview_item_${UniqueKey()}';
+                });
                 await WidgetsBinding.instance.endOfFrame;
                 if (!mounted) return;
                 final destination = _cameraPreviewDestinationKey.currentContext;
@@ -264,6 +271,10 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
       fileName: fileName,
       bytes: bytes,
       origin: attachmentOrigin,
+      previewBytes: clearCameraPreview ? _cameraCapturePreview : null,
+      previewMotionKey: clearCameraPreview
+          ? _cameraCapturePreviewMotionKey
+          : null,
     );
     setState(() {
       _pendingAttachmentImports.add(pending);
@@ -385,6 +396,10 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
           conversationId: attachmentOrigin.conversationId,
         ),
       );
+    }
+    if (pending.previewBytes != null) {
+      _cameraPreviewAttachmentKeys[att.id] =
+          pending.previewMotionKey ?? 'camera_capture_preview_item_${att.id}';
     }
     setState(() {
       _pendingAttachments.add(att);
@@ -531,6 +546,7 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
     final conversationId = composerAtStart.conversationId;
     final editingMessageId = composerAtStart.editingMessageId;
     final att = _pendingAttachments[index];
+    _cameraPreviewAttachmentKeys.remove(att.id);
     final cacheConversationId = att.conversationId ?? conversationId;
     _pendingImageBytes.remove(att.id);
     _pendingAttachmentEditRequests.remove(att.id);

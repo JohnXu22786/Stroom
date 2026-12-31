@@ -1,8 +1,13 @@
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image/image.dart' as image;
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/pages/chat/composer/chat_composer_widget.dart';
@@ -75,6 +80,7 @@ void main() {
     expect(camera.initialized, isTrue);
     await tester.tap(find.byKey(const ValueKey('inline-camera-back')));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
     await tester.pump();
 
     expect(find.text('draft text'), findsOneWidget);
@@ -84,9 +90,98 @@ void main() {
       findsNothing,
     );
   });
+
+  testWidgets('captured thumbnail stays visible through attachment import', (
+    tester,
+  ) async {
+    final tempRoot = Directory.systemTemp.createTempSync('stroom_camera_');
+    final previousPathProvider = PathProviderPlatform.instance;
+    PathProviderPlatform.instance = _FakePathProviderPlatform(tempRoot.path);
+    addTearDown(() {
+      PathProviderPlatform.instance = previousPathProvider;
+      tempRoot.deleteSync(recursive: true);
+    });
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final photo = Uint8List.fromList(
+      image.encodePng(image.Image(width: 2, height: 2)),
+    );
+    final camera = _FakeCameraSession(
+      picture: Future.value(XFile.fromData(photo, name: 'camera.png')),
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          locale: const Locale('en', 'US'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          home: Scaffold(
+            body: Column(
+              children: [
+                const Expanded(child: SizedBox.expand()),
+                ChatComposerWidget(
+                  onSend: (_, __) {},
+                  onStop: () {},
+                  onModelSelected: (_) {},
+                  onEnabledToolsChanged: (_) {},
+                  testCameraSessions: () async => [camera],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-add')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Take photo'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const ValueKey('inline-camera-shutter')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump();
+    final cameraPreview = find.byWidgetPredicate(
+      (widget) =>
+          widget.key is ValueKey<String> &&
+          (widget.key! as ValueKey<String>).value.startsWith(
+            'camera_capture_preview_item',
+          ),
+    );
+    expect(cameraPreview, findsOneWidget);
+    expect(
+      find.descendant(of: cameraPreview, matching: find.byType(Image)),
+      findsOneWidget,
+    );
+
+    await tester.pump(const Duration(milliseconds: 175));
+    expect(
+      find.descendant(of: cameraPreview, matching: find.byType(Image)),
+      findsOneWidget,
+    );
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump();
+    expect(
+      find.descendant(of: cameraPreview, matching: find.byType(Image)),
+      findsOneWidget,
+    );
+  });
 }
 
 class _FakeCameraSession implements InlineCameraSession {
+  _FakeCameraSession({this.picture});
+
+  final Future<XFile>? picture;
   bool initialized = false;
 
   @override
@@ -104,7 +199,8 @@ class _FakeCameraSession implements InlineCameraSession {
   }
 
   @override
-  Future<XFile> takePicture() => throw StateError('Capture was not requested');
+  Future<XFile> takePicture() =>
+      picture ?? Future.error(StateError('Capture was not requested'));
 
   @override
   Future<void> setFlashMode(FlashMode mode) async {}
@@ -128,4 +224,16 @@ class _FakeCameraSession implements InlineCameraSession {
   Future<void> dispose() async {
     initialized = false;
   }
+}
+
+class _FakePathProviderPlatform extends PathProviderPlatform {
+  _FakePathProviderPlatform(this.root);
+
+  final String root;
+
+  @override
+  Future<String> getApplicationDocumentsPath() async => root;
+
+  @override
+  Future<String> getTemporaryPath() async => root;
 }
