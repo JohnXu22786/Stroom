@@ -14810,6 +14810,37 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get taskFlowCheckpointUnknownFile => '文件';
 
   @override
+  String get taskFlowDetails => '详情';
+
+  @override
+  String get taskFlowDetailsUnavailable => '此任务记录已不可用。';
+
+  @override
+  String get taskFlowDetailsProgress => '步骤和项目结果';
+
+  @override
+  String get taskFlowDetailsFiles => '输入和已保存文件';
+
+  @override
+  String get taskFlowTechnicalDetails => '技术信息';
+
+  @override
+  String taskFlowTechnicalIds(String executionId, String flowId) {
+    return '执行 ID：$executionId\n流程 ID：$flowId';
+  }
+
+  @override
+  String taskFlowTechnicalStatus(String status) {
+    return '状态：$status';
+  }
+
+  @override
+  String get taskFlowDetailsCopied => '已复制安全信息';
+
+  @override
+  String get taskFlowDetailsCopySafe => '复制安全信息';
+
+  @override
   String get taskFlowCardDeleteRecord => '删除任务流记录';
 
   @override

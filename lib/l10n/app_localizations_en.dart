@@ -15610,6 +15610,38 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   String get taskFlowCheckpointUnknownFile => 'file';
 
   @override
+  String get taskFlowDetails => 'Details';
+
+  @override
+  String get taskFlowDetailsUnavailable =>
+      'This task record is no longer available.';
+
+  @override
+  String get taskFlowDetailsProgress => 'Steps and item results';
+
+  @override
+  String get taskFlowDetailsFiles => 'Inputs and saved files';
+
+  @override
+  String get taskFlowTechnicalDetails => 'Technical details';
+
+  @override
+  String taskFlowTechnicalIds(String executionId, String flowId) {
+    return 'Execution ID: $executionId\nFlow ID: $flowId';
+  }
+
+  @override
+  String taskFlowTechnicalStatus(String status) {
+    return 'Status: $status';
+  }
+
+  @override
+  String get taskFlowDetailsCopied => 'Safe details copied';
+
+  @override
+  String get taskFlowDetailsCopySafe => 'Copy safe details';
+
+  @override
   String get taskFlowCardDeleteRecord => 'Delete task flow record';
 
   @override

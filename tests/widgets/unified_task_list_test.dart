@@ -1270,6 +1270,23 @@ void main() {
     expect(find.text('selected.mp4'), findsOneWidget);
   });
 
+  testWidgets('picker preserves extensionless names and existing suffixes',
+      (tester) async {
+    final task = _createResourceSelectionTask(
+      id: 'picker-names',
+      createdAt: DateTime(2025),
+      resources: const [
+        MediaResource(url: 'https://example.com/clip', name: 'Clip', ext: ''),
+        MediaResource(
+            url: 'https://example.com/talk', name: 'Talk.MP4', ext: 'mp4'),
+      ],
+    );
+    await pumpPage(tester, [task]);
+    await tester.pumpAndSettle();
+    expect(find.text('Clip'), findsOneWidget);
+    expect(find.text('Talk.MP4'), findsOneWidget);
+  });
+
   testWidgets(
       'new child choice reopens the flow once and respects manual collapse', (
     tester,

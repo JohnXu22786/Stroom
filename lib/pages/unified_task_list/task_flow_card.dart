@@ -21,6 +21,7 @@ import '../../task_flow/services/task_flow_execution_service.dart';
 import '../../task_flow/services/flow_temporary_artifact_storage.dart';
 import '../../task_flow/services/block_executors/shared_helpers.dart';
 import '../../task_flow/services/task_flow_validator.dart';
+import '../../utils/text_manifest.dart';
 import '../../utils/web_file_store.dart';
 import '../../task_flow/pages/task_flow_builder_page.dart';
 import '../../task_flow/pages/task_flow_run_page.dart';
@@ -98,7 +99,14 @@ class _OpenFileAvailabilityState extends State<_OpenFileAvailability> {
 
   Future<bool> _checkAvailability() async {
     if (kIsWeb || WebFileStore.isTestMode) {
-      return WebFileStore.exists(widget.path);
+      // TextManifest returns a bare filename for web OCR/ASR results.
+      final path = widget.path;
+      if (!path.contains('/') &&
+          !path.contains(r'\') &&
+          await fileOpenKind(path, isWeb: true) == FileOpenKind.text) {
+        return await TextManifest.readFilePath(path) != null;
+      }
+      return WebFileStore.exists(path);
     }
     return _hasExistingNativeOpenFile(widget.path);
   }
@@ -417,12 +425,28 @@ class _TaskFlowCardState extends ConsumerState<TaskFlowCard> {
               initialTaskRevealKey: widget.initialTaskRevealKey,
               taskListViewportHeight: widget.taskListViewportHeight,
               catCatchCardViewStates: _catCatchCardViewStates,
+              onShowDetails: _showDetails,
               now: widget.now,
             ),
           ],
         ],
       ),
     );
+  }
+
+  Future<void> _showDetails() async {
+    final details = TaskFlowDetailsPage(
+      executionId: widget.execution.id,
+      now: widget.now,
+      initialTaskId: widget.initialTaskId,
+      initialTaskSource: widget.initialTaskSource,
+      catCatchViewStates: _catCatchCardViewStates,
+    );
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(builder: (_) => details),
+    );
+    // The picker in Details may have changed without a provider update.
+    if (mounted) setState(() {});
   }
 
   String? _progressText(List<FlowSubTask> subTasks, AppLocalizations strings) {
@@ -803,7 +827,7 @@ class _FlowCheckpointDetails extends ConsumerWidget {
           ),
           child: SingleChildScrollView(
             child: SelectableText(
-              _safeFlowError(payload.text),
+              payload.text,
               style: TextStyle(
                 color: Theme.of(context).colorScheme.onSurface,
                 fontSize: 12,
@@ -961,7 +985,7 @@ class _FlowCheckpointDetails extends ConsumerWidget {
                         ),
                       ),
                       IconButton(
-                        tooltip: strings.taskFlowCardCancel,
+                        tooltip: strings.unifiedTaskClose,
                         onPressed: () => Navigator.of(context).pop(),
                         icon: const Icon(Icons.close),
                       ),
@@ -988,7 +1012,7 @@ class _FlowCheckpointDetails extends ConsumerWidget {
                   if (payload.text.trim().isNotEmpty) ...[
                     const SizedBox(height: 12),
                     Text(
-                      _safeFlowError(payload.text),
+                      payload.text,
                       style: Theme.of(context).textTheme.bodyMedium,
                     ),
                   ],
@@ -1037,9 +1061,7 @@ class _FlowCheckpointDetails extends ConsumerWidget {
                                     operation.result!.fileName ??
                                         (operation.result!.isFile
                                             ? strings.taskFlowCheckpointOutput
-                                            : _safeFlowError(
-                                                operation.result!.text,
-                                              )),
+                                            : operation.result!.text),
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
                                     style:
@@ -1201,7 +1223,10 @@ class _ExpandedContent extends ConsumerWidget {
   final Map<String, CatCatchTaskCardViewState> catCatchCardViewStates;
   final DateTime Function()? now;
 
+  final VoidCallback onShowDetails;
+
   const _ExpandedContent({
+    required this.onShowDetails,
     required this.subTasks,
     required this.executionId,
     required this.executionStatus,
@@ -1274,16 +1299,7 @@ class _ExpandedContent extends ConsumerWidget {
               alignment: AlignmentDirectional.centerStart,
               child: TextButton.icon(
                 key: const ValueKey('task_flow_details_button'),
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => TaskFlowDetailsPage(
-                      executionId: executionId,
-                      now: now,
-                      initialTaskId: initialTaskId,
-                      initialTaskSource: initialTaskSource,
-                    ),
-                  ),
-                ),
+                onPressed: onShowDetails,
                 icon: const Icon(Icons.open_in_new, size: 18),
                 label: Text(strings.taskFlowDetails),
               ),
@@ -2238,7 +2254,10 @@ List<Widget> _flowChildCards(
 }
 
 class TaskFlowDetailsPage extends ConsumerStatefulWidget {
+  final Map<String, CatCatchTaskCardViewState>? catCatchViewStates;
+
   const TaskFlowDetailsPage({
+    this.catCatchViewStates,
     super.key,
     required this.executionId,
     this.now,
@@ -2327,7 +2346,7 @@ class _TaskFlowDetailsPageState extends ConsumerState<TaskFlowDetailsPage> {
       initialTaskId: widget.initialTaskId,
       initialTaskSource: widget.initialTaskSource,
       initialTaskRevealKey: _initialTaskRevealKey,
-      catCatchViewStates: _catCatchViewStates,
+      catCatchViewStates: widget.catCatchViewStates ?? _catCatchViewStates,
       backgroundViewStates: _backgroundViewStates,
       synthesisViewStates: _synthesisViewStates,
     );

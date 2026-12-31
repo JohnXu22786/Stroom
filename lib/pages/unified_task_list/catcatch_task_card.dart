@@ -52,7 +52,9 @@ String _localizedCatCatchStep(
 
 String _mediaDisplayName(MediaResource media) {
   final name = media.name.trim();
-  final suffix = '.${media.ext.trim()}';
+  final extension = media.ext.trim().replaceFirst(RegExp(r'^\.+'), '');
+  if (extension.isEmpty || name.isEmpty) return name;
+  final suffix = '.$extension';
   return name.toLowerCase().endsWith(suffix.toLowerCase())
       ? name
       : '$name$suffix';

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -99,7 +100,8 @@ void main() {
   testWidgets('expanded flow lists final files without previewing saved text', (
     tester,
   ) async {
-    const savedText = 'Private transcript content';
+    const savedText =
+        'Meeting notes: https://example.org/docs/chapter?part=2 and /home/work notes';
     final execution = TaskFlowExecution(
       id: 'flow-final-files',
       flowId: 'flow',
@@ -584,7 +586,16 @@ void main() {
         child: MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: TaskFlowDetailsPage(executionId: execution.id),
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: TaskFlowCard(
+                execution: execution,
+                viewState: TaskFlowCardViewState()
+                  ..initialized = true
+                  ..expanded = true,
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -596,6 +607,13 @@ void main() {
     await tester.pump();
     expect(find.byIcon(Icons.check_box), findsOneWidget);
 
+    final details = find.byKey(const ValueKey('task_flow_details_button'));
+    await tester.ensureVisible(details);
+    await tester.tap(details);
+    await tester.pumpAndSettle();
+    expect(find.byType(TaskFlowDetailsPage), findsOneWidget);
+    expect(find.byIcon(Icons.check_box), findsOneWidget);
+
     catcatchNotifier.state = [child.copyWith(title: 'Updated page title')];
     await tester.pump();
     expect(
@@ -603,6 +621,15 @@ void main() {
       findsOneWidget,
       reason: 'a detail rebuild must keep the pending media selection',
     );
+
+    await tester.ensureVisible(mediaName);
+    await tester.tap(mediaName);
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.check_box), findsNothing);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(mediaName, findsOneWidget);
+    expect(find.byIcon(Icons.check_box), findsNothing);
   });
 
   testWidgets('details preserve background and synthesis expansion state', (
@@ -617,7 +644,11 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
+    WebFileStore.enableTestMode();
+    addTearDown(WebFileStore.disableTestMode);
+    await WebFileStore.write('texts/recognized.txt', Uint8List.fromList([65]));
     final background = BackgroundTask(
+      downloadedFilePath: 'recognized.txt',
       id: 'details-background-state',
       type: BackgroundTaskType.ocr,
       title: 'Background child',
@@ -710,6 +741,11 @@ void main() {
     expect(find.text('Synthesis child detail'), findsOneWidget);
 
     final backgroundCard = find.byKey(ValueKey('bg_${background.id}'));
+    expect(
+      tester.widget<BackgroundTaskCard>(backgroundCard).showOpenFileAction,
+      isTrue,
+      reason: 'bare OCR names resolve through the web text manifest',
+    );
     final synthesisCard = find.byKey(ValueKey('tts_${synthesis.id}'));
     await tester.tap(
       find.descendant(
