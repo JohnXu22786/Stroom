@@ -206,7 +206,10 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
     required bool isStreaming,
     required bool hasText,
     required bool hasAttachments,
+    required bool expanded,
+    required double motionProgress,
   }) {
+    final l = AppLocalizations.of(context)!;
     final reasoningEnabled = ref.watch(reasoningEnabledProvider);
     final reasoningEffortEnabled = ref.watch(reasoningEffortEnabledProvider);
     final reasoningParamValues = ref.watch(reasoningParamValuesProvider);
@@ -224,9 +227,24 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
     // from the global reasoning switch.
     final hasActiveEffort =
         reasoningEffortEnabled && effortParam?.isUsable == true;
-    final reasoningLabel = hasUsableReasoningToggle && !reasoningEnabled
+    final effortOptions = effortParam?.options ?? const <String>[];
+    final configuredEffort = effortParam == null
+        ? null
+        : reasoningParamValues[effortParam.paramName];
+    final selectedEffort =
+        configuredEffort != null &&
+            (effortOptions.isEmpty || effortOptions.contains(configuredEffort))
+        ? configuredEffort
+        : effortOptions.firstOrNull;
+    final reasoningLabel =
+        !reasoningEffortEnabled ||
+            (hasUsableReasoningToggle && !reasoningEnabled)
         ? 'off'
-        : 'effort';
+        : hasActiveEffort && selectedEffort != null
+        ? selectedEffort
+        : effortParam?.isUsable == true
+        ? l.chatReasoningEffort
+        : l.chatReasoning;
 
     // ═══════════════════════════════════════════════════════════
     // ═══════════════════════════════════════════════════════════
@@ -290,13 +308,17 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
         ? activeConfiguredCustomParamsCount
         : null;
 
-    final l = AppLocalizations.of(context)!;
     final index = widget.selectedModelIndex;
     final selected = index >= 0 && index < widget.modelNames.length
         ? widget.modelNames[index]
         : '';
     final model = widget.availableModels.elementAtOrNull(index);
     final label = model == null ? selected : _modelLabel(model);
+    final sendEnabled =
+        widget.canSubmit?.call() != false &&
+        _savingImages.isEmpty &&
+        _pendingAttachmentImports.isEmpty &&
+        (hasText || hasAttachments);
     // Rebuild the menu from the current provider values after Back so the
     // tools count and reasoning status reflect changes made in subpanels.
     _openAddMenu = () => _showAttachmentPicker((_) {
@@ -363,49 +385,64 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
           onPressed: _openAddMenu,
         ),
         Expanded(
-          child: Row(
-            children: [
-              Flexible(
-                flex: 3,
-                child: ModelNameChip(
-                  key: const ValueKey('chat-model'),
-                  displayName: label,
-                  color: cs.primary,
-                  onTap: _showModelPanel,
+          child: motionProgress <= 0
+              ? const SizedBox.shrink()
+              : IgnorePointer(
+                  ignoring: motionProgress < .98,
+                  child: ExcludeFocus(
+                    excluding: motionProgress < .98,
+                    child: ExcludeSemantics(
+                      excluding: motionProgress < .98,
+                      child: Opacity(
+                        key: const ValueKey('chat-composer-settings-motion'),
+                        opacity: ((motionProgress - .2) / .8).clamp(0.0, 1.0),
+                        child: Row(
+                          children: [
+                            Flexible(
+                              flex: 3,
+                              child: ModelNameChip(
+                                key: const ValueKey('chat-model'),
+                                displayName: label,
+                                color: cs.primary,
+                                onTap: _showModelPanel,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              flex: 2,
+                              child: _SettingsChip(
+                                key: const ValueKey('chat-reasoning-chip'),
+                                icon: Icons.expand_more,
+                                label: reasoningLabel,
+                                color: reasoningColor,
+                                dropdown: true,
+                                onTap: _showReasoningPanel,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 4),
-              Flexible(
-                flex: 2,
-                child: _SettingsChip(
-                  icon: Icons.expand_more,
-                  label: reasoningLabel,
-                  color: reasoningColor,
-                  dropdown: true,
-                  onTap: _showReasoningPanel,
-                ),
-              ),
-            ],
-          ),
         ),
         if (isStreaming)
           _buildCompactSendStop(cs, true)
-        else
+        else if (expanded)
           IconButton.filled(
+            key: const ValueKey('chat-send'),
             icon: const Icon(Icons.arrow_upward_rounded, size: 21),
             style: IconButton.styleFrom(
               disabledBackgroundColor: cs.primary.withValues(alpha: .58),
               disabledForegroundColor: cs.onPrimary,
             ),
-            tooltip: AppLocalizations.of(context)!.actionSend,
-            onPressed:
-                widget.canSubmit?.call() != false &&
-                    _savingImages.isEmpty &&
-                    _pendingAttachmentImports.isEmpty &&
-                    (hasText || hasAttachments)
+            tooltip: l.actionSend,
+            onPressed: sendEnabled
                 ? () => _handleSubmitted(_serializedEditorText)
                 : null,
-          ),
+          )
+        else
+          _buildCompactSendStop(cs, false),
       ],
     );
   }
@@ -625,107 +662,123 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
   /// ── Input row ──
   Widget _buildInputRow({
     required ColorScheme cs,
-    required bool compact,
+    required bool expanded,
     required bool isStreaming,
+    required bool hasText,
+    required bool hasAttachments,
+    required bool reducedMotion,
   }) {
-    if (compact) {
-      final inputHeight = MediaQuery.textScalerOf(context)
-          .scale(48)
-          .clamp(48.0, 96.0)
-          .toDouble();
-      return Row(
-        children: [
-          IconButton.filledTonal(
-            key: const ValueKey('chat-add'),
-            focusNode: _addButtonFocusNode,
-            tooltip: AppLocalizations.of(context)!.chatAddMenu,
-            onPressed: _openAddMenu,
-            icon: const Icon(Icons.add),
-          ),
-          Expanded(
-            child: SizedBox(
-              key: const ValueKey('chat-input-hit-target'),
-              height: inputHeight,
+    final l = AppLocalizations.of(context)!;
+    final inputHeight = MediaQuery.textScalerOf(context)
+        .scale(48)
+        .clamp(48.0, 96.0)
+        .toDouble();
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: expanded ? 1 : 0),
+      duration: reducedMotion
+          ? Duration.zero
+          : const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      builder: (context, progress, _) {
+        final horizontalInset = 52 - 40 * progress;
+        return Stack(
+          key: const ValueKey('chat-composer-motion-layout'),
+          clipBehavior: Clip.none,
+          children: [
+            Padding(
+              padding: EdgeInsets.only(
+                left: horizontalInset,
+                right: horizontalInset,
+                bottom: 60 * progress,
+              ),
               child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: _focusNode.requestFocus,
-                child: Center(
-                  child: TextField(
-                    key: _inputTextFieldKey,
-                    contextMenuBuilder: _buildInlineMentionContextMenu,
-                    controller: _textController,
-                    focusNode: _focusNode,
-                    readOnly: _sendingSkillMessage,
-                    groupId: chatComposerTapRegionGroupId,
-                    textInputAction: _isMobile(context)
-                        ? TextInputAction.newline
-                        : TextInputAction.send,
-                    textAlign: TextAlign.start,
-                    textAlignVertical: TextAlignVertical.center,
-                    onChanged: _onTextChanged,
-                    minLines: 1,
-                    maxLines: 1,
-                    decoration: InputDecoration(
-                      isCollapsed: true,
-                      hintText: AppLocalizations.of(context)!.chatMessageHint,
-                      border: InputBorder.none,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                behavior: HitTestBehavior.translucent,
+                onTap: () => _focusNode.requestFocus(),
+                child: SizedBox(
+                  key: const ValueKey('chat-input-hit-target'),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: inputHeight),
+                    child: Align(
+                      alignment: progress <= 0
+                          ? Alignment.center
+                          : Alignment(0, -progress),
+                      child: Transform.translate(
+                        offset: Offset(
+                          0,
+                          progress <= 0 ? (inputHeight - 48) / 2 : 0,
+                        ),
+                        child: TextField(
+                          key: _inputTextFieldKey,
+                          contextMenuBuilder: _buildInlineMentionContextMenu,
+                          controller: _textController,
+                          focusNode: _focusNode,
+                          readOnly: _sendingSkillMessage,
+                          groupId: chatComposerTapRegionGroupId,
+                          textInputAction: _isMobile(context)
+                              ? TextInputAction.newline
+                              : TextInputAction.send,
+                          onSubmitted: null,
+                          onChanged: _onTextChanged,
+                          minLines: 1,
+                          maxLines: 4,
+                          decoration: InputDecoration(
+                            isCollapsed: true,
+                            hintText: l.chatMessageHint,
+                            border: InputBorder.none,
+                            contentPadding: EdgeInsets.symmetric(
+                              horizontal: 8 + 8 * progress,
+                              vertical: 8 * progress,
+                            ),
+                            suffixIcon: progress <= 0
+                                ? null
+                                : IgnorePointer(
+                                    ignoring: progress < .98,
+                                    child: ExcludeSemantics(
+                                      excluding: progress < .98,
+                                      child: Opacity(
+                                        opacity: progress,
+                                        child: IconButton(
+                                          icon: Icon(
+                                            Icons.fullscreen,
+                                            size: 20,
+                                            color: cs.primary,
+                                          ),
+                                          tooltip: l.chatFullscreenEdit,
+                                          onPressed:
+                                              _showComposerFullscreenEditor,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                            suffixIconConstraints: const BoxConstraints(
+                              minWidth: 36,
+                              minHeight: 0,
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
-          _buildCompactSendStop(cs, isStreaming),
-        ],
-      );
-    }
-    return AnimatedSize(
-      alignment: Alignment.topLeft,
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 180),
-      curve: Curves.easeOutCubic,
-      child: TextField(
-        key: _inputTextFieldKey,
-        contextMenuBuilder: _buildInlineMentionContextMenu,
-        controller: _textController,
-        focusNode: _focusNode,
-        readOnly: _sendingSkillMessage,
-        // Part of the chat-composer tap region group: taps on the
-        // message list (grouped via [TextFieldTapRegion] on the page)
-        // are treated as inside the input, so they do not blur the
-        // composer while the user reads/scrolls the list.
-        groupId: chatComposerTapRegionGroupId,
-        textInputAction: _isMobile(context)
-            ? TextInputAction.newline
-            : TextInputAction.send,
-        onSubmitted: null,
-        onChanged: _onTextChanged,
-        minLines: 1,
-        maxLines: 4,
-        decoration: InputDecoration(
-          hintText: AppLocalizations.of(context)!.chatMessageHint,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(24),
-            borderSide: BorderSide.none,
-          ),
-          filled: false,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 10,
-          ),
-          suffixIcon: IconButton(
-            icon: Icon(Icons.fullscreen, size: 20, color: cs.primary),
-            tooltip: AppLocalizations.of(context)!.chatFullscreenEdit,
-            onPressed: _showComposerFullscreenEditor,
-          ),
-          suffixIconConstraints: const BoxConstraints(
-            minWidth: 36,
-            minHeight: 0,
-          ),
-        ),
-      ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: 48,
+              child: _buildChipsSettingsRow(
+                cs: cs,
+                isStreaming: isStreaming,
+                hasText: hasText,
+                hasAttachments: hasAttachments,
+                expanded: expanded,
+                motionProgress: progress,
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
