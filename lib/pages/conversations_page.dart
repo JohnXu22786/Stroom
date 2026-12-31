@@ -4,6 +4,7 @@ import '../l10n/app_localizations.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:stroom/widgets/island_feedback.dart';
+import '../widgets/notification_ball_avoidance.dart';
 
 import '../providers/conversation_provider.dart';
 import '../services/attachment_storage.dart';
@@ -502,24 +503,26 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
                   },
                 ),
       floatingActionButton: _selectionMode && _selectedIds.isNotEmpty
-          ? FloatingActionButton.extended(
-              onPressed: _batchDelete,
-              backgroundColor: cs.error,
-              foregroundColor: cs.onError,
-              icon: const Icon(Icons.delete),
-              label: ConstrainedBox(
-                constraints: BoxConstraints(
-                  // Leave room for the FAB's 32 dp outer inset, 32 dp label
-                  // padding, icon, and icon-label gap.
-                  maxWidth: (MediaQuery.sizeOf(context).width - 100)
-                      .clamp(0.0, double.infinity)
-                      .toDouble(),
-                ),
-                child: ConstrainedText(
-                  AppLocalizations.of(context)!
-                      .conversationDeleteCount(_selectedIds.length),
-                  maxLines: 1,
-                  overflow: TextOverflow.clip,
+          ? NotificationAvoidanceObstacle(
+              child: FloatingActionButton.extended(
+                onPressed: _batchDelete,
+                backgroundColor: cs.error,
+                foregroundColor: cs.onError,
+                icon: const Icon(Icons.delete),
+                label: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    // Leave room for the FAB's 32 dp outer inset, 32 dp label
+                    // padding, icon, and icon-label gap.
+                    maxWidth: (MediaQuery.sizeOf(context).width - 100)
+                        .clamp(0.0, double.infinity)
+                        .toDouble(),
+                  ),
+                  child: ConstrainedText(
+                    AppLocalizations.of(context)!
+                        .conversationDeleteCount(_selectedIds.length),
+                    maxLines: 1,
+                    overflow: TextOverflow.clip,
+                  ),
                 ),
               ),
             )

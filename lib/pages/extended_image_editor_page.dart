@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import '../widgets/island_feedback.dart';
+import '../widgets/notification_ball_avoidance.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:extended_image/extended_image.dart';
 
@@ -222,61 +223,63 @@ class _ExtendedImageEditorPageState extends State<ExtendedImageEditorPage> {
               ),
           ],
         ),
-        bottomNavigationBar: Container(
-          color: Colors.black,
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.of(context).padding.bottom + 8,
-            top: 8,
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: _buildToolButton(
-                  icon: Icons.rotate_left,
-                  label: AppLocalizations.of(context)!.imageEditorRotateLeft,
-                  onTap: (_isProcessing || _isClosing)
-                      ? null
-                      : () {
-                          _editorKey.currentState?.rotate(degree: -90);
-                        },
+        bottomNavigationBar: NotificationAvoidanceObstacle(
+          child: Container(
+            color: Colors.black,
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.of(context).padding.bottom + 8,
+              top: 8,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _buildToolButton(
+                    icon: Icons.rotate_left,
+                    label: AppLocalizations.of(context)!.imageEditorRotateLeft,
+                    onTap: (_isProcessing || _isClosing)
+                        ? null
+                        : () {
+                            _editorKey.currentState?.rotate(degree: -90);
+                          },
+                  ),
                 ),
-              ),
-              Expanded(
-                child: _buildToolButton(
-                  icon: Icons.rotate_right,
-                  label: AppLocalizations.of(context)!.imageEditorRotateRight,
-                  onTap: (_isProcessing || _isClosing)
-                      ? null
-                      : () {
-                          _editorKey.currentState?.rotate(degree: 90);
-                        },
+                Expanded(
+                  child: _buildToolButton(
+                    icon: Icons.rotate_right,
+                    label: AppLocalizations.of(context)!.imageEditorRotateRight,
+                    onTap: (_isProcessing || _isClosing)
+                        ? null
+                        : () {
+                            _editorKey.currentState?.rotate(degree: 90);
+                          },
+                  ),
                 ),
-              ),
-              Expanded(
-                child: _buildToolButton(
-                  icon: Icons.flip,
-                  label: AppLocalizations.of(context)!.imageEditorFlip,
-                  onTap: (_isProcessing || _isClosing)
-                      ? null
-                      : () {
-                          _editorKey.currentState?.flip();
-                        },
+                Expanded(
+                  child: _buildToolButton(
+                    icon: Icons.flip,
+                    label: AppLocalizations.of(context)!.imageEditorFlip,
+                    onTap: (_isProcessing || _isClosing)
+                        ? null
+                        : () {
+                            _editorKey.currentState?.flip();
+                          },
+                  ),
                 ),
-              ),
-              Expanded(
-                child: _buildToolButton(
-                  icon: Icons.crop,
-                  label: AppLocalizations.of(context)!.imageEditorCrop,
-                  onTap: (_isProcessing || _isClosing)
-                      ? null
-                      : () {
-                          // Cropping is always active in editor mode — this
-                          // button is informational; the user can drag crop
-                          // handles directly.
-                        },
+                Expanded(
+                  child: _buildToolButton(
+                    icon: Icons.crop,
+                    label: AppLocalizations.of(context)!.imageEditorCrop,
+                    onTap: (_isProcessing || _isClosing)
+                        ? null
+                        : () {
+                            // Cropping is always active in editor mode — this
+                            // button is informational; the user can drag crop
+                            // handles directly.
+                          },
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

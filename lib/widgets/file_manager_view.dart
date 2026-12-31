@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'island_feedback.dart';
+import 'notification_ball_avoidance.dart';
 import 'package:stroom/widgets/stroom_menu_style.dart';
 
 import '../l10n/app_localizations.dart';
@@ -392,76 +393,81 @@ class _FileManagerViewState<T extends FileRecord>
         ],
       ),
       bottomNavigationBar: _selectionMode
-          ? SafeArea(
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).scaffoldBackgroundColor,
-                  border: Border(top: BorderSide(color: Colors.grey[300]!)),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _buildSelectionActionButton(
-                        key: const Key('fm_selection_copy_btn'),
-                        onPressed: _copySelected,
-                        icon: const Icon(Icons.copy, size: 20),
-                        label: AppLocalizations.of(context)!.fileManagerCopy,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _buildSelectionActionButton(
-                        key: const Key('fm_selection_move_btn'),
-                        onPressed: _moveSelected,
-                        icon: const Icon(
-                          Icons.drive_file_move_outline,
-                          size: 20,
+          ? NotificationAvoidanceObstacle(
+              child: SafeArea(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).scaffoldBackgroundColor,
+                    border: Border(top: BorderSide(color: Colors.grey[300]!)),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: _buildSelectionActionButton(
+                          key: const Key('fm_selection_copy_btn'),
+                          onPressed: _copySelected,
+                          icon: const Icon(Icons.copy, size: 20),
+                          label: AppLocalizations.of(context)!.fileManagerCopy,
                         ),
-                        label: AppLocalizations.of(context)!.fileManagerMove,
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _buildSelectionActionButton(
-                        key: const Key('fm_selection_rename_btn'),
-                        onPressed: _renameSelected,
-                        icon: const Icon(
-                          Icons.drive_file_rename_outline,
-                          size: 20,
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _buildSelectionActionButton(
+                          key: const Key('fm_selection_move_btn'),
+                          onPressed: _moveSelected,
+                          icon: const Icon(
+                            Icons.drive_file_move_outline,
+                            size: 20,
+                          ),
+                          label: AppLocalizations.of(context)!.fileManagerMove,
                         ),
-                        label: AppLocalizations.of(context)!.fileManagerRename,
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _buildSelectionActionButton(
-                        key: const Key('fm_selection_export_btn'),
-                        onPressed: _exportSelected,
-                        icon: const Icon(
-                          Icons.file_download_outlined,
-                          size: 20,
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _buildSelectionActionButton(
+                          key: const Key('fm_selection_rename_btn'),
+                          onPressed: _renameSelected,
+                          icon: const Icon(
+                            Icons.drive_file_rename_outline,
+                            size: 20,
+                          ),
+                          label:
+                              AppLocalizations.of(context)!.fileManagerRename,
                         ),
-                        label: AppLocalizations.of(context)!.fileManagerExport,
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _buildSelectionActionButton(
-                        key: const Key('fm_selection_delete_btn'),
-                        onPressed: _deleteSelected,
-                        icon: const Icon(
-                          Icons.delete_outline,
-                          color: Colors.red,
-                          size: 20,
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _buildSelectionActionButton(
+                          key: const Key('fm_selection_export_btn'),
+                          onPressed: _exportSelected,
+                          icon: const Icon(
+                            Icons.file_download_outlined,
+                            size: 20,
+                          ),
+                          label:
+                              AppLocalizations.of(context)!.fileManagerExport,
                         ),
-                        label: AppLocalizations.of(context)!.fileManagerDelete,
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _buildSelectionActionButton(
+                          key: const Key('fm_selection_delete_btn'),
+                          onPressed: _deleteSelected,
+                          icon: const Icon(
+                            Icons.delete_outline,
+                            color: Colors.red,
+                            size: 20,
+                          ),
+                          label:
+                              AppLocalizations.of(context)!.fileManagerDelete,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             )

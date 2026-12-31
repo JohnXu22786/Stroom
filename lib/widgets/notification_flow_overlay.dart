@@ -20,6 +20,7 @@ import '../providers/notification_provider.dart';
 import '../providers/task_provider.dart';
 import '../services/notification_service.dart';
 import 'island_feedback.dart';
+import 'notification_ball_avoidance.dart';
 
 enum _OverlayMode { hidden, island, ball, banner }
 
@@ -79,7 +80,12 @@ class _NotificationFlowOverlayState
   bool _justCollapsedToIsland = false;
   bool _collapseAfterOpen = false;
   final _bannerMeasureKey = GlobalKey();
+  final _ballPositionKey = GlobalKey();
   final _collapseHeaderMeasureKey = GlobalKey();
+  Offset _ballDragUserDelta = Offset.zero;
+  Offset _ballDragStartOffset = Offset.zero;
+  bool _avoidanceTrackingMotion = false;
+  Timer? _avoidanceMotionTimer;
   bool _draggingBall = false;
   bool _hasBall = false;
   bool _pendingIsland = false;
@@ -100,6 +106,7 @@ class _NotificationFlowOverlayState
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    NotificationAvoidanceRegistry.instance.addListener(_obstaclesChanged);
     _flight = AnimationController(vsync: this, duration: _flightDuration)
       ..addStatusListener((status) {
         if (status != AnimationStatus.completed || !mounted) return;
@@ -159,6 +166,20 @@ class _NotificationFlowOverlayState
     });
   }
 
+  void _obstaclesChanged() {
+    if (!mounted) return;
+    final trackingMotion = WidgetsBinding.instance.transientCallbackCount > 0;
+    if (trackingMotion) {
+      _avoidanceTrackingMotion = true;
+      _avoidanceMotionTimer?.cancel();
+      _avoidanceMotionTimer = Timer(const Duration(milliseconds: 100), () {
+        if (!mounted) return;
+        setState(() => _avoidanceTrackingMotion = false);
+      });
+    }
+    setState(() {});
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -216,13 +237,14 @@ class _NotificationFlowOverlayState
     }
   }
 
-  Future<void> _saveBallPosition(Size size, double bottomInset) async {
-    final top = _clampedBallTop(size, bottomInset, _ballVerticalFraction);
-    _ballVerticalFraction = top / size.height;
+  Future<void> _saveBallPosition({required bool saveVertical}) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(_sideKey, _ballOnLeft);
-      await prefs.setDouble(_verticalKey, _ballVerticalFraction!);
+      final fraction = _ballVerticalFraction;
+      if (saveVertical && fraction != null) {
+        await prefs.setDouble(_verticalKey, fraction);
+      }
     } catch (_) {
       // Notification behavior does not depend on the remembered position.
     }
@@ -562,6 +584,22 @@ class _NotificationFlowOverlayState
   double _islandCenterY(double safeTopInset) =>
       _islandTop(safeTopInset) + _islandHeight / 2;
 
+  NotificationBallPlacement _ballPlacement(Size size) {
+    final media = MediaQuery.of(context);
+    final preferredTop =
+        _clampedBallTop(size, media.viewInsets.bottom, _ballVerticalFraction);
+    return NotificationBallPlacement.resolve(
+      viewport: Offset.zero & size,
+      safeInsets: media.viewPadding,
+      keyboardInset: media.viewInsets.bottom,
+      ballSize: _ballSize,
+      breathingRoom: 12,
+      preferredLeft: _ballOnLeft,
+      preferredTop: preferredTop,
+      obstacles: NotificationAvoidanceRegistry.instance.obstacles,
+    );
+  }
+
   Rect _surfaceRect(Size size, double topInset, {bool fromBall = false}) {
     if (_mode == _OverlayMode.island && !fromBall) {
       final width = math.min(_islandWidth, size.width - 24);
@@ -572,18 +610,14 @@ class _NotificationFlowOverlayState
         _islandHeight,
       );
     }
-    final top = _clampedBallTop(
-      size,
-      MediaQuery.viewInsetsOf(context).bottom,
-      _ballVerticalFraction,
-    );
-    final left = _ballOnLeft
+    final placement = _ballPlacement(size);
+    final left = placement.left
         ? MediaQuery.paddingOf(context).left + _horizontalInset
         : size.width -
             MediaQuery.paddingOf(context).right -
             _horizontalInset -
             _ballSize;
-    return Rect.fromLTWH(left, top, _ballSize, _ballSize);
+    return Rect.fromLTWH(left, placement.top, _ballSize, _ballSize);
   }
 
   Widget _buildMorphBanner(
@@ -701,16 +735,17 @@ class _NotificationFlowOverlayState
       _islandCenterY(MediaQuery.paddingOf(context).top),
     );
     final draggedCenter = origin + _dragOffset;
-    final ballTop = _clampedBallTop(
-      size,
-      MediaQuery.viewInsetsOf(context).bottom,
-      _ballVerticalFraction,
-    );
+    final placement = _ballPlacement(size);
     final target = Offset(
-      _ballOnLeft
-          ? _horizontalInset + _ballSize / 2
-          : size.width - _horizontalInset - _ballSize / 2,
-      ballTop + _ballSize / 2,
+      placement.left
+          ? MediaQuery.viewPaddingOf(context).left +
+              _horizontalInset +
+              _ballSize / 2
+          : size.width -
+              MediaQuery.viewPaddingOf(context).right -
+              _horizontalInset -
+              _ballSize / 2,
+      placement.top + _ballSize / 2,
     );
     final velocity = details.velocity.pixelsPerSecond;
     final toTarget = target - draggedCenter;
@@ -941,11 +976,12 @@ class _NotificationFlowOverlayState
     }
 
     final colorScheme = Theme.of(context).colorScheme;
-    final ballTop = _clampedBallTop(size, bottomInset, _ballVerticalFraction);
+    final placement = _ballPlacement(size);
+    final ballTop = placement.top;
     final bannerTop = media.padding.top + 12;
     final titleCenterY = _islandCenterY(media.padding.top);
     final islandRestTop = _islandTop(media.padding.top);
-    final ballLeft = _ballOnLeft
+    final ballLeft = placement.left
         ? media.padding.left + _horizontalInset
         : size.width - media.padding.right - _horizontalInset - _ballSize;
     final island = _mode == _OverlayMode.island;
@@ -1110,7 +1146,16 @@ class _NotificationFlowOverlayState
                 final contentT = ((elapsedMs - 252) / 185).clamp(0.0, 1.0);
                 final contentOpacity =
                     entering ? contentT * contentT * (3 - 2 * contentT) : 1.0;
-                return Positioned(
+                return AnimatedPositioned(
+                  key: island ? null : _ballPositionKey,
+                  duration: island ||
+                          _avoidanceTrackingMotion ||
+                          _draggingBall ||
+                          _draggingIsland ||
+                          MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
                   left: left + _dragOffset.dx,
                   top: top + _dragOffset.dy,
                   width: width,
@@ -1122,6 +1167,16 @@ class _NotificationFlowOverlayState
                         _startIslandDrag();
                       } else {
                         _draggingBall = true;
+                        _ballDragUserDelta = Offset.zero;
+                        final render =
+                            _ballPositionKey.currentContext?.findRenderObject();
+                        if (render is RenderBox && render.hasSize) {
+                          final displayedTopLeft =
+                              render.localToGlobal(Offset.zero);
+                          _dragOffset =
+                              displayedTopLeft - Offset(ballLeft, ballTop);
+                        }
+                        _ballDragStartOffset = _dragOffset;
                         _feedbackChangeCallback?.call(
                           IslandFeedback.isShowing(_feedbackNavigator),
                         );
@@ -1135,6 +1190,7 @@ class _NotificationFlowOverlayState
                     },
                     onPanUpdate: (details) {
                       setState(() {
+                        if (!island) _ballDragUserDelta += details.delta;
                         _dragOffset += details.delta;
                         if (!island) {
                           _dragOffset = Offset(
@@ -1159,18 +1215,36 @@ class _NotificationFlowOverlayState
                         _endIslandDrag(details, size);
                       } else {
                         _draggingBall = false;
-                        final globalX = ballLeft + 28 + _dragOffset.dx;
-                        _ballOnLeft = globalX < size.width / 2;
-                        _ballVerticalFraction = _clampedBallTop(
-                              size,
-                              bottomInset,
-                              (ballTop + _dragOffset.dy) / size.height,
-                            ) /
-                            size.height;
-                        setState(() => _dragOffset = Offset.zero);
-                        if (!_previewActive) {
-                          unawaited(_saveBallPosition(size, bottomInset));
+                        final velocity = details.velocity.pixelsPerSecond;
+                        final movedHorizontally =
+                            _ballDragUserDelta.dx.abs() > .5;
+                        final movedVertically =
+                            _ballDragUserDelta.dy.abs() > .5;
+                        if (movedHorizontally) {
+                          final globalX = ballLeft + 28 + _dragOffset.dx;
+                          final projectedX = velocity.dx.abs() > 720
+                              ? globalX + velocity.dx * .18
+                              : globalX;
+                          _ballOnLeft = projectedX < size.width / 2;
                         }
+                        if (movedVertically) {
+                          final userTop = ballTop +
+                              _ballDragStartOffset.dy +
+                              _ballDragUserDelta.dy;
+                          _ballVerticalFraction = _clampedBallTop(
+                                size,
+                                bottomInset,
+                                userTop / size.height,
+                              ) /
+                              size.height;
+                        }
+                        setState(() => _dragOffset = Offset.zero);
+                        if (!_previewActive &&
+                            (movedHorizontally || movedVertically)) {
+                          unawaited(
+                              _saveBallPosition(saveVertical: movedVertically));
+                        }
+                        _ballDragUserDelta = Offset.zero;
                         if (_pendingIsland) {
                           _pendingIsland = false;
                           _openIsland();
@@ -1769,6 +1843,8 @@ class _NotificationFlowOverlayState
     _islandEntry.dispose();
     _bannerScroll.dispose();
     WidgetsBinding.instance.removeObserver(this);
+    NotificationAvoidanceRegistry.instance.removeListener(_obstaclesChanged);
+    _avoidanceMotionTimer?.cancel();
     _dwellTimer?.cancel();
     super.dispose();
   }
