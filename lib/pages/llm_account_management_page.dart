@@ -2139,7 +2139,7 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
             (Platform.isMacOS || Platform.isWindows || Platform.isLinux))
           SliverToBoxAdapter(
             child: Align(
-              alignment: AlignmentDirectional.centerEnd,
+              alignment: AlignmentDirectional.centerStart,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                 child: Tooltip(
