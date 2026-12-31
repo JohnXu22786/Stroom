@@ -7,9 +7,24 @@ part of 'chat_page.dart';
 // ignore_for_file: invalid_use_of_protected_member
 
 extension _ChatPageModelsExt on _ChatPageState {
+  Assistant? _assistantForNextRequest() {
+    final conversationId = ref.read(activeConversationIdProvider);
+    final conversation = conversationId == null
+        ? null
+        : ref
+            .read(conversationsProvider)
+            .where((item) => item.id == conversationId)
+            .firstOrNull;
+    return resolveAssistantForSend(
+      conversationAssistantId: conversation?.assistantId,
+      sessionAssistant: ref.read(selectedAssistantProvider),
+      assistants: ref.read(assistantProvider),
+    );
+  }
+
   (String, String, String)? _effectiveRoutedModelIdentity() =>
       _adapter.routedModelIdentityForAssistant(
-        null,
+        _assistantForNextRequest(),
         ref.read(providerEntriesProvider),
       );
 
@@ -25,9 +40,14 @@ extension _ChatPageModelsExt on _ChatPageState {
 
   Future<void> _chooseAccountOverride() async {
     final conversationId = ref.read(activeConversationIdProvider);
+    final entriesState = ref.read(providerEntriesProvider);
+    final assistant = _assistantForNextRequest();
     final modelIdentity = _effectiveRoutedModelIdentity();
     if (modelIdentity == null) return;
-    final accounts = await _adapter.routedAccountChoicesForSelectedModel();
+    final accounts = await _adapter.routedAccountChoicesForAssistant(
+      assistant,
+      entriesState,
+    );
     if (!mounted ||
         accounts.isEmpty ||
         ref.read(activeConversationIdProvider) != conversationId ||
@@ -860,8 +880,9 @@ extension _ChatPageModelsExt on _ChatPageState {
       modelNames: _getModelNames(),
       modelIdentities: _getModelIdentities(),
       selectedModelIndex: _selectedModelIndex,
-      onAccountOverrideTap:
-          _adapter.hasSelectedRoutedModel ? _chooseAccountOverride : null,
+      onAccountOverrideTap: _effectiveRoutedModelIdentity() != null
+          ? _chooseAccountOverride
+          : null,
       accountOverrideName: _effectiveNextRequestAccountName,
       onModelSelected: _onModelSelected,
       onModelIdentitySelected: _onModelIdentitySelected,
