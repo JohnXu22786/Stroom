@@ -14,6 +14,7 @@ class McpImportStrings {
   }
 
   String get importTitle => _english ? 'Import MCP configuration' : '导入 MCP 配置';
+  String get scriptStudioTitle => _english ? 'Custom scripts' : '自定义脚本';
   String get pasteHint => _english
       ? 'Paste JSON containing mcpServers. Import and review never install or run commands.'
       : '粘贴包含 mcpServers 的 JSON。导入和审核都不会安装或运行命令。';

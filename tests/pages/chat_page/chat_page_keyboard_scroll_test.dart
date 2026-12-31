@@ -234,6 +234,39 @@ Future<void> closeKeyboard(WidgetTester tester) async {
 void main() {
   group('ChatPage keyboard scroll', () {
     testWidgets(
+        'focused composer keeps its draft visible after a compact viewport '
+        'resize in a long conversation', (tester) async {
+      await pumpChat(tester, messageCount: 90);
+      await scrollToBottom(tester);
+      await scrollUp(tester, amount: 500);
+      expect(
+        _scrollPosition(tester).pixels,
+        lessThan(_scrollPosition(tester).maxScrollExtent - 100),
+        reason: 'precondition: long conversation is scrolled above its tail',
+      );
+
+      final composer = find.byType(TextField);
+      await tester.tap(composer);
+      await tester.enterText(composer, 'draft survives resize');
+      await tester.pump();
+      expect(tester.widget<TextField>(composer).focusNode!.hasFocus, isTrue);
+
+      tester.view.physicalSize = const Size(400, 600);
+      tester.view.devicePixelRatio = 1;
+      await tester.pump();
+      expect(tester.getRect(composer).bottom, lessThanOrEqualTo(600));
+
+      tester.view.physicalSize = const Size(360, 420);
+      await tester.pump();
+      expect(tester.getRect(composer).bottom, lessThanOrEqualTo(420));
+      expect(tester.widget<TextField>(composer).controller!.text,
+          'draft survives resize');
+      expect(tester.widget<TextField>(composer).focusNode!.hasFocus, isTrue);
+      expect(tester.takeException(), isNull);
+      await settle(tester);
+    });
+
+    testWidgets(
         'the keyboard opening or closing never moves the list — the '
         'library keyboard scroll is swallowed', (tester) async {
       await pumpChat(tester);

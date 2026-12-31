@@ -296,6 +296,42 @@ void main() {
 
   for (final locale in [const Locale('zh', 'CN'), const Locale('en', 'US')]) {
     testWidgets(
+        'script studio and review controls coexist in ${locale.languageCode} at 320px',
+        (tester) async {
+      tester.view.physicalSize = const Size(320, 760);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.localeTestValue = locale;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+      final strings = McpImportStrings.current;
+      final scriptStudioTitle = locale.languageCode == 'en'
+          ? 'Custom scripts'
+          : '自定义脚本';
+      final notifier = _ImportNotifier(withReviewRecord: true);
+      await tester.pumpWidget(ProviderScope(
+        overrides: [providerEntriesProvider.overrideWith((ref) => notifier)],
+        child: MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: const TextScaler.linear(1.8),
+            ),
+            child: child!,
+          ),
+          home: const ProviderConfigPage(entryId: 'mcp'),
+        ),
+      ));
+
+      expect(find.byTooltip(scriptStudioTitle), findsOneWidget);
+      expect(find.byTooltip(strings.importTitle), findsOneWidget);
+      final card = find.byKey(const ValueKey('config_mcp_0'));
+      await tester.scrollUntilVisible(card, 120);
+      expect(find.textContaining(strings.cardReviewed), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
         'MCP review UI fits 320px with large text in ${locale.languageCode} dark mode',
         (tester) async {
       tester.view.physicalSize = const Size(320, 760);

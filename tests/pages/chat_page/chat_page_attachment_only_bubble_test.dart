@@ -284,4 +284,41 @@ void main() {
       },
     );
   });
+
+  group('ChatPage image attachment preview navigation', () {
+    testWidgets(
+      'opening an image attachment and using system back returns to chat',
+      (tester) async {
+        await _pumpLoadedChatPage(tester, [
+          _userMessage(
+            id: 'image-message',
+            content: 'Review this image',
+            attachments: [
+              Attachment(
+                fileName: 'preview.png',
+                mimeType: 'image/png',
+                fileType: 'image',
+                hash: 'missing-preview-image',
+                storagePath: '/tmp/missing-preview-image.png',
+                fileSize: 1024,
+              ),
+            ],
+          ),
+        ]);
+
+        await tester.tap(find.text('preview.png'));
+        await tester.pump();
+        expect(find.byType(Dialog), findsOneWidget);
+        expect(find.text('preview.png'), findsNWidgets(2));
+
+        // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.byType(Dialog), findsNothing);
+        expect(find.text('Review this image'), findsOneWidget);
+        expect(find.text('preview.png'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  });
 }

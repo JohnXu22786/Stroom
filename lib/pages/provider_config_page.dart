@@ -18,6 +18,7 @@ import '../providers/chat_api_provider.dart';
 import 'provider_config_tool_dialogs.dart';
 import 'provider_settings_panel.dart';
 import 'mcp_import_strings.dart';
+import 'mcp_script_studio_page.dart';
 
 final _builtinToolDefinitions = [
   ...TodoToolService.toolDefinitions,
@@ -192,6 +193,20 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
       final config = entry.configs[configIndex];
       final typeConfig =
           config.models.isNotEmpty ? config.models[0].typeConfig : null;
+      final customScriptId = typeConfig?['customScriptId'] as String?;
+      if (customScriptId != null) {
+        await Navigator.push<void>(
+          context,
+          MaterialPageRoute(
+            builder: (_) => McpScriptStudioPage(
+              entryId: widget.entryId,
+              scriptId: customScriptId,
+            ),
+          ),
+        );
+        if (mounted) setState(() {});
+        return;
+      }
       if (typeConfig?['isHttpTool'] == true) {
         await _editHttpToolConfig(configIndex);
         return;
@@ -745,6 +760,19 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
         title: Text(entry.name),
         centerTitle: true,
         actions: [
+          IconButton(
+            tooltip: strings.scriptStudioTitle,
+            onPressed: () async {
+              await Navigator.push<void>(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => McpScriptStudioPage(entryId: widget.entryId),
+                ),
+              );
+              if (mounted) setState(() {});
+            },
+            icon: const Icon(Icons.code),
+          ),
           IconButton(
             tooltip: strings.importTitle,
             onPressed: _importMcpConfiguration,
