@@ -865,6 +865,7 @@
   "taskFlowUiEdit": "Edit",
   "taskFlowUiInput": "Input ({label})",
   "taskFlowUiInputHint": "Enter text or a link",
+  "taskFlowUiProcessingSteps": "Processing steps",
   "taskFlowUiStart": "Start task flow",
   "taskFlowUiNoInput": "No inputs yet. Tap below to add a web resource URL.",
   "taskFlowUiAddResource": "Add web resource",

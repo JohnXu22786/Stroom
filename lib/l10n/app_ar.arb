@@ -865,6 +865,7 @@
   "taskFlowUiEdit": "تعديل",
   "taskFlowUiInput": "الإدخال ({label})",
   "taskFlowUiInputHint": "أدخل نصًا أو رابطًا",
+  "taskFlowUiProcessingSteps": "خطوات المعالجة",
   "taskFlowUiStart": "بدء مسار المهام",
   "taskFlowUiNoInput": "لا توجد مدخلات بعد. اضغط أدناه لإضافة عنوان URL لمورد ويب.",
   "taskFlowUiAddResource": "إضافة مورد ويب",

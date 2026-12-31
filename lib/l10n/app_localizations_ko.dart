@@ -2148,6 +2148,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get taskFlowUiInputHint => '텍스트 또는 링크 입력';
 
   @override
+  String get taskFlowUiProcessingSteps => '처리 단계';
+
+  @override
   String get taskFlowUiStart => '작업 흐름 시작';
 
   @override
@@ -14612,6 +14615,9 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get taskFlowUiInputHint => '텍스트 또는 링크 입력';
+
+  @override
+  String get taskFlowUiProcessingSteps => '처리 단계';
 
   @override
   String get taskFlowUiStart => '작업 흐름 시작';

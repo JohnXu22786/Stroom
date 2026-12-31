@@ -646,6 +646,7 @@
   "taskFlowUiEdit": "編集",
   "taskFlowUiInput": "入力 ({label})",
   "taskFlowUiInputHint": "テキストまたはリンクを入力してください",
+  "taskFlowUiProcessingSteps": "処理手順",
   "taskFlowUiStart": "タスクフローの開始",
   "taskFlowUiNoInput": "まだ入力がありません。以下をタップして Web リソースの URL を追加します。",
   "taskFlowUiAddResource": "Web リソースを追加する",

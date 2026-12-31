@@ -865,6 +865,7 @@
   "taskFlowUiEdit": "编辑",
   "taskFlowUiInput": "输入（{label}）",
   "taskFlowUiInputHint": "输入文本或链接",
+  "taskFlowUiProcessingSteps": "处理步骤",
   "taskFlowUiStart": "开始任务流",
   "taskFlowUiNoInput": "暂无输入，点击下方按钮添加网页资源 URL",
   "taskFlowUiAddResource": "添加网页资源",

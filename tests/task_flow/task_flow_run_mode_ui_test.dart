@@ -335,8 +335,8 @@ void main() {
       expect(_startButtonEnabled(tester), isFalse);
       expect(
         tester
-            .widget<OutlinedButton>(
-              find.widgetWithText(OutlinedButton, '选择文件（可多选）'),
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, '选择文件（可多选）'),
             )
             .onPressed,
         isNull,
@@ -371,8 +371,8 @@ void main() {
       expect(control.submitted!.single.text, '/stored/previous.pdf');
       expect(
         tester
-            .widget<OutlinedButton>(
-              find.widgetWithText(OutlinedButton, '选择文件（可多选）'),
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, '选择文件（可多选）'),
             )
             .onPressed,
         isNull,

@@ -1393,8 +1393,7 @@ class AppLocalizationsDe extends AppLocalizations {
       locale: localeName,
       other:
           'Die $count ausgewählten Gespräche löschen? Dies kann nicht rückgängig gemacht werden.',
-      one:
-          'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
+      one: 'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
     );
     return '$_temp0';
   }
@@ -2236,6 +2235,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get taskFlowUiInputHint => 'Text oder Link eingeben';
+
+  @override
+  String get taskFlowUiProcessingSteps => 'Verarbeitungsschritte';
 
   @override
   String get taskFlowUiStart => 'Aufgabenablauf starten';
@@ -14359,8 +14361,7 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
       locale: localeName,
       other:
           'Die $count ausgewählten Gespräche löschen? Dies kann nicht rückgängig gemacht werden.',
-      one:
-          'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
+      one: 'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
     );
     return '$_temp0';
   }
@@ -15202,6 +15203,9 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
 
   @override
   String get taskFlowUiInputHint => 'Text oder Link eingeben';
+
+  @override
+  String get taskFlowUiProcessingSteps => 'Verarbeitungsschritte';
 
   @override
   String get taskFlowUiStart => 'Aufgabenablauf starten';

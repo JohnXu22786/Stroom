@@ -865,6 +865,7 @@
   "taskFlowUiEdit": "Editar",
   "taskFlowUiInput": "Entrada ({label})",
   "taskFlowUiInputHint": "Digite um texto ou link",
+  "taskFlowUiProcessingSteps": "Etapas de processamento",
   "taskFlowUiStart": "Iniciar fluxo de tarefas",
   "taskFlowUiNoInput": "Ainda não há entradas. Toque abaixo para adicionar o URL de um recurso da web.",
   "taskFlowUiAddResource": "Adicionar recurso da web",

@@ -2080,6 +2080,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get taskFlowUiInputHint => '输入文本或链接';
 
   @override
+  String get taskFlowUiProcessingSteps => '处理步骤';
+
+  @override
   String get taskFlowUiStart => '开始任务流';
 
   @override
@@ -14224,6 +14227,9 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get taskFlowUiInputHint => '输入文本或链接';
+
+  @override
+  String get taskFlowUiProcessingSteps => '处理步骤';
 
   @override
   String get taskFlowUiStart => '开始任务流';
