@@ -96,6 +96,7 @@ class ProviderModelMigration {
           'typeConfig',
           'customParams',
           'reasoningParams',
+          'apiProtocol',
           'endpointType'
         ];
         final config = <String, dynamic>{
