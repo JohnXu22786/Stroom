@@ -152,6 +152,12 @@ void main() {
       find.byKey(const ValueKey('assistant-hold-label-opacity')),
       findsOneWidget,
     );
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('assistant-hold-label-opacity')),
+      findsNothing,
+    );
     await mouse.moveTo(const Offset(900, 500));
     await tester.pumpAndSettle();
     expect(

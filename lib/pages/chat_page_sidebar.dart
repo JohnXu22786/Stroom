@@ -1685,8 +1685,7 @@ class _SidebarAssistantHoldOverlayState
 
   bool _handleKeyEvent(KeyEvent event) {
     if (event is KeyDownEvent &&
-        event.logicalKey == LogicalKeyboardKey.escape &&
-        (widget.dismissOnTap || _opened)) {
+        event.logicalKey == LogicalKeyboardKey.escape) {
       widget.onDismiss();
       return true;
     }
