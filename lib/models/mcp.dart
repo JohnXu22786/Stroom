@@ -215,6 +215,9 @@ class McpServerConfig {
   /// API 密钥（便捷字段，自动根据传输方式使用）
   final String? apiKey;
 
+  /// App-private custom script identity; resolved at launch, never persisted as a path.
+  final String? customScriptId;
+
   /// 是否为内置供应商 MCP 服务器
   final bool isVendor;
 
@@ -227,6 +230,7 @@ class McpServerConfig {
     this.env = const {},
     this.headers = const {},
     this.apiKey,
+    this.customScriptId,
     this.isVendor = false,
   });
 
@@ -245,6 +249,7 @@ class McpServerConfig {
     Map<String, String>? env,
     bool isVendor = false,
     String? apiKey,
+    String? customScriptId,
   }) {
     return McpServerConfig(
       name: name,
@@ -256,6 +261,7 @@ class McpServerConfig {
             'PATH': _defaultPath(),
           },
       apiKey: apiKey,
+      customScriptId: customScriptId,
       isVendor: isVendor,
     );
   }
@@ -329,6 +335,7 @@ class McpServerConfig {
           args: args,
           env: env,
           apiKey: apiKey,
+          customScriptId: typeConfig['customScriptId'] as String?,
           isVendor: isVendor,
         );
       case McpTransportType.sse:
@@ -420,6 +427,7 @@ class McpServerConfig {
     if (env.isNotEmpty) map['env'] = env;
     if (headers.isNotEmpty) map['headers'] = headers;
     if (apiKey != null && apiKey!.isNotEmpty) map['apiKey'] = apiKey;
+    if (customScriptId != null) map['customScriptId'] = customScriptId;
     if (isVendor) map['isVendor'] = true;
     return map;
   }
@@ -452,6 +460,7 @@ class McpServerConfig {
           args: args,
           env: env,
           apiKey: apiKey,
+          customScriptId: map['customScriptId'] as String?,
           isVendor: isVendor,
         );
       case McpTransportType.sse:
