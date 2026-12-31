@@ -336,7 +336,7 @@ void main() {
           '继续此执行',
           '取消流程',
           '取消整个批次',
-          '作为新执行重试'
+          '重新运行'
         ]) {
           expect(find.text(label), findsNothing);
         }
@@ -358,7 +358,7 @@ void main() {
         if (status == FlowExecutionStatus.failed ||
             status == FlowExecutionStatus.interrupted) {
           expect(find.text('继续此执行'), findsOneWidget);
-          expect(find.text('作为新执行重试'), findsOneWidget);
+          expect(find.text('重新运行'), findsOneWidget);
         }
         await tester.pumpWidget(const SizedBox.shrink());
       });
@@ -395,7 +395,7 @@ void main() {
                               status: FlowExecutionStatus.running)
                           : execution)))));
       expect(find.text('无法读取输入文件'), findsOneWidget);
-      expect(find.text('作为新执行重试'), findsOneWidget);
+      expect(find.text('重新运行'), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
     });
   }

@@ -2790,14 +2790,14 @@ class AppLocalizationsEs extends AppLocalizations {
   String get taskFlowCardContinueExecution => 'Continuar esta ejecución';
 
   @override
-  String get taskFlowCardRetryAsNew => 'Reintentar como nueva ejecución';
+  String get taskFlowCardRetryAsNew => 'Volver a ejecutar';
 
   @override
-  String get taskFlowCheckpointTitle => 'Puntos de control guardados';
+  String get taskFlowCheckpointTitle => 'Archivos y resultados guardados';
 
   @override
   String taskFlowCheckpointLastSuccess(String step) {
-    return 'Último paso completado: $step';
+    return 'Resultado del paso: $step';
   }
 
   @override
@@ -2823,11 +2823,43 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String taskFlowCheckpointMissingFile(String name) {
-    return 'El punto de control guardado «$name» no está disponible. Puedes reintentar como una nueva ejecución.';
+    return 'El archivo guardado «$name» no está disponible. Puedes volver a intentarlo como una nueva ejecución.';
   }
 
   @override
   String get taskFlowCheckpointUnknownFile => 'archivo';
+
+  @override
+  String get taskFlowDetails => 'Detalles';
+
+  @override
+  String get taskFlowDetailsUnavailable =>
+      'Este registro de tarea ya no está disponible.';
+
+  @override
+  String get taskFlowDetailsProgress => 'Pasos y resultados de elementos';
+
+  @override
+  String get taskFlowDetailsFiles => 'Entradas y archivos guardados';
+
+  @override
+  String get taskFlowTechnicalDetails => 'Detalles técnicos';
+
+  @override
+  String taskFlowTechnicalIds(String executionId, String flowId) {
+    return 'ID de ejecución: $executionId\nID del flujo: $flowId';
+  }
+
+  @override
+  String taskFlowTechnicalStatus(String status) {
+    return 'Estado: $status';
+  }
+
+  @override
+  String get taskFlowDetailsCopied => 'Detalles seguros copiados';
+
+  @override
+  String get taskFlowDetailsCopySafe => 'Copiar detalles seguros';
 
   @override
   String get taskFlowCardDeleteRecord => 'Eliminar registro de flujo de tareas';
@@ -3231,7 +3263,7 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get catcatchSelectResources => 'Seleccionar recursos para descargar';
+  String get catcatchSelectResources => 'Seleccionar recursos';
 
   @override
   String get catcatchPossibleSplit =>
@@ -15787,14 +15819,14 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
   String get taskFlowCardContinueExecution => 'Continuar esta ejecución';
 
   @override
-  String get taskFlowCardRetryAsNew => 'Reintentar como nueva ejecución';
+  String get taskFlowCardRetryAsNew => 'Volver a ejecutar';
 
   @override
-  String get taskFlowCheckpointTitle => 'Puntos de control guardados';
+  String get taskFlowCheckpointTitle => 'Archivos y resultados guardados';
 
   @override
   String taskFlowCheckpointLastSuccess(String step) {
-    return 'Último paso completado: $step';
+    return 'Resultado del paso: $step';
   }
 
   @override
@@ -15820,11 +15852,43 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
 
   @override
   String taskFlowCheckpointMissingFile(String name) {
-    return 'El punto de control guardado «$name» no está disponible. Puedes reintentar como una nueva ejecución.';
+    return 'El archivo guardado «$name» no está disponible. Puedes volver a intentarlo como una nueva ejecución.';
   }
 
   @override
   String get taskFlowCheckpointUnknownFile => 'archivo';
+
+  @override
+  String get taskFlowDetails => 'Detalles';
+
+  @override
+  String get taskFlowDetailsUnavailable =>
+      'Este registro de tarea ya no está disponible.';
+
+  @override
+  String get taskFlowDetailsProgress => 'Pasos y resultados de elementos';
+
+  @override
+  String get taskFlowDetailsFiles => 'Entradas y archivos guardados';
+
+  @override
+  String get taskFlowTechnicalDetails => 'Detalles técnicos';
+
+  @override
+  String taskFlowTechnicalIds(String executionId, String flowId) {
+    return 'ID de ejecución: $executionId\nID del flujo: $flowId';
+  }
+
+  @override
+  String taskFlowTechnicalStatus(String status) {
+    return 'Estado: $status';
+  }
+
+  @override
+  String get taskFlowDetailsCopied => 'Detalles seguros copiados';
+
+  @override
+  String get taskFlowDetailsCopySafe => 'Copiar detalles seguros';
 
   @override
   String get taskFlowCardDeleteRecord => 'Eliminar registro de flujo de tareas';
@@ -16229,7 +16293,7 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
   }
 
   @override
-  String get catcatchSelectResources => 'Seleccionar recursos para descargar';
+  String get catcatchSelectResources => 'Seleccionar recursos';
 
   @override
   String get catcatchPossibleSplit =>

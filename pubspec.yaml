@@ -160,6 +160,7 @@ flutter:
     - assets/official_assistants/shige/1.1.1/assistant.md
     - assets/vendor/flutter_math_fork-katex-fonts-LICENSE.txt
     - assets/vendor/native/
-    - web/data_integrity_json_worker.js
+    - path: web/data_integrity_json_worker.js
+      platforms: [web]
 
   generate: true

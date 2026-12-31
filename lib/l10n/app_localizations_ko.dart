@@ -2674,14 +2674,14 @@ class AppLocalizationsKo extends AppLocalizations {
   String get taskFlowCardContinueExecution => '이 실행 계속하기';
 
   @override
-  String get taskFlowCardRetryAsNew => '새 실행으로 다시 시도';
+  String get taskFlowCardRetryAsNew => '다시 실행';
 
   @override
-  String get taskFlowCheckpointTitle => '저장된 체크포인트';
+  String get taskFlowCheckpointTitle => '파일 및 저장된 결과';
 
   @override
   String taskFlowCheckpointLastSuccess(String step) {
-    return '마지막으로 성공한 단계: $step';
+    return '단계 결과: $step';
   }
 
   @override
@@ -2707,11 +2707,42 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String taskFlowCheckpointMissingFile(String name) {
-    return '저장된 체크포인트 “$name”을(를) 사용할 수 없습니다. 새 실행으로 다시 시도할 수 있습니다.';
+    return '저장된 파일 “$name”을(를) 사용할 수 없습니다. 새 실행으로 다시 시도할 수 있습니다.';
   }
 
   @override
   String get taskFlowCheckpointUnknownFile => '파일';
+
+  @override
+  String get taskFlowDetails => '세부 정보';
+
+  @override
+  String get taskFlowDetailsUnavailable => '이 작업 기록은 더 이상 사용할 수 없습니다.';
+
+  @override
+  String get taskFlowDetailsProgress => '단계 및 항목 결과';
+
+  @override
+  String get taskFlowDetailsFiles => '입력 및 저장된 파일';
+
+  @override
+  String get taskFlowTechnicalDetails => '기술 정보';
+
+  @override
+  String taskFlowTechnicalIds(String executionId, String flowId) {
+    return '실행 ID: $executionId\n흐름 ID: $flowId';
+  }
+
+  @override
+  String taskFlowTechnicalStatus(String status) {
+    return '상태: $status';
+  }
+
+  @override
+  String get taskFlowDetailsCopied => '안전한 세부 정보 복사됨';
+
+  @override
+  String get taskFlowDetailsCopySafe => '안전한 세부 정보 복사';
 
   @override
   String get taskFlowCardDeleteRecord => '작업 흐름 기록 삭제';
@@ -3102,7 +3133,7 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get catcatchSelectResources => '다운로드할 리소스 선택';
+  String get catcatchSelectResources => '리소스 선택';
 
   @override
   String get catcatchPossibleSplit => '⚠ 오디오와 동영상 스트림이 분리되어 있을 수 있습니다';
@@ -15143,14 +15174,14 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String get taskFlowCardContinueExecution => '이 실행 계속하기';
 
   @override
-  String get taskFlowCardRetryAsNew => '새 실행으로 다시 시도';
+  String get taskFlowCardRetryAsNew => '다시 실행';
 
   @override
-  String get taskFlowCheckpointTitle => '저장된 체크포인트';
+  String get taskFlowCheckpointTitle => '파일 및 저장된 결과';
 
   @override
   String taskFlowCheckpointLastSuccess(String step) {
-    return '마지막으로 성공한 단계: $step';
+    return '단계 결과: $step';
   }
 
   @override
@@ -15176,11 +15207,42 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String taskFlowCheckpointMissingFile(String name) {
-    return '저장된 체크포인트 “$name”을(를) 사용할 수 없습니다. 새 실행으로 다시 시도할 수 있습니다.';
+    return '저장된 파일 “$name”을(를) 사용할 수 없습니다. 새 실행으로 다시 시도할 수 있습니다.';
   }
 
   @override
   String get taskFlowCheckpointUnknownFile => '파일';
+
+  @override
+  String get taskFlowDetails => '세부 정보';
+
+  @override
+  String get taskFlowDetailsUnavailable => '이 작업 기록은 더 이상 사용할 수 없습니다.';
+
+  @override
+  String get taskFlowDetailsProgress => '단계 및 항목 결과';
+
+  @override
+  String get taskFlowDetailsFiles => '입력 및 저장된 파일';
+
+  @override
+  String get taskFlowTechnicalDetails => '기술 정보';
+
+  @override
+  String taskFlowTechnicalIds(String executionId, String flowId) {
+    return '실행 ID: $executionId\n흐름 ID: $flowId';
+  }
+
+  @override
+  String taskFlowTechnicalStatus(String status) {
+    return '상태: $status';
+  }
+
+  @override
+  String get taskFlowDetailsCopied => '안전한 세부 정보 복사됨';
+
+  @override
+  String get taskFlowDetailsCopySafe => '안전한 세부 정보 복사';
 
   @override
   String get taskFlowCardDeleteRecord => '작업 흐름 기록 삭제';
@@ -15571,7 +15633,7 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   }
 
   @override
-  String get catcatchSelectResources => '다운로드할 리소스 선택';
+  String get catcatchSelectResources => '리소스 선택';
 
   @override
   String get catcatchPossibleSplit => '⚠ 오디오와 동영상 스트림이 분리되어 있을 수 있습니다';

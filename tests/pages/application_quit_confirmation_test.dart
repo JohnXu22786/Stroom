@@ -215,6 +215,26 @@ void main() {
   });
 
   group('Application - close-to-quit confirmation', () {
+    testWidgets(
+      'disposing after a platform override change clears registered desktop confirmation',
+      (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+        try {
+          await _pumpApplication(tester, closeMinimizes: true);
+          expect(DesktopAppService.instance.onQuitConfirmation, isNotNull);
+
+          // Disposal still owns cleanup if tests or a host update the target
+          // override after desktop registration.
+          debugDefaultTargetPlatformOverride = TargetPlatform.android;
+          await tester.pumpWidget(const SizedBox.shrink());
+
+          expect(DesktopAppService.instance.onQuitConfirmation, isNull);
+        } finally {
+          debugDefaultTargetPlatformOverride = null;
+          _resetDesktopAppServiceForTest();
+        }
+      },
+    );
     testWidgets('close in minimize mode hides to tray without confirmation', (
       tester,
     ) async {

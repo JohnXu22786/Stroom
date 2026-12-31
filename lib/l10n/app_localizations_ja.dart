@@ -2668,14 +2668,14 @@ class AppLocalizationsJa extends AppLocalizations {
   String get taskFlowCardContinueExecution => 'この実行を続行';
 
   @override
-  String get taskFlowCardRetryAsNew => '新しい実行として再試行';
+  String get taskFlowCardRetryAsNew => '再実行';
 
   @override
-  String get taskFlowCheckpointTitle => '保存済みチェックポイント';
+  String get taskFlowCheckpointTitle => 'ファイルと保存済みの結果';
 
   @override
   String taskFlowCheckpointLastSuccess(String step) {
-    return '最後に成功したステップ：$step';
+    return 'ステップの結果: $step';
   }
 
   @override
@@ -2701,11 +2701,42 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String taskFlowCheckpointMissingFile(String name) {
-    return '保存済みチェックポイント「$name」を利用できません。新しい実行として再試行できます。';
+    return '保存済みファイル「$name」を利用できません。新しい実行として再試行できます。';
   }
 
   @override
   String get taskFlowCheckpointUnknownFile => 'ファイル';
+
+  @override
+  String get taskFlowDetails => '詳細';
+
+  @override
+  String get taskFlowDetailsUnavailable => 'このタスク記録は利用できなくなりました。';
+
+  @override
+  String get taskFlowDetailsProgress => 'ステップと項目の結果';
+
+  @override
+  String get taskFlowDetailsFiles => '入力と保存済みファイル';
+
+  @override
+  String get taskFlowTechnicalDetails => '技術情報';
+
+  @override
+  String taskFlowTechnicalIds(String executionId, String flowId) {
+    return '実行 ID: $executionId\nフロー ID: $flowId';
+  }
+
+  @override
+  String taskFlowTechnicalStatus(String status) {
+    return '状態: $status';
+  }
+
+  @override
+  String get taskFlowDetailsCopied => '安全な詳細をコピーしました';
+
+  @override
+  String get taskFlowDetailsCopySafe => '安全な詳細をコピー';
 
   @override
   String get taskFlowCardDeleteRecord => 'タスクフローレコードの削除';
@@ -3099,7 +3130,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get catcatchSelectResources => 'ダウンロードするリソースを選択してください';
+  String get catcatchSelectResources => 'リソースを選択';
 
   @override
   String get catcatchPossibleSplit => '⚠ オーディオとビデオの別々のストリームが可能';
@@ -15146,14 +15177,14 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get taskFlowCardContinueExecution => 'この実行を続行';
 
   @override
-  String get taskFlowCardRetryAsNew => '新しい実行として再試行';
+  String get taskFlowCardRetryAsNew => '再実行';
 
   @override
-  String get taskFlowCheckpointTitle => '保存済みチェックポイント';
+  String get taskFlowCheckpointTitle => 'ファイルと保存済みの結果';
 
   @override
   String taskFlowCheckpointLastSuccess(String step) {
-    return '最後に成功したステップ：$step';
+    return 'ステップの結果: $step';
   }
 
   @override
@@ -15179,11 +15210,42 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String taskFlowCheckpointMissingFile(String name) {
-    return '保存済みチェックポイント「$name」を利用できません。新しい実行として再試行できます。';
+    return '保存済みファイル「$name」を利用できません。新しい実行として再試行できます。';
   }
 
   @override
   String get taskFlowCheckpointUnknownFile => 'ファイル';
+
+  @override
+  String get taskFlowDetails => '詳細';
+
+  @override
+  String get taskFlowDetailsUnavailable => 'このタスク記録は利用できなくなりました。';
+
+  @override
+  String get taskFlowDetailsProgress => 'ステップと項目の結果';
+
+  @override
+  String get taskFlowDetailsFiles => '入力と保存済みファイル';
+
+  @override
+  String get taskFlowTechnicalDetails => '技術情報';
+
+  @override
+  String taskFlowTechnicalIds(String executionId, String flowId) {
+    return '実行 ID: $executionId\nフロー ID: $flowId';
+  }
+
+  @override
+  String taskFlowTechnicalStatus(String status) {
+    return '状態: $status';
+  }
+
+  @override
+  String get taskFlowDetailsCopied => '安全な詳細をコピーしました';
+
+  @override
+  String get taskFlowDetailsCopySafe => '安全な詳細をコピー';
 
   @override
   String get taskFlowCardDeleteRecord => 'タスクフローレコードの削除';
@@ -15577,7 +15639,7 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   }
 
   @override
-  String get catcatchSelectResources => 'ダウンロードするリソースを選択してください';
+  String get catcatchSelectResources => 'リソースを選択';
 
   @override
   String get catcatchPossibleSplit => '⚠ オーディオとビデオの別々のストリームが可能';

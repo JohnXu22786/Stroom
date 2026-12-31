@@ -2799,14 +2799,14 @@ class AppLocalizationsFr extends AppLocalizations {
   String get taskFlowCardContinueExecution => 'Continuer cette exécution';
 
   @override
-  String get taskFlowCardRetryAsNew => 'Réessayer comme nouvelle exécution';
+  String get taskFlowCardRetryAsNew => 'Relancer';
 
   @override
-  String get taskFlowCheckpointTitle => 'Points de contrôle enregistrés';
+  String get taskFlowCheckpointTitle => 'Fichiers et résultats enregistrés';
 
   @override
   String taskFlowCheckpointLastSuccess(String step) {
-    return 'Dernière étape réussie : $step';
+    return 'Résultat de l’étape : $step';
   }
 
   @override
@@ -2832,11 +2832,43 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String taskFlowCheckpointMissingFile(String name) {
-    return 'Le point de contrôle « $name » est indisponible. Vous pouvez réessayer dans une nouvelle exécution.';
+    return 'Le fichier enregistré « $name » est indisponible. Vous pouvez réessayer dans une nouvelle exécution.';
   }
 
   @override
   String get taskFlowCheckpointUnknownFile => 'fichier';
+
+  @override
+  String get taskFlowDetails => 'Détails';
+
+  @override
+  String get taskFlowDetailsUnavailable =>
+      'Cet enregistrement de tâche n’est plus disponible.';
+
+  @override
+  String get taskFlowDetailsProgress => 'Étapes et résultats des éléments';
+
+  @override
+  String get taskFlowDetailsFiles => 'Entrées et fichiers enregistrés';
+
+  @override
+  String get taskFlowTechnicalDetails => 'Détails techniques';
+
+  @override
+  String taskFlowTechnicalIds(String executionId, String flowId) {
+    return 'ID d’exécution : $executionId\nID du flux : $flowId';
+  }
+
+  @override
+  String taskFlowTechnicalStatus(String status) {
+    return 'État : $status';
+  }
+
+  @override
+  String get taskFlowDetailsCopied => 'Détails sûrs copiés';
+
+  @override
+  String get taskFlowDetailsCopySafe => 'Copier les détails sûrs';
 
   @override
   String get taskFlowCardDeleteRecord =>
@@ -3241,8 +3273,7 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get catcatchSelectResources =>
-      'Sélectionner les ressources à télécharger';
+  String get catcatchSelectResources => 'Choisir les ressources';
 
   @override
   String get catcatchPossibleSplit => '⚠ Flux audio et vidéo peut-être séparés';
@@ -15828,14 +15859,14 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
   String get taskFlowCardContinueExecution => 'Continuer cette exécution';
 
   @override
-  String get taskFlowCardRetryAsNew => 'Réessayer comme nouvelle exécution';
+  String get taskFlowCardRetryAsNew => 'Relancer';
 
   @override
-  String get taskFlowCheckpointTitle => 'Points de contrôle enregistrés';
+  String get taskFlowCheckpointTitle => 'Fichiers et résultats enregistrés';
 
   @override
   String taskFlowCheckpointLastSuccess(String step) {
-    return 'Dernière étape réussie : $step';
+    return 'Résultat de l’étape : $step';
   }
 
   @override
@@ -15861,11 +15892,43 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
 
   @override
   String taskFlowCheckpointMissingFile(String name) {
-    return 'Le point de contrôle « $name » est indisponible. Vous pouvez réessayer dans une nouvelle exécution.';
+    return 'Le fichier enregistré « $name » est indisponible. Vous pouvez réessayer dans une nouvelle exécution.';
   }
 
   @override
   String get taskFlowCheckpointUnknownFile => 'fichier';
+
+  @override
+  String get taskFlowDetails => 'Détails';
+
+  @override
+  String get taskFlowDetailsUnavailable =>
+      'Cet enregistrement de tâche n’est plus disponible.';
+
+  @override
+  String get taskFlowDetailsProgress => 'Étapes et résultats des éléments';
+
+  @override
+  String get taskFlowDetailsFiles => 'Entrées et fichiers enregistrés';
+
+  @override
+  String get taskFlowTechnicalDetails => 'Détails techniques';
+
+  @override
+  String taskFlowTechnicalIds(String executionId, String flowId) {
+    return 'ID d’exécution : $executionId\nID du flux : $flowId';
+  }
+
+  @override
+  String taskFlowTechnicalStatus(String status) {
+    return 'État : $status';
+  }
+
+  @override
+  String get taskFlowDetailsCopied => 'Détails sûrs copiés';
+
+  @override
+  String get taskFlowDetailsCopySafe => 'Copier les détails sûrs';
 
   @override
   String get taskFlowCardDeleteRecord =>
@@ -16270,8 +16333,7 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
   }
 
   @override
-  String get catcatchSelectResources =>
-      'Sélectionner les ressources à télécharger';
+  String get catcatchSelectResources => 'Choisir les ressources';
 
   @override
   String get catcatchPossibleSplit => '⚠ Flux audio et vidéo peut-être séparés';

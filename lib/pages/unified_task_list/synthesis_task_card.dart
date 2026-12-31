@@ -26,6 +26,7 @@ class SynthesisTaskCard extends ConsumerStatefulWidget {
   final SynthesisTask task;
   final bool isUnread;
   final bool isFlowManaged;
+  final bool showOpenFileAction;
   final SynthesisTaskCardViewState? viewState;
   final DateTime Function()? now;
 
@@ -34,6 +35,7 @@ class SynthesisTaskCard extends ConsumerStatefulWidget {
     required this.task,
     this.isUnread = false,
     this.isFlowManaged = false,
+    this.showOpenFileAction = true,
     this.viewState,
     this.now,
   });
@@ -136,7 +138,9 @@ class _SynthesisTaskCardState extends ConsumerState<SynthesisTaskCard> {
     final strings = AppLocalizations.of(context)!;
     final task = widget.task;
     final action = switch (task.status) {
-      TaskStatus.completed when task.downloadedFilePath != null => (
+      TaskStatus.completed
+          when widget.showOpenFileAction && task.downloadedFilePath != null =>
+        (
           Icons.folder_open,
           strings.unifiedTaskOpenFile,
           () => openFile(task.downloadedFilePath!, context)
