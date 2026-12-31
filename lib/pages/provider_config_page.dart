@@ -121,18 +121,11 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
         providerType: entry.type,
       );
       if (!mounted || preset == null) return;
-      await Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => ProviderConfigDetailPage(
-            entryId: widget.entryId,
-            configIndex: -1,
-            initialProviderName: preset.name,
-            initialHost: preset.host,
-            initialEndpointType: preset.endpointType,
-            initialCredentialConnector: preset.credentialConnector,
-          ),
-        ),
+      await showMediaProviderConfigEditor(
+        context: context,
+        entryId: widget.entryId,
+        providerType: entry.type,
+        preset: preset,
       );
     } else {
       await Navigator.push(
@@ -176,15 +169,24 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
     } else {
       final originalConfig = entry.configs[configIndex];
       final editedConfigId = originalConfig.id;
-      await Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => ProviderConfigDetailPage(
-            entryId: widget.entryId,
-            configIndex: configIndex,
+      if (const {'ocr', 'asr', 'tts'}.contains(entry.type)) {
+        await showMediaProviderConfigEditor(
+          context: context,
+          entryId: widget.entryId,
+          providerType: entry.type,
+          configId: editedConfigId,
+        );
+      } else {
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => ProviderConfigDetailPage(
+              entryId: widget.entryId,
+              configIndex: configIndex,
+            ),
           ),
-        ),
-      );
+        );
+      }
       if (entry.type == 'ocr' && mounted) {
         final updatedConfig = _entry?.configs
             .where((config) => config.id == editedConfigId)
@@ -268,6 +270,7 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
 
     final config = entry.configs[configIndex];
     if (const {'ocr', 'asr', 'tts'}.contains(entry.type)) {
+      if (!await _confirmMediaTestDestination(entry.type, config)) return;
       ProviderConfigItem resolved;
       try {
         resolved = await ref
@@ -329,6 +332,61 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
         ),
       ),
     );
+  }
+
+  Future<bool> _confirmMediaTestDestination(
+    String providerType,
+    ProviderConfigItem config,
+  ) async {
+    final uri = Uri.tryParse(config.host.trim());
+    if (uri == null ||
+        !uri.hasAuthority ||
+        (uri.scheme != 'https' && uri.scheme != 'http') ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty) {
+      return false;
+    }
+    final isDefaultPort =
+        !uri.hasPort ||
+        (uri.scheme == 'https' && uri.port == 443) ||
+        (uri.scheme == 'http' && uri.port == 80);
+    final origin =
+        '${uri.scheme.toLowerCase()}://${uri.host.toLowerCase()}'
+        '${isDefaultPort ? '' : ':${uri.port}'}';
+    final connector =
+        config.typeConfig['credentialConnector'] as String? ??
+        config.typeConfig['providerConnectorType'] as String?;
+    final expectedPath = mediaModuleEndpointPath(providerType);
+    final trustedOpenAi =
+        connector == 'openai-api' &&
+        origin == 'https://api.openai.com' &&
+        (uri.path == expectedPath ||
+            providerType == 'ocr' && uri.path == '/v1/responses') &&
+        uri.query.isEmpty &&
+        uri.fragment.isEmpty;
+    if (config.typeConfig['credentialOrigin'] == origin || trustedOpenAi) {
+      return true;
+    }
+
+    final l10n = AppLocalizations.of(context)!;
+    return await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(l10n.mediaProviderConfirmDestinationTitle),
+            content: Text(l10n.mediaProviderConfirmDestinationMessage(origin)),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: Text(l10n.batchDlgCancel),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: Text(l10n.mediaProviderConfirmButton),
+              ),
+            ],
+          ),
+        ) ??
+        false;
   }
 
   Future<void> _saveProviderConnectivityTest(
@@ -542,6 +600,11 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
     if (entry == null ||
         configIndex < 0 ||
         configIndex >= entry.configs.length) {
+      return;
+    }
+
+    if (const {'ocr', 'asr', 'tts'}.contains(entry.type)) {
+      await _editConfig(configIndex);
       return;
     }
 
@@ -1442,9 +1505,11 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
                                       title: item.config.providerName.isEmpty
                                           ? l10n.providerUnnamed
                                           : item.config.providerName,
-                                      authSummary: item.config.host.isEmpty
-                                          ? l10n.providerNoHost
-                                          : item.config.host,
+                                      authSummary:
+                                          item.config.credentialRef != null ||
+                                              item.config.key.isNotEmpty
+                                          ? l10n.providerSurfacesApiKey
+                                          : l10n.mediaProviderNoCredential,
                                       modelCount: item.config.models.length,
                                       enabled: item.config.enabled,
                                       onTap: () =>

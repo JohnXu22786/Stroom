@@ -128,18 +128,33 @@ Future<ProviderConfigItem?> showProviderSettingsPanel({
   );
 }
 
+Future<ProviderConfigItem?> showProviderAdvancedSettingsPanel({
+  required BuildContext context,
+  required ProviderConfigItem config,
+  required String providerType,
+}) => showDialog<ProviderConfigItem>(
+  context: context,
+  builder: (ctx) => _ProviderSettingsPanel(
+    config: config.copy(),
+    providerType: providerType,
+    advancedOnly: true,
+  ),
+);
+
 class _ProviderSettingsPanel extends StatefulWidget {
   final ProviderConfigItem config;
   final String providerType;
   final Future<({String accountName, String host})?> Function()?
   onReuseCredential;
   final int reusableAccountCount;
+  final bool advancedOnly;
 
   const _ProviderSettingsPanel({
     required this.config,
     required this.providerType,
     this.onReuseCredential,
     this.reusableAccountCount = 0,
+    this.advancedOnly = false,
   });
 
   @override
@@ -383,7 +398,9 @@ class _ProviderSettingsPanelState extends State<_ProviderSettingsPanel>
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final title = widget.config.providerName.isNotEmpty
+    final title = widget.advancedOnly
+        ? AppLocalizations.of(context)!.mediaProviderAdvancedSettings
+        : widget.config.providerName.isNotEmpty
         ? widget.config.providerName
         : AppLocalizations.of(context)!.providerSettingsTitle;
 
@@ -392,7 +409,7 @@ class _ProviderSettingsPanelState extends State<_ProviderSettingsPanel>
       child: SizedBox(
         width: double.maxFinite,
         child: DefaultTabController(
-          length: 2,
+          length: widget.advancedOnly ? 1 : 2,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -416,35 +433,38 @@ class _ProviderSettingsPanelState extends State<_ProviderSettingsPanel>
                   ],
                 ),
               ),
-              TabBar(
-                labelPadding: EdgeInsets.symmetric(
-                  horizontal: MediaQuery.sizeOf(context).width < 800 ? 8 : 24,
-                ),
-                tabs: [
-                  Tab(
-                    child: ConstrainedText(
-                      AppLocalizations.of(context)!.providerBasicInfoTab,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+              if (!widget.advancedOnly)
+                TabBar(
+                  labelPadding: EdgeInsets.symmetric(
+                    horizontal: MediaQuery.sizeOf(context).width < 800 ? 8 : 24,
                   ),
-                  Tab(
-                    child: ConstrainedText(
-                      AppLocalizations.of(context)!
-                          .providerParameterSettingsTab,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                  tabs: [
+                    Tab(
+                      child: ConstrainedText(
+                        AppLocalizations.of(context)!.providerBasicInfoTab,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              Expanded(
-                child: TabBarView(
-                  children: [
-                    _buildBasicInfoTab(cs),
-                    _buildParameterSettingsTab(cs),
+                    Tab(
+                      child: ConstrainedText(
+                        AppLocalizations.of(context)!
+                            .providerParameterSettingsTab,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
                   ],
                 ),
+              Expanded(
+                child: widget.advancedOnly
+                    ? _buildParameterSettingsTab(cs)
+                    : TabBarView(
+                        children: [
+                          _buildBasicInfoTab(cs),
+                          _buildParameterSettingsTab(cs),
+                        ],
+                      ),
               ),
               Padding(
                 padding: const EdgeInsets.all(16),

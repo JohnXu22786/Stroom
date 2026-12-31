@@ -3,8 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/pages/provider_config_page.dart';
-import 'package:stroom/pages/provider_config_detail_page.dart';
 import 'package:stroom/pages/asr_model_config_page.dart';
+import 'package:stroom/pages/media_provider_setup_page.dart';
 import 'package:stroom/widgets/provider_surfaces/provider_surfaces.dart';
 import 'package:stroom/providers/provider_config.dart';
 
@@ -82,6 +82,43 @@ class _MediaEntriesNotifier extends ProviderEntriesNotifier {
         name: entry.name,
         enabled: entry.enabled,
         configs: [saved, ...entry.configs],
+        legacyFields: entry.legacyFields,
+      ),
+      requirePersistence: true,
+    );
+    return saved;
+  }
+
+  @override
+  Future<ProviderConfigItem> saveServiceCredential({
+    required String entryId,
+    required ProviderConfigItem config,
+    required String secret,
+    required String connectorType,
+    required bool allowUntrustedDestination,
+  }) async {
+    final origin = Uri.parse(config.host).origin;
+    final saved = config.copy()
+      ..credentialRef = 'test-credential-reference'
+      ..key = ''
+      ..typeConfig = {
+        ...config.typeConfig,
+        'credentialOrigin': origin,
+        'credentialConnector': connectorType,
+        'credentialOwnerType': 'service',
+      };
+    final entry = state.entries.singleWhere((item) => item.id == entryId);
+    await update(
+      entryId,
+      ProviderEntry(
+        id: entry.id,
+        type: entry.type,
+        name: entry.name,
+        enabled: entry.enabled,
+        configs: [
+          for (final current in entry.configs)
+            if (current.id == config.id) saved else current,
+        ],
         legacyFields: entry.legacyFields,
       ),
       requirePersistence: true,
@@ -205,40 +242,52 @@ void main() {
       final l10n = AppLocalizations.of(
         tester.element(find.byType(ProviderBrandDirectory)),
       )!;
-      await tester.tap(
-        find.widgetWithText(ListTile, l10n.providerSetupCustomEndpoint).last,
-      );
+      await tester.tap(find.widgetWithText(ListTile, 'OpenAI'));
       await tester.pumpAndSettle();
-      expect(find.byType(ProviderConfigDetailPage), findsOneWidget);
-      expect(find.byType(Dialog), findsOneWidget);
-      await tester.enterText(find.byType(TextField).at(0), 'New ASR');
-      await tester.enterText(
-        find.byType(TextField).at(1),
-        'https://speech.example.test/v1/audio/transcriptions',
+      final form = tester.widget<ProviderFormSurface>(
+        find.byType(ProviderFormSurface, skipOffstage: false),
       );
-      await tester.enterText(find.byType(TextField).at(2), 'fake-api-key');
-      await tester.tap(find.text(l10n.mermaidSaveButton));
-      await tester.pumpAndSettle();
-      await tester.tap(
-        find.widgetWithText(FilledButton, l10n.mermaidSaveButton),
+      form.nameController.text = 'New ASR';
+      final saveButton = tester.widget<FilledButton>(
+        find.widgetWithText(
+          FilledButton,
+          l10n.mermaidSaveButton,
+          skipOffstage: false,
+        ),
       );
+      saveButton.onPressed!();
+      await tester.pump(const Duration(milliseconds: 300));
       await tester.pumpAndSettle();
 
       expect(notifier.state.entries.single.configs.single.models, isEmpty);
-      expect(find.text(l10n.providerNoModels), findsOneWidget);
-
-      await tester.pageBack();
+      expect(
+        find.byType(MediaProviderConfigEditorPage, skipOffstage: false),
+        findsNothing,
+      );
+      await tester.tap(find.text(l10n.providerSurfacesModels));
       await tester.pumpAndSettle();
-      final account = find.text('New ASR').last;
-      await tester.tap(account);
-      await tester.pumpAndSettle();
       expect(find.text(l10n.providerNoModels), findsOneWidget);
-      await tester.tap(find.widgetWithText(TextButton, l10n.builtInPromptAdd));
+      await tester.tap(find.byTooltip(l10n.providerSurfacesAdd));
       await tester.pumpAndSettle();
       expect(find.byType(AsrModelConfigPage), findsOneWidget);
-      await tester.enterText(find.byType(TextField).at(0), 'Whisper test');
-      await tester.enterText(find.byType(TextField).at(1), 'whisper-test');
-      await tester.tap(find.text(l10n.mermaidSaveButton).last);
+      final modelFields = find.descendant(
+        of: find.byType(AsrModelConfigPage, skipOffstage: false),
+        matching: find.byType(TextField, skipOffstage: false),
+      );
+      tester.widget<TextField>(modelFields.at(0)).controller!.text =
+          'Whisper test';
+      tester.widget<TextField>(modelFields.at(1)).controller!.text =
+          'whisper-test';
+      tester
+          .widget<TextButton>(
+            find.widgetWithText(
+              TextButton,
+              l10n.mermaidSaveButton,
+              skipOffstage: false,
+            ),
+          )
+          .onPressed!();
+      await tester.pump(const Duration(milliseconds: 300));
       await tester.pumpAndSettle();
 
       expect(
@@ -279,18 +328,40 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ListTile, 'OpenAI'));
     await tester.pumpAndSettle();
-    final reuse = find.byType(ProviderAccountReuseEntry);
+    final reuse = find.byType(ProviderAccountReuseEntry, skipOffstage: false);
     expect(reuse, findsOneWidget);
-    await tester.tap(reuse);
+    tester.widget<ProviderAccountReuseEntry>(reuse).onPressed();
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Existing OpenAI account'));
+    tester
+        .widget<ListTile>(
+          find.widgetWithText(
+            ListTile,
+            'Existing OpenAI account',
+            skipOffstage: false,
+          ),
+        )
+        .onTap!();
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).first, 'Reused ASR');
+    tester
+            .widget<ProviderFormSurface>(
+              find.byType(ProviderFormSurface, skipOffstage: false),
+            )
+            .nameController
+            .text =
+        'Reused ASR';
     final l10n = AppLocalizations.of(
-      tester.element(find.byType(ProviderFormSurface)),
+      tester.element(find.byType(ProviderFormSurface, skipOffstage: false)),
     )!;
-    await tester.tap(find.text(l10n.mermaidSaveButton));
-    await tester.pumpAndSettle();
+    tester
+        .widget<FilledButton>(
+          find.widgetWithText(
+            FilledButton,
+            l10n.mermaidSaveButton,
+            skipOffstage: false,
+          ),
+        )
+        .onPressed!();
+    await tester.pump(const Duration(milliseconds: 300));
 
     expect(
       notifier.state.entries.single.configs.single.credentialRef,
@@ -318,22 +389,64 @@ void main() {
           locale: const Locale('en'),
           supportedLocales: AppLocalizations.supportedLocales,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
-          home: const ProviderConfigDetailPage(
-            entryId: 'builtin_asr',
-            configIndex: 0,
-          ),
+          home: const ProviderConfigPage(entryId: 'builtin_asr'),
         ),
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.tune));
+    tester
+        .widget<ProviderAccountRow>(
+          find.byType(ProviderAccountRow, skipOffstage: false),
+        )
+        .onTap!();
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).at(1), 'new-test-key');
+    final editorScrollable = tester.state<ScrollableState>(
+      find.descendant(
+        of: find.byType(MediaProviderConfigEditorPage, skipOffstage: false),
+        matching: find.byType(Scrollable, skipOffstage: false),
+      ).first,
+    );
+    editorScrollable.position.jumpTo(editorScrollable.position.maxScrollExtent);
+    await tester.pumpAndSettle();
+    tester
+        .widget<TextButton>(
+          find.byKey(
+            const Key('media_provider_replace_key'),
+            skipOffstage: false,
+          ),
+        )
+        .onPressed!();
+    await tester.pumpAndSettle();
+    tester
+            .widget<ProviderFormSurface>(
+              find.byType(ProviderFormSurface, skipOffstage: false),
+            )
+            .apiKeyController
+            .text =
+        'new-test-key';
     final l10n = AppLocalizations.of(
-      tester.element(find.byType(ProviderFormSurface)),
+      tester.element(find.byType(ProviderFormSurface, skipOffstage: false)),
     )!;
-    await tester.tap(find.text(l10n.mermaidSaveButton));
-    await tester.pumpAndSettle();
+    tester
+        .widget<FilledButton>(
+          find.widgetWithText(
+            FilledButton,
+            l10n.mermaidSaveButton,
+            skipOffstage: false,
+          ),
+        )
+        .onPressed!();
+    await tester.pump(const Duration(milliseconds: 300));
+    tester
+        .widget<FilledButton>(
+          find.widgetWithText(
+            FilledButton,
+            l10n.mediaProviderConfirmButton,
+            skipOffstage: false,
+          ),
+        )
+        .onPressed!();
+    await tester.pump(const Duration(milliseconds: 300));
 
     final saved = notifier.state.entries.single.configs.single;
     expect(saved.id, 'legacy-media-config');

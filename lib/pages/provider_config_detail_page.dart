@@ -332,6 +332,26 @@ class _ProviderConfigDetailPageState
     if (entry == null) return;
     final editingConfigId = _isExistingConfig ? _config?.id : null;
 
+    if (const {'ocr', 'asr', 'tts'}.contains(entry.type) &&
+        editingConfigId != null) {
+      await showMediaProviderConfigEditor(
+        context: context,
+        entryId: entry.id,
+        providerType: entry.type,
+        configId: editingConfigId,
+      );
+      if (!mounted) return;
+      final latestIndex =
+          _entry?.configs.indexWhere(
+            (config) => config.id == editingConfigId,
+          ) ??
+          -1;
+      if (latestIndex >= 0) _savedConfigIndex = latestIndex;
+      _loadConfig();
+      setState(() {});
+      return;
+    }
+
     // Build a ProviderConfigItem from current state (including pending models for new configs)
     final currentConfig = _isExistingConfig && _config != null
         ? _config!.copy()

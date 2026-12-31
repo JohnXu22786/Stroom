@@ -39,6 +39,7 @@ class ConnectivityTestService {
     required String apiKey,
     required String testContent,
     required AppLocalizations localizations,
+    Dio? dio,
   }) async {
     final stopwatch = Stopwatch()..start();
     try {
@@ -73,15 +74,17 @@ class ConnectivityTestService {
         port: endpoint.hasPort ? endpoint.port : null,
         path: '/$version/models',
       );
-      final response = await Dio(
+      final response = await (dio ?? Dio(
         BaseOptions(
           connectTimeout: const Duration(seconds: 12),
           receiveTimeout: const Duration(seconds: 20),
           sendTimeout: const Duration(seconds: 12),
+          followRedirects: false,
         ),
-      ).getUri<dynamic>(
+      )).getUri<dynamic>(
         url,
         options: Options(
+          followRedirects: false,
           headers: apiKey.trim().isEmpty
               ? const {}
               : {'Authorization': 'Bearer ${apiKey.trim()}'},
