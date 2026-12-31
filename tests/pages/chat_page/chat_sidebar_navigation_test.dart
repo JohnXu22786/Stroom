@@ -12,8 +12,10 @@ import 'chat_shell_test.dart' as chat_shell;
 Future<void> openAssistantNames(WidgetTester tester) async {
   await tester.pumpWidget(chat_shell.shell(disableAnimations: true));
   await tester.pumpAndSettle();
-  await tester.tap(find.byIcon(Icons.menu));
-  await tester.pumpAndSettle();
+  if (find.byIcon(CupertinoIcons.sidebar_left).evaluate().isEmpty) {
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+  }
   await tester.tap(find.byIcon(CupertinoIcons.sidebar_left).first);
   await tester.pump();
   // Reduced motion must remove the old layer on the very first frame.

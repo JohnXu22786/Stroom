@@ -293,7 +293,7 @@ Future<void> revealComposerToolbar(WidgetTester tester) async {
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
-  testWidgets('pushed chat keeps the title tappable beside the back button', (
+  testWidgets('pushed chat keeps title centered and returns via More', (
     tester,
   ) async {
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -302,7 +302,7 @@ void main() {
       await tester.pumpWidget(shell(pushed: true));
       await tester.pumpAndSettle();
       final heading = find.byKey(const ValueKey('chat-title'));
-      expect(find.byIcon(Icons.arrow_back), findsOneWidget);
+      expect(find.byIcon(Icons.arrow_back), findsNothing);
       expect(tester.getSize(heading).width, greaterThanOrEqualTo(44));
       final pane = find.byKey(const ValueKey('chat-pane'));
       expect(
@@ -316,6 +316,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     }
+    await tester.tap(find.byKey(const ValueKey('chat-more')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Back'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ChatPage), findsNothing);
   });
 
   testWidgets('chat header stays centered at phone width without overflow', (
@@ -527,7 +532,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.menu));
       await tester.pumpAndSettle();
-      expect(rail, findsOneWidget);
+      expect(rail, findsNothing);
       expect(find.text('Old notes'), findsNothing);
       await tester.tap(find.byIcon(Icons.menu));
       await tester.pumpAndSettle();
@@ -613,28 +618,30 @@ void main() {
   });
 
   for (final width in [768.0, 1200.0]) {
-    testWidgets('wide toolbar keeps both panes open at $width', (tester) async {
+    testWidgets('wide toolbar toggles both panes together at $width',
+        (tester) async {
       await tester.binding.setSurfaceSize(Size(width, 800));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await tester.pumpWidget(shell());
       await tester.pumpAndSettle();
       final topics = find.byIcon(Icons.menu);
-      final paneWidth = tester
-          .getSize(find.byKey(const ValueKey('chat-pane')))
-          .width;
-      expect(
-        find.byKey(const ValueKey('chat-toggle-rail')),
-        paneWidth >= 600 ? findsOneWidget : findsNothing,
-      );
-      expect(find.byKey(const ValueKey('rail-a')), findsOneWidget);
-      await tester.tap(topics);
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('rail-a')), findsOneWidget);
-      expect(find.text('Old notes'), findsNothing);
-      await tester.tap(topics);
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('rail-a')), findsOneWidget);
-      expect(find.text('Old notes'), findsOneWidget);
+      final rail = find.byKey(const ValueKey('rail-a'));
+      final pane = find.byKey(const ValueKey('chat-pane'));
+      final initialWidth = tester.getSize(pane).width;
+      expect(find.byIcon(CupertinoIcons.person_crop_circle), findsNothing);
+      for (final close in [topics, find.byTooltip('Close')]) {
+        expect(rail, findsOneWidget);
+        await tester.tap(close);
+        await tester.pumpAndSettle();
+        expect(rail, findsNothing);
+        expect(find.text('Old notes'), findsNothing);
+        expect(tester.getSize(pane).width, width);
+        await tester.tap(topics);
+        await tester.pumpAndSettle();
+        expect(rail, findsOneWidget);
+        expect(find.text('Old notes'), findsOneWidget);
+        expect(tester.getSize(pane).width, initialWidth);
+      }
       final temporary = find.byKey(const ValueKey('chat-temporary-toggle'));
       expect(tester.widget<IconButton>(temporary).isSelected, isFalse);
       await tester.tap(temporary);
@@ -3076,6 +3083,39 @@ void main() {
     expect(source.codeSource, 'x + 1');
   });
 
+  testWidgets('jump panel follows the drawer breakpoint on resize', (
+    tester,
+  ) async {
+    final width = ValueNotifier<double>(640);
+    addTearDown(width.dispose);
+    await tester.pumpWidget(
+      Center(
+        child: ValueListenableBuilder<double>(
+          valueListenable: width,
+          builder: (_, value, child) => SizedBox(width: value, child: child),
+          child: shell(initialMessages: [
+            ChatMessage(id: 'u1', role: 'user', content: 'A message'),
+          ]),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    for (final size in [639.0, 640.0]) {
+      width.value = size;
+      await tester.pumpAndSettle();
+      final menu = tester.widget<IconButton>(
+        find.widgetWithIcon(IconButton, Icons.menu),
+      );
+      expect(menu.isSelected, size < 640 ? null : true);
+      await tester.tap(find.byKey(const ValueKey('chat-jump')));
+      await tester.pumpAndSettle();
+      final panel = find.byType(size < 640 ? BottomSheet : Dialog);
+      expect(panel, findsOneWidget);
+      Navigator.of(tester.element(panel)).pop();
+      await tester.pumpAndSettle();
+    }
+  });
+
   testWidgets('wide jump panel stays in a bounded floating dialog', (
     tester,
   ) async {
@@ -3106,27 +3146,23 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('wide toolbar search uses the available chat pane width', (
-    tester,
-  ) async {
-    await tester.binding.setSurfaceSize(const Size(2400, 800));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(
-      shell(
-        initialMessages: [
-          ChatMessage(id: 'u1', role: 'user', content: 'A message'),
-        ],
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('chat-wide-search')), findsOneWidget);
-    await tester.binding.setSurfaceSize(const Size(923, 800));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('chat-wide-search')), findsOneWidget);
-    await tester.binding.setSurfaceSize(const Size(922, 800));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('chat-wide-search')), findsNothing);
-  });
+  for (final empty in [true, false]) {
+    testWidgets('search opens from More with empty=$empty', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1200, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(shell(
+        pushed: true,
+        fresh: empty,
+        brightness: Brightness.dark,
+      ));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Search messages'), findsNothing);
+      final temporary = find.byKey(const ValueKey('chat-temporary-toggle'));
+      expect(tester.widget<IconButton>(temporary).onPressed == null, empty);
+      await openCurrentSearch(tester);
+      expect(find.byTooltip('Close search'), findsOneWidget);
+    });
+  }
 
   testWidgets(
     'narrow wide viewport keeps sheet margins and attachment summaries',

@@ -292,11 +292,12 @@ void main() {
       await withPlatform(tester, TargetPlatform.android, () async {
         await pumpChat(tester);
 
-        // Enter search mode via the top-bar toggle.
-        await tester.tap(find.byTooltip('搜索消息'));
-        await tester.pump();
+        await tester.tap(find.byKey(const ValueKey('chat-more')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('搜索消息'));
+        await tester.pumpAndSettle();
         // Precondition: search mode is actually active (the search field's
-        // hint is visible). Without this, a missed tooltip tap would
+        // hint is visible). Without this, a missed menu tap would
         // silently fall through to the composer and pass for the wrong
         // reason.
         expect(find.text('搜索当前对话...'), findsOneWidget,
