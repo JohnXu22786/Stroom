@@ -496,21 +496,20 @@ void main() {
                     initialDraftText: initialDraftText,
                     initialDraftInlineReferences: initialDraftInlineReferences,
                     onSend: (text, attachments) {},
-                    onSendWithReferences:
-                        (
-                          text,
-                          attachments,
-                          skillIds,
-                          toolNames,
-                          inlineReferences,
-                        ) {
-                          sendCount++;
-                          expect(text, '@Review');
-                          expect(skillIds, [skill.id]);
-                          expect(inlineReferences, hasLength(1));
-                          expect(inlineReferences.single.id, skill.id);
-                          return sendResult.future;
-                        },
+                    onSendWithReferences: (
+                      text,
+                      attachments,
+                      skillIds,
+                      toolNames,
+                      inlineReferences,
+                    ) {
+                      sendCount++;
+                      expect(text, '@Review');
+                      expect(skillIds, [skill.id]);
+                      expect(inlineReferences, hasLength(1));
+                      expect(inlineReferences.single.id, skill.id);
+                      return sendResult.future;
+                    },
                     onStop: () {},
                     onEnabledToolsChanged: (tools) {},
                     onModelSelected: (index) {},

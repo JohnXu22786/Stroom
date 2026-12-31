@@ -24,7 +24,8 @@ Widget createComposerTestApp({
       reasoningEnabledProvider.overrideWith((ref) => reasoningEnabled),
       reasoningEffortEnabledProvider.overrideWith((ref) => true),
       customParamValuesProvider.overrideWith((ref) => values),
-      reasoningParamValuesProvider.overrideWith((ref) => const {'extraReasoning': 'on','reasoning_effort':'high'}),
+      reasoningParamValuesProvider.overrideWith(
+          (ref) => const {'extraReasoning': 'on', 'reasoning_effort': 'high'}),
       conversationsProvider.overrideWith((ref) {
         return ConversationsNotifier(ref);
       }),
@@ -89,7 +90,8 @@ Future<void> pumpComposer(WidgetTester tester, Widget app) async {
 }
 
 void main() {
-  testWidgets('reasoning controls belong only to the effort panel', (tester) async {
+  testWidgets('reasoning controls belong only to the effort panel',
+      (tester) async {
     await pumpComposer(
       tester,
       createComposerTestApp(customParams: [customParam('temperature')]),

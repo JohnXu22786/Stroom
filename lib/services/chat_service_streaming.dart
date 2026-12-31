@@ -132,8 +132,7 @@ extension ChatServiceStreamingExt on ChatService {
           requestLimit,
           _protocol.name == 'anthropic' ? 'Anthropic' : 'OpenAI',
         );
-        _streamSubscription =
-            retryRateLimitedStream<AIStreamEvent>(
+        _streamSubscription = retryRateLimitedStream<AIStreamEvent>(
           () => _provider!.chatStream(
             apiMessages,
             model: _modelConfig!.modelId,
@@ -308,8 +307,7 @@ extension ChatServiceStreamingExt on ChatService {
             assistantPrompt: _assistantPrompt,
             contextSummary: _contextSummary,
             toolOutputMaxChars: toolOutputMaxChars,
-            reservedAdditionalBodyBytes:
-                utf8
+            reservedAdditionalBodyBytes: utf8
                     .encode(
                       jsonEncode({
                         if (toolDefs.isNotEmpty) 'tools': toolDefs,
@@ -433,8 +431,7 @@ extension ChatServiceStreamingExt on ChatService {
           Object? roundStreamError;
           // 上限内的每一轮工具都保持可用（与 AI SDK stepCountIs 语义一致：
           // 所有 step 均携带 tools，达限即停，无额外"收尾轮"）。
-          _streamSubscription =
-              retryRateLimitedStream<AIStreamEvent>(
+          _streamSubscription = retryRateLimitedStream<AIStreamEvent>(
             () => _provider!.chatStream(
               messages,
               model: _modelConfig!.modelId,
@@ -652,8 +649,7 @@ extension ChatServiceStreamingExt on ChatService {
                   loadedSkillId: skillId,
                   loadedSkillName: loadedSkillNamesByCallId[neutralCalls[i].id],
                   skillContentSnapshot: skillId == null ? null : executed[i],
-                  isError:
-                      neutralCalls[i].name == kLoadSkillToolName &&
+                  isError: neutralCalls[i].name == kLoadSkillToolName &&
                       skillId == null,
                 ),
               );

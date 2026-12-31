@@ -38,24 +38,22 @@ class _AssistantCapabilitiesDialogState
   void initState() {
     super.initState();
     Future.wait<Object>([
-          SkillLibrary.instance.list(),
-          CapabilityPermissionStore.instance.read(),
-        ])
-        .then((values) {
-          if (!mounted) return;
-          setState(() {
-            _skills = values[0] as List<LocalSkill>;
-            _global = values[1] as CapabilityPermissions;
-            _loading = false;
-          });
-        })
-        .catchError((Object error) {
-          if (!mounted) return;
-          setState(() {
-            _loading = false;
-            _error = error.toString();
-          });
-        });
+      SkillLibrary.instance.list(),
+      CapabilityPermissionStore.instance.read(),
+    ]).then((values) {
+      if (!mounted) return;
+      setState(() {
+        _skills = values[0] as List<LocalSkill>;
+        _global = values[1] as CapabilityPermissions;
+        _loading = false;
+      });
+    }).catchError((Object error) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = error.toString();
+      });
+    });
   }
 
   void _select(Assistant assistant) {
@@ -167,9 +165,8 @@ class _AssistantCapabilitiesDialogState
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context)!;
     final assistants = ref.watch(assistantProvider);
-    final assistant = assistants
-        .where((item) => item.id == _selectedId)
-        .firstOrNull;
+    final assistant =
+        assistants.where((item) => item.id == _selectedId).firstOrNull;
     final size = MediaQuery.sizeOf(context);
     final width = (size.width - 72).clamp(240.0, 680.0).toDouble();
     final height = (size.height - 160).clamp(200.0, 700.0).toDouble();
@@ -183,30 +180,30 @@ class _AssistantCapabilitiesDialogState
           child: _loading
               ? const Center(child: CircularProgressIndicator())
               : _error != null
-              ? Center(
-                  child: SingleChildScrollView(
-                    child: Text(
-                      _error!,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                    ),
-                  ),
-                )
-              : ListView(
-                  children: [
-                    for (final item in assistants)
-                      ListTile(
-                        leading: Text(item.emoji),
-                        title: Text(item.name),
-                        subtitle: Text(
-                          strings.capabilitiesAssistantAccessSubtitle,
+                  ? Center(
+                      child: SingleChildScrollView(
+                        child: Text(
+                          _error!,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
                         ),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () => _select(item),
                       ),
-                  ],
-                ),
+                    )
+                  : ListView(
+                      children: [
+                        for (final item in assistants)
+                          ListTile(
+                            leading: Text(item.emoji),
+                            title: Text(item.name),
+                            subtitle: Text(
+                              strings.capabilitiesAssistantAccessSubtitle,
+                            ),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: () => _select(item),
+                          ),
+                      ],
+                    ),
         ),
         actions: [
           TextButton(
@@ -218,14 +215,12 @@ class _AssistantCapabilitiesDialogState
     }
 
     final entries = ref.watch(providerEntriesProvider);
-    final mcpEntry = entries.entries
-        .where((entry) => entry.type == 'mcp')
-        .firstOrNull;
+    final mcpEntry =
+        entries.entries.where((entry) => entry.type == 'mcp').firstOrNull;
     final mcpConfigs = mcpEntry?.configs ?? const <ProviderConfigItem>[];
     final namesByConfigId = mcpPlaceholderToolNamesByConfigId(mcpConfigs);
     final disabledTools = disabledMcpToolNames(entries);
-    final discovered =
-        ChatService.mcpClientManager?.discoveredToolConfigIds ??
+    final discovered = ChatService.mcpClientManager?.discoveredToolConfigIds ??
         const <String, String>{};
     final knownIds = mcpConfigs.map((config) => config.id).toSet();
     final tools = {
@@ -233,7 +228,8 @@ class _AssistantCapabilitiesDialogState
       ...assistant.deniedToolNames,
       for (final route in discovered.entries)
         if (knownIds.contains(route.value)) route.key,
-    }.toList()..sort();
+    }.toList()
+      ..sort();
     final configIdsByToolName = <String, Set<String>>{
       for (final route in discovered.entries) route.key: {route.value},
     };
@@ -276,21 +272,20 @@ class _AssistantCapabilitiesDialogState
                   !_serviceActive(mcpEntry, config, entries)
                       ? strings.capabilitiesDisabledGlobally
                       : _deniedServices.contains(config.id)
-                      ? strings.capabilitiesAssistantDisabled
-                      : strings.capabilitiesAssistantFollowGlobal,
+                          ? strings.capabilitiesAssistantDisabled
+                          : strings.capabilitiesAssistantFollowGlobal,
                 ),
-                value:
-                    _serviceActive(mcpEntry, config, entries) &&
+                value: _serviceActive(mcpEntry, config, entries) &&
                     !_deniedServices.contains(config.id),
                 onChanged: !_serviceActive(mcpEntry, config, entries)
                     ? null
                     : (allowed) => setState(() {
-                        if (allowed) {
-                          _deniedServices.remove(config.id);
-                        } else {
-                          _deniedServices.add(config.id);
-                        }
-                      }),
+                          if (allowed) {
+                            _deniedServices.remove(config.id);
+                          } else {
+                            _deniedServices.add(config.id);
+                          }
+                        }),
               ),
             _section(context, strings.capabilitiesToolsTab),
             for (final tool in tools)
@@ -298,11 +293,9 @@ class _AssistantCapabilitiesDialogState
                 builder: (context) {
                   final serviceIds =
                       configIdsByToolName[tool] ?? const <String>{};
-                  final deniedByService =
-                      serviceIds.isNotEmpty &&
+                  final deniedByService = serviceIds.isNotEmpty &&
                       serviceIds.every(_deniedServices.contains);
-                  final globallyDisabled =
-                      disabledTools.contains(tool) ||
+                  final globallyDisabled = disabledTools.contains(tool) ||
                       (serviceIds.isNotEmpty &&
                           !serviceIds.any(
                             (id) => isMcpConfigEnabledById(entries, id),
@@ -315,19 +308,19 @@ class _AssistantCapabilitiesDialogState
                       globallyDisabled
                           ? strings.capabilitiesDisabledGlobally
                           : locked || _deniedTools.contains(tool)
-                          ? strings.capabilitiesAssistantDisabled
-                          : strings.capabilitiesAssistantFollowGlobal,
+                              ? strings.capabilitiesAssistantDisabled
+                              : strings.capabilitiesAssistantFollowGlobal,
                     ),
                     value: !locked && !_deniedTools.contains(tool),
                     onChanged: locked
                         ? null
                         : (allowed) => setState(() {
-                            if (allowed) {
-                              _deniedTools.remove(tool);
-                            } else {
-                              _deniedTools.add(tool);
-                            }
-                          }),
+                              if (allowed) {
+                                _deniedTools.remove(tool);
+                              } else {
+                                _deniedTools.add(tool);
+                              }
+                            }),
                   );
                 },
               ),
@@ -350,11 +343,11 @@ class _AssistantCapabilitiesDialogState
           onPressed: _saving
               ? null
               : () => setState(() {
-                  _deniedSkills.clear();
-                  _deniedTools.clear();
-                  _deniedServices.clear();
-                  _error = null;
-                }),
+                    _deniedSkills.clear();
+                    _deniedTools.clear();
+                    _deniedServices.clear();
+                    _error = null;
+                  }),
           child: Text(strings.capabilitiesResetAssistant),
         ),
         FilledButton(
@@ -435,13 +428,13 @@ class _AssistantCapabilitiesDialogState
   }
 
   Widget _section(BuildContext context, String text) => Padding(
-    padding: const EdgeInsets.only(top: 16, bottom: 4),
-    child: Text(
-      text,
-      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-        color: Theme.of(context).colorScheme.primary,
-        fontWeight: FontWeight.w700,
-      ),
-    ),
-  );
+        padding: const EdgeInsets.only(top: 16, bottom: 4),
+        child: Text(
+          text,
+          style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                color: Theme.of(context).colorScheme.primary,
+                fontWeight: FontWeight.w700,
+              ),
+        ),
+      );
 }

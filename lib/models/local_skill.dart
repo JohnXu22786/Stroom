@@ -32,13 +32,13 @@ class LocalSkill {
   });
 
   Map<String, Object?> toMap() => {
-    'id': id,
-    'name': name,
-    'description': description,
-    'body': body,
-    'revision': revision,
-    if (defaultAllAssistants) 'defaultAllAssistants': true,
-  };
+        'id': id,
+        'name': name,
+        'description': description,
+        'body': body,
+        'revision': revision,
+        if (defaultAllAssistants) 'defaultAllAssistants': true,
+      };
 
   factory LocalSkill.fromMap(Map<String, Object?> map) {
     final id = map['id'];

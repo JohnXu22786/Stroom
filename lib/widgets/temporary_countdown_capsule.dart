@@ -35,6 +35,7 @@ class TemporaryCountdownCapsule extends ConsumerStatefulWidget {
 
   /// 倒计时过期时间点（如 [kTemporaryConversationDuration] 之后）。
   final DateTime? expiresAt;
+
   /// Full configured duration shown while the conversation is visible.
   /// Static capsules do not subscribe to the per-second ticker.
   final Duration? staticRemaining;

@@ -265,7 +265,8 @@ void main() {
   });
 
   group('对话附件草稿', () {
-    testWidgets('failed local attachment save can be retried without sending a partial draft',
+    testWidgets(
+        'failed local attachment save can be retried without sending a partial draft',
         (tester) async {
       final container = _buildContainer();
       final key = GlobalKey<ChatComposerWidgetState>();
@@ -310,7 +311,8 @@ void main() {
       await tester.runAsync(() => import);
       await tester.pump();
       final l10n = AppLocalizations.of(tester.element(find.text('notes.txt')))!;
-      final errorLabel = l10n.chatAttachmentImportFailed(l10n.chatCannotLoadFile);
+      final errorLabel =
+          l10n.chatAttachmentImportFailed(l10n.chatCannotLoadFile);
       expect(find.text(errorLabel), findsOneWidget);
       expect(key.currentState!.pendingAttachmentsForTesting, isEmpty);
       expect(sends, 0);

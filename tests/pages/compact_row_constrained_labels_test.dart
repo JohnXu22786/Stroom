@@ -7,7 +7,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/models/assistant.dart';
 import 'package:stroom/models/tts_models.dart';
-import 'package:stroom/pages/assistant_selection_page.dart' show showAssistantFullEditDialog;
+import 'package:stroom/pages/assistant_selection_page.dart'
+    show showAssistantFullEditDialog;
 import 'package:stroom/pages/voice_editor_shared.dart';
 import 'package:stroom/providers/assistant_provider.dart';
 

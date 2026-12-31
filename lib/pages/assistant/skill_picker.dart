@@ -19,15 +19,16 @@ class SkillPicker {
     List<String> ids, {
     Set<String>? allowedIds,
     Set<String>? lockedIds,
-  }) => showDialog<List<String>>(
-    context: context,
-    barrierDismissible: false,
-    builder: (_) => _SkillPickerDialog(
-      initialIds: ids,
-      allowedIds: allowedIds,
-      lockedIds: lockedIds,
-    ),
-  );
+  }) =>
+      showDialog<List<String>>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => _SkillPickerDialog(
+          initialIds: ids,
+          allowedIds: allowedIds,
+          lockedIds: lockedIds,
+        ),
+      );
 
   static Future<LocalSkill?> create(BuildContext context) =>
       showDialog<LocalSkill>(
@@ -255,84 +256,99 @@ class _SkillPickerDialogState extends State<_SkillPickerDialog> {
                       child: _loading
                           ? const Center(child: CircularProgressIndicator())
                           : _error != null
-                          ? Center(
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(_error!),
-                                  TextButton(
-                                    onPressed: _load,
-                                    child: const Text('Retry'),
+                              ? Center(
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(_error!),
+                                      TextButton(
+                                        onPressed: _load,
+                                        child: const Text('Retry'),
+                                      ),
+                                    ],
                                   ),
-                                ],
-                              ),
-                            )
-                          : visible.isEmpty && missingIds.isEmpty
-                          ? Center(
-                              child: Text(
-                                _skills.isEmpty
-                                    ? l10n.skillPickerEmpty
-                                    : l10n.skillPickerNoMatches,
-                                textAlign: TextAlign.center,
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                            )
-                          : ListView.separated(
-                              padding: const EdgeInsets.only(bottom: 20),
-                              itemCount: visible.length + missingIds.length,
-                              separatorBuilder: (context, index) =>
-                                  const SizedBox(height: 8),
-                              itemBuilder: (_, index) {
-                                if (index < missingIds.length) {
-                                  final id = missingIds[index];
-                                  return CheckboxListTile(
-                                    value: true,
-                                    title: Text(l10n.skillUnavailable(id)),
-                                    subtitle: Text(l10n.skillPickerMissingHelp),
-                                    onChanged:
-                                        widget.lockedIds?.contains(id) == true
-                                        ? null
-                                        : (_) => setState(
-                                            () => _selected.remove(id),
+                                )
+                              : visible.isEmpty && missingIds.isEmpty
+                                  ? Center(
+                                      child: Text(
+                                        _skills.isEmpty
+                                            ? l10n.skillPickerEmpty
+                                            : l10n.skillPickerNoMatches,
+                                        textAlign: TextAlign.center,
+                                        style: theme.textTheme.bodyMedium
+                                            ?.copyWith(
+                                          color: theme
+                                              .colorScheme.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    )
+                                  : ListView.separated(
+                                      padding:
+                                          const EdgeInsets.only(bottom: 20),
+                                      itemCount:
+                                          visible.length + missingIds.length,
+                                      separatorBuilder: (context, index) =>
+                                          const SizedBox(height: 8),
+                                      itemBuilder: (_, index) {
+                                        if (index < missingIds.length) {
+                                          final id = missingIds[index];
+                                          return CheckboxListTile(
+                                            value: true,
+                                            title:
+                                                Text(l10n.skillUnavailable(id)),
+                                            subtitle: Text(
+                                                l10n.skillPickerMissingHelp),
+                                            onChanged: widget.lockedIds
+                                                        ?.contains(id) ==
+                                                    true
+                                                ? null
+                                                : (_) => setState(
+                                                      () =>
+                                                          _selected.remove(id),
+                                                    ),
+                                            controlAffinity:
+                                                ListTileControlAffinity
+                                                    .trailing,
+                                          );
+                                        }
+                                        final skill =
+                                            visible[index - missingIds.length];
+                                        final selected =
+                                            _selected.contains(skill.id);
+                                        return Material(
+                                          color: selected
+                                              ? theme
+                                                  .colorScheme.primaryContainer
+                                              : theme.colorScheme
+                                                  .surfaceContainerLow,
+                                          borderRadius:
+                                              BorderRadius.circular(14),
+                                          clipBehavior: Clip.antiAlias,
+                                          child: CheckboxListTile(
+                                            value: selected,
+                                            onChanged: widget.lockedIds
+                                                        ?.contains(skill.id) ==
+                                                    true
+                                                ? null
+                                                : (value) => setState(() {
+                                                      if (value ?? false) {
+                                                        _selected.add(skill.id);
+                                                      } else {
+                                                        _selected
+                                                            .remove(skill.id);
+                                                      }
+                                                    }),
+                                            title: Text(skill.name),
+                                            subtitle: skill.description.isEmpty
+                                                ? null
+                                                : Text(skill.description),
+                                            controlAffinity:
+                                                ListTileControlAffinity
+                                                    .trailing,
                                           ),
-                                    controlAffinity:
-                                        ListTileControlAffinity.trailing,
-                                  );
-                                }
-                                final skill =
-                                    visible[index - missingIds.length];
-                                final selected = _selected.contains(skill.id);
-                                return Material(
-                                  color: selected
-                                      ? theme.colorScheme.primaryContainer
-                                      : theme.colorScheme.surfaceContainerLow,
-                                  borderRadius: BorderRadius.circular(14),
-                                  clipBehavior: Clip.antiAlias,
-                                  child: CheckboxListTile(
-                                    value: selected,
-                                    onChanged:
-                                        widget.lockedIds?.contains(skill.id) ==
-                                            true
-                                        ? null
-                                        : (value) => setState(() {
-                                            if (value ?? false) {
-                                              _selected.add(skill.id);
-                                            } else {
-                                              _selected.remove(skill.id);
-                                            }
-                                          }),
-                                    title: Text(skill.name),
-                                    subtitle: skill.description.isEmpty
-                                        ? null
-                                        : Text(skill.description),
-                                    controlAffinity:
-                                        ListTileControlAffinity.trailing,
-                                  ),
-                                );
-                              },
-                            ),
+                                        );
+                                      },
+                                    ),
                     ),
                   ],
                 ),
@@ -479,9 +495,8 @@ class _ManageSkillsDialogState extends ConsumerState<_ManageSkillsDialog> {
     if (widget.initialAction == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final skill = _skills
-          .where((item) => item.id == widget.skillId)
-          .firstOrNull;
+      final skill =
+          _skills.where((item) => item.id == widget.skillId).firstOrNull;
       switch (widget.initialAction) {
         case 'edit':
           if (skill != null) _edit(skill);
@@ -767,46 +782,46 @@ class _ManageSkillsDialogState extends ConsumerState<_ManageSkillsDialog> {
         child: _busy
             ? const Center(child: CircularProgressIndicator())
             : _skills.isEmpty
-            ? Text(l10n.skillPickerEmpty)
-            : ListView.builder(
-                shrinkWrap: true,
-                itemCount: _skills.length,
-                itemBuilder: (context, index) {
-                  final skill = _skills[index];
-                  return ListTile(
-                    title: Text(skill.name),
-                    subtitle: Text(l10n.skillRevision(skill.revision)),
-                    trailing: PopupMenuButton<String>(
-                      clipBehavior: Clip.antiAlias,
-                      tooltip: l10n.skillPickerOptions,
-                      onSelected: (action) {
-                        if (action == 'edit') _edit(skill);
-                        if (action == 'duplicate') _duplicate(skill);
-                        if (action == 'export') _export(skill);
-                        if (action == 'delete') _delete(skill);
-                      },
-                      itemBuilder: (_) => [
-                        PopupMenuItem(
-                          value: 'edit',
-                          child: Text(l10n.skillEditTitle),
+                ? Text(l10n.skillPickerEmpty)
+                : ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: _skills.length,
+                    itemBuilder: (context, index) {
+                      final skill = _skills[index];
+                      return ListTile(
+                        title: Text(skill.name),
+                        subtitle: Text(l10n.skillRevision(skill.revision)),
+                        trailing: PopupMenuButton<String>(
+                          clipBehavior: Clip.antiAlias,
+                          tooltip: l10n.skillPickerOptions,
+                          onSelected: (action) {
+                            if (action == 'edit') _edit(skill);
+                            if (action == 'duplicate') _duplicate(skill);
+                            if (action == 'export') _export(skill);
+                            if (action == 'delete') _delete(skill);
+                          },
+                          itemBuilder: (_) => [
+                            PopupMenuItem(
+                              value: 'edit',
+                              child: Text(l10n.skillEditTitle),
+                            ),
+                            PopupMenuItem(
+                              value: 'duplicate',
+                              child: Text(l10n.skillDuplicateAction),
+                            ),
+                            PopupMenuItem(
+                              value: 'export',
+                              child: Text(l10n.skillExportAction),
+                            ),
+                            PopupMenuItem(
+                              value: 'delete',
+                              child: Text(l10n.skillDeleteAction),
+                            ),
+                          ],
                         ),
-                        PopupMenuItem(
-                          value: 'duplicate',
-                          child: Text(l10n.skillDuplicateAction),
-                        ),
-                        PopupMenuItem(
-                          value: 'export',
-                          child: Text(l10n.skillExportAction),
-                        ),
-                        PopupMenuItem(
-                          value: 'delete',
-                          child: Text(l10n.skillDeleteAction),
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              ),
+                      );
+                    },
+                  ),
       ),
       actions: [
         TextButton.icon(

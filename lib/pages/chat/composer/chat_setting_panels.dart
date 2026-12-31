@@ -62,7 +62,9 @@ Widget _panelHeading(BuildContext context, String title, {bool back = false}) {
           title,
           maxLines: 1,
           textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.titleMedium
+          style: Theme.of(context)
+              .textTheme
+              .titleMedium
               ?.copyWith(fontWeight: FontWeight.w600),
         ),
       ),
@@ -90,9 +92,8 @@ void showModelPanel({
 }) {
   var localSelectedIndex = selectedModelIndex;
   var localModels = List<String>.from(models);
-  final localModelIdentities = modelIdentities == null
-      ? null
-      : List<String>.from(modelIdentities);
+  final localModelIdentities =
+      modelIdentities == null ? null : List<String>.from(modelIdentities);
 
   void handleReorder(int oldIndex, int newIndex) {
     // onReorderItem 的 newIndex 已是移除 oldIndex 项之后调整过的索引，
@@ -467,12 +468,10 @@ void showToolsPanel({
                                   });
                                   onToolToggle(tool.name, enabled);
                                 },
-                                activeThumbColor: present == null
-                                    ? cs.primary
-                                    : cs.onPrimary,
-                                activeTrackColor: present == null
-                                    ? null
-                                    : cs.primary,
+                                activeThumbColor:
+                                    present == null ? cs.primary : cs.onPrimary,
+                                activeTrackColor:
+                                    present == null ? null : cs.primary,
                                 title: ConstrainedText(
                                   tool.name,
                                   maxLines: 1,
@@ -525,8 +524,7 @@ Widget _reasoningExtraParamRow({
 }) {
   final cs = Theme.of(context).colorScheme;
   final missingOptions = param.options.isEmpty && param.type != 'boolean';
-  final showSelection =
-      (reasoningEnabled || panelPresented) &&
+  final showSelection = (reasoningEnabled || panelPresented) &&
       (selectedValue?.isNotEmpty ?? false);
   final currentValue =
       selectedValue ?? (param.options.isNotEmpty ? param.options.first : '');
@@ -637,7 +635,7 @@ void showReasoningPanel({
   required ValueChanged<bool> onReasoningToggle,
   required ValueChanged<bool> onReasoningEffortToggle,
   required void Function(String paramName, String value)
-  onReasoningParamChanged,
+      onReasoningParamChanged,
   void Function(ReasoningParam param, bool enabled)? onReasoningParamToggle,
 }) {
   var localEnabled = reasoningEnabled;
@@ -682,9 +680,8 @@ void showReasoningPanel({
                   ? const EdgeInsets.fromLTRB(16, 12, 16, 24)
                   : const EdgeInsets.all(4),
               child: Column(
-                mainAxisSize: present == null
-                    ? MainAxisSize.max
-                    : MainAxisSize.min,
+                mainAxisSize:
+                    present == null ? MainAxisSize.max : MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Drag handle
@@ -775,9 +772,8 @@ void showReasoningPanel({
                                   activeThumbColor: present == null
                                       ? cs.primary
                                       : cs.onPrimary,
-                                  activeTrackColor: present == null
-                                      ? null
-                                      : cs.primary,
+                                  activeTrackColor:
+                                      present == null ? null : cs.primary,
                                   onChanged: hasReasoningToggle
                                       ? (value) {
                                           setState(() => localEnabled = value);
@@ -847,9 +843,8 @@ void showReasoningPanel({
                                   activeThumbColor: present == null
                                       ? cs.primary
                                       : cs.onPrimary,
-                                  activeTrackColor: present == null
-                                      ? null
-                                      : cs.primary,
+                                  activeTrackColor:
+                                      present == null ? null : cs.primary,
                                   onChanged: effortUsable
                                       ? (value) {
                                           setState(() {
@@ -919,11 +914,9 @@ void showReasoningPanel({
                                       Builder(
                                         builder: (context) {
                                           final values = effortParam.options;
-                                          final selection =
-                                              localSelections[effortParam
-                                                  .paramName];
-                                          final current =
-                                              selection != null &&
+                                          final selection = localSelections[
+                                              effortParam.paramName];
+                                          final current = selection != null &&
                                                   values.contains(selection)
                                               ? selection
                                               : values.first;
@@ -964,27 +957,28 @@ void showReasoningPanel({
                                                 child: LayoutBuilder(
                                                   builder: (context, bounds) {
                                                     const trackHeight = 48.0;
-                                                    final tickRadius =
-                                                        ((bounds.maxWidth -
-                                                                    trackHeight) /
-                                                                (values.length -
-                                                                    1) /
-                                                                6.1)
-                                                            .clamp(0.0, 5.0);
+                                                    final tickRadius = ((bounds
+                                                                    .maxWidth -
+                                                                trackHeight) /
+                                                            (values.length -
+                                                                1) /
+                                                            6.1)
+                                                        .clamp(0.0, 5.0);
                                                     return SliderTheme(
-                                                      data: SliderTheme.of(context).copyWith(
+                                                      data: SliderTheme.of(
+                                                              context)
+                                                          .copyWith(
                                                         trackHeight:
                                                             trackHeight,
                                                         trackShape:
                                                             const _ReasoningEffortTrack(),
                                                         thumbShape:
                                                             const RoundSliderThumbShape(
-                                                              enabledThumbRadius:
-                                                                  20,
-                                                              elevation: 0,
-                                                              pressedElevation:
-                                                                  0,
-                                                            ),
+                                                          enabledThumbRadius:
+                                                              20,
+                                                          elevation: 0,
+                                                          pressedElevation: 0,
+                                                        ),
                                                         activeTrackColor:
                                                             cs.primary,
                                                         inactiveTrackColor:
@@ -992,55 +986,56 @@ void showReasoningPanel({
                                                         activeTickMarkColor: cs
                                                             .onPrimary
                                                             .withValues(
-                                                              alpha: .36,
-                                                            ),
+                                                          alpha: .36,
+                                                        ),
                                                         inactiveTickMarkColor:
                                                             cs.onSurface
                                                                 .withValues(
-                                                                  alpha: .24,
-                                                                ),
+                                                          alpha: .24,
+                                                        ),
                                                         tickMarkShape:
                                                             RoundSliderTickMarkShape(
-                                                              tickMarkRadius:
-                                                                  tickRadius,
-                                                            ),
+                                                          tickMarkRadius:
+                                                              tickRadius,
+                                                        ),
                                                         thumbColor:
                                                             Colors.white,
                                                         thumbSize:
                                                             const WidgetStatePropertyAll(
-                                                              Size.square(40),
-                                                            ),
+                                                          Size.square(40),
+                                                        ),
                                                         showValueIndicator:
                                                             ShowValueIndicator
                                                                 .never,
                                                       ),
                                                       child: Semantics(
-                                                        label: AppLocalizations.of(
+                                                        label: AppLocalizations
+                                                                .of(
                                                           context,
-                                                        )!.chatReasoningEffort,
+                                                        )!
+                                                            .chatReasoningEffort,
                                                         value: current,
                                                         child: Slider(
                                                           padding:
                                                               EdgeInsets.zero,
                                                           value: selectedIndex
                                                               .toDouble(),
-                                                          max:
-                                                              (values.length -
-                                                                      1)
-                                                                  .toDouble(),
+                                                          max: (values.length -
+                                                                  1)
+                                                              .toDouble(),
                                                           divisions:
                                                               values.length - 1,
                                                           semanticFormatterCallback:
-                                                              (v) =>
-                                                                  values[v
-                                                                      .round()],
+                                                              (v) => values[
+                                                                  v.round()],
                                                           onChanged: (v) {
                                                             final value =
-                                                                values[v
-                                                                    .round()];
+                                                                values[
+                                                                    v.round()];
                                                             setState(() {
-                                                              localSelections[effortParam
-                                                                      .paramName] =
+                                                              localSelections[
+                                                                      effortParam
+                                                                          .paramName] =
                                                                   value;
                                                             });
                                                             onReasoningParamChanged(
@@ -1066,9 +1061,8 @@ void showReasoningPanel({
                                         children: effortParam.options.map((
                                           option,
                                         ) {
-                                          final currentValue =
-                                              localSelections[effortParam
-                                                  .paramName] ??
+                                          final currentValue = localSelections[
+                                                  effortParam.paramName] ??
                                               (effortParam.options.isNotEmpty
                                                   ? effortParam.options.first
                                                   : '');
@@ -1080,8 +1074,7 @@ void showReasoningPanel({
                                             onTap: () {
                                               setState(() {
                                                 localSelections[effortParam
-                                                        .paramName] =
-                                                    option;
+                                                    .paramName] = option;
                                               });
                                               onReasoningParamChanged(
                                                 effortParam.paramName,
@@ -1173,15 +1166,15 @@ void showCustomParamsPanel({
       paramName: param.paramName,
       options: param.type == 'json'
           ? param.defaultValue.trim().isNotEmpty
-                ? [param.defaultValue]
-                : const []
+              ? [param.defaultValue]
+              : const []
           : param.optionOrder.isNotEmpty
-          ? param.optionOrder
-          : param.options.isNotEmpty
-          ? param.options
-          : param.defaultValue.trim().isNotEmpty
-          ? [param.defaultValue]
-          : const [],
+              ? param.optionOrder
+              : param.options.isNotEmpty
+                  ? param.options
+                  : param.defaultValue.trim().isNotEmpty
+                      ? [param.defaultValue]
+                      : const [],
       type: param.type,
     );
     configuredByRow[row] = param;
@@ -1202,9 +1195,8 @@ void showCustomParamsPanel({
                   ? const EdgeInsets.fromLTRB(16, 12, 16, 24)
                   : const EdgeInsets.all(4),
               child: Column(
-                mainAxisSize: present == null
-                    ? MainAxisSize.max
-                    : MainAxisSize.min,
+                mainAxisSize:
+                    present == null ? MainAxisSize.max : MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Drag handle
@@ -1295,8 +1287,7 @@ void showCustomParamsPanel({
                           final selections = localConfiguredSelections;
                           final showSelection =
                               selections[param.paramName]?.isNotEmpty ?? false;
-                          final currentValue =
-                              selections[param.paramName] ??
+                          final currentValue = selections[param.paramName] ??
                               (param.options.isNotEmpty
                                   ? param.options.first
                                   : '');
@@ -1315,7 +1306,9 @@ void showCustomParamsPanel({
                                       header: true,
                                       child: Text(
                                         group,
-                                        style: Theme.of(ctx).textTheme.bodySmall
+                                        style: Theme.of(ctx)
+                                            .textTheme
+                                            .bodySmall
                                             ?.copyWith(
                                               color: cs.onSurfaceVariant,
                                             ),
@@ -1386,14 +1379,13 @@ void showCustomParamsPanel({
                                             setState(() {
                                               if (value) {
                                                 if (param.options.isNotEmpty) {
-                                                  final selected =
-                                                      selections[param
-                                                          .paramName];
+                                                  final selected = selections[
+                                                      param.paramName];
                                                   if (!param.options.contains(
                                                     selected,
                                                   )) {
-                                                    selections[param
-                                                            .paramName] =
+                                                    selections[
+                                                            param.paramName] =
                                                         param.options.first;
                                                   } else {
                                                     selections.putIfAbsent(

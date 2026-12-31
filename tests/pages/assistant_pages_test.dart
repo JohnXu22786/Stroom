@@ -11,7 +11,8 @@ import 'package:stroom/models/built_in_prompts.dart';
 import 'package:stroom/pages/assistant/assistant_defaults_tab.dart';
 import 'package:stroom/pages/assistant/assistant_shared.dart'
     as assistant_shared;
-import 'package:stroom/pages/assistant/assistant_shared.dart' show EmojiAvatarButton;
+import 'package:stroom/pages/assistant/assistant_shared.dart'
+    show EmojiAvatarButton;
 import 'package:stroom/pages/assistant_selection_page.dart'
     show
         showAssistantFullEditDialog,
@@ -122,7 +123,8 @@ void main() {
     await tester.pumpWidget(createTestApp());
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    final pageContext = tester.element(find.byType(_AssistantDialogTestHarness));
+    final pageContext =
+        tester.element(find.byType(_AssistantDialogTestHarness));
     final strings = AppLocalizations.of(pageContext)!;
     await tester.tap(find.byIcon(Icons.add));
     await tester.pump(const Duration(milliseconds: 300));
@@ -1098,7 +1100,8 @@ void main() {
   });
 
   group('assistant sidebar actions and dialogs', () {
-    testWidgets('assistant dialog fixture exposes selection and localized row actions',
+    testWidgets(
+        'assistant dialog fixture exposes selection and localized row actions',
         (tester) async {
       await tester.pumpWidget(createTestApp(assistants: [
         Assistant(name: 'Research', prompt: 'P1', emoji: '📚'),
@@ -1107,7 +1110,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Research'), findsOneWidget);
       expect(find.text('Writing'), findsOneWidget);
-      final l = AppLocalizations.of(tester.element(find.byType(_AssistantDialogTestHarness)))!;
+      final l = AppLocalizations.of(
+          tester.element(find.byType(_AssistantDialogTestHarness)))!;
       expect(find.byTooltip(l.assistantMoreActions), findsNWidgets(2));
       expect(find.byIcon(Icons.check), findsOneWidget);
     });
@@ -1511,7 +1515,8 @@ void main() {
       expect(find.text('保存'), findsOneWidget);
     });
 
-    testWidgets('expanding advanced settings shows model parameters', (tester) async {
+    testWidgets('expanding advanced settings shows model parameters',
+        (tester) async {
       await tester.pumpWidget(
         createTestApp(
           assistants: [
@@ -1655,9 +1660,11 @@ void main() {
         expect(find.byType(TabBar), findsNothing);
         expect(find.text('温度 (Temperature)'), findsNothing);
         expect(
-          tester.getSize(
-            find.byType(assistant_shared.AssistantEditorFields),
-          ).width,
+          tester
+              .getSize(
+                find.byType(assistant_shared.AssistantEditorFields),
+              )
+              .width,
           lessThanOrEqualTo(600),
         );
       },
@@ -1817,8 +1824,10 @@ void main() {
           await tester.pumpAndSettle();
           await tester.tap(find.text(selectionL10n.actionEdit));
           await tester.pumpAndSettle();
-          await tester.ensureVisible(find.text(selectionL10n.assistantDefaultModelTitle).first);
-          await tester.tap(find.text(selectionL10n.assistantDefaultModelTitle).first);
+          await tester.ensureVisible(
+              find.text(selectionL10n.assistantDefaultModelTitle).first);
+          await tester
+              .tap(find.text(selectionL10n.assistantDefaultModelTitle).first);
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 500));
 
@@ -2664,9 +2673,12 @@ void main() {
       // Assistant should be removed
       expect(find.text('要删除的助手'), findsNothing);
       // Should show empty state
-      expect(find.text(AppLocalizations.of(
-        tester.element(find.byType(_AssistantDialogTestHarness)),
-      )!.assistantEmptyState), findsOneWidget);
+      expect(
+          find.text(AppLocalizations.of(
+            tester.element(find.byType(_AssistantDialogTestHarness)),
+          )!
+              .assistantEmptyState),
+          findsOneWidget);
     });
 
     testWidgets('cancelling delete keeps assistant in grid', (tester) async {
@@ -2819,44 +2831,46 @@ class _AssistantDialogTestHarness extends ConsumerWidget {
       body: assistants.isEmpty
           ? Center(child: Text(l.assistantEmptyState))
           : ListView(children: [
-        for (final assistant in assistants)
-          ListTile(
-            title: Text(assistant.name),
-            selected: assistant.id == selectedId,
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (assistant.id == selectedId) const Icon(Icons.check),
-                IconButton(
-              tooltip: l.assistantMoreActions,
-              icon: const Icon(Icons.more_vert),
-              onPressed: () => showContextualActionMenu(
-                context: context,
-                title: assistant.name,
-                actions: [
-                  ContextualAction(
-                    icon: Icons.edit_outlined,
-                    label: l.imagePreviewEdit,
-                    onPressed: () =>
-                        showAssistantFullEditDialog(context, ref, assistant),
+              for (final assistant in assistants)
+                ListTile(
+                  title: Text(assistant.name),
+                  selected: assistant.id == selectedId,
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (assistant.id == selectedId) const Icon(Icons.check),
+                      IconButton(
+                        tooltip: l.assistantMoreActions,
+                        icon: const Icon(Icons.more_vert),
+                        onPressed: () => showContextualActionMenu(
+                          context: context,
+                          title: assistant.name,
+                          actions: [
+                            ContextualAction(
+                              icon: Icons.edit_outlined,
+                              label: l.imagePreviewEdit,
+                              onPressed: () => showAssistantFullEditDialog(
+                                  context, ref, assistant),
+                            ),
+                            if (!assistant.official)
+                              ContextualAction(
+                                icon: Icons.delete_outline,
+                                label: l.fileManagerDelete,
+                                destructive: true,
+                                onPressed: () =>
+                                    showDeleteAssistantConfirmation(
+                                        context, ref, assistant),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                  if (!assistant.official)
-                    ContextualAction(
-                      icon: Icons.delete_outline,
-                      label: l.fileManagerDelete,
-                      destructive: true,
-                      onPressed: () => showDeleteAssistantConfirmation(
-                          context, ref, assistant),
-                    ),
-                ],
-              ),
-            ),
-              ],
-            ),
-            onTap: () => ref.read(selectedAssistantIdProvider.notifier).state =
-                assistant.id,
-          ),
-      ]),
+                  onTap: () => ref
+                      .read(selectedAssistantIdProvider.notifier)
+                      .state = assistant.id,
+                ),
+            ]),
     );
   }
 }

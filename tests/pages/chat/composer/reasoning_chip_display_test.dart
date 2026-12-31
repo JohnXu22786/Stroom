@@ -93,8 +93,8 @@ Widget createComposerTestApp({
 }
 
 Finder reasoningChip(String label) => find.byWidgetPredicate(
-  (widget) => widget is SettingsChip && widget.label == label,
-);
+      (widget) => widget is SettingsChip && widget.label == label,
+    );
 
 void main() {
   testWidgets(
@@ -612,8 +612,7 @@ void main() {
           createComposerTestApp(
             reasoningEnabled: true,
             reasoningEffortEnabled: true,
-            enabledTools:
-                {}, // no tools enabled — custom params are independent
+            enabledTools: {}, // no tools enabled — custom params are independent
             customParams: [
               CustomParam(paramName: 'max_tokens', options: ['5000', '10000']),
             ],

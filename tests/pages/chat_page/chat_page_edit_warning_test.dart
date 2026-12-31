@@ -283,7 +283,8 @@ void main() {
         final visible = tester.getRect(viewport);
         expect(visible.bottom, lessThanOrEqualTo(380));
         expect(visible.height, greaterThan(0));
-        expect(tester.getTopLeft(find.text(warning)).dy, closeTo(visible.top, 1));
+        expect(
+            tester.getTopLeft(find.text(warning)).dy, closeTo(visible.top, 1));
         await expectLater(
           find.byType(ChatPage),
           matchesGoldenFile(

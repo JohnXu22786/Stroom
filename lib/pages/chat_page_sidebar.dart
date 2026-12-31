@@ -162,8 +162,7 @@ extension _ChatNavigation on _ChatPageState {
           onMarket: () => showBuiltInPromptSelector(this.context, ref),
           onEdit: (a) => showAssistantFullEditDialog(this.context, ref, a),
           onDeleteAssistant: (a) =>
-              showDeleteAssistantConfirmation(
-                  this.context, ref, a),
+              showDeleteAssistantConfirmation(this.context, ref, a),
           onTopic: (topic) async {
             final request = ++_switchRequest;
             final admission = _savingUserMessage;
@@ -292,23 +291,28 @@ class _ChatSidebar extends ConsumerStatefulWidget {
 }
 
 class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
-  void _openTopicActions(BuildContext context, Conversation topic,
-      AppLocalizations l) {
+  void _openTopicActions(
+      BuildContext context, Conversation topic, AppLocalizations l) {
     showContextualActionMenu(
       context: context,
       title: l.chatManageTopics,
       actions: [
-        ContextualAction(icon: Icons.search, label: l.chatSearchMessages,
+        ContextualAction(
+            icon: Icons.search,
+            label: l.chatSearchMessages,
             onPressed: () => widget.onSearchTopic(topic)),
-        ContextualAction(icon: Icons.edit_outlined,
+        ContextualAction(
+            icon: Icons.edit_outlined,
             label: l.chatEditConversationTitle,
             onPressed: () => widget.onRenameTopic(topic)),
         ContextualAction(
             icon: topic.isPinned ? Icons.push_pin_outlined : Icons.push_pin,
             label: topic.isPinned ? l.conversationUnpin : l.conversationPin,
-            onPressed: () => ref.read(conversationsProvider.notifier)
-                .togglePin(topic.id)),
-        ContextualAction(icon: Icons.delete_outline, label: l.actionDelete,
+            onPressed: () =>
+                ref.read(conversationsProvider.notifier).togglePin(topic.id)),
+        ContextualAction(
+            icon: Icons.delete_outline,
+            label: l.actionDelete,
             destructive: true,
             onPressed: () => widget.onDeleteTopic(topic)),
       ],
@@ -424,13 +428,15 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
     if (_namesHistoryEntry != null) return;
     // Match DrawerController: this nested back step has no app-bar button.
     // Otherwise every toggle invalidates the entire route on the next frame.
-    _namesHistoryEntry = LocalHistoryEntry(impliesAppBarDismissal: false, onRemove: () {
-      _namesHistoryEntry = null;
-      _removeNamesDismissLayer();
-      if (mounted && !_disposing && widget.compactShowNames) {
-        widget.onNamesChanged(false);
-      }
-    });
+    _namesHistoryEntry = LocalHistoryEntry(
+        impliesAppBarDismissal: false,
+        onRemove: () {
+          _namesHistoryEntry = null;
+          _removeNamesDismissLayer();
+          if (mounted && !_disposing && widget.compactShowNames) {
+            widget.onNamesChanged(false);
+          }
+        });
     ModalRoute.of(context)?.addLocalHistoryEntry(_namesHistoryEntry!);
     _namesDismissController.show();
   }
@@ -528,12 +534,13 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
     widget.onPreview(true);
   }
 
-  Widget _emoji(Assistant a, {double size = 48, double fontSize = 24}) => SizedBox.square(
-      dimension: size,
-      child: Center(
-          child: Text(a.emoji,
-              textScaler: TextScaler.noScaling,
-              style: TextStyle(fontSize: fontSize))));
+  Widget _emoji(Assistant a, {double size = 48, double fontSize = 24}) =>
+      SizedBox.square(
+          dimension: size,
+          child: Center(
+              child: Text(a.emoji,
+                  textScaler: TextScaler.noScaling,
+                  style: TextStyle(fontSize: fontSize))));
 
   Widget _navigationAction({
     required Key key,
@@ -561,7 +568,9 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodyMedium
+                  style: Theme.of(context)
+                      .textTheme
+                      .bodyMedium
                       ?.copyWith(color: colorScheme.onSurface),
                 ),
               ),
@@ -586,23 +595,24 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
     final loading = ref.watch(conversationsInitialLoadProvider).isLoading ||
         ref.watch(assistantInitialLoadProvider).isLoading;
     Widget buildPanel(bool showNames) => _buildPanel(
-      showNames: showNames,
-      l: l,
-      cs: cs,
-      assistants: assistants,
-      active: active,
-      running: running,
-      assistant: assistant,
-      all: all,
-      loading: loading,
-    );
+          showNames: showNames,
+          l: l,
+          cs: cs,
+          assistants: assistants,
+          active: active,
+          running: running,
+          assistant: assistant,
+          all: all,
+          loading: loading,
+        );
 
     final showNames = names;
     final panel = _SidebarPanelMotion(
         onParked: (names) => _headerKeys[names] = UniqueKey(),
         names: showNames,
         animate: widget.topics && !MediaQuery.disableAnimationsOf(context),
-        background: Color.alphaBlend(cs.onSurface.withValues(alpha: .025), cs.surface),
+        background:
+            Color.alphaBlend(cs.onSurface.withValues(alpha: .025), cs.surface),
         compact: widget.compact,
         prepareNames: () => buildPanel(true),
         child: buildPanel(showNames));
@@ -625,8 +635,7 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
           },
           onHorizontalDragUpdate: (details) {
             _namesScrimDragDistance += details.primaryDelta ?? 0;
-            final closesDrawer = Directionality.of(context) ==
-                    TextDirection.ltr
+            final closesDrawer = Directionality.of(context) == TextDirection.ltr
                 ? _namesScrimDragDistance < -72
                 : _namesScrimDragDistance > 72;
             if (closesDrawer && !_namesScrimSwipeHandled) {
@@ -660,9 +669,12 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
     required List<Conversation> all,
     required bool loading,
   }) {
-    final topics = showNames ? const <Conversation>[] : pinnedFirstStable(all
-        .where((c) => c.assistantId == assistant?.id || c.assistantId == null)
-        .toList());
+    final topics = showNames
+        ? const <Conversation>[]
+        : pinnedFirstStable(all
+            .where(
+                (c) => c.assistantId == assistant?.id || c.assistantId == null)
+            .toList());
     final today = DateUtils.dateOnly(DateTime.now());
     String section(Conversation topic) {
       if (topic.isPinned) return l.chatTopicsPinned;
@@ -705,9 +717,11 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
     final query = activeSearch.text.trim().toLowerCase();
     final matches =
         assistants.where((a) => a.name.toLowerCase().contains(query)).toList();
-    final filtered = query.isEmpty ? topics : topics
-        .where((c) => topicName(c).toLowerCase().contains(query))
-        .toList();
+    final filtered = query.isEmpty
+        ? topics
+        : topics
+            .where((c) => topicName(c).toLowerCase().contains(query))
+            .toList();
     void toggleNames() {
       _hidePreview();
       _topicSearchFocus.unfocus();
@@ -759,54 +773,50 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
               ));
         });
     Widget assistantRow(Assistant a) => CallbackShortcuts(
-      bindings: {
-        const SingleActivator(
-            LogicalKeyboardKey.contextMenu): () =>
-            _openAssistantActions(a, l),
-        const SingleActivator(LogicalKeyboardKey.f10,
-            shift: true): () =>
-            _openAssistantActions(a, l),
-      },
-      child: GestureDetector(
-        onSecondaryTap: () =>
-            _openAssistantActions(a, l),
-        child: ListTile(
-          dense: true,
-          contentPadding: const EdgeInsetsDirectional.only(
-              start: 8, end: 4),
-          horizontalTitleGap: 8,
-          minLeadingWidth: 32,
-          shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12)),
-          selected: assistant?.id == a.id,
-          selectedTileColor: cs.primaryContainer,
-          leading: _emoji(a, size: 32, fontSize: 24),
-          title: ConstrainedText(a.name, maxLines: 2),
-          subtitle: ConstrainedText(
-              recent[a.id] == null
-                  ? withHistory.contains(a.id)
-                      ? l.topicSelectionNewTopic
-                      : l.topicSelectionEmptyTitle
-                  : topicName(recent[a.id]!),
-              maxLines: 1),
-          trailing: SizedBox(
-            width: 44,
-            height: 44,
-            child: IconButton(
-              tooltip: l.assistantMoreActions,
-              icon: const Icon(Icons.more_vert),
-              onPressed: () =>
-                  _openAssistantActions(a, l),
+          bindings: {
+            const SingleActivator(LogicalKeyboardKey.contextMenu): () =>
+                _openAssistantActions(a, l),
+            const SingleActivator(LogicalKeyboardKey.f10, shift: true): () =>
+                _openAssistantActions(a, l),
+          },
+          child: GestureDetector(
+            onSecondaryTap: () => _openAssistantActions(a, l),
+            child: ListTile(
+              dense: true,
+              contentPadding:
+                  const EdgeInsetsDirectional.only(start: 8, end: 4),
+              horizontalTitleGap: 8,
+              minLeadingWidth: 32,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12)),
+              selected: assistant?.id == a.id,
+              selectedTileColor: cs.primaryContainer,
+              leading: _emoji(a, size: 32, fontSize: 24),
+              title: ConstrainedText(a.name, maxLines: 2),
+              subtitle: ConstrainedText(
+                  recent[a.id] == null
+                      ? withHistory.contains(a.id)
+                          ? l.topicSelectionNewTopic
+                          : l.topicSelectionEmptyTitle
+                      : topicName(recent[a.id]!),
+                  maxLines: 1),
+              trailing: SizedBox(
+                width: 44,
+                height: 44,
+                child: IconButton(
+                  tooltip: l.assistantMoreActions,
+                  icon: const Icon(Icons.more_vert),
+                  onPressed: () => _openAssistantActions(a, l),
+                ),
+              ),
+              onTap: () {
+                toggleNames();
+                widget.onAssistant(a);
+              },
+              onLongPress: () => widget.onEdit(a),
             ),
           ),
-          onTap: () {
-            toggleNames();
-            widget.onAssistant(a);
-          },
-          onLongPress: () => widget.onEdit(a),
-        ),
-      ),
-    );
+        );
 
     Widget panelList() {
       final prefix = <Widget>[
@@ -826,9 +836,7 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
               });
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 if (!mounted || names != showNames) return;
-                (showNames
-                        ? _assistantSearchFocus
-                        : _topicSearchFocus)
+                (showNames ? _assistantSearchFocus : _topicSearchFocus)
                     .requestFocus();
               });
             },
@@ -837,9 +845,7 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
           TextField(
               key: ValueKey(showNames),
               controller: activeSearch,
-              focusNode: showNames
-                  ? _assistantSearchFocus
-                  : _topicSearchFocus,
+              focusNode: showNames ? _assistantSearchFocus : _topicSearchFocus,
               statesController: activeHintStates,
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
@@ -859,21 +865,19 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
                               _topicSearching = false;
                             }
                           })),
-                  hint: ConstrainedInputHint(
-                      l.conversationSearch,
+                  hint: ConstrainedInputHint(l.conversationSearch,
                       statesController: activeHintStates),
                   filled: true,
                   fillColor: cs.surface,
                   border: OutlineInputBorder(
                       borderSide: BorderSide.none,
-                      borderRadius:
-                          BorderRadius.circular(14)))),
+                      borderRadius: BorderRadius.circular(14)))),
         if (!showNames) ...[
           const SizedBox(height: 4),
           _navigationAction(
             key: const ValueKey('chat-sidebar-new-topic'),
-            icon: Icon(CupertinoIcons.square_pencil,
-                color: cs.primary, size: 19),
+            icon:
+                Icon(CupertinoIcons.square_pencil, color: cs.primary, size: 19),
             label: l.topicSelectionNewTopic,
             backgroundColor: Colors.transparent,
             onPressed: widget.onNew,
@@ -896,11 +900,11 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
                 style: Theme.of(context).textTheme.bodySmall),
         ],
       ];
-      final count = loading ? 0 : (showNames ? matches.length : filtered.length);
+      final count =
+          loading ? 0 : (showNames ? matches.length : filtered.length);
       return ListView.builder(
-        key: PageStorageKey<String>(showNames
-            ? 'chat-sidebar-assistant-names'
-            : 'chat-sidebar-topics'),
+        key: PageStorageKey<String>(
+            showNames ? 'chat-sidebar-assistant-names' : 'chat-sidebar-topics'),
         primary: false,
         // Keep about two rows ahead without laying out a long offscreen tail
         // when restoring the list during the reverse transition.
@@ -914,57 +918,44 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (i == 0 ||
-                  section(c) != section(filtered[i - 1]))
+              if (i == 0 || section(c) != section(filtered[i - 1]))
                 Padding(
-                    padding:
-                        const EdgeInsets.fromLTRB(12, 12, 12, 4),
+                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
                     child: ConstrainedText(section(c),
                         maxLines: 1,
                         style: Theme.of(context)
                             .textTheme
                             .labelSmall
-                            ?.copyWith(
-                                color: cs.onSurfaceVariant))),
+                            ?.copyWith(color: cs.onSurfaceVariant))),
               CallbackShortcuts(
                 bindings: {
-                  const SingleActivator(
-                      LogicalKeyboardKey.contextMenu): () =>
+                  const SingleActivator(LogicalKeyboardKey.contextMenu): () =>
                       _openTopicActions(context, c, l),
-                  const SingleActivator(LogicalKeyboardKey.f10,
-                      shift: true): () =>
-                      _openTopicActions(context, c, l),
+                  const SingleActivator(LogicalKeyboardKey.f10, shift: true):
+                      () => _openTopicActions(context, c, l),
                 },
                 child: GestureDetector(
-                  onSecondaryTap: () =>
-                      _openTopicActions(context, c, l),
+                  onSecondaryTap: () => _openTopicActions(context, c, l),
                   child: ListTile(
                     dense: true,
-                    contentPadding:
-                        const EdgeInsets.symmetric(horizontal: 12),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12),
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12)),
                     selected: active == c.id,
-                    selectedTileColor:
-                        cs.surfaceContainerHighest,
+                    selectedTileColor: cs.surfaceContainerHighest,
                     selectedColor: cs.onSurface,
                     title: ConstrainedText(
-                        c.title.isEmpty
-                            ? l.conversationNew
-                            : c.title,
+                        c.title.isEmpty ? l.conversationNew : c.title,
                         maxLines: 1,
                         style: TextStyle(
                             fontWeight: active == c.id
                                 ? FontWeight.bold
                                 : FontWeight.normal)),
                     onTap: () => widget.onTopic(c),
-                    onLongPress: () =>
-                        _openTopicActions(context, c, l),
+                    onLongPress: () => _openTopicActions(context, c, l),
                     trailing: c.isPinned
-                        ? const Icon(Icons.push_pin_outlined,
-                            size: 16)
-                        : c.isUnread(
-                                isRunning: running.contains(c.id))
+                        ? const Icon(Icons.push_pin_outlined, size: 16)
+                        : c.isUnread(isRunning: running.contains(c.id))
                             ? const Icon(Icons.circle, size: 8)
                             : null,
                   ),
@@ -979,7 +970,8 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
     Widget namesEntry(Widget button) {
       if (showNames || widget.compact) return button;
       return Builder(builder: (context) {
-        final motion = context.findAncestorStateOfType<_SidebarPanelMotionState>();
+        final motion =
+            context.findAncestorStateOfType<_SidebarPanelMotionState>();
         return MouseRegion(
           onEnter: (_) => motion?.scheduleWarmup(),
           onExit: (_) => motion?.cancelWarmup(),
@@ -1063,8 +1055,7 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
                             tooltip: l.actionClose,
                             icon: const Icon(Icons.close_rounded, size: 18))
                       ]),
-                      Expanded(
-                          child: panelList()),
+                      Expanded(child: panelList()),
                       Row(children: [
                         if (showNames)
                           IconButton(
@@ -1073,11 +1064,10 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
                               onPressed: widget.onCreate),
                         if (!showNames)
                           Expanded(
-                            child: TextButton(
-                                onPressed: widget.manageTopics,
-                                child: ConstrainedText(
-                                    l.conversationsTitle,
-                                    maxLines: 1))),
+                              child: TextButton(
+                                  onPressed: widget.manageTopics,
+                                  child: ConstrainedText(l.conversationsTitle,
+                                      maxLines: 1))),
                         if (showNames)
                           IconButton(
                               onPressed: widget.onMarket,
@@ -1127,14 +1117,16 @@ class _SidebarPanelMotionState extends State<_SidebarPanelMotion>
   )..addStatusListener(_settled);
   // Drive both translations and the topic dimming from the same progress.
   // Only SlideTransition rebuilds on ticks. FadeTransition updates the layer.
-  late final _progress = _controller.drive(CurveTween(curve: Curves.fastOutSlowIn));
+  late final _progress =
+      _controller.drive(CurveTween(curve: Curves.fastOutSlowIn));
   late final _namesPosition = _progress.drive(
     Tween<Offset>(begin: const Offset(1, 0), end: Offset.zero),
   );
   late final _topicsPosition = _progress.drive(
     Tween<Offset>(begin: Offset.zero, end: const Offset(-.18, 0)),
   );
-  late final _topicsOpacity = _progress.drive(Tween<double>(begin: 1, end: .75));
+  late final _topicsOpacity =
+      _progress.drive(Tween<double>(begin: 1, end: .75));
 
   Widget? _outgoing;
   Timer? _warmup;
@@ -1157,7 +1149,10 @@ class _SidebarPanelMotionState extends State<_SidebarPanelMotion>
     cancelWarmup();
     final delay = Duration(milliseconds: widget.compact ? 320 : 120);
     _warmup = Timer(delay, () {
-      if (!mounted || !widget.animate || widget.names || _outgoing != null ||
+      if (!mounted ||
+          !widget.animate ||
+          widget.names ||
+          _outgoing != null ||
           !TickerMode.valuesOf(context).enabled ||
           !ChatTabVisibility.of(context) ||
           !RootRouteVisibilityScope.of(context) ||

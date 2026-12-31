@@ -34,8 +34,7 @@ class _ThemeDisplaySettingsPageState
     final selectedLocale = ref.watch(localeProvider);
     final strings = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    final languageSearchHintStyle =
-        (theme.useMaterial3
+    final languageSearchHintStyle = (theme.useMaterial3
             ? theme.textTheme.bodyLarge
             : theme.textTheme.titleMedium) ??
         theme.textTheme.bodyMedium ??
@@ -48,19 +47,18 @@ class _ThemeDisplaySettingsPageState
         )
         .merge(theme.inputDecorationTheme.hintStyle);
     final normalizedQuery = _languageQuery.trim().toLowerCase();
-    final matchingLanguages =
-        supportedAppLocales
-            .map(
-              (locale) => _LanguageOption(
-                locale: locale,
-                displayName: localeDisplayName(strings, locale),
-                nativeName: localeNativeName(locale),
-                id: localeIdTag(locale),
-              ),
-            )
-            .where((language) => language.searchText.contains(normalizedQuery))
-            .toList()
-          ..sort((left, right) => left.id.compareTo(right.id));
+    final matchingLanguages = supportedAppLocales
+        .map(
+          (locale) => _LanguageOption(
+            locale: locale,
+            displayName: localeDisplayName(strings, locale),
+            nativeName: localeNativeName(locale),
+            id: localeIdTag(locale),
+          ),
+        )
+        .where((language) => language.searchText.contains(normalizedQuery))
+        .toList()
+      ..sort((left, right) => left.id.compareTo(right.id));
 
     return Scaffold(
       appBar: AppBar(
@@ -269,8 +267,7 @@ class _ThemeDisplaySettingsPageState
   }) {
     if (MediaQuery.sizeOf(context).width >= 600) {
       final selected = value == groupValue;
-      final isDark =
-          value == ThemeMode.dark ||
+      final isDark = value == ThemeMode.dark ||
           (value == ThemeMode.system &&
               Theme.of(context).brightness == Brightness.dark);
       final preview = isDark

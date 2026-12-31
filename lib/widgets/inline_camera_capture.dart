@@ -31,8 +31,8 @@ abstract interface class InlineCameraSession {
   Future<void> dispose();
 }
 
-typedef InlineCameraSessionFactory =
-    Future<List<InlineCameraSession>> Function();
+typedef InlineCameraSessionFactory = Future<List<InlineCameraSession>>
+    Function();
 
 @visibleForTesting
 bool shouldUseStroomCamera(
@@ -307,64 +307,65 @@ class _AnchoredInlineCameraState extends State<_AnchoredInlineCamera> {
 
   @override
   Widget build(BuildContext context) => Positioned.fill(
-    child: BlockSemantics(
-      child: Stack(
-        children: [
-          const Positioned.fill(
-            child: ModalBarrier(
-              color: Colors.transparent,
-              dismissible: false,
-              barrierSemanticsDismissible: false,
-            ),
-          ),
-          Positioned.fill(
-            child: IgnorePointer(
-              child: AnimatedOpacity(
-                key: const ValueKey('inline-camera-overlay-dimming'),
-                opacity: _overlayVisible ? .36 : 0,
-                duration: widget.duration,
-                curve: Curves.easeOutCubic,
-                child: const ColoredBox(color: Colors.black),
+        child: BlockSemantics(
+          child: Stack(
+            children: [
+              const Positioned.fill(
+                child: ModalBarrier(
+                  color: Colors.transparent,
+                  dismissible: false,
+                  barrierSemanticsDismissible: false,
+                ),
               ),
-            ),
-          ),
-          AnimatedPositioned.fromRect(
-            key: const ValueKey('inline-camera-overlay-position'),
-            rect: _rect,
-            duration: widget.duration,
-            curve: Curves.easeInOutCubic,
-            child: Container(
-              key: const ValueKey('inline-camera-overlay-surface'),
-              color: Colors.transparent,
-              child: FittedBox(
-                fit: BoxFit.fill,
-                child: SizedBox.fromSize(
-                  size: widget.cameraRect.size,
-                  child: InlineCameraCapture(
-                    inOverlay: true,
-                    transitionDuration: widget.duration,
-                    systemPicker: widget.systemPicker,
-                    onCapturedPreview: _animateCapturePreview,
-                    onComplete: _complete,
-                    testCameraSessions: widget.testCameraSessions,
-                    maxWidth: widget.maxWidth,
-                    maxHeight: widget.maxHeight,
-                    imageQuality: widget.imageQuality,
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: AnimatedOpacity(
+                    key: const ValueKey('inline-camera-overlay-dimming'),
+                    opacity: _overlayVisible ? .36 : 0,
+                    duration: widget.duration,
+                    curve: Curves.easeOutCubic,
+                    child: const ColoredBox(color: Colors.black),
                   ),
                 ),
               ),
-            ),
-          ),
-          if (_animatingToCapture)
-            Positioned.fill(
-              child: IgnorePointer(
-                child: ColoredBox(color: Colors.black.withValues(alpha: .01)),
+              AnimatedPositioned.fromRect(
+                key: const ValueKey('inline-camera-overlay-position'),
+                rect: _rect,
+                duration: widget.duration,
+                curve: Curves.easeInOutCubic,
+                child: Container(
+                  key: const ValueKey('inline-camera-overlay-surface'),
+                  color: Colors.transparent,
+                  child: FittedBox(
+                    fit: BoxFit.fill,
+                    child: SizedBox.fromSize(
+                      size: widget.cameraRect.size,
+                      child: InlineCameraCapture(
+                        inOverlay: true,
+                        transitionDuration: widget.duration,
+                        systemPicker: widget.systemPicker,
+                        onCapturedPreview: _animateCapturePreview,
+                        onComplete: _complete,
+                        testCameraSessions: widget.testCameraSessions,
+                        maxWidth: widget.maxWidth,
+                        maxHeight: widget.maxHeight,
+                        imageQuality: widget.imageQuality,
+                      ),
+                    ),
+                  ),
+                ),
               ),
-            ),
-        ],
-      ),
-    ),
-  );
+              if (_animatingToCapture)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child:
+                        ColoredBox(color: Colors.black.withValues(alpha: .01)),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
 }
 
 @visibleForTesting
@@ -449,9 +450,8 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
     final testFactory = widget.testCameraSessions;
     if (testFactory != null) return testFactory();
     final cameras = await availableCameras();
-    final sessions = cameras
-        .map((camera) => _CameraControllerSession(camera))
-        .toList();
+    final sessions =
+        cameras.map((camera) => _CameraControllerSession(camera)).toList();
     sessions.sort((a, b) {
       if (a.isBackCamera == b.isBackCamera) return 0;
       return a.isBackCamera ? -1 : 1;
@@ -679,9 +679,8 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
     if (_busy || _finishing || _finished) return;
     setState(() => _busy = true);
     try {
-      final pickedFile =
-          await (widget.systemPicker?.call() ??
-              ImagePicker().pickImage(source: ImageSource.camera));
+      final pickedFile = await (widget.systemPicker?.call() ??
+          ImagePicker().pickImage(source: ImageSource.camera));
       final file = await _applyPickedFileOptions(
         pickedFile,
         maxWidth: widget.maxWidth,
@@ -847,8 +846,8 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
                                   icon: _flash == FlashMode.off
                                       ? Icons.flash_off
                                       : _flash == FlashMode.auto
-                                      ? Icons.flash_auto
-                                      : Icons.flash_on,
+                                          ? Icons.flash_auto
+                                          : Icons.flash_on,
                                   label: strings.inlineCameraFlash,
                                   onPressed: _busy ? null : _toggleFlash,
                                 ),
@@ -972,20 +971,21 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
     required IconData icon,
     required String label,
     required VoidCallback? onPressed,
-  }) => Padding(
-    padding: const EdgeInsets.all(2),
-    child: IconButton.filledTonal(
-      key: key,
-      onPressed: onPressed,
-      tooltip: label,
-      style: IconButton.styleFrom(
-        backgroundColor: const Color(0xCC24282E),
-        foregroundColor: Colors.white,
-        minimumSize: const Size(52, 52),
-      ),
-      icon: Icon(icon),
-    ),
-  );
+  }) =>
+      Padding(
+        padding: const EdgeInsets.all(2),
+        child: IconButton.filledTonal(
+          key: key,
+          onPressed: onPressed,
+          tooltip: label,
+          style: IconButton.styleFrom(
+            backgroundColor: const Color(0xCC24282E),
+            foregroundColor: Colors.white,
+            minimumSize: const Size(52, 52),
+          ),
+          icon: Icon(icon),
+        ),
+      );
 }
 
 Future<XFile?> _pickSystemPhoto(
@@ -1024,8 +1024,8 @@ Future<XFile?> _applyPickedFileOptions(
   );
   final mimeType =
       image.findFormatForData(processedBytes) == image.ImageFormat.png
-      ? 'image/png'
-      : 'image/jpeg';
+          ? 'image/png'
+          : 'image/jpeg';
   return XFile.fromData(processedBytes, name: file.name, mimeType: mimeType);
 }
 
@@ -1114,11 +1114,11 @@ class _CameraControllerSession implements InlineCameraSession {
   CameraController? _controller;
 
   CameraController get _activeController => _controller ??= CameraController(
-    _description,
-    ResolutionPreset.high,
-    enableAudio: false,
-    imageFormatGroup: ImageFormatGroup.jpeg,
-  );
+        _description,
+        ResolutionPreset.high,
+        enableAudio: false,
+        imageFormatGroup: ImageFormatGroup.jpeg,
+      );
 
   @override
   bool get isBackCamera =>

@@ -54,125 +54,126 @@ Widget shell({
   String? legacyReply,
   Future<void>? replay,
   Locale locale = const Locale('en'),
-}) => ProviderScope(
-  overrides: [
-    if (legacyReply != null)
-      streamingFullReplyProvider('current').overrideWith((ref) => legacyReply),
-    if (streamManager != null)
-      chatStreamManagerProvider.overrideWithValue(streamManager),
-    if (replay != null)
-      conversationsInitialLoadProvider.overrideWith((ref) => replay),
-    conversationsProvider.overrideWith(
-      (ref) => ConversationsNotifier(ref)
-        ..state = fresh || replay != null
-            ? []
-            : [
-                Conversation(
-                  id: 'old',
-                  assistantId: 'a',
-                  title: 'Old notes',
-                  messages: [],
-                ),
-                Conversation(
-                  id: 'current',
-                  assistantId: 'a',
-                  title: title,
-                  messages: initialMessages,
-                ),
-              ],
-    ),
-    activeConversationIdProvider.overrideWith(
-      (ref) => fresh ? null : 'current',
-    ),
-    assistantProvider.overrideWith(
-      (ref) => AssistantsNotifier()
-        ..state =
-            assistants ??
-            [
-              Assistant(
-                id: 'a',
-                name: 'Research',
-                prompt: 'Research',
-                emoji: '📚',
-              ),
-              Assistant(id: 'b', name: 'Writing', prompt: 'Write', emoji: '✍️'),
-            ],
-    ),
-    providerEntriesProvider.overrideWith(
-      (ref) => ProviderEntriesNotifier()
-        ..state = ProviderEntriesState(
-          entries: [
-            ProviderEntry(
-              id: 'llm',
-              type: 'llm',
-              name: 'Models',
-              configs: [
-                for (final provider in ['OpenAI', 'DeepSeek'])
-                  ProviderConfigItem(
-                    id: provider,
-                    providerName: provider,
-                    host: 'https://example.invalid',
-                    key: 'fixture',
-                    models: [
-                      for (final name
-                          in provider == 'OpenAI'
+}) =>
+    ProviderScope(
+      overrides: [
+        if (legacyReply != null)
+          streamingFullReplyProvider('current')
+              .overrideWith((ref) => legacyReply),
+        if (streamManager != null)
+          chatStreamManagerProvider.overrideWithValue(streamManager),
+        if (replay != null)
+          conversationsInitialLoadProvider.overrideWith((ref) => replay),
+        conversationsProvider.overrideWith(
+          (ref) => ConversationsNotifier(ref)
+            ..state = fresh || replay != null
+                ? []
+                : [
+                    Conversation(
+                      id: 'old',
+                      assistantId: 'a',
+                      title: 'Old notes',
+                      messages: [],
+                    ),
+                    Conversation(
+                      id: 'current',
+                      assistantId: 'a',
+                      title: title,
+                      messages: initialMessages,
+                    ),
+                  ],
+        ),
+        activeConversationIdProvider.overrideWith(
+          (ref) => fresh ? null : 'current',
+        ),
+        assistantProvider.overrideWith(
+          (ref) => AssistantsNotifier()
+            ..state = assistants ??
+                [
+                  Assistant(
+                    id: 'a',
+                    name: 'Research',
+                    prompt: 'Research',
+                    emoji: '📚',
+                  ),
+                  Assistant(
+                      id: 'b', name: 'Writing', prompt: 'Write', emoji: '✍️'),
+                ],
+        ),
+        providerEntriesProvider.overrideWith(
+          (ref) => ProviderEntriesNotifier()
+            ..state = ProviderEntriesState(
+              entries: [
+                ProviderEntry(
+                  id: 'llm',
+                  type: 'llm',
+                  name: 'Models',
+                  configs: [
+                    for (final provider in ['OpenAI', 'DeepSeek'])
+                      ProviderConfigItem(
+                        id: provider,
+                        providerName: provider,
+                        host: 'https://example.invalid',
+                        key: 'fixture',
+                        models: [
+                          for (final name in provider == 'OpenAI'
                               ? ['GPT-5', 'GPT-5 mini']
                               : ['DeepSeek R1'])
-                        ModelConfig(
-                          name: name,
-                          modelId: name,
-                          customParams: [
-                            if (customGroups)
-                              CustomParam(
-                                paramName: 'temperature',
-                                options: ['0.2', '0.5', '0.8'],
-                              ),
-                          ],
-                          reasoningParams: [
-                            if (customGroups)
-                              ReasoningParam(
-                                paramName: 'budget_tokens',
-                                options: ['1024', '4096', '8192'],
-                              ),
-                            ReasoningParam(
-                              paramName: 'effort',
-                              isEffortParam: true,
-                              options: ['low', 'medium', 'high'],
+                            ModelConfig(
+                              name: name,
+                              modelId: name,
+                              customParams: [
+                                if (customGroups)
+                                  CustomParam(
+                                    paramName: 'temperature',
+                                    options: ['0.2', '0.5', '0.8'],
+                                  ),
+                              ],
+                              reasoningParams: [
+                                if (customGroups)
+                                  ReasoningParam(
+                                    paramName: 'budget_tokens',
+                                    options: ['1024', '4096', '8192'],
+                                  ),
+                                ReasoningParam(
+                                  paramName: 'effort',
+                                  isEffortParam: true,
+                                  options: ['low', 'medium', 'high'],
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
-                      if (duplicateModel && provider == 'OpenAI')
-                        ModelConfig(name: 'Custom GPT', modelId: 'GPT-5'),
-                    ],
-                  ),
+                          if (duplicateModel && provider == 'OpenAI')
+                            ModelConfig(name: 'Custom GPT', modelId: 'GPT-5'),
+                        ],
+                      ),
+                  ],
+                ),
               ],
             ),
-          ],
         ),
-    ),
-  ],
-  child: MaterialApp(
-    debugShowCheckedModeBanner: false,
-    theme: ThemeData(
-      brightness: brightness,
-      colorSchemeSeed: Colors.blue,
-      fontFamilyFallback: const ['NotoColorEmoji'],
-    ),
-    locale: locale,
-    supportedLocales: AppLocalizations.supportedLocales,
-    localizationsDelegates: AppLocalizations.localizationsDelegates,
-    builder: (context, child) => MediaQuery(
-      data: MediaQuery.of(context)
-          .copyWith(disableAnimations: disableAnimations),
-      child: child!,
-    ),
-    initialRoute: pushed ? '/chat' : null,
-    routes: {'/chat': (_) => const Scaffold(body: ChatPage())},
-    home: pushed
-        ? const Scaffold()
-        : Scaffold(body: ChatPage(ensureTopic: fresh || ensureTopic)),
-  ),
-);
+      ],
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData(
+          brightness: brightness,
+          colorSchemeSeed: Colors.blue,
+          fontFamilyFallback: const ['NotoColorEmoji'],
+        ),
+        locale: locale,
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(disableAnimations: disableAnimations),
+          child: child!,
+        ),
+        initialRoute: pushed ? '/chat' : null,
+        routes: {'/chat': (_) => const Scaffold(body: ChatPage())},
+        home: pushed
+            ? const Scaffold()
+            : Scaffold(body: ChatPage(ensureTopic: fresh || ensureTopic)),
+      ),
+    );
 
 class _LiveOutlineStreamManager extends ChatStreamManager {
   _LiveOutlineStreamManager() : super(null);
@@ -265,9 +266,8 @@ Finder _floatingPanelSurface() => find
 
 Rect _composerSurfaceRect(WidgetTester tester) {
   final surface = find.byKey(const ValueKey('chat-composer-surface'));
-  final decoration = find
-      .descendant(of: surface, matching: find.byType(DecoratedBox))
-      .first;
+  final decoration =
+      find.descendant(of: surface, matching: find.byType(DecoratedBox)).first;
   return tester.getRect(decoration);
 }
 
@@ -414,8 +414,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final scheme = Theme.of(tester.element(find.byType(ChatPage)))
-          .colorScheme;
+      final scheme =
+          Theme.of(tester.element(find.byType(ChatPage))).colorScheme;
       final expectedCanvas = brightness == Brightness.light
           ? Color.alphaBlend(
               scheme.onSurface.withValues(alpha: .025),
@@ -552,9 +552,7 @@ void main() {
         final scope = ProviderScope.containerOf(
           tester.element(find.byType(ChatPage)),
         );
-        scope
-            .read(conversationsProvider.notifier)
-            .createConversation(
+        scope.read(conversationsProvider.notifier).createConversation(
               id: 'background',
               assistantId: 'b',
               activate: false,
@@ -619,9 +617,8 @@ void main() {
       await tester.pumpWidget(shell());
       await tester.pumpAndSettle();
       final topics = find.byIcon(Icons.menu);
-      final paneWidth = tester
-          .getSize(find.byKey(const ValueKey('chat-pane')))
-          .width;
+      final paneWidth =
+          tester.getSize(find.byKey(const ValueKey('chat-pane'))).width;
       expect(
         find.byKey(const ValueKey('chat-toggle-rail')),
         paneWidth >= 600 ? findsOneWidget : findsNothing,
@@ -1684,9 +1681,8 @@ void main() {
     }
     final topWhileSaving = tester.getRect(composer).top;
     expect(find.byType(Dialog), findsOneWidget);
-    final panelBottomWhileSaving = tester
-        .getRect(_floatingPanelSurface())
-        .bottom;
+    final panelBottomWhileSaving =
+        tester.getRect(_floatingPanelSurface()).bottom;
     expect(panelBottomWhileSaving, closeTo(topWhileSaving, 1));
     save.complete('attachments/note.txt');
     for (var frame = 0; frame < 3; frame++) {
@@ -2532,9 +2528,8 @@ void main() {
       await tester.pumpAndSettle();
       final slider = find.byType(Slider);
       final bounds = tester.getRect(slider);
-      final semanticsParent = find
-          .ancestor(of: slider, matching: find.byType(Semantics))
-          .first;
+      final semanticsParent =
+          find.ancestor(of: slider, matching: find.byType(Semantics)).first;
       final semantics = tester.getSemantics(semanticsParent).getSemanticsData();
       expect(semantics.label, 'Reasoning effort');
       expect(semantics.value, 'low');
@@ -2956,7 +2951,8 @@ void main() {
             ChatMessage(
               id: 'segmented-reply',
               role: 'assistant',
-              content: 'intro prose\n\n# Intro heading\n\nintro follow-up prose\n\nanswer prose\n\n# Answer heading\n\nanswer follow-up prose',
+              content:
+                  'intro prose\n\n# Intro heading\n\nintro follow-up prose\n\nanswer prose\n\n# Answer heading\n\nanswer follow-up prose',
               blocks: const [
                 TextBlock(
                   text:
@@ -2968,7 +2964,8 @@ void main() {
                   status: ToolCallStatus.completed,
                 ),
                 TextBlock(
-                  text: 'answer prose\n\n# Answer heading\n\nanswer follow-up prose',
+                  text:
+                      'answer prose\n\n# Answer heading\n\nanswer follow-up prose',
                 ),
               ],
             ),
@@ -3032,14 +3029,14 @@ void main() {
     tester,
   ) async {
     Widget markdown(String source) => MaterialApp(
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      home: Scaffold(
-        body: ReadingSelectionArea(
-          child: ChatMarkdown(data: source, streaming: true),
-        ),
-      ),
-    );
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: ReadingSelectionArea(
+              child: ChatMarkdown(data: source, streaming: true),
+            ),
+          ),
+        );
     await tester.pumpWidget(markdown('```dart\nfinal answer = 4;'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
@@ -3803,7 +3800,8 @@ void main() {
           ChatMessage(
             id: 'selected-assistant',
             role: 'assistant',
-            content: 'Question body\n\n# Top heading\n## H2 heading\n### H3 heading\n#### H4 heading\n##### H5 heading\n###### H6 heading\n\nSetext title\n=========\n\nLong Setext title\ncontinued line\n===\n\nHidden user prose\n\n```md\n# Fake code heading\n    ```\n## Fake still fenced heading\n\t```\n```\n\n## After code blocks',
+            content:
+                'Question body\n\n# Top heading\n## H2 heading\n### H3 heading\n#### H4 heading\n##### H5 heading\n###### H6 heading\n\nSetext title\n=========\n\nLong Setext title\ncontinued line\n===\n\nHidden user prose\n\n```md\n# Fake code heading\n    ```\n## Fake still fenced heading\n\t```\n```\n\n## After code blocks',
           ),
         ],
       ),
@@ -3832,9 +3830,8 @@ void main() {
       tester.getTopLeft(secondHeading).dx - tester.getTopLeft(firstHeading).dx,
       closeTo(16, 0.5),
     );
-    final headingList = find
-        .descendant(of: panel, matching: find.byType(Scrollable))
-        .last;
+    final headingList =
+        find.descendant(of: panel, matching: find.byType(Scrollable)).last;
     await tester.scrollUntilVisible(
       find.byKey(const ValueKey('chat-jump-block-8')),
       80,
@@ -4008,7 +4005,8 @@ void main() {
           ChatMessage(
             id: 'indented-code-outline-reply',
             role: 'assistant',
-            content: '# Visible heading\n\n    # Fake indented heading\n\n## Following heading',
+            content:
+                '# Visible heading\n\n    # Fake indented heading\n\n## Following heading',
           ),
         ],
       ),
@@ -4849,7 +4847,8 @@ void main() {
           ChatMessage(
             id: 'raw-html-markdown-heading-reply',
             role: 'assistant',
-            content: '<h2>\n## Literal title\n</h2>\n\n# Literal title\n\n# ## Literal title\n\n# Real heading',
+            content:
+                '<h2>\n## Literal title\n</h2>\n\n# Literal title\n\n# ## Literal title\n\n# Real heading',
           ),
         ],
       ),
@@ -5064,7 +5063,8 @@ void main() {
           ChatMessage(
             id: 'quoted-list-indented-code-reply',
             role: 'assistant',
-            content: '> - Parent\n>   - Child\n>\n>         ## Fake indented code\n\n## Real heading',
+            content:
+                '> - Parent\n>   - Child\n>\n>         ## Fake indented code\n\n## Real heading',
           ),
         ],
       ),

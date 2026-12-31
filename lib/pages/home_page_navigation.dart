@@ -221,9 +221,13 @@ extension _HomePageNavigationExt on _HomePageState {
       scrollable: true,
       useIndicator: false,
       backgroundColor: colors.surface,
-      selectedLabelTextStyle: Theme.of(context).textTheme.labelMedium
+      selectedLabelTextStyle: Theme.of(context)
+          .textTheme
+          .labelMedium
           ?.copyWith(color: colors.onSurface),
-      unselectedLabelTextStyle: Theme.of(context).textTheme.labelMedium
+      unselectedLabelTextStyle: Theme.of(context)
+          .textTheme
+          .labelMedium
           ?.copyWith(color: colors.onSurfaceVariant),
       selectedIndex: selectedPage.index,
       onDestinationSelected: _selectDestination,
@@ -333,8 +337,7 @@ extension _HomePageNavigationExt on _HomePageState {
     switch (page) {
       case AppPage.home:
         return TickerMode(
-          enabled:
-              ref.read(selectedPageProvider) == AppPage.home &&
+          enabled: ref.read(selectedPageProvider) == AppPage.home &&
               TickerMode.of(context),
           child: _buildHomeContent(),
         );

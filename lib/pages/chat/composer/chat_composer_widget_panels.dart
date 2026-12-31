@@ -177,8 +177,8 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
             if (_selectedToolNames.contains(tool.name)) return false;
             return query.isEmpty ||
                 '${tool.name} ${tool.description}'.toLowerCase().contains(
-                  query,
-                );
+                      query,
+                    );
           }).toList();
     return [
       for (final skill in skills)
@@ -215,8 +215,8 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
           label: MaterialLocalizations.of(context).modalBarrierDismissLabel,
           onDismiss: _dismissReferenceChooser,
           scrimColor: Theme.of(context).colorScheme.scrim.withValues(
-            alpha: 0.12,
-          ),
+                alpha: 0.12,
+              ),
         ),
       );
     }
@@ -359,12 +359,10 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
     }
     final origin = target.localToGlobal(Offset.zero, ancestor: overlay);
     final safeTop = MediaQuery.paddingOf(overlayContext).top;
-    final availableAbove = (origin.dy - safeTop - 8)
-        .clamp(0.0, 360.0)
-        .toDouble();
-    final maxPanelWidth = overlay.size.width > 16
-        ? overlay.size.width - 16
-        : overlay.size.width;
+    final availableAbove =
+        (origin.dy - safeTop - 8).clamp(0.0, 360.0).toDouble();
+    final maxPanelWidth =
+        overlay.size.width > 16 ? overlay.size.width - 16 : overlay.size.width;
     final panelWidth = (target.size.width > 560 ? 560.0 : target.size.width)
         .clamp(0.0, maxPanelWidth)
         .toDouble();
@@ -372,13 +370,12 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
     final contentHeight = items.isEmpty
         ? (availableAbove >= 54 ? 54.0 : availableAbove)
         : availableAbove <= 54
-        ? 0.0
-        : (items.length * 54.0 + 8)
-              .clamp(0.0, availableAbove - 54.0)
-              .toDouble();
-    final panelHeight = (54.0 + contentHeight)
-        .clamp(0.0, availableAbove)
-        .toDouble();
+            ? 0.0
+            : (items.length * 54.0 + 8)
+                .clamp(0.0, availableAbove - 54.0)
+                .toDouble();
+    final panelHeight =
+        (54.0 + contentHeight).clamp(0.0, availableAbove).toDouble();
     final maxLeft = (overlay.size.width - panelWidth - 8).clamp(
       8.0,
       double.infinity,
@@ -417,7 +414,9 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
                       Expanded(
                         child: Text(
                           strings.chatReferenceSearch,
-                          style: Theme.of(overlayContext).textTheme.bodyMedium
+                          style: Theme.of(overlayContext)
+                              .textTheme
+                              .bodyMedium
                               ?.copyWith(color: cs.onSurfaceVariant),
                         ),
                       ),
@@ -457,7 +456,9 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
                         _mentionCatalogFailed
                             ? strings.skillPickerNoMatches
                             : strings.chatReferenceNoMatches,
-                        style: Theme.of(overlayContext).textTheme.bodyMedium
+                        style: Theme.of(overlayContext)
+                            .textTheme
+                            .bodyMedium
                             ?.copyWith(color: cs.onSurfaceVariant),
                       ),
                     ),
@@ -474,9 +475,8 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
                     itemCount: items.length,
                     itemBuilder: (context, index) {
                       final item = items[index];
-                      final accent = item.skill
-                          ? cs.primary
-                          : const Color(0xFF16A893);
+                      final accent =
+                          item.skill ? cs.primary : const Color(0xFF16A893);
                       final selected = index == _mentionHighlightedIndex;
                       final kind = item.skill ? strings.chatSkills : 'MCP';
                       return Semantics(
@@ -559,9 +559,8 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
         ignoring: _mentionOverlayClosing,
         child: TapRegion(
           groupId: chatComposerTapRegionGroupId,
-          onTapOutside: _mentionOverlayClosing
-              ? null
-              : (_) => _dismissReferenceChooser(),
+          onTapOutside:
+              _mentionOverlayClosing ? null : (_) => _dismissReferenceChooser(),
           child: ExcludeSemantics(
             key: const ValueKey('chat-reference-exiting-semantics'),
             excluding: _mentionOverlayClosing,
@@ -603,9 +602,8 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
           (existing) => existing.animation?.status == AnimationStatus.reverse,
         )
         .lastOrNull;
-    final initialBarrierProgress = outgoingRoute == null
-        ? 0.0
-        : outgoingRoute.currentBarrierOpacity;
+    final initialBarrierProgress =
+        outgoingRoute == null ? 0.0 : outgoingRoute.currentBarrierOpacity;
     outgoingRoute?.transferBarrier();
     final box = context.findRenderObject() as RenderBox;
     final overlay = Navigator.of(
@@ -620,24 +618,20 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
     // Tall drafts can take more than half the viewport. Keep the panel
     // scrollable within the space above them instead of overlapping the draft.
     double composerInset() {
-      final viewport =
-          Scrollable.maybeOf(
-                context,
-                axis: Axis.vertical,
-              )?.context.findRenderObject()
-              as RenderBox?;
+      final viewport = Scrollable.maybeOf(
+        context,
+        axis: Axis.vertical,
+      )?.context.findRenderObject() as RenderBox?;
       final media = MediaQuery.of(navigator.context);
-      final available =
-          (overlay.size.height -
-                  media.viewInsets.bottom -
-                  media.padding.vertical)
-              .clamp(0.0, overlay.size.height);
+      final available = (overlay.size.height -
+              media.viewInsets.bottom -
+              media.padding.vertical)
+          .clamp(0.0, overlay.size.height);
       var top = box.localToGlobal(Offset.zero, ancestor: overlay).dy;
       if (viewport != null && viewport.attached) {
         // In a short window the draft can scroll above its visible area.
-        final visibleTop = viewport
-            .localToGlobal(Offset.zero, ancestor: overlay)
-            .dy;
+        final visibleTop =
+            viewport.localToGlobal(Offset.zero, ancestor: overlay).dy;
         if (top < visibleTop) top = visibleTop;
       }
       final space = top - media.padding.top;
@@ -928,23 +922,23 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
 
   void _showCustomParamsPanel({VoidCallback? back}) {
     Map<String, String> defaultValues() => {
-      for (final param in widget.customParams)
-        if (param.paramName.trim().isNotEmpty &&
-            (param.type == 'json'
-                ? param.defaultValue.trim().isNotEmpty
-                : param.options.isNotEmpty ||
-                      (param.optionOrder.isEmpty &&
-                          param.defaultValue.trim().isNotEmpty) ||
-                      param.type == 'boolean'))
-          param.paramName: param.type == 'json'
-              ? param.defaultValue
-              : param.options.isNotEmpty
-              ? param.options.first
-              : param.optionOrder.isEmpty &&
-                    param.defaultValue.trim().isNotEmpty
-              ? param.defaultValue
-              : 'true',
-    };
+          for (final param in widget.customParams)
+            if (param.paramName.trim().isNotEmpty &&
+                (param.type == 'json'
+                    ? param.defaultValue.trim().isNotEmpty
+                    : param.options.isNotEmpty ||
+                        (param.optionOrder.isEmpty &&
+                            param.defaultValue.trim().isNotEmpty) ||
+                        param.type == 'boolean'))
+              param.paramName: param.type == 'json'
+                  ? param.defaultValue
+                  : param.options.isNotEmpty
+                      ? param.options.first
+                      : param.optionOrder.isEmpty &&
+                              param.defaultValue.trim().isNotEmpty
+                          ? param.defaultValue
+                          : 'true',
+        };
     final storedCustomValues = ref.read(customParamValuesProvider);
     final customParamValues = Map<String, String>.from(
       storedCustomValues ?? defaultValues(),

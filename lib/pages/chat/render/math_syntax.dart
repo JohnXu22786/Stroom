@@ -58,8 +58,8 @@ String dollarBody(String tex) => isMathBody(tex.trim()) || tex.trim().isEmpty
 /// shows its source, muted, until the formula can be drawn whole.
 const pendingMathLanguage = 'dsh-math-pending';
 
-final displayEnvironment =
-    RegExp(r'\\begin\{((?:equation|align|gather|multline|flalign|alignat|split|aligned|alignedat|cases|matrix|pmatrix|bmatrix|Bmatrix|vmatrix|Vmatrix|smallmatrix)\*?)\}[\s\S]+?\\end\{\1\}');
+final displayEnvironment = RegExp(
+    r'\\begin\{((?:equation|align|gather|multline|flalign|alignat|split|aligned|alignedat|cases|matrix|pmatrix|bmatrix|Bmatrix|vmatrix|Vmatrix|smallmatrix)\*?)\}[\s\S]+?\\end\{\1\}');
 
 final _structuredEnvironment = RegExp(
     r'\\begin\{((?:equation|align|gather|multline|flalign|alignat|split|aligned|alignedat|cases|matrix|pmatrix|bmatrix|Bmatrix|vmatrix|Vmatrix|smallmatrix)\*?)\}');
@@ -92,7 +92,8 @@ String _repairMathRowBreaks(String body) {
     final lineBreak = end < body.length &&
         (body.codeUnitAt(end) == _newline ||
             (body.codeUnitAt(end) == 0x0D &&
-                end + 1 < body.length && body.codeUnitAt(end + 1) == _newline));
+                end + 1 < body.length &&
+                body.codeUnitAt(end + 1) == _newline));
     if (lineBreak && end - i == 1) {
       output.write(String.fromCharCode(_backslash));
     }
@@ -200,9 +201,8 @@ bool _hasFenceBefore(String text, int from, [int? end]) {
     final lineStart = newline + 1;
     if (end != null && lineStart >= end) return false;
     final lineEnd = text.indexOf('\n', lineStart);
-    final stop = end == null
-        ? lineEnd
-        : (lineEnd < 0 || lineEnd >= end ? end : lineEnd);
+    final stop =
+        end == null ? lineEnd : (lineEnd < 0 || lineEnd >= end ? end : lineEnd);
     if (_Fence.open(text.substring(lineStart, stop < 0 ? text.length : stop)) !=
         null) return true;
     if (lineEnd < 0 || (end != null && lineEnd >= end)) return false;
@@ -221,7 +221,8 @@ bool _readsAsPrices(String body) {
   if (candidate.contains(RegExp(r'[\\^_{}=+<>*/×÷−]'))) return false;
   final hasArithmeticHyphen = RegExp(r'(?:\d-\d|\s-\s)').hasMatch(candidate) ||
       RegExp(r'\b([A-Za-z]+)-([A-Za-z]+)\b').allMatches(candidate).any(
-          (match) => match.group(1)!.length == 1 && match.group(2)!.length == 1);
+          (match) =>
+              match.group(1)!.length == 1 && match.group(2)!.length == 1);
   return !hasArithmeticHyphen;
 }
 
@@ -438,8 +439,7 @@ class _MathScanner {
           if (close >= 0) {
             final body = text.substring(i + 2, close);
             final formula = isMathBody(body.trim());
-            if ((next == _openBracket && formula) ||
-                _isStructuredMath(body)) {
+            if ((next == _openBracket && formula) || _isStructuredMath(body)) {
               _display(i, close + 2);
             } else if (!formula) {
               // Keep escaped punctuation visible in the index and prevent
@@ -506,8 +506,10 @@ class _MathScanner {
           return _out.toString();
         }
         final remaining = text.substring(i + 1);
-        if (streaming && remaining.contains('\n') &&
-            _looksLikeMultilineMath(remaining) && !_readsAsPrices(remaining) &&
+        if (streaming &&
+            remaining.contains('\n') &&
+            _looksLikeMultilineMath(remaining) &&
+            !_readsAsPrices(remaining) &&
             !_hasFenceBefore(text, i + 1)) {
           _pending(i, 1, lineStart);
           return _out.toString();

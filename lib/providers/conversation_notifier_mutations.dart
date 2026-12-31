@@ -20,9 +20,9 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
     if (!mounted ||
         !state.any(
           (conversation) =>
-            conversation.isTemporary &&
-            !_visibleTemporaryConversationIds.contains(conversation.id) &&
-            conversation.temporaryExpiresAt == null &&
+              conversation.isTemporary &&
+              !_visibleTemporaryConversationIds.contains(conversation.id) &&
+              conversation.temporaryExpiresAt == null &&
               conversation.temporaryPausedRemainingMilliseconds == null,
         )) {
       return;
@@ -77,19 +77,15 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
     final deletedById = {
       for (final conversation in deleted) conversation.id: conversation,
     };
-    for (
-      var originalIndex = 0;
+    for (var originalIndex = 0;
         originalIndex < original.length;
-      originalIndex++
-    ) {
+        originalIndex++) {
       final conversation = deletedById[original[originalIndex].id];
       if (conversation == null) continue;
       var insertionIndex = -1;
-      for (
-        var previousIndex = originalIndex - 1;
+      for (var previousIndex = originalIndex - 1;
           previousIndex >= 0;
-        previousIndex--
-      ) {
+          previousIndex--) {
         final currentIndex = restored.indexWhere(
           (item) => item.id == original[previousIndex].id,
         );
@@ -99,11 +95,9 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
         }
       }
       if (insertionIndex < 0) {
-        for (
-          var nextIndex = originalIndex + 1;
+        for (var nextIndex = originalIndex + 1;
             nextIndex < original.length;
-          nextIndex++
-        ) {
+            nextIndex++) {
           insertionIndex = restored.indexWhere(
             (item) => item.id == original[nextIndex].id,
           );
@@ -240,11 +234,11 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
     state = pinnedFirstStable([conv, ...state]);
     unawaited(
       _appendJournalBarrier({
-      'kind': 'conversationCreated',
-      'conversationId': conv.id,
-      'createdAt': now.toIso8601String(),
-    }).catchError((Object error) {
-      debugPrint('Failed to record conversation creation: $error');
+        'kind': 'conversationCreated',
+        'conversationId': conv.id,
+        'createdAt': now.toIso8601String(),
+      }).catchError((Object error) {
+        debugPrint('Failed to record conversation creation: $error');
       }),
     );
     if (activate) {
@@ -495,8 +489,7 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
       conversation.assistantId = bindIfUnassigned;
       changed = true;
     }
-    changed =
-        _markLatestAssistantMessageRead(
+    changed = _markLatestAssistantMessageRead(
           conversation,
           clearManualUnread: true,
         ) ||
@@ -637,9 +630,8 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
     } else {
       _visibleTemporaryConversationIds.remove(id);
     }
-    final current = state
-        .where((conversation) => conversation.id == id)
-        .firstOrNull;
+    final current =
+        state.where((conversation) => conversation.id == id).firstOrNull;
     if (current == null || !current.isTemporary) return;
     final needsDeadline = !visible && current.temporaryExpiresAt == null;
     final duration = needsDeadline ? await _temporaryRetentionDuration() : null;
@@ -758,9 +750,8 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
     try {
       await _appendJournalBarrier({
         'kind': 'conversationsDeleted',
-        'conversationIds': deleted
-            .map((conversation) => conversation.id)
-            .toList(),
+        'conversationIds':
+            deleted.map((conversation) => conversation.id).toList(),
         'deletedAt': deletedAt.toIso8601String(),
       });
     } catch (error) {
@@ -795,9 +786,8 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
       (m) => m.role == 'user',
       orElse: () => conv.messages.first,
     );
-    final firstAssistant = conv.messages
-        .where((m) => m.role == 'assistant')
-        .firstOrNull;
+    final firstAssistant =
+        conv.messages.where((m) => m.role == 'assistant').firstOrNull;
 
     String combined = firstUser.content.trim().isNotEmpty
         ? firstUser.content
@@ -805,9 +795,8 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
     if (firstAssistant != null) {
       combined += ' - ${firstAssistant.content}';
     }
-    final title = combined.length > 60
-        ? '${combined.substring(0, 60)}…'
-        : combined;
+    final title =
+        combined.length > 60 ? '${combined.substring(0, 60)}…' : combined;
 
     state = state.map((c) {
       if (c.id != id) return c;
@@ -846,9 +835,8 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
           .where((id) => _hasStreamCheckpoint(conversationId, id))
           .toList();
       if (!_streamCheckpointKeyIndexIsCurrent) {
-        final uncertainIds = allRemovedIds
-            .where((id) => !removedIds.contains(id))
-            .toList();
+        final uncertainIds =
+            allRemovedIds.where((id) => !removedIds.contains(id)).toList();
         if (uncertainIds.isNotEmpty) {
           _pendingUnindexedMessageDeletionIds
               .putIfAbsent(conversationId, () => <String>{})
@@ -880,9 +868,8 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
               .expand((conversation) => conversation.messages)
               .map((message) => message.id)
               .toSet();
-          final restoredDuringDelete = removedIds
-              .where(latestIds.contains)
-              .toList();
+          final restoredDuringDelete =
+              removedIds.where(latestIds.contains).toList();
           if (restoredDuringDelete.isNotEmpty) {
             await _appendMessageRestorations(
               conversationId,
@@ -932,9 +919,8 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
               );
             }
           } else if (mounted && latest != null) {
-            final latestIds = latest.messages
-                .map((message) => message.id)
-                .toSet();
+            final latestIds =
+                latest.messages.map((message) => message.id).toSet();
             final restoredIds = removedIds
                 .where((messageId) => latestIds.contains(messageId))
                 .toList();
@@ -1005,11 +991,11 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
         .firstOrNull;
     if (conversation != null) {
       checkpoint['updatedAt'] = checkpointUpdatedAt!.toIso8601String();
-      checkpoint['conversationCreatedAt'] = conversation.createdAt
-          .toIso8601String();
+      checkpoint['conversationCreatedAt'] =
+          conversation.createdAt.toIso8601String();
       checkpoint['isTemporary'] = conversation.isTemporary;
-      checkpoint['temporaryExpiresAt'] = conversation.temporaryExpiresAt
-          ?.toIso8601String();
+      checkpoint['temporaryExpiresAt'] =
+          conversation.temporaryExpiresAt?.toIso8601String();
       checkpoint['temporaryExpiryVersion'] =
           conversation.temporaryExpiryVersion;
       checkpoint['temporaryPausedRemainingMilliseconds'] =
@@ -1044,9 +1030,8 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
           (m) => m.role == 'user',
           orElse: () => messages.first,
         );
-        final firstAssistant = messages
-            .where((m) => m.role == 'assistant')
-            .firstOrNull;
+        final firstAssistant =
+            messages.where((m) => m.role == 'assistant').firstOrNull;
 
         String combined = firstUser.content.trim().isNotEmpty
             ? firstUser.content
@@ -1054,9 +1039,8 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
         if (firstAssistant != null) {
           combined += ' - ${firstAssistant.content}';
         }
-        c.title = combined.length > 60
-            ? '${combined.substring(0, 60)}…'
-            : combined;
+        c.title =
+            combined.length > 60 ? '${combined.substring(0, 60)}…' : combined;
         // 标记为自动生成：流完成后由标题助手用 AI 标题覆盖
         c.titleAutoGenerated = true;
       }
@@ -1107,7 +1091,8 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
     List<Attachment>? draftAttachments,
     List<InlineMessageReference>? draftInlineReferences,
   }) {
-    _updateDraft(conversationId, draftText, draftAttachments, draftInlineReferences);
+    _updateDraft(
+        conversationId, draftText, draftAttachments, draftInlineReferences);
     _persist();
   }
 
@@ -1122,7 +1107,8 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
     List<Attachment>? draftAttachments,
     List<InlineMessageReference>? draftInlineReferences,
   }) {
-    _updateDraft(conversationId, draftText, draftAttachments, draftInlineReferences);
+    _updateDraft(
+        conversationId, draftText, draftAttachments, draftInlineReferences);
   }
 
   /// Saves a draft and waits for the updated conversation snapshot to reach
@@ -1133,7 +1119,8 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
     List<Attachment>? draftAttachments,
     List<InlineMessageReference>? draftInlineReferences,
   }) {
-    _updateDraft(conversationId, draftText, draftAttachments, draftInlineReferences);
+    _updateDraft(
+        conversationId, draftText, draftAttachments, draftInlineReferences);
     return _persistNowChecked();
   }
 

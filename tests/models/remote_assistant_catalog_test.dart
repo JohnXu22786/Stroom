@@ -61,13 +61,13 @@ Be helpful.
         ),
         throwsA(isA<FormatException>()),
       );
-      final assistant = RemoteAssistantDefinition.parse(_assistantJson())
-          .toAssistant(
-            defaultModelName: null,
-            defaultModelId: null,
-            defaultProviderName: null,
-            defaultToolNames: null,
-          );
+      final assistant =
+          RemoteAssistantDefinition.parse(_assistantJson()).toAssistant(
+        defaultModelName: null,
+        defaultModelId: null,
+        defaultProviderName: null,
+        defaultToolNames: null,
+      );
       expect(assistant.skillIds, isEmpty);
     });
 
@@ -112,7 +112,8 @@ prompt: Be helpful.
     test('rejects non-finite custom numbers decoded from JSON', () {
       final finiteDefinition = RemoteAssistantDefinition.parse(
         _assistantJson(
-          settings: '"customParameters": [{"name":"vendor.limit","type":"number","value":1.25}]',
+          settings:
+              '"customParameters": [{"name":"vendor.limit","type":"number","value":1.25}]',
         ),
         format: 'stroom-json-v1',
       );
@@ -121,7 +122,8 @@ prompt: Be helpful.
       expect(
         () => RemoteAssistantDefinition.parse(
           _assistantJson(
-            settings: '"customParameters": [{"name":"vendor.limit","type":"number","value":1e999}]',
+            settings:
+                '"customParameters": [{"name":"vendor.limit","type":"number","value":1e999}]',
           ),
           format: 'stroom-json-v1',
         ),
@@ -132,7 +134,8 @@ prompt: Be helpful.
     test('validates custom parameter names and types', () {
       final definition = RemoteAssistantDefinition.parse(
         _assistantJson(
-          settings: '"customParameters": [{"name":"vendor.option","type":"json","value":{"enabled":true}}]',
+          settings:
+              '"customParameters": [{"name":"vendor.option","type":"json","value":{"enabled":true}}]',
         ),
       );
       expect(definition.settings.customParameters.single.name, 'vendor.option');
@@ -140,7 +143,8 @@ prompt: Be helpful.
       expect(
         () => RemoteAssistantDefinition.parse(
           _assistantJson(
-            settings: '"customParameters": [{"name":"vendor..option","type":"string","value":"x"}]',
+            settings:
+                '"customParameters": [{"name":"vendor..option","type":"string","value":"x"}]',
           ),
         ),
         throwsA(isA<FormatException>()),
@@ -196,8 +200,7 @@ assistants:
   });
 }
 
-String _assistantJson({String settings = '', String extra = ''}) =>
-    '''
+String _assistantJson({String settings = '', String extra = ''}) => '''
 {
   "schemaVersion": 1,
   "id": "stroom.test",

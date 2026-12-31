@@ -34,7 +34,8 @@ Future<void> _loadRealFonts(WidgetTester tester) async {
       final bytes = await File('$directory/$fileName').readAsBytes();
       await (FontLoader(
         family,
-      )..addFont(Future.value(ByteData.sublistView(bytes)))).load();
+      )..addFont(Future.value(ByteData.sublistView(bytes))))
+          .load();
     }
   });
   _fontsLoaded = true;
@@ -85,63 +86,63 @@ Widget _composerApp({
     List<String>,
     List<String>,
     List<InlineMessageReference>,
-  )?
-  onSendWithReferences,
-}) => ProviderScope(
-  overrides: [
-    streamingConversationsProvider.overrideWith((ref) => const {}),
-    conversationsProvider.overrideWith((ref) => ConversationsNotifier(ref)),
-    activeConversationIdProvider.overrideWith(
-      (ref) => 'refs-test-conversation',
-    ),
-    providerEntriesProvider.overrideWith((ref) => ProviderEntriesNotifier()),
-  ],
-  child: MaterialApp(
-    theme: ThemeData(
-      useMaterial3: true,
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: const Color(0xFF6AA8E8),
-        brightness: brightness,
-      ),
-    ),
-    supportedLocales: AppLocalizations.supportedLocales,
-    localizationsDelegates: const [
-      AppLocalizations.delegate,
-      GlobalMaterialLocalizations.delegate,
-      GlobalWidgetsLocalizations.delegate,
-      GlobalCupertinoLocalizations.delegate,
-    ],
-    builder: (context, child) =>
-        RepaintBoundary(key: _captureKey, child: child!),
-    home: Scaffold(
-      body: Align(
-        alignment: Alignment.bottomCenter,
-        child: ChatComposerWidget(
-          conversationId: 'refs-test-conversation',
-          assistantId: 'assistant-test',
-          skillIds: skillIds,
-          initialDraftText: initialText,
-          initialDraftInlineReferences: initialDraftInlineReferences,
-          editingMessageId: editingMessageId,
-          editingMessageText: editingMessageText,
-          editingReferencedSkillIds: editingReferencedSkillIds,
-          editingReferencedSkillNames: editingReferencedSkillNames,
-          editingInlineReferences: editingInlineReferences,
-          onSend: (text, attachments) async {},
-          onSendWithReferences:
-              onSendWithReferences ??
-              (text, attachments, skills, tools, references) async => true,
-          onStop: () {},
-          onEnabledToolsChanged: (_) {},
-          modelNames: const ['model-a'],
-          selectedModelIndex: 0,
-          onModelSelected: (_) {},
-          mcpTools: tools,
+  )? onSendWithReferences,
+}) =>
+    ProviderScope(
+      overrides: [
+        streamingConversationsProvider.overrideWith((ref) => const {}),
+        conversationsProvider.overrideWith((ref) => ConversationsNotifier(ref)),
+        activeConversationIdProvider.overrideWith(
+          (ref) => 'refs-test-conversation',
+        ),
+        providerEntriesProvider
+            .overrideWith((ref) => ProviderEntriesNotifier()),
+      ],
+      child: MaterialApp(
+        theme: ThemeData(
+          useMaterial3: true,
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: const Color(0xFF6AA8E8),
+            brightness: brightness,
+          ),
+        ),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        builder: (context, child) =>
+            RepaintBoundary(key: _captureKey, child: child!),
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.bottomCenter,
+            child: ChatComposerWidget(
+              conversationId: 'refs-test-conversation',
+              assistantId: 'assistant-test',
+              skillIds: skillIds,
+              initialDraftText: initialText,
+              initialDraftInlineReferences: initialDraftInlineReferences,
+              editingMessageId: editingMessageId,
+              editingMessageText: editingMessageText,
+              editingReferencedSkillIds: editingReferencedSkillIds,
+              editingReferencedSkillNames: editingReferencedSkillNames,
+              editingInlineReferences: editingInlineReferences,
+              onSend: (text, attachments) async {},
+              onSendWithReferences: onSendWithReferences ??
+                  (text, attachments, skills, tools, references) async => true,
+              onStop: () {},
+              onEnabledToolsChanged: (_) {},
+              modelNames: const ['model-a'],
+              selectedModelIndex: 0,
+              onModelSelected: (_) {},
+              mcpTools: tools,
+            ),
+          ),
         ),
       ),
-    ),
-  ),
-);
+    );
 
 Future<void> _captureIfRequested(WidgetTester tester, String fileName) async {
   final directory = Platform.environment['MESSAGE_REFS_SCREENSHOT_DIR'];
@@ -348,8 +349,8 @@ void main() {
           widget is Align &&
           widget.key is ValueKey<String> &&
           (widget.key! as ValueKey<String>).value.startsWith(
-            'inline-reference-motion-',
-          ),
+                'inline-reference-motion-',
+              ),
     );
     expect(enteringReference, findsOneWidget);
     final enterWidth = tester.widget<Align>(enteringReference).widthFactor!;
@@ -371,8 +372,8 @@ void main() {
           widget is Align &&
           widget.key is ValueKey<String> &&
           (widget.key! as ValueKey<String>).value.startsWith(
-            'inline-reference-motion-',
-          ),
+                'inline-reference-motion-',
+              ),
     );
     expect(tester.widget<Align>(stableToken).widthFactor, 1);
     controller.value = TextEditingValue(
@@ -431,10 +432,10 @@ void main() {
         initialText: '@read',
         onSendWithReferences:
             (text, attachments, skills, tools, references) async {
-              sentText = text;
-              sentReferences = references;
-              return true;
-            },
+          sentText = text;
+          sentReferences = references;
+          return true;
+        },
       ),
     );
     final input = find.byType(TextField).first;
@@ -568,8 +569,8 @@ void main() {
               widget is FadeTransition &&
               widget.key is ValueKey<String> &&
               (widget.key! as ValueKey<String>).value.startsWith(
-                'inline-reference-exit-',
-              ),
+                    'inline-reference-exit-',
+                  ),
         ),
         findsOneWidget,
       );
@@ -616,8 +617,8 @@ void main() {
             widget is FadeTransition &&
             widget.key is ValueKey<String> &&
             (widget.key! as ValueKey<String>).value.startsWith(
-              'inline-reference-exit-',
-            ),
+                  'inline-reference-exit-',
+                ),
       );
       expect(exitFade, findsOneWidget);
       final exitOpacity = tester.widget<FadeTransition>(exitFade).opacity.value;
@@ -628,8 +629,8 @@ void main() {
             widget is IgnorePointer &&
             widget.key is ValueKey<String> &&
             (widget.key! as ValueKey<String>).value.startsWith(
-              'inline-reference-exit-pointer-',
-            ),
+                  'inline-reference-exit-pointer-',
+                ),
       );
       expect(tester.widget<IgnorePointer>(exitPointer).ignoring, isTrue);
       final exitSemantics = find.byWidgetPredicate(
@@ -637,8 +638,8 @@ void main() {
             widget is ExcludeSemantics &&
             widget.key is ValueKey<String> &&
             (widget.key! as ValueKey<String>).value.startsWith(
-              'inline-reference-exit-semantics-',
-            ),
+                  'inline-reference-exit-semantics-',
+                ),
       );
       expect(tester.widget<ExcludeSemantics>(exitSemantics).excluding, isTrue);
       final span = controller.buildTextSpan(
@@ -793,8 +794,7 @@ void main() {
             name: 'Writing Polish',
             skill: true,
             start: legacyText.indexOf('✧ Writing Polish'),
-            end:
-                legacyText.indexOf('✧ Writing Polish') +
+            end: legacyText.indexOf('✧ Writing Polish') +
                 '✧ Writing Polish'.length,
           ),
           InlineMessageReference(
