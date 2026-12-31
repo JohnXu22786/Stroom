@@ -21,6 +21,9 @@ import 'package:stroom/widgets/batch_rename_dialog.dart'
     show batchRenameFileItem;
 import 'package:stroom/utils/batch_rename_execution.dart';
 import 'batch_rename_test.dart' show bridge, file, dir;
+import 'directory_library_web_race_stub.dart'
+    if (dart.library.js_interop) 'directory_library_web_race_web.dart'
+    as webRace;
 import 'package:stroom/utils/file_manifest.dart';
 import 'package:stroom/utils/file_record.dart';
 import 'package:stroom/utils/image_manifest.dart';
@@ -35,6 +38,20 @@ class _UnreadableSource extends DirectoryStore {
   @override
   Future<Uint8List> read(String path, {int? maxBytes}) async =>
       throw Exception('unreadable');
+}
+
+class _UnreadablePrimary extends DirectoryStore {
+  final String primaryPath;
+  _UnreadablePrimary.native(String base, this.primaryPath)
+      : super.native('tts_audio', documentsPath: base);
+  _UnreadablePrimary.web(String db, this.primaryPath)
+      : super.web('tts_audio', databaseName: db);
+  @override
+  Future<Uint8List> read(String path, {int? maxBytes}) async {
+    if (path == primaryPath)
+      throw StateError('primary payload must not be read');
+    return super.read(path, maxBytes: maxBytes);
+  }
 }
 
 class _FailStat extends DirectoryStore {
@@ -74,6 +91,7 @@ class _ReplaceAudioOnCompanion extends DirectoryStore {
     DateTime modified, {
     bool reserveCompanion = false,
     Uint8List? expectedBytes,
+    String? expectedFingerprint,
     ({String source, String version})? expected,
     Future<void> Function(String stagedPath, String targetPath)? beforeStage,
     String? webReceiptKey,
@@ -95,6 +113,7 @@ class _ReplaceAudioOnCompanion extends DirectoryStore {
       reserveCompanion: reserveCompanion,
       expected: expected,
       expectedBytes: expectedBytes,
+      expectedFingerprint: expectedFingerprint,
       beforeStage: beforeStage,
       webReceiptKey: webReceiptKey,
       webReceipt: webReceipt,
@@ -105,12 +124,18 @@ class _ReplaceAudioOnCompanion extends DirectoryStore {
 
 class _ReplaceAudioBeforeSourceEdit extends DirectoryStore {
   _ReplaceAudioBeforeSourceEdit.native(String base, this.audioPath)
-      : super.native('tts_audio', documentsPath: base);
+      : databaseName = null,
+        super.native('tts_audio', documentsPath: base);
   _ReplaceAudioBeforeSourceEdit.web(String db, this.audioPath)
-      : super.web('tts_audio', databaseName: db);
+      : databaseName = db,
+        super.web('tts_audio', databaseName: db);
 
   final String audioPath;
+  final String? databaseName;
   bool replaced = false;
+  bool retainedVersion = false;
+  String? previousVersion;
+  String? replacementVersion;
 
   @override
   Future<String> edit(
@@ -120,14 +145,33 @@ class _ReplaceAudioBeforeSourceEdit extends DirectoryStore {
     required String before,
     required Future<void> Function(String) prepare,
     Uint8List? expectedBytes,
+    String? expectedFingerprint,
     String? guardPath,
     String? guardVersion,
     Uint8List? guardBytes,
+    String? guardFingerprint,
   }) async {
     if (path.startsWith('$audioPath.') && path.toLowerCase().endsWith('.txt')) {
       replaced = true;
+      final previous = await stat(audioPath);
+      previousVersion = await version(audioPath);
       await write(audioPath, Uint8List.fromList([9]),
           replace: true, exact: true);
+      if (kIsWeb) {
+        await webRace.replaceWithSameModified(
+          databaseName!,
+          'tts_audio/$audioPath',
+          Uint8List.fromList([9]),
+          previous.modified,
+        );
+        replacementVersion = await version(audioPath);
+        retainedVersion = replacementVersion == previousVersion;
+      } else {
+        await File((await nativePath(audioPath))!)
+            .setLastModified(previous.modified);
+        replacementVersion = await version(audioPath);
+        retainedVersion = replacementVersion == previousVersion;
+      }
     }
     return super.edit(
       path,
@@ -136,9 +180,11 @@ class _ReplaceAudioBeforeSourceEdit extends DirectoryStore {
       before: before,
       prepare: prepare,
       expectedBytes: expectedBytes,
+      expectedFingerprint: expectedFingerprint,
       guardPath: guardPath,
       guardVersion: guardVersion,
       guardBytes: guardBytes,
+      guardFingerprint: guardFingerprint,
     );
   }
 }
@@ -496,15 +542,73 @@ void main() {
     expect(await store.read('ambiguous.wav.TXT'), [3]);
   }, skip: kIsWeb);
 
+  test('batch rename moves exact-spelling audio companion with .TXT suffix',
+      () async {
+    final audio = FileManifest.library;
+    final store = open('tts_audio');
+    await audio.save('', 'track', 'wav', bytes);
+    await store.write('track.wav.TXT', Uint8List.fromList([65]), exact: true);
+
+    Future<BatchRenameSnapshot> read() async => BatchRenameSnapshot(
+          [
+            for (final record in await audio.records())
+              batchRenameFileItem(record)
+          ],
+          await audio.folders(),
+          companions: await audio.companionPaths(),
+        );
+    final initial = await read();
+    final plan = computeBatchRenamePlan(
+      items: initial.files,
+      allFiles: initial.files,
+      allFolders: initial.folders,
+      companions: initial.companions,
+      bridge: bridge,
+      config: const BatchRenameConfig(),
+      overrides: {initial.files.single.key: 'renamed'},
+    );
+    expect(plan.canApply, isTrue);
+    final result = await executeBatchRename(
+      plan: plan,
+      bridge: bridge,
+      readSnapshot: read,
+      renameFile: audio.renameFile,
+      renameFolder: audio.renameFolder,
+    );
+    expect(result.error, isNull);
+    expect(await store.read('renamed.wav.TXT'), [65]);
+    expect((await store.list()).map((entry) => entry.path),
+        isNot(contains('track.wav.TXT')));
+  });
+
+  test('audio source save does not read primary payload', () async {
+    final audio = FileManifest.library;
+    final item = await audio.save('', 'large', 'wav', bytes,
+        sourceText: Uint8List.fromList([65]));
+    DirectoryMode.open = (_) => kIsWeb
+        ? _UnreadablePrimary.web(db, item.id)
+        : _UnreadablePrimary.native(base.path, item.id);
+
+    await expectLater(saveAudioSourceText(item.id, 'updated'), completes);
+    expect(
+        await open('tts_audio').read('large.wav.txt'), utf8.encode('updated'));
+  });
+
   test('source edits reject a primary replaced during publication', () async {
     final library = FileManifest.library;
-    final original = await library.save(
+    var original = await library.save(
       '',
       'source-race',
       'wav',
       Uint8List.fromList([1]),
       sourceText: Uint8List.fromList([65]),
     );
+    if (!kIsWeb) {
+      final primary = await open('tts_audio').nativePath(original.id);
+      await File(primary!).setLastModified(DateTime.fromMillisecondsSinceEpoch(
+          DateTime.now().millisecondsSinceEpoch - 1000));
+      original = (await library.records()).single;
+    }
     final store = open('tts_audio');
     final sourceVersion = await library.sourceVersion(original.id);
     final racingStore = kIsWeb
@@ -522,6 +626,11 @@ void main() {
       throwsA(isA<DirectoryEntryUnavailable>()),
     );
     expect(racingStore.replaced, isTrue);
+    if (!kIsWeb) {
+      expect(racingStore.retainedVersion, isTrue,
+          reason:
+              '${racingStore.previousVersion} != ${racingStore.replacementVersion}');
+    }
     expect(await store.read('source-race.wav'), Uint8List.fromList([9]));
     expect(await store.read('source-race.wav.txt'), Uint8List.fromList([65]));
   });

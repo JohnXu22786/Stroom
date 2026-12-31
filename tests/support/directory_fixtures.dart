@@ -201,6 +201,10 @@ class _WidgetDirectory extends DirectoryStore {
   }
 
   @override
+  Future<String> fingerprint(String name) async =>
+      sha256.convert(_file(name).readAsBytesSync()).toString();
+
+  @override
   Future<Map<String, DirectoryFileStat>> scanFiles() async => {
         for (final e in Directory(
           _path(''),
@@ -293,6 +297,7 @@ class _WidgetDirectory extends DirectoryStore {
     DateTime modified, {
     bool reserveCompanion = false,
     Uint8List? expectedBytes,
+    String? expectedFingerprint,
     ({String source, String version})? expected,
     Future<void> Function(String stagedPath, String targetPath)? beforeStage,
     String? webReceiptKey,
@@ -304,6 +309,17 @@ class _WidgetDirectory extends DirectoryStore {
     }
     await afterDestinationCheck?.call();
     if (expected != null && _version(expected.source) != expected.version) {
+      throw DirectoryEntryUnavailable(expected.source);
+    }
+    if (expected != null &&
+        expectedBytes != null &&
+        !_sameBytes(_file(expected.source).readAsBytesSync(), expectedBytes)) {
+      throw DirectoryEntryUnavailable(expected.source);
+    }
+    if (expected != null &&
+        expectedFingerprint != null &&
+        sha256.convert(_file(expected.source).readAsBytesSync()).toString() !=
+            expectedFingerprint) {
       throw DirectoryEntryUnavailable(expected.source);
     }
     await write(path, bytes, exact: true, reserveCompanion: reserveCompanion);
@@ -350,6 +366,55 @@ class _WidgetDirectory extends DirectoryStore {
     final f = File(_path(name));
     f.writeAsBytesSync(bytes);
     return name;
+  }
+
+  @override
+  Future<String> edit(
+    String path,
+    Uint8List bytes, {
+    required String source,
+    required String before,
+    required Future<void> Function(String) prepare,
+    Uint8List? expectedBytes,
+    String? expectedFingerprint,
+    String? guardPath,
+    String? guardVersion,
+    Uint8List? guardBytes,
+    String? guardFingerprint,
+  }) async {
+    void verify(
+        String name, String version, Uint8List? content, String? fingerprint) {
+      final current = _file(name).readAsBytesSync();
+      if (_version(name) != version ||
+          (content != null && !_sameBytes(current, content)) ||
+          (fingerprint != null &&
+              sha256.convert(current).toString() != fingerprint)) {
+        throw DirectoryEntryUnavailable(name);
+      }
+    }
+
+    verify(source, before, expectedBytes, expectedFingerprint);
+    if (guardPath != null) {
+      if (guardVersion == null) throw StateError('Missing guard version');
+      verify(guardPath, guardVersion, guardBytes, guardFingerprint);
+    }
+    final modified = DateTime.now();
+    await prepare('${bytes.length}:${modified.microsecondsSinceEpoch}');
+    verify(source, before, expectedBytes, expectedFingerprint);
+    if (guardPath != null) {
+      verify(guardPath, guardVersion!, guardBytes, guardFingerprint);
+    }
+    _file(path).writeAsBytesSync(bytes);
+    _file(path).setLastModifiedSync(modified);
+    return _version(path);
+  }
+
+  bool _sameBytes(List<int> left, List<int> right) {
+    if (left.length != right.length) return false;
+    for (var i = 0; i < left.length; i++) {
+      if (left[i] != right[i]) return false;
+    }
+    return true;
   }
 
   @override

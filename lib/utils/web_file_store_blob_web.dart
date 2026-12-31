@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:js_interop';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart' as crypto;
 import 'package:idb_shim/idb_shim.dart' show IdbNativeValue;
 import 'package:web/web.dart' as web;
 
@@ -12,9 +13,40 @@ web.Blob? _blobFromStoredValue(Object? value) {
   return value.jsObject as web.Blob;
 }
 
+class _BlobDigestSink implements Sink<crypto.Digest> {
+  crypto.Digest? digest;
+  @override
+  void add(crypto.Digest value) => digest = value;
+  @override
+  void close() {}
+}
+
 bool isBlob(Object? value) => _blobFromStoredValue(value) != null;
 
 int? blobByteLength(Object? value) => _blobFromStoredValue(value)?.size.toInt();
+
+Future<String?> sha256OfBlob(Object? value) async {
+  final blob = _blobFromStoredValue(value);
+  if (blob == null) return null;
+  final sink = _BlobDigestSink();
+  final input = crypto.sha256.startChunkedConversion(sink);
+  final reader = blob.stream().getReader() as web.ReadableStreamDefaultReader;
+  try {
+    while (true) {
+      final result = await reader.read().toDart;
+      if (result.done) break;
+      final chunk = result.value;
+      if (chunk == null || !chunk.isA<JSUint8Array>()) {
+        throw StateError('Blob stream returned a non-byte chunk');
+      }
+      input.add((chunk as JSUint8Array).toDart);
+    }
+    input.close();
+    return sink.digest!.toString();
+  } finally {
+    reader.releaseLock();
+  }
+}
 
 // A File is a Blob with a modification time. The IndexedDB key remains
 // authoritative after a move, so do not use File.name for lookup.
