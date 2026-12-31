@@ -138,21 +138,35 @@ class McpImportService {
     Iterable<McpServerConfig> configs,
   ) {
     final sensitiveValues = <String>{};
+    void collectSensitiveValue(String value) {
+      if (value.isEmpty) return;
+      sensitiveValues.add(value);
+      try {
+        final decoded = Uri.decodeComponent(value);
+        if (decoded.isNotEmpty) sensitiveValues.add(decoded);
+      } on FormatException {
+        // Keep the encoded form when malformed percent escapes are present.
+      }
+    }
+
     for (final config in configs) {
-      sensitiveValues.addAll(config.env.values);
-      sensitiveValues.addAll(config.headers.values);
+      config.env.values.forEach(collectSensitiveValue);
+      config.headers.values.forEach(collectSensitiveValue);
       final uri = config.url == null ? null : Uri.tryParse(config.url!);
       if (uri != null) {
-        sensitiveValues
-            .addAll([uri.userInfo, uri.path, uri.query, uri.fragment]);
+        uri.userInfo.split(':').forEach(collectSensitiveValue);
+        uri.queryParameters.values.forEach(collectSensitiveValue);
+        [uri.path, uri.query, uri.fragment].forEach(collectSensitiveValue);
       }
       final args = config.args ?? const <String>[];
       final safeArgs = _reviewArgs(config);
       for (var index = 0; index < args.length; index++) {
-        if (safeArgs[index] == '[redacted]') sensitiveValues.add(args[index]);
+        if (safeArgs[index] == '[redacted]') {
+          collectSensitiveValue(args[index]);
+        }
       }
       final command = config.command ?? '';
-      if (command.contains(RegExp(r'[/\\\s]'))) sensitiveValues.add(command);
+      if (command.contains(RegExp(r'[/\\\s]'))) collectSensitiveValue(command);
     }
 
     var sanitized = report.replaceAllMapped(
@@ -171,7 +185,7 @@ class McpImportService {
       if (RegExp(r'^[A-Za-z0-9]+$').hasMatch(value)) {
         final escaped = RegExp.escape(value);
         sanitized = sanitized.replaceAllMapped(
-          RegExp('(^|[^A-Za-z0-9])$escaped(?=\$|[^A-Za-z0-9])'),
+          RegExp(r'(^|[^A-Za-z0-9])' + escaped + r'(?=$|[^A-Za-z0-9])'),
           (match) => '${match[1]}[redacted]',
         );
       } else {

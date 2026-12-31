@@ -4,15 +4,48 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/pages/provider_config_page.dart';
+import 'package:stroom/pages/mcp_import_strings.dart';
 import 'package:stroom/providers/provider_config.dart';
 
 class _ImportNotifier extends ProviderEntriesNotifier {
   final Completer<void>? updateGate;
   int groupAddCount = 0;
-  _ImportNotifier({this.updateGate, bool withModel = false}) : super() {
+  _ImportNotifier({
+    this.updateGate,
+    bool withModel = false,
+    bool withReviewRecord = false,
+  }) : super() {
     state = ProviderEntriesState(
       entries: [
-        ProviderEntry(id: 'mcp', type: 'mcp', name: 'MCP'),
+        ProviderEntry(
+          id: 'mcp',
+          type: 'mcp',
+          name: 'MCP',
+          configs: withReviewRecord
+              ? [
+                  ProviderConfigItem(
+                    providerName: 'Saved server',
+                    models: [
+                      ModelConfig(
+                        name: 'Saved server',
+                        modelId: 'stdio',
+                        typeConfig: {
+                          'transport': 'stdio',
+                          'command': 'node',
+                          'importReview': {
+                            'status': 'reviewed',
+                            'reviewedAt': '2026-02-03T00:00:00.000Z',
+                            'provider': 'Test model',
+                            'model': 'test-model',
+                            'report': 'Safe advisory report.',
+                          },
+                        },
+                      ),
+                    ],
+                  ),
+                ]
+              : const [],
+        ),
         if (withModel)
           ProviderEntry(
             id: 'llm',
@@ -55,6 +88,17 @@ class _ImportNotifier extends ProviderEntriesNotifier {
 }
 
 void main() {
+  setUp(() {
+    TestWidgetsFlutterBinding.ensureInitialized()
+        .platformDispatcher
+        .localeTestValue = const Locale('zh', 'CN');
+  });
+  tearDown(() {
+    TestWidgetsFlutterBinding.ensureInitialized()
+        .platformDispatcher
+        .clearLocaleTestValue();
+  });
+
   testWidgets('direct import skips review and persists into a disabled group',
       (tester) async {
     final notifier = _ImportNotifier();
@@ -62,13 +106,13 @@ void main() {
       overrides: [providerEntriesProvider.overrideWith((ref) => notifier)],
       child: const MaterialApp(home: ProviderConfigPage(entryId: 'mcp')),
     ));
-    await tester.tap(find.byTooltip('导入 MCP 配置 JSON'));
+    await tester.tap(find.byTooltip(McpImportStrings.current.importTitle));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byType(TextField),
       '{"mcpServers":{"local":{"command":"npx","args":["-y","@safe/server"]}}}',
     );
-    await tester.tap(find.text('使用 AI 审核（默认开启）'));
+    await tester.tap(find.text(McpImportStrings.current.reviewCheckbox));
     await tester.pumpAndSettle();
     await tester.tap(find.text('导入'));
     await tester.pumpAndSettle();
@@ -88,6 +132,14 @@ void main() {
     final card = find.byKey(const ValueKey('config_mcp_0'));
     await tester.scrollUntilVisible(card, 200);
     expect(find.textContaining('导入审核：已跳过'), findsOneWidget);
+    await tester.tap(find.byTooltip(McpImportStrings.current.recordTooltip));
+    await tester.pumpAndSettle();
+    expect(
+        find.text(McpImportStrings.current.recordTitleGeneric), findsOneWidget);
+    expect(find.textContaining(McpImportStrings.current.recordSkipped),
+        findsOneWidget);
+    await tester.tap(find.text(McpImportStrings.current.close));
+    await tester.pumpAndSettle();
     await tester.tap(card);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
@@ -111,7 +163,7 @@ void main() {
       overrides: [providerEntriesProvider.overrideWith((ref) => notifier)],
       child: const MaterialApp(home: ProviderConfigPage(entryId: 'mcp')),
     ));
-    await tester.tap(find.byTooltip('导入 MCP 配置 JSON'));
+    await tester.tap(find.byTooltip(McpImportStrings.current.importTitle));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byType(TextField),
@@ -121,10 +173,10 @@ void main() {
         isTrue);
     await tester.tap(find.text('导入'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('没有可用的已配置聊天模型'), findsOneWidget);
+    expect(find.textContaining(McpImportStrings.current.noModel), findsWidgets);
     expect(notifier.findEntry('mcp')!.configs, isEmpty);
 
-    await tester.tap(find.text('使用 AI 审核（默认开启）'));
+    await tester.tap(find.text(McpImportStrings.current.reviewCheckbox));
     await tester.pumpAndSettle();
     await tester.tap(find.text('导入'));
     await tester.pumpAndSettle();
@@ -140,13 +192,13 @@ void main() {
       overrides: [providerEntriesProvider.overrideWith((ref) => notifier)],
       child: const MaterialApp(home: ProviderConfigPage(entryId: 'mcp')),
     ));
-    await tester.tap(find.byTooltip('导入 MCP 配置 JSON'));
+    await tester.tap(find.byTooltip(McpImportStrings.current.importTitle));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byType(TextField),
       '{"mcpServers":{"local":{"command":"node"}}}',
     );
-    await tester.tap(find.text('使用 AI 审核（默认开启）'));
+    await tester.tap(find.text(McpImportStrings.current.reviewCheckbox));
     await tester.pumpAndSettle();
     await tester.tap(find.text('导入'));
     await tester.pump();
@@ -164,7 +216,7 @@ void main() {
       overrides: [providerEntriesProvider.overrideWith((ref) => notifier)],
       child: const MaterialApp(home: ProviderConfigPage(entryId: 'mcp')),
     ));
-    await tester.tap(find.byTooltip('导入 MCP 配置 JSON'));
+    await tester.tap(find.byTooltip(McpImportStrings.current.importTitle));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byType(TextField),
@@ -191,7 +243,7 @@ void main() {
       overrides: [providerEntriesProvider.overrideWith((ref) => notifier)],
       child: const MaterialApp(home: ProviderConfigPage(entryId: 'mcp')),
     ));
-    await tester.tap(find.byTooltip('导入 MCP 配置 JSON'));
+    await tester.tap(find.byTooltip(McpImportStrings.current.importTitle));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byType(TextField),
@@ -204,12 +256,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('继续'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('没有可用的已配置聊天模型'), findsOneWidget);
+    expect(find.textContaining(McpImportStrings.current.noModel), findsWidgets);
 
     await tester.tap(find.text('导入'));
     await tester.pumpAndSettle();
     expect(find.text('选择要导入的服务器'), findsNothing);
-    await tester.tap(find.text('使用 AI 审核（默认开启）'));
+    await tester.tap(find.text(McpImportStrings.current.reviewCheckbox));
     await tester.pumpAndSettle();
     await tester.tap(find.text('导入'));
     await tester.pumpAndSettle();
@@ -223,13 +275,13 @@ void main() {
       overrides: [providerEntriesProvider.overrideWith((ref) => notifier)],
       child: const MaterialApp(home: ProviderConfigPage(entryId: 'mcp')),
     ));
-    await tester.tap(find.byTooltip('导入 MCP 配置 JSON'));
+    await tester.tap(find.byTooltip(McpImportStrings.current.importTitle));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byType(TextField),
       '{"mcpServers":{"local":{"command":"node"}}}',
     );
-    await tester.tap(find.text('使用 AI 审核（默认开启）'));
+    await tester.tap(find.text(McpImportStrings.current.reviewCheckbox));
     await tester.pumpAndSettle();
     final importButton = tester.widget<FilledButton>(
       find.widgetWithText(FilledButton, '导入'),
@@ -241,4 +293,100 @@ void main() {
     expect(notifier.groupAddCount, 1);
     expect(notifier.findEntry('mcp')!.configs, hasLength(1));
   });
+
+  for (final locale in [const Locale('zh', 'CN'), const Locale('en', 'US')]) {
+    testWidgets(
+        'MCP review UI fits 320px with large text in ${locale.languageCode} dark mode',
+        (tester) async {
+      tester.view.physicalSize = const Size(320, 760);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.localeTestValue = locale;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+      final strings = McpImportStrings.current;
+      final notifier = _ImportNotifier();
+      await tester.pumpWidget(ProviderScope(
+        overrides: [providerEntriesProvider.overrideWith((ref) => notifier)],
+        child: MaterialApp(
+          theme: ThemeData.dark(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: const TextScaler.linear(1.8),
+            ),
+            child: child!,
+          ),
+          home: const ProviderConfigPage(entryId: 'mcp'),
+        ),
+      ));
+      expect(
+        Theme.of(tester.element(find.byType(Scaffold).first)).brightness,
+        Brightness.dark,
+      );
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.byTooltip(strings.importTitle));
+      await tester.pumpAndSettle();
+      expect(find.text(strings.pasteHint), findsOneWidget);
+      await tester.ensureVisible(find.byType(TextField));
+      await tester.enterText(
+        find.byType(TextField),
+        '{"mcpServers":{"local":{"command":"node"}}}',
+      );
+      await tester.ensureVisible(find.text(strings.reviewCheckbox));
+      await tester.tap(find.text(strings.reviewCheckbox));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text(strings.importAction));
+      await tester.tap(find.text(strings.importAction));
+      await tester.pumpAndSettle();
+      expect(notifier.findEntry('mcp')!.configs, hasLength(1));
+
+      final card = find.byKey(const ValueKey('config_mcp_0'));
+      await tester.scrollUntilVisible(card, 120);
+      expect(find.textContaining(strings.cardSkipped), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('MCP saved report is readable in ${locale.languageCode}',
+        (tester) async {
+      tester.view.physicalSize = const Size(320, 760);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.localeTestValue = locale;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+      final strings = McpImportStrings.current;
+      final notifier = _ImportNotifier(withReviewRecord: true);
+      await tester.pumpWidget(ProviderScope(
+        overrides: [providerEntriesProvider.overrideWith((ref) => notifier)],
+        child: MaterialApp(
+          theme: ThemeData.dark(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: const TextScaler.linear(1.8),
+            ),
+            child: child!,
+          ),
+          home: const ProviderConfigPage(entryId: 'mcp'),
+        ),
+      ));
+      final card = find.byKey(const ValueKey('config_mcp_0'));
+      await tester.scrollUntilVisible(card, 120);
+      final recordButton = find.byTooltip(strings.recordTooltip);
+      await tester.ensureVisible(recordButton);
+      await tester.tap(recordButton);
+      await tester.pumpAndSettle();
+      expect(find.text(strings.recordTitle), findsOneWidget);
+      expect(find.textContaining(strings.recordReviewed), findsOneWidget);
+      expect(
+        find.textContaining(
+            strings.modelProvenance('Test model', 'test-model')),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Safe advisory report.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

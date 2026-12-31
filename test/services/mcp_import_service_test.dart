@@ -106,21 +106,23 @@ void main() {
 
   test('sanitizes and bounds review reports before persistence', () {
     final configs = McpImportService.parse(
-      '{"mcpServers":{"local":{"command":"npx","args":["@sample/server","--token","private-argument"],"env":{"TOKEN":"private-env","SHORT":"q7"}},"remote":{"url":"https://example.test/private/path?token=private-url","headers":{"Authorization":"private-header"}}}}',
+      '{"mcpServers":{"local":{"command":"npx","args":["@sample/server","--token","private-argument"],"env":{"TOKEN":"private-env","SHORT":"q7","END":"endSecret9"}},"remote":{"url":"https://user:private-pass@example.test/private/path?token=private-url","headers":{"Authorization":"private-header"}}}}',
     );
     final report = McpImportService.sanitizeReviewReport(
-      'Avoid private-env and private-header. Found https://example.test/private/path?token=private-url. Also private-argument and Bearer abcdefghijklmnop. api_key=abcdef1234567890 token:fedcba0987654321 short value q7.',
+      'Avoid private-env and private-header. Found https://user:private-pass@example.test/private/path?token=private-url. Echo private-url and private-pass separately. Also private-argument and Bearer abcdefghijklmnop. api_key=abcdef1234567890 token:fedcba0987654321 short value q7. endSecret9',
       configs,
     );
     expect(report, isNot(contains('private-env')));
     expect(report, isNot(contains('private-header')));
     expect(report, isNot(contains('private-url')));
+    expect(report, isNot(contains('private-pass')));
     expect(report, isNot(contains('private/path')));
     expect(report, isNot(contains('private-argument')));
     expect(report, isNot(contains('abcdefghijklmnop')));
     expect(report, isNot(contains('abcdef1234567890')));
     expect(report, isNot(contains('fedcba0987654321')));
     expect(report, isNot(contains('q7')));
+    expect(report, isNot(contains('endSecret9')));
     expect(report, contains('example.test'));
     expect(McpImportService.sanitizeReviewReport('x' * 5000, configs).length,
         4000);

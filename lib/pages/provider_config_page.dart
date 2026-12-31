@@ -17,6 +17,7 @@ import '../services/mcp_import_service.dart';
 import '../providers/chat_api_provider.dart';
 import 'provider_config_tool_dialogs.dart';
 import 'provider_settings_panel.dart';
+import 'mcp_import_strings.dart';
 
 final _builtinToolDefinitions = [
   ...TodoToolService.toolDefinitions,
@@ -631,6 +632,7 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
     ProviderConfigItem config,
     int groupIndex,
   ) {
+    final strings = McpImportStrings.current;
     final fullIndex = entry.configs.indexOf(config);
     final providerName =
         config.providerName.isNotEmpty ? config.providerName : '（未命名）';
@@ -682,22 +684,22 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
           : () => showDialog<void>(
                 context: context,
                 builder: (context) => AlertDialog(
-                  title: Text(
-                      reviewRecord['status'] == 'reviewed' ? '导入审核记录' : '导入记录'),
+                  title: Text(reviewRecord['status'] == 'reviewed'
+                      ? strings.recordTitle
+                      : strings.recordTitleGeneric),
                   content: SingleChildScrollView(
                     child: Text([
-                      switch (reviewRecord['status']) {
-                        'reviewed' => '状态：AI 已审核',
-                        'invalidated' => '状态：此前审核已失效，配置编辑后未重新审核',
-                        _ => '状态：跳过 AI 审核',
-                      },
+                      strings.recordStatus(reviewRecord['status'] as String?),
                       if (reviewRecord['reviewedAt'] is String)
-                        '时间：${reviewRecord['reviewedAt']}',
+                        '${strings.timeLabel}: ${reviewRecord['reviewedAt']}',
                       if (reviewRecord['invalidatedAt'] is String)
-                        '失效时间：${reviewRecord['invalidatedAt']}',
+                        '${strings.invalidatedTimeLabel}: ${reviewRecord['invalidatedAt']}',
                       if (reviewRecord['provider'] is String &&
                           reviewRecord['model'] is String)
-                        '模型：${reviewRecord['provider']} / ${reviewRecord['model']}',
+                        strings.modelProvenance(
+                          reviewRecord['provider'] as String,
+                          reviewRecord['model'] as String,
+                        ),
                       if (reviewRecord['report'] is String)
                         '\n${reviewRecord['report']}',
                     ].join('\n')),
@@ -705,7 +707,7 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
                   actions: [
                     TextButton(
                       onPressed: () => Navigator.pop(context),
-                      child: const Text('关闭'),
+                      child: Text(strings.close),
                     ),
                   ],
                 ),
@@ -726,6 +728,7 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
     ProviderEntry entry,
     List<McpProviderGroup> groups,
   ) {
+    final strings = McpImportStrings.current;
     final webSearchDefinition = _builtinToolDefinitions.firstWhere(
       (definition) => definition.name == 'web_search',
     );
@@ -743,7 +746,7 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
         centerTitle: true,
         actions: [
           IconButton(
-            tooltip: '导入 MCP 配置 JSON',
+            tooltip: strings.importTitle,
             onPressed: _importMcpConfiguration,
             icon: const Icon(Icons.file_download_outlined),
           ),
@@ -1145,6 +1148,7 @@ class _McpImportDialogState extends ConsumerState<_McpImportDialog> {
   }
 
   Future<void> _finishImport(List<McpServerConfig> configs) async {
+    final strings = McpImportStrings.current;
     setState(() {
       _busy = true;
       _saving = true;
@@ -1153,12 +1157,12 @@ class _McpImportDialogState extends ConsumerState<_McpImportDialog> {
     try {
       await widget.onImport(configs, _importReview);
       if (mounted) Navigator.pop(context);
-    } catch (e) {
+    } catch (_) {
       if (mounted) {
         setState(() {
           _busy = false;
           _saving = false;
-          _error = '无法保存导入配置：$e';
+          _error = strings.saveFailed;
         });
       }
     }
@@ -1175,6 +1179,7 @@ class _McpImportDialogState extends ConsumerState<_McpImportDialog> {
   }
 
   Future<void> _runImport() async {
+    final strings = McpImportStrings.current;
     late List<McpServerConfig> configs;
     final sourceText = _source.text;
     if (_retrySource == sourceText && _retryConfigs != null) {
@@ -1182,8 +1187,8 @@ class _McpImportDialogState extends ConsumerState<_McpImportDialog> {
     } else {
       try {
         configs = McpImportService.parse(sourceText);
-      } catch (e) {
-        setState(() => _error = e.toString());
+      } catch (_) {
+        setState(() => _error = strings.invalidJson);
         return;
       }
     }
@@ -1194,7 +1199,7 @@ class _McpImportDialogState extends ConsumerState<_McpImportDialog> {
           final selectedNames = configs.map((config) => config.name).toSet();
           return StatefulBuilder(builder: (context, setDialogState) {
             return AlertDialog(
-              title: const Text('选择要导入的服务器'),
+              title: Text(strings.serversTitle),
               content: SizedBox(
                 width: 420,
                 child: SingleChildScrollView(
@@ -1220,12 +1225,12 @@ class _McpImportDialogState extends ConsumerState<_McpImportDialog> {
               actions: [
                 TextButton(
                     onPressed: () => Navigator.pop(context),
-                    child: const Text('取消')),
+                    child: Text(strings.cancel)),
                 FilledButton(
                   onPressed: selectedNames.isEmpty
                       ? null
                       : () => Navigator.pop(context, selectedNames),
-                  child: const Text('继续'),
+                  child: Text(strings.continueLabel),
                 ),
               ],
             );
@@ -1241,7 +1246,7 @@ class _McpImportDialogState extends ConsumerState<_McpImportDialog> {
     if (_review) {
       final targets = _reviewTargets();
       if (targets.isEmpty) {
-        setState(() => _error = '没有可用的已配置聊天模型；可重试或取消勾选后直接导入。');
+        setState(() => _error = strings.noModel);
         return;
       }
       final target = targets[_selectedTargetIndex.clamp(0, targets.length - 1)];
@@ -1257,18 +1262,21 @@ class _McpImportDialogState extends ConsumerState<_McpImportDialog> {
       final consent = await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
-                title: const Text('发送配置摘要供 AI 审核？'),
+                title: Text(strings.consentTitle),
                 content: SingleChildScrollView(
-                  child: Text(
-                      '审核请求将发送给 ${approvedTarget.providerName} / ${approvedTarget.modelId} (${_originLabel(approvedTarget.host)})。目的地址仅显示不透明路由指纹，不显示路径或查询文本。发送服务器名称、传输方式、命令、npx 包标识、端点主机名和端口，以及环境变量/请求头名称。变量值、其他命令参数、URL 路径和查询参数会移除。模型服务商可能在应用外处理数据。'),
+                  child: Text(strings.consentBody(
+                    approvedTarget.providerName,
+                    approvedTarget.modelId,
+                    _originLabel(approvedTarget.host),
+                  )),
                 ),
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(context, false),
-                      child: const Text('取消导入')),
+                      child: Text(strings.cancelImport)),
                   FilledButton(
                       onPressed: () => Navigator.pop(context, true),
-                      child: const Text('同意并审核'))
+                      child: Text(strings.consentAction))
                 ],
               ));
       if (consent != true || !mounted) return;
@@ -1285,7 +1293,7 @@ class _McpImportDialogState extends ConsumerState<_McpImportDialog> {
           (latestTarget.model.endpointType ??
                   latestTarget.config.endpointType) !=
               approvedTarget.endpointType) {
-        setState(() => _error = '审核模型配置已更改，请重新选择后再试。');
+        setState(() => _error = strings.modelChanged);
         return;
       }
       setState(() {
@@ -1324,17 +1332,16 @@ class _McpImportDialogState extends ConsumerState<_McpImportDialog> {
         final accepted = await showDialog<bool>(
             context: context,
             builder: (context) => AlertDialog(
-                  title: const Text('AI 审核建议'),
+                  title: Text(strings.reportTitle),
                   content: SingleChildScrollView(
-                      child: Text(
-                          '$safeReport\n\n此建议仅覆盖可见配置摘要；未检查源代码或传递依赖，也不代表安全或可信。')),
+                      child: Text('$safeReport\n\n${strings.reportLimit}')),
                   actions: [
                     TextButton(
                         onPressed: () => Navigator.pop(context, false),
-                        child: const Text('返回修改')),
+                        child: Text(strings.backToEdit)),
                     FilledButton(
                         onPressed: () => Navigator.pop(context, true),
-                        child: const Text('导入（保持禁用）'))
+                        child: Text(strings.importDisabled))
                   ],
                 ));
         if (accepted == true && mounted) {
@@ -1347,27 +1354,27 @@ class _McpImportDialogState extends ConsumerState<_McpImportDialog> {
           await _finishImport(configs);
         }
         return;
-      } catch (e) {
+      } catch (_) {
         if (!mounted) return;
         setState(() {
           _busy = false;
-          _error = '审核不可用：$e';
+          _error = strings.reviewUnavailable;
         });
         final choice = await showDialog<String>(
             context: context,
             builder: (context) => AlertDialog(
-                  title: const Text('审核未完成'),
-                  content: const Text('可以重试，或明确跳过审核后导入。跳过不会发送审核请求。'),
+                  title: Text(strings.reviewFailedTitle),
+                  content: Text(strings.reviewFailedBody),
                   actions: [
                     TextButton(
                         onPressed: () => Navigator.pop(context, 'cancel'),
-                        child: const Text('取消')),
+                        child: Text(strings.cancel)),
                     TextButton(
                         onPressed: () => Navigator.pop(context, 'retry'),
-                        child: const Text('重试')),
+                        child: Text(strings.retry)),
                     FilledButton(
                         onPressed: () => Navigator.pop(context, 'skip'),
-                        child: const Text('跳过审核并导入'))
+                        child: Text(strings.skipReviewImport))
                   ],
                 ));
         if (choice == 'retry') return _runImport();
@@ -1406,16 +1413,17 @@ class _McpImportDialogState extends ConsumerState<_McpImportDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final strings = McpImportStrings.current;
     final targets = _reviewTargets();
     return PopScope(
       canPop: !_busy,
       child: AlertDialog(
-        title: const Text('导入 MCP 配置'),
+        title: Text(strings.importTitle),
         content: SizedBox(
             width: 560,
             child: SingleChildScrollView(
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
-              const Text('粘贴包含 mcpServers 的 JSON。导入和审核都不会安装或运行命令。'),
+              Text(strings.pasteHint),
               const SizedBox(height: 12),
               TextField(
                   controller: _source,
@@ -1434,12 +1442,12 @@ class _McpImportDialogState extends ConsumerState<_McpImportDialog> {
                   onChanged:
                       _busy ? null : (v) => setState(() => _review = v ?? true),
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('使用 AI 审核（默认开启）'),
-                  subtitle: const Text('取消勾选可直接导入，不调用模型。')),
+                  title: Text(strings.reviewCheckbox),
+                  subtitle: Text(strings.reviewSkipHint)),
               if (_review) ...[
                 Align(
                     alignment: Alignment.centerLeft,
-                    child: Text('审核模型',
+                    child: Text(strings.reviewModel,
                         style: Theme.of(context).textTheme.labelLarge)),
                 DropdownButtonFormField<int>(
                   initialValue: targets.isEmpty
@@ -1465,9 +1473,9 @@ class _McpImportDialogState extends ConsumerState<_McpImportDialog> {
                 ),
               ],
               if (_review && targets.isEmpty)
-                const Align(
+                Align(
                   alignment: Alignment.centerLeft,
-                  child: Text('未配置可用的聊天模型；可取消勾选直接导入。'),
+                  child: Text(strings.noModel),
                 ),
               if (_error != null)
                 Align(
@@ -1479,14 +1487,14 @@ class _McpImportDialogState extends ConsumerState<_McpImportDialog> {
         actions: [
           TextButton(
               onPressed: _busy ? null : () => Navigator.pop(context),
-              child: const Text('取消')),
+              child: Text(strings.cancel)),
           FilledButton(
               onPressed: _busy ? null : _import,
               child: Text(_saving
-                  ? '保存中…'
+                  ? strings.saving
                   : _busy
-                      ? '审核中…'
-                      : '导入'))
+                      ? strings.reviewing
+                      : strings.importAction))
         ],
       ),
     );
@@ -1666,12 +1674,168 @@ class _McpConfigCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final strings = McpImportStrings.current;
     final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     // 统一卡片配色（对齐 LLM 供应商页）：中性背景 + 柔和描边。
     final Color backgroundColor =
         isDark ? cs.surfaceContainerHigh : cs.surfaceContainerLow;
     final Color borderColor = cs.outlineVariant.withValues(alpha: 0.5);
+    final iconTile = Container(
+      width: 40,
+      height: 40,
+      decoration: BoxDecoration(
+        color: isMcp
+            ? cs.primaryContainer
+            : cs.primaryContainer.withValues(alpha: 0.3),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Icon(
+        leadIcon,
+        color: isMcp ? cs.onPrimaryContainer : iconColor,
+        size: 22,
+      ),
+    );
+    final details = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 6,
+          runSpacing: 4,
+          children: [
+            Text(
+              providerName,
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                color: cs.onSurface,
+                fontSize: 14,
+              ),
+            ),
+            if (isVendor)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: isMcp
+                      ? cs.surfaceContainerHighest
+                      : cs.primary.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Text(
+                  '内置',
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: isMcp ? cs.onSurfaceVariant : cs.primary,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            if (integrationType.isNotEmpty)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: isMcp
+                      ? cs.secondaryContainer
+                      : cs.tertiaryContainer.withValues(alpha: 0.55),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Text(
+                  integrationType,
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: isMcp
+                        ? cs.onSecondaryContainer
+                        : cs.onTertiaryContainer,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          subtitle,
+          style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+          softWrap: true,
+        ),
+        if (apiKeyHint != null && apiKeyHint!.isNotEmpty) ...[
+          const SizedBox(height: 2),
+          Text(
+            '提示: $apiKeyHint',
+            style: TextStyle(
+              fontSize: 11,
+              color: cs.onSurfaceVariant.withValues(alpha: 0.7),
+              fontStyle: FontStyle.italic,
+            ),
+            softWrap: true,
+          ),
+        ],
+        if (mcpDescription != null && mcpDescription!.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(
+            mcpDescription!,
+            style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+            softWrap: true,
+          ),
+        ],
+        if (reviewRecord != null) ...[
+          const SizedBox(height: 3),
+          Text(
+            strings.cardLabel(
+              reviewRecord!['status'] as String?,
+              (reviewRecord!['status'] == 'invalidated'
+                  ? reviewRecord!['invalidatedAt']
+                  : reviewRecord!['reviewedAt']) as String?,
+            ),
+            style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+          ),
+        ],
+      ],
+    );
+    final actions = <Widget>[
+      if (onSettings != null)
+        IconButton(
+          icon: Icon(settingsIcon, size: 20, color: cs.onSurfaceVariant),
+          onPressed: onSettings,
+          tooltip: settingsTooltip,
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(),
+        ),
+      if (onReviewTap != null)
+        IconButton(
+          icon: const Icon(Icons.fact_check_outlined, size: 20),
+          onPressed: onReviewTap,
+          tooltip: strings.recordTooltip,
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(),
+        ),
+      if (onTest != null)
+        IconButton(
+          icon: const Icon(Icons.network_check, size: 20),
+          onPressed: onTest,
+          tooltip: '连通性测试',
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(),
+        ),
+      if (onMove != null)
+        IconButton(
+          icon: Icon(Icons.drive_file_move_outline,
+              size: 20, color: cs.onSurfaceVariant),
+          onPressed: onMove,
+          tooltip: '移动到组别',
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(),
+        ),
+      if (onDelete != null)
+        IconButton(
+          icon: Icon(Icons.delete_outline, size: 20, color: cs.error),
+          onPressed: onDelete,
+          tooltip: '删除配置',
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(),
+        ),
+      const SizedBox(width: 4),
+      Icon(Icons.chevron_right, color: cs.onSurfaceVariant),
+    ];
 
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
@@ -1691,214 +1855,42 @@ class _McpConfigCard extends StatelessWidget {
                 horizontal: isMcp ? 14 : 12,
                 vertical: isMcp ? 12 : 10,
               ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  dragHandle,
-                  const SizedBox(width: 8),
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: isMcp
-                          ? cs.primaryContainer
-                          : cs.primaryContainer.withValues(alpha: 0.3),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Icon(
-                      leadIcon,
-                      color: isMcp ? cs.onPrimaryContainer : iconColor,
-                      size: 22,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final isNarrow = constraints.maxWidth < 420;
+                  final leading = [
+                    dragHandle,
+                    const SizedBox(width: 8),
+                    iconTile,
+                    const SizedBox(width: 12),
+                  ];
+                  if (isNarrow) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: Wrap(spacing: 4, children: actions),
+                        ),
                         Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Flexible(
-                              child: Text(
-                                providerName,
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                  color: cs.onSurface,
-                                  fontSize: 14,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            if (isVendor) ...[
-                              const SizedBox(width: 6),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: isMcp
-                                      ? cs.surfaceContainerHighest
-                                      : cs.primary.withValues(alpha: 0.15),
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                                child: Text(
-                                  '内置',
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    color: isMcp
-                                        ? cs.onSurfaceVariant
-                                        : cs.primary,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ),
-                            ],
-                            if (integrationType.isNotEmpty) ...[
-                              const SizedBox(width: 6),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: isMcp
-                                      ? cs.secondaryContainer
-                                      : cs.tertiaryContainer.withValues(
-                                          alpha: 0.55,
-                                        ),
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                                child: Text(
-                                  integrationType,
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    color: isMcp
-                                        ? cs.onSecondaryContainer
-                                        : cs.onTertiaryContainer,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ),
-                            ],
+                            ...leading,
+                            Expanded(child: details),
                           ],
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          subtitle,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: cs.onSurfaceVariant,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        if (apiKeyHint != null && apiKeyHint!.isNotEmpty) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            '提示: $apiKeyHint',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: cs.onSurfaceVariant.withValues(alpha: 0.7),
-                              fontStyle: FontStyle.italic,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
-                        if (mcpDescription != null &&
-                            mcpDescription!.isNotEmpty) ...[
-                          const SizedBox(height: 4),
-                          Text(
-                            mcpDescription!,
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: cs.onSurfaceVariant,
-                            ),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
-                        if (reviewRecord != null) ...[
-                          const SizedBox(height: 3),
-                          Text(
-                            switch (reviewRecord!['status']) {
-                              'reviewed' =>
-                                '导入审核：已审核 · ${reviewRecord!['reviewedAt'] ?? ''}',
-                              'invalidated' =>
-                                '导入审核：已失效 · ${reviewRecord!['invalidatedAt'] ?? ''}',
-                              _ =>
-                                '导入审核：已跳过 · ${reviewRecord!['reviewedAt'] ?? ''}',
-                            },
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: cs.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
                       ],
-                    ),
-                  ),
-                  if (onSettings != null)
-                    IconButton(
-                      icon: Icon(
-                        settingsIcon,
-                        size: 20,
-                        color: cs.onSurfaceVariant,
-                      ),
-                      onPressed: onSettings,
-                      tooltip: settingsTooltip,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                    ),
-                  if (onReviewTap != null)
-                    IconButton(
-                      icon: const Icon(Icons.fact_check_outlined, size: 20),
-                      onPressed: onReviewTap,
-                      tooltip: '查看导入审核记录',
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                    ),
-                  if (onTest != null)
-                    IconButton(
-                      icon: const Icon(Icons.network_check, size: 20),
-                      onPressed: onTest,
-                      tooltip: '连通性测试',
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                    ),
-                  if (onMove != null) ...[
-                    const SizedBox(width: 8),
-                    IconButton(
-                      icon: Icon(
-                        Icons.drive_file_move_outline,
-                        size: 20,
-                        color: cs.onSurfaceVariant,
-                      ),
-                      onPressed: onMove,
-                      tooltip: '移动到组别',
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                    ),
-                  ],
-                  if (onDelete != null) ...[
-                    const SizedBox(width: 4),
-                    IconButton(
-                      icon: Icon(
-                        Icons.delete_outline,
-                        size: 20,
-                        color: cs.error,
-                      ),
-                      onPressed: onDelete,
-                      tooltip: '删除配置',
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                    ),
-                  ],
-                  const SizedBox(width: 4),
-                  Icon(Icons.chevron_right, color: cs.onSurfaceVariant),
-                ],
+                    );
+                  }
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      ...leading,
+                      Expanded(child: details),
+                      ...actions,
+                    ],
+                  );
+                },
               ),
             ),
           ),
