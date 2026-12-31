@@ -483,6 +483,34 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
       customParams['instructions'] = instruction;
     }
     final title = _titleController.text.trim();
+    final submittedOutputFormat = _requestedOutputFormat.toLowerCase();
+    final submittedFolderAtClick = _saveFolder;
+    final submittedReplaceRecordIdAtClick = _replaceRecordId;
+    final originalTitle = widget.originalTitle ?? widget.retryTask?.title;
+    final originalExtension = submittedReplaceRecordIdAtClick
+        ?.split('/')
+        .last
+        .split('.')
+        .last
+        .toLowerCase();
+    final submittedOverwrite = _hasOverwriteIntent &&
+        submittedReplaceRecordIdAtClick != null &&
+        (originalTitle == null || title == originalTitle) &&
+        submittedFolderAtClick == _overwriteFolder &&
+        submittedOutputFormat == originalExtension;
+    final submittedReplaceVersion =
+        widget.replaceVersion ?? widget.retryTask?.replaceVersion;
+    var submittedFolder = submittedFolderAtClick;
+    var submittedReplaceRecordId = submittedReplaceRecordIdAtClick;
+    // Keep the click-time destination isolated from edits made while the
+    // settings save or output queue is pending. Directory moves still remap
+    // that captured destination, and deletion clears the captured target.
+    final submissionFolderChanges = DirectoryMode.changes.listen((event) {
+      final change = TaskReferences(event.root, event.from, event.to);
+      submittedFolder = change.relative('tts_audio', submittedFolder) ?? '';
+      submittedReplaceRecordId =
+          change.relative('tts_audio', submittedReplaceRecordId);
+    });
 
     // 保存当前配置
     final synthNotifier = ref.read(synthesisConfigProvider.notifier);
@@ -497,6 +525,7 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
         synthNotifier.updateVolume(volume),
       ]);
     } catch (error) {
+      await submissionFolderChanges.cancel();
       if (!mounted) return;
       setState(() {
         _isSubmitting = false;
@@ -504,7 +533,10 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
       });
       return;
     }
-    if (!mounted) return;
+    if (!mounted) {
+      await submissionFolderChanges.cancel();
+      return;
+    }
 
     // 查找裁切预设
     Map<String, dynamic>? trimPreset;
@@ -524,15 +556,18 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
             modelConfig: modelOption.config,
             customParams: customParams,
             trimPreset: trimPreset,
-            folder: _saveFolder,
-            replaceVersion: _isActualOverwrite
-                ? widget.replaceVersion ?? widget.retryTask?.replaceVersion
-                : null,
-            replaceRecordId: _isActualOverwrite ? _replaceRecordId : null,
+            folder: submittedFolder,
+            replaceVersion: submittedOverwrite ? submittedReplaceVersion : null,
+            replaceRecordId:
+                submittedOverwrite ? submittedReplaceRecordId : null,
           );
     }
 
-    await DirectoryMode.output(() async => register());
+    try {
+      await DirectoryMode.output(() async => register());
+    } finally {
+      await submissionFolderChanges.cancel();
+    }
     if (!mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(

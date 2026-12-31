@@ -1295,6 +1295,71 @@ void main() {
   });
 
   group('TTSCreatePage - submission snapshot', () {
+    testWidgets('save-as edit reverted while output is queued stays save-as',
+        (tester) async {
+      final outputStarted = Completer<void>();
+      final releaseOutput = Completer<void>();
+      final pendingOutput = DirectoryMode.output(() async {
+        outputStarted.complete();
+        await releaseOutput.future;
+      });
+      await outputStarted.future;
+
+      final container = ProviderContainer(
+        overrides: [
+          taskListProvider.overrideWith((ref) {
+            final notifier = TaskListNotifier(ref);
+            // ignore: invalid_use_of_visible_for_testing_member
+            notifier.debugSynthesize = (_, _, _) async => Uint8List(0);
+            return notifier;
+          }),
+          providerEntriesProvider.overrideWith((ref) {
+            final notifier = ProviderEntriesNotifier()
+              ..state = ProviderEntriesState(
+                entries: [_createTtsEntry(withModels: true)],
+              );
+            return notifier;
+          }),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            locale: const Locale('zh', 'CN'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: TTSCreatePage(
+              originalTitle: 'Original speech',
+              isOverwrite: true,
+              replaceRecordId: 'Original speech.wav',
+              replaceVersion: 'audio|source',
+              initialFolder: 'recordings',
+            ),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).at(1), '你好世界');
+      await tester.enterText(find.byType(TextField).at(0), 'Save as');
+      await tester.tap(find.text('生成录音'));
+      await tester.pump();
+
+      await tester.enterText(find.byType(TextField).at(0), 'Original speech');
+      await tester.pump();
+
+      releaseOutput.complete();
+      await pendingOutput;
+      for (var i = 0; i < 10; i++) {
+        await tester.pump();
+      }
+
+      expect(container.read(taskListProvider), hasLength(1));
+      expect(container.read(taskListProvider).single.replaceRecordId, isNull);
+    });
+
     Future<void> submit(WidgetTester tester,
         {bool moving = false, bool deleting = false}) async {
       DirectoryMode.enabled = moving;
