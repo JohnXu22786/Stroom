@@ -6,6 +6,7 @@ import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/widgets/stroom_menu_style.dart';
 import 'package:stroom/widgets/modal_bottom_sheet_constraints.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:stroom/widgets/island_feedback.dart';
 
 import '../models/assistant.dart';
 import '../providers/assistant_provider.dart';

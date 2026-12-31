@@ -247,8 +247,10 @@ void showAssistantFullEditDialog(
                     .restoreRemoteAssistant(assistant.id);
                 if (!ctx.mounted) return;
                 if (!saved) {
-                  ScaffoldMessenger.of(ctx).showSnackBar(
-                    const SnackBar(content: Text('Could not restore prompt.')),
+                  IslandFeedback.showText(
+                    ctx,
+                    'Could not restore prompt.',
+                    kind: IslandFeedbackKind.error,
                   );
                   return;
                 }

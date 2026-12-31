@@ -26,6 +26,7 @@ import 'package:stroom/widgets/image_preview_dialog.dart';
 import 'package:stroom/models/tool_call.dart';
 import 'package:stroom/providers/conversation_provider.dart';
 import 'package:stroom/services/chat_protocol.dart';
+import 'package:stroom/widgets/island_feedback.dart';
 
 import 'chat_setting_panels.dart';
 import 'chat_file_picker_dialog.dart';

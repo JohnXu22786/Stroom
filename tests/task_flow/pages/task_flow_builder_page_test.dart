@@ -164,6 +164,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(flows.writes, initialWrites);
     expect(flows.getFlow(flow.id)!.blocks, hasLength(3));
+    expect(
+      find.byKey(const ValueKey('island-feedback-close')),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey('island-feedback-close')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('撤销'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(

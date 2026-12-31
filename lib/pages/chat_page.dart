@@ -18,6 +18,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:stroom/widgets/island_feedback.dart';
 
 import '../widgets/markdown_extensions.dart';
 import '../widgets/constrained_text.dart';

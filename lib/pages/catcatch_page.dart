@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:stroom/l10n/app_localizations.dart';
+import 'package:stroom/widgets/island_feedback.dart';
 
 import '../catcatch/providers/catcatch_provider.dart';
 import '../utils/duration_parser.dart';
@@ -153,23 +154,15 @@ class _CatCatchPageState extends ConsumerState<CatCatchPage> {
     if (!mounted || captured == null || captured.isEmpty) return;
     final trimmed = captured.trim();
     if (!_isValidUrl(trimmed)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
+      IslandFeedback.show(context,
           content: Text(_l10n.catCatchInvalidCapturedUrl),
-          duration: Duration(seconds: 2),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+          kind: IslandFeedbackKind.warning);
       return;
     }
     _addTaskEntry(initialUrl: trimmed);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
+    IslandFeedback.show(context,
         content: Text(_l10n.catCatchCapturedFromBrowser(_shortName(trimmed))),
-        duration: const Duration(seconds: 2),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+        kind: IslandFeedbackKind.success);
   }
 
   /// URL 的最后一段路径；空（如尾部带斜杠）时回退为 URL 本身。
@@ -225,14 +218,11 @@ class _CatCatchPageState extends ConsumerState<CatCatchPage> {
       final url = task.urlController.text.trim();
       if (url.isEmpty) continue;
       if (!_isValidUrl(url)) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        IslandFeedback.show(context,
             content: Text(
               '${_l10n.catCatchInvalidCapturedUrl} (card ${i + 1})',
             ),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+            kind: IslandFeedbackKind.warning);
         return;
       }
       validEntries.add((
@@ -246,12 +236,9 @@ class _CatCatchPageState extends ConsumerState<CatCatchPage> {
     }
 
     if (validEntries.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
+      IslandFeedback.show(context,
           content: Text(_l10n.catCatchEnterValidUrl),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+          kind: IslandFeedbackKind.warning);
       return;
     }
 
@@ -263,20 +250,19 @@ class _CatCatchPageState extends ConsumerState<CatCatchPage> {
             audioFolder: _audioFolder,
           );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(_l10n.catCatchTaskAdded),
-          duration: const Duration(seconds: 2),
-          behavior: SnackBarBehavior.floating,
-          action: SnackBarAction(
-            label: _l10n.catCatchViewTaskList,
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const UnifiedTaskListPage()),
-              );
-            },
-          ),
-        ),
+      final route = ModalRoute.of(context);
+      final navigator = Navigator.of(context);
+      IslandFeedback.show(
+        context,
+        content: Text(_l10n.catCatchTaskAdded),
+        kind: IslandFeedbackKind.success,
+        actionLabel: _l10n.catCatchViewTaskList,
+        onAction: () {
+          if (!navigator.mounted || route?.isCurrent != true) return;
+          navigator.push(
+            MaterialPageRoute(builder: (_) => const UnifiedTaskListPage()),
+          );
+        },
       );
     } finally {
       if (mounted) setState(() => _isSubmitting = false);

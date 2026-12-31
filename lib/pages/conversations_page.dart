@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:stroom/widgets/island_feedback.dart';
 
 import '../providers/conversation_provider.dart';
 import '../services/attachment_storage.dart';
@@ -230,14 +231,12 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
           previousActiveConversationId: activeConversationId,
         );
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
+          IslandFeedback.show(context,
               content: Text(
                 AppLocalizations.of(context)!
                     .fileManagerBatchDeleteFailed(failedPaths.join(', ')),
               ),
-            ),
-          );
+              kind: IslandFeedbackKind.error);
         }
       }
     }
@@ -313,14 +312,12 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
           previousActiveConversationId: activeConversationId,
         );
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
+          IslandFeedback.show(context,
               content: Text(
                 AppLocalizations.of(context)!
                     .fileManagerDeleteFailed(failedPaths.join(', ')),
               ),
-            ),
-          );
+              kind: IslandFeedbackKind.error);
         }
       }
     }

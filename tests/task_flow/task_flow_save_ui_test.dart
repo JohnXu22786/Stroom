@@ -66,6 +66,7 @@ void main() {
     notifier.writes.single.complete(false);
     await tester.pumpAndSettle();
     expect(find.text('保存失败，更改仍保留，请重试'), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
     expect(find.text('draft name'), findsOneWidget);
     expect(find.text('draft description'), findsOneWidget);
     await tester.tap(find.byType(BackButton));
@@ -149,8 +150,9 @@ void main() {
     await tester.pump();
     notifier.writes.single.complete(false);
     await tester.pumpAndSettle();
-    final retry =
-        tester.widget<SnackBarAction>(find.byType(SnackBarAction)).onPressed;
+    final retry = tester
+        .widget<TextButton>(find.widgetWithText(TextButton, '重试'))
+        .onPressed;
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     await tester.tap(find.text('放弃'));
@@ -159,7 +161,7 @@ void main() {
     expect(notifier.state, isEmpty);
     expect(find.byType(TaskFlowBuilderPage), findsNothing);
     expect(find.text('重试'), findsNothing);
-    retry();
+    retry?.call();
     await tester.pump();
     expect(tester.takeException(), isNull);
   });

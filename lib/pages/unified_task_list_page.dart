@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:visibility_detector/visibility_detector.dart';
+import 'package:stroom/widgets/island_feedback.dart';
 
 import '../l10n/app_localizations.dart';
 import '../catcatch/models/catcatch_task.dart' as catcatch;
@@ -746,15 +747,13 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
       }
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        IslandFeedback.show(context,
             content: Text(
               AppLocalizations.of(context)!.unifiedTaskListClearIncomplete(
                 _clearErrorMessage(error, AppLocalizations.of(context)!),
               ),
             ),
-          ),
-        );
+            kind: IslandFeedbackKind.error);
       }
     }
   }
@@ -780,13 +779,13 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
       }
     }
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
+      IslandFeedback.show(context,
           content: Text(
             strings.unifiedTaskListBulkRetryResult(succeeded, failed),
           ),
-        ),
-      );
+          kind: failed > 0
+              ? IslandFeedbackKind.warning
+              : IslandFeedbackKind.success);
     }
   }
 
@@ -1365,15 +1364,13 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
                               }
                             } catch (error) {
                               if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
+                                IslandFeedback.show(context,
                                     content: Text(
                                       strings.unifiedTaskListClearIncomplete(
                                         _clearErrorMessage(error, strings),
                                       ),
                                     ),
-                                  ),
-                                );
+                                    kind: IslandFeedbackKind.error);
                               }
                             }
                           },
