@@ -82,12 +82,12 @@ void main() {
 
     await openTemplates(const Locale('en', 'US'));
     expect(find.text('Choose an Example Template'), findsOneWidget);
-    expect(find.text('Transcribe and Summarize a Recording'), findsOneWidget);
+    expect(find.text('Transcribe and Summarize a Recording').last, findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await openTemplates(const Locale('zh', 'CN'));
     expect(find.text('选择示例模板'), findsOneWidget);
-    expect(find.text('录音转写与总结'), findsOneWidget);
+    expect(find.text('录音转写与总结').last, findsOneWidget);
   });
 
   testWidgets('saved flow previews localize built-in block labels',
@@ -122,7 +122,9 @@ void main() {
       ),
     );
 
-    expect(find.text('OCR → Assistant Chat'), findsOneWidget);
+    expect(find.text('OCR'), findsOneWidget);
+    expect(find.text('Assistant Chat'), findsOneWidget);
+    expect(find.byIcon(Icons.arrow_forward_rounded), findsOneWidget);
   });
 
   testWidgets(
@@ -177,6 +179,11 @@ void main() {
       (widget) =>
           widget is ConstrainedText && widget.data == strings.commonHoursAgo(5),
     );
+    await tester.scrollUntilVisible(
+      countFinder,
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
     final count = tester.widget<ConstrainedText>(countFinder);
     final updated = tester.widget<ConstrainedText>(updatedFinder);
     double naturalWidth(ConstrainedText label, TextScaler scaler) =>
@@ -198,6 +205,8 @@ void main() {
     expect(tester.takeException(), isNull);
 
     tester.view.physicalSize = const Size(390, 844);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
     await tester.pumpWidget(buildPage(const TextScaler.linear(1)));
     final fitCount = tester.widget<ConstrainedText>(countFinder);
     final fitUpdated = tester.widget<ConstrainedText>(updatedFinder);

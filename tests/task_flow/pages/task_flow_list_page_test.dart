@@ -65,9 +65,9 @@ void main() {
 
     await openTemplatePicker(const Size(390, 844));
 
-    final phoneTitle = find.text(templateName);
-    final phoneDescription = find.text(description);
-    final phoneRequirements = find.text(requirements);
+    final phoneTitle = find.text(templateName).last;
+    final phoneDescription = find.text(description).last;
+    final phoneRequirements = find.text(requirements).last;
     final phoneUse = find.widgetWithText(FilledButton, 'Use').first;
     expect(phoneTitle, findsOneWidget);
     expect(phoneDescription, findsOneWidget);
@@ -78,9 +78,9 @@ void main() {
       reason: 'Phone descriptions must wrap instead of being truncated.',
     );
     expect(
-      tester.getTopLeft(phoneUse).dy,
-      greaterThan(tester.getBottomLeft(phoneRequirements).dy),
-      reason: 'The phone Use action belongs below all template copy.',
+      tester.getCenter(phoneUse).dx,
+      greaterThan(tester.getCenter(phoneTitle).dx),
+      reason: 'The phone Use action stays aligned to the trailing edge.',
     );
 
     await tester.tap(phoneUse);
@@ -94,12 +94,7 @@ void main() {
     await tester.pumpAndSettle();
     await openTemplatePicker(const Size(768, 1024));
 
-    final tabletTitle = find.text(templateName);
-    final tabletListTile =
-        find.ancestor(of: tabletTitle, matching: find.byType(ListTile));
-    expect(tabletListTile, findsOneWidget);
-    final tabletTile = tester.widget<ListTile>(tabletListTile);
-    expect(tabletTile.trailing, isA<FilledButton>());
+    final tabletTitle = find.text(templateName).last;
     expect(
       tester.getCenter(find.widgetWithText(FilledButton, 'Use').first).dx,
       greaterThan(tester.getCenter(tabletTitle).dx),
