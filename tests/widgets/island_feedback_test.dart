@@ -91,6 +91,164 @@ void main() {
     expect(find.text('Image added'), findsNothing);
   });
 
+  testWidgets('aligns close glyph and preserves its hit area without action', (
+    tester,
+  ) async {
+    late BuildContext caller;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) {
+            caller = context;
+            return const SizedBox.shrink();
+          },
+        ),
+      ),
+    );
+
+    IslandFeedback.showText(caller, 'Imported image');
+    await tester.pumpAndSettle();
+
+    final surface = tester.getRect(
+      find.byKey(const ValueKey('island-feedback-surface')),
+    );
+    final status = tester.getRect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is CustomPaint &&
+            widget.painter.runtimeType.toString().contains(
+                  'FeedbackStatusPainter',
+                ),
+      ),
+    );
+    final closeHitArea = tester.getRect(
+      find.byKey(const ValueKey('island-feedback-close')),
+    );
+    final closeGlyph = tester.getRect(find.byIcon(Icons.close));
+
+    expect(status.left - surface.left, closeTo(12, 0.1));
+    expect(surface.right - closeGlyph.right, closeTo(12, 0.1));
+    expect(closeHitArea.width, 48);
+    expect(closeHitArea.right, closeTo(surface.right, 0.1));
+  });
+
+  testWidgets('aligns close glyph and preserves its hit area with text action',
+      (
+    tester,
+  ) async {
+    late BuildContext caller;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) {
+            caller = context;
+            return const SizedBox.shrink();
+          },
+        ),
+      ),
+    );
+
+    IslandFeedback.showText(
+      caller,
+      'Image added',
+      actionLabel: 'Undo',
+      onAction: () {},
+    );
+    await tester.pumpAndSettle();
+
+    final surface = tester.getRect(
+      find.byKey(const ValueKey('island-feedback-surface')),
+    );
+    final status = tester.getRect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is CustomPaint &&
+            widget.painter.runtimeType.toString().contains(
+                  'FeedbackStatusPainter',
+                ),
+      ),
+    );
+    final closeHitArea = tester.getRect(
+      find.byKey(const ValueKey('island-feedback-close')),
+    );
+    final closeGlyph = tester.getRect(find.byIcon(Icons.close));
+
+    expect(status.left - surface.left, closeTo(12, 0.1));
+    expect(surface.right - closeGlyph.right, closeTo(12, 0.1));
+    expect(closeHitArea.width, 48);
+    expect(closeHitArea.right, closeTo(surface.right, 0.1));
+  });
+
+  testWidgets('keeps compact actions inline and stacks narrow or large text', (
+    tester,
+  ) async {
+    late BuildContext caller;
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) {
+            caller = context;
+            return const SizedBox.shrink();
+          },
+        ),
+      ),
+    );
+
+    Future<void> showAt({required double width, double textScale = 1}) async {
+      await tester.binding.setSurfaceSize(Size(width, 844));
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(textScale),
+            ),
+            child: child!,
+          ),
+          home: Builder(
+            builder: (context) {
+              caller = context;
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
+      IslandFeedback.showText(
+        caller,
+        '图片已添加',
+        actionLabel: '撤销',
+        onAction: () {},
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await showAt(width: 390);
+    expect(
+      tester.getCenter(find.text('撤销')).dy,
+      closeTo(tester.getCenter(find.text('图片已添加')).dy, 1),
+    );
+
+    await showAt(width: 320);
+    expect(
+      tester.getCenter(find.text('撤销')).dy,
+      greaterThan(tester.getCenter(find.text('图片已添加')).dy),
+    );
+    final narrowSurface = tester.getRect(
+      find.byKey(const ValueKey('island-feedback-surface')),
+    );
+    expect(
+      narrowSurface.right - tester.getRect(find.byIcon(Icons.close)).right,
+      closeTo(12, 0.1),
+    );
+
+    await showAt(width: 390, textScale: 1.5);
+    expect(
+      tester.getCenter(find.text('撤销')).dy,
+      greaterThan(tester.getCenter(find.text('图片已添加')).dy),
+    );
+    await tester.binding.setSurfaceSize(null);
+  });
+
   testWidgets('unkeyed ordinary updates replace in place and refresh dwell', (
     tester,
   ) async {
@@ -549,6 +707,11 @@ void main() {
     expect(surfaceRect.height, lessThanOrEqualTo(360));
     expect(closeRect.left, greaterThanOrEqualTo(surfaceRect.left));
     expect(closeRect.right, lessThanOrEqualTo(surfaceRect.right));
+    expect(closeRect.left - surfaceRect.left, closeTo(0, 0.1));
+    expect(
+      surfaceRect.left - tester.getRect(find.byIcon(Icons.close)).left,
+      closeTo(-12, 0.1),
+    );
     expect(closeRect.top, greaterThanOrEqualTo(surfaceRect.top));
     expect(closeRect.bottom, lessThanOrEqualTo(surfaceRect.bottom));
     expect(

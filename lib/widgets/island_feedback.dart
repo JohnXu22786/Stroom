@@ -788,15 +788,16 @@ class _FeedbackPresentationState extends State<_FeedbackPresentation>
                     maxHeight: maximumHeight,
                   ),
                   child: Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: verticalPadding,
+                    padding: EdgeInsetsDirectional.only(
+                      start: 12,
+                      top: verticalPadding,
+                      bottom: verticalPadding,
                     ),
                     child: LayoutBuilder(
                       builder: (context, constraints) {
                         final largeText = media.textScaler.scale(1) >= 1.25;
                         final stackedAction = hasAction &&
-                            (constraints.maxWidth < 360 || largeText);
+                            (constraints.maxWidth < 300 || largeText);
                         final verticalGap =
                             stackedAction && constraints.maxHeight >= 100
                                 ? 4.0
@@ -870,7 +871,7 @@ class _FeedbackPresentationState extends State<_FeedbackPresentation>
                             onTap: () => widget.host.dismiss(item.id),
                             child: const SizedBox.square(
                               dimension: 48,
-                              child: Icon(Icons.close),
+                              child: Center(child: Icon(Icons.close)),
                             ),
                           ),
                         );
@@ -881,7 +882,7 @@ class _FeedbackPresentationState extends State<_FeedbackPresentation>
                                   minHeight: 48,
                                   maxHeight: actionMaxHeight,
                                   maxWidth: stackedAction
-                                      ? constraints.maxWidth
+                                      ? math.max(48, constraints.maxWidth - 48)
                                       : 128,
                                 ),
                                 child: SingleChildScrollView(
@@ -904,16 +905,21 @@ class _FeedbackPresentationState extends State<_FeedbackPresentation>
                                 ),
                               )
                             : null;
-                        final messageRow = Row(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            indicator,
-                            const SizedBox(width: 8),
-                            Flexible(child: message),
-                            if (action != null && !stackedAction) action,
-                            close,
-                          ],
+                        final messageRow = SizedBox(
+                          width: stackedAction ? constraints.maxWidth : null,
+                          child: Row(
+                            mainAxisSize: stackedAction
+                                ? MainAxisSize.max
+                                : MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              indicator,
+                              const SizedBox(width: 8),
+                              Flexible(child: message),
+                              if (action != null && !stackedAction) action,
+                              if (!stackedAction) close,
+                            ],
+                          ),
                         );
                         if (!stackedAction) return messageRow;
                         final stackedContent = Column(
@@ -922,9 +928,12 @@ class _FeedbackPresentationState extends State<_FeedbackPresentation>
                           children: [
                             messageRow,
                             if (verticalGap > 0) SizedBox(height: verticalGap),
-                            Align(
-                              alignment: AlignmentDirectional.centerEnd,
-                              child: action!,
+                            SizedBox(
+                              width: constraints.maxWidth,
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                children: [action!, close],
+                              ),
                             ),
                           ],
                         );
