@@ -469,9 +469,8 @@ class DirectoryLibrary<T extends FileRecord> {
         if (await s.version(record.id) != record.fileVersion) {
           throw DirectoryEntryUnavailable(record.id);
         }
-        final source = await _hasCompanion(s, record.id)
-            ? await s.version('${record.id}.txt')
-            : '';
+        final sourcePath = await _companionPath(s, record.id);
+        final source = sourcePath == null ? '' : await s.version(sourcePath);
         return '${record.fileVersion}|$source';
       });
 
@@ -493,15 +492,17 @@ class DirectoryLibrary<T extends FileRecord> {
       _run((s) async {
         if (!_audio) throw StateError('Audio replacement requires tts_audio');
         final previousAudioVersion = await s.version(path);
-        final hasSource = await _hasCompanion(s, path);
+        final previousSourcePath = await _companionPath(s, path);
+        final hasSource = previousSourcePath != null;
         final previousSourceVersion =
-            hasSource ? await s.version('$path.txt') : '';
+            hasSource ? await s.version(previousSourcePath) : '';
         if ('$previousAudioVersion|$previousSourceVersion' != expectedVersion) {
           throw DirectoryEntryUnavailable(path);
         }
 
         final previousAudio = await s.read(path);
-        final previousSource = hasSource ? await s.read('$path.txt') : null;
+        final previousSource =
+            hasSource ? await s.read(previousSourcePath) : null;
         String? writtenAudioVersion;
         String? writtenSourceVersion;
 
@@ -511,9 +512,9 @@ class DirectoryLibrary<T extends FileRecord> {
             if (hasSource && previousSource != null) {
               try {
                 await s.edit(
-                  '$path.txt',
+                  previousSourcePath!,
                   previousSource,
-                  source: '$path.txt',
+                  source: previousSourcePath,
                   before: sourceVersion,
                   prepare: (_) async {},
                   expectedBytes: sourceText,
@@ -524,7 +525,7 @@ class DirectoryLibrary<T extends FileRecord> {
             } else {
               try {
                 await s.deleteFileIfVersion(
-                  '$path.txt',
+                  previousSourcePath!,
                   sourceVersion,
                   expectedBytes: sourceText,
                 );
@@ -561,9 +562,9 @@ class DirectoryLibrary<T extends FileRecord> {
           );
           if (hasSource) {
             await s.edit(
-              '$path.txt',
+              previousSourcePath!,
               sourceText,
-              source: '$path.txt',
+              source: previousSourcePath,
               before: previousSourceVersion,
               prepare: (version) async => writtenSourceVersion = version,
               expectedBytes: previousSource!,
@@ -642,9 +643,27 @@ class DirectoryLibrary<T extends FileRecord> {
       _run((s) async {
         if (companionPath != null) {
           _validateCompanionPath(path, companionPath);
+          if (await _companionPath(s, path) != companionPath) {
+            throw DirectoryEntryUnavailable(companionPath);
+          }
           return await s.version(companionPath);
         }
-        return await _hasCompanion(s, path) ? await s.version('$path.txt') : '';
+        final resolved = await _companionPath(s, path);
+        return resolved == null ? '' : await s.version(resolved);
+      });
+
+  /// Resolves only a sidecar whose primary path matches exactly. The suffix
+  /// is case-insensitive because native filesystems can preserve `.TXT`.
+  Future<String?> sourcePath(String path, {String? companionPath}) =>
+      _run((s) async {
+        if (companionPath != null) {
+          _validateCompanionPath(path, companionPath);
+          if (await _companionPath(s, path) != companionPath) {
+            throw DirectoryEntryUnavailable(companionPath);
+          }
+          return companionPath;
+        }
+        return _companionPath(s, path);
       });
 
   Future<void> saveSourceText(String path, String text,
@@ -654,21 +673,49 @@ class DirectoryLibrary<T extends FileRecord> {
           void Function(String)? onSaved}) =>
       _run((s) async {
         await s.nativePath(path);
-        final sourcePath = companionPath ?? '$path.txt';
+        final sourcePath =
+            companionPath ?? await _companionPath(s, path) ?? '$path.txt';
         if (companionPath != null) {
           _validateCompanionPath(path, companionPath);
+          if (await _companionPath(s, path) != companionPath) {
+            throw DirectoryEntryUnavailable(companionPath);
+          }
         }
-        final exists = companionPath != null
-            ? await _statExists(s, companionPath)
-            : await _hasCompanion(s, path);
-        if (exists) await s.read(sourcePath);
-        if (expectedVersion != null && await s.version(path) != expectedVersion)
+        final primaryVersion = await s.version(path);
+        if (expectedVersion != null && primaryVersion != expectedVersion)
           throw DirectoryEntryUnavailable(path);
-        if (expectedSource != null &&
-            (exists ? await s.version(sourcePath) : '') != expectedSource)
+        final primaryBytes = await s.read(path);
+        final exists = await _statExists(s, sourcePath);
+        final oldBytes = exists ? await s.read(sourcePath) : null;
+        final oldVersion = exists ? await s.version(sourcePath) : '';
+        if (expectedSource != null && oldVersion != expectedSource)
           throw DirectoryEntryUnavailable(sourcePath);
-        await s.write(sourcePath, utf8.encode(text),
-            replace: exists, exact: true);
+        final bytes = Uint8List.fromList(utf8.encode(text));
+        if (exists) {
+          await s.edit(
+            sourcePath,
+            bytes,
+            source: sourcePath,
+            before: oldVersion,
+            expectedBytes: oldBytes,
+            guardPath: path,
+            guardVersion: primaryVersion,
+            guardBytes: primaryBytes,
+            prepare: (_) async {},
+          );
+        } else {
+          try {
+            await s.writeCreatedWithVersion(
+              sourcePath,
+              bytes,
+              DateTime.now(),
+              expectedBytes: primaryBytes,
+              expected: (source: path, version: primaryVersion),
+            );
+          } on DirectoryConflict {
+            throw DirectoryEntryUnavailable(sourcePath);
+          }
+        }
         if (onSaved != null) onSaved(await s.version(sourcePath));
       });
 
@@ -736,10 +783,22 @@ class DirectoryLibrary<T extends FileRecord> {
         : DirectoryMode.change(root, source, target, commit);
   }
 
+  Future<String?> _companionPath(DirectoryStore s, String path) async {
+    if (!_audio) return null;
+    final matches = (await s.list(_parent(path)))
+        .where((entry) =>
+            !entry.isFolder &&
+            entry.path.length == path.length + 4 &&
+            entry.path.startsWith(path) &&
+            entry.path.substring(path.length).toLowerCase() == '.txt')
+        .map((entry) => entry.path)
+        .toList();
+    if (matches.length > 1) throw DirectoryEntryUnavailable('$path.txt');
+    return matches.isEmpty ? null : matches.single;
+  }
+
   Future<bool> _hasCompanion(DirectoryStore s, String path) async =>
-      _audio &&
-      (await s.list(_parent(path)))
-          .any((e) => !e.isFolder && e.path == '$path.txt');
+      await _companionPath(s, path) != null;
 
   Future<void> _checkCompanionDestination(DirectoryStore s, String path) async {
     final key = directoryPathKey('$path.txt');
@@ -781,10 +840,12 @@ class DirectoryLibrary<T extends FileRecord> {
       {bool folder = false, bool copy = false}) async {
     if (!copy && source == target) return;
     Future<void> transfer() => _run((s) async {
-          final companion = !folder && await _hasCompanion(s, source);
+          final companionPath =
+              !folder ? await _companionPath(s, source) : null;
+          final companion = companionPath != null;
           if (_audio && !folder && !copy) {
             await s.checkRestorable(source);
-            if (companion) await s.checkRestorable('$source.txt');
+            if (companion) await s.checkRestorable(companionPath);
             if (companion && !DirectoryStore.isValidPath('$target.txt')) {
               throw ArgumentError.value(target);
             }
@@ -795,11 +856,13 @@ class DirectoryLibrary<T extends FileRecord> {
               : await s.move(source, target, folder: folder);
           try {
             if (companion) {
+              final targetCompanion =
+                  '$actual${companionPath.substring(source.length)}';
               if (copy) {
-                await s.copy('$source.txt', '$actual.txt',
+                await s.copy(companionPath, targetCompanion,
                     folder: false, exact: true);
               } else {
-                await s.move('$source.txt', '$actual.txt', folder: false);
+                await s.move(companionPath, targetCompanion, folder: false);
               }
             } else if (_audio && !folder) {
               await _checkCompanionDestination(s, actual);
@@ -860,26 +923,27 @@ class DirectoryLibrary<T extends FileRecord> {
           // restore its source without overwriting an intervening external write.
           Uint8List? text;
           late DateTime modified;
-          final companion = !folder && await _hasCompanion(s, path);
+          final companionPath = !folder ? await _companionPath(s, path) : null;
+          final companion = companionPath != null;
           if (_audio && (version != null || expected != null)) {
             final wanted = version == null
                 ? sourceVersion
                 : version.split('|').elementAtOrNull(1);
-            final actual = companion ? await s.version('$path.txt') : null;
+            final actual = companion ? await s.version(companionPath) : null;
             if ((wanted ?? '') != (actual ?? ''))
               throw DirectoryEntryUnavailable(path);
           }
           if (companion) {
             await s.nativePath(path);
-            await s.checkRestorable('$path.txt');
-            modified = (await s.stat('$path.txt')).modified;
-            text = await s.read('$path.txt');
-            await s.delete('$path.txt', fileOnly: true);
+            await s.checkRestorable(companionPath);
+            modified = (await s.stat(companionPath)).modified;
+            text = await s.read(companionPath);
+            await s.delete(companionPath, fileOnly: true);
           }
           try {
             await s.delete(path, fileOnly: !folder, folderOnly: folder);
           } catch (_) {
-            if (text != null) await s.restore('$path.txt', text, modified);
+            if (text != null) await s.restore(companionPath!, text, modified);
             rethrow;
           }
         });

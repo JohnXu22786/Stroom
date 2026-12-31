@@ -103,6 +103,46 @@ class _ReplaceAudioOnCompanion extends DirectoryStore {
   }
 }
 
+class _ReplaceAudioBeforeSourceEdit extends DirectoryStore {
+  _ReplaceAudioBeforeSourceEdit.native(String base, this.audioPath)
+      : super.native('tts_audio', documentsPath: base);
+  _ReplaceAudioBeforeSourceEdit.web(String db, this.audioPath)
+      : super.web('tts_audio', databaseName: db);
+
+  final String audioPath;
+  bool replaced = false;
+
+  @override
+  Future<String> edit(
+    String path,
+    Uint8List bytes, {
+    required String source,
+    required String before,
+    required Future<void> Function(String) prepare,
+    Uint8List? expectedBytes,
+    String? guardPath,
+    String? guardVersion,
+    Uint8List? guardBytes,
+  }) async {
+    if (path.startsWith('$audioPath.') && path.toLowerCase().endsWith('.txt')) {
+      replaced = true;
+      await write(audioPath, Uint8List.fromList([9]),
+          replace: true, exact: true);
+    }
+    return super.edit(
+      path,
+      bytes,
+      source: source,
+      before: before,
+      prepare: prepare,
+      expectedBytes: expectedBytes,
+      guardPath: guardPath,
+      guardVersion: guardVersion,
+      guardBytes: guardBytes,
+    );
+  }
+}
+
 void main() {
   late Directory base;
   const db = 'stroom_library_test';
@@ -418,6 +458,72 @@ void main() {
     expect(
         await readRegenerationText((await FileManifest.loadRecords()).single),
         'edited');
+  });
+
+  test('typed audio operations retain and remove mixed-case companions',
+      () async {
+    final audio = FileManifest.library;
+    final store = open('tts_audio');
+    await audio.save('', 'mixed', 'wav', bytes);
+    await File('${base.path}/tts_audio/mixed.wav.TXT')
+        .writeAsBytes(Uint8List.fromList([65]));
+
+    await audio.copyFile('mixed.wav', '', 'copy');
+    expect(await store.read('copy.wav.TXT'), [65]);
+    await audio.renameFile('mixed.wav', 'renamed');
+    expect(await store.read('renamed.wav.TXT'), [65]);
+    expect(
+        await File('${base.path}/tts_audio/mixed.wav.TXT').exists(), isFalse);
+    await audio.delete('renamed.wav');
+    expect(
+        await File('${base.path}/tts_audio/renamed.wav.txt').exists(), isFalse);
+    expect(await store.read('copy.wav.TXT'), [65]);
+
+    await audio.save('', 'ambiguous', 'wav', bytes);
+    await store.write('ambiguous.wav.txt', Uint8List.fromList([2]),
+        exact: true);
+    await File('${base.path}/tts_audio/ambiguous.wav.TXT')
+        .writeAsBytes(Uint8List.fromList([3]));
+    await expectLater(
+      readAudioSourceText('ambiguous.wav'),
+      throwsA(isA<DirectoryEntryUnavailable>()),
+    );
+    await expectLater(
+      audio.delete('ambiguous.wav'),
+      throwsA(isA<DirectoryEntryUnavailable>()),
+    );
+    expect(await store.read('ambiguous.wav.txt'), [2]);
+    expect(await store.read('ambiguous.wav.TXT'), [3]);
+  }, skip: kIsWeb);
+
+  test('source edits reject a primary replaced during publication', () async {
+    final library = FileManifest.library;
+    final original = await library.save(
+      '',
+      'source-race',
+      'wav',
+      Uint8List.fromList([1]),
+      sourceText: Uint8List.fromList([65]),
+    );
+    final store = open('tts_audio');
+    final sourceVersion = await library.sourceVersion(original.id);
+    final racingStore = kIsWeb
+        ? _ReplaceAudioBeforeSourceEdit.web(db, original.id)
+        : _ReplaceAudioBeforeSourceEdit.native(base.path, original.id);
+    DirectoryMode.open = (_) => racingStore;
+
+    await expectLater(
+      saveAudioSourceText(
+        original.id,
+        'must not publish',
+        expectedVersion: original.fileVersion,
+        expectedSource: sourceVersion,
+      ),
+      throwsA(isA<DirectoryEntryUnavailable>()),
+    );
+    expect(racingStore.replaced, isTrue);
+    expect(await store.read('source-race.wav'), Uint8List.fromList([9]));
+    expect(await store.read('source-race.wav.txt'), Uint8List.fromList([65]));
   });
 
   test('file size and modification time persist across fresh library scans',

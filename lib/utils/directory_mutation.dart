@@ -162,8 +162,9 @@ class DirectoryMutation {
   final bool _sourceIsAudio;
   bool get canReplace => _victim != null;
 
-  String? targetCompanion(String? target) =>
-      companion == null || target == null ? null : '$target.txt';
+  String? targetCompanion(String? target) => companion == null || target == null
+      ? null
+      : '$target${companion!.substring(source.length)}';
 
   Future<void> commit({required bool replace}) => _store._run((session) async {
         if (replace && !canReplace) {

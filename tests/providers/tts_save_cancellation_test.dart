@@ -14,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/services/directory_mode.dart';
+import 'package:stroom/services/task_references.dart';
 import 'package:stroom/utils/file_record.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/providers/locale_provider.dart';
@@ -891,7 +892,7 @@ void main() {
         await FileManifest.readFile('${original.id}.txt'), externalCompanion);
   });
 
-  test('changed-format overwrite fails while Save As keeps the original',
+  test('changed-format overwrite saves separately and keeps the original',
       () async {
     final originalAudio = Uint8List.fromList(audio);
     final original = await FileManifest.library.save(
@@ -906,9 +907,8 @@ void main() {
     final mp3Bytes = Uint8List.fromList([1, 2, 3, 4]);
     const outputParams = {'format': 'mp3', 'response_format': 'mp3'};
     notifier.debugSynthesize = (_, __, ___) async => mp3Bytes;
-    await container.read(localeProvider.notifier).setLocaleCode('en_US');
 
-    final overwriteId = notifier.addTask(
+    final taskId = notifier.addTask(
       title: original.name,
       text: 'Replacement text',
       providerConfig: providerConfig,
@@ -918,34 +918,10 @@ void main() {
       replaceRecordId: original.id,
       replaceVersion: originalReplaceVersion,
     );
-    final failed = await waitForStatus(overwriteId, TaskStatus.failed);
-
-    expect(failed.replaceRecordId, original.id);
-    expect(failed.replaceVersion, originalReplaceVersion);
-    expect(failed.downloadedFilePath, isNull);
-    expect(failed.outputVersion, isNull);
-    expect(
-      failed.error,
-      appLocalizationsForLocale(const Locale('en', 'US'))
-          .ttsOverwriteFormatMismatch,
-    );
-    expect(await FileManifest.readFile(original.id), originalAudio);
-    expect(
-      await FileManifest.readFile('${original.id}.txt'),
-      utf8.encode('Original text'),
-    );
-
-    final saveAsId = notifier.addTask(
-      title: original.name,
-      text: 'Saved separately',
-      providerConfig: providerConfig,
-      modelConfig: modelConfig,
-      customParams: outputParams,
-      folder: original.folder,
-    );
-    final savedAs = await waitForStatus(saveAsId, TaskStatus.completed);
+    final savedAs = await waitForStatus(taskId, TaskStatus.completed);
 
     expect(savedAs.replaceRecordId, isNull);
+    expect(savedAs.replaceVersion, isNull);
     expect(savedAs.downloadedFilePath, endsWith('Original speech.mp3'));
     expect(savedAs.outputVersion, isNotNull);
     expect(await FileManifest.readFile(original.id), originalAudio);
@@ -956,8 +932,92 @@ void main() {
     expect(await FileManifest.readFile('Original speech.mp3'), mp3Bytes);
     expect(
       await FileManifest.readFile('Original speech.mp3.txt'),
-      utf8.encode('Saved separately'),
+      utf8.encode('Replacement text'),
     );
+  });
+
+  test('deleted overwrite target fails without recreating the old path',
+      () async {
+    final original =
+        await FileManifest.library.save('', 'Original speech', 'wav', audio);
+    final replaceVersion =
+        await FileManifest.library.replacementVersion(original);
+    final synthesisStarted = Completer<void>();
+    final releaseSynthesis = Completer<void>();
+    notifier.debugSynthesize = (_, __, ___) async {
+      synthesisStarted.complete();
+      await releaseSynthesis.future;
+      return pcmToWav(Uint8List.fromList([1, 2, 3, 4]));
+    };
+
+    final taskId = notifier.addTask(
+      title: original.name,
+      text: 'Replacement text',
+      providerConfig: providerConfig,
+      modelConfig: modelConfig,
+      replaceRecordId: original.id,
+      replaceVersion: replaceVersion,
+    );
+    await synthesisStarted.future;
+    final running = container.read(taskListProvider).single;
+    // Simulate the live task-reference state after a committed deletion.
+    // ignore: invalid_use_of_protected_member
+    notifier.state = [running.copyWith(clearReplaceRecordId: true)];
+    await FileManifest.deleteRecord(original.id);
+    releaseSynthesis.complete();
+
+    final failed = await waitForStatus(taskId, TaskStatus.failed);
+
+    expect(failed.replaceRecordId, isNull);
+    expect(failed.downloadedFilePath, isNull);
+    expect(await FileManifest.readFile(original.id), isNull);
+    expect(await FileManifest.loadRecords(), isEmpty);
+  });
+
+  test('Save As destination failure does not report an overwrite conflict',
+      () async {
+    final original =
+        await FileManifest.library.save('', 'Original speech', 'wav', audio);
+    final replaceVersion =
+        await FileManifest.library.replacementVersion(original);
+    await container.read(localeProvider.notifier).setLocaleCode('en_US');
+    notifier.debugSynthesize = (_, __, ___) async => Uint8List.fromList([1, 2]);
+
+    final taskId = notifier.addTask(
+      title: original.name,
+      text: 'Replacement text',
+      providerConfig: providerConfig,
+      modelConfig: modelConfig,
+      customParams: const {'format': 'mp3'},
+      folder: 'missing/folder',
+      replaceRecordId: original.id,
+      replaceVersion: replaceVersion,
+    );
+    final failed = await waitForStatus(taskId, TaskStatus.failed);
+
+    expect(
+      failed.error,
+      isNot(appLocalizationsForLocale(const Locale('en', 'US'))
+          .ttsOverwriteSourceChanged),
+    );
+    expect(await FileManifest.readFile(original.id), audio);
+  });
+
+  test('blank response format falls back to the configured output format',
+      () async {
+    notifier.debugSynthesize = (_, __, ___) async => Uint8List.fromList([1, 2]);
+    final taskId = notifier.addTask(
+      title: 'Speech',
+      text: 'Hello',
+      providerConfig: providerConfig,
+      modelConfig: modelConfig,
+      customParams: const {'response_format': '', 'format': 'mp3'},
+    );
+
+    final task = await waitForStatus(taskId, TaskStatus.completed);
+
+    expect(task.downloadedFilePath, endsWith('Speech.mp3'));
+    expect(task.replaceRecordId, isNull);
   });
 
   test('canceling a written overwrite restores its original pair', () async {
