@@ -24,6 +24,10 @@ jobs:
           cache: true
           pub-cache: true
       - run: flutter pub get
+      - name: Test Flutter Web payload filtering
+        run: python3 -m unittest discover -s tools/ci -p 'test_filter_flutter_web_payload.py' -v
+      - name: Test Flutter worker map manifest pruning
+        run: cd tools/ci/asset_manifest_tool && dart pub get && dart run bin/prune_web_worker_source_map.dart --self-test
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -77,6 +81,8 @@ jobs:
           cache: true
           pub-cache: true
       - run: flutter pub get
+      - name: Resolve Dart asset manifest tool dependencies
+        run: cd tools/ci/asset_manifest_tool && dart pub get
       - name: Run Dart analyzer
         run: flutter analyze --no-fatal-warnings --no-fatal-infos
       - name: Check changed files have tests
