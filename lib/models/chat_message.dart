@@ -703,10 +703,10 @@ class ChatMessage {
       if (schemaVersion != 1) 'schemaVersion': schemaVersion,
       if (inputTranscript != null) 'inputTranscript': inputTranscript,
       if (_content != null &&
-          !(_content!.isEmpty && (textSections?.isNotEmpty ?? false)) &&
+          !(_content.isEmpty && (textSections?.isNotEmpty ?? false)) &&
           !_matchesJoinedSections(
             textSections,
-            _content!,
+            _content,
             skipEmptySections:
                 toolCallRoundStarts == null || toolCallRoundStarts!.isEmpty,
           ))

@@ -9,6 +9,7 @@ import 'package:crypto/crypto.dart';
 
 import '../l10n/app_localizations.dart';
 import '../models/ai_stream_event.dart';
+import '../models/chat_message.dart' show Attachment;
 import '../services/sse_client.dart';
 import '../services/sse_data_line.dart';
 import 'anthropic_chat_provider.dart';
@@ -67,6 +68,12 @@ class OpenAICompatibleChatProvider extends BaseChatProvider {
   /// This preserves image and tool items that the legacy `Future<String>`
   /// method cannot return directly.
   List<AIStreamEvent>? get lastNonStreamingEvents => _lastNonStreamingEvents;
+
+  @override
+  List<Attachment> get lastMediaAttachments => [
+        for (final event in _lastNonStreamingEvents ?? const <AIStreamEvent>[])
+          ...?event.mediaAttachments,
+      ];
 
   @override
   Future<List<AIStreamEvent>> chatWithEvents(
@@ -188,7 +195,6 @@ class OpenAICompatibleChatProvider extends BaseChatProvider {
   /// 计费（cost）纯粹采用 API 返回的值（如 OpenRouter 的 usage.total_cost），
   /// 不自作主张按价格统计（缓存/推理 token 等计价要素太多，自统计不准）。
   /// 数值字段兼容 num 与数字字符串（部分网关返回字符串）。
-  @visibleForTesting
   static Map<String, dynamic>? normalizeUsage(dynamic usage) {
     if (usage is! Map) return null;
     final inputD = usageNumberToDouble(
@@ -210,7 +216,6 @@ class OpenAICompatibleChatProvider extends BaseChatProvider {
 
   /// 检查流式 chunk 是否携带 API 错误（choices 空 + error 字段）。
   /// 有错误时抛出（对齐 Anthropic 行为，防止截断回复被当作成功）。
-  @visibleForTesting
   static void throwIfApiError(
     Map<String, dynamic> data, {
     AppLocalizations Function()? localizations,
@@ -280,7 +285,6 @@ class OpenAICompatibleChatProvider extends BaseChatProvider {
   ///
   /// Extracted as a static method for testability — allows direct unit testing
   /// of the SSE parsing logic without mocking HTTP/SSE infrastructure.
-  @visibleForTesting
   static List<AIStreamEvent> parseStreamEvent(Map<String, dynamic> data) {
     final events = <AIStreamEvent>[];
     final choices = data['choices'] as List?;

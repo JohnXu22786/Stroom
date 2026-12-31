@@ -62,14 +62,14 @@ extension _ChatPageStreamingExt on _ChatPageState {
       final continuationAlreadyVisible = streamController.messages.any(
         (message) => message.id == continuation.id,
       );
-      final assistantPlaceholder = streamController?.messages
+      final assistantPlaceholder = streamController.messages
           .where((message) => message.id == msgId)
           .firstOrNull;
       if (assistantPlaceholder != null) {
-        await streamController?.removeMessage(assistantPlaceholder);
+        await streamController.removeMessage(assistantPlaceholder);
       }
       if (!continuationAlreadyVisible) {
-        await streamController?.insertMessage(
+        await streamController.insertMessage(
           Message.text(
             id: continuation.id,
             authorId: _currentUser.id,
@@ -78,7 +78,7 @@ extension _ChatPageStreamingExt on _ChatPageState {
           ),
         );
       }
-      await streamController?.insertMessage(
+      await streamController.insertMessage(
         assistantPlaceholder ??
             Message.text(
               id: msgId,

@@ -9,7 +9,6 @@ import '../models/assistant.dart' show AssistantSettings, CustomParameter;
 import '../models/ai_stream_event.dart';
 import '../models/chat_event.dart';
 import '../models/chat_message.dart';
-import '../models/mcp.dart' show McpServerConfig;
 import '../models/tool_call.dart';
 import '../providers/locale_provider.dart' show appLocalizationsForLocale;
 import '../providers/chat_api_provider.dart';
@@ -20,8 +19,7 @@ import 'provider_file_reference_cache.dart';
 import 'context_manager.dart'
     show
         kInterruptedToolResultPlaceholder,
-        kToolOutputMaxChars,
-        kToolOutputTruncatedSuffix;
+        kToolOutputMaxChars;
 import 'chat_service_shared.dart' show setNestedParam;
 import 'chat_retry_policy.dart' show retryRateLimitedStream;
 import 'mcp_client.dart';
@@ -234,7 +232,6 @@ class ChatService {
 
   /// Tracks how much of [_reasoningBuffer] was accumulated in previous rounds,
   /// so we can extract only the current round's reasoning for the assistant message.
-  int _lastReasoningLength = 0;
 
   /// Anthropic extended thinking 签名（当前轮）。
   /// 由 provider 在流结束时产出，用于下一轮链重建时续接 thinking 块。
@@ -401,7 +398,7 @@ class ChatService {
       if (token.isCancelled) return '';
 
       final chunks = <String>[];
-      await for (final event in _provider!.chatStream(
+      await for (final event in _provider.chatStream(
         req.messages,
         model: _modelConfig!.modelId,
         maxTokens: maxTokens,

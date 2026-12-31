@@ -4,7 +4,6 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
-import 'package:uuid/uuid.dart';
 
 import '../models/chat_message.dart';
 import '../models/ai_stream_event.dart';

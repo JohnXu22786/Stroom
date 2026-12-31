@@ -9,7 +9,6 @@ import '../l10n/app_localizations.dart';
 import '../providers/chat_api_provider.dart';
 import '../providers/anthropic_chat_provider.dart' show kAnthropicApiVersion;
 import '../providers/llm_routed_chat_provider.dart';
-import '../services/llm_model_group_provider.dart';
 import '../providers/provider_config.dart';
 import '../models/ocr_batch_execution.dart';
 import '../ai_gateway/ai_gateway.dart';

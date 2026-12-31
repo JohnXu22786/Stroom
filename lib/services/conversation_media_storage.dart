@@ -29,7 +29,6 @@ Future<StroomMessage> externalizeConversationMedia(
 }) async {
   final writer = saveFile ?? AttachmentStorage.saveFile;
   final content = <StroomContentPart>[];
-  var index = 0;
   for (final part in message.content) {
     final candidate = _inlineMedia(part);
     if (candidate == null) {

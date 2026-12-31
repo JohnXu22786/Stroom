@@ -5002,7 +5002,7 @@ class LlmAccountConnectorService {
           remainingQuota: account.remainingQuota,
           quotaSignals: account.quotaSignals,
         );
-        return saveAccount(updated);
+        return await saveAccount(updated);
       }
       throw const LlmAccountConnectorException();
     } on DioException catch (error) {
@@ -9899,7 +9899,7 @@ class LlmNativeRequestBuilder {
     if (account.connectorType == 'amazon-q' && requestBody is Map) {
       final arn = _credentialBundleString(credential, const ['profileArn']);
       requestBody = Map<String, dynamic>.from(requestBody)..remove('profileArn');
-      if (arn != null) (requestBody as Map)['profileArn'] = arn;
+      if (arn != null) requestBody['profileArn'] = arn;
     }
     if (_isOmniRoute(account)) {
       if (requestBody is! Map) throw const LlmAccountConnectorException();

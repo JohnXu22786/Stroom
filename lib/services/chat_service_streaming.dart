@@ -135,7 +135,7 @@ extension ChatServiceStreamingExt on ChatService {
         );
         _streamSubscription =
             retryRateLimitedStream<AIStreamEvent>(
-          () => _provider!.chatStream(
+          () => _provider.chatStream(
             apiMessages,
             model: _modelConfig!.modelId,
             reasoning: reasoning,
@@ -175,7 +175,7 @@ extension ChatServiceStreamingExt on ChatService {
             if (!controller.isClosed) {
               controller.close();
             }
-            _lastResponseData = _provider?.lastResponseData;
+            _lastResponseData = _provider.lastResponseData;
             if (identical(_controller, controller)) _cleanUp();
           },
           onError: (Object error) {
@@ -183,7 +183,7 @@ extension ChatServiceStreamingExt on ChatService {
               _streamSubscription = null;
             }
             debugPrint('ChatService stream error: $error');
-            _lastResponseData = _provider?.lastResponseData;
+            _lastResponseData = _provider.lastResponseData;
             if (!controller.isClosed) {
               controller.addError(error);
               controller.close();
@@ -254,7 +254,6 @@ extension ChatServiceStreamingExt on ChatService {
     }
     _reasoningBuffer.clear();
     _contentBuffer.clear();
-    _lastReasoningLength = 0;
     _thinkingSignature = '';
 
     Completer<void>? pendingRoundBoundary;
@@ -441,7 +440,7 @@ extension ChatServiceStreamingExt on ChatService {
           // 所有 step 均携带 tools，达限即停，无额外"收尾轮"）。
           _streamSubscription =
               retryRateLimitedStream<AIStreamEvent>(
-            () => _provider!.chatStream(
+            () => _provider.chatStream(
               messages,
               model: _modelConfig!.modelId,
               reasoning: reasoning,
@@ -536,14 +535,14 @@ extension ChatServiceStreamingExt on ChatService {
               // without this snapshot the shared slot may later be
               // overwritten by another conversation's chunk — mixing up
               // the raw diagnostics shown for THIS request.
-              _lastResponseData = _provider?.lastResponseData;
+              _lastResponseData = _provider.lastResponseData;
               if (!completer.isCompleted) completer.complete();
             },
             onError: (Object error) {
               _streamSubscription = null;
               roundStreamError = error;
               debugPrint('ChatService stream error: $error');
-              _lastResponseData = _provider?.lastResponseData;
+              _lastResponseData = _provider.lastResponseData;
               if (!controller.isClosed) {
                 controller.addError(error);
               }
@@ -722,7 +721,6 @@ extension ChatServiceStreamingExt on ChatService {
           // Reset per-round buffers for the next iteration
           _contentBuffer.clear();
           roundReasoningBuffer?.clear();
-          _lastReasoningLength = _reasoningBuffer.length;
           _thinkingSignature = '';
           // 本轮完整执行且未提前退出（工具已执行、消息已追加）。
           lastRoundHadToolCalls = true;
@@ -763,7 +761,6 @@ extension ChatServiceStreamingExt on ChatService {
   void _releaseResponseBuffers() {
     _contentBuffer.clear();
     _reasoningBuffer.clear();
-    _lastReasoningLength = 0;
     _thinkingSignature = '';
   }
 

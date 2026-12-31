@@ -556,7 +556,7 @@ class _OcrPageState extends ConsumerState<OcrPage> {
             ));
         if (notifier.mounted &&
             taskGeneration != null &&
-            notifier.state.any(
+            notifier.tasks.any(
               (task) =>
                   task.id == taskId && task.hasSameGenerationAs(taskGeneration),
             )) {
@@ -3203,7 +3203,7 @@ class _OcrPageState extends ConsumerState<OcrPage> {
         );
         if (!mounted || !bgNotifier.mounted) {
           final remainingTasks =
-              bgNotifier.mounted ? bgNotifier.state : const <BackgroundTask>[];
+              bgNotifier.mounted ? bgNotifier.tasks : const <BackgroundTask>[];
           try {
             await OcrRetryStorage.deleteUnreferenced(
               candidates: OcrRetryStorage.referencesFromSnapshot(retryData),

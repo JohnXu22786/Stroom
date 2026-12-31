@@ -1153,7 +1153,6 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
     );
   }
 
-  @override
   Future<void> _syncLegacyLlmAccountConfig(AiGatewayAccount account) async {
     final state = ref.read(providerEntriesProvider);
     final entry = state.entries.where((item) => item.type == 'llm').firstOrNull;
