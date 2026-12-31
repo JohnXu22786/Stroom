@@ -362,30 +362,61 @@ abstract final class UnifiedFileActions {
     BuildContext context,
     WidgetRef ref, {
     required String relativePath,
-    Set<String> audioPaths = const {},
+    required String expectedVersion,
     required Future<void> Function() onChanged,
   }) async {
     final l10n = AppLocalizations.of(context)!;
     final store = await DirectoryMode.store('files');
     final version = await _selectedVersion(store, relativePath);
-    if (version == null) return const [];
+    if (version == null || version != expectedVersion) {
+      if (context.mounted) {
+        _showUnavailable(context);
+        await onChanged();
+      }
+      return const [];
+    }
     try {
       await store.stat(relativePath);
     } on DirectoryEntryUnavailable {
+      if (context.mounted) {
+        _showUnavailable(context);
+        await onChanged();
+      }
       return const [];
     }
-    if (!context.mounted) return const [];
-    final kind = _kindForPath(
-      relativePath,
-      audioPaths: audioPaths,
+    if (!await _isCurrent(store, relativePath, version) || !context.mounted) {
+      if (context.mounted) {
+        _showUnavailable(context);
+        await onChanged();
+      }
+      return const [];
+    }
+    final currentAudioPaths =
+        await DirectoryLibrary.audioOnlySharedContainerPathsForPaths(
+      store,
+      [relativePath],
     );
+    if (!context.mounted || !await _isCurrent(store, relativePath, version)) {
+      if (context.mounted) {
+        _showUnavailable(context);
+        await onChanged();
+      }
+      return const [];
+    }
+    final kind = _kindForPath(relativePath, audioPaths: currentAudioPaths);
     if (kind == _EntryKind.text) return const [];
     if (kind == _EntryKind.image) {
       return [
         _action(context, l10n.imagePreviewEdit, Icons.edit_outlined, () async {
-          if (await _isCurrent(store, relativePath, version) &&
+          if (await _isCurrentOrReport(
+                  context, store, relativePath, version, onChanged) &&
               context.mounted) {
-            await _openImage(context, relativePath, expectedVersion: version);
+            await _openImage(
+              context,
+              relativePath,
+              expectedVersion: version,
+              onStale: () => _showUnavailable(context),
+            );
             if (context.mounted) await onChanged();
           }
         }),
@@ -394,12 +425,14 @@ abstract final class UnifiedFileActions {
           l10n.ocrPageTitle,
           Icons.document_scanner_outlined,
           () async {
-            if (await _isCurrent(store, relativePath, version) &&
+            if (await _isCurrentOrReport(
+                    context, store, relativePath, version, onChanged) &&
                 context.mounted) {
               await _recognizeImage(
                 context,
                 relativePath,
                 expectedVersion: version,
+                onStale: () => _showUnavailable(context),
               );
               if (context.mounted) await onChanged();
             }
@@ -421,7 +454,8 @@ abstract final class UnifiedFileActions {
       return [
         if (hasSourceText)
           _action(context, l10n.ttsRegenerate, Icons.refresh, () async {
-            if (await _isCurrent(store, relativePath, version) &&
+            if (await _isCurrentOrReport(
+                    context, store, relativePath, version, onChanged) &&
                 context.mounted) {
               final started = await _regenerateAudio(
                 context,
@@ -434,6 +468,24 @@ abstract final class UnifiedFileActions {
       ];
     }
     return const [];
+  }
+
+  static Future<bool> _isCurrentOrReport(
+    BuildContext context,
+    DirectoryStore store,
+    String path,
+    String expectedVersion,
+    Future<void> Function() onChanged,
+  ) async {
+    if (!context.mounted) return false;
+    if (await _isCurrent(store, path, expectedVersion) && context.mounted) {
+      return true;
+    }
+    if (context.mounted) {
+      _showUnavailable(context);
+      await onChanged();
+    }
+    return false;
   }
 
   static UnifiedFileAction _action(
@@ -506,18 +558,21 @@ abstract final class UnifiedFileActions {
     String path, {
     String? expectedVersion,
     bool Function()? canOpen,
+    VoidCallback? onStale,
   }) async {
     if (_kindForPath(path) != _EntryKind.image) return;
     final record = await ImageManifest.library.recordAt(path);
     if (record == null ||
-        !(context.mounted && (canOpen?.call() ?? true)) ||
         (expectedVersion != null && record.fileVersion != expectedVersion)) {
+      if (context.mounted) onStale?.call();
       return;
     }
-    if (await ImageManifest.library.readSelected(record) == null ||
-        !(context.mounted && (canOpen?.call() ?? true))) {
+    if (!(context.mounted && (canOpen?.call() ?? true))) return;
+    if (await ImageManifest.library.readSelected(record) == null) {
+      if (context.mounted) onStale?.call();
       return;
     }
+    if (!(context.mounted && (canOpen?.call() ?? true))) return;
     await Navigator.of(context).push<void>(
       MaterialPageRoute(builder: (_) => GalleryViewerPage(images: [record])),
     );
@@ -527,15 +582,21 @@ abstract final class UnifiedFileActions {
     BuildContext context,
     String path, {
     String? expectedVersion,
+    VoidCallback? onStale,
   }) async {
     if (_kindForPath(path) != _EntryKind.image) return;
     final record = await ImageManifest.library.recordAt(path);
     if (record == null ||
         (expectedVersion != null && record.fileVersion != expectedVersion)) {
+      if (context.mounted) onStale?.call();
       return;
     }
     final bytes = await ImageManifest.library.readSelected(record);
-    if (bytes == null || !context.mounted) return;
+    if (bytes == null) {
+      if (context.mounted) onStale?.call();
+      return;
+    }
+    if (!context.mounted) return;
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => OcrPage(
@@ -616,6 +677,7 @@ abstract final class UnifiedFileActions {
     if (record == null ||
         !context.mounted ||
         record.fileVersion != expectedVersion) {
+      if (context.mounted) _showUnavailable(context);
       return false;
     }
     final l10n = AppLocalizations.of(context)!;

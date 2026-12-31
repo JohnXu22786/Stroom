@@ -647,23 +647,27 @@ class _UnifiedFilesBrowserPageState
     return order == 0 ? a.compareTo(b) : order;
   }
 
-  List<String> get _visibleFiles {
-    final query = _query?.trim().toLowerCase() ?? '';
-    return _snapshot.files.keys.where((path) {
-      if (!_matches(path)) return false;
-      if (query.isNotEmpty) {
-        if (!p.posix.basename(path).toLowerCase().contains(query)) return false;
-        if (!_searchEverywhere &&
-            _folder.isNotEmpty &&
-            path != _folder &&
-            !path.startsWith('$_folder/')) {
-          return false;
-        }
-      } else if (p.posix.dirname(path) != (_folder.isEmpty ? '.' : _folder)) {
+  bool _isVisibleFile(String path, String query) {
+    if (!_snapshot.files.containsKey(path) || !_matches(path)) return false;
+    if (query.isNotEmpty) {
+      if (!p.posix.basename(path).toLowerCase().contains(query)) return false;
+      if (!_searchEverywhere &&
+          _folder.isNotEmpty &&
+          path != _folder &&
+          !path.startsWith('$_folder/')) {
         return false;
       }
-      return true;
-    }).toList()
+    } else if (p.posix.dirname(path) != (_folder.isEmpty ? '.' : _folder)) {
+      return false;
+    }
+    return true;
+  }
+
+  List<String> get _visibleFiles {
+    final query = _query?.trim().toLowerCase() ?? '';
+    return _snapshot.files.keys
+        .where((path) => _isVisibleFile(path, query))
+        .toList()
       ..sort((a, b) {
         final left = _snapshot.files[a]!;
         final right = _snapshot.files[b]!;
@@ -1827,7 +1831,7 @@ class _UnifiedFilesBrowserPageState
         _pendingFileTapNavigationRevision == _navigationRevision &&
         stat != null &&
         _snapshot.files[path] == stat &&
-        _visibleFiles.contains(path) &&
+        _isVisibleFile(path, _query?.trim().toLowerCase() ?? '') &&
         !_selectionMode &&
         !keyboard.isShiftPressed &&
         !keyboard.isControlPressed &&
@@ -2280,28 +2284,77 @@ class _UnifiedFilesBrowserPageState
   Future<void> _showItemMenu(String path, Offset position) async {
     _cancelPendingFileActivation();
     if (_isAudioCompanion(path)) return;
+    final strings = AppLocalizations.of(context)!;
+    void showUnavailable() {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(strings.taskFlowUiSelectedFilesUnavailable(1)),
+        ),
+      );
+    }
+
+    final isFolder = _snapshot.folders.contains(path);
+    final displayedVersion =
+        isFolder ? null : _versionForStat(_snapshot.files[path]);
+    if (!isFolder && displayedVersion == null) {
+      showUnavailable();
+      unawaited(_refresh.refresh());
+      return;
+    }
     _prepareItemSelection(path);
     final selectedAtOpen = _activeSelection.toSet();
-    final strings = AppLocalizations.of(context)!;
-    var toolActions = const <media_actions.UnifiedFileAction>[];
-    try {
-      toolActions = await media_actions.UnifiedFileActions.fileActions(
-        context,
-        ref,
-        relativePath: path,
-        audioPaths: _audioPaths,
-        onChanged: _refresh.refresh,
-      );
-    } catch (_) {
-      // Keep the core file operations available if a specialized tool cannot
-      // resolve stale or legacy media metadata for this selection.
+    bool selectionIsCurrent() {
+      final selectedNow = _activeSelection.toSet();
+      return mounted &&
+          widget.isVisible &&
+          selectedAtOpen.length == selectedNow.length &&
+          selectedAtOpen.containsAll(selectedNow);
     }
-    final selectedNow = _activeSelection.toSet();
-    if (!mounted ||
-        !widget.isVisible ||
-        selectedAtOpen.length != selectedNow.length ||
-        !selectedAtOpen.containsAll(selectedNow)) {
-      return;
+
+    var toolActions = const <media_actions.UnifiedFileAction>[];
+    var specializedRefreshNotified = false;
+    if (!isFolder) {
+      try {
+        toolActions = await media_actions.UnifiedFileActions.fileActions(
+          context,
+          ref,
+          relativePath: path,
+          expectedVersion: displayedVersion!,
+          onChanged: () async {
+            specializedRefreshNotified = true;
+            await _refresh.refresh();
+          },
+        );
+      } catch (_) {
+        // Keep the core file operations available if a specialized tool cannot
+        // resolve stale or legacy media metadata for this selection.
+      }
+    }
+    if (!selectionIsCurrent()) return;
+    if (isFolder) {
+      if (!_snapshot.folders.contains(path)) return;
+    } else {
+      final currentSnapshotVersion = _versionForStat(_snapshot.files[path]);
+      if (currentSnapshotVersion != displayedVersion) {
+        if (!specializedRefreshNotified) showUnavailable();
+        unawaited(_refresh.refresh());
+        return;
+      }
+      try {
+        final store = await DirectoryMode.store('files');
+        if (await store.version(path) != displayedVersion) {
+          if (!specializedRefreshNotified) showUnavailable();
+          unawaited(_refresh.refresh());
+          return;
+        }
+        if (!selectionIsCurrent()) return;
+      } on DirectoryEntryUnavailable {
+        if (!specializedRefreshNotified) showUnavailable();
+        unawaited(_refresh.refresh());
+        return;
+      }
+      if (!selectionIsCurrent()) return;
     }
     final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
     final local = overlay.globalToLocal(position);
@@ -2347,7 +2400,23 @@ class _UnifiedFilesBrowserPageState
         ),
       ],
     );
-    if (!mounted) return;
+    if (!selectionIsCurrent()) return;
+    if (result != null && !isFolder) {
+      try {
+        final store = await DirectoryMode.store('files');
+        if (await store.version(path) != displayedVersion) {
+          showUnavailable();
+          unawaited(_refresh.refresh());
+          return;
+        }
+        if (!selectionIsCurrent()) return;
+      } on DirectoryEntryUnavailable {
+        showUnavailable();
+        unawaited(_refresh.refresh());
+        return;
+      }
+      if (!mounted) return;
+    }
     if (result != null && result.startsWith('tool_')) {
       final index = int.tryParse(result.substring(5));
       if (index != null && index >= 0 && index < toolActions.length) {

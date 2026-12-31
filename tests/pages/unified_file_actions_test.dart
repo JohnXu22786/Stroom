@@ -53,7 +53,6 @@ class _ActionsHarness extends ConsumerStatefulWidget {
     this.allowOpen = true,
     this.expectedVersion,
     this.expectedAudioVersion,
-    this.audioPaths = const {},
     this.currentFolder = 'Trips/day1',
     required this.onChanged,
     super.key,
@@ -63,7 +62,6 @@ class _ActionsHarness extends ConsumerStatefulWidget {
   final bool allowOpen;
   final String? expectedVersion;
   final String? expectedAudioVersion;
-  final Set<String> audioPaths;
   final String currentFolder;
   final Future<void> Function() onChanged;
 
@@ -95,7 +93,10 @@ class _ActionsHarnessState extends ConsumerState<_ActionsHarness> {
             context,
             ref,
             relativePath: widget.path!,
-            audioPaths: widget.audioPaths,
+            expectedVersion: widget.expectedVersion ??
+                await DirectoryMode.store('files').then(
+                  (store) => store.version(widget.path!),
+                ),
             onChanged: widget.onChanged,
           );
     if (!mounted) return;
@@ -146,7 +147,6 @@ Widget _app({
   bool allowOpen = true,
   String? expectedVersion,
   String? expectedAudioVersion,
-  Set<String> audioPaths = const {},
   String currentFolder = 'Trips/day1',
   Key? key,
   required Future<void> Function() onChanged,
@@ -161,7 +161,6 @@ Widget _app({
           allowOpen: allowOpen,
           expectedVersion: expectedVersion,
           expectedAudioVersion: expectedAudioVersion,
-          audioPaths: audioPaths,
           currentFolder: currentFolder,
           onChanged: onChanged,
         ),
@@ -695,6 +694,64 @@ void main() {
     expect(find.byType(GalleryViewerPage), findsNothing);
   });
 
+  testWidgets('specialized file action rejects a replacement before menu load',
+      (
+    tester,
+  ) async {
+    final record = await ImageManifest.library.save(
+      '',
+      'stale-before-menu',
+      'png',
+      Uint8List.fromList(img.encodePng(img.Image(width: 1, height: 1))),
+    );
+    final store = await FileManifest.library.store;
+    final displayedVersion = await store.version(record.id);
+    await store.delete(record.id, fileOnly: true);
+    await store.write(record.id, Uint8List.fromList([5, 6, 7, 8]), exact: true);
+    var changes = 0;
+    await tester.pumpWidget(_app(
+      path: record.id,
+      expectedVersion: displayedVersion,
+      onChanged: () async {
+        changes++;
+      },
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit'), findsNothing);
+    expect(changes, 1);
+  });
+
+  testWidgets('specialized file action rejects replacement after menu load', (
+    tester,
+  ) async {
+    final record = await ImageManifest.library.save(
+      '',
+      'stale-image',
+      'png',
+      Uint8List.fromList(img.encodePng(img.Image(width: 1, height: 1))),
+    );
+    final store = await FileManifest.library.store;
+    final displayedVersion = await store.version(record.id);
+    var changes = 0;
+    await tester.pumpWidget(_app(
+      path: record.id,
+      expectedVersion: displayedVersion,
+      onChanged: () async {
+        changes++;
+      },
+    ));
+    await tester.pumpAndSettle();
+
+    await store.delete(record.id, fileOnly: true);
+    await store.write(record.id, Uint8List.fromList([1, 2, 3, 4]), exact: true);
+    await tester.tap(find.byKey(const ValueKey('file-0')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(GalleryViewerPage), findsNothing);
+    expect(changes, 1);
+  });
+
   testWidgets('audio regeneration requires source text and preserves choice', (
     tester,
   ) async {
@@ -771,6 +828,11 @@ void main() {
   testWidgets('audio-only shared containers retain regeneration actions', (
     tester,
   ) async {
+    final previousProbe = DirectoryLibrary.audioProbeOverrideForTesting;
+    DirectoryLibrary.audioProbeOverrideForTesting =
+        (_) async => CatCatchMediaKind.audio;
+    addTearDown(
+        () => DirectoryLibrary.audioProbeOverrideForTesting = previousProbe);
     final store = await FileManifest.library.store;
     await store.write('clip.avi', Uint8List.fromList([1, 2, 3]), exact: true);
     await store.write(
@@ -782,7 +844,6 @@ void main() {
     await tester.pumpWidget(
       _app(
         path: 'clip.avi',
-        audioPaths: const {'clip.avi'},
         onChanged: () async {},
       ),
     );

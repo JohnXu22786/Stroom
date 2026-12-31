@@ -2892,6 +2892,16 @@ void main() {
     );
   });
 
+  testWidgets('folder item menu retains its core actions', (tester) async {
+    await pumpBrowser(tester);
+    await tester.longPress(find.text('Archive'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Open').last, findsOneWidget);
+    expect(find.text('Export').last, findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('item menu exposes Open and Export actions', (tester) async {
     await pumpBrowser(tester);
     await tester.longPress(find.text('root.txt'));
