@@ -746,6 +746,10 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
     Assistant assistant,
     PointerDownEvent event,
   ) {
+    if (event.kind != PointerDeviceKind.touch) {
+      if (previewPinned) _hidePreview();
+      return;
+    }
     if (previewPinned) {
       _hidePreview();
       return;
@@ -1679,6 +1683,16 @@ class _SidebarAssistantHoldOverlayState
   bool _reducedMotion = false;
   bool _opened = false;
 
+  bool _handleKeyEvent(KeyEvent event) {
+    if (event is KeyDownEvent &&
+        event.logicalKey == LogicalKeyboardKey.escape &&
+        (widget.dismissOnTap || _opened)) {
+      widget.onDismiss();
+      return true;
+    }
+    return false;
+  }
+
   void open() {
     _opened = true;
     if (_reducedMotion) {
@@ -1691,6 +1705,7 @@ class _SidebarAssistantHoldOverlayState
   @override
   void initState() {
     super.initState();
+    HardwareKeyboard.instance.addHandler(_handleKeyEvent);
     if (!widget.opening) _reveal.value = 1;
   }
 
@@ -1726,6 +1741,7 @@ class _SidebarAssistantHoldOverlayState
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_handleKeyEvent);
     _hold.dispose();
     _reveal.dispose();
     super.dispose();

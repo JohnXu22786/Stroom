@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -95,6 +96,23 @@ void main() {
       lessThan(1),
     );
     expect(scope.read(activeConversationIdProvider), 'current');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('assistant-hold-label-opacity')),
+      findsNothing,
+    );
+    expect(scope.read(activeConversationIdProvider), 'current');
+
+    final pinnedGesture = await tester.startGesture(tester.getCenter(rail));
+    await tester.pump(const Duration(milliseconds: 450));
+    await tester.pump(const Duration(milliseconds: 360));
+    await pinnedGesture.up();
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('assistant-hold-label-opacity')),
+      findsOneWidget,
+    );
     await tester.tapAt(const Offset(900, 600));
     await tester.pumpAndSettle();
     expect(
@@ -115,6 +133,18 @@ void main() {
 
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: const Offset(900, 500));
+    await mouse.moveTo(tester.getCenter(rail));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 400));
+    await mouse.down(tester.getCenter(rail));
+    await tester.pump(const Duration(milliseconds: 500));
+    await mouse.up();
+    await mouse.moveTo(const Offset(900, 500));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('assistant-hold-label-opacity')),
+      findsNothing,
+    );
     await mouse.moveTo(tester.getCenter(rail));
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump(const Duration(milliseconds: 400));
