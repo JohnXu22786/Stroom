@@ -59,6 +59,7 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
     final origin = _capturePendingAttachmentOrigin();
     setState(() {
       _cameraCapturePreviewMotionKey = null;
+      _cameraCapturePreviewSaving = false;
     });
     final restoreFocus = _focusNode.hasFocus;
     if (restoreFocus) _focusNode.unfocus();
@@ -75,6 +76,7 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
                 if (!mounted) return;
                 setState(() {
                   _cameraCapturePreview = bytes;
+                  _cameraCapturePreviewSaving = false;
                   _cameraCapturePreviewMotionKey =
                       'camera_capture_preview_item_${UniqueKey()}';
                 });
@@ -92,16 +94,37 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
                   );
                 }
               },
+              onCapturedPreviewLanded: () {
+                if (!mounted) return;
+                setState(() => _cameraCapturePreviewSaving = true);
+              },
+              onCapturedPreviewUpdated: (bytes) async {
+                if (!mounted) return;
+                setState(() {
+                  _cameraCapturePreview = bytes;
+                  _cameraCapturePreviewSaving = true;
+                });
+                await WidgetsBinding.instance.endOfFrame;
+              },
               testCameraSessions: widget.testCameraSessions,
             );
       if (file == null) return;
-      final bytes = await file.readAsBytes();
-      await _addPendingAttachment(
-        file.name,
-        bytes,
-        origin: origin,
-        clearCameraPreview: true,
-      );
+      try {
+        final bytes = await file.readAsBytes();
+        await _addPendingAttachment(
+          file.name,
+          bytes,
+          origin: origin,
+          clearCameraPreview: true,
+          showImportedSnackBar: false,
+        );
+      } finally {
+        try {
+          await cleanupCameraPhotoFile(file);
+        } catch (_) {
+          // Attachment import already owns the copied bytes; cleanup is best effort.
+        }
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -117,7 +140,10 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
     } finally {
       if (mounted && restoreFocus) _focusNode.requestFocus();
       if (mounted && _cameraCapturePreview != null) {
-        setState(() => _cameraCapturePreview = null);
+        setState(() {
+          _cameraCapturePreview = null;
+          _cameraCapturePreviewSaving = false;
+        });
       }
     }
   }
@@ -263,6 +289,7 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
     _PendingAttachmentOrigin? origin,
     bool scheduleDraftSave = true,
     bool clearCameraPreview = false,
+    bool showImportedSnackBar = true,
   }) async {
     if (!mounted) return;
     final attachmentOrigin = origin ?? _capturePendingAttachmentOrigin();
@@ -278,11 +305,15 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
     );
     setState(() {
       _pendingAttachmentImports.add(pending);
-      if (clearCameraPreview) _cameraCapturePreview = null;
+      if (clearCameraPreview) {
+        _cameraCapturePreview = null;
+        _cameraCapturePreviewSaving = false;
+      }
     });
     await _savePendingAttachmentImport(
       pending,
       scheduleDraftSave: scheduleDraftSave,
+      showImportedSnackBar: showImportedSnackBar,
     );
   }
 
@@ -312,6 +343,7 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
   Future<void> _savePendingAttachmentImport(
     _PendingAttachmentImport pending, {
     bool scheduleDraftSave = true,
+    bool showImportedSnackBar = true,
   }) async {
     final fileName = pending.fileName;
     final bytes = pending.bytes;
@@ -423,22 +455,24 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
     // 附件变化触发草稿保存（文字未变时原有 skip 逻辑靠签名识别）
     if (scheduleDraftSave) _scheduleDraftSave();
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppLocalizations.of(context)!.chatAttachmentImported(fileName),
+      if (showImportedSnackBar) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              AppLocalizations.of(context)!.chatAttachmentImported(fileName),
+            ),
+            behavior: SnackBarBehavior.floating,
+            margin: EdgeInsets.only(
+              top: 8,
+              left: 16,
+              right: 16,
+              bottom: MediaQuery.of(context).padding.top + 48,
+            ),
+            duration: const Duration(seconds: 2),
+            dismissDirection: DismissDirection.up,
           ),
-          behavior: SnackBarBehavior.floating,
-          margin: EdgeInsets.only(
-            top: 8,
-            left: 16,
-            right: 16,
-            bottom: MediaQuery.of(context).padding.top + 48,
-          ),
-          duration: const Duration(seconds: 2),
-          dismissDirection: DismissDirection.up,
-        ),
-      );
+        );
+      }
     }
   }
 

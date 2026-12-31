@@ -16,6 +16,28 @@ final Uint8List _largePngBytes = Uint8List.fromList(
   image.encodePng(image.Image(width: 8, height: 4)),
 );
 
+Future<void> _pumpUntilFound(WidgetTester tester, Finder finder) async {
+  for (var attempt = 0; attempt < 20; attempt++) {
+    await tester.pump();
+    if (finder.evaluate().isNotEmpty) return;
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 25)),
+    );
+  }
+  fail('Timed out waiting for ${finder.description}');
+}
+
+Future<void> _pumpUntilMissing(WidgetTester tester, Finder finder) async {
+  for (var attempt = 0; attempt < 20; attempt++) {
+    await tester.pump();
+    if (finder.evaluate().isEmpty) return;
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 25)),
+    );
+  }
+  fail('Timed out waiting for ${finder.description} to disappear');
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -212,7 +234,18 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('inline-camera-shutter')));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
+      expect(session.captureCalls, 1);
+      await _pumpUntilFound(
+        tester,
+        find.byKey(const ValueKey('inline-camera-confirm')),
+      );
+      expect(previewVisible.value, isFalse);
+      expect(
+        find.byKey(const ValueKey('inline-camera-confirm')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('inline-camera-confirm')));
+      await tester.pump();
       await tester.pump();
       expect(previewVisible.value, isTrue);
       await tester.pump(const Duration(milliseconds: 175));
@@ -231,6 +264,66 @@ void main() {
       previewVisible.dispose();
     },
   );
+
+  testWidgets('quick crop changes the confirmed photo bytes', (tester) async {
+    final originKey = GlobalKey();
+    final destinationKey = GlobalKey();
+    final session = _FakeCameraSession();
+    Future<XFile?>? capture;
+
+    await tester.pumpWidget(
+      _cameraHarness(
+        originKey: originKey,
+        destinationKey: destinationKey,
+        onOpen: (context) {
+          capture = pickPhotoWithStroomCamera(
+            context,
+            systemPicker: () async => null,
+            originKey: originKey,
+            captureDestinationKey: destinationKey,
+            testCameraSessions: () async => [session],
+            testPlatform: TargetPlatform.android,
+          );
+        },
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('open-camera')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const ValueKey('inline-camera-shutter')));
+    await tester.pump();
+    await _pumpUntilFound(
+      tester,
+      find.byKey(const ValueKey('inline-camera-confirm')),
+    );
+
+    await tester.tap(find.byKey(const ValueKey('inline-camera-quick-edit')));
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.tap(find.byIcon(Icons.crop));
+    await tester.pump();
+    expect(
+      find.byKey(const ValueKey('inline-camera-crop-reset')),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey('inline-camera-confirm')));
+    await tester.pump();
+    await _pumpUntilMissing(
+      tester,
+      find.byKey(const ValueKey('inline-camera-crop-cancel')),
+    );
+
+    await tester.tap(find.byKey(const ValueKey('inline-camera-confirm')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    final result = await capture;
+    expect(result, isNotNull);
+    final bytes = await tester.runAsync(() => result!.readAsBytes());
+    final decoded = image.decodeImage(bytes!);
+    expect(decoded?.width, lessThan(12));
+    expect(decoded?.height, lessThan(16));
+  });
 
   testWidgets('back cancels the camera overlay and returns no image', (
     tester,
@@ -675,7 +768,15 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pump();
-      expect(await capture, same(fallbackPhoto));
+      await _pumpUntilFound(
+        tester,
+        find.byKey(const ValueKey('inline-camera-confirm')),
+      );
+      await tester.tap(find.byKey(const ValueKey('inline-camera-confirm')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(await capture, isNotNull);
+      expect((await capture)!.name, fallbackPhoto.name);
       expect(systemPickerCalls, 1);
     },
   );
@@ -722,6 +823,13 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump();
+    await _pumpUntilFound(
+      tester,
+      find.byKey(const ValueKey('inline-camera-confirm')),
+    );
+    await tester.tap(find.byKey(const ValueKey('inline-camera-confirm')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
 
     final result = await capture;
     expect(result, isNotNull);
@@ -773,6 +881,13 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump();
+    await _pumpUntilFound(
+      tester,
+      find.byKey(const ValueKey('inline-camera-confirm')),
+    );
+    await tester.tap(find.byKey(const ValueKey('inline-camera-confirm')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
     expect(await capture, isNotNull);
   });
 

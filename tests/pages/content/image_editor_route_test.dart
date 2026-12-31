@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 
 import 'package:flutter/material.dart';
@@ -14,34 +15,44 @@ import 'package:stroom/pages/image_editor_page.dart';
 import 'package:stroom/pages/image_editor_route.dart';
 
 void main() {
-  testWidgets('Pro export keeps pending image and action accessible',
-      (tester) async {
+  testWidgets('Pro export keeps pending image and action accessible', (
+    tester,
+  ) async {
     final bytes = base64Decode(
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk'
       '+A8AAQUBAScY42YAAAAASUVORK5CYII=',
     );
     final saving = ValueNotifier(false);
     addTearDown(saving.dispose);
-    await tester.pumpWidget(MaterialApp(
-      locale: const Locale('en'),
-      supportedLocales: AppLocalizations.supportedLocales,
-      localizationsDelegates: Application.localizationsDelegates,
-      home: Scaffold(
-          body: Column(children: [
-        ValueListenableBuilder(
-          valueListenable: saving,
-          builder: (context, pending, child) => ImageSaveProgress(
-              saving: pending, child: const SizedBox.square(dimension: 72)),
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: Application.localizationsDelegates,
+        home: Scaffold(
+          body: Column(
+            children: [
+              ValueListenableBuilder(
+                valueListenable: saving,
+                builder: (context, pending, child) => ImageSaveProgress(
+                  saving: pending,
+                  child: const SizedBox.square(dimension: 72),
+                ),
+              ),
+              TextButton(onPressed: () {}, child: const Text('continue')),
+            ],
+          ),
         ),
-        TextButton(onPressed: () {}, child: const Text('continue')),
-      ])),
-    ));
+      ),
+    );
     final context = tester.element(find.byType(Scaffold));
-    final result = openImageEditor(context,
-        onSaving: () => saving.value = true,
-        action: ImageEditAction.edit,
-        imageBytes: bytes,
-        fileName: 'photo.png');
+    final result = openImageEditor(
+      context,
+      onSaving: () => saving.value = true,
+      action: ImageEditAction.edit,
+      imageBytes: bytes,
+      fileName: 'photo.png',
+    );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     final render = Completer<Uint8List>();
@@ -52,113 +63,192 @@ void main() {
     await tester.pump(const Duration(milliseconds: 32));
     expect(find.semantics.byLabel('continue'), findsOne);
     expect(
-        find.semantics
-            .byLabel(AppLocalizations.of(context)!.imageEditorDoneLoading),
-        findsOne);
+      find.semantics.byLabel(
+        AppLocalizations.of(context)!.imageEditorDoneLoading,
+      ),
+      findsOne,
+    );
     render.complete(bytes);
     await result;
     await tester.pump();
   });
 
-  for (final gallery in [false, true]) {
-    testWidgets(
-        'Pro returns control before a fresh history export completes (gallery $gallery)',
-        (tester) async {
+  testWidgets(
+    'camera Pro export starts attachment motion while render remains live',
+    (tester) async {
       final bytes = base64Decode(
         'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk'
         '+A8AAQUBAScY42YAAAAASUVORK5CYII=',
       );
-      var taps = 0;
-      await tester.pumpWidget(MaterialApp(
-        locale: const Locale('en'),
-        supportedLocales: AppLocalizations.supportedLocales,
-        localizationsDelegates: Application.localizationsDelegates,
-        home: Scaffold(
-            body: TextButton(
-                onPressed: () => taps++, child: const Text('continue'))),
-      ));
+      var saving = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: Application.localizationsDelegates,
+          home: const Scaffold(body: Text('composer')),
+        ),
+      );
       final context = tester.element(find.byType(Scaffold));
-      final result = openImageEditor(context,
+      final result = openImageEditor(
+        context,
+        action: ImageEditAction.edit,
+        imageBytes: bytes,
+        fileName: 'camera.png',
+        cameraSourceRect: const Rect.fromLTWH(100, 300, 240, 320),
+        cameraImageSize: const Size(3, 4),
+        cameraTransitionDuration: const Duration(milliseconds: 420),
+        onSaving: () => saving = true,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 420));
+      final editor = tester.state<ProImageEditorState>(
+        find.byType(ProImageEditor),
+      );
+      final render = Completer<Uint8List>();
+      await tester
+          .widget<ImageEditorPage>(find.byType(ImageEditorPage))
+          .onExport!(() => render.future);
+      await tester.pump();
+
+      expect(saving, isTrue);
+      expect(
+        editor.mounted,
+        isTrue,
+        reason: 'Pro must remain alive until the live render completes',
+      );
+      expect(
+        find.text('composer'),
+        findsOneWidget,
+        reason:
+            'the underlying composer remains available for the pending chip',
+      );
+
+      render.complete(bytes);
+      expect((await result)?.editedBytes, isNotEmpty);
+      await tester.pump();
+      expect(editor.mounted, isFalse);
+    },
+  );
+
+  for (final gallery in [false, true]) {
+    testWidgets(
+      'Pro returns control before a fresh history export completes (gallery $gallery)',
+      (tester) async {
+        final bytes = base64Decode(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk'
+          '+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+        );
+        var taps = 0;
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: const Locale('en'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: Application.localizationsDelegates,
+            home: Scaffold(
+              body: TextButton(
+                onPressed: () => taps++,
+                child: const Text('continue'),
+              ),
+            ),
+          ),
+        );
+        final context = tester.element(find.byType(Scaffold));
+        final result = openImageEditor(
+          context,
           showSaveDialog: gallery,
           action: ImageEditAction.edit,
           imageBytes: bytes,
-          fileName: 'photo.png');
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-      Future<void> waitUntil(bool Function() ready) async {
-        for (var i = 0; i < 150 && !ready(); i++) {
-          await tester.runAsync(
-              () => Future<void>.delayed(const Duration(milliseconds: 20)));
-          await tester.pump(const Duration(milliseconds: 30));
-        }
-        expect(ready(), isTrue);
-      }
-
-      await waitUntil(() => find.byIcon(Icons.save).evaluate().isNotEmpty);
-      final editor =
-          tester.state<ProImageEditorState>(find.byType(ProImageEditor));
-      editor.addHistory(blur: 1);
-      await tester.pump();
-      await tester.tap(find.byIcon(Icons.save));
-      await tester.pump();
-      if (gallery) {
+          fileName: 'photo.png',
+        );
+        await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
-        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-        await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
-        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-        expect(editor.canUndo, isTrue, reason: 'dialog must freeze the edit');
-        await tester.tap(find.text('Cancel'));
-        await tester.pumpAndSettle();
-        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-        await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
-        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-        expect(editor.canUndo, isFalse, reason: 'cancel restores shortcuts');
+        Future<void> waitUntil(bool Function() ready) async {
+          for (var i = 0; i < 150 && !ready(); i++) {
+            await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 20)),
+            );
+            await tester.pump(const Duration(milliseconds: 30));
+          }
+          expect(ready(), isTrue);
+        }
+
+        await waitUntil(() => find.byIcon(Icons.save).evaluate().isNotEmpty);
+        final editor = tester.state<ProImageEditorState>(
+          find.byType(ProImageEditor),
+        );
         editor.addHistory(blur: 1);
         await tester.pump();
         await tester.tap(find.byIcon(Icons.save));
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 400));
-        await tester.tap(find.text('Overwrite'));
-        await tester.pump();
-      }
-      await tester.pump(const Duration(milliseconds: 32));
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-      await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-      expect(editor.canUndo, isTrue,
-          reason: 'the hidden editor must ignore undo');
-      await tester.tap(find.text('continue'));
-      expect(taps, 1);
-      expect(editor.mounted, isTrue);
-      await waitUntil(() => !editor.mounted);
-      expect((await result)!.editedBytes, isNotEmpty);
-    });
+        if (gallery) {
+          await tester.pump(const Duration(milliseconds: 400));
+          await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+          await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+          await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+          expect(editor.canUndo, isTrue, reason: 'dialog must freeze the edit');
+          await tester.tap(find.text('Cancel'));
+          await tester.pumpAndSettle();
+          await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+          await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+          await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+          expect(editor.canUndo, isFalse, reason: 'cancel restores shortcuts');
+          editor.addHistory(blur: 1);
+          await tester.pump();
+          await tester.tap(find.byIcon(Icons.save));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 400));
+          await tester.tap(find.text('Overwrite'));
+          await tester.pump();
+        }
+        await tester.pump(const Duration(milliseconds: 32));
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        expect(
+          editor.canUndo,
+          isTrue,
+          reason: 'the hidden editor must ignore undo',
+        );
+        await tester.tap(find.text('continue'));
+        expect(taps, 1);
+        expect(editor.mounted, isTrue);
+        await waitUntil(() => !editor.mounted);
+        expect((await result)!.editedBytes, isNotEmpty);
+      },
+    );
   }
   testWidgets('quick editor supports edge swipe cancellation', (tester) async {
-    await tester.pumpWidget(MaterialApp(
-      theme: ThemeData(
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(
           platform: TargetPlatform.android,
           pageTransitionsTheme: const PageTransitionsTheme(
             builders: {
-              TargetPlatform.android: CupertinoPageTransitionsBuilder()
+              TargetPlatform.android: CupertinoPageTransitionsBuilder(),
             },
-          )),
-      supportedLocales: AppLocalizations.supportedLocales,
-      localizationsDelegates: Application.localizationsDelegates,
-      home: const Scaffold(),
-    ));
-    final context = tester.element(find.byType(Scaffold));
-    final result = openImageEditor(context,
-        action: ImageEditAction.crop,
-        imageBytes: base64Decode(
-          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk'
-          '+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+          ),
         ),
-        fileName: 'source.png');
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: Application.localizationsDelegates,
+        home: const Scaffold(),
+      ),
+    );
+    final context = tester.element(find.byType(Scaffold));
+    final result = openImageEditor(
+      context,
+      action: ImageEditAction.crop,
+      imageBytes: base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk'
+        '+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+      ),
+      fileName: 'source.png',
+    );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 1200));
-    final route =
-        ModalRoute.of(tester.element(find.byType(ExtendedImageEditorPage)))!;
+    final route = ModalRoute.of(
+      tester.element(find.byType(ExtendedImageEditorPage)),
+    )!;
     expect(route.popGestureEnabled, isTrue);
     await tester.pump();
     await tester.flingFrom(const Offset(2, 240), const Offset(650, 0), 1200);
@@ -175,13 +265,15 @@ void main() {
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk'
       '+A8AAQUBAScY42YAAAAASUVORK5CYII=',
     );
-    await tester.pumpWidget(MaterialApp(
-      theme: ThemeData.dark(),
-      locale: const Locale('zh', 'CN'),
-      supportedLocales: AppLocalizations.supportedLocales,
-      localizationsDelegates: Application.localizationsDelegates,
-      home: const Scaffold(),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData.dark(),
+        locale: const Locale('zh', 'CN'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: Application.localizationsDelegates,
+        home: const Scaffold(),
+      ),
+    );
     final context = tester.element(find.byType(Scaffold));
     for (final saveAs in [false, true]) {
       final result = openImageEditor(
@@ -194,11 +286,14 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       if (!saveAs) {
-        for (var i = 0;
-            i < 100 && find.byType(ExtendedImageEditor).evaluate().isEmpty;
-            i++) {
+        for (
+          var i = 0;
+          i < 100 && find.byType(ExtendedImageEditor).evaluate().isEmpty;
+          i++
+        ) {
           await tester.runAsync(
-              () => Future<void>.delayed(const Duration(milliseconds: 20)));
+            () => Future<void>.delayed(const Duration(milliseconds: 20)),
+          );
           await tester.pump(const Duration(milliseconds: 16));
         }
         await tester.tap(find.byIcon(Icons.save));
@@ -209,11 +304,11 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(ExtendedImageEditorPage), findsOneWidget);
         expect(
-            tester
-                .widget<IconButton>(
-                    find.widgetWithIcon(IconButton, Icons.close))
-                .onPressed,
-            isNotNull);
+          tester
+              .widget<IconButton>(find.widgetWithIcon(IconButton, Icons.close))
+              .onPressed,
+          isNotNull,
+        );
         await tester.tap(find.byIcon(Icons.close));
         await tester.pumpAndSettle();
         expect(await result, isNull);
@@ -221,7 +316,8 @@ void main() {
       }
       var rendered = false;
       final editor = tester.widget<ExtendedImageEditorPage>(
-          find.byType(ExtendedImageEditorPage));
+        find.byType(ExtendedImageEditorPage),
+      );
       final save = editor.onExport!(() async {
         rendered = true;
         return bytes;
