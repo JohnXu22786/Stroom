@@ -49,7 +49,7 @@ class _BuiltInPromptSelectorDialogState
     super.dispose();
   }
 
-  void _importPrompt(BuiltInPrompt prompt) {
+  Future<void> _importPrompt(BuiltInPrompt prompt) async {
     if (_creatingPromptIds.contains(prompt.id)) return;
     final existing = ref
         .read(assistantProvider)
@@ -58,15 +58,19 @@ class _BuiltInPromptSelectorDialogState
     if (existing != null) return;
     _creatingPromptIds.add(prompt.id);
     try {
-      final assistant = ref
+      final assistant = await ref
           .read(assistantProvider.notifier)
-          .createAssistant(
+          .createBuiltInAssistant(
             name: prompt.name,
             prompt: prompt.prompt,
             emoji: prompt.emoji,
             description: prompt.description,
             builtInPromptId: prompt.id,
           );
+      if (assistant == null) {
+        _showAddFailure();
+        return;
+      }
       _showAddedFeedback(assistant);
     } catch (_) {
       _showAddFailure();
@@ -83,13 +87,13 @@ class _BuiltInPromptSelectorDialogState
       builder: (ctx) => _PromptDetailDialog(
         prompt: prompt,
         existing: existing,
-        onAdd: (name) {
+        onAdd: (name) async {
           if (_creatingPromptIds.contains(prompt.id)) return false;
           _creatingPromptIds.add(prompt.id);
           try {
-            final assistant = ref
+            final assistant = await ref
                 .read(assistantProvider.notifier)
-                .createAssistant(
+                .createBuiltInAssistant(
                   name: name,
                   prompt: prompt.prompt,
                   emoji: prompt.emoji,
@@ -99,6 +103,11 @@ class _BuiltInPromptSelectorDialogState
                   // action continues to locate that source unambiguously.
                   builtInPromptId: existing == null ? prompt.id : null,
                 );
+            if (assistant == null) {
+              _showAddFailure();
+              return false;
+            }
+            if (!ctx.mounted) return false;
             Navigator.of(ctx).pop();
             _showAddedFeedback(assistant);
             return true;
@@ -711,7 +720,7 @@ class _AssistantImportTabState extends State<_AssistantImportTab> {
 class _PromptDetailDialog extends StatefulWidget {
   final BuiltInPrompt prompt;
   final Assistant? existing;
-  final bool Function(String name) onAdd;
+  final Future<bool> Function(String name) onAdd;
 
   const _PromptDetailDialog({
     required this.prompt,
@@ -730,10 +739,12 @@ class _PromptDetailDialogState extends State<_PromptDetailDialog> {
   final _formKey = GlobalKey<FormState>();
   bool _submitted = false;
 
-  void _submit() {
+  Future<void> _submit() async {
     if (_submitted || !_formKey.currentState!.validate()) return;
     _submitted = true;
-    if (!widget.onAdd(_nameController.text.trim())) _submitted = false;
+    if (!await widget.onAdd(_nameController.text.trim()) && mounted) {
+      setState(() => _submitted = false);
+    }
   }
 
   @override
@@ -838,7 +849,7 @@ class _PromptDetailDialogState extends State<_PromptDetailDialog> {
                   _PromptTextContainer(prompt: prompt, maxHeight: 240),
                   const SizedBox(height: 16),
                   FilledButton.icon(
-                    onPressed: _submit,
+                      onPressed: _submitted ? null : _submit,
                     icon: const Icon(Icons.add),
                     label: Text(
                       widget.existing == null

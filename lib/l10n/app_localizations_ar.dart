@@ -13400,6 +13400,18 @@ class AppLocalizationsAr extends AppLocalizations {
   String get cameraCaptureSaveFailed => 'تعذّر حفظ تفضيل الكاميرا.';
 
   @override
+  String get assistantRemoteCatalogTitle => 'الاتصال بمساعدين عن بُعد';
+
+  @override
+  String get assistantImportDirectFileTitle => 'استيراد ملف مساعد';
+
+  @override
+  String get assistantImportDirectFileUrlLabel => 'عنوان URL لملف المساعد';
+
+  @override
+  String get assistantImportDirectFileAction => 'استيراد الملف';
+
+  @override
   String get assistantImportUrlLabel => 'عنوان الكتالوج أو ملف المساعد';
 
   @override
@@ -26816,6 +26828,18 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String get cameraCaptureSaveFailed => 'تعذّر حفظ تفضيل الكاميرا.';
+
+  @override
+  String get assistantRemoteCatalogTitle => 'الاتصال بمساعدين عن بُعد';
+
+  @override
+  String get assistantImportDirectFileTitle => 'استيراد ملف مساعد';
+
+  @override
+  String get assistantImportDirectFileUrlLabel => 'عنوان URL لملف المساعد';
+
+  @override
+  String get assistantImportDirectFileAction => 'استيراد الملف';
 
   @override
   String get assistantImportUrlLabel => 'عنوان الكتالوج أو ملف المساعد';

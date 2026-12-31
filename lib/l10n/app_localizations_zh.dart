@@ -12630,6 +12630,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cameraCaptureSaveFailed => '无法保存相机偏好设置。';
 
   @override
+  String get assistantRemoteCatalogTitle => '连接远程助手';
+
+  @override
+  String get assistantImportDirectFileTitle => '导入助手文件';
+
+  @override
+  String get assistantImportDirectFileUrlLabel => '助手文件 URL';
+
+  @override
+  String get assistantImportDirectFileAction => '导入文件';
+
+  @override
   String get assistantImportUrlLabel => '目录清单或助手文件 URL';
 
   @override
@@ -25237,6 +25249,18 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get cameraCaptureSaveFailed => '无法保存相机偏好设置。';
+
+  @override
+  String get assistantRemoteCatalogTitle => '连接远程助手';
+
+  @override
+  String get assistantImportDirectFileTitle => '导入助手文件';
+
+  @override
+  String get assistantImportDirectFileUrlLabel => '助手文件 URL';
+
+  @override
+  String get assistantImportDirectFileAction => '导入文件';
 
   @override
   String get assistantImportUrlLabel => '目录清单或助手文件 URL';

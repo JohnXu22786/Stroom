@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../l10n/app_localizations.dart';
 import '../../models/assistant.dart';
 import '../../models/remote_assistant_catalog.dart';
 import '../../providers/assistant_provider.dart';
@@ -299,6 +300,7 @@ class _AssistantRemoteSourceDialogState
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final strings = AppLocalizations.of(context)!;
     return AlertDialog(
       title: PopScope<void>(
         onPopInvokedWithResult: (didPop, _) {
@@ -306,8 +308,8 @@ class _AssistantRemoteSourceDialogState
         },
         child: ConstrainedText(
           widget.mode == AssistantRemoteImportMode.directFile
-              ? (_isZh ? '导入助手文件' : 'Import assistant file')
-              : (_isZh ? '接入远程助手' : 'Connect remote assistants'),
+              ? strings.assistantImportDirectFileTitle
+              : strings.assistantRemoteCatalogTitle,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
@@ -328,10 +330,8 @@ class _AssistantRemoteSourceDialogState
                   decoration: InputDecoration(
                     label: ConstrainedText(
                       widget.mode == AssistantRemoteImportMode.directFile
-                          ? (_isZh ? '助手文件 URL' : 'Assistant file URL')
-                          : (_isZh
-                                ? '目录清单或助手文件 URL'
-                                : 'Catalog or assistant file URL'),
+                          ? strings.assistantImportDirectFileUrlLabel
+                          : strings.assistantImportUrlLabel,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -442,7 +442,7 @@ class _AssistantRemoteSourceDialogState
                 : _importDirectFile,
             icon: const Icon(Icons.download),
             label: ConstrainedText(
-              _isZh ? '导入文件' : 'Import file',
+              strings.assistantImportDirectFileAction,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -459,7 +459,7 @@ class _AssistantRemoteSourceDialogState
                   )
                 : const Icon(Icons.download),
             label: ConstrainedText(
-              _isZh ? '读取目录' : 'Read catalog',
+              strings.assistantImportLoadCatalog,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),

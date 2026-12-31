@@ -12958,6 +12958,18 @@ class AppLocalizationsJa extends AppLocalizations {
   String get cameraCaptureSaveFailed => 'カメラ設定を保存できませんでした。';
 
   @override
+  String get assistantRemoteCatalogTitle => 'リモートアシスタントに接続';
+
+  @override
+  String get assistantImportDirectFileTitle => 'アシスタントファイルをインポート';
+
+  @override
+  String get assistantImportDirectFileUrlLabel => 'アシスタントファイルの URL';
+
+  @override
+  String get assistantImportDirectFileAction => 'ファイルをインポート';
+
+  @override
   String get assistantImportUrlLabel => 'カタログまたはアシスタントファイルの URL';
 
   @override
@@ -25931,6 +25943,18 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get cameraCaptureSaveFailed => 'カメラ設定を保存できませんでした。';
+
+  @override
+  String get assistantRemoteCatalogTitle => 'リモートアシスタントに接続';
+
+  @override
+  String get assistantImportDirectFileTitle => 'アシスタントファイルをインポート';
+
+  @override
+  String get assistantImportDirectFileUrlLabel => 'アシスタントファイルの URL';
+
+  @override
+  String get assistantImportDirectFileAction => 'ファイルをインポート';
 
   @override
   String get assistantImportUrlLabel => 'カタログまたはアシスタントファイルの URL';

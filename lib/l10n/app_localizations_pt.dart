@@ -13493,6 +13493,19 @@ class AppLocalizationsPt extends AppLocalizations {
       'Não foi possível salvar a preferência da câmera.';
 
   @override
+  String get assistantRemoteCatalogTitle => 'Conectar assistentes remotos';
+
+  @override
+  String get assistantImportDirectFileTitle => 'Importar arquivo do assistente';
+
+  @override
+  String get assistantImportDirectFileUrlLabel =>
+      'URL do arquivo do assistente';
+
+  @override
+  String get assistantImportDirectFileAction => 'Importar arquivo';
+
+  @override
   String get assistantImportUrlLabel =>
       'URL do catálogo ou do arquivo do assistente';
 
@@ -27005,6 +27018,19 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get cameraCaptureSaveFailed =>
       'Não foi possível salvar a preferência da câmera.';
+
+  @override
+  String get assistantRemoteCatalogTitle => 'Conectar assistentes remotos';
+
+  @override
+  String get assistantImportDirectFileTitle => 'Importar arquivo do assistente';
+
+  @override
+  String get assistantImportDirectFileUrlLabel =>
+      'URL do arquivo do assistente';
+
+  @override
+  String get assistantImportDirectFileAction => 'Importar arquivo';
 
   @override
   String get assistantImportUrlLabel =>

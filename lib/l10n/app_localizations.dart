@@ -22128,6 +22128,30 @@ abstract class AppLocalizations {
   /// **'Could not save camera preference.'**
   String get cameraCaptureSaveFailed;
 
+  /// No description provided for @assistantRemoteCatalogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect remote assistants'**
+  String get assistantRemoteCatalogTitle;
+
+  /// No description provided for @assistantImportDirectFileTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Import assistant file'**
+  String get assistantImportDirectFileTitle;
+
+  /// No description provided for @assistantImportDirectFileUrlLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Assistant file URL'**
+  String get assistantImportDirectFileUrlLabel;
+
+  /// No description provided for @assistantImportDirectFileAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Import file'**
+  String get assistantImportDirectFileAction;
+
   /// No description provided for @assistantImportUrlLabel.
   ///
   /// In en, this message translates to:

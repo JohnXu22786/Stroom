@@ -1207,7 +1207,7 @@ void main() {
 
       await tester.tap(find.text('读取目录'));
       await tester.pumpAndSettle();
-      expect(find.text('接入远程助手'), findsOneWidget);
+      expect(find.text('连接远程助手'), findsOneWidget);
       expect(find.text('目录清单或助手文件 URL'), findsWidgets);
       expect(
         tester.widgetList<SwitchListTile>(find.byType(SwitchListTile)).map((tile) => tile.value),
@@ -1215,7 +1215,7 @@ void main() {
       );
       await tester.tap(find.widgetWithText(TextButton, '关闭'));
       await tester.pumpAndSettle();
-      expect(find.text('接入远程助手'), findsNothing);
+      expect(find.text('连接远程助手'), findsNothing);
       final directImport = find.text('导入助手文件');
       await tester.ensureVisible(directImport);
       await tester.pumpAndSettle();

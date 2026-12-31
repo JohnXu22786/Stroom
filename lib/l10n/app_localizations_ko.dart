@@ -12950,6 +12950,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get cameraCaptureSaveFailed => '카메라 설정을 저장하지 못했습니다.';
 
   @override
+  String get assistantRemoteCatalogTitle => '원격 어시스턴트 연결';
+
+  @override
+  String get assistantImportDirectFileTitle => '어시스턴트 파일 가져오기';
+
+  @override
+  String get assistantImportDirectFileUrlLabel => '어시스턴트 파일 URL';
+
+  @override
+  String get assistantImportDirectFileAction => '파일 가져오기';
+
+  @override
   String get assistantImportUrlLabel => '카탈로그 또는 어시스턴트 파일 URL';
 
   @override
@@ -25915,6 +25927,18 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get cameraCaptureSaveFailed => '카메라 설정을 저장하지 못했습니다.';
+
+  @override
+  String get assistantRemoteCatalogTitle => '원격 어시스턴트 연결';
+
+  @override
+  String get assistantImportDirectFileTitle => '어시스턴트 파일 가져오기';
+
+  @override
+  String get assistantImportDirectFileUrlLabel => '어시스턴트 파일 URL';
+
+  @override
+  String get assistantImportDirectFileAction => '파일 가져오기';
 
   @override
   String get assistantImportUrlLabel => '카탈로그 또는 어시스턴트 파일 URL';

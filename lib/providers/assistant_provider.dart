@@ -395,6 +395,7 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
     bool official = false,
     String? officialCatalogId,
     String? builtInPromptId,
+    bool persist = true,
   }) {
     final assistant = Assistant(
       name: name,
@@ -425,8 +426,31 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
       builtInPromptId: builtInPromptId,
     );
     state = [...state, assistant];
-    _persist();
+    if (persist) _persist();
     return assistant;
+  }
+
+  /// Creates a built-in assistant and reports success only after preferences
+  /// confirm the new assistant was saved. A failed write removes the draft so
+  /// the caller can offer a genuine retry without leaving a ghost entry.
+  Future<Assistant?> createBuiltInAssistant({
+    required String name,
+    required String prompt,
+    required String emoji,
+    required String description,
+    String? builtInPromptId,
+  }) async {
+    final assistant = createAssistant(
+      name: name,
+      prompt: prompt,
+      emoji: emoji,
+      description: description,
+      builtInPromptId: builtInPromptId,
+      persist: false,
+    );
+    if (await _persist()) return assistant;
+    state = state.where((item) => item.id != assistant.id).toList();
+    return null;
   }
 
   /// Applies a validated remote definition while preserving the local UUID

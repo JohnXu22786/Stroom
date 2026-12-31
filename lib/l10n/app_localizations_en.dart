@@ -13324,6 +13324,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cameraCaptureSaveFailed => 'Could not save camera preference.';
 
   @override
+  String get assistantRemoteCatalogTitle => 'Connect remote assistants';
+
+  @override
+  String get assistantImportDirectFileTitle => 'Import assistant file';
+
+  @override
+  String get assistantImportDirectFileUrlLabel => 'Assistant file URL';
+
+  @override
+  String get assistantImportDirectFileAction => 'Import file';
+
+  @override
   String get assistantImportUrlLabel => 'Catalog or assistant file URL';
 
   @override
@@ -26526,6 +26538,18 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
 
   @override
   String get cameraCaptureSaveFailed => 'Could not save camera preference.';
+
+  @override
+  String get assistantRemoteCatalogTitle => 'Connect remote assistants';
+
+  @override
+  String get assistantImportDirectFileTitle => 'Import assistant file';
+
+  @override
+  String get assistantImportDirectFileUrlLabel => 'Assistant file URL';
+
+  @override
+  String get assistantImportDirectFileAction => 'Import file';
 
   @override
   String get assistantImportUrlLabel => 'Catalog or assistant file URL';

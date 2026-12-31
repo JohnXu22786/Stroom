@@ -13498,6 +13498,18 @@ class AppLocalizationsDe extends AppLocalizations {
       'Kameraeinstellung konnte nicht gespeichert werden.';
 
   @override
+  String get assistantRemoteCatalogTitle => 'Remote-Assistenten verbinden';
+
+  @override
+  String get assistantImportDirectFileTitle => 'Assistentendatei importieren';
+
+  @override
+  String get assistantImportDirectFileUrlLabel => 'URL der Assistentendatei';
+
+  @override
+  String get assistantImportDirectFileAction => 'Datei importieren';
+
+  @override
   String get assistantImportUrlLabel => 'Katalog- oder Assistentendatei-URL';
 
   @override
@@ -27012,6 +27024,18 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
   @override
   String get cameraCaptureSaveFailed =>
       'Kameraeinstellung konnte nicht gespeichert werden.';
+
+  @override
+  String get assistantRemoteCatalogTitle => 'Remote-Assistenten verbinden';
+
+  @override
+  String get assistantImportDirectFileTitle => 'Assistentendatei importieren';
+
+  @override
+  String get assistantImportDirectFileUrlLabel => 'URL der Assistentendatei';
+
+  @override
+  String get assistantImportDirectFileAction => 'Datei importieren';
 
   @override
   String get assistantImportUrlLabel => 'Katalog- oder Assistentendatei-URL';
