@@ -459,10 +459,8 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
   bool _lastLoadSucceeded = false;
 
   Future<String?> _recoverCorruptProviderEntries(
-    SharedPreferences prefs,
     String source,
   ) async {
-    await _ensureCorruptProviderEntriesBackedUp(prefs);
     try {
       final decoded = jsonDecode(source);
       if (decoded is! List) return null;
@@ -705,6 +703,21 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
           prefs.getStringList('disabled_builtin_tool_names')?.toSet() ??
           <String>{};
 
+      // Preserve the current payload before the legacy chat migration can
+      // replace it. If quarantine is unavailable, leave both source values in
+      // place and require a successful reload before any later mutation.
+      await _ensureCorruptProviderEntriesBackedUp(prefs);
+      if (_corruptProviderEntriesAwaitingBackup != null) {
+        _providerEntriesSourceUnreadable = true;
+        _reloadBeforeNextMutation = true;
+        if (!mounted) return;
+        state = _defaultEntries(
+          mcpGroups: mcpGroups,
+          disabledBuiltinToolNames: disabledBuiltinToolNames,
+        );
+        return;
+      }
+
       // 第1步：迁移旧版 chat_configs → provider_entries
       await _migrateOldChatConfigs(prefs);
 
@@ -713,7 +726,13 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
       var json = prefs.getString('provider_entries');
       if (json != null && json.isNotEmpty) {
         try {
-          json = await _recoverCorruptProviderEntries(prefs, json);
+          json = await _recoverCorruptProviderEntries(json);
+          if (json != null && prefs.getString('provider_entries') != json) {
+            final saved = await prefs.setString('provider_entries', json);
+            if (!saved) {
+              throw StateError('Failed to save recovered provider settings.');
+            }
+          }
         } catch (_) {
           _providerEntriesSourceUnreadable = true;
           _reloadBeforeNextMutation = true;
@@ -1022,14 +1041,25 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
     final accounts = await accountManagement.listAccounts();
     final groups = await accountManagement.listModelGroups();
 
-    var llmEntryIndex = entries.indexWhere((entry) => entry.type == 'llm');
+    var llmEntryIndex = entries.indexWhere(
+      (entry) => entry.type == 'llm' && entry.id == 'builtin_llm',
+    );
+    if (llmEntryIndex < 0) {
+      llmEntryIndex = entries.indexWhere(
+        (entry) => entry.type == 'llm' && entry.id != 'migrated_llm',
+      );
+    }
     if (llmEntryIndex < 0 && groups.isEmpty) return;
     if (llmEntryIndex < 0) {
       entries.add(
         ProviderEntry(id: 'builtin_llm', type: 'llm', name: 'LLM供应商'),
       );
     }
-    llmEntryIndex = entries.indexWhere((entry) => entry.type == 'llm');
+    if (llmEntryIndex < 0) {
+      llmEntryIndex = entries.indexWhere(
+        (entry) => entry.type == 'llm' && entry.id == 'builtin_llm',
+      );
+    }
     final entry = entries[llmEntryIndex];
     final realConfigs = markUnsupportedGatewayLlmConfigs(
       entry.configs.where((config) => !isLlmModelGroupProviderConfig(config)),
@@ -1051,8 +1081,15 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
     );
   }
 
-  Future<void> _setStateAndPersist(ProviderEntriesState next) async {
-    await _persist(rethrowOnFailure: true, stateToPersist: next);
+  Future<void> _setStateAndPersist(
+    ProviderEntriesState next, {
+    bool persistMcpGroups = true,
+  }) async {
+    await _persist(
+      rethrowOnFailure: true,
+      persistMcpGroups: persistMcpGroups,
+      stateToPersist: next,
+    );
     state = next;
   }
 
@@ -2840,6 +2877,7 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
     await _reloadBeforeMutationIfNeeded();
     await _setStateAndPersist(
       state.copyWith(entries: [entry, ...state.entries]),
+      persistMcpGroups: false,
     );
   }
 
@@ -2905,7 +2943,10 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
     entries[index] = updated;
     final conflictGeneration = _providerEntriesSourceConflictGeneration;
     try {
-      await _setStateAndPersist(state.copyWith(entries: entries));
+      await _setStateAndPersist(
+        state.copyWith(entries: entries),
+        persistMcpGroups: false,
+      );
     } catch (_) {
       if (_providerEntriesSourceConflictGeneration != conflictGeneration) {
         _conflictedEntryUpdateFingerprints[id] = updateFingerprint;
@@ -2929,6 +2970,7 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
     }
     await _setStateAndPersist(
       state.copyWith(entries: state.entries.where((e) => e.id != id).toList()),
+      persistMcpGroups: false,
     );
   }
 
@@ -3056,7 +3098,10 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
         }).toList(),
       );
     }).toList();
-    await _setStateAndPersist(state.copyWith(entries: entries));
+    await _setStateAndPersist(
+      state.copyWith(entries: entries),
+      persistMcpGroups: false,
+    );
   }
 
   Future<void> setBuiltinToolEnabled(String name, bool enabled) =>
@@ -3068,14 +3113,9 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
         } else {
           disabled.add(name);
         }
-        final prefs = await SharedPreferences.getInstance();
-        final saved = await prefs.setStringList(
-          'disabled_builtin_tool_names',
-          disabled.toList(),
-        );
-        if (!saved) throw StateError('Failed to persist built-in tool state.');
         await _setStateAndPersist(
           state.copyWith(disabledBuiltinToolNames: disabled),
+          persistMcpGroups: false,
         );
       });
 }

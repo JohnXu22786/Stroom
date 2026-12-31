@@ -663,12 +663,24 @@ extension _ProviderEntriesNotifierPersistenceExt on ProviderEntriesNotifier {
               'id': existing.id,
               'enabled': existing.enabled,
             });
+            // Secure migration may already have moved this service's key out
+            // of typeConfig and hydrated it into the in-memory config. Keep
+            // its reference and key while upgrading the public preset row.
+            updatedConfig.credentialRef = existing.credentialRef;
+            updatedConfig.key = existing.key;
             updatedConfig.groupId = existing.groupId == builtinMcpServicesGroupId &&
                     oldTypeConfig['isVendor'] == true &&
                     builtinConfig.groupId == builtinSearchMcpGroupId
                 ? builtinSearchMcpGroupId
                 : existing.groupId ?? updatedConfig.groupId;
-            final oldApiKey = _extractApiKeyFromConfig(existing);
+            if (oldTypeConfig['headers'] is Map) {
+              updatedConfig.models[0].typeConfig['headers'] =
+                  Map<String, dynamic>.from(oldTypeConfig['headers'] as Map);
+            }
+            final extractedApiKey = _extractApiKeyFromConfig(existing);
+            final oldApiKey = extractedApiKey.isNotEmpty
+                ? extractedApiKey
+                : existing.key;
             if (oldApiKey.isNotEmpty) {
               updatedConfig.models[0].typeConfig['apiKey'] = oldApiKey;
               // Also update headers/env with the old key
