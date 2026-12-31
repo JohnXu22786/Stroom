@@ -474,7 +474,11 @@ class _NotificationFlowOverlayState
       _morphFrom = bannerBounds ??
           Rect.fromLTWH((size.width - width) / 2, top, width, height);
       _morphTo = Rect.fromLTWH(
-          (size.width - islandWidth) / 2, top, islandWidth, _islandHeight);
+        (size.width - islandWidth) / 2,
+        _islandTop(media.padding.top),
+        islandWidth,
+        _islandHeight,
+      );
       _morphToBanner = false;
       _morphActive = true;
       _morphHeaderTitleFrom = headerTitleRect;
@@ -513,11 +517,20 @@ class _NotificationFlowOverlayState
     _collapseAfterOpen = false;
   }
 
+  double _islandTop(double safeTopInset) => safeTopInset + 4;
+
+  double _islandCenterY(double safeTopInset) =>
+      _islandTop(safeTopInset) + _islandHeight / 2;
+
   Rect _surfaceRect(Size size, double topInset, {bool fromBall = false}) {
     if (_mode == _OverlayMode.island && !fromBall) {
       final width = math.min(_islandWidth, size.width - 24);
       return Rect.fromLTWH(
-          (size.width - width) / 2, topInset + 4, width, _islandHeight);
+        (size.width - width) / 2,
+        _islandTop(topInset),
+        width,
+        _islandHeight,
+      );
     }
     final top = _clampedBallTop(
         size, MediaQuery.viewInsetsOf(context).bottom, _ballVerticalFraction);
@@ -628,7 +641,7 @@ class _NotificationFlowOverlayState
   void _endIslandDrag(DragEndDetails details, Size size) {
     final origin = Offset(
       size.width / 2,
-      MediaQuery.paddingOf(context).top + 28,
+      _islandCenterY(MediaQuery.paddingOf(context).top),
     );
     final draggedCenter = origin + _dragOffset;
     final ballTop = _clampedBallTop(
@@ -869,8 +882,8 @@ class _NotificationFlowOverlayState
     final colorScheme = Theme.of(context).colorScheme;
     final ballTop = _clampedBallTop(size, bottomInset, _ballVerticalFraction);
     final bannerTop = media.padding.top + 12;
-    final titleCenterY = media.padding.top + 28;
-    final islandRestTop = titleCenterY - _islandHeight / 2;
+    final titleCenterY = _islandCenterY(media.padding.top);
+    final islandRestTop = _islandTop(media.padding.top);
     final ballLeft = _ballOnLeft
         ? media.padding.left + _horizontalInset
         : size.width - media.padding.right - _horizontalInset - _ballSize;

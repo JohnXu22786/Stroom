@@ -882,6 +882,44 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+      'banner collapse settles at the island anchor without a vertical jump',
+      (tester) async {
+    final container = await _pumpOverlay(
+      tester,
+      viewport: const Size(360, 720),
+      withAppBar: true,
+      safeTop: 24,
+    );
+    final title = find.descendant(
+      of: find.byType(AppBar),
+      matching: find.text('Task list'),
+    );
+    final titleBefore = tester.getRect(title);
+    await _announce(tester, container, _payload('collapse-anchor:1', 'Ready'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('notification-island-surface')),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tapAt(const Offset(4, 360));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 470));
+    final nearFinal = tester.getRect(
+      find.byKey(const ValueKey('notification-surface-morph')),
+    );
+    await tester.pumpAndSettle();
+
+    final settled = tester.getRect(
+      find.byKey(const ValueKey('notification-island-surface')),
+    );
+    expect(settled.top, closeTo(nearFinal.top, 1));
+    expect(settled.top, closeTo(titleBefore.center.dy - 24, 1));
+    expect(tester.getRect(title), titleBefore);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('multi-message surface stays clipped through fine motion frames',
       (
     tester,
