@@ -4,6 +4,8 @@ bool isBlob(Object? value) => false;
 
 int? blobByteLength(Object? value) => null;
 
+Future<String?> sha256OfBlob(Object? value) async => null;
+
 Object createLibraryFile(Uint8List bytes, {DateTime? modified}) =>
     throw UnsupportedError('Web only');
 

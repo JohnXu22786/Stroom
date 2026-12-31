@@ -62,6 +62,7 @@ class _CompanionRaceStore extends DirectoryStore {
     DateTime modified, {
     bool reserveCompanion = false,
     Uint8List? expectedBytes,
+    String? expectedFingerprint,
     ({String source, String version})? expected,
     Future<void> Function(String stagedPath, String targetPath)? beforeStage,
     String? webReceiptKey,
@@ -91,6 +92,7 @@ class _CompanionRaceStore extends DirectoryStore {
       reserveCompanion: reserveCompanion,
       expected: expected,
       expectedBytes: expectedBytes,
+      expectedFingerprint: expectedFingerprint,
       beforeStage: beforeStage,
       webReceiptKey: webReceiptKey,
       webReceipt: webReceipt,

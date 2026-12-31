@@ -253,6 +253,15 @@ List<BatchRenameEntry> _orderPhysicalRenames(
   const key = directoryPathKey;
   final occupied = <String>{};
   final ambiguous = <String>{};
+  final companionsByPrimary = <String, List<String>>{};
+  for (final path in companions ?? const <String>{}) {
+    if (path.length < 4 ||
+        path.substring(path.length - 4).toLowerCase() != '.txt') {
+      continue;
+    }
+    companionsByPrimary.putIfAbsent(path.substring(0, path.length - 4), () => [])
+      .add(path);
+  }
   for (final path in {
     ...folders,
     ...files.map((file) => file.id),
@@ -280,20 +289,25 @@ List<BatchRenameEntry> _orderPhysicalRenames(
       if (ambiguous.contains(key(entry.id)) || occupied.contains(target))
         return false;
       if (companions != null && !entry.isFolder) {
-        final sourceText = '${entry.id}.txt';
-        final destinationText = '$path.txt';
-        if (companions.contains(sourceText)) {
+        final sourceTexts = companionsByPrimary[entry.id] ?? const <String>[];
+        if (sourceTexts.length > 1) return false;
+        if (sourceTexts.isNotEmpty) {
+          final actualSourceText = sourceTexts.single;
+          final destinationText =
+              '$path${actualSourceText.substring(entry.id.length)}';
           if (path.toLowerCase().endsWith('.txt') ||
-              ambiguous.contains(key(sourceText)) ||
+              ambiguous.contains(key(actualSourceText)) ||
               occupied.contains(key(destinationText)) ||
               !DirectoryStore.isValidPath(destinationText)) return false;
-          occupied.remove(key(sourceText));
+          occupied.remove(key(actualSourceText));
           occupied.add(key(destinationText));
         } else {
+          final sourceTextPath = '${entry.id}.txt';
+          final destinationText = '$path.txt';
           // Don't adopt an unrelated source sidecar during undo, and don't
           // overwrite ordinary text that already occupies an audio target's
           // companion path.
-          if (occupied.contains(key(sourceText)) ||
+          if (occupied.contains(key(sourceTextPath)) ||
               (DirectoryFileKindClassifier.matches(
                     path,
                     DirectoryFileKind.audio,

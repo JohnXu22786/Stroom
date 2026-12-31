@@ -293,6 +293,7 @@ class _WidgetDirectory extends DirectoryStore {
     DateTime modified, {
     bool reserveCompanion = false,
     Uint8List? expectedBytes,
+    String? expectedFingerprint,
     ({String source, String version})? expected,
     Future<void> Function(String stagedPath, String targetPath)? beforeStage,
     String? webReceiptKey,
@@ -304,6 +305,12 @@ class _WidgetDirectory extends DirectoryStore {
     }
     await afterDestinationCheck?.call();
     if (expected != null && _version(expected.source) != expected.version) {
+      throw DirectoryEntryUnavailable(expected.source);
+    }
+    if (expected != null &&
+        expectedFingerprint != null &&
+        sha256.convert(_file(expected.source).readAsBytesSync()).toString() !=
+            expectedFingerprint) {
       throw DirectoryEntryUnavailable(expected.source);
     }
     await write(path, bytes, exact: true, reserveCompanion: reserveCompanion);

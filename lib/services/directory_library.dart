@@ -729,7 +729,7 @@ class DirectoryLibrary<T extends FileRecord> {
         final primaryVersion = await s.version(path);
         if (expectedVersion != null && primaryVersion != expectedVersion)
           throw DirectoryEntryUnavailable(path);
-        final primaryBytes = await s.read(path);
+        final primaryFingerprint = await s.fingerprint(path);
         final exists = await _statExists(s, sourcePath);
         final oldBytes = exists ? await s.read(sourcePath) : null;
         final oldVersion = exists ? await s.version(sourcePath) : '';
@@ -745,7 +745,7 @@ class DirectoryLibrary<T extends FileRecord> {
             expectedBytes: oldBytes,
             guardPath: path,
             guardVersion: primaryVersion,
-            guardBytes: primaryBytes,
+            guardFingerprint: primaryFingerprint,
             prepare: (_) async {},
           );
         } else {
@@ -754,7 +754,7 @@ class DirectoryLibrary<T extends FileRecord> {
               sourcePath,
               bytes,
               DateTime.now(),
-              expectedBytes: primaryBytes,
+              expectedFingerprint: primaryFingerprint,
               expected: (source: path, version: primaryVersion),
             );
           } on DirectoryConflict {

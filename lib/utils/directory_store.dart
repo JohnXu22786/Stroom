@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart' as crypto;
 import 'package:idb_shim/idb_shim.dart';
 import 'package:path/path.dart' as p;
 import 'package:unorm_dart/unorm_dart.dart' as unorm;
@@ -23,6 +24,14 @@ typedef DirectorySnapshot = ({
   Map<String, DirectoryFileStat> files,
   Set<String> folders,
 });
+
+class _DirectoryDigestSink implements Sink<crypto.Digest> {
+  crypto.Digest? digest;
+  @override
+  void add(crypto.Digest value) => digest = value;
+  @override
+  void close() {}
+}
 
 /// Mutable traversal state for one bounded metadata snapshot pass.
 class DirectorySnapshotScanCursor {
@@ -446,6 +455,23 @@ class DirectoryStore {
     return '${value.size}:${value.modified.microsecondsSinceEpoch}';
   }
 
+  /// Hashes a file in bounded chunks for conditional edits of large files.
+  Future<String> fingerprint(String path) => _run((s) async {
+        await s.require(path, folder: false);
+        if (s.web != null) {
+          final key = '$root/$path';
+          final value = await s.web!.getObject(key);
+          final digest = await blobs.sha256OfBlob(value);
+          if (digest != null) return digest;
+          return crypto.sha256.convert(value as Uint8List).toString();
+        }
+        final sink = _DirectoryDigestSink();
+        final input = crypto.sha256.startChunkedConversion(sink);
+        await File(s.local(path)).openRead().forEach(input.add);
+        input.close();
+        return sink.digest!.toString();
+      });
+
   Future<DirectoryFileStat> stat(String path) => _run((s) async {
         await s.require(path, folder: false);
         return s.stat(path);
@@ -607,6 +633,7 @@ class DirectoryStore {
     DateTime modified, {
     bool reserveCompanion = false,
     Uint8List? expectedBytes,
+    String? expectedFingerprint,
     ({String source, String version})? expected,
     Future<void> Function(String stagedPath, String targetPath)? beforeStage,
     String? webReceiptKey,
@@ -627,6 +654,7 @@ class DirectoryStore {
       reserveCompanion: reserveCompanion,
       expected: expected,
       expectedBytes: expectedBytes,
+      expectedFingerprint: expectedFingerprint,
       prepare: (stored) async {
         if (beforeStage != null &&
             stored != '${bytes.length}:${modified.microsecondsSinceEpoch}') {
@@ -682,9 +710,11 @@ class DirectoryStore {
     required String before,
     required Future<void> Function(String) prepare,
     Uint8List? expectedBytes,
+    String? expectedFingerprint,
     String? guardPath,
     String? guardVersion,
     Uint8List? guardBytes,
+    String? guardFingerprint,
   }) async {
     // An unrelated async write would let IndexedDB auto-commit the
     // directory transaction. Prepare first and verify the source in it.
@@ -701,9 +731,11 @@ class DirectoryStore {
         modified: modified,
         expected: (source: source, version: before),
         expectedBytes: expectedBytes,
+        expectedFingerprint: expectedFingerprint,
         guardPath: guardPath,
         guardVersion: guardVersion,
         guardBytes: guardBytes,
+        guardFingerprint: guardFingerprint,
       );
     }
     return _write(
@@ -714,9 +746,11 @@ class DirectoryStore {
       prepare: prepare,
       expected: (source: source, version: before),
       expectedBytes: expectedBytes,
+      expectedFingerprint: expectedFingerprint,
       guardPath: guardPath,
       guardVersion: guardVersion,
       guardBytes: guardBytes,
+      guardFingerprint: guardFingerprint,
     );
   }
 
@@ -751,6 +785,30 @@ class DirectoryStore {
     return matches!;
   }
 
+  Future<bool> _matchesFingerprint(
+      _Session session, String path, String expected) async {
+    final web = session.web;
+    if (web == null) {
+      final sink = _DirectoryDigestSink();
+      final input = crypto.sha256.startChunkedConversion(sink);
+      await File(session.local(path)).openRead().forEach(input.add);
+      input.close();
+      return sink.digest!.toString() == expected;
+    }
+    final key = '$root/$path';
+    final value = await web.getObject(key);
+    String? actual;
+    unawaited(blobs.sha256OfBlob(value).then<void>((digest) {
+      actual = digest ?? crypto.sha256.convert(value as Uint8List).toString();
+    }, onError: (Object _) {
+      actual = '';
+    }));
+    do {
+      await web.count(key);
+    } while (actual == null);
+    return actual == expected;
+  }
+
   static bool _matchesChunk(List<int> chunk, Uint8List expected, int offset) {
     if (offset + chunk.length > expected.length) return false;
     for (var i = 0; i < chunk.length; i++) {
@@ -775,9 +833,11 @@ class DirectoryStore {
     required bool exact,
     DateTime? modified,
     Uint8List? expectedBytes,
+    String? expectedFingerprint,
     String? guardPath,
     String? guardVersion,
     Uint8List? guardBytes,
+    String? guardFingerprint,
     bool reserveCompanion = false,
     bool standalone = false,
     ({String source, String version})? expected,
@@ -793,24 +853,38 @@ class DirectoryStore {
           String source,
           String version,
           Uint8List? content,
+          String? fingerprint,
         ) async {
           await s.require(source, folder: false);
           final stat = await s.stat(source);
           if ('${stat.size}:${stat.modified.microsecondsSinceEpoch}' !=
                   version ||
-              (content != null && !await _matchesContent(s, source, content))) {
+              (content != null &&
+                  !await _matchesContent(s, source, content)) ||
+              (fingerprint != null &&
+                  !await _matchesFingerprint(s, source, fingerprint))) {
             throw DirectoryEntryUnavailable(source);
           }
         }
 
         Future<void> verify() async {
           if (expected != null) {
-            await verifyFile(expected.source, expected.version, expectedBytes);
+            await verifyFile(
+              expected.source,
+              expected.version,
+              expectedBytes,
+              expectedFingerprint,
+            );
           }
           if (guardPath != null) {
             final version = guardVersion;
             if (version == null) throw StateError('Missing guard version');
-            await verifyFile(guardPath, version, guardBytes);
+            await verifyFile(
+              guardPath,
+              version,
+              guardBytes,
+              guardFingerprint,
+            );
           }
         }
 
@@ -824,7 +898,7 @@ class DirectoryStore {
             exact: exact,
             reserveCompanion: reserveCompanion,
             standalone: standalone,
-            companionWrite: expectedBytes != null,
+            companionWrite: expectedBytes != null || expectedFingerprint != null,
           );
         }
         if (s.web != null) {
@@ -869,7 +943,7 @@ class DirectoryStore {
             publishWithoutReplacement: publishWithoutReplacement,
             reserveCompanion: reserveCompanion,
             standalone: standalone,
-            companionWrite: expectedBytes != null,
+            companionWrite: expectedBytes != null || expectedFingerprint != null,
             afterDestinationCheck: () async {
               await afterDestinationCheck?.call();
               await verify();

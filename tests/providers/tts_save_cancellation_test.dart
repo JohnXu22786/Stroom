@@ -51,9 +51,11 @@ class _ReplaceAudioAfterEdit extends DirectoryStore {
     required String before,
     required Future<void> Function(String) prepare,
     Uint8List? expectedBytes,
+    String? expectedFingerprint,
     String? guardPath,
     String? guardVersion,
     Uint8List? guardBytes,
+    String? guardFingerprint,
   }) async {
     final result = await super.edit(
       path,
@@ -62,9 +64,11 @@ class _ReplaceAudioAfterEdit extends DirectoryStore {
       before: before,
       prepare: prepare,
       expectedBytes: expectedBytes,
+      expectedFingerprint: expectedFingerprint,
       guardPath: guardPath,
       guardVersion: guardVersion,
       guardBytes: guardBytes,
+      guardFingerprint: guardFingerprint,
     );
     if (!audioEdited && path == audioPath) {
       audioEdited = true;
