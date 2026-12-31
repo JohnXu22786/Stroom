@@ -137,11 +137,6 @@ void main() {
     final files = await DirectoryMode.store('files');
     await files.write('Lesson.wav', Uint8List.fromList([1]), exact: true);
     await files.write('lesson.wav.txt', Uint8List.fromList([2]), exact: true);
-    await files.write('cafe\u0301.wav', Uint8List.fromList([3]), exact: true);
-    await files.write('cafe\u0301.wav.TXT', Uint8List.fromList([4]),
-        exact: true);
-    await files.write('caf\u00e9.wav.TXT', Uint8List.fromList([5]),
-        exact: true);
     const audioOnly = BackupSelection(
       chatRecordsAndAttachments: false,
       settings: false,
@@ -165,42 +160,55 @@ void main() {
       browserCookies: false,
     );
 
-    for (final selection in [audioOnly, textOnly]) {
-      final buffered = ZipDecoder().decodeBytes(
-        await BackupService.buildBackupBytesForTest(selection: selection),
-      );
-      final outputPath = '${docs.path}/selected-${selection.audio}.zip';
-      await BackupService.createBackup(
-        outputPath: outputPath,
-        selection: selection,
-      );
-      final streamed = ZipDecoder().decodeBytes(
-        await File(outputPath).readAsBytes(),
-      );
-      for (final archive in [buffered, streamed]) {
-        expect(
-          archive.files.any((entry) => entry.name == 'tts_audio/Lesson.wav'),
-          selection.audio,
+    for (final normalizedName in ['cafe\u0301', 'caf\u00e9']) {
+      // macOS normalizes directory entries, so keep equivalent spellings in
+      // separate scenarios instead of asking one directory to contain both.
+      final companionName =
+          normalizedName == 'cafe\u0301' ? 'caf\u00e9' : 'cafe\u0301';
+      await files.write('$normalizedName.wav', Uint8List.fromList([3]),
+          exact: true);
+      await files.write('$companionName.wav.TXT', Uint8List.fromList([4]),
+          exact: true);
+      for (final selection in [audioOnly, textOnly]) {
+        final buffered = ZipDecoder().decodeBytes(
+          await BackupService.buildBackupBytesForTest(selection: selection),
         );
-        expect(
-          archive.files.any((entry) => entry.name == 'texts/lesson.wav.txt'),
-          selection.texts,
+        final outputPath = '${docs.path}/selected-${selection.audio}.zip';
+        await BackupService.createBackup(
+          outputPath: outputPath,
+          selection: selection,
         );
-        expect(
-          archive.files
-              .any((entry) => entry.name == 'tts_audio/lesson.wav.txt'),
-          isFalse,
+        final streamed = ZipDecoder().decodeBytes(
+          await File(outputPath).readAsBytes(),
         );
-        expect(
-          archive.files
-              .any((entry) => entry.name == 'tts_audio/cafe\u0301.wav.TXT'),
-          selection.audio,
-        );
-        expect(
-          archive.files.any((entry) => entry.name == 'texts/caf\u00e9.wav.TXT'),
-          selection.texts,
-        );
+        for (final archive in [buffered, streamed]) {
+          expect(
+            archive.files.any((entry) => entry.name == 'tts_audio/Lesson.wav'),
+            selection.audio,
+          );
+          expect(
+            archive.files.any((entry) => entry.name == 'texts/lesson.wav.txt'),
+            selection.texts,
+          );
+          expect(
+            archive.files
+                .any((entry) => entry.name == 'tts_audio/lesson.wav.txt'),
+            isFalse,
+          );
+          expect(
+            archive.files.any(
+                (entry) => entry.name == 'tts_audio/$companionName.wav.TXT'),
+            isFalse,
+          );
+          expect(
+            archive.files
+                .any((entry) => entry.name == 'texts/$companionName.wav.TXT'),
+            selection.texts,
+          );
+        }
       }
+      await files.delete('$normalizedName.wav');
+      await files.delete('$companionName.wav.TXT');
     }
   });
 

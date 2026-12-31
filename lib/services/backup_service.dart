@@ -18,6 +18,8 @@ import 'package:unorm_dart/unorm_dart.dart' as unorm;
 import 'package:uuid/uuid.dart';
 
 import 'attachment_recovery.dart';
+import '../catcatch/models/media_kind.dart'
+    show CatCatchMediaKind, catCatchMediaKindFromPath;
 import 'backup_location_manager.dart';
 import 'backup_service_shared.dart';
 import '../l10n/app_localizations.dart';
@@ -97,6 +99,13 @@ String? _legacyAudioCompanionName(
     );
   }
   return matches.isEmpty ? null : matches.single;
+}
+
+String? _legacyAudioSourceText(Map raw) {
+  final camelCase = raw['sourceText'];
+  if (camelCase is String && camelCase.isNotEmpty) return camelCase;
+  final snakeCase = raw['source_text'];
+  return snakeCase is String && snakeCase.isNotEmpty ? snakeCase : null;
 }
 
 /// Exception thrown when a data operation cannot safely begin before any
@@ -3282,6 +3291,18 @@ class BackupService {
       );
     }
 
+    await _validateUnifiedAudioCompanionRestoreTargets(
+      restoreSelection,
+      stagedEntries.map(
+        (entry) => (
+          path: '${entry.subDir}/${entry.fileName}',
+          loadBytes: () async => entry.bytes,
+          stagedPath: null,
+        ),
+      ),
+      metadata.completeFileInventories,
+    );
+
     final rollbackBytes = skipRollbackSnapshot
         ? null
         : await _buildBackupBytes(selection: restoreSelection);
@@ -3664,6 +3685,18 @@ class BackupService {
             ));
           }
         }
+
+        await _validateUnifiedAudioCompanionRestoreTargets(
+          restoreSelection,
+          stagedEntries.map(
+            (entry) => (
+              path: '${entry.subDir}/${entry.fileName}',
+              loadBytes: () => File(entry.path).readAsBytes(),
+              stagedPath: entry.path,
+            ),
+          ),
+          metadata.completeFileInventories,
+        );
 
         // Keep a streaming snapshot of the selected pre-restore state. If a
         // staged file cannot be published, the restore can roll back files,
@@ -5915,7 +5948,7 @@ class BackupService {
               !_unifiedPathIsKnownType(path, audioPaths: audioPaths));
       final remainingFiles = currentFiles.keys
           .where((path) => !currentPathWillBeRemoved(path))
-          .toList();
+          .toSet();
       final filesThatRemainUntilFolderPruning =
           fullLibraryRestoreWillClearCurrentFiles
               ? const <String>[]
@@ -6064,6 +6097,143 @@ class BackupService {
             }
           }
         }
+      }
+    }
+  }
+
+  static Future<void> _validateUnifiedAudioCompanionRestoreTargets(
+    BackupSelection selection,
+    Iterable<
+            ({
+              String path,
+              Future<Uint8List> Function() loadBytes,
+              String? stagedPath,
+            })>
+        incomingFiles,
+    Set<String> completeFileInventories,
+  ) async {
+    if (!DirectoryMode.unified || !selection.includeMediaFiles) return;
+    final candidates = incomingFiles.toList();
+    final store = await DirectoryMode.store('files');
+    final currentFiles = await store.scanFiles();
+    final existingTextPathsByPrimary = <String, String>{
+      for (final path in currentFiles.keys)
+        if (path.toLowerCase().endsWith('.txt'))
+          path.substring(0, path.length - 4): path,
+    };
+    final incomingPrimaryPaths = <String>{};
+    final incomingAudioPaths = <String>{};
+    for (final incoming in candidates) {
+      final separator = incoming.path.indexOf('/');
+      if (separator < 0) continue;
+      final root = incoming.path.substring(0, separator);
+      if (!const {'files', 'pictures', 'videos', 'texts', 'tts_audio'}
+          .contains(root)) {
+        continue;
+      }
+      final path = incoming.path.substring(separator + 1);
+      if (path.toLowerCase().endsWith('.txt')) {
+        incomingPrimaryPaths.add(path.substring(0, path.length - 4));
+      }
+      if (root == 'tts_audio' ||
+          DirectoryFileKindClassifier.matches(path, DirectoryFileKind.audio)) {
+        incomingAudioPaths.add(path);
+      }
+    }
+    final audioPaths = await _unifiedAudioPathsFor(
+      store,
+      currentFiles.keys.where(incomingPrimaryPaths.contains),
+    );
+    final fullLibraryRestoreWillClearCurrentFiles =
+        _unifiedSelectionIncludesAllLibraries(selection) &&
+            completeFileInventories.contains(
+              _unifiedUnknownFilesArchivePrefix,
+            );
+    bool currentPathWillBeRemoved(String path) =>
+        fullLibraryRestoreWillClearCurrentFiles ||
+        _unifiedSelectionIncludesPath(path, selection,
+            audioPaths: audioPaths) ||
+        (completeFileInventories.contains(_unifiedUnknownFilesArchivePrefix) &&
+            !_unifiedPathIsKnownType(path, audioPaths: audioPaths));
+    final remainingAudio =
+        audioPaths.where((path) => !currentPathWillBeRemoved(path)).toSet();
+    final remainingCompanionPrimaries = <String>{};
+    for (final path in incomingAudioPaths) {
+      final textPath = existingTextPathsByPrimary[path];
+      if (textPath != null && !currentPathWillBeRemoved(textPath)) {
+        remainingCompanionPrimaries.add(path);
+      }
+    }
+    const ambiguousSharedAudioExtensions = {'avi', 'flv', 'mov', 'mpeg', 'mpg'};
+    final incomingAudioOnly = <String>{};
+    if (!kIsWeb) {
+      for (final incoming in candidates) {
+        final separator = incoming.path.indexOf('/');
+        if (separator < 0 ||
+            !const {'files', 'videos'}
+                .contains(incoming.path.substring(0, separator))) {
+          continue;
+        }
+        final path = incoming.path.substring(separator + 1);
+        final retainedTextPath = existingTextPathsByPrimary[path];
+        if (!ambiguousSharedAudioExtensions
+                .contains(DirectoryFileKindClassifier.extension(path)) ||
+            retainedTextPath == null ||
+            currentPathWillBeRemoved(retainedTextPath)) {
+          continue;
+        }
+        String? probePath = incoming.stagedPath;
+        Directory? probeDirectory;
+        try {
+          if (probePath == null) {
+            probeDirectory = await Directory.systemTemp.createTemp(
+              'stroom-restore-audio-probe-',
+            );
+            final file = File(p.join(probeDirectory.path, p.basename(path)));
+            await file.writeAsBytes(await incoming.loadBytes(), flush: true);
+            probePath = file.path;
+          }
+          if (await catCatchMediaKindFromPath(probePath) ==
+              CatCatchMediaKind.audio) {
+            incomingAudioOnly.add(path);
+          }
+        } finally {
+          if (probeDirectory != null) {
+            await probeDirectory.delete(recursive: true);
+          }
+        }
+      }
+    }
+    for (final incomingFile in candidates) {
+      final incoming = incomingFile.path;
+      final separator = incoming.indexOf('/');
+      if (separator < 0) continue;
+      final root = incoming.substring(0, separator);
+      if (!const {'files', 'pictures', 'videos', 'texts', 'tts_audio'}
+          .contains(root)) {
+        continue;
+      }
+      final path = incoming.substring(separator + 1);
+      final isCompanion = path.toLowerCase().endsWith('.txt');
+      final primaryPath =
+          isCompanion ? path.substring(0, path.length - 4) : path;
+      if (isCompanion && remainingAudio.contains(primaryPath)) {
+        throw const DataManagementPreflightException(
+          '恢复文件会与保留的音频配对文本冲突。为避免数据丢失，已取消导入。',
+        );
+      }
+      final isAudio = DirectoryFileKindClassifier.matches(
+            path,
+            DirectoryFileKind.audio,
+          ) ||
+          root == 'tts_audio' ||
+          incomingAudioOnly.contains(path);
+      if (isAudio &&
+          (remainingCompanionPrimaries.contains(path) ||
+              incomingAudioOnly.contains(path))) {
+        throw const DataManagementPreflightException(
+          '恢复音频会与保留的配对文本冲突。为避免数据丢失，已取消导入。',
+        );
       }
     }
   }
@@ -6642,10 +6812,9 @@ class BackupService {
                 companionName == null ? null : '${schema.root}/$companionName',
             companionBytes: companion?.bytes ??
                 (schema.root == 'tts_audio' &&
-                        raw['sourceText'] is String &&
-                        (raw['sourceText'] as String).isNotEmpty
+                        _legacyAudioSourceText(raw) != null
                     ? Uint8List.fromList(
-                        utf8.encode(raw['sourceText'] as String),
+                        utf8.encode(_legacyAudioSourceText(raw)!),
                       )
                     : null),
           ),
@@ -7220,6 +7389,14 @@ class BackupService {
             ? raw['name'] as String
             : rawHash;
         final path = source.path;
+        final sourceText =
+            schema.root == 'tts_audio' ? _legacyAudioSourceText(raw) : null;
+        final sourceTextBytes = sourceText == null
+            ? null
+            : Uint8List.fromList(utf8.encode(sourceText));
+        final companionByteLength = companion == null
+            ? sourceTextBytes?.length ?? 0
+            : await File(companion.path).length();
         files.add(
           LegacyDirectoryFile(
             id: raw['id'] is String ? raw['id'] as String : rawHash,
@@ -7231,18 +7408,12 @@ class BackupService {
             loadBytes: () => loadPath(path),
             companionLegacyStoragePath:
                 companionName == null ? null : '${schema.root}/$companionName',
-            companionAvailable: companion != null ||
-                (raw['sourceText'] is String &&
-                    (raw['sourceText'] as String).isNotEmpty),
-            companionByteLength: raw['sourceText'] is String
-                ? utf8.encode(raw['sourceText'] as String).length
-                : 0,
+            companionAvailable: companion != null || sourceTextBytes != null,
+            companionByteLength: companionByteLength,
             loadCompanionBytes: companion != null
                 ? () => loadPath(companion.path)
-                : raw['sourceText'] is String
-                    ? () async => Uint8List.fromList(
-                          utf8.encode(raw['sourceText'] as String),
-                        )
+                : sourceTextBytes != null
+                    ? () async => sourceTextBytes
                     : null,
           ),
         );

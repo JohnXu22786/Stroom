@@ -2491,6 +2491,57 @@ void main() {
     expect(await File('$workDir/tts_audio/voice.wav.txt').readAsBytes(), [65]);
   });
 
+  test('legacy audio restore reads camel and snake case source text fields',
+      () async {
+    WebFileStore.enableTestMode();
+    addTearDown(WebFileStore.disableTestMode);
+    for (final (index, sourceField) in [
+      (0, 'sourceText'),
+      (1, 'source_text'),
+    ]) {
+      final sourceText = 'legacy source $index';
+      final actualSidecar = 'short';
+      final archive = buildV2Archive(
+        audioRecords: [
+          {
+            'id': 'audio-id-$index',
+            'name': 'voice-$index',
+            'hash': 'audiohash-$index',
+            'format': 'wav',
+            'directoryPath': 'audiohash-$index.wav',
+            'createdAt': DateTime(2026).toIso8601String(),
+            'size': 1,
+            sourceField: sourceText,
+            'textLength': sourceText.length,
+          },
+        ],
+        files: {
+          'tts_audio/audiohash-$index.wav': Uint8List.fromList([index + 1]),
+          if (index == 0)
+            'tts_audio/audiohash-$index.wav.txt':
+                Uint8List.fromList(utf8.encode(actualSidecar)),
+        },
+      );
+      final expectedText = index == 0 ? actualSidecar : sourceText;
+      final bytes = Uint8List.fromList(ZipEncoder().encode(archive));
+      await BackupService.restoreFromBytesForTest(
+        bytes,
+        skipMissingCategories: true,
+      );
+      expect(
+        await File('$workDir/tts_audio/voice-$index.wav.txt').readAsString(),
+        expectedText,
+      );
+
+      final zipPath = await writeArchive(archive, 'source_text_$index.zip');
+      await BackupService.restoreBackup(zipPath, skipMissingCategories: true);
+      expect(
+        await File('$workDir/tts_audio/voice-$index.wav.txt').readAsString(),
+        expectedText,
+      );
+    }
+  });
+
   test('legacy import does not attach hash-named independent text', () async {
     final archive = buildV2Archive(
       audioRecords: [
@@ -2890,6 +2941,264 @@ void main() {
       throwsA(isA<DataManagementPreflightException>()),
     );
     expect(await existingAudio.readAsBytes(), [7]);
+  });
+
+  test('unified selective restore rejects new audio and text pair collisions',
+      () async {
+    DirectoryMode.unified = true;
+    DirectoryMode.enabled = true;
+    final audioPath = File('$workDir/files/Lesson.wav');
+    final textPath = File('$workDir/files/orphan.wav.txt');
+    await audioPath.parent.create(recursive: true);
+    await audioPath.writeAsBytes([7]);
+    await textPath.writeAsBytes([8]);
+    final audioOnlySharedPath = File('$workDir/files/clip.avi');
+    await audioOnlySharedPath.writeAsBytes(
+      await File('tests/fixtures/catcatch/audio_only.avi').readAsBytes(),
+    );
+    final retainedSharedText = File('$workDir/files/incoming.avi.txt');
+    await retainedSharedText.writeAsBytes([9]);
+
+    const textOnly = BackupSelection(
+      chatRecordsAndAttachments: false,
+      settings: false,
+      pictures: false,
+      audio: false,
+      videos: false,
+      texts: true,
+      tasks: false,
+      ankiData: false,
+      browserCookies: false,
+    );
+    final textArchive = buildV2Archive(
+      textRecords: [
+        {
+          'id': 'text-id',
+          'name': 'Lesson.wav',
+          'hash': 'lesson-text',
+          'format': 'txt',
+          'createdAt': DateTime(2026).toIso8601String(),
+          'size': 1,
+          'folder': '',
+          'textLength': 1,
+        },
+      ],
+      dataParts: [DataParts.texts],
+      files: {
+        'texts/lesson-text.txt': Uint8List.fromList([1])
+      },
+    );
+    final textBytes = Uint8List.fromList(ZipEncoder().encode(textArchive));
+    final textZip = await writeArchive(textArchive, 'pair_text_collision.zip');
+    final sharedAudioTextArchive = buildV2Archive(
+      textRecords: [
+        {
+          'id': 'shared-text-id',
+          'name': 'clip.avi',
+          'hash': 'shared-text',
+          'format': 'txt',
+          'createdAt': DateTime(2026).toIso8601String(),
+          'size': 1,
+          'folder': '',
+          'textLength': 1,
+        },
+      ],
+      dataParts: [DataParts.texts],
+      files: {
+        'texts/shared-text.txt': Uint8List.fromList([3])
+      },
+    );
+    final sharedAudioTextBytes =
+        Uint8List.fromList(ZipEncoder().encode(sharedAudioTextArchive));
+    final sharedAudioTextZip =
+        await writeArchive(sharedAudioTextArchive, 'shared_audio_pair.zip');
+
+    const audioOnly = BackupSelection(
+      chatRecordsAndAttachments: false,
+      settings: false,
+      pictures: false,
+      audio: true,
+      videos: false,
+      texts: false,
+      tasks: false,
+      ankiData: false,
+      browserCookies: false,
+    );
+    final audioArchive = buildV2Archive(
+      audioRecords: [
+        {
+          'id': 'audio-id',
+          'name': 'orphan',
+          'hash': 'orphan-audio',
+          'format': 'wav',
+          'createdAt': DateTime(2026).toIso8601String(),
+          'size': 1,
+          'folder': '',
+        },
+      ],
+      dataParts: [DataParts.audio],
+      files: {
+        'tts_audio/orphan-audio.wav': Uint8List.fromList([2])
+      },
+    );
+    final audioBytes = Uint8List.fromList(ZipEncoder().encode(audioArchive));
+    final audioZip =
+        await writeArchive(audioArchive, 'pair_audio_collision.zip');
+    final incomingSharedAudio =
+        await File('tests/fixtures/catcatch/audio_only.avi').readAsBytes();
+    final incomingSharedAudioArchive = buildV2Archive(
+      videoRecords: [
+        {
+          'id': 'video-id',
+          'name': 'incoming',
+          'hash': 'incoming-audio-only',
+          'format': 'avi',
+          'createdAt': DateTime(2026).toIso8601String(),
+          'size': incomingSharedAudio.length,
+          'folder': '',
+        },
+      ],
+      dataParts: [DataParts.videos],
+      files: {
+        'videos/incoming-audio-only.avi':
+            Uint8List.fromList(incomingSharedAudio),
+      },
+    );
+    final incomingSharedAudioBytes =
+        Uint8List.fromList(ZipEncoder().encode(incomingSharedAudioArchive));
+    final incomingSharedAudioZip = await writeArchive(
+      incomingSharedAudioArchive,
+      'incoming_audio_only_pair.zip',
+    );
+
+    for (final restore in [
+      () => BackupService.restoreFromBytesForTest(
+            textBytes,
+            selection: textOnly,
+            skipMissingCategories: true,
+          ),
+      () => BackupService.restoreBackup(
+            textZip,
+            selection: textOnly,
+            skipMissingCategories: true,
+          ),
+    ]) {
+      await expectLater(
+        restore(),
+        throwsA(isA<DataManagementPreflightException>()),
+      );
+      expect(await audioPath.readAsBytes(), [7]);
+    }
+    for (final restore in [
+      () => BackupService.restoreFromBytesForTest(
+            sharedAudioTextBytes,
+            selection: textOnly,
+            skipMissingCategories: true,
+          ),
+      () => BackupService.restoreBackup(
+            sharedAudioTextZip,
+            selection: textOnly,
+            skipMissingCategories: true,
+          ),
+    ]) {
+      await expectLater(
+        restore(),
+        throwsA(isA<DataManagementPreflightException>()),
+      );
+      expect(await audioOnlySharedPath.exists(), isTrue);
+    }
+    for (final restore in [
+      () => BackupService.restoreFromBytesForTest(
+            audioBytes,
+            selection: audioOnly,
+            skipMissingCategories: true,
+          ),
+      () => BackupService.restoreBackup(
+            audioZip,
+            selection: audioOnly,
+            skipMissingCategories: true,
+          ),
+    ]) {
+      await expectLater(
+        restore(),
+        throwsA(isA<DataManagementPreflightException>()),
+      );
+      expect(await textPath.readAsBytes(), [8]);
+    }
+    const videoOnly = BackupSelection(
+      chatRecordsAndAttachments: false,
+      settings: false,
+      pictures: false,
+      audio: false,
+      videos: true,
+      texts: false,
+      tasks: false,
+      ankiData: false,
+      browserCookies: false,
+    );
+    for (final restore in [
+      () => BackupService.restoreFromBytesForTest(
+            incomingSharedAudioBytes,
+            selection: videoOnly,
+            skipMissingCategories: true,
+          ),
+      () => BackupService.restoreBackup(
+            incomingSharedAudioZip,
+            selection: videoOnly,
+            skipMissingCategories: true,
+          ),
+    ]) {
+      await expectLater(
+        restore(),
+        throwsA(isA<DataManagementPreflightException>()),
+      );
+      expect(await retainedSharedText.readAsBytes(), [9]);
+    }
+  });
+
+  test('distinct case primary spelling does not pair a retained audio file',
+      () async {
+    DirectoryMode.unified = true;
+    DirectoryMode.enabled = true;
+    final retainedAudio = File('$workDir/files/Lesson.wav');
+    await retainedAudio.parent.create(recursive: true);
+    await retainedAudio.writeAsBytes([7]);
+    const textOnly = BackupSelection(
+      chatRecordsAndAttachments: false,
+      settings: false,
+      pictures: false,
+      audio: false,
+      videos: false,
+      texts: true,
+      tasks: false,
+      ankiData: false,
+      browserCookies: false,
+    );
+    final archive = buildV2Archive(
+      textRecords: [
+        {
+          'id': 'text-id',
+          'name': 'lesson.wav',
+          'hash': 'case-distinct-text',
+          'format': 'txt',
+          'createdAt': DateTime(2026).toIso8601String(),
+          'size': 1,
+          'folder': '',
+          'textLength': 1,
+        },
+      ],
+      dataParts: [DataParts.texts],
+      files: {
+        'texts/case-distinct-text.txt': Uint8List.fromList([2])
+      },
+    );
+    await BackupService.restoreFromBytesForTest(
+      Uint8List.fromList(ZipEncoder().encode(archive)),
+      selection: textOnly,
+      skipMissingCategories: true,
+    );
+    expect(await retainedAudio.readAsBytes(), [7]);
+    expect(await File('$workDir/files/lesson.wav.txt').readAsBytes(), [2]);
   });
 
   test('legacy preflight protects audio-only AVI from a video restore target',
