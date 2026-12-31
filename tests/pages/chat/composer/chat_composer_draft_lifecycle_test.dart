@@ -14,6 +14,22 @@ import 'package:stroom/providers/chat_stream_provider.dart';
 import 'package:stroom/providers/conversation_provider.dart';
 import 'package:stroom/providers/provider_config.dart';
 
+class _DelayedReadyConversationsNotifier extends ConversationsNotifier {
+  _DelayedReadyConversationsNotifier(
+    Ref ref,
+    this.readyGate, {
+    Future<void> Function()? beforePersist,
+  }) : super(ref, beforeConversationPersistForTesting: beforePersist);
+
+  final Future<void> readyGate;
+
+  @override
+  Future<void> get ready async {
+    await readyGate;
+    await super.ready;
+  }
+}
+
 Widget _composerApp({
   required Brightness brightness,
   String initialText = '',
@@ -115,12 +131,17 @@ void main() {
     expect(await savedDraft(), 'quick draft');
   });
 
-  testWidgets('continuous typing saves at three seconds and then at idle', (
+  testWidgets('continuous typing persists every three seconds for 30 seconds', (
     tester,
   ) async {
     await seedConversation();
+    var writes = 0;
     await tester.pumpWidget(
-      _composerApp(brightness: Brightness.light, initialText: 'old'),
+      _composerApp(
+        brightness: Brightness.light,
+        initialText: 'old',
+        beforeConversationPersistForTesting: () async => writes++,
+      ),
     );
     await tester.pumpAndSettle();
     final notifier = ProviderScope.containerOf(
@@ -128,29 +149,451 @@ void main() {
       listen: false,
     ).read(conversationsProvider.notifier);
     await tester.runAsync(() => notifier.loadForTesting());
-
-    for (var edit = 1; edit <= 6; edit++) {
-      await tester.enterText(find.byType(TextField).first, 'edit $edit');
-      await tester.pump(const Duration(milliseconds: 500));
+    writes = 0;
+    Future<void> step(int milliseconds) async {
+      await tester.pump(Duration(milliseconds: milliseconds));
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump();
     }
+
+    final field = find.byType(TextField).first;
+    await tester.enterText(field, 'start');
+    for (var edit = 1; edit <= 100; edit++) {
+      await step(300);
+      if (edit % 10 == 0) {
+        expect(writes, edit ~/ 10);
+        expect(await savedDraft(), '${edit - 1}');
+      }
+      await tester.enterText(field, '$edit');
+    }
+    await step(500);
+    expect(writes, 11);
+    expect(await savedDraft(), '100');
+    final writesAtIdle = writes;
+    await step(12000);
+    expect(writes, writesAtIdle);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('composition cancels pending autosave until commit', (
+    tester,
+  ) async {
+    await seedConversation();
+    var writes = 0;
+    await tester.pumpWidget(
+      _composerApp(
+        brightness: Brightness.light,
+        initialText: 'old',
+        beforeConversationPersistForTesting: () async => writes++,
+      ),
+    );
+    await tester.pumpAndSettle();
+    final notifier = ProviderScope.containerOf(
+      tester.element(find.byType(ChatComposerWidget)),
+      listen: false,
+    ).read(conversationsProvider.notifier);
+    await tester.runAsync(() => notifier.loadForTesting());
+    writes = 0;
+
+    await tester.enterText(find.byType(TextField).first, 'a');
+    await tester.pump(const Duration(milliseconds: 300));
+    void updateComposition(TextRange range) {
+      tester.testTextInput.updateEditingValue(
+        TextEditingValue(
+          text: 'an',
+          selection: const TextSelection.collapsed(offset: 2),
+          composing: range,
+        ),
+      );
+    }
+
+    updateComposition(const TextRange(start: 1, end: 2));
+    await tester.pump(const Duration(milliseconds: 3100));
     await tester.pump();
     await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
     );
-    await tester.pump();
-    await tester.runAsync(() => notifier.waitForPersistenceQueueForTesting());
-    expect(await savedDraft(), 'edit 6');
+    expect(await savedDraft(), isNot('an'));
 
-    await tester.enterText(find.byType(TextField).first, 'final edit');
+    updateComposition(TextRange.empty);
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump();
     await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pump();
+    await tester.runAsync(() => notifier.waitForPersistenceQueueForTesting());
+    expect(await savedDraft(), 'an');
+    expect(writes, 1);
+  });
+
+  testWidgets('a ready wait cannot flush an edit canceled by edit mode', (
+    tester,
+  ) async {
+    await seedConversation();
+    final releaseReady = Completer<void>();
+    var writes = 0;
+    final editing = ValueNotifier(false);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          streamingConversationsProvider.overrideWith((ref) => const {}),
+          conversationsProvider.overrideWith(
+            (ref) => _DelayedReadyConversationsNotifier(
+              ref,
+              releaseReady.future,
+              beforePersist: () async => writes++,
+            ),
+          ),
+          activeConversationIdProvider.overrideWith((ref) => conversationId),
+          providerEntriesProvider.overrideWith(
+            (ref) => ProviderEntriesNotifier(),
+          ),
+        ],
+        child: MaterialApp(
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          home: Scaffold(
+            body: ValueListenableBuilder<bool>(
+              valueListenable: editing,
+              builder: (context, isEditing, _) => ChatComposerWidget(
+                conversationId: conversationId,
+                assistantId: 'assistant-test',
+                editingMessageId: isEditing ? 'message-1' : null,
+                editingMessageText: isEditing ? 'sent text' : null,
+                skillIds: const [],
+                initialDraftText: 'old',
+                onSend: (text, attachments) async {},
+                onStop: () {},
+                onEnabledToolsChanged: (_) {},
+                modelNames: const ['model-a'],
+                selectedModelIndex: 0,
+                onModelSelected: (_) {},
+                mcpTools: const [],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final notifier = ProviderScope.containerOf(
+      tester.element(find.byType(ChatComposerWidget)),
+      listen: false,
+    ).read(conversationsProvider.notifier);
+
+    await tester.enterText(find.byType(TextField).first, 'cancel me');
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+    editing.value = true;
+    await tester.pump();
+    editing.value = false;
+    await tester.pump();
+    releaseReady.complete();
+    await tester.runAsync(() => notifier.ready);
+    await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 50)),
     );
     await tester.pump();
     await tester.runAsync(() => notifier.waitForPersistenceQueueForTesting());
-    expect(await savedDraft(), 'final edit');
+
+    expect(writes, 0);
+    expect(await savedDraft(), 'old');
+    editing.dispose();
   });
+
+  testWidgets('a slow scheduled write is followed by the newest edit', (
+    tester,
+  ) async {
+    await seedConversation();
+    final writeStarted = Completer<void>();
+    final releaseWrite = Completer<void>();
+    var holdNextWrite = false;
+    var writes = 0;
+    await tester.pumpWidget(
+      _composerApp(
+        brightness: Brightness.light,
+        initialText: 'old',
+        beforeConversationPersistForTesting: () async {
+          writes++;
+          if (!holdNextWrite) return;
+          holdNextWrite = false;
+          writeStarted.complete();
+          await releaseWrite.future;
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+    final notifier = ProviderScope.containerOf(
+      tester.element(find.byType(ChatComposerWidget)),
+      listen: false,
+    ).read(conversationsProvider.notifier);
+    await tester.runAsync(() => notifier.loadForTesting());
+    holdNextWrite = true;
+    writes = 0;
+
+    final field = find.byType(TextField).first;
+    await tester.enterText(field, 'first edit');
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pump();
+    expect(writeStarted.isCompleted, isTrue);
+    await tester.enterText(field, 'latest edit');
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+    releaseWrite.complete();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pump();
+    await tester.runAsync(() => notifier.waitForPersistenceQueueForTesting());
+    expect(await savedDraft(), 'latest edit');
+    expect(writes, 2);
+  });
+
+  testWidgets('a failed scheduled write gets one bounded retry', (
+    tester,
+  ) async {
+    await seedConversation();
+    var writes = 0;
+    var failNextWrite = false;
+    await tester.pumpWidget(
+      _composerApp(
+        brightness: Brightness.light,
+        initialText: 'old',
+        beforeConversationPersistForTesting: () async {
+          writes++;
+          if (failNextWrite) {
+            failNextWrite = false;
+            throw StateError('temporary write failure');
+          }
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+    final notifier = ProviderScope.containerOf(
+      tester.element(find.byType(ChatComposerWidget)),
+      listen: false,
+    ).read(conversationsProvider.notifier);
+    await tester.runAsync(() => notifier.loadForTesting());
+    writes = 0;
+    failNextWrite = true;
+
+    await tester.enterText(find.byType(TextField).first, 'retry me');
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pump();
+    await tester.runAsync(() => notifier.waitForPersistenceQueueForTesting());
+
+    expect(writes, 2);
+    expect(await savedDraft(), 'retry me');
+  });
+
+  testWidgets('a switch flushes a new conversation after the old write', (
+    tester,
+  ) async {
+    const nextConversationId = 'next-conversation';
+    SharedPreferences.setMockInitialValues({
+      'conversations': jsonEncode([
+        Conversation(
+          id: conversationId,
+          title: 'first',
+          messages: const [],
+          draftText: 'old',
+        ).toMap(),
+        Conversation(
+          id: nextConversationId,
+          title: 'second',
+          messages: const [],
+          draftText: '',
+        ).toMap(),
+      ]),
+    });
+    final writeStarted = Completer<void>();
+    final releaseWrite = Completer<void>();
+    var holdNextWrite = false;
+    final selectedConversation = ValueNotifier(conversationId);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          streamingConversationsProvider.overrideWith((ref) => const {}),
+          conversationsProvider.overrideWith(
+            (ref) => ConversationsNotifier(
+              ref,
+              beforeConversationPersistForTesting: () async {
+                if (!holdNextWrite) return;
+                holdNextWrite = false;
+                writeStarted.complete();
+                await releaseWrite.future;
+              },
+            ),
+          ),
+          activeConversationIdProvider.overrideWith((ref) => conversationId),
+          providerEntriesProvider.overrideWith(
+            (ref) => ProviderEntriesNotifier(),
+          ),
+        ],
+        child: MaterialApp(
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          home: Scaffold(
+            body: ValueListenableBuilder<String>(
+              valueListenable: selectedConversation,
+              builder: (context, conversationId, _) => ChatComposerWidget(
+                conversationId: conversationId,
+                assistantId: 'assistant-test',
+                skillIds: const [],
+                initialDraftText: conversationId == nextConversationId
+                    ? ''
+                    : 'old',
+                onSend: (text, attachments) async {},
+                onStop: () {},
+                onEnabledToolsChanged: (_) {},
+                modelNames: const ['model-a'],
+                selectedModelIndex: 0,
+                onModelSelected: (_) {},
+                mcpTools: const [],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final notifier = ProviderScope.containerOf(
+      tester.element(find.byType(ChatComposerWidget)),
+      listen: false,
+    ).read(conversationsProvider.notifier);
+    await tester.runAsync(() => notifier.loadForTesting());
+    holdNextWrite = true;
+    await tester.enterText(find.byType(TextField).first, 'first draft');
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pump();
+    expect(writeStarted.isCompleted, isTrue);
+
+    selectedConversation.value = nextConversationId;
+    await tester.pump();
+    await tester.enterText(find.byType(TextField).first, 'second draft');
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pump();
+    expect(
+      notifier.currentConversations
+          .singleWhere((conversation) => conversation.id == nextConversationId)
+          .draftText,
+      'second draft',
+      reason: 'the new conversation save should be submitted while A is slow',
+    );
+    releaseWrite.complete();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pump();
+    await tester.runAsync(() => notifier.waitForPersistenceQueueForTesting());
+
+    final prefs = await SharedPreferences.getInstance();
+    final conversations = jsonDecode(prefs.getString('conversations')!) as List;
+    final second = conversations.cast<Map>().singleWhere(
+      (conversation) => conversation['id'] == nextConversationId,
+    );
+    expect(second['draftText'], 'second draft');
+    selectedConversation.dispose();
+  });
+
+  testWidgets(
+    'a superseding provider clear wins over a pending composer save',
+    (tester) async {
+      await seedConversation();
+      final writeStarted = Completer<void>();
+      final releaseWrite = Completer<void>();
+      var holdNextWrite = false;
+      await tester.pumpWidget(
+        _composerApp(
+          brightness: Brightness.light,
+          initialText: 'old',
+          beforeConversationPersistForTesting: () async {
+            if (!holdNextWrite) return;
+            holdNextWrite = false;
+            writeStarted.complete();
+            await releaseWrite.future;
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+      final notifier = ProviderScope.containerOf(
+        tester.element(find.byType(ChatComposerWidget)),
+        listen: false,
+      ).read(conversationsProvider.notifier);
+      await tester.runAsync(() => notifier.loadForTesting());
+      holdNextWrite = true;
+
+      final field = find.byType(TextField).first;
+      await tester.enterText(field, 'first edit');
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+      expect(writeStarted.isCompleted, isTrue);
+
+      await tester.enterText(field, 'stale composer edit');
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+      notifier.saveDraft(conversationId, '');
+      releaseWrite.complete();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump();
+      await tester.runAsync(() => notifier.waitForPersistenceQueueForTesting());
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+      await tester.runAsync(() => notifier.waitForPersistenceQueueForTesting());
+
+      expect(await savedDraft(), '');
+    },
+  );
 
   testWidgets('whole scope teardown persists typing before the debounce', (
     tester,

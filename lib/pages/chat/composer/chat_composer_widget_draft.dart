@@ -85,6 +85,9 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
     if (convId == null || w.editingMessageId != null) {
       return _conversationsNotifier.persistSnapshotForAttachmentCleanup();
     }
+    if (_isDraftComposing) {
+      return _conversationsNotifier.persistSnapshotForAttachmentCleanup();
+    }
     final references = _draftInlineReferenceSnapshot;
     final referenceSignature = _draftInlineReferenceSignature(references);
     final attachments = _draftAttachmentSnapshot(w);
@@ -110,7 +113,9 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
   /// rejects synchronous provider notifications from State.dispose().
   void _saveDraftAfterDispose(ChatComposerWidget w) {
     final convId = w.conversationId;
-    if (convId == null || w.editingMessageId != null) return;
+    if (convId == null || w.editingMessageId != null || _isDraftComposing) {
+      return;
+    }
     final draftInlineReferences = _draftInlineReferenceSnapshot;
     final draftAttachments = _draftAttachmentSnapshot(w);
     final textToSave = _serializedEditorText;
@@ -135,18 +140,17 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
 
   /// Persists the current draft snapshot and reports whether it reached
   /// storage. File cleanup must wait for this before deleting a referenced path.
-  Future<bool> _persistDraftSnapshotImmediately(ChatComposerWidget w) async {
+  Future<bool> _persistDraftSnapshotImmediately(
+    ChatComposerWidget w, {
+    int? expectedGeneration,
+  }) async {
+    expectedGeneration ??= _draftSaveGeneration;
     final convId = w.conversationId;
     if (w.editingMessageId != null) return false;
     // Attachments in a composer without a conversation cannot be referenced by
     // a persisted draft, so their files are safe to clean up immediately.
     if (convId == null) return true;
-    await _conversationsNotifier.ready;
-    if (!mounted ||
-        widget.conversationId != convId ||
-        widget.editingMessageId != null) {
-      return false;
-    }
+    if (_isDraftComposing) return false;
     final textToSave = _serializedEditorText;
     final draftAttachments = _draftAttachmentSnapshot(w);
     final attachmentSignature = _draftAttSignature(draftAttachments);
@@ -154,6 +158,16 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
     final inlineReferenceSignature = _draftInlineReferenceSignature(
       draftInlineReferences,
     );
+    final expectedRevision = _lastDraftMemoryRevision;
+    await _conversationsNotifier.ready;
+    if (!mounted ||
+        widget.conversationId != convId ||
+        widget.editingMessageId != null ||
+        _draftSaveGeneration != expectedGeneration ||
+        _isDraftComposing ||
+        _conversationsNotifier.draftRevision(convId) != expectedRevision) {
+      return false;
+    }
     final save = _conversationsNotifier.saveDraftAndWait(
       convId,
       textToSave,
@@ -194,31 +208,35 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
   /// 共用同一计时器）。文字未变时原有 skip 逻辑会拦下冗余保存，
   /// 因此这里不能只依赖文字——见 [_draftAttSignature]。
   void _scheduleDraftSave() {
-    if (widget.editingMessageId != null) return;
-    if (widget.conversationId == null) return;
+    if (widget.editingMessageId != null ||
+        widget.conversationId == null ||
+        _isDraftComposing) {
+      return;
+    }
+    _draftRetryCount = 0;
+    _draftRetryTimer?.cancel();
+    _draftRetryTimer = null;
     _draftTimer?.cancel();
     final generation = _draftSaveGeneration;
-    final conversationId = widget.conversationId;
+    final conversationId = widget.conversationId!;
     _draftTimer = Timer(const Duration(milliseconds: 500), () {
       _draftTimer = null;
       if (!_isCurrentDraftSave(generation, conversationId)) return;
       _draftMaxTimer?.cancel();
       _draftMaxTimer = null;
-      if (_draftSnapshotIsDirty(widget)) _requestScheduledDraftPersist(widget);
+      if (_draftSnapshotIsDirty(widget)) {
+        _requestScheduledDraftPersist(
+          widget,
+          generation: generation,
+          conversationId: conversationId,
+        );
+      }
     });
-    _draftMaxTimer ??= Timer(const Duration(seconds: 3), () {
-      _draftMaxTimer = null;
-      if (!_isCurrentDraftSave(generation, conversationId)) return;
-      if (!_draftSnapshotIsDirty(widget)) return;
-      _requestScheduledDraftPersist(widget);
-      // Keep a three-second ceiling while edits continue; the idle timer
-      // cancels this next deadline as soon as typing pauses.
-      _scheduleDraftMaximum(generation, conversationId);
-    });
+    _scheduleDraftMaximum(generation, conversationId);
   }
 
-  void _scheduleDraftMaximum(int generation, String? conversationId) {
-    if (conversationId == null ||
+  void _scheduleDraftMaximum(int generation, String conversationId) {
+    if (_draftMaxTimer != null ||
         !_isCurrentDraftSave(generation, conversationId)) {
       return;
     }
@@ -226,18 +244,26 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
       _draftMaxTimer = null;
       if (!_isCurrentDraftSave(generation, conversationId)) return;
       if (_draftSnapshotIsDirty(widget)) {
-        _requestScheduledDraftPersist(widget);
+        _requestScheduledDraftPersist(
+          widget,
+          generation: generation,
+          conversationId: conversationId,
+        );
         _scheduleDraftMaximum(generation, conversationId);
       }
     });
   }
 
-  bool _isCurrentDraftSave(int generation, String? conversationId) =>
+  bool get _isDraftComposing =>
+      _textController.value.composing.isValid &&
+      !_textController.value.composing.isCollapsed;
+
+  bool _isCurrentDraftSave(int generation, String conversationId) =>
       mounted &&
       generation == _draftSaveGeneration &&
-      conversationId != null &&
       widget.conversationId == conversationId &&
-      widget.editingMessageId == null;
+      widget.editingMessageId == null &&
+      !_isDraftComposing;
 
   bool _draftSnapshotIsDirty(ChatComposerWidget w) {
     final conversationId = w.conversationId;
@@ -263,51 +289,76 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
     _draftTimer = null;
     _draftMaxTimer?.cancel();
     _draftMaxTimer = null;
+    _draftRetryTimer?.cancel();
+    _draftRetryTimer = null;
+    _draftPersistPending.clear();
   }
 
-  void _requestScheduledDraftPersist(ChatComposerWidget w) {
-    if (_draftPersistInFlight) {
-      _draftPersistPending = true;
+  void _requestScheduledDraftPersist(
+    ChatComposerWidget w, {
+    required int generation,
+    required String conversationId,
+  }) {
+    if (!_isCurrentDraftSave(generation, conversationId) ||
+        !_draftSnapshotIsDirty(w)) {
       return;
     }
-    _draftPersistInFlight = true;
-    unawaited(
-      () async {
-        final saved = await _persistDraftSnapshotImmediately(w);
-        _draftPersistInFlight = false;
-        if (!mounted || widget.conversationId != w.conversationId) return;
-        if (saved) {
-          _draftRetryCount = 0;
-          if (_draftPersistPending) {
-            _draftPersistPending = false;
-            if (_draftSnapshotIsDirty(widget)) {
-              _requestScheduledDraftPersist(widget);
-            }
-          }
-          return;
-        }
-        // A storage failure gets one bounded retry of the latest snapshot.
-        _scheduleDraftRetry();
-        if (_draftPersistPending) {
-          _draftPersistPending = false;
-          _requestScheduledDraftPersist(widget);
-        }
-      }().catchError((Object error) {
-        _draftPersistInFlight = false;
+    if (!_draftPersistInFlightConversations.add(conversationId)) {
+      _draftPersistPending[conversationId] = (
+        generation: generation,
+        conversationId: conversationId,
+      );
+      return;
+    }
+    unawaited(() async {
+      var saved = false;
+      try {
+        saved = await _persistDraftSnapshotImmediately(
+          w,
+          expectedGeneration: generation,
+        );
+      } catch (error) {
         debugPrint('[ChatComposer] draft autosave failed: $error');
-        _scheduleDraftRetry();
-      }),
-    );
+      } finally {
+        _draftPersistInFlightConversations.remove(conversationId);
+      }
+
+      final pending = _draftPersistPending.remove(conversationId);
+      if (pending != null &&
+          _isCurrentDraftSave(pending.generation, pending.conversationId) &&
+          _draftSnapshotIsDirty(widget)) {
+        _requestScheduledDraftPersist(
+          widget,
+          generation: pending.generation,
+          conversationId: pending.conversationId,
+        );
+        return;
+      }
+      if (!_isCurrentDraftSave(generation, conversationId)) return;
+      if (saved) {
+        _draftRetryCount = 0;
+      } else {
+        _scheduleDraftRetry(generation, conversationId);
+      }
+    }());
   }
 
-  void _scheduleDraftRetry() {
-    if (!mounted || _draftRetryCount > 0) return;
+  void _scheduleDraftRetry(int generation, String conversationId) {
+    if (!_isCurrentDraftSave(generation, conversationId) ||
+        _draftRetryCount > 0) {
+      return;
+    }
     _draftRetryCount++;
-    _draftTimer?.cancel();
-    _draftTimer = Timer(const Duration(milliseconds: 500), () {
-      _draftTimer = null;
-      if (mounted && _draftSnapshotIsDirty(widget)) {
-        _requestScheduledDraftPersist(widget);
+    _draftRetryTimer?.cancel();
+    _draftRetryTimer = Timer(const Duration(milliseconds: 500), () {
+      _draftRetryTimer = null;
+      if (_isCurrentDraftSave(generation, conversationId) &&
+          _draftSnapshotIsDirty(widget)) {
+        _requestScheduledDraftPersist(
+          widget,
+          generation: generation,
+          conversationId: conversationId,
+        );
       }
     });
   }
@@ -316,7 +367,11 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
     final composing =
         _textController.value.composing.isValid &&
         !_textController.value.composing.isCollapsed;
-    if (_wasDraftComposing && !composing && widget.editingMessageId == null) {
+    if (!_wasDraftComposing && composing) {
+      _cancelDraftSaveTimers();
+    } else if (_wasDraftComposing &&
+        !composing &&
+        widget.editingMessageId == null) {
       _scheduleDraftSave();
     }
     _wasDraftComposing = composing;

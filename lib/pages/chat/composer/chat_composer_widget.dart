@@ -1393,9 +1393,11 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
 
   Timer? _draftTimer;
   Timer? _draftMaxTimer;
+  Timer? _draftRetryTimer;
   int _draftSaveGeneration = 0;
-  bool _draftPersistInFlight = false;
-  bool _draftPersistPending = false;
+  final Set<String> _draftPersistInFlightConversations = {};
+  final Map<String, ({int generation, String conversationId})>
+  _draftPersistPending = {};
   int _draftRetryCount = 0;
   bool _wasDraftComposing = false;
   bool _flushedDraftForBackground = false;
