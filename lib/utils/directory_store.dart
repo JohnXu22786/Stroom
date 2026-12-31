@@ -853,7 +853,7 @@ class DirectoryStore {
     Future<Uint8List> Function(String targetPath)? webReceipt,
   }) =>
       _run((s) async {
-        Future<void> verifyFile(
+        Future<int?> verifyFile(
           String source,
           String version,
           Uint8List? content,
@@ -889,15 +889,17 @@ class DirectoryStore {
               (nativeChanged != null && currentChanged != nativeChanged)) {
             throw DirectoryEntryUnavailable(source);
           }
+          return nativeChanged;
         }
 
         Future<void> verify() async {
+          int? primaryChanged;
           // Check the potentially large primary first. The companion text is
           // the last content read before stage publishes the replacement.
           if (guardPath != null) {
             final version = guardVersion;
             if (version == null) throw StateError('Missing guard version');
-            await verifyFile(
+            primaryChanged = await verifyFile(
               guardPath,
               version,
               guardBytes,
@@ -912,6 +914,15 @@ class DirectoryStore {
               expectedBytes,
               expectedFingerprint,
             );
+          }
+          if (guardPath != null && primaryChanged != null) {
+            final latest = await FileStat.stat(s.local(guardPath));
+            if (latest.type != FileSystemEntityType.file ||
+                latest.changed.microsecondsSinceEpoch != primaryChanged ||
+                '${latest.size}:${latest.modified.microsecondsSinceEpoch}' !=
+                    guardVersion) {
+              throw DirectoryEntryUnavailable(guardPath);
+            }
           }
         }
 

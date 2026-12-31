@@ -139,6 +139,36 @@ void main() {
       expect(await textPath.readAsBytes(), [67]);
     });
 
+    test('source edit rejects primary replacement after fingerprint check',
+        () async {
+      final primary = Uint8List.fromList([1, 2, 3]);
+      final originalText = Uint8List.fromList([65]);
+      await store.write('track.wav', primary);
+      await store.write('track.wav.txt', originalText);
+      final primaryPath = File('${base.path}/texts/track.wav');
+      final textPath = File('${base.path}/texts/track.wav.txt');
+
+      await expectLater(
+        store.edit(
+          'track.wav.txt',
+          Uint8List.fromList([66]),
+          source: 'track.wav.txt',
+          before: await store.version('track.wav.txt'),
+          prepare: (_) async {},
+          expectedBytes: originalText,
+          guardPath: 'track.wav',
+          guardVersion: await store.version('track.wav'),
+          guardFingerprint: await store.fingerprint('track.wav'),
+          afterPrimaryGuardCheck: () async {
+            await primaryPath.writeAsBytes([4, 5, 6, 7]);
+          },
+        ),
+        throwsA(isA<DirectoryEntryUnavailable>()),
+      );
+      expect(await primaryPath.readAsBytes(), [4, 5, 6, 7]);
+      expect(await textPath.readAsBytes(), originalText);
+    });
+
     test('renamed edit preserves an intervening destination', () async {
       await store.write('old.txt', bytes);
       await expectLater(
