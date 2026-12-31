@@ -45,7 +45,6 @@ Future<StroomMessage> externalizeConversationMedia(
       _mediaFileName(part, candidate.mimeType),
       candidate.bytes,
     );
-    index++;
     final source = part.data['source'];
     content.add(
       StroomContentPart(
