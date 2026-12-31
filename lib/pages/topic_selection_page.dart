@@ -243,7 +243,7 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
       final isZh = Localizations.localeOf(context).languageCode == 'zh';
       IslandFeedback.show(context,
           content: Text(isZh ? '助手已更新' : 'Assistant updated'),
-          kind: IslandFeedbackKind.info);
+          kind: IslandFeedbackKind.success);
     }
   }
 
