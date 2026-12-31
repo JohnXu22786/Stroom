@@ -91,7 +91,7 @@ class AnthropicProtocol implements ChatProtocol {
       final isCurrentUserMessage = messageIndex == currentUserMessageIndex;
       if (isCurrentUserMessage) attachmentBudget.allowCurrentBytes();
       final messageContent = contentCache?.contentFor(msg) ?? msg.content;
-      final toolCalls = msg.toolCalls;
+      final toolCalls = msg.requestToolCalls;
       final hasToolCalls = toolCalls != null && toolCalls.isNotEmpty;
 
       if (msg.attachments.isEmpty && !hasToolCalls) {

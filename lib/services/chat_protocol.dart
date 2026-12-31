@@ -940,7 +940,7 @@ int fixedRequestTextBodyReserve(
         }
       }
     }
-    for (final call in message.toolCalls ?? const []) {
+    for (final call in message.requestToolCalls ?? const []) {
       // Tool calls are expanded into provider-specific JSON objects. Reserve
       // each persisted string and arguments map plus ample per-call structure
       // so an older attachment cannot crowd out a tool result on a later turn.
@@ -1352,4 +1352,30 @@ String effectiveEndpointType(
     return providerEndpointType;
   }
   return 'openai';
+}
+
+/// Filters timeline-only receipts persisted by older releases from API history.
+extension RequestTools on ChatMessage {
+  List<ToolCallData>? get requestToolCalls {
+    final calls = toolCalls;
+    if (calls == null || !calls.any((call) => call.presentationOnly)) {
+      return calls;
+    }
+    return calls
+        .where((call) => !call.presentationOnly)
+        .toList(growable: false);
+  }
+}
+
+/// Adjusts Responses round boundaries after timeline-only receipts are removed.
+extension RequestToolRounds on List<ToolCallData> {
+  List<int>? requestRoundStarts(List<int>? starts) {
+    if (starts == null || !any((call) => call.presentationOnly)) return starts;
+    return [
+      for (final start in starts)
+        take(start.clamp(0, length).toInt())
+            .where((call) => !call.presentationOnly)
+            .length,
+    ];
+  }
 }
