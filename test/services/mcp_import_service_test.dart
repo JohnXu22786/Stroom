@@ -103,4 +103,43 @@ void main() {
     expect(first, isNot(contains('alpha-secret')));
     expect(second, isNot(contains('beta-secret')));
   });
+
+  test('sanitizes and bounds review reports before persistence', () {
+    final configs = McpImportService.parse(
+      '{"mcpServers":{"local":{"command":"npx","args":["@sample/server","--token","private-argument"],"env":{"TOKEN":"private-env","SHORT":"q7"}},"remote":{"url":"https://example.test/private/path?token=private-url","headers":{"Authorization":"private-header"}}}}',
+    );
+    final report = McpImportService.sanitizeReviewReport(
+      'Avoid private-env and private-header. Found https://example.test/private/path?token=private-url. Also private-argument and Bearer abcdefghijklmnop. api_key=abcdef1234567890 token:fedcba0987654321 short value q7.',
+      configs,
+    );
+    expect(report, isNot(contains('private-env')));
+    expect(report, isNot(contains('private-header')));
+    expect(report, isNot(contains('private-url')));
+    expect(report, isNot(contains('private/path')));
+    expect(report, isNot(contains('private-argument')));
+    expect(report, isNot(contains('abcdefghijklmnop')));
+    expect(report, isNot(contains('abcdef1234567890')));
+    expect(report, isNot(contains('fedcba0987654321')));
+    expect(report, isNot(contains('q7')));
+    expect(report, contains('example.test'));
+    expect(McpImportService.sanitizeReviewReport('x' * 5000, configs).length,
+        4000);
+  });
+
+  test('invalidates prior review records when a config is edited', () {
+    final invalidated = McpImportService.invalidateReviewRecord(
+      {
+        'status': 'reviewed',
+        'provider': 'Example',
+        'model': 'model-1',
+        'report': 'Previous report',
+        'reviewedAt': '2026-01-01T00:00:00Z',
+      },
+      at: DateTime.utc(2026, 2, 3),
+    );
+    expect(invalidated['status'], 'invalidated');
+    expect(invalidated['invalidatedAt'], '2026-02-03T00:00:00.000Z');
+    expect(invalidated['report'], 'Previous report');
+    expect(invalidated['provider'], 'Example');
+  });
 }

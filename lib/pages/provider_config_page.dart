@@ -686,11 +686,15 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
                       reviewRecord['status'] == 'reviewed' ? '导入审核记录' : '导入记录'),
                   content: SingleChildScrollView(
                     child: Text([
-                      reviewRecord['status'] == 'reviewed'
-                          ? '状态：AI 已审核'
-                          : '状态：跳过 AI 审核',
+                      switch (reviewRecord['status']) {
+                        'reviewed' => '状态：AI 已审核',
+                        'invalidated' => '状态：此前审核已失效，配置编辑后未重新审核',
+                        _ => '状态：跳过 AI 审核',
+                      },
                       if (reviewRecord['reviewedAt'] is String)
                         '时间：${reviewRecord['reviewedAt']}',
+                      if (reviewRecord['invalidatedAt'] is String)
+                        '失效时间：${reviewRecord['invalidatedAt']}',
                       if (reviewRecord['provider'] is String &&
                           reviewRecord['model'] is String)
                         '模型：${reviewRecord['provider']} / ${reviewRecord['model']}',
@@ -1313,6 +1317,8 @@ class _McpImportDialogState extends ConsumerState<_McpImportDialog> {
         if (report.trim().isEmpty) {
           throw const FormatException('模型返回了空审核报告');
         }
+        final safeReport =
+            McpImportService.sanitizeReviewReport(report, configs);
         if (!mounted) return;
         setState(() => _busy = false);
         final accepted = await showDialog<bool>(
@@ -1321,7 +1327,7 @@ class _McpImportDialogState extends ConsumerState<_McpImportDialog> {
                   title: const Text('AI 审核建议'),
                   content: SingleChildScrollView(
                       child: Text(
-                          '$report\n\n此建议仅覆盖可见配置摘要；未检查源代码或传递依赖，也不代表安全或可信。')),
+                          '$safeReport\n\n此建议仅覆盖可见配置摘要；未检查源代码或传递依赖，也不代表安全或可信。')),
                   actions: [
                     TextButton(
                         onPressed: () => Navigator.pop(context, false),
@@ -1336,7 +1342,7 @@ class _McpImportDialogState extends ConsumerState<_McpImportDialog> {
             status: 'reviewed',
             provider: approvedTarget.providerName,
             model: approvedTarget.modelId,
-            report: report,
+            report: safeReport,
           );
           await _finishImport(configs);
         }
@@ -1817,15 +1823,18 @@ class _McpConfigCard extends StatelessWidget {
                         if (reviewRecord != null) ...[
                           const SizedBox(height: 3),
                           Text(
-                            reviewRecord!['status'] == 'reviewed'
-                                ? '导入审核：已审核 · ${reviewRecord!['reviewedAt'] ?? ''}'
-                                : '导入审核：已跳过 · ${reviewRecord!['reviewedAt'] ?? ''}',
+                            switch (reviewRecord!['status']) {
+                              'reviewed' =>
+                                '导入审核：已审核 · ${reviewRecord!['reviewedAt'] ?? ''}',
+                              'invalidated' =>
+                                '导入审核：已失效 · ${reviewRecord!['invalidatedAt'] ?? ''}',
+                              _ =>
+                                '导入审核：已跳过 · ${reviewRecord!['reviewedAt'] ?? ''}',
+                            },
                             style: TextStyle(
                               fontSize: 11,
                               color: cs.onSurfaceVariant,
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
                           ),
                         ],
                       ],
