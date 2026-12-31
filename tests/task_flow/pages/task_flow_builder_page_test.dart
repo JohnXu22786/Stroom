@@ -74,8 +74,8 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    FilledButton startButton() =>
-        tester.widget<FilledButton>(find.byType(FilledButton));
+    FilledButton startButton() => tester
+        .widget<FilledButton>(find.byKey(const Key('taskflow_start_run')));
 
     expect(startButton().onPressed, isNull);
     final urlField = find.byType(TextField).first;
@@ -140,12 +140,21 @@ void main() {
     await flows.saveFlow(flow);
     final initialWrites = flows.writes;
     await _open(tester, flows, flow.id);
-    await tester.ensureVisible(find.byTooltip('步骤 2 操作'));
+    await tester.scrollUntilVisible(
+      find.byTooltip('步骤 2 操作'),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('步骤 2 操作'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('删除功能块'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byTooltip('步骤 2 操作'),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
     final cards = tester.widgetList<FlowBlockCard>(find.byType(FlowBlockCard));
     expect(cards.map((card) => card.block.id), ['download', 'recognition']);
     expect(cards.last.block.params['modelRef'],
@@ -157,6 +166,11 @@ void main() {
     expect(flows.getFlow(flow.id)!.blocks, hasLength(3));
     await tester.tap(find.byTooltip('撤销'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byTooltip('步骤 3 操作'),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
     final restored =
         tester.widgetList<FlowBlockCard>(find.byType(FlowBlockCard));
     expect(restored.map((card) => card.block.id),
@@ -278,14 +292,14 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byType(FlowBlockCard).first);
+    await tester.tap(find.text('Assistant Chat'));
     await tester.pumpAndSettle();
     expect(find.text('Assistant: '), findsOneWidget);
     expect(find.text('(Not set)'), findsOneWidget);
     await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
 
-    final ttsCard = find.byType(FlowBlockCard).last;
+    final ttsCard = find.text('Speech Synthesis');
     await tester.ensureVisible(ttsCard);
     await tester.pumpAndSettle();
     await tester.tap(ttsCard);
@@ -362,7 +376,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byType(FlowBlockCard));
+    await tester.tap(find.text('Assistant Chat'));
     await tester.pumpAndSettle();
 
     final dialog = find.byType(AlertDialog);
@@ -420,10 +434,65 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('复制功能块'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byTooltip('步骤 2 操作'),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
     final edited = tester.widgetList<FlowBlockCard>(find.byType(FlowBlockCard));
     expect(edited, hasLength(2));
     expect(edited.last.block.id, isNot(draft.blocks.single.id));
     expect(draft.blocks, hasLength(1));
     expect(flows.writes, 0);
+  });
+
+  testWidgets('narrow large-text edit layout keeps add action above keyboard',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final flows = _Flows();
+    final flow = TaskFlowDefinition(
+      name: 'Keyboard flow',
+      blocks: [
+        TaskFlowBlock(typeKey: BlockType.audioSeparation),
+        TaskFlowBlock(typeKey: BlockType.asr),
+      ],
+    );
+    await flows.saveFlow(flow);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [taskFlowListProvider.overrideWith((_) => flows)],
+        child: MaterialApp(
+          locale: const Locale('en', 'US'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: const TextScaler.linear(1.6),
+              viewInsets: const EdgeInsets.only(bottom: 260),
+            ),
+            child: child!,
+          ),
+          home: TaskFlowBuilderPage(flowId: flow.id),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(TextField).first);
+    await tester.enterText(find.byType(TextField).first, 'Focused flow');
+    await tester.pumpAndSettle();
+
+    final addAction = find.widgetWithText(FilledButton, 'Add block');
+    expect(addAction, findsOneWidget);
+    expect(tester.getRect(addAction).bottom, lessThanOrEqualTo(380));
+    await tester.scrollUntilVisible(
+      find.text('Speech Recognition'),
+      80,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(tester.takeException(), isNull);
   });
 }

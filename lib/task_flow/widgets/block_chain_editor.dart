@@ -9,7 +9,6 @@ import '../models/task_flow_chain_editor.dart';
 import '../models/flow_temporary_output.dart';
 import '../utils/task_flow_localization.dart';
 import 'flow_block_card.dart';
-import 'io_type_indicator.dart';
 import '../../l10n/app_localizations.dart';
 
 import '../../widgets/constrained_text.dart';
@@ -97,105 +96,107 @@ class BlockChainEditor extends StatelessWidget {
                   ],
                 ),
               ),
-              if (temporaryOutputIndices.isNotEmpty)
-                Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: _buildTemporaryOutputControl(context, allTemporary),
+              CustomPaint(
+                painter: _TimelineRailPainter(
+                  Theme.of(context).colorScheme.outlineVariant,
+                  Directionality.of(context),
                 ),
-              _buildInitialInputCard(context),
-              ...List.generate(blocks.length, (index) {
-                final block = blocks[index];
-                final displayIndex = index + 1;
-                final isLast = index == blocks.length - 1;
-                return Column(
-                  key: ValueKey(block.id),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (onInsertBlock != null && index == 0)
-                      _buildInsertControl(context, index),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SizedBox(
-                          width: 48,
-                          child: Center(
-                            child: Container(
-                              width: 32,
-                              height: 32,
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .surfaceContainerHighest,
-                                shape: BoxShape.circle,
+                    _buildInitialInputCard(context),
+                    if (blocks.isNotEmpty && onInsertBlock != null)
+                      _buildInsertControl(context, 0),
+                    ...List.generate(blocks.length, (index) {
+                      final block = blocks[index];
+                      final displayIndex = index + 1;
+                      final isLast = index == blocks.length - 1;
+                      return Column(
+                        key: ValueKey(block.id),
+                        children: [
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              SizedBox(
+                                width: 48,
+                                child: Center(
+                                  child: _buildTimelineMarker(
+                                    context,
+                                    '$displayIndex',
+                                  ),
+                                ),
                               ),
-                              child: Text(
-                                '$displayIndex',
-                                style: Theme.of(context).textTheme.labelLarge,
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: FlowBlockCard(
+                                  block: block,
+                                  index: displayIndex,
+                                  isFirst: index == 0,
+                                  isLast: isLast,
+                                  onTemporaryOutputChanged:
+                                      isFlowTemporaryOutputEligible(
+                                              blocks, index)
+                                          ? (enabled) =>
+                                              onTemporaryOutputChanged?.call(
+                                                  index, enabled)
+                                          : null,
+                                  selected: selectedBlockId == block.id,
+                                  validationMessage: (() {
+                                    final issue = issues
+                                        .where((issue) =>
+                                            issue.blockId == block.id)
+                                        .firstOrNull;
+                                    return issue == null
+                                        ? null
+                                        : localizedChainIssueMessage(
+                                            issue,
+                                            blocks,
+                                            inputType,
+                                            strings,
+                                          );
+                                  })(),
+                                  onTap: () => onEditBlock(index),
+                                  onSettings: () => onEditBlock(index),
+                                  onReplace: () =>
+                                      _showReplaceBlockSheet(context, index),
+                                  onDelete: () => onDeleteBlock(index),
+                                  onDuplicate: onDuplicateBlock == null
+                                      ? null
+                                      : () => onDuplicateBlock!(index),
+                                  onMoveUp: index == 0 || onMoveBlock == null
+                                      ? null
+                                      : () => onMoveBlock!(index, index - 1),
+                                  onMoveDown: isLast || onMoveBlock == null
+                                      ? null
+                                      : () => onMoveBlock!(index, index + 1),
+                                  onInsertBefore: onInsertBlock == null
+                                      ? null
+                                      : () => _showAddBlockSheet(
+                                            context,
+                                            insertIndex: index,
+                                          ),
+                                  onInsertAfter: onInsertBlock == null
+                                      ? null
+                                      : () => _showAddBlockSheet(
+                                            context,
+                                            insertIndex: index + 1,
+                                          ),
+                                ),
                               ),
-                            ),
+                            ],
                           ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: FlowBlockCard(
-                            block: block,
-                            index: displayIndex,
-                            isFirst: true,
-                            isLast: isLast,
-                            onTemporaryOutputChanged:
-                                isFlowTemporaryOutputEligible(blocks, index)
-                                    ? (enabled) => onTemporaryOutputChanged
-                                        ?.call(index, enabled)
-                                    : null,
-                            selected: selectedBlockId == block.id,
-                            validationMessage: (() {
-                              final issue = issues
-                                  .where((issue) => issue.blockId == block.id)
-                                  .firstOrNull;
-                              return issue == null
-                                  ? null
-                                  : localizedChainIssueMessage(
-                                      issue,
-                                      blocks,
-                                      inputType,
-                                      strings,
-                                    );
-                            })(),
-                            onTap: () => onEditBlock(index),
-                            onSettings: () => onEditBlock(index),
-                            onReplace: () =>
-                                _showReplaceBlockSheet(context, index),
-                            onDelete: () => onDeleteBlock(index),
-                            onDuplicate: onDuplicateBlock == null
-                                ? null
-                                : () => onDuplicateBlock!(index),
-                            onMoveUp: index == 0 || onMoveBlock == null
-                                ? null
-                                : () => onMoveBlock!(index, index - 1),
-                            onMoveDown: isLast || onMoveBlock == null
-                                ? null
-                                : () => onMoveBlock!(index, index + 1),
-                            onInsertBefore: onInsertBlock == null
-                                ? null
-                                : () => _showAddBlockSheet(
-                                      context,
-                                      insertIndex: index,
-                                    ),
-                            onInsertAfter: onInsertBlock == null
-                                ? null
-                                : () => _showAddBlockSheet(
-                                      context,
-                                      insertIndex: index + 1,
-                                    ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (onInsertBlock != null && !isLast)
-                      _buildInsertControl(context, index + 1),
+                          if (onInsertBlock != null && !isLast)
+                            _buildInsertControl(context, index + 1),
+                        ],
+                      );
+                    }),
                   ],
-                );
-              }),
+                ),
+              ),
+              if (temporaryOutputIndices.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                _buildTemporaryOutputControl(context, allTemporary),
+              ],
             ],
           ),
         ),
@@ -213,7 +214,6 @@ class BlockChainEditor extends StatelessWidget {
     return Tooltip(
       message: AppLocalizations.of(context)!.taskFlowUiTemporaryCleanupTooltip,
       child: Row(
-        mainAxisSize: MainAxisSize.min,
         children: [
           Checkbox(
             tristate: true,
@@ -225,9 +225,11 @@ class BlockChainEditor extends StatelessWidget {
                 : (_) =>
                     onTemporaryOutputsChanged!(value == true ? false : true),
           ),
-          Text(
-            AppLocalizations.of(context)!.taskFlowUiTemporaryFiles,
-            style: Theme.of(context).textTheme.labelMedium,
+          Expanded(
+            child: Text(
+              AppLocalizations.of(context)!.taskFlowUiTemporaryFiles,
+              style: Theme.of(context).textTheme.labelMedium,
+            ),
           ),
         ],
       ),
@@ -237,170 +239,146 @@ class BlockChainEditor extends StatelessWidget {
   Widget _buildInitialInputCard(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final strings = AppLocalizations.of(context)!;
-    const inputTypeDropdownIconSize = 18.0;
-    const inputTypeDropdownHorizontalPadding = 8.0;
-    final inputTypeStyle = TextStyle(
-      fontSize: 12,
-      fontWeight: FontWeight.w500,
-      fontFamily: Theme.of(context).textTheme.bodyMedium?.fontFamily,
-      color: cs.primary,
-    );
-    final inputIcon = Container(
-      width: 40,
-      height: 40,
-      decoration: BoxDecoration(
-        color: cs.primaryContainer,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Icon(Icons.input, size: 20, color: cs.onPrimaryContainer),
-    );
-    final inputLabel = Text(
-      strings.taskFlowUiInitialInput,
-      style: TextStyle(
-        fontSize: 14,
-        fontWeight: FontWeight.w600,
-        color: cs.onSurface,
-      ),
-    );
-    final inputTypeDropdown = Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: inputTypeDropdownHorizontalPadding,
-        vertical: 4,
-      ),
-      decoration: BoxDecoration(
-        color: cs.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: cs.outlineVariant),
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<IOType>(
-          dropdownColor: StroomMenuStyle.surface(context),
-          borderRadius: StroomMenuStyle.borderRadius,
-          // Stored url/any display as text; file remains selectable.
-          // The value must exist in items.
-          value: inputType.userFacing,
-          isDense: true,
-          iconSize: inputTypeDropdownIconSize,
-          icon: Icon(
-            Icons.arrow_drop_down,
-            size: inputTypeDropdownIconSize,
-            color: cs.primary,
-          ),
-          style: inputTypeStyle,
-          onChanged: (type) {
-            if (type != null) onInputTypeChanged(type);
-          },
-          items: _inputTypeOptions.map((type) {
-            return DropdownMenuItem(
-              value: type,
-              child: ConstrainedText(
-                localizedIoTypeLabel(type, strings),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            );
-          }).toList(),
-        ),
+    final typeDropdown = DropdownButtonHideUnderline(
+      child: DropdownButton<IOType>(
+        dropdownColor: StroomMenuStyle.surface(context),
+        borderRadius: StroomMenuStyle.borderRadius,
+        value: inputType.userFacing,
+        isDense: true,
+        isExpanded: true,
+        icon: Icon(Icons.keyboard_arrow_down, color: cs.primary),
+        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+              color: cs.primary,
+            ),
+        onChanged: (type) {
+          if (type != null) onInputTypeChanged(type);
+        },
+        items: _inputTypeOptions.map((type) {
+          return DropdownMenuItem(
+            value: type,
+            child: ConstrainedText(
+              localizedIoTypeLabel(type, strings),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          );
+        }).toList(),
       ),
     );
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Card(
-          elevation: 0,
-          color: cs.surfaceContainerLow,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    final labelWidth = _measureTextWidth(
-                      context,
-                      strings.taskFlowUiInitialInput,
-                      inputLabel.style!,
-                    );
-                    final widestTypeLabelWidth = _inputTypeOptions
-                        .map(
-                          (type) => _measureTextWidth(
-                            context,
-                            localizedIoTypeLabel(type, strings),
-                            inputTypeStyle,
-                          ),
-                        )
-                        .reduce((width, next) => width > next ? width : next);
-                    final dropdownWidth = widestTypeLabelWidth +
-                        inputTypeDropdownIconSize +
-                        inputTypeDropdownHorizontalPadding * 2;
-                    final rowWidth = 48 + 12 + labelWidth + dropdownWidth;
-                    final textScale =
-                        MediaQuery.textScalerOf(context).scale(14) / 14;
-                    if (textScale > 1 && constraints.maxWidth < rowWidth) {
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Row(
-                            children: [
-                              inputIcon,
-                              const SizedBox(width: 10),
-                              Expanded(child: inputLabel),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Align(
-                            alignment: AlignmentDirectional.centerEnd,
-                            child: inputTypeDropdown,
-                          ),
-                        ],
-                      );
-                    }
-                    return Row(
-                      children: [
-                        inputIcon,
-                        const SizedBox(width: 10),
-                        Expanded(child: inputLabel),
-                        inputTypeDropdown,
-                      ],
-                    );
-                  },
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Flexible(
-                      child: IOTypeIndicator(
-                        type: inputType.userFacing,
-                        isInput: false,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: Text(
-                    AppLocalizations.of(context)!.taskFlowUiUserFlowInput,
-                    style: TextStyle(
-                      fontSize: 9,
-                      color: cs.tertiary.withValues(alpha: 0.6),
-                    ),
+        SizedBox(
+          width: 48,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Positioned.fill(
+                child: Center(
+                  child: Container(
+                    width: 1,
+                    color: cs.outlineVariant,
                   ),
                 ),
-              ],
+              ),
+              _buildTimelineMarker(context, '0'),
+            ],
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Card(
+            elevation: 0,
+            color: cs.surfaceContainerLow,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final stackType = constraints.maxWidth < 280 ||
+                      MediaQuery.textScalerOf(context).scale(14) / 14 > 1.3;
+                  final leading = Row(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: cs.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(
+                          Icons.input,
+                          size: 20,
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              strings.taskFlowUiInitialInput
+                                  .replaceFirst(RegExp(r'^0\.?\s*'), ''),
+                              style: Theme.of(context).textTheme.titleSmall,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              strings.taskFlowUiUserFlowInput,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall
+                                  ?.copyWith(color: cs.onSurfaceVariant),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  );
+                  if (stackType) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        leading,
+                        const SizedBox(height: 4),
+                        Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: SizedBox(width: 112, child: typeDropdown),
+                        ),
+                      ],
+                    );
+                  }
+                  return Row(
+                    children: [
+                      Expanded(child: leading),
+                      const SizedBox(width: 4),
+                      SizedBox(width: 112, child: typeDropdown),
+                    ],
+                  );
+                },
+              ),
             ),
           ),
         ),
-        if (blocks.isNotEmpty) ...[
-          const SizedBox(height: 4),
-          Icon(Icons.arrow_downward, size: 18, color: cs.onSurfaceVariant),
-          const SizedBox(height: 4),
-        ],
       ],
+    );
+  }
+
+  Widget _buildTimelineMarker(BuildContext context, String label) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      width: 32,
+      height: 32,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerHighest,
+        shape: BoxShape.circle,
+      ),
+      child: Text(label, style: Theme.of(context).textTheme.labelLarge),
     );
   }
 
@@ -421,7 +399,7 @@ class BlockChainEditor extends StatelessWidget {
         ),
         child: SizedBox(
           width: double.infinity,
-          child: FilledButton.icon(
+          child: FilledButton.tonalIcon(
             onPressed: () => _showAddBlockSheet(context),
             icon: const Icon(Icons.add),
             label: ConstrainedText(
@@ -441,18 +419,6 @@ class BlockChainEditor extends StatelessWidget {
     );
   }
 
-  double _measureTextWidth(BuildContext context, String text, TextStyle style) {
-    final painter = TextPainter(
-      text: TextSpan(text: text, style: style),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-      locale: Localizations.localeOf(context),
-    )..layout();
-    final width = painter.width;
-    painter.dispose();
-    return width;
-  }
-
   Widget _buildInsertControl(BuildContext context, int index) {
     final compatible = _insertionCandidates(index).isNotEmpty;
     return Tooltip(
@@ -463,16 +429,50 @@ class BlockChainEditor extends StatelessWidget {
         children: [
           SizedBox(
             width: 48,
-            child: IconButton.filledTonal(
-              key: ValueKey('insert-block-$index'),
-              onPressed: compatible
-                  ? () => _showAddBlockSheet(context, insertIndex: index)
-                  : null,
-              icon: const Icon(Icons.add, size: 16),
-              tooltip: AppLocalizations.of(context)!
-                  .taskFlowUiInsertBlockBefore(index + 1),
-              constraints: const BoxConstraints.tightFor(width: 48, height: 48),
-              padding: EdgeInsets.zero,
+            child: Column(
+              children: [
+                Container(
+                  width: 1,
+                  height: 8,
+                  color: Theme.of(context).colorScheme.outlineVariant,
+                ),
+                IconButton(
+                  key: ValueKey('insert-block-$index'),
+                  onPressed: compatible
+                      ? () => _showAddBlockSheet(context, insertIndex: index)
+                      : null,
+                  icon: Container(
+                    width: 24,
+                    height: 24,
+                    decoration: BoxDecoration(
+                      color: compatible
+                          ? Theme.of(context).colorScheme.primaryContainer
+                          : Theme.of(context)
+                              .colorScheme
+                              .surfaceContainerHighest,
+                      shape: BoxShape.circle,
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(
+                      Icons.add,
+                      size: 16,
+                      color: compatible
+                          ? Theme.of(context).colorScheme.onPrimaryContainer
+                          : Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  tooltip: AppLocalizations.of(context)!
+                      .taskFlowUiInsertBlockBefore(index + 1),
+                  constraints:
+                      const BoxConstraints.tightFor(width: 48, height: 48),
+                  padding: EdgeInsets.zero,
+                ),
+                Container(
+                  width: 1,
+                  height: 8,
+                  color: Theme.of(context).colorScheme.outlineVariant,
+                ),
+              ],
             ),
           ),
           const SizedBox(width: 12),
@@ -769,4 +769,24 @@ class BlockChainEditor extends StatelessWidget {
       ),
     );
   }
+}
+
+class _TimelineRailPainter extends CustomPainter {
+  const _TimelineRailPainter(this.color, this.textDirection);
+
+  final Color color;
+  final TextDirection textDirection;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1;
+    final x = textDirection == TextDirection.ltr ? 24.0 : size.width - 24;
+    canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
+  }
+
+  @override
+  bool shouldRepaint(_TimelineRailPainter oldDelegate) =>
+      oldDelegate.color != color || oldDelegate.textDirection != textDirection;
 }

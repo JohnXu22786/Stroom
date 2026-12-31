@@ -9,6 +9,7 @@ import 'package:stroom/task_flow/models/block_type_definition.dart';
 import 'package:stroom/task_flow/models/io_type.dart';
 import 'package:stroom/task_flow/models/task_flow_definition.dart';
 import 'package:stroom/task_flow/widgets/block_chain_editor.dart';
+import 'package:stroom/task_flow/widgets/flow_block_card.dart';
 import 'package:stroom/task_flow/utils/task_flow_localization.dart';
 
 void main() {
@@ -58,6 +59,11 @@ void main() {
     ));
     await tester.tap(find.byTooltip('步骤 2 操作'));
     await tester.pumpAndSettle();
+    expect(find.text(AppLocalizationsZh().taskFlowUiMoveUp), findsOneWidget);
+    expect(
+      find.text(AppLocalizationsZh().taskFlowUiMoveUpDisabled),
+      findsNothing,
+    );
     await tester.tap(find.text('删除功能块'));
     await tester.pumpAndSettle();
     expect(removed, 1);
@@ -98,10 +104,17 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('insert-block-1')));
     await tester.pumpAndSettle();
-    expect(find.text('助手对话'), findsOneWidget);
-    expect(find.text('语音合成'), findsNothing);
-    expect(find.text('下载网页资源'), findsNothing);
-    expect(find.textContaining('下一步需要: 文本'), findsOneWidget);
+    final sheet = find.byType(DraggableScrollableSheet);
+    expect(find.descendant(of: sheet, matching: find.text('助手对话')),
+        findsOneWidget);
+    expect(
+        find.descendant(of: sheet, matching: find.text('语音合成')), findsNothing);
+    expect(find.descendant(of: sheet, matching: find.text('下载网页资源')),
+        findsNothing);
+    expect(
+      find.descendant(of: sheet, matching: find.textContaining('下一步需要: 文本')),
+      findsOneWidget,
+    );
     await tester.tap(find.text('助手对话'));
     await tester.pumpAndSettle();
     expect(position, 1);
@@ -175,6 +188,11 @@ void main() {
       ),
     ));
 
+    await tester.scrollUntilVisible(
+      find.text('Arquivos intermediários temporários'),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(tester.takeException(), isNull);
     final bottomBar = find.byType(SafeArea);
     expect(
@@ -182,7 +200,9 @@ void main() {
       findsNothing,
     );
     final checkbox = tester.getRect(find.byType(Checkbox));
+    final lastStep = tester.getRect(find.byType(FlowBlockCard).last);
     final addButton = tester.getRect(find.byType(FilledButton));
+    expect(checkbox.top, greaterThan(lastStep.bottom));
     expect(addButton.left, closeTo(16, 1));
     expect(addButton.right, closeTo(304, 1));
     expect(addButton.top, greaterThan(checkbox.bottom));
