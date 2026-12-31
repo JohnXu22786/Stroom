@@ -65,6 +65,7 @@ class _NotificationFlowOverlayState
   late final AnimationController _flight;
   late final AnimationController _surfaceMorph;
   late final AnimationController _ballStatus;
+  late final AnimationController _islandEntry;
   NotificationPayload? _ballStatusPayload;
   List<NotificationPayload>? _morphItems;
   Rect? _morphFrom;
@@ -104,6 +105,13 @@ class _NotificationFlowOverlayState
       vsync: this,
       duration: const Duration(milliseconds: 1250),
     )..value = 1;
+    _islandEntry = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 662),
+      value: 1,
+    )..addStatusListener((status) {
+        if (status == AnimationStatus.completed) _resumeDwellTimer();
+      });
     _surfaceMorph = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 440),
@@ -129,6 +137,9 @@ class _NotificationFlowOverlayState
     _animationDuration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : _flightDuration;
+    _islandEntry.duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 662);
   }
 
   @override
@@ -222,6 +233,8 @@ class _NotificationFlowOverlayState
 
   void _hidePreview() {
     _flight.reset();
+    _islandEntry.stop();
+    _islandEntry.value = 1;
     _cancelSurfaceMorph();
     _cancelBallStatus();
     _pendingIsland = false;
@@ -276,6 +289,8 @@ class _NotificationFlowOverlayState
   }
 
   void _fly() {
+    _islandEntry.stop();
+    _islandEntry.value = 1;
     _dwellTimer?.cancel();
     if (_animationDuration == Duration.zero) {
       _arrive();
@@ -292,7 +307,8 @@ class _NotificationFlowOverlayState
       _pendingIsland = true;
       return;
     }
-    if (_mode != _OverlayMode.island) {
+    final freshIsland = _mode != _OverlayMode.island;
+    if (freshIsland) {
       _burst.reset();
       _hasBall =
           _mode == _OverlayMode.ball && !_previewActive && _storedCount > 0;
@@ -306,13 +322,16 @@ class _NotificationFlowOverlayState
     setState(() {
       _mode = _OverlayMode.island;
       _dragOffset = Offset.zero;
+      if (freshIsland) _islandEntry.forward(from: 0);
     });
-    _resumeDwellTimer();
+    if (!freshIsland) _resumeDwellTimer();
   }
 
   void _openBanner({bool fromBall = false}) {
     if (_mode == _OverlayMode.banner || _morphActive) return;
     _pendingIsland = false;
+    _islandEntry.stop();
+    _islandEntry.value = 1;
     _surfaceMorph.stop();
     _surfaceMorph.duration = _animationDuration == Duration.zero
         ? Duration.zero
@@ -498,7 +517,7 @@ class _NotificationFlowOverlayState
     if (_mode == _OverlayMode.island && !fromBall) {
       final width = math.min(_islandWidth, size.width - 24);
       return Rect.fromLTWH(
-          (size.width - width) / 2, topInset + 12, width, _islandHeight);
+          (size.width - width) / 2, topInset + 4, width, _islandHeight);
     }
     final top = _clampedBallTop(
         size, MediaQuery.viewInsetsOf(context).bottom, _ballVerticalFraction);
@@ -555,6 +574,7 @@ class _NotificationFlowOverlayState
     if (!mounted ||
         _paused ||
         _mode != _OverlayMode.island ||
+        _islandEntry.isAnimating ||
         _draggingIsland) {
       return;
     }
@@ -608,7 +628,7 @@ class _NotificationFlowOverlayState
   void _endIslandDrag(DragEndDetails details, Size size) {
     final origin = Offset(
       size.width / 2,
-      MediaQuery.paddingOf(context).top + 42,
+      MediaQuery.paddingOf(context).top + 28,
     );
     final draggedCenter = origin + _dragOffset;
     final ballTop = _clampedBallTop(
@@ -786,6 +806,8 @@ class _NotificationFlowOverlayState
     ref.listen(inAppNotificationsEnabledProvider, (previous, enabled) {
       if (!enabled && !_previewActive) {
         _flight.reset();
+        _islandEntry.stop();
+        _islandEntry.value = 1;
         _cancelSurfaceMorph();
         _cancelBallStatus();
         _dwellTimer?.cancel();
@@ -819,6 +841,8 @@ class _NotificationFlowOverlayState
           next.isEmpty &&
           (_mode != _OverlayMode.hidden || _morphActive)) {
         _cancelSurfaceMorph();
+        _islandEntry.stop();
+        _islandEntry.value = 1;
         _dwellTimer?.cancel();
         _flight.reset();
         _cancelBallStatus();
@@ -844,9 +868,9 @@ class _NotificationFlowOverlayState
 
     final colorScheme = Theme.of(context).colorScheme;
     final ballTop = _clampedBallTop(size, bottomInset, _ballVerticalFraction);
-    final islandTop = media.padding.top + 12;
-    final islandLeft =
-        ((size.width - math.min(_islandWidth, size.width - 24)) / 2);
+    final bannerTop = media.padding.top + 12;
+    final titleCenterY = media.padding.top + 28;
+    final islandRestTop = titleCenterY - _islandHeight / 2;
     final ballLeft = _ballOnLeft
         ? media.padding.left + _horizontalInset
         : size.width - media.padding.right - _horizontalInset - _ballSize;
@@ -875,7 +899,7 @@ class _NotificationFlowOverlayState
                   child: Align(
                     alignment: Alignment.topCenter,
                     child: Padding(
-                      padding: EdgeInsets.only(top: islandTop),
+                      padding: EdgeInsets.only(top: bannerTop),
                       child: GestureDetector(
                         onTap: () {},
                         child: KeyedSubtree(
@@ -904,7 +928,7 @@ class _NotificationFlowOverlayState
                 child: Align(
                   alignment: Alignment.topCenter,
                   child: Padding(
-                    padding: EdgeInsets.only(top: islandTop),
+                    padding: EdgeInsets.only(top: bannerTop),
                     child: KeyedSubtree(
                       key: _bannerMeasureKey,
                       child: _buildBanner(
@@ -937,8 +961,7 @@ class _NotificationFlowOverlayState
                 builder: (context, child) {
                   final t = Curves.easeInOutCubic.transform(_flight.value);
                   final start =
-                      Offset(size.width / 2, islandTop + _islandHeight / 2) +
-                          _dragOffset;
+                      Offset(size.width / 2, titleCenterY) + _dragOffset;
                   final end = destination + const Offset(28, 28);
                   final mid = Offset(end.dx, start.dy);
                   final center = start * ((1 - t) * (1 - t)) +
@@ -962,95 +985,145 @@ class _NotificationFlowOverlayState
                                   color: colorScheme.primary))));
                 })
           else if (!_morphActive && isOrbVisible)
-            AnimatedPositioned(
-              duration: _draggingIsland || _draggingBall
-                  ? Duration.zero
-                  : _animationDuration,
-              curve: Curves.easeOutCubic,
-              left: (island ? islandLeft : ballLeft) + _dragOffset.dx,
-              top: (island ? islandTop : ballTop) + _dragOffset.dy,
-              width: island ? islandWidth : _ballSize,
-              height: island ? _islandHeight : _ballSize,
-              child: GestureDetector(
-                onTap: _openBanner,
-                onPanStart: (_) {
-                  if (island) {
-                    _startIslandDrag();
-                  } else {
-                    _draggingBall = true;
-                  }
-                },
-                onPanCancel: () {
-                  _draggingIsland = _draggingBall = false;
-                  setState(() => _dragOffset = Offset.zero);
-                  _resumeDwellTimer();
-                },
-                onPanUpdate: (details) {
-                  setState(() {
-                    _dragOffset += details.delta;
-                    if (!island) {
-                      _dragOffset = Offset(
-                          _dragOffset.dx
-                              .clamp(16 - ballLeft, size.width - 72 - ballLeft)
-                              .toDouble(),
-                          _clampedBallTop(size, bottomInset,
-                                  (ballTop + _dragOffset.dy) / size.height) -
-                              ballTop);
-                    }
-                  });
-                },
-                onPanEnd: (details) {
-                  if (_mode == _OverlayMode.island) {
-                    _endIslandDrag(details, size);
-                  } else {
-                    _draggingBall = false;
-                    final globalX = ballLeft + 28 + _dragOffset.dx;
-                    _ballOnLeft = globalX < size.width / 2;
-                    _ballVerticalFraction = _clampedBallTop(
-                          size,
-                          bottomInset,
-                          (ballTop + _dragOffset.dy) / size.height,
-                        ) /
-                        size.height;
-                    setState(() => _dragOffset = Offset.zero);
-                    if (!_previewActive) {
-                      unawaited(_saveBallPosition(size, bottomInset));
-                    }
-                    if (_pendingIsland) {
-                      _pendingIsland = false;
-                      _openIsland();
-                    }
-                  }
-                },
-                child: AnimatedContainer(
-                  duration: _animationDuration,
-                  curve: Curves.easeInOutCubic,
-                  decoration: BoxDecoration(
-                    color: _mode == _OverlayMode.island
-                        ? colorScheme.surfaceContainerHigh
-                        : colorScheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(
-                      _mode == _OverlayMode.island ? 32 : 28,
-                    ),
-                    border: Border.all(color: colorScheme.outlineVariant),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: .16),
-                        blurRadius: 16,
-                        offset: const Offset(0, 4),
+            AnimatedBuilder(
+              animation: _islandEntry,
+              builder: (context, _) {
+                final entering = island && _islandEntry.value < 1;
+                final raw = _islandEntry.value;
+                final elapsedMs = raw * 662;
+                final widthT = (elapsedMs / 500).clamp(0.0, 1.0);
+                final widthSmooth = widthT * widthT * (3 - 2 * widthT);
+                final widthProgress = 1 - math.pow(1 - widthSmooth, 2);
+                final heightT = (elapsedMs / 290).clamp(0.0, 1.0);
+                final heightSmooth = heightT * heightT * (3 - 2 * heightT);
+                final surfaceT = (elapsedMs / 190).clamp(0.0, 1.0);
+                final surfaceSmooth = surfaceT * surfaceT * (3 - 2 * surfaceT);
+                final width = island && entering
+                    ? 30 + (islandWidth - 30) * widthProgress
+                    : island
+                        ? islandWidth
+                        : _ballSize;
+                final height = island && entering
+                    ? 12 + 36 * heightSmooth
+                    : (island ? _islandHeight : _ballSize);
+                final top = island
+                    ? (entering ? titleCenterY - height / 2 : islandRestTop)
+                    : ballTop;
+                final left = island ? size.width / 2 - width / 2 : ballLeft;
+                final contentT = ((elapsedMs - 252) / 185).clamp(0.0, 1.0);
+                final contentOpacity =
+                    entering ? contentT * contentT * (3 - 2 * contentT) : 1.0;
+                return Positioned(
+                  left: left + _dragOffset.dx,
+                  top: top + _dragOffset.dy,
+                  width: width,
+                  height: height,
+                  child: GestureDetector(
+                    onTap: _openBanner,
+                    onPanStart: (_) {
+                      if (island) {
+                        _startIslandDrag();
+                      } else {
+                        _draggingBall = true;
+                      }
+                    },
+                    onPanCancel: () {
+                      _draggingIsland = _draggingBall = false;
+                      setState(() => _dragOffset = Offset.zero);
+                      _resumeDwellTimer();
+                    },
+                    onPanUpdate: (details) {
+                      setState(() {
+                        _dragOffset += details.delta;
+                        if (!island) {
+                          _dragOffset = Offset(
+                            _dragOffset.dx
+                                .clamp(
+                                    16 - ballLeft, size.width - 72 - ballLeft)
+                                .toDouble(),
+                            _clampedBallTop(size, bottomInset,
+                                    (ballTop + _dragOffset.dy) / size.height) -
+                                ballTop,
+                          );
+                        }
+                      });
+                    },
+                    onPanEnd: (details) {
+                      if (_mode == _OverlayMode.island) {
+                        _endIslandDrag(details, size);
+                      } else {
+                        _draggingBall = false;
+                        final globalX = ballLeft + 28 + _dragOffset.dx;
+                        _ballOnLeft = globalX < size.width / 2;
+                        _ballVerticalFraction = _clampedBallTop(
+                              size,
+                              bottomInset,
+                              (ballTop + _dragOffset.dy) / size.height,
+                            ) /
+                            size.height;
+                        setState(() => _dragOffset = Offset.zero);
+                        if (!_previewActive) {
+                          unawaited(_saveBallPosition(size, bottomInset));
+                        }
+                        if (_pendingIsland) {
+                          _pendingIsland = false;
+                          _openIsland();
+                        }
+                      }
+                    },
+                    child: DecoratedBox(
+                      key: island
+                          ? const ValueKey('notification-island-surface')
+                          : null,
+                      decoration: BoxDecoration(
+                        color: _mode == _OverlayMode.island
+                            ? colorScheme.surfaceContainerHigh
+                                .withValues(alpha: entering ? surfaceSmooth : 1)
+                            : colorScheme.primaryContainer,
+                        borderRadius: BorderRadius.circular(island ? 32 : 28),
+                        border: Border.all(
+                          color: colorScheme.outlineVariant
+                              .withValues(alpha: entering ? surfaceSmooth : 1),
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black
+                                .withValues(alpha: entering ? .16 * raw : .16),
+                            blurRadius: 16,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
                       ),
-                    ],
+                      child: island
+                          ? ClipRect(
+                              child: Opacity(
+                                opacity: contentOpacity,
+                                alwaysIncludeSemantics: true,
+                                child: OverflowBox(
+                                  alignment: Alignment.center,
+                                  minWidth: islandWidth,
+                                  maxWidth: islandWidth,
+                                  minHeight: _islandHeight,
+                                  maxHeight: _islandHeight,
+                                  child: SizedBox(
+                                    width: islandWidth,
+                                    height: _islandHeight,
+                                    child: _buildIsland(
+                                      items,
+                                      colorScheme,
+                                      strings,
+                                      animateStatus: false,
+                                      entryProgress: entering ? raw : null,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            )
+                          : _buildBall(items.length, colorScheme),
+                    ),
                   ),
-                  child: _mode == _OverlayMode.island
-                      ? _buildIsland(
-                          items,
-                          colorScheme,
-                          strings,
-                          animateStatus: !_justCollapsedToIsland,
-                        )
-                      : _buildBall(items.length, colorScheme),
-                ),
-              ),
+                );
+              },
             ),
           if (_morphActive && _morphFrom != null && _morphTo != null)
             AnimatedBuilder(
@@ -1233,7 +1306,9 @@ class _NotificationFlowOverlayState
 
   Widget _buildIsland(List<NotificationPayload> items, ColorScheme colorScheme,
       AppLocalizations strings,
-      {bool animateStatus = true, double detailOpacity = 1}) {
+      {bool animateStatus = true,
+      double detailOpacity = 1,
+      double? entryProgress}) {
     final latest = items.first;
     final statusPayload = items.firstWhere(
       (item) => !item.success,
@@ -1256,6 +1331,7 @@ class _NotificationFlowOverlayState
                 payload: statusPayload,
                 size: 26,
                 animate: animateStatus,
+                progress: entryProgress,
               ));
         }
         return Row(
@@ -1270,6 +1346,7 @@ class _NotificationFlowOverlayState
                   payload: statusPayload,
                   size: 26,
                   animate: animateStatus,
+                  progress: entryProgress,
                 ),
               ),
             ),
@@ -1520,6 +1597,7 @@ class _NotificationFlowOverlayState
     _flight.dispose();
     _surfaceMorph.dispose();
     _ballStatus.dispose();
+    _islandEntry.dispose();
     _bannerScroll.dispose();
     WidgetsBinding.instance.removeObserver(this);
     _dwellTimer?.cancel();
@@ -1771,18 +1849,28 @@ class _StatusIcon extends StatelessWidget {
   final NotificationPayload payload;
   final double size;
   final bool animate;
+  final double? progress;
 
   const _StatusIcon({
     super.key,
     required this.payload,
     required this.size,
     this.animate = true,
+    this.progress,
   });
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final color = _notificationStatusColor(colorScheme, payload.success);
+    if (progress != null) {
+      final statusProgress =
+          ((progress! - 252 / 662) / (410 / 662)).clamp(0.0, 1.0) / 1.3;
+      return CustomPaint(
+        size: Size.square(size),
+        painter: _StatusPainter(color, payload.success, statusProgress),
+      );
+    }
     if (!animate) {
       return CustomPaint(
         size: Size.square(size),
