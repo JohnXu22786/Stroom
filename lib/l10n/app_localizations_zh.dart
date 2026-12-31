@@ -12511,6 +12511,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatJumpFirst => '第一条消息';
 
   @override
+  String get chatJumpMessageStart => '消息开头';
+
+  @override
   String get chatJumpPrevious => '上一条消息';
 
   @override
@@ -25062,6 +25065,9 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get chatJumpFirst => '第一条消息';
+
+  @override
+  String get chatJumpMessageStart => '消息开头';
 
   @override
   String get chatJumpPrevious => '上一条消息';

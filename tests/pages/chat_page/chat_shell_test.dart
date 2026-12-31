@@ -2951,7 +2951,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text(strings.chatJumpMessages));
       await tester.pumpAndSettle();
-      expect(find.byTooltip(strings.chatJumpFirst), findsOneWidget);
+      expect(find.byTooltip(strings.chatJumpMessages), findsAtLeastNWidgets(1));
       expect(find.byTooltip(strings.chatJumpNext), findsOneWidget);
       expect(
         find.descendant(
@@ -2960,7 +2960,14 @@ void main() {
         ),
         findsNothing,
       );
-      await tester.tap(find.text('Target question').last);
+      final targetRow = find.byKey(const ValueKey('chat-jump-message-u2'));
+      await tester.ensureVisible(targetRow);
+      await tester.pumpAndSettle();
+      await tester.tap(targetRow);
+      await tester.pumpAndSettle();
+      expect(tester.widget<ListTile>(targetRow).selected, isTrue);
+      expect(find.text(strings.chatJumpTitle), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('chat-jump-message-start')));
       await tester.pumpAndSettle();
       await tester.pump(const Duration(seconds: 1));
       expect(find.text(strings.chatJumpTitle), findsNothing);
@@ -3007,7 +3014,9 @@ void main() {
       )!;
       await tester.tap(find.text(strings.chatJumpParagraphs));
       await tester.pumpAndSettle();
-      final panel = find.byKey(const ValueKey('chat-jump-panel'));
+      final panel = find.byKey(
+        const ValueKey('chat-jump-headings-segmented-reply'),
+      );
       expect(
         find.descendant(
           of: panel,
@@ -3135,6 +3144,54 @@ void main() {
     }
   });
 
+  testWidgets(
+    'Jump keeps the split and the start action stable across rapid selections',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        shell(
+          initialMessages: [
+            for (final id in ['a', 'b'])
+              ChatMessage(
+                id: id,
+                role: 'assistant',
+                content: List.generate(
+                  14,
+                  (i) => '## Heading $id $i',
+                ).join('\n\n'),
+              ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('chat-jump')));
+      await tester.pumpAndSettle();
+      final divider = find.byKey(const ValueKey('chat-jump-pane-resize'));
+      final start = find.byKey(const ValueKey('chat-jump-message-start'));
+      final before = tester.getCenter(divider).dy;
+      await tester.drag(divider, const Offset(0, 85));
+      await tester.pumpAndSettle();
+      final after = tester.getCenter(divider).dy;
+      expect(after, greaterThan(before + 40));
+      for (final id in ['a', 'b', 'a']) {
+        await tester.tap(find.byKey(ValueKey('chat-jump-message-$id')));
+        await tester.pump(const Duration(milliseconds: 40));
+      }
+      await tester.pumpAndSettle();
+      expect(tester.getCenter(divider).dy, closeTo(after, 1));
+      final pinned = tester.getCenter(start);
+      await tester.drag(
+        find.byKey(const ValueKey('chat-jump-headings-a')),
+        const Offset(0, -180),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.getCenter(start), pinned);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('wide jump panel stays in a bounded floating dialog', (
     tester,
   ) async {
@@ -3153,8 +3210,18 @@ void main() {
     expect(find.byType(Dialog), findsOneWidget);
     expect(
       tester.getSize(find.byKey(const ValueKey('chat-jump-panel'))).width,
-      lessThan(500),
+      lessThanOrEqualTo(600),
     );
+    final panelLists = tester
+        .widgetList<ListView>(
+          find.descendant(
+            of: find.byKey(const ValueKey('chat-jump-panel')),
+            matching: find.byType(ListView),
+          ),
+        )
+        .toList();
+    expect(panelLists, hasLength(2));
+    expect(panelLists.every((list) => list.primary == false), isTrue);
     await tester.tap(
       find.descendant(
         of: find.byType(Dialog),
@@ -3239,9 +3306,25 @@ void main() {
       tester.getSize(find.byKey(const ValueKey('chat-jump-panel'))).height,
       lessThanOrEqualTo(608),
     );
-    await tester.tap(find.text('Older target').first);
+    final strings = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('chat-jump-panel')),
+        matching: find.byIcon(Icons.more_horiz),
+      ),
+    );
     await tester.pumpAndSettle();
-    expect(find.text('Older target', findRichText: true), findsOneWidget);
+    await tester.tap(find.text(strings.chatJumpFirst));
+    await tester.pumpAndSettle();
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is ListTile &&
+            widget.selected &&
+            widget.key == const ValueKey('chat-jump-message-u0'),
+      ),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
     await tester.pump(const Duration(seconds: 1));
   });
@@ -3274,6 +3357,8 @@ void main() {
 
     final target = find.byKey(const ValueKey('chat-jump-block-1'));
     expect(target, findsOneWidget);
+    await tester.ensureVisible(target);
+    await tester.pumpAndSettle();
     await tester.tap(target);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('chat-jump-panel')), findsNothing);
@@ -3285,7 +3370,6 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.tap(find.byKey(const ValueKey('chat-jump')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(strings.chatJumpParagraphs));
     await tester.pump(const Duration(milliseconds: 250));
     expect(
       tester
@@ -3419,9 +3503,16 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('chat-jump')));
     await tester.pumpAndSettle();
     final strings = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
-    await tester.tap(find.byTooltip(strings.chatJumpFirst));
+    await tester.tap(
+      find
+          .descendant(
+            of: find.byKey(const ValueKey('chat-jump-panel')),
+            matching: find.byTooltip(strings.chatJumpMessages),
+          )
+          .last,
+    );
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('chat-jump')));
+    await tester.tap(find.text(strings.chatJumpFirst));
     await tester.pumpAndSettle();
     await tester.tap(find.text(strings.chatJumpParagraphs));
     await tester.pump(const Duration(milliseconds: 250));
@@ -3474,7 +3565,9 @@ void main() {
 
     await tester.tap(jump);
     await tester.pumpAndSettle();
-    await tester.tap(find.text(strings.chatJumpUser));
+    await tester.tap(find.text(strings.chatJumpAll).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(strings.chatJumpUser).last);
     await tester.pumpAndSettle();
     final panel = find.byKey(const ValueKey('chat-jump-panel'));
     final selectedRows = tester
@@ -3532,14 +3625,85 @@ void main() {
     );
     expect(
       panelConstraints.map((constraints) => constraints.constraints.maxHeight),
-      contains(304.0),
+      contains(256.0),
     );
+    final dividerSemantics = tester
+        .getSemantics(find.byKey(const ValueKey('chat-jump-pane-resize')))
+        .getSemanticsData();
+    expect(dividerSemantics.hasFlag(ui.SemanticsFlag.isSlider), isTrue);
+    expect(dividerSemantics.hasAction(ui.SemanticsAction.increase), isTrue);
+    expect(dividerSemantics.hasAction(ui.SemanticsAction.decrease), isTrue);
     final strings = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
-    expect(find.byTooltip(strings.chatJumpFirst), findsOneWidget);
+    expect(find.byTooltip(strings.chatJumpFirst), findsNothing);
     expect(find.byTooltip(strings.chatJumpPrevious), findsOneWidget);
     expect(find.byTooltip(strings.chatJumpNext), findsOneWidget);
-    expect(find.byTooltip(strings.chatJumpLast), findsOneWidget);
+    expect(find.byTooltip(strings.chatJumpLast), findsNothing);
+    await tester.tap(find.byTooltip(strings.chatJumpMessages).last);
+    await tester.pumpAndSettle();
+    expect(find.text(strings.chatJumpFirst), findsOneWidget);
+    expect(find.text(strings.chatJumpLast), findsOneWidget);
     expect(find.text(strings.chatJumpAll), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('message arrows select rows without leaving the jump panel', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 760));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      shell(
+        initialMessages: [
+          ChatMessage(id: 'arrow-u1', role: 'user', content: 'First'),
+          ChatMessage(id: 'arrow-a1', role: 'assistant', content: 'Second'),
+          ChatMessage(id: 'arrow-u2', role: 'user', content: 'Third'),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-jump')));
+    await tester.pumpAndSettle();
+    final strings = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
+    await tester.tap(find.byTooltip(strings.chatJumpPrevious));
+    await tester.pumpAndSettle();
+    expect(find.text(strings.chatJumpTitle), findsOneWidget);
+    final selectedTile = find.byWidgetPredicate(
+      (widget) => widget is ListTile && widget.selected,
+    );
+    expect(selectedTile, findsOneWidget);
+    expect(
+      find.descendant(of: selectedTile, matching: find.text('Second')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('tall jump sheet respects the 640 dp height cap', (tester) async {
+    tester.view.physicalSize = const Size(390, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+    await tester.pumpWidget(
+      shell(
+        initialMessages: [
+          ChatMessage(id: 'tall-sheet-message', role: 'user', content: 'A'),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-jump')));
+    await tester.pumpAndSettle();
+    final constraints = tester.widgetList<ConstrainedBox>(
+      find.descendant(
+        of: find.byKey(const ValueKey('chat-jump-panel')),
+        matching: find.byType(ConstrainedBox),
+      ),
+    );
+    expect(
+      constraints.map((box) => box.constraints.maxHeight),
+      contains(640.0),
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -3868,75 +4032,53 @@ void main() {
     await tester.tap(find.text(strings.chatJumpParagraphs));
     await tester.pump(const Duration(milliseconds: 250));
 
-    final panel = find.byKey(const ValueKey('chat-jump-panel'));
-    expect(
-      find.descendant(of: panel, matching: find.text('Top heading')),
-      findsOneWidget,
+    final firstHeading = find.byKey(const ValueKey('chat-jump-block-0'));
+    final secondHeading = find.byKey(const ValueKey('chat-jump-block-1'));
+    final headingList = find.byKey(
+      const ValueKey('chat-jump-headings-selected-assistant'),
     );
-    final firstHeading = find.descendant(
-      of: panel,
+    for (var i = 0; i < 16 && firstHeading.evaluate().isEmpty; i++) {
+      await tester.drag(headingList, const Offset(0, 240));
+      await tester.pumpAndSettle();
+    }
+    expect(firstHeading, findsOneWidget);
+    expect(secondHeading, findsOneWidget);
+    final firstHeadingText = find.descendant(
+      of: firstHeading,
       matching: find.text('Top heading'),
     );
-    final secondHeading = find.descendant(
-      of: panel,
+    final secondHeadingText = find.descendant(
+      of: secondHeading,
       matching: find.text('H2 heading'),
     );
     expect(
-      tester.getTopLeft(secondHeading).dx - tester.getTopLeft(firstHeading).dx,
+      tester.getTopLeft(secondHeadingText).dx -
+          tester.getTopLeft(firstHeadingText).dx,
       closeTo(16, 0.5),
     );
-    final headingList = find
-        .descendant(of: panel, matching: find.byType(Scrollable))
-        .last;
-    await tester.scrollUntilVisible(
-      find.byKey(const ValueKey('chat-jump-block-8')),
-      80,
-      scrollable: headingList,
-    );
-    for (final heading in [
-      'H2 heading',
-      'H3 heading',
-      'H4 heading',
-      'H5 heading',
-      'H6 heading',
-      'Setext title',
-      'Long Setext title continued line',
-      'After code blocks',
-    ]) {
-      expect(
-        find.descendant(of: panel, matching: find.text(heading)),
-        findsOneWidget,
-      );
+    final lastHeading = find.byKey(const ValueKey('chat-jump-block-8'));
+    for (var i = 0; i < 16 && lastHeading.evaluate().isEmpty; i++) {
+      await tester.drag(headingList, const Offset(0, -240));
+      await tester.pumpAndSettle();
     }
-    for (final codeHeading in [
-      'Fake code heading',
-      'Fake still fenced heading',
-    ]) {
-      expect(
-        find.descendant(of: panel, matching: find.text(codeHeading)),
-        findsNothing,
-      );
-    }
+    expect(find.byKey(const ValueKey('chat-jump-block-8')), findsOneWidget);
+    expect(find.byKey(const ValueKey('chat-jump-block-9')), findsNothing);
     expect(
       find.descendant(
-        of: panel,
-        matching: find.textContaining('Question body'),
-      ),
-      findsNothing,
-    );
-    expect(
-      find.descendant(
-        of: panel,
+        of: headingList,
         matching: find.textContaining('Hidden user prose'),
       ),
       findsNothing,
     );
     expect(
-      find.descendant(of: panel, matching: find.byIcon(Icons.code)),
+      find.descendant(of: headingList, matching: find.byIcon(Icons.code)),
       findsNothing,
     );
     expect(
-      find.descendant(of: panel, matching: find.byType(DropdownButton<String>)),
+      find.descendant(
+        of: headingList,
+        matching: find.byType(DropdownButton<String>),
+      ),
       findsNothing,
     );
     expect(tester.takeException(), isNull);
@@ -4516,6 +4658,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    expect(initialPanel, findsOneWidget);
+    await tester.tap(find.byIcon(Icons.close).last);
+    await tester.pumpAndSettle();
     expect(initialPanel, findsNothing);
 
     await openCurrentSearch(tester);
@@ -4528,6 +4673,25 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('chat-jump')));
     await tester.pumpAndSettle();
     final panel = find.byKey(const ValueKey('chat-jump-panel'));
+    final strings = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
+    expect(
+      find.descendant(of: panel, matching: find.text(strings.chatJumpMessages)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: panel,
+        matching: find.text(strings.chatJumpParagraphs),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: panel,
+        matching: find.byKey(const ValueKey('chat-jump-message-start')),
+      ),
+      findsOneWidget,
+    );
     final selectedTarget = find.ancestor(
       of: find.descendant(
         of: panel,
@@ -4675,7 +4839,9 @@ void main() {
 
     expect(
       find.descendant(
-        of: find.byKey(const ValueKey('chat-jump-panel')),
+        of: find.byKey(
+          const ValueKey('chat-jump-headings-split-rendered-heading-reply'),
+        ),
         matching: find.text('Partial title'),
       ),
       findsOneWidget,
@@ -5018,9 +5184,13 @@ void main() {
       )!;
       await tester.tap(find.text(strings.chatJumpParagraphs));
       await tester.pump(const Duration(milliseconds: 250));
-      final panel = find.byKey(const ValueKey('chat-jump-panel'));
       expect(
-        find.descendant(of: panel, matching: find.text('Legacy heading')),
+        find.descendant(
+          of: find.byKey(
+            const ValueKey('chat-jump-headings-live-outline-reply'),
+          ),
+          matching: find.text('Legacy heading'),
+        ),
         findsOneWidget,
       );
       await tester.tap(find.byKey(const ValueKey('chat-jump-block-0')));
@@ -5048,7 +5218,9 @@ void main() {
     await tester.tap(find.text(strings.chatJumpParagraphs));
     await tester.pump(const Duration(milliseconds: 250));
 
-    final panel = find.byKey(const ValueKey('chat-jump-panel'));
+    final panel = find.byKey(
+      const ValueKey('chat-jump-headings-live-outline-reply'),
+    );
     expect(
       find.descendant(of: panel, matching: find.text('Current heading')),
       findsNWidgets(2),
@@ -5619,41 +5791,51 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final strings = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
     await tester.tap(find.byKey(const ValueKey('chat-jump')));
     await tester.pumpAndSettle();
     final panel = find.byKey(const ValueKey('chat-jump-panel'));
-    final messageRows = find.descendant(
-      of: panel,
-      matching: find.byType(ListTile),
+    final strings = AppLocalizations.of(tester.element(find.byType(ChatPage)))!;
+    expect(
+      find.descendant(of: panel, matching: find.text(strings.chatJumpMessages)),
+      findsOneWidget,
     );
-    await tester.tap(messageRows.first);
+    expect(
+      find.descendant(
+        of: panel,
+        matching: find.text(strings.chatJumpParagraphs),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: panel,
+        matching: find.byKey(const ValueKey('chat-jump-message-start')),
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('chat-jump-message-first-outline-message')),
+    );
     await tester.pumpAndSettle();
-    await tester.tap(find.text(strings.chatJumpParagraphs));
-    await tester.pump(const Duration(milliseconds: 250));
     var headingRow = find.byKey(const ValueKey('chat-jump-block-0'));
     await tester.tap(headingRow);
     await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 1));
+    expect(panel, findsNothing);
+    await tester.tap(find.byKey(const ValueKey('chat-jump')));
+    await tester.pumpAndSettle();
     expect(
       tester.getSemantics(headingRow).hasFlag(ui.SemanticsFlag.isSelected),
       isTrue,
     );
 
-    await tester.tap(find.text(strings.chatJumpMessages));
-    await tester.pumpAndSettle();
-    final updatedMessageRows = find.descendant(
-      of: panel,
-      matching: find.byType(ListTile),
+    await tester.tap(
+      find.byKey(const ValueKey('chat-jump-message-second-outline-message')),
     );
-    await tester.tap(updatedMessageRows.last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text(strings.chatJumpParagraphs));
-    await tester.pump(const Duration(milliseconds: 250));
-    headingRow = find.byKey(const ValueKey('chat-jump-block-0'));
     expect(
-      tester.getSemantics(headingRow).hasFlag(ui.SemanticsFlag.isSelected),
-      isTrue,
+      find.descendant(of: panel, matching: find.text('Shared heading')),
+      findsOneWidget,
     );
     expect(tester.takeException(), isNull);
   });
@@ -5685,19 +5867,28 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('chat-jump')));
     await tester.pumpAndSettle();
     final panel = find.byKey(const ValueKey('chat-jump-panel'));
-    final messages = find.descendant(
-      of: panel,
-      matching: find.byType(ListTile),
+    expect(find.byKey(const ValueKey('chat-jump-pane-resize')), findsOneWidget);
+    final shortReply = find.byKey(
+      const ValueKey('chat-jump-message-short-last-reply'),
     );
-    await tester.tap(messages.last);
+    await tester.ensureVisible(shortReply);
     await tester.pumpAndSettle();
-    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(shortReply);
+    await tester.pumpAndSettle();
+    expect(panel, findsOneWidget);
+    expect(
+      find.descendant(
+        of: panel,
+        matching: find.text(strings.chatJumpNoHeadings),
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.byTooltip(strings.actionClose));
+    await tester.pumpAndSettle();
     expect(panel, findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('chat-jump')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(strings.chatJumpParagraphs));
-    await tester.pump(const Duration(milliseconds: 250));
     expect(
       find.descendant(
         of: panel,

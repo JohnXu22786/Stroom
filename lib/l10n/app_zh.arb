@@ -7610,6 +7610,10 @@
   "chatJumpUser": "用户",
   "chatJumpAssistant": "助手",
   "chatJumpFirst": "第一条消息",
+  "chatJumpMessageStart": "消息开头",
+  "@chatJumpMessageStart": {
+    "description": "Jump to the start of the selected message."
+  },
   "chatJumpPrevious": "上一条消息",
   "chatJumpNext": "下一条消息",
   "chatJumpLast": "最后一条消息",

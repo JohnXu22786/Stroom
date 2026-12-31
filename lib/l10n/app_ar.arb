@@ -7638,6 +7638,10 @@
   "chatJumpUser": "المستخدم",
   "chatJumpAssistant": "المساعد",
   "chatJumpFirst": "الأول",
+  "chatJumpMessageStart": "بداية الرسالة",
+  "@chatJumpMessageStart": {
+    "description": "Jump to the start of the selected message."
+  },
   "chatJumpPrevious": "السابق",
   "chatJumpNext": "التالي",
   "chatJumpLast": "الأخير",

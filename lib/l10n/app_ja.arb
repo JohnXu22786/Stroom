@@ -7591,6 +7591,10 @@
   "chatJumpUser": "ユーザー",
   "chatJumpAssistant": "アシスタント",
   "chatJumpFirst": "最初のメッセージ",
+  "chatJumpMessageStart": "メッセージの先頭",
+  "@chatJumpMessageStart": {
+    "description": "Jump to the start of the selected message."
+  },
   "chatJumpPrevious": "前のメッセージ",
   "chatJumpNext": "次のメッセージ",
   "chatJumpLast": "最後のメッセージ",

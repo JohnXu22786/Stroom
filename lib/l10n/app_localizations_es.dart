@@ -13397,6 +13397,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get chatJumpFirst => 'Primer mensaje';
 
   @override
+  String get chatJumpMessageStart => 'Inicio del mensaje';
+
+  @override
   String get chatJumpPrevious => 'Mensaje anterior';
 
   @override
@@ -26881,6 +26884,9 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
 
   @override
   String get chatJumpFirst => 'Primer mensaje';
+
+  @override
+  String get chatJumpMessageStart => 'Inicio del mensaje';
 
   @override
   String get chatJumpPrevious => 'Mensaje anterior';

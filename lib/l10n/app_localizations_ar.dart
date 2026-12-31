@@ -13278,6 +13278,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get chatJumpFirst => 'الأول';
 
   @override
+  String get chatJumpMessageStart => 'بداية الرسالة';
+
+  @override
   String get chatJumpPrevious => 'السابق';
 
   @override
@@ -26636,6 +26639,9 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String get chatJumpFirst => 'الأول';
+
+  @override
+  String get chatJumpMessageStart => 'بداية الرسالة';
 
   @override
   String get chatJumpPrevious => 'السابق';
