@@ -25709,6 +25709,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Import AWS Builder ID OAuth JSON containing refresh_token. Do not paste browser cookies or an AWS account password.'**
   String get llmAccountGuideAmazonQJson;
+
+  /// No description provided for @llmOcrAccountSyncFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'OCR account sync failed. Check the settings in account management.'**
+  String get llmOcrAccountSyncFailed;
+
+  /// Account management UI copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Cross-account fallback scope'**
+  String get llmAccountUiCrossAccount;
 }
 
 class _AppLocalizationsDelegate

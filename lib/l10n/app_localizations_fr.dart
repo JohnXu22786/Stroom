@@ -15756,6 +15756,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get llmAccountGuideAmazonQJson =>
       'Import AWS Builder ID OAuth JSON containing refresh_token. Do not paste browser cookies or an AWS account password.';
 
+  @override
+  String get llmOcrAccountSyncFailed =>
+      'Échec de la synchronisation des comptes OCR. Vérifiez les paramètres dans la gestion des comptes.';
+
+  @override
+  String get llmAccountUiCrossAccount => 'Plage de restauration entre comptes';
 }
 
 /// The translations for French, as used in France (`fr_FR`).
@@ -31503,4 +31509,10 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
   String get llmAccountGuideAmazonQJson =>
       'Import AWS Builder ID OAuth JSON containing refresh_token. Do not paste browser cookies or an AWS account password.';
 
+  @override
+  String get llmOcrAccountSyncFailed =>
+      'Échec de la synchronisation des comptes OCR. Vérifiez les paramètres dans la gestion des comptes.';
+
+  @override
+  String get llmAccountUiCrossAccount => 'Plage de restauration entre comptes';
 }

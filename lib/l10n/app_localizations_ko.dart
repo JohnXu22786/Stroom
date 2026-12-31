@@ -15033,6 +15033,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get llmAccountGuideAmazonQJson =>
       'Import AWS Builder ID OAuth JSON containing refresh_token. Do not paste browser cookies or an AWS account password.';
 
+  @override
+  String get llmOcrAccountSyncFailed =>
+      'OCR 계정을 동기화하지 못했습니다. 계정 관리에서 설정을 확인하세요.';
+
+  @override
+  String get llmAccountUiCrossAccount => '교차 계정 롤백 범위';
 }
 
 /// The translations for Korean, as used in Republic of Korea (`ko_KR`).
@@ -30058,4 +30064,10 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String get llmAccountGuideAmazonQJson =>
       'Import AWS Builder ID OAuth JSON containing refresh_token. Do not paste browser cookies or an AWS account password.';
 
+  @override
+  String get llmOcrAccountSyncFailed =>
+      'OCR 계정을 동기화하지 못했습니다. 계정 관리에서 설정을 확인하세요.';
+
+  @override
+  String get llmAccountUiCrossAccount => '교차 계정 롤백 범위';
 }

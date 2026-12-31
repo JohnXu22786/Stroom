@@ -293,6 +293,8 @@ class ChatComposerWidget extends ConsumerStatefulWidget {
   final List<String> modelNames;
   final List<String>? modelIdentities;
   final int selectedModelIndex;
+  final VoidCallback? onAccountOverrideTap;
+  final String? accountOverrideName;
   final ValueChanged<int> onModelSelected;
   final ValueChanged<String>? onModelIdentitySelected;
   final String? conversationId;
@@ -382,6 +384,8 @@ class ChatComposerWidget extends ConsumerStatefulWidget {
     this.modelNames = const [],
     this.modelIdentities,
     this.selectedModelIndex = 0,
+    this.onAccountOverrideTap,
+    this.accountOverrideName,
     required this.onModelSelected,
     this.onModelIdentitySelected,
     this.conversationId,

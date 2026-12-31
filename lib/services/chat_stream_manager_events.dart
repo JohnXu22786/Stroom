@@ -41,6 +41,23 @@ extension _ChatStreamManagerEventsExt on ChatStreamManager {
     String convId,
   ) {
     switch (event) {
+      case InputTranscriptEvent e:
+        final target = state.historyOnSuccess ?? state.history;
+        final index = target.lastIndexWhere((message) => message.role == 'user');
+        if (index >= 0) {
+          final updated = target[index].withInputTranscript(e.text);
+          target[index] = updated;
+          final historyIndex = state.history.indexWhere(
+            (message) => message.id == updated.id,
+          );
+          if (historyIndex >= 0) state.history[historyIndex] = updated;
+        }
+        break;
+      case MediaAttachmentsEvent e:
+        state.mediaAttachments.addAll(
+          e.attachments.map((item) => item.copyWith(conversationId: convId)),
+        );
+        break;
       case TextEvent e:
         if (!state.hasReceivedFirstToken) {
           state.hasReceivedFirstToken = true;

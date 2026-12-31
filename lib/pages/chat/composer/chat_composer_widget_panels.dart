@@ -1261,6 +1261,8 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
         },
         models: models,
         selected: selected == null ? null : _identity(selected),
+        onAccountOverrideTap: widget.onAccountOverrideTap,
+        accountOverrideName: widget.accountOverrideName,
         preferences: prefs,
         select: (id) {
           // Resolve against the latest configuration in case it was reordered

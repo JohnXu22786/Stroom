@@ -15569,6 +15569,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get llmAccountGuideAmazonQJson =>
       'Import AWS Builder ID OAuth JSON containing refresh_token. Do not paste browser cookies or an AWS account password.';
 
+  @override
+  String get llmOcrAccountSyncFailed =>
+      'تعذرت مزامنة حسابات OCR. تحقق من الإعدادات في إدارة الحسابات.';
+
+  @override
+  String get llmAccountUiCrossAccount => 'نطاق التراجع عبر الحسابات';
 }
 
 /// The translations for Arabic, as used in Saudi Arabia (`ar_SA`).
@@ -31129,4 +31135,10 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   String get llmAccountGuideAmazonQJson =>
       'Import AWS Builder ID OAuth JSON containing refresh_token. Do not paste browser cookies or an AWS account password.';
 
+  @override
+  String get llmOcrAccountSyncFailed =>
+      'تعذرت مزامنة حسابات OCR. تحقق من الإعدادات في إدارة الحسابات.';
+
+  @override
+  String get llmAccountUiCrossAccount => 'نطاق التراجع عبر الحسابات';
 }

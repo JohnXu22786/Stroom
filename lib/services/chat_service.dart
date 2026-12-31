@@ -13,6 +13,7 @@ import '../models/mcp.dart' show McpServerConfig;
 import '../models/tool_call.dart';
 import '../providers/locale_provider.dart' show appLocalizationsForLocale;
 import '../providers/chat_api_provider.dart';
+import '../providers/llm_routed_chat_provider.dart';
 import '../providers/provider_config.dart';
 import 'chat_protocol.dart';
 import 'provider_file_reference_cache.dart';
@@ -109,6 +110,15 @@ void _ensureRequestSize(
 class ChatService {
   // ── Instance fields (used when constructed with a provider) ─────
   final BaseChatProvider? _provider;
+
+  /// Applies a one request account choice to the routed provider instance.
+  /// Direct provider services ignore this selector.
+  void selectRoutedAccountForNextRequest(String? accountId) {
+    final provider = _provider;
+    if (provider is LlmRoutedChatProvider) {
+      provider.selectedAccountId = accountId;
+    }
+  }
   final ModelConfig? _modelConfig;
   final Locale? Function()? _localeOverride;
   final String? conversationId;
@@ -204,6 +214,9 @@ class ChatService {
   /// (in ChatPage) receives a done event and can clean up the streaming
   /// placeholder message — otherwise the spinner animation never disappears.
   StreamController<ChatEvent>? _chatEventController;
+  final List<Attachment> _lastMediaAttachments = [];
+  List<Attachment> get lastMediaAttachments =>
+      List<Attachment>.unmodifiable(_lastMediaAttachments);
 
   /// 当前工具轮次的等待 completer（sendStreamWithTools 内部）。
   ///

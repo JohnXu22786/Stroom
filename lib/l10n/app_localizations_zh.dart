@@ -14621,6 +14621,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get llmAccountGuideAmazonQJson =>
       '导入包含 refresh_token 的 AWS Builder ID OAuth JSON。请勿粘贴浏览器 Cookie 或 AWS 账号密码。';
 
+  @override
+  String get llmOcrAccountSyncFailed => 'OCR 账号同步失败；请在账号管理中检查配置。';
+
+  @override
+  String get llmAccountUiCrossAccount => '跨账号回退范围';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -29230,4 +29235,9 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get llmAccountGuideAmazonQJson =>
       'Import AWS Builder ID OAuth JSON containing refresh_token. Do not paste browser cookies or an AWS account password.';
 
+  @override
+  String get llmOcrAccountSyncFailed => 'OCR 账号同步失败；请在账号管理中检查配置。';
+
+  @override
+  String get llmAccountUiCrossAccount => '跨账号回退范围';
 }

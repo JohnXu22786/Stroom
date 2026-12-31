@@ -9574,5 +9574,8 @@
   "llmAccountGuideAmazonQJson": "Import AWS Builder ID OAuth JSON containing refresh_token. Do not paste browser cookies or an AWS account password.",
   "@llmAccountGuideAmazonQJson": {
     "description": "Amazon Q Builder ID OAuth JSON setup."
-  }
+  },
+  "llmOcrAccountSyncFailed": "OCR 账号同步失败；请在账号管理中检查配置。",
+  "llmAccountUiCrossAccount": "跨账号回退范围",
+  "@llmAccountUiCrossAccount": {"description":"Account management UI copy."}
 }

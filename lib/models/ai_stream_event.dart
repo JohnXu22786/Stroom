@@ -1,6 +1,11 @@
+import 'chat_message.dart';
+
 class AIStreamEvent {
   final String text;
   final bool isReasoning;
+  final String? inputTranscript;
+  final List<Attachment>? mediaAttachments;
+  final int? contentOrder;
   final List<Map<String, dynamic>>? toolCalls;
 
   /// Images returned as outputs by providers such as Responses image
@@ -32,6 +37,9 @@ class AIStreamEvent {
     this.thinkingSignature,
     this.usage,
     this.usageCostIncrement,
+    this.inputTranscript,
+    this.mediaAttachments,
+    this.contentOrder,
   });
 
   bool get isToolCallEvent => toolCalls != null && toolCalls!.isNotEmpty;

@@ -187,7 +187,9 @@ extension _ProviderEntriesNotifierPersistenceExt on ProviderEntriesNotifier {
           'id': 'migrated_llm',
           'type': 'llm',
           'name': 'LLM供应商',
-          'configs': migratedConfigs.map((c) => c.toMap()).toList(),
+          'configs': migratedConfigs
+              .map((config) => config.toCredentialMigrationMap())
+              .toList(),
         });
 
         legacyConfigsPersisted = await prefs.setString(
@@ -227,11 +229,12 @@ extension _ProviderEntriesNotifierPersistenceExt on ProviderEntriesNotifier {
               ? rawConfigs
               : parsedEntry.configs
                   .map((config) =>
-                      _legacyProviderEntryConfig(existingEntry, config).toMap())
+                      _legacyProviderEntryConfig(existingEntry, config)
+                          .toCredentialMigrationMap())
                   .toList();
           configs.addAll(
             unrepresentedConfigs.map<Map<String, dynamic>>(
-              (config) => config.toMap(),
+              (config) => config.toCredentialMigrationMap(),
             ),
           );
           existingEntry['configs'] = configs;
@@ -826,8 +829,18 @@ extension _ProviderEntriesNotifierPersistenceExt on ProviderEntriesNotifier {
             prefs.getStringList('disabled_builtin_tool_names');
       }
       final persistedState = stateToPersist ?? state;
-      final json =
-          jsonEncode(persistedState.entries.map((e) => e.toMap()).toList());
+      final json = jsonEncode(
+        persistedState.entries.map((entry) {
+          final map = entry.toMap();
+          if (entry.type == 'llm') {
+            map['configs'] = entry.configs
+                .where((config) => !isLlmModelGroupProviderConfig(config))
+                .map((config) => config.toMap())
+                .toList();
+          }
+          return map;
+        }).toList(),
+      );
       attemptedEntriesWrite = true;
       final entriesSaved = await prefs.setString('provider_entries', json);
       if (rethrowOnFailure && !entriesSaved) {

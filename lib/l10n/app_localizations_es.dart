@@ -15713,6 +15713,12 @@ class AppLocalizationsEs extends AppLocalizations {
   String get llmAccountGuideAmazonQJson =>
       'Import AWS Builder ID OAuth JSON containing refresh_token. Do not paste browser cookies or an AWS account password.';
 
+  @override
+  String get llmOcrAccountSyncFailed =>
+      'No se pudieron sincronizar las cuentas de OCR. Comprueba la configuración en la gestión de cuentas.';
+
+  @override
+  String get llmAccountUiCrossAccount => 'Rango de reversión entre cuentas';
 }
 
 /// The translations for Spanish Castilian, as used in Spain (`es_ES`).
@@ -31419,4 +31425,10 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
   String get llmAccountGuideAmazonQJson =>
       'Import AWS Builder ID OAuth JSON containing refresh_token. Do not paste browser cookies or an AWS account password.';
 
+  @override
+  String get llmOcrAccountSyncFailed =>
+      'No se pudieron sincronizar las cuentas de OCR. Comprueba la configuración en la gestión de cuentas.';
+
+  @override
+  String get llmAccountUiCrossAccount => 'Rango de reversión entre cuentas';
 }

@@ -18,6 +18,7 @@ class Attachment {
   final DateTime createdAt;
   final String? thumbnailPath;
   final bool missingOriginal;
+  final Map<String, dynamic> extraFields;
 
   /// 缓存的文件 base64 数据（非持久化）。
   /// 文件上传时立即转换并缓存，发送时无需等待重复转换。
@@ -49,6 +50,7 @@ class Attachment {
     DateTime? createdAt,
     this.thumbnailPath,
     this.missingOriginal = false,
+    this.extraFields = const {},
     this.base64Data,
     this.conversationId,
   })  : id = id ?? const Uuid().v4(),
@@ -64,6 +66,7 @@ class Attachment {
         if (missingOriginal) 'missingOriginal': true,
         'fileSize': fileSize,
         'createdAt': createdAt.toIso8601String(),
+        ...extraFields,
         if (thumbnailPath != null) 'thumbnailPath': thumbnailPath,
         if (conversationId != null) 'conversationId': conversationId,
         // NOTE: base64Data 默认不序列化——历史消息的附件若带内存缓存
@@ -95,6 +98,13 @@ class Attachment {
       createdAt: createdAt,
       thumbnailPath: map['thumbnailPath'] as String?,
       missingOriginal: map['missingOriginal'] == true,
+      extraFields: Map<String, dynamic>.fromEntries(
+        map.entries.where((entry) => !const {
+          'id', 'fileName', 'mimeType', 'fileType', 'hash', 'storagePath',
+          'missingOriginal', 'fileSize', 'createdAt', 'thumbnailPath',
+          'conversationId', 'base64Data',
+        }.contains(entry.key)),
+      ),
       conversationId: map['conversationId'] as String?,
       // 仅对话草稿附件会序列化 base64Data（预压缩产物）；
       // 历史消息附件没有该字段，保持 null。
@@ -116,6 +126,7 @@ class Attachment {
     String? base64Data,
     String? conversationId,
     bool? compressedCachePersisted,
+    Map<String, dynamic>? extraFields,
   }) =>
       Attachment(
         id: id ?? this.id,
@@ -128,6 +139,7 @@ class Attachment {
         createdAt: createdAt ?? this.createdAt,
         thumbnailPath: thumbnailPath ?? this.thumbnailPath,
         missingOriginal: missingOriginal ?? this.missingOriginal,
+        extraFields: extraFields ?? this.extraFields,
         base64Data: base64Data ?? this.base64Data,
         conversationId: conversationId ?? this.conversationId,
         )
@@ -228,6 +240,10 @@ class InlineMessageReference {
 class ChatMessage {
   final String id;
   final String role; // 'user' | 'assistant'
+  final String? originalRole;
+  final int schemaVersion;
+  final Map<String, dynamic> legacyFields;
+  final String? inputTranscript;
   final String? _content;
 
   /// The full text, materialized from [textSections] when needed.
@@ -299,6 +315,10 @@ class ChatMessage {
   ChatMessage({
     String? id,
     required this.role,
+    this.originalRole,
+    this.schemaVersion = 1,
+    Map<String, dynamic> legacyFields = const {},
+    this.inputTranscript,
     required String content,
     DateTime? createdAt,
     List<Attachment>? attachments,
@@ -322,6 +342,7 @@ class ChatMessage {
     bool contentFromTextSections = false,
   }) : id = id ?? const Uuid().v4(),
        _content = contentFromTextSections ? null : content,
+       legacyFields = Map.unmodifiable(legacyFields),
        _reasoningContent = reasoningContent,
        createdAt = createdAt ?? DateTime.now(),
        attachments = attachments ?? [],
@@ -675,8 +696,12 @@ class ChatMessage {
         : blocks;
     final savedReasoningContent = _reasoningContent;
     return {
+      ...legacyFields,
       'id': id,
       'role': role,
+      if (originalRole != null) 'originalRole': originalRole,
+      if (schemaVersion != 1) 'schemaVersion': schemaVersion,
+      if (inputTranscript != null) 'inputTranscript': inputTranscript,
       if (_content != null &&
           !(_content!.isEmpty && (textSections?.isNotEmpty ?? false)) &&
           !_matchesJoinedSections(
@@ -862,6 +887,12 @@ class ChatMessage {
     return ChatMessage(
       id: map['id'] is String ? map['id'] as String : null,
       role: roleStr,
+      originalRole: map['originalRole'] as String?,
+      schemaVersion: map['schemaVersion'] as int? ?? 1,
+      inputTranscript: map['inputTranscript'] as String?,
+      legacyFields: map['legacyFields'] is Map
+          ? Map<String, dynamic>.from(map['legacyFields'] as Map)
+          : const {},
       // 防御：content 非 String（损坏数据）时回退空串，
       // 不抛 TypeError 丢弃整条消息（与其他字段防御风格一致）
       content: content,
@@ -957,6 +988,10 @@ class ChatMessage {
   /// 主要用于上下文管理（prune）时重建带压缩标记的消息。
   ChatMessage copyWith({
     String? role,
+    String? originalRole,
+    int? schemaVersion,
+    Map<String, dynamic>? legacyFields,
+    String? inputTranscript,
     String? content,
     DateTime? createdAt,
     List<Attachment>? attachments,
@@ -981,6 +1016,10 @@ class ChatMessage {
   }) => ChatMessage(
     id: id,
     role: role ?? this.role,
+    originalRole: originalRole ?? this.originalRole,
+    schemaVersion: schemaVersion ?? this.schemaVersion,
+    inputTranscript: inputTranscript ?? this.inputTranscript,
+    legacyFields: legacyFields ?? this.legacyFields,
     content: content ?? (_content == null ? '' : this.content),
     contentFromTextSections: _content == null && content == null,
     createdAt: createdAt ?? this.createdAt,
@@ -1004,6 +1043,12 @@ class ChatMessage {
     toolCallRoundStarts: toolCallRoundStarts ?? this.toolCallRoundStarts,
     blocks: blocks ?? this.blocks,
   );
+
+  ChatMessage withInputTranscript(String input) {
+    final transcript = input.trim();
+    if (transcript.isEmpty || transcript == inputTranscript) return this;
+    return copyWith(inputTranscript: transcript);
+  }
 
   @override
   String toString() => 'ChatMessage(id: $id, role: $role)';

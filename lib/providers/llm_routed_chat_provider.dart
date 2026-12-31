@@ -2412,7 +2412,6 @@ class LlmRoutedChatProvider extends BaseChatProvider {
     final path = await (_saveMediaFile ?? AttachmentStorage.saveFile)(
       fileName,
       bytes,
-      stableId: const Uuid().v4(),
     );
     return Attachment(
       fileName: fileName,

@@ -26,6 +26,7 @@ extension ChatServiceStreamingExt on ChatService {
       'sendStream 开始: ${userMessage.length} 字符',
     );
     cancel();
+    _lastMediaAttachments.clear();
     _isCancelledByUser = false;
     _loadedSkillIds.clear();
     _reasoningBuffer.clear();
@@ -149,6 +150,10 @@ extension ChatServiceStreamingExt on ChatService {
           isCancelled: () => cancelToken.isCancelled,
         ).listen(
           (event) {
+            _recordInputTranscript(history, event.inputTranscript);
+            if (event.mediaAttachments?.isNotEmpty == true) {
+              _lastMediaAttachments.addAll(event.mediaAttachments!);
+            }
             if (event.isReasoning) {
               _reasoningBuffer.write(event.text);
             } else if (event.usage != null) {
@@ -225,6 +230,7 @@ extension ChatServiceStreamingExt on ChatService {
       'ChatService',
       'sendStreamWithTools 开始: ${userMessage.length} 字符',
     );
+    _lastMediaAttachments.clear();
     _isCancelledByUser = false;
     _loadedSkillIds.clear();
     _manualSkillIds = Set<String>.unmodifiable(manualSkillIds);
@@ -472,6 +478,21 @@ extension ChatServiceStreamingExt on ChatService {
               if (event.thinkingSignature != null &&
                   event.thinkingSignature!.isNotEmpty) {
                 _thinkingSignature = event.thinkingSignature!;
+              }
+              final transcript = event.inputTranscript?.trim();
+              if (transcript != null && transcript.isNotEmpty) {
+                _recordInputTranscript(history, transcript);
+                controller.add(InputTranscriptEvent(transcript));
+              }
+              final mediaAttachments = event.mediaAttachments;
+              if (mediaAttachments != null && mediaAttachments.isNotEmpty) {
+                _lastMediaAttachments.addAll(mediaAttachments);
+                controller.add(
+                  MediaAttachmentsEvent(
+                    mediaAttachments,
+                    contentOrder: event.contentOrder,
+                  ),
+                );
               }
               if (event.images != null) {
                 for (final image in event.images!) {
@@ -744,6 +765,14 @@ extension ChatServiceStreamingExt on ChatService {
     _reasoningBuffer.clear();
     _lastReasoningLength = 0;
     _thinkingSignature = '';
+  }
+
+  void _recordInputTranscript(List<ChatMessage> history, String? input) {
+    final transcript = input?.trim();
+    if (transcript == null || transcript.isEmpty) return;
+    final index = history.lastIndexWhere((message) => message.role == 'user');
+    if (index < 0) return;
+    history[index] = history[index].withInputTranscript(transcript);
   }
 
   String get reasoningContent => _reasoningBuffer.toString();

@@ -15054,6 +15054,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get llmAccountGuideAmazonQJson =>
       'Import AWS Builder ID OAuth JSON containing refresh_token. Do not paste browser cookies or an AWS account password.';
 
+  @override
+  String get llmOcrAccountSyncFailed =>
+      'OCR アカウントを同期できませんでした。アカウント管理の設定を確認してください。';
+
+  @override
+  String get llmAccountUiCrossAccount => 'クロスアカウントロールバック範囲';
 }
 
 /// The translations for Japanese, as used in Japan (`ja_JP`).
@@ -30100,4 +30106,10 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get llmAccountGuideAmazonQJson =>
       'Import AWS Builder ID OAuth JSON containing refresh_token. Do not paste browser cookies or an AWS account password.';
 
+  @override
+  String get llmOcrAccountSyncFailed =>
+      'OCR アカウントを同期できませんでした。アカウント管理の設定を確認してください。';
+
+  @override
+  String get llmAccountUiCrossAccount => 'クロスアカウントロールバック範囲';
 }

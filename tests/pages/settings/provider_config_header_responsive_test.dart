@@ -8,8 +8,8 @@ import 'package:stroom/providers/provider_config.dart';
 class _ProviderEntriesNotifier extends ProviderEntriesNotifier {
   _ProviderEntriesNotifier() {
     state = ProviderEntriesState(
-      entries: [ProviderEntry(id: 'test_ocr', type: 'ocr', name: 'OCR')],
-      isLoaded: true,
+      entries: [ProviderEntry(id: 'test_llm', type: 'llm', name: 'LLM')],
+      llmCredentialMigrationUnavailable: true,
     );
   }
 }
@@ -47,7 +47,7 @@ void main() {
                   .copyWith(textScaler: TextScaler.linear(textScale)),
               child: child!,
             ),
-            home: const ProviderConfigPage(entryId: 'test_ocr'),
+            home: const ProviderConfigPage(entryId: 'test_llm'),
           ),
         ),
       );
@@ -59,14 +59,17 @@ void main() {
         final l10n = AppLocalizations.of(
           tester.element(find.byType(ProviderConfigPage)),
         )!;
-        final heading = find.text('OCR');
-        final addAction = find.byTooltip(l10n.providerSurfacesAdd);
+        final heading = find.text(l10n.providerConfigurationHeading);
+        final addAction = find.widgetWithText(
+          TextButton,
+          l10n.builtInPromptAdd,
+        );
         final headingRect = tester.getRect(heading);
         final actionRect = tester.getRect(addAction);
         expect(headingRect.left, greaterThanOrEqualTo(16));
         expect(headingRect.right, lessThanOrEqualTo(viewportWidth - 16));
-        expect(actionRect.left, greaterThanOrEqualTo(0));
-        expect(actionRect.right, lessThanOrEqualTo(viewportWidth));
+        expect(actionRect.left, greaterThanOrEqualTo(16));
+        expect(actionRect.right, lessThanOrEqualTo(viewportWidth - 16));
         expect(tester.takeException(), isNull);
       }
 
@@ -97,7 +100,7 @@ void main() {
                   .copyWith(textScaler: TextScaler.linear(textScale)),
               child: child!,
             ),
-            home: const ProviderConfigPage(entryId: 'test_ocr'),
+            home: const ProviderConfigPage(entryId: 'test_llm'),
           ),
         ),
       );

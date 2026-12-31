@@ -16,12 +16,16 @@ class _ModelPicker extends StatefulWidget {
       required this.models,
       required this.providers,
       required this.selected,
+      this.onAccountOverrideTap,
+      this.accountOverrideName,
       required this.preferences,
       required this.select,
       required this.reorder});
   final List<AvailableModel> models;
   final Map<String, String> providers;
   final String? selected;
+  final VoidCallback? onAccountOverrideTap;
+  final String? accountOverrideName;
   final SharedPreferences preferences;
   final ValueChanged<String> select;
   final VoidCallback reorder;
@@ -184,7 +188,9 @@ class _ModelPickerState extends State<_ModelPicker> {
               },
               icon: const Icon(Icons.sort),
               tooltip: l.ocrReorderAction),
-        if (!search && !list && MediaQuery.sizeOf(context).width >= 360)
+        if (!search && !list &&
+            widget.onAccountOverrideTap == null &&
+            MediaQuery.sizeOf(context).width >= 360)
           const SizedBox(width: 48),
         Expanded(
             child: search
@@ -204,6 +210,24 @@ class _ModelPickerState extends State<_ModelPicker> {
                         .textTheme
                         .titleMedium
                         ?.copyWith(fontWeight: FontWeight.w600))),
+        if (!search && !list)
+          if (widget.onAccountOverrideTap != null)
+            IconButton(
+              key: const ValueKey('model-account-override'),
+              onPressed: () async {
+                Navigator.pop(context);
+                await Future<void>.delayed(Duration.zero);
+                widget.onAccountOverrideTap?.call();
+              },
+              tooltip: widget.accountOverrideName ?? l.llmAccountForThisRequest,
+              icon: Icon(
+                Icons.manage_accounts_outlined,
+                color: widget.accountOverrideName == null
+                    ? cs.onSurfaceVariant
+                    : cs.primary,
+                size: 20,
+              ),
+            ),
         if (!search && !list)
           IconButton(
               key: const ValueKey('model-search'),

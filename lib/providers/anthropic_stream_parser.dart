@@ -117,7 +117,10 @@ List<AIStreamEvent> processAnthropicStreamData(
 /// （避免中断时把残缺累计块当作有效工具调用）。提取为静态方法
 /// 便于直接测试 chatStream 末尾的产出逻辑。
 @visibleForTesting
-AIStreamEvent? buildToolCallEvent(AnthropicStreamAccumulator acc) {
+AIStreamEvent? buildToolCallEvent(
+  AnthropicStreamAccumulator acc, {
+  bool requireObjectInput = false,
+}) {
   if (acc.stopReason != 'tool_use' || acc._toolCalls.isEmpty) return null;
   final toolCalls = acc._toolCalls.entries.map((e) {
     final inputJson = (acc._toolInputBuffers[e.key]?.toString() ?? '').trim();
@@ -131,6 +134,7 @@ AIStreamEvent? buildToolCallEvent(AnthropicStreamAccumulator acc) {
     } else {
       input = <String, dynamic>{};
     }
+    if (requireObjectInput && input is! Map) input = <String, dynamic>{};
     return {
       'id': e.value['id'] as String? ?? 'toolu_${e.key}',
       'name': e.value['name'] as String? ?? '',

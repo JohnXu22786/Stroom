@@ -15687,6 +15687,12 @@ class AppLocalizationsDe extends AppLocalizations {
   String get llmAccountGuideAmazonQJson =>
       'Import AWS Builder ID OAuth JSON containing refresh_token. Do not paste browser cookies or an AWS account password.';
 
+  @override
+  String get llmOcrAccountSyncFailed =>
+      'OCR-Kontosynchronisierung fehlgeschlagen. Prüfen Sie die Einstellungen in der Kontoverwaltung.';
+
+  @override
+  String get llmAccountUiCrossAccount => 'Kontoübergreifender Rollback-Bereich';
 }
 
 /// The translations for German, as used in Germany (`de_DE`).
@@ -31365,4 +31371,10 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
   String get llmAccountGuideAmazonQJson =>
       'Import AWS Builder ID OAuth JSON containing refresh_token. Do not paste browser cookies or an AWS account password.';
 
+  @override
+  String get llmOcrAccountSyncFailed =>
+      'OCR-Kontosynchronisierung fehlgeschlagen. Prüfen Sie die Einstellungen in der Kontoverwaltung.';
+
+  @override
+  String get llmAccountUiCrossAccount => 'Kontoübergreifender Rollback-Bereich';
 }

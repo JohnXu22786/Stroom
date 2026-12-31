@@ -1,5 +1,8 @@
 import 'package:uuid/uuid.dart';
 
+import '../utils/credential_field_sanitizer.dart';
+import '../services/api_protocol_config.dart';
+
 // ============================================================================
 // 参数类型枚举
 // ============================================================================
@@ -18,10 +21,7 @@ class ParamType {
   static const List<ParamType> values = [string, number, boolean, json];
 
   static ParamType fromValue(String? value) {
-    return values.firstWhere(
-      (t) => t.value == value,
-      orElse: () => string,
-    );
+    return values.firstWhere((t) => t.value == value, orElse: () => string);
   }
 
   bool get needsQuotes => this == string;
@@ -71,6 +71,7 @@ class CustomParam {
   /// 由 [mergeOptionBlocks] 按「供应商顺序在前」回退。仅模型页写入；
   /// 供应商面板直接编辑 [options]，不产生该字段。
   List<String> optionOrder;
+  final Map<String, dynamic> legacyFields;
 
   CustomParam({
     required this.paramName,
@@ -79,36 +80,47 @@ class CustomParam {
     this.typeDefaultOverridden = false,
     List<String>? options,
     this.optionOrder = const [],
-  }) : options = options ?? [];
+    Map<String, dynamic>? legacyFields,
+  }) : options = options ?? [],
+       legacyFields = Map<String, dynamic>.from(legacyFields ?? const {});
 
   ParamType get paramType => ParamType.fromValue(type);
 
   Map<String, dynamic> toMap() => {
-        'paramName': paramName,
-        'defaultValue': defaultValue,
-        'type': type,
-        if (typeDefaultOverridden) 'typeDefaultOverridden': true,
-        if (options.isNotEmpty) 'options': options,
-        if (optionOrder.isNotEmpty) 'optionOrder': optionOrder,
-      };
+    ...legacyFields,
+    'paramName': paramName,
+    'defaultValue': defaultValue,
+    'type': type,
+    if (typeDefaultOverridden) 'typeDefaultOverridden': true,
+    if (options.isNotEmpty) 'options': options,
+    if (optionOrder.isNotEmpty) 'optionOrder': optionOrder,
+  };
 
   factory CustomParam.fromMap(Map<String, dynamic> map) => CustomParam(
-        paramName: map['paramName'] as String? ?? '',
-        defaultValue: map['defaultValue'] as String? ?? '',
-        type: map['type'] as String? ?? 'string',
-        typeDefaultOverridden: map['typeDefaultOverridden'] as bool? ?? false,
-        options: (map['options'] as List?)?.cast<String>() ?? const [],
-        optionOrder: (map['optionOrder'] as List?)?.cast<String>() ?? const [],
-      );
+    paramName: map['paramName'] as String? ?? '',
+    defaultValue: map['defaultValue'] as String? ?? '',
+    type: map['type'] as String? ?? 'string',
+    typeDefaultOverridden: map['typeDefaultOverridden'] as bool? ?? false,
+    options: (map['options'] as List?)?.cast<String>() ?? const [],
+    optionOrder: (map['optionOrder'] as List?)?.cast<String>() ?? const [],
+    legacyFields: _unknownFields(map, {
+      'paramName',
+      'defaultValue',
+      'type',
+      'options',
+      'optionOrder',
+    }),
+  );
 
   CustomParam copy() => CustomParam(
-        paramName: paramName,
-        defaultValue: defaultValue,
-        type: type,
-        typeDefaultOverridden: typeDefaultOverridden,
-        options: List.of(options),
-        optionOrder: List<String>.from(optionOrder),
-      );
+    paramName: paramName,
+    defaultValue: defaultValue,
+    type: type,
+    typeDefaultOverridden: typeDefaultOverridden,
+    options: List.of(options),
+    optionOrder: List<String>.from(optionOrder),
+    legacyFields: Map<String, dynamic>.from(legacyFields),
+  );
 }
 
 // ============================================================================
@@ -145,25 +157,25 @@ class TrimPreset {
   }) : id = id ?? 'trim_${const Uuid().v4()}';
 
   Map<String, dynamic> toMap() => {
-        'id': id,
-        'name': name,
-        'durationSeconds': durationSeconds,
-        'direction': direction,
-      };
+    'id': id,
+    'name': name,
+    'durationSeconds': durationSeconds,
+    'direction': direction,
+  };
 
   factory TrimPreset.fromMap(Map<String, dynamic> map) => TrimPreset(
-        id: map['id'] as String?,
-        name: map['name'] as String? ?? '',
-        durationSeconds: (map['durationSeconds'] as num?)?.toDouble() ?? 0,
-        direction: map['direction'] as String? ?? 'head',
-      );
+    id: map['id'] as String?,
+    name: map['name'] as String? ?? '',
+    durationSeconds: (map['durationSeconds'] as num?)?.toDouble() ?? 0,
+    direction: map['direction'] as String? ?? 'head',
+  );
 
   TrimPreset copy() => TrimPreset(
-        id: id,
-        name: name,
-        durationSeconds: durationSeconds,
-        direction: direction,
-      );
+    id: id,
+    name: name,
+    durationSeconds: durationSeconds,
+    direction: direction,
+  );
 }
 
 // ============================================================================
@@ -173,23 +185,27 @@ class TrimPreset {
 class VoiceEntry {
   String name;
   String id;
+  final Map<String, dynamic> legacyFields;
 
   VoiceEntry({
     required this.name,
     this.id = '',
-  });
+    Map<String, dynamic>? legacyFields,
+  }) : legacyFields = Map<String, dynamic>.from(legacyFields ?? const {});
 
-  Map<String, dynamic> toMap() => {
-        'name': name,
-        'id': id,
-      };
+  Map<String, dynamic> toMap() => {...legacyFields, 'name': name, 'id': id};
 
   factory VoiceEntry.fromMap(Map<String, dynamic> map) => VoiceEntry(
-        name: map['name'] as String? ?? '',
-        id: map['id'] as String? ?? '',
-      );
+    name: map['name'] as String? ?? '',
+    id: map['id'] as String? ?? '',
+    legacyFields: _unknownFields(map, {'name', 'id'}),
+  );
 
-  VoiceEntry copy() => VoiceEntry(name: name, id: id);
+  VoiceEntry copy() => VoiceEntry(
+    name: name,
+    id: id,
+    legacyFields: Map<String, dynamic>.from(legacyFields),
+  );
 }
 
 // ============================================================================
@@ -228,6 +244,7 @@ class ReasoningParam {
   String? offValue;
 
   String type; // 'string', 'number', 'boolean', 'json'
+  final Map<String, dynamic> legacyFields;
 
   ReasoningParam({
     required this.paramName,
@@ -240,19 +257,22 @@ class ReasoningParam {
     List<String>? options,
     this.optionOrder = const [],
     this.type = 'string',
-  }) : options = options ?? [];
+    Map<String, dynamic>? legacyFields,
+  }) : options = options ?? [],
+       legacyFields = Map<String, dynamic>.from(legacyFields ?? const {});
 
   Map<String, dynamic> toMap() => {
-        'paramName': paramName,
-        'options': options,
-        'enabled': enabled,
-        'isReasoningToggle': isReasoningToggle,
-        'isEffortParam': isEffortParam,
-        if (onValue != null) 'onValue': onValue,
-        if (offValue != null) 'offValue': offValue,
-        'type': type,
-        if (optionOrder.isNotEmpty) 'optionOrder': optionOrder,
-      };
+    ...legacyFields,
+    'paramName': paramName,
+    'options': options,
+    'enabled': enabled,
+    'isReasoningToggle': isReasoningToggle,
+    'isEffortParam': isEffortParam,
+    if (onValue != null) 'onValue': onValue,
+    if (offValue != null) 'offValue': offValue,
+    'type': type,
+    if (optionOrder.isNotEmpty) 'optionOrder': optionOrder,
+  };
 
   factory ReasoningParam.fromMap(Map<String, dynamic> map) {
     if (map.containsKey('defaultValue') && !map.containsKey('options')) {
@@ -260,6 +280,17 @@ class ReasoningParam {
         paramName: map['paramName'] as String? ?? '',
         options: [],
         hasExplicitEffortFlag: map.containsKey('isEffortParam'),
+        legacyFields: _unknownFields(map, {
+          'paramName',
+          'options',
+          'enabled',
+          'isReasoningToggle',
+          'isEffortParam',
+          'onValue',
+          'offValue',
+          'type',
+          'optionOrder',
+        }),
       );
     }
     return ReasoningParam(
@@ -274,23 +305,35 @@ class ReasoningParam {
           (map['options'] as List?)?.map((e) => e.toString()).toList() ?? [],
       optionOrder:
           (map['optionOrder'] as List?)?.map((e) => e.toString()).toList() ??
-              const [],
+          const [],
       type: map['type'] as String? ?? 'string',
+      legacyFields: _unknownFields(map, {
+        'paramName',
+        'options',
+        'enabled',
+        'isReasoningToggle',
+        'isEffortParam',
+        'onValue',
+        'offValue',
+        'type',
+        'optionOrder',
+      }),
     );
   }
 
   ReasoningParam copy() => ReasoningParam(
-        paramName: paramName,
-        enabled: enabled,
-        isReasoningToggle: isReasoningToggle,
-        isEffortParam: isEffortParam,
-        hasExplicitEffortFlag: hasExplicitEffortFlag,
-        onValue: onValue,
-        offValue: offValue,
-        options: List<String>.from(options),
-        optionOrder: List<String>.from(optionOrder),
-        type: type,
-      );
+    paramName: paramName,
+    enabled: enabled,
+    isReasoningToggle: isReasoningToggle,
+    isEffortParam: isEffortParam,
+    hasExplicitEffortFlag: hasExplicitEffortFlag,
+    onValue: onValue,
+    offValue: offValue,
+    options: List<String>.from(options),
+    optionOrder: List<String>.from(optionOrder),
+    type: type,
+    legacyFields: Map<String, dynamic>.from(legacyFields),
+  );
 
   bool get isFilledToggle {
     if (!isReasoningToggle) return false;
@@ -345,20 +388,12 @@ class ReasoningParam {
 /// Convenience settings shown when creating an LLM provider. Existing
 /// provider configurations retain their explicitly saved reasoning options.
 List<ReasoningParam> defaultLlmProviderReasoningParams() => [
-      ReasoningParam(
-        paramName: 'reasoning_effort',
-        isEffortParam: true,
-        options: const [
-          'none',
-          'minimal',
-          'low',
-          'medium',
-          'high',
-          'xhigh',
-          'max',
-        ],
-      ),
-    ];
+  ReasoningParam(
+    paramName: 'reasoning_effort',
+    isEffortParam: true,
+    options: const ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'],
+  ),
+];
 
 /// Finds the reasoning effort param (推理力度) in [params].
 ///
@@ -371,20 +406,20 @@ List<ReasoningParam> defaultLlmProviderReasoningParams() => [
 ///    effort param is never misclassified (returns null instead).
 ReasoningParam? findEffortParam(List<ReasoningParam> params) {
   final explicit = params.cast<ReasoningParam?>().firstWhere(
-        (p) => p?.isEffortParam ?? false,
-        orElse: () => null,
-      );
+    (p) => p?.isEffortParam ?? false,
+    orElse: () => null,
+  );
   if (explicit != null) return explicit;
   final anyExplicitFlag = params.any((p) => p.hasExplicitEffortFlag);
   if (anyExplicitFlag) return null;
   return params.cast<ReasoningParam?>().firstWhere(
-        (p) =>
-            p != null &&
-            !p.isReasoningToggle &&
-            p.paramName.trim().isNotEmpty &&
-            p.options.isNotEmpty,
-        orElse: () => null,
-      );
+    (p) =>
+        p != null &&
+        !p.isReasoningToggle &&
+        p.paramName.trim().isNotEmpty &&
+        p.options.isNotEmpty,
+    orElse: () => null,
+  );
 }
 
 /// 合并供应商级与模型级推理参数，供聊天界面展示与模型配置页继承视图使用。
@@ -440,8 +475,9 @@ List<CustomParam> mergeCustomParams(
         CustomParam(
           paramName: p.paramName,
           type: p.typeDefaultOverridden ? p.type : provider.type,
-          defaultValue:
-              p.typeDefaultOverridden ? p.defaultValue : provider.defaultValue,
+          defaultValue: p.typeDefaultOverridden
+              ? p.defaultValue
+              : provider.defaultValue,
           typeDefaultOverridden: p.typeDefaultOverridden,
           options: List.of(p.options),
           optionOrder: List.of(p.optionOrder),
@@ -480,12 +516,11 @@ List<String> mergeOptionBlocks({
 List<String> selectedInBlockOrder({
   required List<String> blocks,
   required List<String> savedOptions,
-}) =>
-    blocks.where((v) => savedOptions.contains(v)).toList();
+}) => blocks.where((v) => savedOptions.contains(v)).toList();
 
 /// Ensures the effort param of [params] matches the effort toggle state in
 /// [values]:
-/// - toggle ON: writes the first option when the selection is missing or removed;
+/// - toggle ON: writes the first option when none was selected yet;
 /// - toggle OFF: removes any leftover effort value (so the request stops
 ///   sending it and the chip shows "推理").
 /// Returns [values] unchanged when nothing needs writing (so callers can
@@ -544,10 +579,14 @@ class ModelConfig {
   Map<String, dynamic> typeConfig;
   String? selectedTrimPresetId;
 
-  /// 端点类型覆盖（'openai' | 'anthropic'）。
-  /// null 表示继承所在供应商的端点类型（默认）。
+  /// Legacy endpoint selector. New protocol selection lives in
+  /// [apiProtocolOverride]; null means inherit the supplier default.
   /// v3 原位演进：旧数据缺省 null = 继承，无需迁移步骤。
   String? endpointType;
+
+  /// Explicit upstream API protocol override; null inherits the supplier.
+  String? apiProtocolOverride;
+  final Map<String, dynamic> legacyFields;
 
   ModelConfig({
     String? id,
@@ -568,85 +607,125 @@ class ModelConfig {
     this.typeConfig = const {},
     this.selectedTrimPresetId,
     this.endpointType,
-  })  : id = id ?? 'model_${const Uuid().v4()}',
-        voices = voices ?? [],
-        customParams = customParams ?? [],
-        reasoningParams = reasoningParams ?? [];
+    this.apiProtocolOverride,
+    Map<String, dynamic>? legacyFields,
+  }) : id = id ?? 'model_${const Uuid().v4()}',
+       voices = voices ?? [],
+       customParams = customParams ?? [],
+       reasoningParams = reasoningParams ?? [],
+       legacyFields = Map<String, dynamic>.from(legacyFields ?? const {});
 
   Map<String, dynamic> toMap() => {
-        'id': id,
-        'name': name,
-        'modelId': modelId,
-        'voices': voices.map((v) => v.toMap()).toList(),
-        'volumeMin': volumeMin,
-        'volumeMax': volumeMax,
-        'speedMin': speedMin,
-        'speedMax': speedMax,
-        'hasVolume': hasVolume,
-        'hasSpeed': hasSpeed,
-        'customParams': customParams.map((p) => p.toMap()).toList(),
-        'reasoningParams': reasoningParams.map((p) => p.toMap()).toList(),
-        'maxWordsPerRequest': maxWordsPerRequest,
-        'supportStream': supportStream,
-        'supportInstruction': supportInstruction,
-        'typeConfig': typeConfig,
-        'selectedTrimPresetId': selectedTrimPresetId,
-        if (endpointType != null) 'endpointType': endpointType,
-      };
+    ...legacyFields,
+    'id': id,
+    'name': name,
+    'modelId': modelId,
+    'voices': voices.map((v) => v.toMap()).toList(),
+    'volumeMin': volumeMin,
+    'volumeMax': volumeMax,
+    'speedMin': speedMin,
+    'speedMax': speedMax,
+    'hasVolume': hasVolume,
+    'hasSpeed': hasSpeed,
+    'customParams': customParams.map((p) => p.toMap()).toList(),
+    'reasoningParams': reasoningParams.map((p) => p.toMap()).toList(),
+    'maxWordsPerRequest': maxWordsPerRequest,
+    'supportStream': supportStream,
+    'supportInstruction': supportInstruction,
+    'typeConfig': typeConfig,
+    'selectedTrimPresetId': selectedTrimPresetId,
+    if (endpointType != null) 'endpointType': endpointType,
+    if (apiProtocolOverride != null) 'apiProtocolOverride': apiProtocolOverride,
+  };
 
   factory ModelConfig.fromMap(Map<String, dynamic> map) => ModelConfig(
-        id: map['id'] as String?,
-        name: map['name'] as String? ?? '',
-        modelId: map['modelId'] as String? ?? '',
-        voices: (map['voices'] as List?)
-                ?.map((e) =>
-                    VoiceEntry.fromMap(Map<String, dynamic>.from(e as Map)))
-                .toList() ??
-            [],
-        volumeMin: (map['volumeMin'] as num?)?.toDouble() ?? 0.1,
-        volumeMax: (map['volumeMax'] as num?)?.toDouble() ?? 2.0,
-        speedMin: (map['speedMin'] as num?)?.toDouble() ?? 0.5,
-        speedMax: (map['speedMax'] as num?)?.toDouble() ?? 2.0,
-        hasVolume: map['hasVolume'] as bool? ?? false,
-        hasSpeed: map['hasSpeed'] as bool? ?? false,
-        customParams: (map['customParams'] as List?)
-                ?.map((e) =>
-                    CustomParam.fromMap(Map<String, dynamic>.from(e as Map)))
-                .toList() ??
-            [],
-        reasoningParams: (map['reasoningParams'] as List?)
-                ?.map((e) =>
-                    ReasoningParam.fromMap(Map<String, dynamic>.from(e as Map)))
-                .toList() ??
-            [],
-        maxWordsPerRequest: (map['maxWordsPerRequest'] as num?)?.toInt() ?? 0,
-        supportStream: map['supportStream'] as bool? ?? false,
-        supportInstruction: map['supportInstruction'] == true,
-        typeConfig: Map<String, dynamic>.from(map['typeConfig'] as Map? ?? {}),
-        selectedTrimPresetId: map['selectedTrimPresetId'] as String?,
-        endpointType: map['endpointType'] as String?,
-      );
+    id: map['id'] as String?,
+    name: map['name'] as String? ?? '',
+    modelId: map['modelId'] as String? ?? '',
+    voices:
+        (map['voices'] as List?)
+            ?.map(
+              (e) => VoiceEntry.fromMap(Map<String, dynamic>.from(e as Map)),
+            )
+            .toList() ??
+        [],
+    volumeMin: (map['volumeMin'] as num?)?.toDouble() ?? 0.1,
+    volumeMax: (map['volumeMax'] as num?)?.toDouble() ?? 2.0,
+    speedMin: (map['speedMin'] as num?)?.toDouble() ?? 0.5,
+    speedMax: (map['speedMax'] as num?)?.toDouble() ?? 2.0,
+    hasVolume: map['hasVolume'] as bool? ?? false,
+    hasSpeed: map['hasSpeed'] as bool? ?? false,
+    customParams:
+        (map['customParams'] as List?)
+            ?.map(
+              (e) => CustomParam.fromMap(Map<String, dynamic>.from(e as Map)),
+            )
+            .toList() ??
+        [],
+    reasoningParams:
+        (map['reasoningParams'] as List?)
+            ?.map(
+              (e) =>
+                  ReasoningParam.fromMap(Map<String, dynamic>.from(e as Map)),
+            )
+            .toList() ??
+        [],
+    maxWordsPerRequest: (map['maxWordsPerRequest'] as num?)?.toInt() ?? 0,
+    supportStream: map['supportStream'] as bool? ?? false,
+    supportInstruction: map['supportInstruction'] == true,
+    typeConfig: Map<String, dynamic>.from(map['typeConfig'] as Map? ?? {}),
+    selectedTrimPresetId: map['selectedTrimPresetId'] as String?,
+    endpointType: map['endpointType'] as String?,
+    apiProtocolOverride:
+        map['apiProtocolOverride'] as String? ??
+        (map['endpointType'] is String
+            ? apiProtocolFromLegacyEndpointType(map['endpointType'] as String)
+            : null),
+    legacyFields: _unknownFields(map, {
+      'id',
+      'name',
+      'modelId',
+      'voices',
+      'volumeMin',
+      'volumeMax',
+      'speedMin',
+      'speedMax',
+      'hasVolume',
+      'hasSpeed',
+      'customParams',
+      'reasoningParams',
+      'maxWordsPerRequest',
+      'supportStream',
+      'supportInstruction',
+      'typeConfig',
+      'selectedTrimPresetId',
+      'endpointType',
+      'apiProtocolOverride',
+    }),
+  );
 
   ModelConfig copy() => ModelConfig(
-        id: id,
-        name: name,
-        modelId: modelId,
-        voices: voices.map((v) => v.copy()).toList(),
-        volumeMin: volumeMin,
-        volumeMax: volumeMax,
-        speedMin: speedMin,
-        speedMax: speedMax,
-        hasVolume: hasVolume,
-        hasSpeed: hasSpeed,
-        customParams: customParams.map((p) => p.copy()).toList(),
-        reasoningParams: reasoningParams.map((p) => p.copy()).toList(),
-        maxWordsPerRequest: maxWordsPerRequest,
-        supportStream: supportStream,
-        supportInstruction: supportInstruction,
-        selectedTrimPresetId: selectedTrimPresetId,
-        typeConfig: Map<String, dynamic>.from(typeConfig),
-        endpointType: endpointType,
-      );
+    id: id,
+    name: name,
+    modelId: modelId,
+    voices: voices.map((v) => v.copy()).toList(),
+    volumeMin: volumeMin,
+    volumeMax: volumeMax,
+    speedMin: speedMin,
+    speedMax: speedMax,
+    hasVolume: hasVolume,
+    hasSpeed: hasSpeed,
+    customParams: customParams.map((p) => p.copy()).toList(),
+    reasoningParams: reasoningParams.map((p) => p.copy()).toList(),
+    maxWordsPerRequest: maxWordsPerRequest,
+    supportStream: supportStream,
+    supportInstruction: supportInstruction,
+    selectedTrimPresetId: selectedTrimPresetId,
+    typeConfig: Map<String, dynamic>.from(typeConfig),
+    endpointType: endpointType,
+    apiProtocolOverride: apiProtocolOverride,
+    legacyFields: Map<String, dynamic>.from(legacyFields),
+  );
 }
 
 // ============================================================================
@@ -660,18 +739,19 @@ class ProviderConfigItem {
   String? groupId;
   String host;
   String key;
+  bool enabled;
+  String? credentialRef;
   List<ModelConfig> models;
   Map<String, dynamic> typeConfig;
   List<CustomParam> customParams;
   List<ReasoningParam> reasoningParams;
+  final Map<String, dynamic> legacyFields;
 
-  /// Whether this MCP service is available to assistants. Group and master
-  /// switches act as parents and never change this preference.
-  bool enabled;
-
-  /// 端点类型（'openai' | 'anthropic'），该供应商下所有对话统一走此协议。
-  /// 旧配置缺省 'openai'（v3 原位演进，无需迁移步骤）。
+  /// Legacy endpoint selector retained for v0.5/v0.6 configuration reads.
   String endpointType;
+
+  /// Supplier default upstream API protocol. Null uses its declared default.
+  String? apiProtocol;
 
   ProviderConfigItem({
     String? id,
@@ -679,30 +759,92 @@ class ProviderConfigItem {
     this.groupId,
     this.host = '',
     this.key = '',
+    this.enabled = true,
+    this.credentialRef,
     List<ModelConfig>? models,
     this.typeConfig = const {},
     List<CustomParam>? customParams,
     List<ReasoningParam>? reasoningParams,
     this.endpointType = 'openai',
-    this.enabled = true,
-  })  : id = id ?? 'config_${const Uuid().v4()}',
-        models = models ?? [],
-        customParams = customParams ?? [],
-        reasoningParams = reasoningParams ?? [];
+    this.apiProtocol,
+    Map<String, dynamic>? legacyFields,
+  }) : id = id ?? 'config_${const Uuid().v4()}',
+       models = models ?? [],
+       customParams = customParams ?? [],
+       reasoningParams = reasoningParams ?? [],
+       legacyFields = Map<String, dynamic>.from(legacyFields ?? const {});
 
-  Map<String, dynamic> toMap() => {
-        'id': id,
-        'providerName': providerName,
-        if (groupId != null) 'groupId': groupId,
-        'host': host,
-        'key': key,
-        'models': models.map((m) => m.toMap()).toList(),
-        'typeConfig': typeConfig,
-        'customParams': customParams.map((p) => p.toMap()).toList(),
-        'reasoningParams': reasoningParams.map((p) => p.toMap()).toList(),
-        'endpointType': endpointType,
-        'enabled': enabled,
-      };
+  Map<String, dynamic> toMap({
+    bool includeKey = false,
+    bool redactCredentialFields = true,
+  }) {
+    final serialized = <String, dynamic>{
+      ..._legacyFieldsForPersistence(
+        redactCredentialFields: redactCredentialFields,
+      ),
+      'id': id,
+      'providerName': providerName,
+      if (groupId != null) 'groupId': groupId,
+      'host': host,
+      'enabled': enabled,
+      if (credentialRef != null) 'credentialRef': credentialRef,
+      'models': models.map((m) => m.toMap()).toList(),
+      'typeConfig': typeConfig,
+      'customParams': customParams.map((p) => p.toMap()).toList(),
+      'reasoningParams': reasoningParams.map((p) => p.toMap()).toList(),
+      'endpointType': endpointType,
+      if (apiProtocol != null) 'apiProtocol': apiProtocol,
+    };
+    final sanitized = redactCredentialFields
+        ? Map<String, dynamic>.from(sanitizeCredentialFields(serialized) as Map)
+        : serialized;
+    if (includeKey && credentialRef == null) sanitized['key'] = key;
+    return sanitized;
+  }
+
+  Map<String, dynamic> _legacyFieldsForPersistence({
+    required bool redactCredentialFields,
+  }) {
+    if (!redactCredentialFields) return legacyFields;
+    return Map<String, dynamic>.from(
+      sanitizeCredentialFields(legacyFields) as Map,
+    );
+  }
+
+  /// Transient serialization used only as migration input. Callers must never
+  /// persist or export this map directly; it contains the in-memory key so a
+  /// rotated value can be copied to secure storage before preferences change.
+  Map<String, dynamic> toCredentialMigrationMap({
+    bool preserveUnknownCredentialFields = false,
+  }) => {
+    ..._legacyFieldsForCredentialMigration(
+      preserveUnknownCredentialFields: preserveUnknownCredentialFields,
+    ),
+    'id': id,
+    'providerName': providerName,
+    if (groupId != null) 'groupId': groupId,
+    'host': host,
+    'enabled': enabled,
+    if (credentialRef == null) 'key': key,
+    if (credentialRef != null) 'credentialRef': credentialRef,
+    'models': models.map((m) => m.toMap()).toList(),
+    'typeConfig': typeConfig,
+    'customParams': customParams.map((p) => p.toMap()).toList(),
+    'reasoningParams': reasoningParams.map((p) => p.toMap()).toList(),
+    'endpointType': endpointType,
+    if (apiProtocol != null) 'apiProtocol': apiProtocol,
+  };
+
+  Map<String, dynamic> _legacyFieldsForCredentialMigration({
+    required bool preserveUnknownCredentialFields,
+  }) {
+    if (preserveUnknownCredentialFields) return legacyFields;
+    return Map<String, dynamic>.fromEntries(
+      legacyFields.entries.where(
+        (entry) => entry.key == 'key' || !isCredentialFieldName(entry.key),
+      ),
+    );
+  }
 
   factory ProviderConfigItem.fromMap(Map<String, dynamic> map) =>
       ProviderConfigItem(
@@ -710,40 +852,74 @@ class ProviderConfigItem {
         providerName: map['providerName'] as String? ?? '',
         groupId: map['groupId'] is String ? map['groupId'] as String : null,
         host: map['host'] as String? ?? '',
+        enabled: map['enabled'] as bool? ?? true,
         key: map['key'] as String? ?? '',
-        models: (map['models'] as List?)
-                ?.map((e) =>
-                    ModelConfig.fromMap(Map<String, dynamic>.from(e as Map)))
+        credentialRef: map['credentialRef'] is String
+            ? map['credentialRef'] as String
+            : null,
+        models:
+            (map['models'] as List?)
+                ?.map(
+                  (e) =>
+                      ModelConfig.fromMap(Map<String, dynamic>.from(e as Map)),
+                )
                 .toList() ??
             [],
         typeConfig: Map<String, dynamic>.from(map['typeConfig'] as Map? ?? {}),
-        customParams: (map['customParams'] as List?)
-                ?.map((e) =>
-                    CustomParam.fromMap(Map<String, dynamic>.from(e as Map)))
+        customParams:
+            (map['customParams'] as List?)
+                ?.map(
+                  (e) =>
+                      CustomParam.fromMap(Map<String, dynamic>.from(e as Map)),
+                )
                 .toList() ??
             [],
-        reasoningParams: (map['reasoningParams'] as List?)
-                ?.map((e) =>
-                    ReasoningParam.fromMap(Map<String, dynamic>.from(e as Map)))
+        reasoningParams:
+            (map['reasoningParams'] as List?)
+                ?.map(
+                  (e) => ReasoningParam.fromMap(
+                    Map<String, dynamic>.from(e as Map),
+                  ),
+                )
                 .toList() ??
             [],
         endpointType: map['endpointType'] as String? ?? 'openai',
-        enabled: map['enabled'] as bool? ?? true,
+        apiProtocol:
+            map['apiProtocol'] as String? ??
+            apiProtocolFromLegacyEndpointType(map['endpointType'] as String?),
+        legacyFields: _unknownFields(map, {
+          'id',
+          'providerName',
+          'groupId',
+          'host',
+          'enabled',
+          'key',
+          'credentialRef',
+          'models',
+          'typeConfig',
+          'customParams',
+          'reasoningParams',
+          'endpointType',
+          'apiProtocol',
+        }),
       );
 
   ProviderConfigItem copy() => ProviderConfigItem(
-        id: id,
-        providerName: providerName,
-        groupId: groupId,
-        host: host,
-        key: key,
-        models: models.map((m) => m.copy()).toList(),
-        typeConfig: Map<String, dynamic>.from(typeConfig),
-        customParams: customParams.map((p) => p.copy()).toList(),
-        reasoningParams: reasoningParams.map((p) => p.copy()).toList(),
-        endpointType: endpointType,
-        enabled: enabled,
-      );
+    id: id,
+    providerName: providerName,
+    groupId: groupId,
+    host: host,
+    enabled: enabled,
+    key: key,
+    credentialRef: credentialRef,
+    models: models.map((m) => m.copy()).toList(),
+    typeConfig: Map<String, dynamic>.from(typeConfig),
+    customParams: customParams.map((p) => p.copy()).toList(),
+    reasoningParams: reasoningParams.map((p) => p.copy()).toList(),
+    endpointType: endpointType,
+    apiProtocol: apiProtocol,
+    legacyFields: Map<String, dynamic>.from(legacyFields),
+  );
 }
 
 // ============================================================================
@@ -760,6 +936,7 @@ class ProviderEntry {
   /// 关闭后 MCP 服务器工具和内置搜索工具不再提供给助手与对话。
   /// 其它类型条目不使用该字段，缺省为 true 保持原有行为。
   final bool enabled;
+  final Map<String, dynamic> legacyFields;
 
   ProviderEntry({
     String? id,
@@ -767,16 +944,59 @@ class ProviderEntry {
     required this.name,
     List<ProviderConfigItem>? configs,
     this.enabled = true,
-  })  : id = id ?? 'provider_${const Uuid().v4()}',
-        configs = configs ?? [];
+    Map<String, dynamic>? legacyFields,
+  }) : id = id ?? 'provider_${const Uuid().v4()}',
+       configs = configs ?? [],
+       legacyFields = Map<String, dynamic>.from(legacyFields ?? const {});
 
   Map<String, dynamic> toMap() => {
-        'id': id,
-        'type': type,
-        'name': name,
-        'configs': configs.map((c) => c.toMap()).toList(),
-        'enabled': enabled,
-      };
+    ..._legacyFieldsForPersistence(),
+    'id': id,
+    'type': type,
+    'name': name,
+    'configs': configs
+        .map(
+          (c) => c.toMap(
+            includeKey: type != 'llm' && c.credentialRef == null,
+            redactCredentialFields: type == 'llm',
+          ),
+        )
+        .toList(),
+    'enabled': enabled,
+  };
+
+  Map<String, dynamic> _legacyFieldsForPersistence() {
+    if (type != 'llm') return legacyFields;
+    final fields = Map<String, dynamic>.fromEntries(
+      legacyFields.entries.where((entry) => !isCredentialFieldName(entry.key)),
+    );
+    return Map<String, dynamic>.from(sanitizeCredentialFields(fields) as Map);
+  }
+
+  Map<String, dynamic> _legacyFieldsForCredentialMigration() {
+    if (type != 'llm') return legacyFields;
+    return Map<String, dynamic>.fromEntries(
+      legacyFields.entries.where(
+        (entry) => entry.key == 'key' || !isCredentialFieldName(entry.key),
+      ),
+    );
+  }
+
+  /// Transient serializer for the migration boundary; never use for exports.
+  Map<String, dynamic> toCredentialMigrationMap() => {
+    ..._legacyFieldsForCredentialMigration(),
+    'id': id,
+    'type': type,
+    'name': name,
+    'configs': configs
+        .map(
+          (config) => config.toCredentialMigrationMap(
+            preserveUnknownCredentialFields: type != 'llm',
+          ),
+        )
+        .toList(),
+    'enabled': enabled,
+  };
 
   factory ProviderEntry.fromMap(Map<String, dynamic> map) {
     if (map.containsKey('configs')) {
@@ -784,34 +1004,107 @@ class ProviderEntry {
         id: map['id'] as String,
         type: map['type'] as String? ?? 'tts',
         name: map['name'] as String? ?? '',
-        configs: (map['configs'] as List?)
-                ?.map((e) => ProviderConfigItem.fromMap(
-                    Map<String, dynamic>.from(e as Map)))
+        configs:
+            (map['configs'] as List?)
+                ?.map(
+                  (e) => ProviderConfigItem.fromMap(
+                    Map<String, dynamic>.from(e as Map),
+                  ),
+                )
                 .toList() ??
             [],
         // 旧数据缺省为启用（v3 原位演进，无需迁移步骤）。
         enabled: map['enabled'] as bool? ?? true,
+        legacyFields: _unknownFields(map, {
+          'id',
+          'type',
+          'name',
+          'configs',
+          'enabled',
+        }),
       );
     }
     final config = ProviderConfigItem(
       providerName: map['providerName'] as String? ?? '',
       host: map['host'] as String? ?? '',
       key: map['key'] as String? ?? '',
-      models: (map['models'] as List?)
-              ?.map((e) =>
-                  ModelConfig.fromMap(Map<String, dynamic>.from(e as Map)))
+      credentialRef: map['credentialRef'] is String
+          ? map['credentialRef'] as String
+          : null,
+      models:
+          (map['models'] as List?)
+              ?.map(
+                (e) => ModelConfig.fromMap(Map<String, dynamic>.from(e as Map)),
+              )
               .toList() ??
           [],
+      typeConfig: Map<String, dynamic>.from(map['typeConfig'] as Map? ?? {}),
+      customParams:
+          (map['customParams'] as List?)
+              ?.map(
+                (e) => CustomParam.fromMap(Map<String, dynamic>.from(e as Map)),
+              )
+              .toList() ??
+          [],
+      reasoningParams:
+          (map['reasoningParams'] as List?)
+              ?.map(
+                (e) =>
+                    ReasoningParam.fromMap(Map<String, dynamic>.from(e as Map)),
+              )
+              .toList() ??
+          [],
+      endpointType: map['endpointType'] as String? ?? 'openai',
+      legacyFields: _unknownFields(map, {
+        'id',
+        'type',
+        'name',
+        'providerName',
+        'host',
+        'key',
+        'credentialRef',
+        'models',
+        'typeConfig',
+        'customParams',
+        'reasoningParams',
+        'endpointType',
+        'enabled',
+      }),
     );
     return ProviderEntry(
       id: map['id'] as String,
       type: map['type'] as String? ?? 'tts',
       name: map['name'] as String? ?? '',
-      configs: config.providerName.isEmpty &&
+      configs:
+          config.providerName.isEmpty &&
               config.host.isEmpty &&
               config.key.isEmpty
           ? []
           : [config],
+      enabled: map['enabled'] as bool? ?? true,
+      legacyFields: _unknownFields(map, {
+        'id',
+        'type',
+        'name',
+        'providerName',
+        'host',
+        'key',
+        'credentialRef',
+        'models',
+        'enabled',
+        'typeConfig',
+        'customParams',
+        'reasoningParams',
+        'endpointType',
+      }),
     );
   }
 }
+
+Map<String, dynamic> _unknownFields(
+  Map<String, dynamic> map,
+  Set<String> knownFields,
+) => {
+  for (final entry in map.entries)
+    if (!knownFields.contains(entry.key)) entry.key: entry.value,
+};

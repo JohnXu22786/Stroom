@@ -15503,6 +15503,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get llmAccountGuideAmazonQJson =>
       'Import AWS Builder ID OAuth JSON containing refresh_token. Do not paste browser cookies or an AWS account password.';
 
+  @override
+  String get llmOcrAccountSyncFailed =>
+      'OCR account sync failed. Check the settings in account management.';
+
+  @override
+  String get llmAccountUiCrossAccount => 'Cross-account fallback scope';
 }
 
 /// The translations for English, as used in the United States (`en_US`).
@@ -30881,4 +30887,10 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   String get llmAccountGuideAmazonQJson =>
       'Import AWS Builder ID OAuth JSON containing refresh_token. Do not paste browser cookies or an AWS account password.';
 
+  @override
+  String get llmOcrAccountSyncFailed =>
+      'OCR account sync failed. Check the settings in account management.';
+
+  @override
+  String get llmAccountUiCrossAccount => 'Cross-account rollback range';
 }

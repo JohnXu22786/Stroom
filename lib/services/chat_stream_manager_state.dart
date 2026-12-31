@@ -95,6 +95,7 @@ class _ConversationStreamState {
   final List<ChatMessage> pendingContinuations = [];
   final Set<ChatMessage> deliveringContinuations = {};
   final List<GeneratedImageEvent> generatedImages = [];
+  final List<Attachment> mediaAttachments = [];
   // The text sections are the canonical live representation. Completed
   // sections are immutable strings, and only the current section remains a
   // mutable buffer. This lets throttled snapshots reuse sealed sections

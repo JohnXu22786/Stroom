@@ -7,6 +7,27 @@ part of 'chat_page.dart';
 // ignore_for_file: invalid_use_of_protected_member
 
 extension _ChatPageStreamingExt on _ChatPageState {
+  void _resetNextRequestAccount() {
+    _nextRequestAccountId = null;
+    _nextRequestAccountName = null;
+    _nextRequestAccountConversationId = null;
+    _nextRequestAccountModelIdentity = null;
+  }
+
+  void _clearNextRequestAccountId() {
+    if (_nextRequestAccountId == null &&
+        _nextRequestAccountName == null &&
+        _nextRequestAccountConversationId == null &&
+        _nextRequestAccountModelIdentity == null) {
+      return;
+    }
+    if (mounted) {
+      setState(_resetNextRequestAccount);
+    } else {
+      _resetNextRequestAccount();
+    }
+  }
+
   void _attachStreamPage(
     ChatStreamManager manager,
     String convId,
@@ -554,6 +575,17 @@ extension _ChatPageStreamingExt on _ChatPageState {
     if (mounted) setState(() {});
     _registerContinuationHandler(manager, effectiveConvId, aiMsgId);
 
+    final requestModelIdentity = _adapter.routedModelIdentityForAssistant(
+      selectedAssistant,
+      entriesState,
+    );
+    final selectedAccountId =
+        _nextRequestAccountConversationId == effectiveConvId &&
+                _nextRequestAccountModelIdentity == requestModelIdentity
+            ? _nextRequestAccountId
+            : null;
+    _clearNextRequestAccountId();
+
     late final StreamResult result;
     try {
       final streamFuture = manager.startStreaming(
@@ -569,6 +601,7 @@ extension _ChatPageStreamingExt on _ChatPageState {
         authorizedSkillIds: authorizedSkillIds,
         skillPrompt: scopedManualSkillPrompt,
         assistant: selectedAssistant,
+        selectedAccountId: selectedAccountId,
         reasoning: reasoning,
         reasoningEffort: reasoningEffort,
         reasoningParamValues: reasoningParamValues,

@@ -15670,6 +15670,12 @@ class AppLocalizationsPt extends AppLocalizations {
   String get llmAccountGuideAmazonQJson =>
       'Import AWS Builder ID OAuth JSON containing refresh_token. Do not paste browser cookies or an AWS account password.';
 
+  @override
+  String get llmOcrAccountSyncFailed =>
+      'Falha ao sincronizar as contas de OCR. Verifique as configurações no gerenciamento de contas.';
+
+  @override
+  String get llmAccountUiCrossAccount => 'Intervalo de reversão entre contas';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -31332,4 +31338,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get llmAccountGuideAmazonQJson =>
       'Import AWS Builder ID OAuth JSON containing refresh_token. Do not paste browser cookies or an AWS account password.';
 
+  @override
+  String get llmOcrAccountSyncFailed =>
+      'Falha ao sincronizar as contas de OCR. Verifique as configurações no gerenciamento de contas.';
+
+  @override
+  String get llmAccountUiCrossAccount => 'Intervalo de reversão entre contas';
 }

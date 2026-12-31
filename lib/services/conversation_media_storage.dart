@@ -45,7 +45,6 @@ Future<StroomMessage> externalizeConversationMedia(
     final path = await writer(
       _mediaFileName(part, candidate.mimeType),
       candidate.bytes,
-      stableId: '${message.id}_$index',
     );
     index++;
     final source = part.data['source'];

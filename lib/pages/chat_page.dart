@@ -152,6 +152,7 @@ import 'chat/dialogs/json_inspection_dialog.dart';
 import 'chat/dialogs/audio_preview_dialog.dart';
 import 'chat/dialogs/video_preview_dialog.dart';
 import 'chat/composer/chat_composer_widget.dart';
+import 'chat/dialogs/chat_account_override_dialog.dart';
 import 'chat/chat_overlay_buttons.dart';
 
 part 'chat_page_streaming.dart';
@@ -328,6 +329,10 @@ class _ChatPageState extends ConsumerState<ChatPage>
   /// The manager owns the adapter lifecycle, not the page.
   ChatAdapter get _adapter => ref.read(chatStreamManagerProvider).adapter;
   int _selectedModelIndex = 0;
+  String? _nextRequestAccountId;
+  String? _nextRequestAccountName;
+  String? _nextRequestAccountConversationId;
+  (String, String, String)? _nextRequestAccountModelIdentity;
 
   /// Saved model display name order for drag-sort persistence.
   List<String>? _savedModelOrder;

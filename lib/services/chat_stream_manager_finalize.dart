@@ -168,7 +168,7 @@ extension _ChatStreamManagerFinalizeExt on ChatStreamManager {
     final textChunks = state.hasSyntheticErrorReply
         ? <String>[]
         : List<String>.from(finalTextChunks);
-    final imageAttachments = <Attachment>[];
+    final imageAttachments = <Attachment>[...state.mediaAttachments];
     var imageSaveFailed = false;
     for (final image in state.generatedImages) {
       try {
