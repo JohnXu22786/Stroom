@@ -18,6 +18,8 @@ import 'package:stroom/pages/assistant_selection_page.dart'
         showCreateAssistantDialog,
         showDeleteAssistantConfirmation;
 import 'package:stroom/providers/assistant_provider.dart';
+import 'package:stroom/services/assistant_catalog_service.dart'
+    show kDefaultAssistantCatalogUrl;
 import 'package:stroom/services/skill_library.dart';
 import 'package:stroom/utils/emojis.dart'
     show EmojiCategories, EmojiCategoryType;
@@ -1201,6 +1203,10 @@ void main() {
       await tester.tap(find.text('导入助手'));
       await tester.pumpAndSettle();
       expect(find.text('连接远程助手目录，或通过助手文件 URL 导入。'), findsOneWidget);
+      expect(
+        tester.widget<TextField>(find.byType(TextField).last).controller!.text,
+        kDefaultAssistantCatalogUrl,
+      );
       await tester.enterText(find.byType(TextField).last, 'https://example.com/catalog.json');
       await tester.pumpAndSettle();
       expect(find.text('读取目录'), findsOneWidget);

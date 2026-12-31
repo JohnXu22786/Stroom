@@ -5,6 +5,8 @@ import '../../l10n/app_localizations.dart';
 import '../../models/assistant.dart';
 import '../../models/built_in_prompts.dart';
 import '../../providers/assistant_provider.dart';
+import '../../services/assistant_catalog_service.dart'
+    show kDefaultAssistantCatalogUrl;
 import 'assistant_remote_source_dialog.dart';
 
 import '../../widgets/constrained_text.dart';
@@ -618,7 +620,9 @@ class _AssistantImportTab extends StatefulWidget {
 }
 
 class _AssistantImportTabState extends State<_AssistantImportTab> {
-  final _urlController = TextEditingController();
+  final _urlController = TextEditingController(
+    text: kDefaultAssistantCatalogUrl,
+  );
   bool _autoUpdate = false;
   bool _reviewSafety = false;
 
