@@ -142,6 +142,14 @@ void main() {
   group('SettingsPage - MCP section', () {
     setUp(() {
       registerBuiltinProviderTypes();
+      TestWidgetsFlutterBinding.ensureInitialized()
+          .platformDispatcher
+          .localeTestValue = const Locale('zh', 'CN');
+    });
+    tearDown(() {
+      TestWidgetsFlutterBinding.ensureInitialized()
+          .platformDispatcher
+          .clearLocaleTestValue();
     });
 
     testWidgets(

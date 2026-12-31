@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/mcp.dart';
 import '../providers/provider_config.dart';
+import '../services/mcp_import_service.dart';
 import '../services/mobile_mcp_packages.dart';
 import 'mcp_server_config_shared.dart';
 import 'mobile_mcp_package_panel.dart';
@@ -475,6 +476,13 @@ class _McpServerConfigDialogState
       if (connectivityTest is Map) {
         newConfig.models[0].typeConfig['connectivityTest'] =
             Map<String, dynamic>.from(connectivityTest);
+      }
+      final previousReview = existingTypeConfig['importReview'];
+      if (previousReview is Map) {
+        newConfig.models[0].typeConfig['importReview'] =
+            McpImportService.invalidateReviewRecord(
+          Map<String, dynamic>.from(previousReview),
+        );
       }
       configs[widget.configIndex] = newConfig;
     } else {

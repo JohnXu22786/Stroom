@@ -17,6 +17,17 @@ import 'package:stroom/providers/provider_config.dart';
 /// outline border, regardless of vendor/transport, so light and dark mode
 /// look consistent with the rest of the settings UI.
 void main() {
+  setUp(() {
+    TestWidgetsFlutterBinding.ensureInitialized()
+        .platformDispatcher
+        .localeTestValue = const Locale('zh', 'CN');
+  });
+  tearDown(() {
+    TestWidgetsFlutterBinding.ensureInitialized()
+        .platformDispatcher
+        .clearLocaleTestValue();
+  });
+
   ProviderEntriesState mixedState() {
     return ProviderEntriesState(
       entries: [
@@ -326,9 +337,11 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.ensureVisible(configCard);
+    await tester.pumpAndSettle();
     await tester.tap(configCard);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('编辑'));
+    await tester.tap(find.byIcon(Icons.edit));
     await tester.pumpAndSettle();
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
