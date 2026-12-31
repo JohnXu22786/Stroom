@@ -2960,10 +2960,14 @@ void main() {
         ),
         findsNothing,
       );
-      await tester.tap(find.text('Target question').last);
+      final targetRow = find.byKey(const ValueKey('chat-jump-message-u2'));
+      await tester.ensureVisible(targetRow);
       await tester.pumpAndSettle();
+      await tester.tap(targetRow);
+      await tester.pumpAndSettle();
+      expect(tester.widget<ListTile>(targetRow).selected, isTrue);
       expect(find.text(strings.chatJumpTitle), findsOneWidget);
-      await tester.tap(find.text(strings.chatJumpMessageStart));
+      await tester.tap(find.byKey(const ValueKey('chat-jump-message-start')));
       await tester.pumpAndSettle();
       await tester.pump(const Duration(seconds: 1));
       expect(find.text(strings.chatJumpTitle), findsNothing);

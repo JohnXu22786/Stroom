@@ -8,7 +8,6 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 
 import 'home_navigation_modal_scope.dart';
 
@@ -52,6 +51,7 @@ import 'package:flutter/rendering.dart'
     show
         RenderBox,
         RenderParagraph,
+        RenderRepaintBoundary,
         RenderTable,
         ScrollCacheExtent,
         ScrollDirection;
