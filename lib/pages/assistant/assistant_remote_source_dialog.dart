@@ -6,6 +6,7 @@ import '../../models/assistant.dart';
 import '../../models/remote_assistant_catalog.dart';
 import '../../providers/assistant_provider.dart';
 import '../../providers/chat_manager_provider.dart';
+import '../../providers/locale_provider.dart' show appLocalizationsForLocale;
 import '../../providers/provider_config.dart';
 import '../../services/assistant_catalog_service.dart';
 import '../../services/assistant_prompt_safety_review.dart';
@@ -300,7 +301,9 @@ class _AssistantRemoteSourceDialogState
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final strings = AppLocalizations.of(context)!;
+    final strings =
+        AppLocalizations.of(context) ??
+        appLocalizationsForLocale(Localizations.maybeLocaleOf(context));
     return AlertDialog(
       title: PopScope<void>(
         onPopInvokedWithResult: (didPop, _) {
