@@ -482,11 +482,18 @@ class ChatAdapter {
         assistant?.modelId?.trim().isNotEmpty == true
             ? assistant!.modelId
             : assistant?.defaultModelId;
+    final hasBoundAssistantModel = assistant?.modelId?.trim().isNotEmpty == true;
+    final hasQualifiedDefaultModel =
+        assistant?.defaultModelId?.trim().isNotEmpty == true &&
+            assistant?.defaultProviderName?.trim().isNotEmpty == true;
     if (explicitAssistantModelId != null &&
-        llmModelGroupMemberReferenceForModelId(explicitAssistantModelId) !=
-            null) {
-      // A stable gateway group reference is explicit. If that group was
-      // removed or became ambiguous, never route it to another supplier.
+        (hasBoundAssistantModel ||
+            hasQualifiedDefaultModel ||
+            llmModelGroupMemberReferenceForModelId(explicitAssistantModelId) !=
+                null)) {
+      // A bound model or provider-qualified default is an explicit route. If
+      // it was removed or became ambiguous, do not silently use another model.
+      // Unqualified legacy default IDs retain their historical global fallback.
       return null;
     }
 
