@@ -220,22 +220,7 @@ class _MediaProviderConfigEditorPageState
           providerName: widget.preset?.name ?? '',
           host: widget.preset?.host ?? '',
           endpointType: widget.preset?.endpointType ?? 'openai',
-          typeConfig: widget.providerType == 'asr'
-              ? {
-                  'chunking': 'silence',
-                  'compression': 'flac',
-                  'fallbackMethod': 'all',
-                }
-              : {},
         );
-    if (widget.providerType == 'asr') {
-      _initialConfig.typeConfig = {
-        'chunking': 'silence',
-        'compression': 'flac',
-        'fallbackMethod': 'all',
-        ..._initialConfig.typeConfig,
-      };
-    }
     _credentialConnector = _storedConnector(_initialConfig);
     _endpointType = widget.providerType == 'ocr'
         ? _initialOcrProtocol
@@ -453,6 +438,12 @@ class _MediaProviderConfigEditorPageState
     }
     final approvedOrigin = _approvedOrigin;
     final typeConfig = {
+      // Keep the original snapshot intact for concurrent edit detection.
+      if (widget.providerType == 'asr') ...{
+        'chunking': 'silence',
+        'compression': 'flac',
+        'fallbackMethod': 'all',
+      },
       ...template.typeConfig,
       'providerConnectorType': _credentialConnector,
     };

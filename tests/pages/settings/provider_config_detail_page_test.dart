@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:stroom/pages/provider_config_detail_page.dart';
 import 'package:stroom/providers/provider_config.dart';
+import 'package:stroom/services/llm_credential_store.dart';
 import 'package:stroom/pages/asr_model_config_page.dart';
 import 'package:stroom/pages/llm_model_config_page.dart';
 import 'package:stroom/pages/ocr_model_config_page.dart';
@@ -68,8 +69,24 @@ class ProviderEntriesNotifierFake extends ProviderEntriesNotifier {
   }
 }
 
+class _Credentials implements LlmCredentialStore {
+  final values = <String, String>{};
+
+  @override
+  Future<void> delete(String reference) async => values.remove(reference);
+
+  @override
+  Future<String?> read(String reference) async => values[reference];
+
+  @override
+  Future<void> write(String reference, String value) async {
+    values[reference] = value;
+  }
+}
+
 class _PersistingProviderEntriesNotifier extends ProviderEntriesNotifier {
-  _PersistingProviderEntriesNotifier(ProviderEntry entry) {
+  _PersistingProviderEntriesNotifier(ProviderEntry entry)
+      : super(credentialStore: _Credentials()) {
     state = ProviderEntriesState(entries: [entry]);
   }
 }
@@ -440,6 +457,7 @@ void main() {
         final prefs = await SharedPreferences.getInstance();
         final persistedEntries = prefs.getString('provider_entries');
         expect(persistedEntries, isNotNull);
+        expect(persistedEntries, isNot(contains('test-key-123')));
         final persisted = jsonDecode(persistedEntries!) as List;
         final reloadedEntry = ProviderEntry.fromMap(
           Map<String, dynamic>.from(persisted.single as Map),
