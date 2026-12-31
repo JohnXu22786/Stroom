@@ -51,7 +51,8 @@ class _MouseDraggable extends Draggable<String> {
   @override
   MultiDragGestureRecognizer createRecognizer(
     GestureMultiDragStartCallback onStart,
-  ) => ImmediateMultiDragGestureRecognizer(
+  ) =>
+      ImmediateMultiDragGestureRecognizer(
         supportedDevices: const {PointerDeviceKind.mouse},
       )..onStart = onStart;
 }
@@ -182,8 +183,7 @@ class _UnifiedFilesBrowserPageState
       _containsContextMenuArea,
     );
     final selection = widget.initialSelection;
-    _requestedFolder =
-        widget.initialFolder ??
+    _requestedFolder = widget.initialFolder ??
         (selection == null ? null : p.posix.dirname(selection));
     if (_requestedFolder == '.' || p.posix.isAbsolute(_requestedFolder ?? '')) {
       _requestedFolder = '';
@@ -307,8 +307,7 @@ class _UnifiedFilesBrowserPageState
       final miniPath = _miniAudioPath;
       final miniPlayer = _miniAudioPlayer;
       final miniVersion = _miniAudioVersion;
-      var miniAudioChanged =
-          miniPath != null &&
+      var miniAudioChanged = miniPath != null &&
           (snapshot.files[miniPath] == null ||
               snapshot.files[miniPath] != _miniAudioStat);
       if (miniPath != null && !miniAudioChanged) {
@@ -361,8 +360,7 @@ class _UnifiedFilesBrowserPageState
         _snapshot = snapshot;
         _treeChildrenByParent = _indexTreeFolders(snapshot.folders);
         _directFilesByFolder = _indexDirectFiles(snapshot.files.keys);
-        _audioPaths =
-            snapshot.files.keys
+        _audioPaths = snapshot.files.keys
             .where(
               (path) => DirectoryFileKindClassifier.matches(
                 path,
@@ -454,8 +452,7 @@ class _UnifiedFilesBrowserPageState
           'video_view_mode',
         ];
         if (!_userEditedPreferences.contains('grid')) {
-          _grid =
-              preferences.getBool('unifiedFiles.grid') ??
+          _grid = preferences.getBool('unifiedFiles.grid') ??
               order
                   .map((index) => keys[index])
                   .whereType<String>()
@@ -487,8 +484,7 @@ class _UnifiedFilesBrowserPageState
         }
         final filterWasUntouched = !_userEditedPreferences.contains('filter');
         if (filterWasUntouched) {
-          _filter =
-              _FilesFilter.values[(_readInt(
+          _filter = _FilesFilter.values[(_readInt(
                     preferences,
                     'unifiedFiles.filter',
                   ) ??
@@ -503,9 +499,8 @@ class _UnifiedFilesBrowserPageState
           _filter = _FilesFilter.all;
         }
         if (!_userEditedPreferences.contains('sort')) {
-          _sort =
-              _FilesSort.values[(_readInt(preferences, 'unifiedFiles.sort') ??
-                      0)
+          _sort = _FilesSort.values[
+              (_readInt(preferences, 'unifiedFiles.sort') ?? 0)
                   .clamp(0, _FilesSort.values.length - 1)];
         }
         if (!_userEditedPreferences.contains('descending')) {
@@ -696,7 +691,8 @@ class _UnifiedFilesBrowserPageState
             path.startsWith('$_folder/');
       }
       return p.posix.dirname(path) == (_folder.isEmpty ? '.' : _folder);
-    }).toList()..sort(
+    }).toList()
+      ..sort(
         (a, b) => _descending ? _compareNames(b, a) : _compareNames(a, b),
       );
   }
@@ -927,8 +923,8 @@ class _UnifiedFilesBrowserPageState
       final revision = _navigationRevision;
       final openRequest = _openRequest;
       final requested = destination.isEmpty ? name : '$destination/$name';
-      final path = await (await DirectoryMode.store('files'))
-          .createFolder(requested);
+      final path =
+          await (await DirectoryMode.store('files')).createFolder(requested);
       final generation = _refresh.changeGeneration;
       try {
         await _load();
@@ -1059,7 +1055,8 @@ class _UnifiedFilesBrowserPageState
   List<String> _importFailureDetails(
     UnifiedImportResult result,
     Iterable<String> collectionFailures,
-  ) => [
+  ) =>
+      [
         ...result.failures.map(
           (failure) => failure.path.isEmpty
               ? failure.message
@@ -1162,8 +1159,7 @@ class _UnifiedFilesBrowserPageState
         ),
       );
       if (!mounted || !active()) return;
-      final cleanCancel =
-          result.cancelled &&
+      final cleanCancel = result.cancelled &&
           result.importedFiles == 0 &&
           result.importedFolders == 0 &&
           result.failures.isEmpty;
@@ -1235,8 +1231,7 @@ class _UnifiedFilesBrowserPageState
         ),
       );
       if (!mounted || !shouldContinue()) return;
-      final cleanCancel =
-          result.cancelled &&
+      final cleanCancel = result.cancelled &&
           result.importedFiles == 0 &&
           result.importedFolders == 0 &&
           result.failures.isEmpty &&
@@ -1463,9 +1458,8 @@ class _UnifiedFilesBrowserPageState
                   decoration: ShapeDecoration(
                     color: floating ? scheme.primaryContainer : scheme.primary,
                     shape: RoundedRectangleBorder(
-                      borderRadius: floating
-                          ? BorderRadius.circular(28)
-                          : corner,
+                      borderRadius:
+                          floating ? BorderRadius.circular(28) : corner,
                     ),
                     shadows: floating
                         ? [
@@ -1530,9 +1524,8 @@ class _UnifiedFilesBrowserPageState
     final audioPath = isAudioCompanion
         ? relative.substring(0, relative.length - '.txt'.length)
         : null;
-    final expectedAudioVersion = audioPath == null
-        ? null
-        : _versionForStat(_snapshot.files[audioPath]);
+    final expectedAudioVersion =
+        audioPath == null ? null : _versionForStat(_snapshot.files[audioPath]);
     final revision = _navigationRevision;
     bool active() =>
         mounted &&
@@ -2006,7 +1999,8 @@ class _UnifiedFilesBrowserPageState
 
   Widget _dropTarget(String target, Widget child) => DragTarget<String>(
         onWillAcceptWithDetails: (details) => _canDropOn(details.data, target),
-    onAcceptWithDetails: (details) => _moveDraggedItem(details.data, target),
+        onAcceptWithDetails: (details) =>
+            _moveDraggedItem(details.data, target),
         builder: (context, candidates, rejected) => DecoratedBox(
           decoration: BoxDecoration(
             color: candidates.isEmpty
@@ -2443,9 +2437,8 @@ class _UnifiedFilesBrowserPageState
     void showUnavailable(int count) => _reportUnavailableSelection(count);
 
     final isFolder = _snapshot.folders.contains(path);
-    final displayedVersion = isFolder
-        ? null
-        : _versionForStat(_snapshot.files[path]);
+    final displayedVersion =
+        isFolder ? null : _versionForStat(_snapshot.files[path]);
     if (!isFolder && displayedVersion == null) {
       showUnavailable(1);
       return;
@@ -2897,8 +2890,8 @@ class _UnifiedFilesBrowserPageState
     final scope = _searchEverywhere
         ? strings.fileManagerSearchAll
         : strings.folderPickerCurrentFolder;
-    final style = Theme.of(context).textTheme.labelMedium
-        ?.copyWith(height: 1.15);
+    final style =
+        Theme.of(context).textTheme.labelMedium?.copyWith(height: 1.15);
     return Tooltip(
       message: '$scope · $query',
       child: Column(
@@ -3136,8 +3129,7 @@ class _UnifiedFilesBrowserPageState
         final files = _visibleFiles;
         final folders = _visibleFolders;
         return PopScope(
-          canPop:
-              _folder.isEmpty &&
+          canPop: _folder.isEmpty &&
               (widget.onClose == null || widget.handleSystemBack),
           onPopInvokedWithResult: (didPop, _) {
             if (didPop) return;
@@ -3195,8 +3187,8 @@ class _UnifiedFilesBrowserPageState
               leading: widget.onClose != null
                   ? IconButton(
                       key: const Key('unified-browser-back'),
-                      tooltip: MaterialLocalizations.of(context)
-                          .backButtonTooltip,
+                      tooltip:
+                          MaterialLocalizations.of(context).backButtonTooltip,
                       onPressed: () {
                         if (_folder.isNotEmpty) {
                           _backOneLevel();
@@ -3209,7 +3201,8 @@ class _UnifiedFilesBrowserPageState
                   : width < 840
                       ? IconButton(
                           tooltip: strings.fileManagerFolders,
-                      onPressed: () => _scaffoldKey.currentState?.openDrawer(),
+                          onPressed: () =>
+                              _scaffoldKey.currentState?.openDrawer(),
                           icon: const Icon(Icons.folder_outlined),
                         )
                       : null,
@@ -3225,8 +3218,8 @@ class _UnifiedFilesBrowserPageState
                 if (_query != null)
                   IconButton(
                     key: const Key('unified-clear-search'),
-                    tooltip: MaterialLocalizations.of(context)
-                        .closeButtonTooltip,
+                    tooltip:
+                        MaterialLocalizations.of(context).closeButtonTooltip,
                     onPressed: _clearSearch,
                     icon: const Icon(Icons.close),
                   ),
@@ -3380,8 +3373,7 @@ class _UnifiedFilesBrowserPageState
               ],
             ),
             body: UnifiedFileDropTarget(
-              enabled:
-                  widget.isVisible &&
+              enabled: widget.isVisible &&
                   (ModalRoute.of(context)?.isCurrent ?? true),
               onDrop: (entries) async {
                 final destination = _folder;
@@ -3672,9 +3664,8 @@ class _UnifiedFilesBrowserPageState
     final span = math.max(availableWidth, reserve + maxDepth * step).toDouble();
     final scheme = Theme.of(context).colorScheme;
     final paths = rows;
-    final levels = rows
-        .map((path) => path.isEmpty ? 0 : path.split('/').length)
-        .toList();
+    final levels =
+        rows.map((path) => path.isEmpty ? 0 : path.split('/').length).toList();
 
     return Material(
       color: scheme.surfaceContainerLow,
@@ -3696,7 +3687,9 @@ class _UnifiedFilesBrowserPageState
                     strings.fileManagerFolders,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.labelLarge
+                    style: Theme.of(context)
+                        .textTheme
+                        .labelLarge
                         ?.copyWith(color: scheme.onSurfaceVariant),
                   ),
                 ),
@@ -3741,9 +3734,8 @@ class _UnifiedFilesBrowserPageState
                             for (final path in rows)
                               _treeRow(
                                 path,
-                                depth: path.isEmpty
-                                    ? 0
-                                    : path.split('/').length,
+                                depth:
+                                    path.isEmpty ? 0 : path.split('/').length,
                                 rowHeight: rowHeight,
                                 arrowWidth: arrowWidth,
                                 step: step,
@@ -3775,9 +3767,8 @@ class _UnifiedFilesBrowserPageState
     final expanded = _expanded.contains(path);
     final selected = path == _folder;
     final selectedForOperation = _selection.contains(path);
-    final visibleLabel = path.isEmpty
-        ? strings.fileManagerRoot
-        : p.posix.basename(path);
+    final visibleLabel =
+        path.isEmpty ? strings.fileManagerRoot : p.posix.basename(path);
     final semanticLabel = path.isEmpty ? strings.fileManagerRoot : path;
     final scheme = Theme.of(context).colorScheme;
     return MouseRegion(
@@ -3882,8 +3873,8 @@ class _UnifiedFilesBrowserPageState
                             visibleLabel,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(
+                            style:
+                                Theme.of(context).textTheme.bodySmall?.copyWith(
                                       fontSize: 13.5,
                                       fontWeight: selected
                                           ? FontWeight.w600
@@ -3948,8 +3939,7 @@ class _UnifiedFilesBrowserPageState
     final entryCount = folders.length + files.length;
     final scale = MediaQuery.textScalerOf(context);
     final folderTextHeight = _query == null ? 24.0 : 48.0;
-    final folderHeight =
-        (_query == null ? 56.0 : 80.0) +
+    final folderHeight = (_query == null ? 56.0 : 80.0) +
         math.max(0, scale.scale(folderTextHeight) - folderTextHeight);
     final fileHeight = 72.0 + math.max(0, scale.scale(44) - 44);
 
@@ -4025,7 +4015,9 @@ class _UnifiedFilesBrowserPageState
         strings.fileManagerFolderAndFilesCount(files.length, folders.length),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: Theme.of(context).textTheme.bodySmall
+        style: Theme.of(context)
+            .textTheme
+            .bodySmall
             ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
       ),
     );
@@ -4157,8 +4149,11 @@ class _UnifiedFilesBrowserPageState
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                            style:
+                                Theme.of(context).textTheme.bodySmall?.copyWith(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurfaceVariant,
                                     ),
                           ),
                         ],
@@ -4247,7 +4242,8 @@ class _UnifiedFilesBrowserPageState
     AppLocalizations strings,
     String path,
     bool compact,
-  ) => GestureDetector(
+  ) =>
+      GestureDetector(
         onLongPressStart: (details) =>
             unawaited(_showItemMenu(path, details.globalPosition)),
         onSecondaryTapDown: (details) =>
@@ -4297,7 +4293,9 @@ class _UnifiedFilesBrowserPageState
                     }
                   },
                   icon: Icon(
-                _query == null ? Icons.open_in_new : Icons.location_searching,
+                    _query == null
+                        ? Icons.open_in_new
+                        : Icons.location_searching,
                   ),
                 ),
               ],
@@ -4474,8 +4472,9 @@ class _UnifiedFilesBrowserPageState
                     borderRadius: BorderRadius.circular(8),
                     child: FutureBuilder<Uint8List?>(
                       future: _thumbnailBytes(path),
-                      builder: (context, snapshot) =>
-                          snapshot.connectionState != ConnectionState.done ||
+                      builder: (context, snapshot) => snapshot
+                                      .connectionState !=
+                                  ConnectionState.done ||
                               snapshot.data == null
                           ? Center(child: Icon(_icon(path), size: 40))
                           : Image(

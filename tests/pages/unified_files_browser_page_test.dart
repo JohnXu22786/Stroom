@@ -99,6 +99,14 @@ class _TransferBrowserStore extends DirectoryStore {
         },
         folders: const <String>{},
       );
+
+  @override
+  Future<String> version(String path) async {
+    final snapshot = await scanSnapshot();
+    final stat = snapshot.files[path];
+    if (stat == null) throw DirectoryEntryUnavailable(path);
+    return '${stat.size}:${stat.modified.microsecondsSinceEpoch}';
+  }
 }
 
 class _BrowserStore extends Fake implements DirectoryStore {
