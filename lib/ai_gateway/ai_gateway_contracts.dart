@@ -683,6 +683,22 @@ abstract interface class AiGatewayModelDiscovery {
   });
 }
 
+/// Optional API-key connection checks for discovery implementations that can
+/// safely query a real remote model catalog. Kept separate so existing gateway
+/// discovery adapters do not need to implement this optional behavior.
+abstract interface class AiGatewayApiKeyConnectionTester {
+  bool supportsApiKeyDraftConnection(AiGatewayAccount account);
+
+  /// Checks an unsaved standard API-key account with a redacted result. The
+  /// implementation must not persist the account or follow credential-bearing
+  /// redirects. Providers without a real model-discovery endpoint report the
+  /// capability as unsupported instead of returning a false success.
+  Future<void> testApiKeyDraftConnection(
+    AiGatewayAccount account, {
+    String? apiKey,
+  });
+}
+
 /// Adapts one upstream protocol to Stroom's protocol-neutral conversation
 /// representation. Concrete protocol mappings are implemented in later units.
 abstract interface class AiGatewayProtocolBridge<TExternal> {

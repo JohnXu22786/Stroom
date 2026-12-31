@@ -435,6 +435,37 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
     return result;
   }
 
+  /// Reveals a selected credential only after rechecking its provider and
+  /// source. A different destination needs an explicit caller confirmation.
+  Future<String?> revealLlmCredentialCandidate({
+    required ProviderCredentialCandidate candidate,
+    required String targetConnectorType,
+    required String targetOrigin,
+    bool allowDifferentOrigin = false,
+  }) async {
+    final target = _providerOrigin(targetOrigin);
+    if (target == null || target != targetOrigin ||
+        _canonicalCredentialConnector(targetConnectorType) !=
+            _canonicalCredentialConnector(candidate.connectorType) ||
+        (target != candidate.origin && !allowDifferentOrigin)) {
+      return null;
+    }
+    final current = await eligibleLlmCredentialCandidates(
+      targetConnectorType: targetConnectorType,
+      targetOrigin: candidate.origin,
+    );
+    final stillEligible = current.where((item) =>
+        item.reference == candidate.reference &&
+        item.connectorType == candidate.connectorType &&
+        item.origin == candidate.origin &&
+        item.source == candidate.source &&
+        item.sourceAccountId == candidate.sourceAccountId &&
+        item.sourceEntryId == candidate.sourceEntryId &&
+        item.sourceConfigId == candidate.sourceConfigId);
+    if (stillEligible.isEmpty) return null;
+    return _credentialStore.read(candidate.reference);
+  }
+
   /// Revalidates selection and creates an account holding only the secure ref.
   Future<AiGatewayAccount> createLlmAccountFromCredentialCandidate({
     required AiGatewayAccount account,

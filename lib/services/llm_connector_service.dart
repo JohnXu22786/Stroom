@@ -3399,6 +3399,73 @@ class LlmAccountConnectorService {
     bool refreshRemote = false,
   }) => _discoverModels(account, refreshRemote: refreshRemote);
 
+  /// True only for standard API-key connectors whose model catalog is backed
+  /// by a real remote discovery request. Static or entitlement catalogs must
+  /// not be reported as a successful connection test.
+  bool supportsApiKeyConnectionTest(LlmAccount account) {
+    if (account.authType != 'api_key') return false;
+    final connectorType = LlmConnectorRegistry.canonicalId(
+      account.connectorType.trim().toLowerCase(),
+    );
+    const supported = {
+      'openai-compatibility',
+      'openai-api',
+      'claude',
+      'gemini',
+      'aistudio',
+      'gemini-interactions',
+      'moonshot',
+      'glm',
+      'glm-cn',
+      'deepseek',
+      'minimax',
+      'minimax-cn',
+      'qwen',
+      'qwen-cloud',
+      'qwen-cloud-token-plan',
+      'opencode-go',
+      'opencode-zen',
+      'openference',
+      'openference-api',
+    };
+    return supported.contains(connectorType) &&
+        !(connectorType == 'openai-compatibility' &&
+            account.endpointConfig['providerPresetId'] == 'agentrouter');
+  }
+
+  /// Runs the normal remote model-discovery path against an unsaved API-key
+  /// account. The supplied key stays in memory, the saved account list and
+  /// secure store are untouched, and credential-bearing redirects are blocked.
+  Future<void> testApiKeyConnection(
+    LlmAccount account, {
+    String? apiKey,
+  }) async {
+    account = _canonicalAccount(account);
+    if (!supportsApiKeyConnectionTest(account)) {
+      throw const LlmAccountConnectorException();
+    }
+    final key = apiKey?.trim();
+    final credential = key?.isNotEmpty == true
+        ? key
+        : account.credentialRef == null
+        ? null
+        : await _readSecureValue(account.credentialRef!);
+    if (credential == null || credential.isEmpty) {
+      throw const LlmAccountConnectorException();
+    }
+    try {
+      await _discoverRemoteModels(
+        account,
+        credentialOverride: credential,
+        preventCredentialRedirects: true,
+      );
+    } catch (_) {
+      // Do not retain or expose transport diagnostics, which can contain
+      // request details. The Gateway maps this to a safe generic failure.
+      throw const LlmAccountConnectorException();
+    }
+  }
+
   Future<List<LlmUpstreamModel>> _discoverModels(
     LlmAccount account, {
     required bool refreshRemote,
@@ -5847,8 +5914,10 @@ class LlmAccountConnectorService {
   }
 
   Future<List<LlmUpstreamModel>> _discoverRemoteModels(
-    LlmAccount account,
-  ) async {
+    LlmAccount account, {
+    String? credentialOverride,
+    bool preventCredentialRedirects = false,
+  }) async {
     _validateSafeConfig(account.endpointConfig);
     if (account.connectorType == 'aihorde') {
       return _discoverAiHordeModels(account);
@@ -5989,11 +6058,12 @@ class LlmAccountConnectorService {
     if (base == null || base.isEmpty) {
       throw const LlmAccountConnectorException();
     }
-    final secret = account.authType == 'cookie' || _isOmniRoute(account)
-        ? await readRequestCredential(account)
-        : account.credentialRef == null
-        ? null
-        : await _readSecureValue(account.credentialRef!);
+    final secret = credentialOverride ??
+        (account.authType == 'cookie' || _isOmniRoute(account)
+            ? await readRequestCredential(account)
+            : account.credentialRef == null
+            ? null
+            : await _readSecureValue(account.credentialRef!));
     final featured = account.connectorType == 'openai-compatibility'
         ? featuredAccountPreset(account.endpointConfig)
         : null;
@@ -6028,6 +6098,12 @@ class LlmAccountConnectorService {
             !(uri.scheme == 'http' &&
                 LlmNativeRequestBuilder._isLoopbackHost(uri.host)))) {
       throw const LlmAccountConnectorException();
+    }
+    if (preventCredentialRedirects) {
+      final baseUri = Uri.tryParse(base);
+      if (baseUri == null || baseUri.origin != uri.origin) {
+        throw const LlmAccountConnectorException();
+      }
     }
     if (featured != null && configuredModelsUrl != null) {
       final source = Uri.tryParse(base);
@@ -6260,7 +6336,8 @@ class LlmAccountConnectorService {
             pageUri,
             options: Options(
               headers: headers,
-              followRedirects: account.authType != 'cookie' &&
+              followRedirects: !preventCredentialRedirects &&
+                  account.authType != 'cookie' &&
                   featured == null &&
                   account.connectorType != 'command-code',
             ),

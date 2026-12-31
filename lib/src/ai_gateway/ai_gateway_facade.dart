@@ -2879,7 +2879,8 @@ class _LlmGatewayProviderCatalog implements AiGatewayProviderCatalog {
   }
 }
 
-class _LlmGatewayModelDiscovery implements AiGatewayModelDiscovery {
+class _LlmGatewayModelDiscovery
+    implements AiGatewayModelDiscovery, AiGatewayApiKeyConnectionTester {
   final LlmAccountConnectorService _accounts;
   final CodexAppServerService _codexAppServer;
   final GoogleCliService _googleCli;
@@ -2981,6 +2982,31 @@ class _LlmGatewayModelDiscovery implements AiGatewayModelDiscovery {
       throw AiGatewayExecutionException(
         kind: AiGatewayFailureKind.transportUnavailable,
       );
+    }
+  }
+
+  @override
+  bool supportsApiKeyDraftConnection(AiGatewayAccount account) =>
+      _accounts.supportsApiKeyConnectionTest(_legacyAccount(account));
+
+  @override
+  Future<void> testApiKeyDraftConnection(
+    AiGatewayAccount account, {
+    String? apiKey,
+  }) async {
+    final legacy = _legacyAccount(account);
+    if (!supportsApiKeyDraftConnection(account)) {
+      throw AiGatewayExecutionException(
+        kind: AiGatewayFailureKind.request,
+        code: 'unsupported_capability',
+      );
+    }
+    try {
+      await _accounts.testApiKeyConnection(legacy, apiKey: apiKey);
+    } catch (_) {
+      // The connector-service exception intentionally carries no transport or
+      // credential details across the Gateway boundary.
+      throw AiGatewayExecutionException(kind: AiGatewayFailureKind.request);
     }
   }
 

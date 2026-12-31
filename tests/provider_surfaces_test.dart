@@ -89,6 +89,38 @@ void main() {
     );
   });
 
+  testWidgets('form can preserve a fixed provider destination', (tester) async {
+    final name = TextEditingController(text: 'Preset account');
+    final key = TextEditingController();
+    final url = TextEditingController(text: 'https://api.example.test/v1');
+    addTearDown(name.dispose);
+    addTearDown(key.dispose);
+    addTearDown(url.dispose);
+
+    await tester.pumpWidget(
+      _app(
+        ProviderFormSurface(
+          nameController: name,
+          apiKeyController: key,
+          urlController: url,
+          protocol: 'openai.chat_completions',
+          protocols: const ['openai.chat_completions'],
+          credentialIdentity: 'preset-account',
+          urlReadOnly: true,
+          onProtocolChanged: (_) {},
+        ),
+      ),
+    );
+
+    final urlField = tester.widget<TextField>(
+      find.byWidgetPredicate(
+        (widget) => widget is TextField && widget.controller == url,
+      ),
+    );
+    expect(urlField.readOnly, isTrue);
+    expect(url.text, 'https://api.example.test/v1');
+  });
+
   testWidgets('account picker filters and returns the selected account', (
     tester,
   ) async {
