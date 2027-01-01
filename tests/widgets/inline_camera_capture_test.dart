@@ -988,6 +988,52 @@ void main() {
     expect(await capture, isNull);
   });
 
+  testWidgets('More is the only close action for expanded camera options', (
+    tester,
+  ) async {
+    final first = _FakeCameraSession();
+    final second = _FakeCameraSession();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData.dark(),
+        locale: const Locale('zh', 'CN'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: SizedBox(
+            width: 320,
+            height: 426,
+            child: InlineCameraCapture(
+              inOverlay: true,
+              testCameraSessions: () async => [first, second],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final more = find.byKey(const ValueKey('inline-camera-more'));
+    await tester.tap(more);
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.close), findsOneWidget);
+    expect(
+      find.descendant(of: more, matching: find.byIcon(Icons.close)),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('inline-camera-flash')));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.flash_auto), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('inline-camera-switch')));
+    await tester.pumpAndSettle();
+    expect(second.initialized, isTrue);
+
+    await tester.tap(more);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('inline-camera-options')), findsNothing);
+    expect(find.byIcon(Icons.more_horiz), findsOneWidget);
+  });
+
   testWidgets('short camera surfaces keep cancel and shutter separate', (
     tester,
   ) async {

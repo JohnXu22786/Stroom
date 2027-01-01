@@ -1960,16 +1960,6 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
                                   label: strings.inlineCameraSwitch,
                                   onPressed: _busy ? null : _flipCamera,
                                 ),
-                                const SizedBox(height: 10),
-                                _roundAction(
-                                  key: const ValueKey(
-                                    'inline-camera-close-options',
-                                  ),
-                                  icon: Icons.close,
-                                  label: strings.inlineCameraCloseOptions,
-                                  onPressed: () =>
-                                      setState(() => _expanded = false),
-                                ),
                               ],
                             )
                           : const SizedBox(
