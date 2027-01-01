@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -11,6 +12,8 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/pages/chat/composer/chat_composer_widget.dart';
+import 'package:stroom/utils/chat_thumbnail_loader.dart';
+import 'package:stroom/widgets/file_preview.dart';
 import 'package:stroom/widgets/inline_camera_capture.dart';
 
 Future<void> _pumpUntilVisible(WidgetTester tester, Finder finder) async {
@@ -105,6 +108,16 @@ void main() {
   testWidgets('captured thumbnail stays visible through attachment import', (
     tester,
   ) async {
+    final thumbnailDiskRead = Completer<Uint8List?>();
+    ChatThumbnailLoader.clearMemory();
+    ChatThumbnailLoader.diskReadForTesting = (_) => thumbnailDiskRead.future;
+    ChatThumbnailLoader.diskWriteForTesting = (_, _) async {};
+    addTearDown(() {
+      if (!thumbnailDiskRead.isCompleted) thumbnailDiskRead.complete(null);
+      ChatThumbnailLoader.diskReadForTesting = null;
+      ChatThumbnailLoader.diskWriteForTesting = null;
+      ChatThumbnailLoader.clearMemory();
+    });
     final tempRoot = Directory.systemTemp.createTempSync('stroom_camera_');
     final previousPathProvider = PathProviderPlatform.instance;
     PathProviderPlatform.instance = _FakePathProviderPlatform(tempRoot.path);
@@ -120,7 +133,14 @@ void main() {
       image.encodePng(image.Image(width: 3, height: 4)),
     );
     final camera = _FakeCameraSession(
-      picture: Future.value(XFile.fromData(photo, name: 'camera.png')),
+      picture: Future.value(
+        XFile.fromData(
+          photo,
+          path: '/tmp/camera.png',
+          name: 'camera.png',
+          mimeType: 'image/png',
+        ),
+      ),
     );
 
     await tester.pumpWidget(
@@ -181,6 +201,19 @@ void main() {
       find.descendant(of: cameraPreview, matching: find.byType(Image)),
       findsOneWidget,
     );
+    final handoffBytes =
+        (tester
+                    .widget<Image>(
+                      find
+                          .descendant(
+                            of: cameraPreview,
+                            matching: find.byType(Image),
+                          )
+                          .first,
+                    )
+                    .image
+                as MemoryImage)
+            .bytes;
 
     await tester.pump(const Duration(milliseconds: 175));
     expect(
@@ -197,6 +230,18 @@ void main() {
       () => Future<void>.delayed(const Duration(milliseconds: 75)),
     );
     await tester.pump();
+    await _pumpUntilVisible(tester, find.byType(FilePreviewChip));
+    await tester.pump(const Duration(milliseconds: 100));
+    final finalChipImage = tester.widget<Image>(
+      find
+          .descendant(
+            of: find.byType(FilePreviewChip),
+            matching: find.byType(Image),
+          )
+          .first,
+    );
+    expect((finalChipImage.image as MemoryImage).bytes, handoffBytes);
+    expect(thumbnailDiskRead.isCompleted, isFalse);
   });
 }
 

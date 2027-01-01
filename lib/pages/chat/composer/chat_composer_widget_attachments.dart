@@ -112,7 +112,7 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
       try {
         final bytes = await file.readAsBytes();
         await _addPendingAttachment(
-          file.name,
+          _cameraCaptureFileName(file),
           bytes,
           origin: origin,
           clearCameraPreview: true,
@@ -430,8 +430,12 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
       );
     }
     if (pending.previewBytes != null) {
-      _cameraPreviewAttachmentKeys[att.id] =
-          pending.previewMotionKey ?? 'camera_capture_preview_item_${att.id}';
+      _cameraPreviewAttachmentKeys[att.id] = _CameraPreviewHandoff(
+        motionKey:
+            pending.previewMotionKey ?? 'camera_capture_preview_item_${att.id}',
+        finalHash: hash,
+        previewBytes: pending.previewBytes!,
+      );
     }
     setState(() {
       _pendingAttachments.add(att);
@@ -653,6 +657,12 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
     // 附件变化触发草稿保存（文字未变时原有 skip 逻辑靠签名识别）
     if (!mounted || widget.conversationId != conversationId) return;
     _scheduleDraftSave();
+  }
+
+  void _clearCameraPreviewHandoff(String attachmentId) {
+    if (_cameraPreviewAttachmentKeys.remove(attachmentId) != null && mounted) {
+      setState(() {});
+    }
   }
 
   /// Delete an unreferenced composer attachment file from storage.
@@ -971,6 +981,18 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
     }
     return fallback;
   }
+}
+
+String _cameraCaptureFileName(XFile file) {
+  final name = file.name.trim();
+  if (name.isNotEmpty) return name;
+  return switch (file.mimeType?.toLowerCase()) {
+    'image/png' => 'camera.png',
+    'image/webp' => 'camera.webp',
+    'image/heic' => 'camera.heic',
+    'image/heif' => 'camera.heif',
+    _ => 'camera.jpg',
+  };
 }
 
 typedef _PendingAttachmentOrigin = ({

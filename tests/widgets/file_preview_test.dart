@@ -1,6 +1,7 @@
+import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:image/image.dart' as image;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +10,7 @@ import 'package:stroom/models/chat_message.dart';
 import 'package:stroom/widgets/constrained_text.dart';
 import 'package:stroom/widgets/file_preview.dart';
 import 'package:stroom/widgets/message_attachment_preview.dart';
+import 'package:stroom/utils/chat_thumbnail_loader.dart';
 
 void main() {
   setUpAll(() async {
@@ -41,6 +43,94 @@ void main() {
       tester.getSize(find.byType(ConstrainedText)).width,
       lessThanOrEqualTo(136),
     );
+  });
+
+  testWidgets(
+    'keeps a decoded camera preview while the final thumb is pending',
+    (tester) async {
+      final diskRead = Completer<Uint8List?>();
+      ChatThumbnailLoader.diskReadForTesting = (_) => diskRead.future;
+      ChatThumbnailLoader.diskWriteForTesting = (_, _) async {};
+      addTearDown(() {
+        ChatThumbnailLoader.diskReadForTesting = null;
+        ChatThumbnailLoader.diskWriteForTesting = null;
+      });
+      final handoffPng = _colorPng(220, 30, 30);
+      final finalPng = _colorPng(30, 80, 220);
+      var consumed = 0;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: FilePreviewChip(
+              attachment: Attachment(
+                fileName: 'camera.png',
+                mimeType: 'image/png',
+                fileType: 'image',
+                hash: 'camera-final-hash-unique',
+                storagePath: '/tmp/camera-final.png',
+                fileSize: finalPng.length,
+              ),
+              imageBytes: finalPng,
+              immediateImage: true,
+              transitionImageBytes: handoffPng,
+              onTransitionImageConsumed: () => consumed++,
+            ),
+          ),
+        ),
+      );
+
+      final previewImage = tester.widget<Image>(find.byType(Image).first);
+      expect(previewImage.image, isA<MemoryImage>());
+      expect((previewImage.image as MemoryImage).bytes, handoffPng);
+      expect(find.byIcon(Icons.image_outlined), findsNothing);
+      expect(consumed, 0);
+      await tester.pump(const Duration(milliseconds: 100));
+      final stillVisible = tester.widget<Image>(find.byType(Image).first);
+      expect((stillVisible.image as MemoryImage).bytes, handoffPng);
+      diskRead.complete(null);
+      await tester.pump();
+    },
+  );
+
+  testWidgets('consumes the camera handoff once the final thumbnail is warm', (
+    tester,
+  ) async {
+    ChatThumbnailLoader.diskReadForTesting = (_) async => null;
+    ChatThumbnailLoader.diskWriteForTesting = (_, _) async {};
+    addTearDown(() {
+      ChatThumbnailLoader.diskReadForTesting = null;
+      ChatThumbnailLoader.diskWriteForTesting = null;
+    });
+    const identity = 'camera-final-warm-hash-unique';
+    final handoffPng = _colorPng(220, 30, 30);
+    final finalPng = _colorPng(30, 80, 220);
+    ChatThumbnailLoader.seedForTesting(identity, finalPng, size: 256);
+    var consumed = 0;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: FilePreviewChip(
+            attachment: Attachment(
+              fileName: 'camera.png',
+              mimeType: 'image/png',
+              fileType: 'image',
+              hash: identity,
+              storagePath: '/tmp/camera-final-warm.png',
+              fileSize: finalPng.length,
+            ),
+            imageBytes: finalPng,
+            immediateImage: true,
+            transitionImageBytes: handoffPng,
+            onTransitionImageConsumed: () => consumed++,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(consumed, 1);
   });
 
   testWidgets(
@@ -154,3 +244,11 @@ Attachment _attachment(String name) => Attachment(
       storagePath: '/tmp/$name',
       fileSize: 1024,
     );
+
+Uint8List _colorPng(int red, int green, int blue) {
+  final bitmap = image.fill(
+    image.Image(width: 12, height: 8),
+    color: image.ColorRgb8(red, green, blue),
+  );
+  return Uint8List.fromList(image.encodePng(bitmap));
+}

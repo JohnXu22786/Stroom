@@ -12,6 +12,8 @@ class FilePreviewChip extends StatelessWidget {
   final Attachment attachment;
   final Uint8List? imageBytes;
   final bool immediateImage;
+  final Uint8List? transitionImageBytes;
+  final VoidCallback? onTransitionImageConsumed;
   final Object? previewHeroTag;
   final VoidCallback? onRemove;
   final VoidCallback? onTap;
@@ -21,6 +23,8 @@ class FilePreviewChip extends StatelessWidget {
     required this.attachment,
     this.imageBytes,
     this.immediateImage = false,
+    this.transitionImageBytes,
+    this.onTransitionImageConsumed,
     this.previewHeroTag,
     this.onRemove,
     this.onTap,
@@ -127,6 +131,8 @@ class FilePreviewChip extends StatelessWidget {
       bytes: imageBytes,
       size: 256,
       immediate: immediateImage,
+      fallbackImageBytes: transitionImageBytes,
+      onFallbackImageConsumed: onTransitionImageConsumed,
       fit: BoxFit.cover,
     );
     final heroTag = previewHeroTag;

@@ -436,6 +436,18 @@ class _PendingAttachmentImport {
   Object? error;
 }
 
+class _CameraPreviewHandoff {
+  const _CameraPreviewHandoff({
+    required this.motionKey,
+    required this.finalHash,
+    required this.previewBytes,
+  });
+
+  final String motionKey;
+  final String finalHash;
+  final Uint8List previewBytes;
+}
+
 class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     with WidgetsBindingObserver, TickerProviderStateMixin {
   late final ConversationsNotifier _conversationsNotifier;
@@ -465,7 +477,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
   Uint8List? _cameraCapturePreview;
   bool _cameraCapturePreviewSaving = false;
   String? _cameraCapturePreviewMotionKey;
-  final Map<String, String> _cameraPreviewAttachmentKeys = {};
+  final Map<String, _CameraPreviewHandoff> _cameraPreviewAttachmentKeys = {};
 
   /// A UI action can only prepare a draft. The user still reviews and sends it.
   void insertUiDraft(String text) {

@@ -445,6 +445,8 @@ class ChatThumbnailPreview extends StatefulWidget {
     this.storagePath,
     this.size = 256,
     this.immediate = false,
+    this.fallbackImageBytes,
+    this.onFallbackImageConsumed,
     this.fit = BoxFit.cover,
     this.placeholder = const Icon(Icons.image_outlined),
   });
@@ -454,6 +456,8 @@ class ChatThumbnailPreview extends StatefulWidget {
   final String? storagePath;
   final int size;
   final bool immediate;
+  final Uint8List? fallbackImageBytes;
+  final VoidCallback? onFallbackImageConsumed;
   final BoxFit fit;
   final Widget placeholder;
 
@@ -468,6 +472,7 @@ class _ChatThumbnailPreviewState extends State<ChatThumbnailPreview>
   int _requestGeneration = 0;
   (int, int)? _immediateDecodeSize;
   int _immediateGeneration = 0;
+  bool _fallbackConsumedNotified = false;
 
   @override
   void initState() {
@@ -491,7 +496,9 @@ class _ChatThumbnailPreviewState extends State<ChatThumbnailPreview>
     if (oldWidget.identity != widget.identity ||
         oldWidget.bytes != widget.bytes ||
         oldWidget.storagePath != widget.storagePath ||
-        oldWidget.size != widget.size) {
+        oldWidget.size != widget.size ||
+        oldWidget.fallbackImageBytes != widget.fallbackImageBytes) {
+      _fallbackConsumedNotified = false;
       _startLoad();
     }
   }
@@ -513,7 +520,10 @@ class _ChatThumbnailPreviewState extends State<ChatThumbnailPreview>
     final warm =
         ChatThumbnailLoader.peek(widget.identity, size: widget.size) ??
         ChatThumbnailLoader.peek(widget.identity, size: 256);
-    if (warm != null) _visible = warm;
+    if (warm != null) {
+      _visible = warm;
+      _notifyFallbackConsumed();
+    }
     if (widget.size <= 256 && widget.bytes != null) {
       final identity = widget.identity;
       final bytes = widget.bytes!;
@@ -596,11 +606,32 @@ class _ChatThumbnailPreviewState extends State<ChatThumbnailPreview>
       return;
     }
     setState(() => _visible = result);
+    _notifyFallbackConsumed();
+  }
+
+  void _notifyFallbackConsumed() {
+    final callback = widget.onFallbackImageConsumed;
+    if (callback == null || _fallbackConsumedNotified) return;
+    _fallbackConsumedNotified = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _visible != null) callback();
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final bytes = _visible;
+    final fallback = widget.fallbackImageBytes;
+    if (bytes == null && fallback != null && fallback.isNotEmpty) {
+      // Keep the source image through the cache/decode handoff. This is the
+      // same MemoryImage key as the visible camera transition tile.
+      return Image.memory(
+        fallback,
+        fit: widget.fit,
+        gaplessPlayback: true,
+        errorBuilder: (_, _, _) => widget.placeholder,
+      );
+    }
     if (bytes == null &&
         widget.immediate &&
         widget.bytes != null &&

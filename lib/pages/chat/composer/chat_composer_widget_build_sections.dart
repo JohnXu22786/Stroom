@@ -197,8 +197,12 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
         );
       }
       final att = _pendingAttachments[i];
-      final cameraPreviewMotionKey = _cameraPreviewAttachmentKeys[att.id];
-      final isCameraPreviewAttachment = cameraPreviewMotionKey != null;
+      final cameraPreviewHandoff = _cameraPreviewAttachmentKeys[att.id];
+      final cameraPreviewMotionKey = cameraPreviewHandoff?.motionKey;
+      final isCameraPreviewAttachment = cameraPreviewHandoff != null;
+      final transitionPreviewBytes = cameraPreviewHandoff?.finalHash == att.hash
+          ? cameraPreviewHandoff?.previewBytes
+          : null;
       final attachmentChip = _PendingAttachmentDragStartListener(
         key: ValueKey('pending_att_${att.id}'),
         index: i,
@@ -206,12 +210,14 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
           saving: _savingImages.containsKey(att.id),
           child: FilePreviewChip(
             attachment: att,
-            previewHeroTag: ValueKey(
-              'chat-composer-image-preview-${att.id}',
-            ),
+            previewHeroTag: ValueKey('chat-composer-image-preview-${att.id}'),
             imageBytes:
                 _savingImages[att.id]?.bytes ?? _pendingImageBytes[att.id],
             immediateImage: isCameraPreviewAttachment,
+            transitionImageBytes: transitionPreviewBytes,
+            onTransitionImageConsumed: cameraPreviewHandoff == null
+                ? null
+                : () => _clearCameraPreviewHandoff(att.id),
             onRemove: () => _removePendingAttachment(i),
             onTap: () => _onTapPendingAttachment(i),
           ),
