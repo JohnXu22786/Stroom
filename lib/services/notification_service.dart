@@ -589,9 +589,10 @@ class NotificationService {
       source: source,
       targetId: targetId,
       resultId: resultId,
-      type: notificationType ?? (success
-          ? NotificationType.taskCompleted
-          : NotificationType.taskFailed),
+      type: notificationType ??
+          (success
+              ? NotificationType.taskCompleted
+              : NotificationType.taskFailed),
       title: title,
       typeLabel: typeLabel,
       taskKind: taskKind,
@@ -1452,7 +1453,8 @@ class NotificationPayload {
   String get taskId => targetId;
 
   bool get success =>
-      type == NotificationType.taskCompleted || type == NotificationType.updateReady;
+      type == NotificationType.taskCompleted ||
+      type == NotificationType.updateReady;
 
   String get identityKey => '${source.name}:$eventId';
 

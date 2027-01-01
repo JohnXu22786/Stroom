@@ -402,13 +402,17 @@ class UpdateNotifier extends StateNotifier<UpdateState> {
   bool _inFlightCheckManual = true;
   int _checkGeneration = 0;
 
-  bool _checkMustYield(int generation, String? startingAttemptId) {
+  bool _checkMustYield(int generation, String? startingAttemptId,
+      {bool clearChecking = true}) {
     final protectedState = state.isDownloading ||
         state.isVerifying ||
         state.downloadComplete ||
         state.isInstalling ||
         state.updateAttemptId != startingAttemptId;
-    if (generation == _checkGeneration && protectedState && state.isChecking) {
+    if (clearChecking &&
+        generation == _checkGeneration &&
+        protectedState &&
+        state.isChecking) {
       state = state.copyWith(isChecking: false);
     }
     return generation != _checkGeneration || protectedState;
@@ -476,7 +480,8 @@ class UpdateNotifier extends StateNotifier<UpdateState> {
         generation: generation,
         startingAttemptId: startingAttemptId,
       );
-      if (_checkMustYield(generation, startingAttemptId)) {
+      if (_checkMustYield(generation, startingAttemptId,
+          clearChecking: false)) {
         operation.cancel();
       } else {
         operation.success();

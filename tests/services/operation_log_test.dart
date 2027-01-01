@@ -129,7 +129,7 @@ void main() {
   });
 
   test(
-    'throttles repeated events across operations and preserves start events',
+    'throttles repeated events per operation and preserves concurrent events',
     () async {
       final first = OperationLog.start(
         OperationLogModule.backup,
@@ -146,7 +146,7 @@ void main() {
 
       final retryEvents = lines.where((line) => line.contains('stage=retry'));
       expect(lines.where((line) => line.contains('stage=start')), hasLength(2));
-      expect(retryEvents, hasLength(1));
+      expect(retryEvents, hasLength(2));
       expect(retryEvents.every((line) => line.contains('[WARN]')), isTrue);
     },
   );

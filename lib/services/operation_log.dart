@@ -173,7 +173,7 @@ class OperationLog {
     required bool throttle,
   }) {
     final errorCategory = error == null ? null : _errorCategory(error);
-    final signature = '$_module|$_operation|$stage|$result|$errorCategory';
+    final signature = '$_module|$_operation|$_id|$stage|$result|$errorCategory';
     if (throttle && !_allow(signature)) return;
 
     final fields = <String>[
