@@ -1,12 +1,9 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
-import 'package:extended_image/extended_image.dart';
 
 import '../models/chat_message.dart';
 import '../pages/attachment_health_page.dart';
 import '../l10n/app_localizations.dart';
-import '../services/attachment_storage.dart';
+import '../utils/chat_thumbnail_loader.dart';
 import '../utils/format_file_size.dart';
 
 import 'constrained_text.dart';
@@ -88,6 +85,9 @@ class MessageAttachmentPreview extends StatelessWidget {
                         height: 168,
                         child: _ImageThumbnail(
                           storagePath: attachment.storagePath,
+                          identity: attachment.hash.isNotEmpty
+                              ? attachment.hash
+                              : attachment.storagePath,
                           fileIcon: _fileIcon(),
                         ),
                       ),
@@ -172,61 +172,28 @@ class MessageAttachmentPreview extends StatelessWidget {
 /// Uses StatefulWidget to cache the async future and avoid flickering on rebuild.
 class _ImageThumbnail extends StatefulWidget {
   final String storagePath;
+  final String identity;
   final IconData fileIcon;
 
-  const _ImageThumbnail({required this.storagePath, required this.fileIcon});
+  const _ImageThumbnail({
+    required this.storagePath,
+    required this.identity,
+    required this.fileIcon,
+  });
 
   @override
   State<_ImageThumbnail> createState() => _ImageThumbnailState();
 }
 
 class _ImageThumbnailState extends State<_ImageThumbnail> {
-  late Future<Uint8List?> _loadFuture;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadFuture = AttachmentStorage.readFile(widget.storagePath);
-  }
-
-  @override
-  void didUpdateWidget(covariant _ImageThumbnail oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.storagePath != widget.storagePath) {
-      _loadFuture = AttachmentStorage.readFile(widget.storagePath);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return FutureBuilder<Uint8List?>(
-      future: _loadFuture,
-      builder: (ctx, snap) {
-        if (snap.connectionState == ConnectionState.done &&
-            snap.hasData &&
-            snap.data != null) {
-          return ExtendedImage.memory(
-            snap.data!,
-            fit: BoxFit.cover,
-            loadStateChanged: (state) {
-              if (state.extendedImageLoadState == LoadState.failed) {
-                return Icon(
-                  widget.fileIcon,
-                  size: 36,
-                  color: cs.onSurfaceVariant,
-                );
-              }
-              return null;
-            },
-          );
-        }
-        return const SizedBox(
-          width: 48,
-          height: 48,
-          child: Icon(Icons.image_outlined, size: 36),
-        );
-      },
+    return ChatThumbnailPreview(
+      identity: widget.identity,
+      storagePath: widget.storagePath,
+      size: 768,
+      placeholder: Icon(widget.fileIcon, size: 36, color: cs.onSurfaceVariant),
     );
   }
 }
