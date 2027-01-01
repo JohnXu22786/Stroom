@@ -112,7 +112,7 @@ void main() {
       expect(transitionImage, findsOneWidget);
       expect(
         tester.getRect(transitionImage),
-        const Rect.fromLTWH(0, 128, 390, 520),
+        const Rect.fromLTWH(0, 160, 390, 520),
       );
       final editor = tester.state<ProImageEditorState>(
         find.byType(ProImageEditor),
@@ -180,6 +180,72 @@ void main() {
     await tester.pumpAndSettle();
     await result;
     expect(returned, isTrue);
+  });
+
+  testWidgets('camera editor uses the root navigator from nested chat routes', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 840);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final bytes = base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk'
+      '+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+    );
+    late BuildContext nestedContext;
+    var navigationTapped = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: Application.localizationsDelegates,
+        home: Scaffold(
+          bottomNavigationBar: SizedBox(
+            height: 64,
+            child: TextButton(
+              onPressed: () => navigationTapped = true,
+              child: const Text('home navigation'),
+            ),
+          ),
+          body: Navigator(
+            onGenerateRoute: (_) => MaterialPageRoute<void>(
+              builder: (context) {
+                nestedContext = context;
+                return const Scaffold(body: Text('nested chat'));
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final result = openImageEditor(
+      nestedContext,
+      action: ImageEditAction.edit,
+      imageBytes: bytes,
+      fileName: 'camera.png',
+      cameraSourceRect: const Rect.fromLTWH(100, 300, 240, 320),
+      cameraImageSize: const Size(3, 4),
+      cameraTransitionDuration: const Duration(milliseconds: 420),
+      useRootNavigator: true,
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 420));
+
+    expect(find.byType(ImageEditorPage), findsOneWidget);
+    expect(
+      tester.getRect(find.byKey(const ValueKey('camera-transition-image'))),
+      const Rect.fromLTWH(0, 160, 390, 520),
+    );
+    expect(Navigator.of(nestedContext).canPop(), isFalse);
+    expect(Navigator.of(nestedContext, rootNavigator: true).canPop(), isTrue);
+    await tester.tap(find.text('home navigation'), warnIfMissed: false);
+    expect(navigationTapped, isFalse);
+    Navigator.of(tester.element(find.byType(ImageEditorPage))).pop();
+    await tester.pumpAndSettle();
+    await result;
   });
 
   for (final gallery in [false, true]) {
