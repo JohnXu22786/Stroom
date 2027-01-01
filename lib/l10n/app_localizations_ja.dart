@@ -7371,6 +7371,73 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get ttsImportText => 'テキストを読み込む';
+
+  @override
+  String get ttsPaste => 'テキストを貼り付け';
+
+  @override
+  String get ttsImportTextFiles => 'TXT または Markdown ファイルを読み込む';
+
+  @override
+  String get ttsClipboardEmpty => 'クリップボードにテキストがありません。';
+
+  @override
+  String ttsTextImportFailed(String details) {
+    return 'テキストの読み込みに失敗しました：$details';
+  }
+
+  @override
+  String get ttsLongPressToSort => '長押ししてドラッグで並べ替え';
+
+  @override
+  String get ttsReplaceText => '本文を置き換え';
+
+  @override
+  String get ttsAppendText => '末尾に追加';
+
+  @override
+  String get ttsReplaceTextConfirm => '読み込んだファイルで現在の変換テキストを置き換えますか？';
+
+  @override
+  String get ttsClearDraft => '下書きをクリア';
+
+  @override
+  String get ttsClearDraftConfirm =>
+      'タイトル、変換テキスト、音声指示、カスタムパラメーターをクリアします。保存済みの音声ファイルは削除されません。';
+
+  @override
+  String get ttsRemoveImportedFile => 'ファイルを削除';
+
+  @override
+  String get ttsKeepCurrentText => '現在の本文を保持します';
+
+  @override
+  String get ttsReplaceAfterPicking => 'ファイル選択後に置き換えを確認します';
+
+  @override
+  String get ttsImportTextDescription => 'テキストファイルを選択';
+
+  @override
+  String get ttsPasteTextDescription => 'クリップボードのテキストを末尾に追加';
+
+  @override
+  String get ttsTextImportUnsupportedFile =>
+      '対応していないファイル形式です。TXT または Markdown を選択してください。';
+
+  @override
+  String get ttsTextImportEmpty => 'テキストファイルが空です。';
+
+  @override
+  String get ttsTextImportInvalidEncoding => '有効な UTF-8 として読み取れません。';
+
+  @override
+  String get ttsTextImportTooLarge => 'ファイルまたは選択内容が 10 MB の上限を超えています。';
+
+  @override
+  String get ttsTextImportReadError => 'ファイルを読み込めませんでした。もう一度お試しください。';
+
+  @override
   String get ttsSynthesisConfig => '合成設定';
 
   @override
@@ -19941,6 +20008,73 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String ttsTextLimitWarning(int limit) {
     return 'テキストが制限を超えています (最大 $limit 文字)';
   }
+
+  @override
+  String get ttsImportText => 'テキストを読み込む';
+
+  @override
+  String get ttsPaste => 'テキストを貼り付け';
+
+  @override
+  String get ttsImportTextFiles => 'TXT または Markdown ファイルを読み込む';
+
+  @override
+  String get ttsClipboardEmpty => 'クリップボードにテキストがありません。';
+
+  @override
+  String ttsTextImportFailed(String details) {
+    return 'テキストの読み込みに失敗しました：$details';
+  }
+
+  @override
+  String get ttsLongPressToSort => '長押ししてドラッグで並べ替え';
+
+  @override
+  String get ttsReplaceText => '本文を置き換え';
+
+  @override
+  String get ttsAppendText => '末尾に追加';
+
+  @override
+  String get ttsReplaceTextConfirm => '読み込んだファイルで現在の変換テキストを置き換えますか？';
+
+  @override
+  String get ttsClearDraft => '下書きをクリア';
+
+  @override
+  String get ttsClearDraftConfirm =>
+      'タイトル、変換テキスト、音声指示、カスタムパラメーターをクリアします。保存済みの音声ファイルは削除されません。';
+
+  @override
+  String get ttsRemoveImportedFile => 'ファイルを削除';
+
+  @override
+  String get ttsKeepCurrentText => '現在の本文を保持します';
+
+  @override
+  String get ttsReplaceAfterPicking => 'ファイル選択後に置き換えを確認します';
+
+  @override
+  String get ttsImportTextDescription => 'テキストファイルを選択';
+
+  @override
+  String get ttsPasteTextDescription => 'クリップボードのテキストを末尾に追加';
+
+  @override
+  String get ttsTextImportUnsupportedFile =>
+      '対応していないファイル形式です。TXT または Markdown を選択してください。';
+
+  @override
+  String get ttsTextImportEmpty => 'テキストファイルが空です。';
+
+  @override
+  String get ttsTextImportInvalidEncoding => '有効な UTF-8 として読み取れません。';
+
+  @override
+  String get ttsTextImportTooLarge => 'ファイルまたは選択内容が 10 MB の上限を超えています。';
+
+  @override
+  String get ttsTextImportReadError => 'ファイルを読み込めませんでした。もう一度お試しください。';
 
   @override
   String get ttsSynthesisConfig => '合成設定';

@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -12,6 +14,7 @@ import 'package:stroom/pages/tts_create_page.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/providers/task_provider.dart';
 import 'package:stroom/services/manifest_database.dart';
+import 'package:stroom/utils/tts_text_import.dart';
 import 'package:stroom/widgets/constrained_text.dart';
 
 class _GatedSynthesisConfigStore extends InMemorySharedPreferencesStore {
@@ -38,6 +41,8 @@ Widget _buildTestApp({
   List<ProviderEntry>? entries,
   SynthesisTask? retry,
   String? originalTitle,
+  String? initialText,
+  Future<List<TtsTextImportSource>> Function()? textFilePickerOverride,
   Locale locale = const Locale('zh', 'CN'),
   ThemeData? theme,
   TextScaler? textScaler,
@@ -54,7 +59,11 @@ Widget _buildTestApp({
 
   final home = retry != null
       ? TTSCreatePage(retryTask: retry)
-      : TTSCreatePage(originalTitle: originalTitle);
+      : TTSCreatePage(
+          initialText: initialText,
+          originalTitle: originalTitle,
+          textFilePickerOverride: textFilePickerOverride,
+        );
 
   return ProviderScope(
     overrides: overrides,
@@ -1151,22 +1160,44 @@ void main() {
   });
 
   group('TTSCreatePage - clear action', () {
-    testWidgets('清空 action appears with text and clears both fields', (
+    testWidgets('trash action confirms before clearing the draft', (
       tester,
     ) async {
       await tester.pumpWidget(_buildTestApp(entries: []));
       await tester.pumpAndSettle();
 
-      expect(find.text('清空'), findsNothing);
+      expect(find.byTooltip('清空草稿'), findsNothing);
 
       await tester.enterText(find.byType(TextField).at(1), '你好世界');
       await tester.pump();
-      expect(find.text('清空'), findsOneWidget);
+      final trash = find.byTooltip('清空草稿');
 
-      await tester.tap(find.text('清空'));
+      await tester.tap(trash);
       await tester.pump();
+      expect(
+        find.text('将清空标题、转换文本、语气指令和自定义参数值，不会删除已保存的音频文件。'),
+        findsOneWidget,
+      );
+      expect(
+        tester.widget<TextField>(find.byType(TextField).at(1)).controller!.text,
+        '你好世界',
+      );
 
-      expect(find.text('清空'), findsNothing);
+      await tester.tap(find.text('取消'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(find.byType(TextField).at(1)).controller!.text,
+        '你好世界',
+      );
+
+      await tester.tap(trash);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('清空').last);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(find.byType(TextField).at(1)).controller!.text,
+        isEmpty,
+      );
       expect(find.text('将保存为: 根目录/你好世界.wav'), findsNothing);
     });
 
@@ -1223,7 +1254,10 @@ void main() {
         tester.widget<TextField>(styleField).controller!.text,
         'retry-style',
       );
-      await tester.tap(find.text('清空'));
+      await tester.tap(find.byTooltip('清空草稿'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('清空').last);
+      await tester.pumpAndSettle();
       await tester.pump();
 
       expect(
@@ -1239,6 +1273,373 @@ void main() {
       expect(container.read(taskListProvider).single.customParams, {
         'style': 'default-style',
       });
+    });
+
+    testWidgets('a custom-only draft still exposes the confirmed clear action',
+        (
+      tester,
+    ) async {
+      final entry = _createTtsEntry(
+        secondModelCustomParams: [
+          CustomParam(paramName: 'style', defaultValue: 'default-style'),
+        ],
+      );
+      await tester.pumpWidget(_buildTestApp(entries: [entry]));
+      await tester.pumpAndSettle();
+      tester
+          .widget<DropdownButton<int>>(find.byType(DropdownButton<int>).first)
+          .onChanged!(1);
+      await tester.pumpAndSettle();
+
+      final styleField = find.byType(TextField).last;
+      await tester.enterText(styleField, 'custom-style');
+      await tester.pump();
+      expect(find.byTooltip('清空草稿'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('清空草稿'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('清空').last);
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.widget<TextField>(styleField).controller!.text,
+        'default-style',
+      );
+      expect(find.byTooltip('清空草稿'), findsNothing);
+    });
+
+    testWidgets(
+        'an instruction-only draft still exposes the confirmed clear action', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_buildTestApp(entries: [_createTtsEntry()]));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('清空草稿'), findsNothing);
+
+      final instructionField = find.byType(TextField).last;
+      await tester.enterText(instructionField, '说得轻柔一些');
+      await tester.pump();
+      expect(find.byTooltip('清空草稿'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('清空草稿'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('清空').last);
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.widget<TextField>(instructionField).controller!.text,
+        isEmpty,
+      );
+      expect(find.byTooltip('清空草稿'), findsNothing);
+    });
+  });
+
+  group('TTSCreatePage - text import', () {
+    testWidgets(
+        'single file appends without a staging step and preserves whitespace', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _buildTestApp(
+          entries: [_createTtsEntry()],
+          initialText: 'existing\n',
+          textFilePickerOverride: () async => [
+            TtsTextImportSource(
+              name: 'notes.md',
+              bytes: Stream.value(utf8.encode('# title\n\n  - item  \n')),
+            ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('导入文本'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('追加到末尾'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('长按拖动排序'), findsNothing);
+      expect(
+        tester.widget<TextField>(find.byType(TextField).at(1)).controller!.text,
+        'existing\n\n\n# title\n\n  - item  \n',
+      );
+    });
+
+    testWidgets('paste action reads the native clipboard and appends verbatim',
+        (
+      tester,
+    ) async {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async => call.method == 'Clipboard.getData'
+            ? {'text': '  pasted text  \n'}
+            : null,
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      await tester.pumpWidget(
+        _buildTestApp(
+          entries: [],
+          initialText: 'existing',
+          textFilePickerOverride: () async => const [],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('导入文本'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('粘贴文本'));
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.widget<TextField>(find.byType(TextField).at(1)).controller!.text,
+        'existing\n\n  pasted text  \n',
+      );
+    });
+
+    testWidgets('async selection keeps edits made while the picker is open', (
+      tester,
+    ) async {
+      var pickerResult = Completer<List<TtsTextImportSource>>();
+      await tester.pumpWidget(
+        _buildTestApp(
+          entries: [],
+          initialText: 'initial',
+          textFilePickerOverride: () => pickerResult.future,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('导入文本'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('追加到末尾'));
+      await tester.pump();
+      await tester.enterText(
+        find.byType(TextField).at(1),
+        'edited during append',
+      );
+      pickerResult.complete([
+        TtsTextImportSource(
+          name: 'append.txt',
+          bytes: Stream.value(utf8.encode('appended')),
+        ),
+      ]);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(find.byType(TextField).at(1)).controller!.text,
+        'edited during append\n\nappended',
+      );
+
+      pickerResult = Completer<List<TtsTextImportSource>>();
+      await tester.tap(find.byTooltip('导入文本'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('替换正文'));
+      await tester.pump();
+      await tester.enterText(
+        find.byType(TextField).at(1),
+        'edited during replace',
+      );
+      pickerResult.complete([
+        TtsTextImportSource(
+          name: 'replacement.txt',
+          bytes: Stream.value(utf8.encode('replacement')),
+        ),
+      ]);
+      await tester.pumpAndSettle();
+      expect(find.text('要用导入的文件替换当前转换文本吗？'), findsOneWidget);
+      await tester.tap(find.text('取消'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(find.byType(TextField).at(1)).controller!.text,
+        'edited during replace',
+      );
+    });
+
+    testWidgets('multiple files can be sorted, removed, appended, or replaced',
+        (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      Future<List<TtsTextImportSource>> files() async => [
+            TtsTextImportSource(
+              name: 'a.txt',
+              bytes: Stream.value(utf8.encode('A')),
+            ),
+            TtsTextImportSource(
+              name: 'b.md',
+              bytes: Stream.value(utf8.encode('B')),
+            ),
+            TtsTextImportSource(
+              name: 'c.md',
+              bytes: Stream.value(utf8.encode('C')),
+            ),
+          ];
+      await tester.pumpWidget(
+        _buildTestApp(
+          entries: [_createTtsEntry()],
+          initialText: 'start',
+          textFilePickerOverride: files,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('导入文本'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('追加到末尾'));
+      await tester.pumpAndSettle();
+      expect(find.text('长按拖动排序'), findsOneWidget);
+      expect(find.text('1.'), findsOneWidget);
+      expect(find.text('2.'), findsOneWidget);
+      expect(find.text('3.'), findsOneWidget);
+      await tester.tap(find.byTooltip('移除文件').first);
+      await tester.pumpAndSettle();
+      expect(find.text('1.'), findsOneWidget);
+      expect(find.text('2.'), findsOneWidget);
+      expect(find.text('3.'), findsNothing);
+      final dragHandle =
+          tester.getCenter(find.byIcon(Icons.drag_indicator).last);
+      final gesture = await tester.startGesture(dragHandle);
+      await tester.pump(const Duration(milliseconds: 500));
+      await gesture.moveBy(const Offset(0, -120));
+      await tester.pump();
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(find.text('c.md')).dy,
+          lessThan(tester.getTopLeft(find.text('b.md')).dy));
+      await tester.tap(find.text('追加到末尾'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(find.byType(TextField).at(1)).controller!.text,
+        'start\n\nC\n\nB',
+      );
+
+      await tester.tap(find.byTooltip('导入文本'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('替换正文').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('取消'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(find.byType(TextField).at(1)).controller!.text,
+        'start\n\nC\n\nB',
+      );
+
+      await tester.tap(find.byTooltip('导入文本'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('替换正文'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('替换正文'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('取消'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(find.byType(TextField).at(1)).controller!.text,
+        'start\n\nC\n\nB',
+      );
+
+      await tester.tap(find.byTooltip('导入文本'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('替换正文'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('替换正文'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('替换正文').last);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(find.byType(TextField).at(1)).controller!.text,
+        'A\n\nB\n\nC',
+      );
+    });
+
+    testWidgets('invalid encoding shows a localized error and keeps the draft',
+        (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _buildTestApp(
+          entries: [],
+          initialText: 'keep me',
+          textFilePickerOverride: () async => [
+            TtsTextImportSource(
+              name: 'bad.txt',
+              bytes: Stream.value([0xc3, 0x28]),
+            ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('导入文本'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('追加到末尾'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('文件不是有效的 UTF-8 编码。'), findsOneWidget);
+      expect(
+        tester.widget<TextField>(find.byType(TextField).at(1)).controller!.text,
+        'keep me',
+      );
+    });
+
+    testWidgets(
+        'large German text keeps the anchored import menu within a narrow viewport',
+        (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        _buildTestApp(
+          entries: [_createTtsEntry()],
+          initialText: 'vorhandener Text',
+          locale: const Locale('de', 'DE'),
+          textScaler: TextScaler.linear(1.6),
+          textFilePickerOverride: () async => [
+            TtsTextImportSource(
+              name: 'one.txt',
+              bytes: Stream.value(utf8.encode('one')),
+            ),
+            TtsTextImportSource(
+              name: 'two.md',
+              bytes: Stream.value(utf8.encode('two')),
+            ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Text importieren'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Am Ende anfügen'), findsOneWidget);
+      expect(find.text('Text ersetzen'), findsOneWidget);
+      expect(find.text('Text einfügen'), findsOneWidget);
+      await tester.tap(find.text('Am Ende anfügen'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(
+          find.text('Zum Ziehen und Sortieren lange drücken'), findsOneWidget);
+      expect(find.text('Am Ende anfügen'), findsOneWidget);
+      final sortHint = tester
+          .widgetList<ConstrainedText>(find.byType(ConstrainedText))
+          .firstWhere(
+            (widget) => widget.data == 'Zum Ziehen und Sortieren lange drücken',
+          );
+      expect(sortHint.textAlign, TextAlign.center);
+      expect(sortHint.maxLines, 1);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text('Abbrechen'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
     });
   });
 

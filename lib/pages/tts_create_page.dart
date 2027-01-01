@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:file_picker/file_picker.dart';
+
 import '../widgets/island_feedback.dart';
+
 import 'package:stroom/widgets/stroom_menu_style.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/gestures.dart';
@@ -10,12 +14,14 @@ import '../providers/provider_config.dart';
 import '../providers/tts_config.dart';
 import '../providers/task_provider.dart';
 import '../utils/file_manifest.dart';
+import '../utils/tts_text_import.dart';
 import '../widgets/folder_picker_dialog.dart';
 import 'provider_config_page.dart';
 import 'tts_create_shared.dart';
 
 import '../widgets/constrained_text.dart';
 import '../widgets/save_to_folder_selector.dart';
+import '../widgets/modal_bottom_sheet_constraints.dart';
 
 /// TTS创建页面 - 用于文本转语音转换
 ///
@@ -28,6 +34,8 @@ class TTSCreatePage extends ConsumerStatefulWidget {
   final String? replaceRecordId;
   final String? initialFolder;
   final SynthesisTask? retryTask;
+  @visibleForTesting
+  final Future<List<TtsTextImportSource>> Function()? textFilePickerOverride;
 
   const TTSCreatePage({
     super.key,
@@ -37,6 +45,7 @@ class TTSCreatePage extends ConsumerStatefulWidget {
     this.replaceRecordId,
     this.initialFolder,
     this.retryTask,
+    this.textFilePickerOverride,
   });
 
   @override
@@ -44,6 +53,7 @@ class TTSCreatePage extends ConsumerStatefulWidget {
 }
 
 class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
+  final _textImportButtonKey = GlobalKey();
   final _textController = TextEditingController();
   final _titleController = TextEditingController();
   final _titleHintStates = MaterialStatesController();
@@ -108,6 +118,406 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
   /// 重试任务预设的 instruction 文本。_refreshModels 会在模型列表
   /// 刷新时清空输入框，需在首次刷新后重新恢复。
   String? _retryInstruction;
+
+  bool get _hasDraft =>
+      _textController.text.isNotEmpty ||
+      _titleController.text.isNotEmpty ||
+      _instructionController.text.isNotEmpty ||
+      (_modelConfig?.customParams.any((param) {
+            final value = _customParamControllers[param.paramName]?.text;
+            return value != null && value != param.defaultValue;
+          }) ??
+          false);
+
+  Future<void> _showTextImportMenu() async {
+    final l10n = AppLocalizations.of(context)!;
+    final anchorContext = _textImportButtonKey.currentContext;
+    if (anchorContext == null) return;
+    final anchor = anchorContext.findRenderObject() as RenderBox;
+    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
+    final topLeft = anchor.localToGlobal(Offset.zero, ancestor: overlay);
+    final anchorRect = topLeft & anchor.size;
+    final action = await showMenu<_TtsImportAction>(
+      context: context,
+      position: RelativeRect.fromRect(anchorRect, Offset.zero & overlay.size),
+      shape: RoundedRectangleBorder(
+        borderRadius: StroomMenuStyle.borderRadius,
+        side: BorderSide(
+          color: Theme.of(context)
+              .colorScheme
+              .outlineVariant
+              .withValues(alpha: 0.35),
+          width: 0.5,
+        ),
+      ),
+      color: StroomMenuStyle.surface(context),
+      items: [
+        PopupMenuItem<_TtsImportAction>(
+          enabled: false,
+          height: 48,
+          child: Text(
+            l10n.ttsImportTextFiles,
+            style: TextStyle(color: Theme.of(context).colorScheme.primary),
+          ),
+        ),
+        const PopupMenuDivider(height: 1),
+        if (_textController.text.trim().isNotEmpty)
+          PopupMenuItem<_TtsImportAction>(
+            value: _TtsImportAction.appendFiles,
+            child: _buildImportMenuItem(
+              l10n.ttsAppendText,
+              l10n.ttsKeepCurrentText,
+            ),
+          ),
+        if (_textController.text.trim().isNotEmpty)
+          PopupMenuItem<_TtsImportAction>(
+            value: _TtsImportAction.replaceFiles,
+            child: _buildImportMenuItem(
+              l10n.ttsReplaceText,
+              l10n.ttsReplaceAfterPicking,
+            ),
+          ),
+        if (_textController.text.trim().isEmpty)
+          PopupMenuItem<_TtsImportAction>(
+            value: _TtsImportAction.appendFiles,
+            child: _buildImportMenuItem(
+              l10n.ttsImportTextFiles,
+              l10n.ttsImportTextDescription,
+            ),
+          ),
+        PopupMenuItem<_TtsImportAction>(
+          value: _TtsImportAction.paste,
+          child: _buildImportMenuItem(
+            l10n.ttsPaste,
+            l10n.ttsPasteTextDescription,
+          ),
+        ),
+      ],
+    );
+    if (!mounted || action == null) return;
+    if (action == _TtsImportAction.paste) {
+      await _pasteText();
+    } else {
+      await _pickTextFiles(
+        replaceExisting: action == _TtsImportAction.replaceFiles,
+      );
+    }
+  }
+
+  Widget _buildImportMenuItem(String title, String description) {
+    return SizedBox(
+      width: 264,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(title),
+            const SizedBox(height: 2),
+            Text(
+              description,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pasteText() async {
+    final feedback = IslandFeedback.capture(context);
+    final l10n = AppLocalizations.of(context)!;
+    try {
+      final clipboard = await Clipboard.getData(Clipboard.kTextPlain);
+      if (!mounted) return;
+      final text = clipboard?.text;
+      if (text == null || text.trim().isEmpty) {
+        feedback.show(
+          kind: IslandFeedbackKind.info,
+          content: Text(l10n.ttsClipboardEmpty),
+        );
+        return;
+      }
+      _textController.text = _appendToDraft(_textController.text, text);
+      _textController.selection = TextSelection.collapsed(
+        offset: _textController.text.length,
+      );
+    } catch (_) {
+      if (!mounted) return;
+      feedback.show(
+        kind: IslandFeedbackKind.error,
+        content: Text(l10n.ttsTextImportFailed(l10n.ttsTextImportReadError)),
+      );
+    }
+  }
+
+  Future<void> _pickTextFiles({required bool replaceExisting}) async {
+    final feedback = IslandFeedback.capture(context);
+    final l10n = AppLocalizations.of(context)!;
+    try {
+      final sources = widget.textFilePickerOverride == null
+          ? await _pickTextImportSources()
+          : await widget.textFilePickerOverride!();
+      if (sources.isEmpty || !mounted) return;
+      final imported = await readTtsTextImportSources(sources);
+      if (!mounted) return;
+      var filesToApply = imported;
+      if (imported.length > 1) {
+        filesToApply = await _showImportedTextSheet(
+              imported,
+              replaceExisting: replaceExisting,
+            ) ??
+            const <TtsImportedTextFile>[];
+        if (!mounted || filesToApply.isEmpty) return;
+      }
+      await _applyImportedFiles(filesToApply, replaceExisting: replaceExisting);
+    } on TtsTextImportException catch (error) {
+      if (!mounted) return;
+      feedback.show(
+        kind: IslandFeedbackKind.error,
+        content: Text(_localizedTextImportError(l10n, error.reason)),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      feedback.show(
+        kind: IslandFeedbackKind.error,
+        content: Text(l10n.ttsTextImportFailed(l10n.ttsTextImportReadError)),
+      );
+    }
+  }
+
+  Future<List<TtsTextImportSource>> _pickTextImportSources() async {
+    final picked = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['txt', 'md'],
+    );
+    return [
+      for (final file in picked)
+        TtsTextImportSource(name: file.name, bytes: file.readAsByteStream()),
+    ];
+  }
+
+  String _localizedTextImportError(
+    AppLocalizations l10n,
+    TtsTextImportError reason,
+  ) {
+    return switch (reason) {
+      TtsTextImportError.unsupportedFile => l10n.ttsTextImportUnsupportedFile,
+      TtsTextImportError.emptyFile => l10n.ttsTextImportEmpty,
+      TtsTextImportError.invalidEncoding => l10n.ttsTextImportInvalidEncoding,
+      TtsTextImportError.tooLarge => l10n.ttsTextImportTooLarge,
+      TtsTextImportError.readFailed => l10n.ttsTextImportFailed(
+          l10n.ttsTextImportReadError,
+        ),
+    };
+  }
+
+  Future<void> _applyImportedFiles(
+    List<TtsImportedTextFile> files, {
+    required bool replaceExisting,
+  }) async {
+    if (replaceExisting && _textController.text.trim().isNotEmpty) {
+      final confirmed = await _confirmReplaceImportedText();
+      if (!confirmed || !mounted) return;
+    }
+    if (!mounted) return;
+    _textController.text = mergeTtsImportedText(
+      files,
+      existingText: _textController.text,
+      replaceExisting: replaceExisting,
+    );
+    _textController.selection = TextSelection.collapsed(
+      offset: _textController.text.length,
+    );
+  }
+
+  Future<List<TtsImportedTextFile>?> _showImportedTextSheet(
+    List<TtsImportedTextFile> files, {
+    required bool replaceExisting,
+  }) {
+    final l10n = AppLocalizations.of(context)!;
+    return showModalBottomSheet<List<TtsImportedTextFile>>(
+      context: context,
+      isScrollControlled: true,
+      constraints: modalBottomSheetWidthConstraints(context),
+      showDragHandle: true,
+      builder: (sheetContext) {
+        var stagedFiles = List<TtsImportedTextFile>.of(files);
+        return StatefulBuilder(
+          builder: (context, setSheetState) => SafeArea(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                0,
+                16,
+                16 + MediaQuery.viewInsetsOf(context).bottom,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    l10n.ttsImportTextFiles,
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 8),
+                  if (stagedFiles.length > 1)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: ConstrainedText(
+                        l10n.ttsLongPressToSort,
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
+                            ),
+                      ),
+                    ),
+                  Flexible(
+                    child: ReorderableListView.builder(
+                      shrinkWrap: true,
+                      buildDefaultDragHandles: false,
+                      itemCount: stagedFiles.length,
+                      onReorderItem: (oldIndex, newIndex) {
+                        setSheetState(() {
+                          final file = stagedFiles.removeAt(oldIndex);
+                          stagedFiles.insert(newIndex, file);
+                        });
+                      },
+                      itemBuilder: (context, index) {
+                        final file = stagedFiles[index];
+                        return ListTile(
+                          key: ObjectKey(file),
+                          leading: ReorderableDelayedDragStartListener(
+                            index: index,
+                            child: const SizedBox(
+                              width: 48,
+                              height: 48,
+                              child: Center(child: Icon(Icons.drag_indicator)),
+                            ),
+                          ),
+                          title: Row(
+                            children: [
+                              Text('${index + 1}.'),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  file.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                          trailing: IconButton(
+                            tooltip: l10n.ttsRemoveImportedFile,
+                            icon: Icon(
+                              Icons.close,
+                              color: Theme.of(context).colorScheme.error,
+                            ),
+                            onPressed: () => setSheetState(
+                              () => stagedFiles.removeAt(index),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextButton(
+                          onPressed: () => Navigator.pop(sheetContext),
+                          child: Text(l10n.cancel, maxLines: 2),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: FilledButton(
+                          onPressed: stagedFiles.isEmpty
+                              ? null
+                              : () => Navigator.pop(
+                                    sheetContext,
+                                    List<TtsImportedTextFile>.of(stagedFiles),
+                                  ),
+                          child: Text(
+                            replaceExisting
+                                ? l10n.ttsReplaceText
+                                : l10n.ttsAppendText,
+                            maxLines: 2,
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<bool> _confirmReplaceImportedText() async {
+    final l10n = AppLocalizations.of(context)!;
+    return await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(l10n.ttsReplaceText),
+            content: Text(l10n.ttsReplaceTextConfirm),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: Text(l10n.cancel),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: Text(l10n.ttsReplaceText),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+  }
+
+  Future<void> _confirmClearDraft() async {
+    if (!_hasDraft) return;
+    final l10n = AppLocalizations.of(context)!;
+    final shouldClear = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.ttsClearDraft),
+        content: Text(l10n.ttsClearDraftConfirm),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(l10n.cancel),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(dialogContext).colorScheme.error,
+            ),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(l10n.clear),
+          ),
+        ],
+      ),
+    );
+    if (shouldClear == true && mounted) _clearAll();
+  }
+
+  String _appendToDraft(String existing, String added) {
+    if (existing.trim().isEmpty) return added;
+    return '$existing\n\n$added';
+  }
 
   @override
   void initState() {
@@ -269,8 +679,9 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
           );
         }
         if (matchedIndex == -1 && prevModelId != null) {
-          matchedIndex =
-              allModels.indexWhere((o) => o.config.modelId == prevModelId);
+          matchedIndex = allModels.indexWhere(
+            (o) => o.config.modelId == prevModelId,
+          );
         }
         if (matchedIndex == -1) {
           // 自动选中第一个模型（与 OCR/ASR 页面行为一致）
@@ -446,10 +857,7 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
     // 查找裁切预设
     Map<String, dynamic>? trimPreset;
     if (trimPresetId != null) {
-      trimPreset = getTrimPresetById(
-        trimPresetId,
-        customTrimPresets!,
-      );
+      trimPreset = getTrimPresetById(trimPresetId, customTrimPresets!);
     }
 
     // 添加到任务列表，在后台执行合成
@@ -491,16 +899,17 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
         ),
         centerTitle: true,
         actions: [
-          if (_textController.text.isNotEmpty ||
-              _titleController.text.isNotEmpty)
-            TextButton.icon(
-              onPressed: _clearAll,
-              icon: const Icon(Icons.clear_all, size: 18),
-              label: ConstrainedText(
-                l10n.clear,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
+          IconButton(
+            key: _textImportButtonKey,
+            tooltip: l10n.ttsImportText,
+            onPressed: _isSubmitting ? null : _showTextImportMenu,
+            icon: const Icon(Icons.note_add_outlined),
+          ),
+          if (_hasDraft)
+            IconButton(
+              tooltip: l10n.ttsClearDraft,
+              onPressed: _isSubmitting ? null : _confirmClearDraft,
+              icon: const Icon(Icons.delete_outline),
             ),
         ],
       ),
@@ -940,10 +1349,12 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
                       tooltip: l10n.ttsFullscreenEdit,
                       onPressed: _showFullscreenEditor,
                     ),
-                    IconButton(
-                      icon: const Icon(Icons.clear),
-                      onPressed: () => _textController.clear(),
-                    ),
+                    if (_textController.text.isNotEmpty)
+                      IconButton(
+                        icon: const Icon(Icons.clear),
+                        tooltip: l10n.clear,
+                        onPressed: () => _textController.clear(),
+                      ),
                   ],
                 ),
                 suffixIconConstraints: const BoxConstraints(
@@ -1422,6 +1833,7 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
         const SizedBox(height: 8),
         TextField(
           controller: _instructionController,
+          onChanged: (_) => setState(() {}),
           maxLines: 3,
           minLines: 2,
           decoration: _formFieldDecoration(hintText: l10n.ttsInstructionHint),
@@ -1469,6 +1881,7 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
                     hint: l10n.ttsDefaultValue(param.defaultValue),
                     child: TextField(
                       controller: ctrl,
+                      onChanged: (_) => setState(() {}),
                       statesController: _customParamHintStates.putIfAbsent(
                         param.paramName,
                         MaterialStatesController.new,
@@ -1632,3 +2045,5 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
     );
   }
 }
+
+enum _TtsImportAction { appendFiles, replaceFiles, paste }
