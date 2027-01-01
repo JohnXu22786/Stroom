@@ -13,7 +13,6 @@ import '../models/assistant.dart';
 import 'locale_provider.dart';
 import '../services/assistant_catalog_service.dart';
 import '../services/assistant_update_service.dart';
-import '../services/bundled_official_assistant_catalog.dart';
 
 // ============================================================================
 // Provider: selected assistant ID for the current session
@@ -151,115 +150,9 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         ),
       );
     }
-    await syncBundledOfficialAssistants();
     // NOTE: Old conversation migration (null assistantId → default assistant)
     // is handled inside ConversationsNotifier._load() to avoid race conditions
     // between the two providers. See conversation_provider.dart.
-  }
-
-  Future<void> syncBundledOfficialAssistants({
-    Future<List<BundledOfficialAssistant>> Function()? catalogLoader,
-  }) async {
-    try {
-      final bundled =
-          await (catalogLoader ?? loadBundledOfficialAssistantCatalog)();
-      final next = List<Assistant>.of(state);
-      for (final item in bundled) {
-        final index = next.indexWhere(
-          (assistant) =>
-              (assistant.official &&
-                  assistant.officialCatalogId == item.catalogId) ||
-              (assistant.remoteCatalogUrl == kDefaultAssistantCatalogUrl &&
-                  assistant.remoteAssistantId == item.catalogId),
-        );
-        if (index < 0) {
-          next.add(item.assistant);
-          continue;
-        }
-        final existing = next[index];
-        final newer = existing.remoteVersion != null &&
-            item.assistant.remoteVersion != null &&
-            AssistantUpdateService.compareVersions(
-                  existing.remoteVersion!,
-                  item.assistant.remoteVersion!,
-                ) ==
-                -1;
-        final trustedBaseline = existing.remotePromptFingerprint != null;
-        final edited = trustedBaseline &&
-            existing.remotePromptFingerprint !=
-                sha256.convert(utf8.encode(existing.prompt)).toString();
-        final suppressesCandidate =
-            AssistantUpdateService.isOfficialVersionSuppressed(
-          existing.suppressedOfficialVersion,
-          item.assistant.remoteVersion!,
-        );
-        final requiresSecurityReview =
-            newer && existing.remoteSecurityReview && !suppressesCandidate;
-        final changed = newer &&
-            trustedBaseline &&
-            !edited &&
-            !suppressesCandidate &&
-            !requiresSecurityReview;
-        final pendingConfirmation = !suppressesCandidate &&
-            (requiresSecurityReview ||
-                AssistantUpdateService.requiresOfficialUpdateConfirmation(
-                  currentVersion: existing.remoteVersion,
-                  candidateVersion: item.assistant.remoteVersion!,
-                  promptChanged: existing.prompt != item.assistant.prompt,
-                  hasTrustedBaseline: trustedBaseline,
-                  promptEdited: edited,
-                ));
-        next[index] = existing.copyWith(
-          name: changed ? item.assistant.name : existing.name,
-          prompt: changed ? item.assistant.prompt : existing.prompt,
-          description:
-              changed ? item.assistant.description : existing.description,
-          emoji: changed ? item.assistant.emoji : existing.emoji,
-          official: true,
-          officialCatalogId: item.catalogId,
-          remoteVersion:
-              changed ? item.assistant.remoteVersion : existing.remoteVersion,
-          remoteSha256:
-              changed ? item.assistant.remoteSha256 : existing.remoteSha256,
-          remotePromptFingerprint: changed
-              ? item.assistant.remotePromptFingerprint
-              : existing.remotePromptFingerprint,
-          previousPrompt: changed ? existing.prompt : existing.previousPrompt,
-          previousRemoteVersion:
-              changed ? existing.remoteVersion : existing.previousRemoteVersion,
-          previousRemotePromptFingerprint: changed
-              ? existing.remotePromptFingerprint
-              : existing.previousRemotePromptFingerprint,
-          previousRemoteSha256:
-              changed ? existing.remoteSha256 : existing.previousRemoteSha256,
-          previousRemoteName:
-              changed ? existing.name : existing.previousRemoteName,
-          previousRemoteDescription: changed
-              ? existing.description
-              : existing.previousRemoteDescription,
-          previousRemoteEmoji:
-              changed ? existing.emoji : existing.previousRemoteEmoji,
-          pendingOfficialPrompt:
-              pendingConfirmation ? item.assistant.prompt : null,
-          pendingOfficialVersion:
-              pendingConfirmation ? item.assistant.remoteVersion : null,
-          pendingOfficialName: pendingConfirmation ? item.assistant.name : null,
-          pendingOfficialDescription:
-              pendingConfirmation ? item.assistant.description : null,
-          pendingOfficialEmoji:
-              pendingConfirmation ? item.assistant.emoji : null,
-          pendingOfficialSha256:
-              pendingConfirmation ? item.assistant.remoteSha256 : null,
-          clearOfficialRollbackSuppression: changed || pendingConfirmation,
-          clearPendingOfficialUpdate: !pendingConfirmation,
-        );
-      }
-      final priorState = state;
-      state = next;
-      if (!await _persist()) state = priorState;
-    } catch (e) {
-      debugPrint('Bundled official assistant catalog unavailable: $e');
-    }
   }
 
   Future<bool> _backupCorruptAssistantData(
@@ -831,12 +724,9 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
   }
 
   /// Deletes an assistant by [id].
-  void deleteAssistant(String id) {
-    if (state.any((assistant) => assistant.id == id && assistant.official)) {
-      return;
-    }
+  Future<bool> deleteAssistant(String id) {
     state = state.where((a) => a.id != id).toList();
-    _persist();
+    return _persist();
   }
 
   /// Moves the assistant at [from] to the [to] position.

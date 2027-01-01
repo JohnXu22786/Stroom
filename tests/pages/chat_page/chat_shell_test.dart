@@ -1015,9 +1015,7 @@ void main() {
     },
   );
 
-  testWidgets('official assistant row actions do not offer delete', (
-    tester,
-  ) async {
+  testWidgets('official assistant row actions allow delete', (tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
@@ -1049,7 +1047,13 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Edit'), findsOneWidget);
-    expect(find.text('Delete'), findsNothing);
+    expect(find.text('Delete'), findsOneWidget);
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete assistant'), findsOneWidget);
+    await tester.tap(find.text('Delete').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Official Research'), findsNothing);
   });
 
   for (final offset in [0.0, 16.0]) {
