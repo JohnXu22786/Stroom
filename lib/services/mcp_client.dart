@@ -960,8 +960,12 @@ class McpClient {
         'arguments': arguments,
       });
       final response = JsonRpcUtils.extractCallResult(result);
-      if (response == null) return l10n.toolResultMcpNoResponse(name);
+      if (response == null) {
+        operation.fail(StateError('MCP tool response unavailable'));
+        return l10n.toolResultMcpNoResponse(name);
+      }
       if (response.isError) {
+        operation.fail(StateError('MCP tool reported an error'));
         return l10n.toolResultMcpCallFailed(response.text);
       }
       operation.success();

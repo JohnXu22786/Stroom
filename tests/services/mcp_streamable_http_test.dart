@@ -598,12 +598,23 @@ void main() {
       });
 
       await client.connect();
-      final result = await client.callTool(
-        'search',
-        {'q': 'x'},
-        locale: const Locale('zh', 'CN'),
-      );
+      final lines = <String>[];
+      final previousDebugPrint = debugPrint;
+      debugPrint = (message, {wrapWidth}) => lines.add(message ?? '');
+      late final String result;
+      try {
+        result = await client.callTool(
+          'search',
+          {'q': 'x'},
+          locale: const Locale('zh', 'CN'),
+        );
+      } finally {
+        debugPrint = previousDebugPrint;
+      }
       expect(result, '错误：tool reported failure');
+      final operationLines = lines.where((line) => line.contains('Operation'));
+      expect(operationLines, hasLength(2));
+      expect(operationLines.last, contains('result=failure'));
     });
 
     test('streamable POST 失败(405)时回退 legacy SSE GET 连接', () async {
