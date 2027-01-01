@@ -144,6 +144,38 @@ test('scoped package lifecycle uses the installed JS dependency without scripts'
   assert.deepEqual(await run('status'), missing);
 });
 
+test('recovers an interrupted package replacement before reporting status', async t => {
+  const { run, root, publish } = registry(t);
+  publish('@demo/tool', '1.0.0');
+  const installed = await run('install');
+  const target = path.join(root, '@demo/tool');
+  const interrupted = path.join(root, '@demo', '.install-tool~interrupted');
+  fs.mkdirSync(path.dirname(interrupted), { recursive: true });
+  fs.mkdirSync(interrupted);
+  fs.renameSync(target, path.join(interrupted, 'previous'));
+  fs.mkdirSync(path.join(interrupted, 'next'));
+  fs.writeFileSync(path.join(interrupted, 'next', 'partial.txt'), 'partial');
+
+  assert.deepEqual(await run('status'), installed);
+  assert.equal(fs.existsSync(interrupted), false);
+  assert.equal(fs.existsSync(path.join(target, 'partial.txt')), false);
+
+  const sibling = path.join(root, '@demo', 'tool-other');
+  const siblingStage = path.join(root, '@demo', '.install-tool-other~interrupted');
+  fs.mkdirSync(path.join(siblingStage, 'previous'), { recursive: true });
+  fs.writeFileSync(path.join(siblingStage, 'previous', 'package.json'), JSON.stringify({
+    name: '@demo/tool-other', version: '2.0.0',
+  }));
+  assert.deepEqual(await run('status'), installed);
+  assert.equal(fs.existsSync(siblingStage), true);
+  assert.deepEqual(await run('status', '@demo/tool-other'), {
+    name: '@demo/tool-other', version: '2.0.0',
+    bytes: Buffer.byteLength(JSON.stringify({ name: '@demo/tool-other', version: '2.0.0' })),
+  });
+  assert.equal(fs.existsSync(siblingStage), false);
+  assert.equal(fs.existsSync(sibling), true);
+});
+
 test('failed update preserves previous install and rejects links and nonregistry dependencies', async t => {
   const { run, publish } = registry(t);
   publish('@demo/tool', '1.0.0');
