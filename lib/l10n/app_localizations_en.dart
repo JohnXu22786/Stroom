@@ -1668,6 +1668,61 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatAttachment => 'Attachment';
 
   @override
+  String get chatAttachmentTrayExpand => 'Expand attachments';
+
+  @override
+  String get chatAttachmentTrayCollapse => 'Collapse attachments';
+
+  @override
+  String chatAttachmentTrayImageCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count images',
+      one: '$count image',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatAttachmentTrayVideoCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count videos',
+      one: '$count video',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatAttachmentTrayAudioCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count audio files',
+      one: '$count audio file',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatAttachmentTrayFileCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files',
+      one: '$count file',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatAttachmentTraySelected(Object count) {
+    return 'Selected attachments · $count';
+  }
+
+  @override
   String get chatAttachmentDetails => 'Attachment details';
 
   @override
@@ -15038,6 +15093,61 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
 
   @override
   String get chatAttachment => 'Attachment';
+
+  @override
+  String get chatAttachmentTrayExpand => 'Expand attachments';
+
+  @override
+  String get chatAttachmentTrayCollapse => 'Collapse attachments';
+
+  @override
+  String chatAttachmentTrayImageCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count images',
+      one: '$count image',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatAttachmentTrayVideoCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count videos',
+      one: '$count video',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatAttachmentTrayAudioCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count audio files',
+      one: '$count audio file',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatAttachmentTrayFileCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files',
+      one: '$count file',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatAttachmentTraySelected(Object count) {
+    return 'Selected attachments · $count';
+  }
 
   @override
   String get chatAttachmentDetails => 'Attachment details';

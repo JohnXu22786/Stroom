@@ -18,8 +18,8 @@ import 'package:stroom/pages/image_editor_page.dart';
 import 'package:stroom/providers/conversation_provider.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/services/attachment_storage.dart';
-import 'package:stroom/widgets/file_preview.dart';
 import 'package:stroom/widgets/image_preview_dialog.dart';
+import 'package:stroom/utils/chat_thumbnail_loader.dart';
 
 /// Fake [PathProviderPlatform] so [AttachmentStorage] file IO works in
 /// widget tests (path_provider has no default test implementation).
@@ -101,8 +101,8 @@ Future<void> _openEditor(WidgetTester tester,
     if (DateTime.now().isAfter(end)) {
       fail('preview dialog never opened');
     }
-    if (find.byType(FilePreviewChip).evaluate().isNotEmpty) {
-      await tester.tap(find.byType(FilePreviewChip), warnIfMissed: false);
+    if (find.byType(ChatThumbnailPreview).evaluate().isNotEmpty) {
+      await tester.tap(find.byType(ChatThumbnailPreview), warnIfMissed: false);
       await tester.pump();
     }
     await tester.runAsync(

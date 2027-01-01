@@ -8,9 +8,9 @@ part of 'chat_composer_widget.dart';
 
 extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
   _PendingAttachmentOrigin _capturePendingAttachmentOrigin() => (
-    conversationId: widget.conversationId,
-    draftGeneration: _pendingAttachmentDraftGeneration,
-  );
+        conversationId: widget.conversationId,
+        draftGeneration: _pendingAttachmentDraftGeneration,
+      );
 
   // ═══════════════════════════════════════════════════════════════
   // Attachment / File pickers
@@ -38,7 +38,12 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
       final result = await showAppFilePickerDialog(context);
       if (result == null || result.isEmpty) return;
       for (final entry in result) {
-        await _addPendingAttachment(entry.key, entry.value, origin: origin);
+        await _addPendingAttachment(
+          entry.key,
+          entry.value,
+          origin: origin,
+          showImportedSnackBar: false,
+        );
       }
     } catch (e) {
       if (mounted) {
@@ -164,7 +169,12 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
       if (files.isEmpty) return;
       for (final file in files) {
         final bytes = await file.readAsBytes();
-        await _addPendingAttachment(file.name, bytes, origin: origin);
+        await _addPendingAttachment(
+          file.name,
+          bytes,
+          origin: origin,
+          showImportedSnackBar: false,
+        );
       }
     } on UnsupportedError catch (e) {
       // 平台不支持当前设备的媒体选择能力（极少数情况）
@@ -299,9 +309,8 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
       bytes: bytes,
       origin: attachmentOrigin,
       previewBytes: clearCameraPreview ? _cameraCapturePreview : null,
-      previewMotionKey: clearCameraPreview
-          ? _cameraCapturePreviewMotionKey
-          : null,
+      previewMotionKey:
+          clearCameraPreview ? _cameraCapturePreviewMotionKey : null,
     );
     setState(() {
       _pendingAttachmentImports.add(pending);
@@ -352,10 +361,10 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
     final fileType = mimeType.startsWith('image/')
         ? 'image'
         : mimeType.startsWith('video/')
-        ? 'video'
-        : mimeType.startsWith('audio/')
-        ? 'audio'
-        : 'document';
+            ? 'video'
+            : mimeType.startsWith('audio/')
+                ? 'audio'
+                : 'document';
     String storagePath;
     try {
       storagePath = await AttachmentStorage.saveFile(fileName, bytes);
@@ -604,14 +613,12 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
     // - 编辑模式 + 原消息附件：**不立即清理**——用户可能取消编辑，
     //   原消息仍引用该附件；确定重发时（_handleSubmitted 编辑分支）
     //   再统一清理。
-    final isOriginalEditFile =
-        editingMessageId != null &&
+    final isOriginalEditFile = editingMessageId != null &&
         (composerAtStart.editingMessageAttachments?.any(
               (a) => a.storagePath == att.storagePath,
             ) ??
             false);
-    final originalEditUsesHash =
-        editingMessageId != null &&
+    final originalEditUsesHash = editingMessageId != null &&
         (composerAtStart.editingMessageAttachments?.any(
               (a) => a.hash == att.hash,
             ) ??
@@ -688,8 +695,7 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
   }) {
     var cacheDeleteQueued = false;
     for (final att in _pendingAttachments) {
-      final originalFileStillReferenced =
-          originalAttachments?.any(
+      final originalFileStillReferenced = originalAttachments?.any(
             (original) => original.storagePath == att.storagePath,
           ) ??
           false;
@@ -698,7 +704,7 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
       unawaited(_deletePendingAttachmentFile(att.storagePath));
       final originalCacheStillReferenced =
           originalAttachments?.any((original) => original.hash == att.hash) ??
-          false;
+              false;
       if (!originalCacheStillReferenced) {
         if (conversationId == null) {
           unawaited(
@@ -746,7 +752,72 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
     final isImage = att.fileType == 'image';
 
     if (!isImage) {
-      widget.onPreviewAttachment?.call(att);
+      final preview = widget.onPreviewAttachment;
+      final isVideo = att.fileType == 'video';
+      final icon = switch (att.fileType) {
+        'audio' => Icons.audiotrack_outlined,
+        'document' => Icons.insert_drive_file_outlined,
+        _ => Icons.attach_file,
+      };
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title:
+              Text(AppLocalizations.of(dialogContext)!.chatAttachmentDetails),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (isVideo)
+                  SizedBox.square(
+                    dimension: 96,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: PendingVideoThumbnail(
+                        attachment: att,
+                        compact: false,
+                      ),
+                    ),
+                  )
+                else
+                  SizedBox.square(
+                    dimension: 52,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: Theme.of(dialogContext)
+                            .colorScheme
+                            .surfaceContainerHigh,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(icon),
+                    ),
+                  ),
+                const SizedBox(height: 12),
+                SelectableText(att.fileName),
+                const SizedBox(height: 8),
+                Text(formatFileSize(att.fileSize)),
+              ],
+            ),
+          ),
+          actions: [
+            if (preview != null)
+              TextButton(
+                onPressed: () {
+                  Navigator.of(dialogContext).pop();
+                  preview(att);
+                },
+                child: Text(AppLocalizations.of(dialogContext)!.mediaPreview),
+              ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text(
+                MaterialLocalizations.of(dialogContext).closeButtonLabel,
+              ),
+            ),
+          ],
+        ),
+      );
       return;
     }
 
@@ -769,8 +840,7 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
         imageBytes: imageBytes,
         fileName: att.fileName,
         sourceHeroTag: ValueKey('chat-composer-image-preview-${att.id}'),
-        sourceImage:
-            ChatThumbnailLoader.peek(thumbnailIdentity, size: 256) ??
+        sourceImage: ChatThumbnailLoader.peek(thumbnailIdentity, size: 256) ??
             ChatThumbnailLoader.peek(thumbnailIdentity, size: 768),
         onSaving: () {
           if (current()) {
@@ -912,15 +982,13 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
           await _conversationsNotifier.persistSnapshotForAttachmentCleanup();
         }
       } else {
-        final isOriginalEditFile =
-            widget.editingMessageAttachments?.any(
+        final isOriginalEditFile = widget.editingMessageAttachments?.any(
               (a) =>
                   a.id == replacedAtt.id &&
                   a.storagePath == replacedAtt.storagePath,
             ) ??
             false;
-        final originalEditUsesHash =
-            widget.editingMessageAttachments?.any(
+        final originalEditUsesHash = widget.editingMessageAttachments?.any(
               (a) => a.hash == replacedAtt.hash,
             ) ??
             false;

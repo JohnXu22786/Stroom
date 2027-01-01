@@ -1571,6 +1571,37 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatAttachment => '附件';
 
   @override
+  String get chatAttachmentTrayExpand => '展开附件';
+
+  @override
+  String get chatAttachmentTrayCollapse => '收起附件';
+
+  @override
+  String chatAttachmentTrayImageCount(num count) {
+    return '$count 张图片';
+  }
+
+  @override
+  String chatAttachmentTrayVideoCount(num count) {
+    return '$count 个视频';
+  }
+
+  @override
+  String chatAttachmentTrayAudioCount(num count) {
+    return '$count 个音频';
+  }
+
+  @override
+  String chatAttachmentTrayFileCount(num count) {
+    return '$count 个文件';
+  }
+
+  @override
+  String chatAttachmentTraySelected(Object count) {
+    return '已选附件 · $count';
+  }
+
+  @override
   String get chatAttachmentDetails => '附件详情';
 
   @override
@@ -14245,6 +14276,37 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get chatAttachment => '附件';
+
+  @override
+  String get chatAttachmentTrayExpand => '展开附件';
+
+  @override
+  String get chatAttachmentTrayCollapse => '收起附件';
+
+  @override
+  String chatAttachmentTrayImageCount(num count) {
+    return '$count 张图片';
+  }
+
+  @override
+  String chatAttachmentTrayVideoCount(num count) {
+    return '$count 个视频';
+  }
+
+  @override
+  String chatAttachmentTrayAudioCount(num count) {
+    return '$count 个音频';
+  }
+
+  @override
+  String chatAttachmentTrayFileCount(num count) {
+    return '$count 个文件';
+  }
+
+  @override
+  String chatAttachmentTraySelected(Object count) {
+    return '已选附件 · $count';
+  }
 
   @override
   String get chatAttachmentDetails => '附件详情';

@@ -9,7 +9,7 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
     final previewOffset = hasCameraPreview ? 1 : 0;
     final itemCount =
         attachmentCount + previewOffset + _pendingAttachmentImports.length;
-    Widget buildItem(BuildContext ctx, int i) {
+    Widget buildItem(BuildContext ctx, int i, {required bool compact}) {
       if (hasCameraPreview && i == attachmentCount) {
         return Padding(
           key: ValueKey(
@@ -77,9 +77,9 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
                   pending.previewMotionKey ??
                       'camera_capture_preview_item_${pending.id}',
                 ),
-          constraints: const BoxConstraints(maxWidth: 300),
+          constraints: const BoxConstraints(maxWidth: 300, minHeight: 52),
           margin: const EdgeInsets.only(right: 8),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
           decoration: BoxDecoration(
             color: cs.surfaceContainerHigh,
             borderRadius: BorderRadius.circular(16),
@@ -88,17 +88,17 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
             mainAxisSize: MainAxisSize.min,
             children: [
               SizedBox.square(
-                dimension: pending.previewBytes == null ? 24 : 56,
+                dimension: pending.previewBytes == null ? 24 : 44,
                 child: pending.previewBytes == null
                     ? pending.saving
-                          ? CircularProgressIndicator(
-                              strokeWidth: 2,
-                              semanticsLabel: l10n.chatLoadingConversation,
-                            )
-                          : Icon(
-                              Icons.insert_drive_file_outlined,
-                              color: cs.error,
-                            )
+                        ? CircularProgressIndicator(
+                            strokeWidth: 2,
+                            semanticsLabel: l10n.chatLoadingConversation,
+                          )
+                        : Icon(
+                            Icons.insert_drive_file_outlined,
+                            color: cs.error,
+                          )
                     : Stack(
                         fit: StackFit.expand,
                         children: [
@@ -203,26 +203,41 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
       final transitionPreviewBytes = cameraPreviewHandoff?.finalHash == att.hash
           ? cameraPreviewHandoff?.previewBytes
           : null;
-      final attachmentChip = _PendingAttachmentDragStartListener(
-        key: ValueKey('pending_att_${att.id}'),
+      final attachmentContent = _buildPendingAttachmentTrayItem(
+        ctx,
+        att,
         index: i,
-        child: ImageSaveProgress(
-          saving: _savingImages.containsKey(att.id),
-          child: FilePreviewChip(
-            attachment: att,
-            previewHeroTag: ValueKey('chat-composer-image-preview-${att.id}'),
-            imageBytes:
-                _savingImages[att.id]?.bytes ?? _pendingImageBytes[att.id],
-            immediateImage: isCameraPreviewAttachment,
-            transitionImageBytes: transitionPreviewBytes,
-            onTransitionImageConsumed: cameraPreviewHandoff == null
-                ? null
-                : () => _clearCameraPreviewHandoff(att.id),
-            onRemove: () => _removePendingAttachment(i),
-            onTap: () => _onTapPendingAttachment(i),
-          ),
-        ),
+        compact: compact,
+        saving: _savingImages.containsKey(att.id),
+        imageBytes: _savingImages[att.id]?.bytes ?? _pendingImageBytes[att.id],
+        immediateImage: isCameraPreviewAttachment,
+        transitionImageBytes: transitionPreviewBytes,
+        onTransitionImageConsumed: cameraPreviewHandoff == null
+            ? null
+            : () => _clearCameraPreviewHandoff(att.id),
       );
+      final attachmentChip = compact
+          ? _PendingAttachmentDragStartListener(
+              key: ValueKey('reorder_pending_${att.id}'),
+              index: i,
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: KeyedSubtree(
+                    key: ValueKey('pending_att_${att.id}'),
+                    child: attachmentContent,
+                  ),
+                ),
+              ),
+            )
+          : Padding(
+              key: ValueKey('pending_att_${att.id}'),
+              padding: EdgeInsets.zero,
+              child: KeyedSubtree(
+                key: ValueKey('pending_att_content_${att.id}'),
+                child: attachmentContent,
+              ),
+            );
       if (cameraPreviewMotionKey == null) return attachmentChip;
       return Padding(
         key: ValueKey(cameraPreviewMotionKey),
@@ -238,18 +253,293 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
       );
     }
 
-    return _AnimatedPendingAttachmentList(
-      children: List.generate(itemCount, (i) => buildItem(context, i)),
-      draggableCount: attachmentCount,
-      transitionScope: (
-        widget.conversationId,
-        _pendingAttachmentDraftGeneration,
+    final transitionScope = (
+      widget.conversationId,
+      _pendingAttachmentDraftGeneration,
+    );
+    return _PendingAttachmentTray(
+      compactChildren: List.generate(
+        itemCount,
+        (i) => buildItem(context, i, compact: true),
       ),
+      expandedChildren: List.generate(
+        itemCount,
+        (i) => buildItem(context, i, compact: false),
+      ),
+      attachments: _pendingAttachments,
+      draggableCount: attachmentCount,
+      pendingImportFileNames: _pendingAttachmentImports
+          .map((pending) => pending.fileName)
+          .toList(growable: false),
+      hasPendingImportError: _pendingAttachmentImports.any(
+        (pending) => pending.error != null,
+      ),
+      hasPendingImportSaving: _pendingAttachmentImports.any(
+        (pending) => pending.saving,
+      ),
+      cameraPreviewIndex: hasCameraPreview ? attachmentCount : null,
+      compactHeight: 64,
+      transitionScope: transitionScope,
       duration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
           : const Duration(milliseconds: 350),
       onReorderItem: _onReorderPendingAttachment,
+      collapsedPreviews: _pendingAttachments.take(3).map((attachment) {
+        final cs = Theme.of(context).colorScheme;
+        final bytes = _pendingImageBytes[attachment.id];
+        final preview = attachment.fileType == 'image' && bytes != null
+            ? Image.memory(bytes, fit: BoxFit.cover)
+            : attachment.fileType == 'video'
+                ? PendingVideoThumbnail(attachment: attachment, compact: true)
+                : ColoredBox(
+                    color: cs.surfaceContainerHighest,
+                    child: Icon(
+                      attachment.fileType == 'audio'
+                          ? Icons.audiotrack_outlined
+                          : Icons.insert_drive_file_outlined,
+                      size: 17,
+                      color: cs.onSurfaceVariant,
+                    ),
+                  );
+        return ClipOval(child: SizedBox.square(dimension: 32, child: preview));
+      }).toList(growable: false),
     );
+  }
+
+  Widget _buildPendingAttachmentTrayItem(
+    BuildContext context,
+    Attachment attachment, {
+    required int index,
+    required bool compact,
+    required bool saving,
+    Uint8List? imageBytes,
+    bool immediateImage = false,
+    Uint8List? transitionImageBytes,
+    VoidCallback? onTransitionImageConsumed,
+  }) {
+    final cs = Theme.of(context).colorScheme;
+    final isMedia =
+        attachment.fileType == 'image' || attachment.fileType == 'video';
+    final previewTag = ValueKey('chat-composer-image-preview-${attachment.id}');
+    final size = 52.0;
+    final fileRowHeight = compact
+        ? 52.0
+        : (48 + MediaQuery.textScalerOf(context).scale(28))
+            .clamp(64.0, 180.0)
+            .toDouble();
+    final preview = attachment.fileType == 'image' && imageBytes != null
+        ? Hero(
+            tag: previewTag,
+            child: ChatThumbnailPreview(
+              identity: attachment.hash.isNotEmpty
+                  ? attachment.hash
+                  : attachment.storagePath,
+              bytes: imageBytes,
+              size: 256,
+              immediate: immediateImage,
+              fallbackImageBytes: transitionImageBytes,
+              onFallbackImageConsumed: onTransitionImageConsumed,
+              fit: BoxFit.cover,
+            ),
+          )
+        : attachment.fileType == 'video'
+            ? PendingVideoThumbnail(attachment: attachment, compact: false)
+            : ColoredBox(
+                color: cs.surfaceContainerHigh,
+                child: Icon(
+                  attachment.fileType == 'audio'
+                      ? Icons.audiotrack_outlined
+                      : Icons.insert_drive_file_outlined,
+                  color: cs.onSurfaceVariant,
+                ),
+              );
+
+    final tile = isMedia
+        ? SizedBox.square(
+            dimension: size,
+            child: Material(
+              color: cs.surfaceContainerHigh,
+              borderRadius: BorderRadius.circular(12),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => _onTapPendingAttachment(index),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    preview,
+                    Positioned(
+                      top: 0,
+                      right: 0,
+                      child: IconButton(
+                        constraints: const BoxConstraints.tightFor(
+                          width: 32,
+                          height: 32,
+                        ),
+                        visualDensity: VisualDensity.compact,
+                        style: IconButton.styleFrom(
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        padding: EdgeInsets.zero,
+                        tooltip: MaterialLocalizations.of(context)
+                            .deleteButtonTooltip,
+                        onPressed: () => _removePendingAttachment(index),
+                        icon: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: Colors.black54,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: .9),
+                              width: 1,
+                            ),
+                          ),
+                          child: const SizedBox.square(
+                            dimension: 20,
+                            child: Icon(
+                              Icons.close,
+                              size: 12,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          )
+        : Material(
+            color: cs.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(12),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => _onTapPendingAttachment(index),
+              child: SizedBox(
+                width: compact ? 212 : double.infinity,
+                height: compact ? 52 : fileRowHeight,
+                child: Row(
+                  children: [
+                    const SizedBox(width: 8),
+                    Icon(Icons.insert_drive_file_outlined,
+                        color: cs.onSurfaceVariant),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (compact)
+                            LayoutBuilder(
+                              builder: (context, constraints) {
+                                final style = DefaultTextStyle.of(context)
+                                    .style
+                                    .copyWith(color: cs.onSurface);
+                                return Text(
+                                  _middleEllipsizeToFit(
+                                    attachment.fileName,
+                                    constraints.maxWidth,
+                                    style,
+                                    Directionality.of(context),
+                                    MediaQuery.textScalerOf(context),
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: style,
+                                );
+                              },
+                            )
+                          else
+                            Tooltip(
+                              message: attachment.fileName,
+                              child: Text(
+                                attachment.fileName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(color: cs.onSurface),
+                              ),
+                            ),
+                          if (!compact)
+                            Text(
+                              formatFileSize(attachment.fileSize),
+                              style: TextStyle(
+                                color: cs.onSurfaceVariant,
+                                fontSize: 12,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      constraints: const BoxConstraints.tightFor(
+                        width: 48,
+                        height: 48,
+                      ),
+                      visualDensity: VisualDensity.compact,
+                      style: IconButton.styleFrom(
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      padding: EdgeInsets.zero,
+                      tooltip:
+                          MaterialLocalizations.of(context).deleteButtonTooltip,
+                      onPressed: () => _removePendingAttachment(index),
+                      icon: const Icon(Icons.close, size: 18),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+    return ImageSaveProgress(saving: saving, child: tile);
+  }
+
+  String _middleEllipsizeToFit(
+    String value,
+    double maxWidth,
+    TextStyle style,
+    TextDirection textDirection,
+    TextScaler textScaler,
+  ) {
+    final runes = value.runes.toList();
+    if (_textWidth(value, style, textDirection, textScaler) <= maxWidth) {
+      return value;
+    }
+    final dot = value.lastIndexOf('.');
+    final hasExtension = dot > 0 && value.length - dot <= 12;
+    final extension =
+        hasExtension ? value.substring(dot).runes.toList() : <int>[];
+    final stem = hasExtension ? value.substring(0, dot).runes.toList() : runes;
+    final maxKept = stem.length - 1 < 32 ? stem.length - 1 : 32;
+    for (var kept = maxKept; kept >= 2; kept--) {
+      final suffixLength = kept ~/ 2 < 3 ? kept : kept ~/ 2;
+      final prefixLength = kept - suffixLength;
+      final suffix = stem.skip(stem.length - suffixLength);
+      final candidate =
+          '${String.fromCharCodes(stem.take(prefixLength))}…${String.fromCharCodes(suffix)}${String.fromCharCodes(extension)}';
+      if (_textWidth(candidate, style, textDirection, textScaler) <= maxWidth) {
+        return candidate;
+      }
+    }
+    return '…${String.fromCharCodes(extension.isEmpty ? stem.take(2) : extension)}';
+  }
+
+  double _textWidth(
+    String value,
+    TextStyle style,
+    TextDirection textDirection,
+    TextScaler textScaler,
+  ) {
+    final painter = TextPainter(
+      text: TextSpan(text: value, style: style),
+      maxLines: 1,
+      textDirection: textDirection,
+      textScaler: textScaler,
+    );
+    try {
+      painter.layout();
+      return painter.width;
+    } finally {
+      painter.dispose();
+    }
   }
 
   Widget _buildChipsSettingsRow({
@@ -282,20 +572,18 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
     final configuredEffort = effortParam == null
         ? null
         : reasoningParamValues[effortParam.paramName];
-    final selectedEffort =
-        configuredEffort != null &&
+    final selectedEffort = configuredEffort != null &&
             (effortOptions.isEmpty || effortOptions.contains(configuredEffort))
         ? configuredEffort
         : effortOptions.firstOrNull;
-    final reasoningLabel =
-        !reasoningEffortEnabled ||
+    final reasoningLabel = !reasoningEffortEnabled ||
             (hasUsableReasoningToggle && !reasoningEnabled)
         ? 'off'
         : hasActiveEffort && selectedEffort != null
-        ? selectedEffort
-        : effortParam?.isUsable == true
-        ? l.chatReasoningEffort
-        : l.chatReasoning;
+            ? selectedEffort
+            : effortParam?.isUsable == true
+                ? l.chatReasoningEffort
+                : l.chatReasoning;
 
     // ═══════════════════════════════════════════════════════════
     // ═══════════════════════════════════════════════════════════
@@ -310,21 +598,21 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
     ) {
       final selected = customParamValues != null
           ? customParamValues.containsKey(param.paramName)
-                ? param.type == 'json'
-                      ? param.defaultValue
-                      : customParamValues[param.paramName] ?? ''
-                : ''
+              ? param.type == 'json'
+                  ? param.defaultValue
+                  : customParamValues[param.paramName] ?? ''
+              : ''
           : param.type == 'json'
-          ? param.defaultValue
-          : param.options.isNotEmpty
-          ? param.options.first
-          : param.optionOrder.isEmpty && param.defaultValue.trim().isNotEmpty
-          ? param.defaultValue
-          : param.type == 'boolean'
-          ? 'true'
-          : '';
-      final isSelectable =
-          param.options.isNotEmpty ||
+              ? param.defaultValue
+              : param.options.isNotEmpty
+                  ? param.options.first
+                  : param.optionOrder.isEmpty &&
+                          param.defaultValue.trim().isNotEmpty
+                      ? param.defaultValue
+                      : param.type == 'boolean'
+                          ? 'true'
+                          : '';
+      final isSelectable = param.options.isNotEmpty ||
           param.optionOrder.isNotEmpty ||
           param.type == 'boolean' ||
           (param.optionOrder.isEmpty && param.defaultValue.trim().isNotEmpty);
@@ -345,19 +633,16 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
     final hasActiveReasoningCustomParams = activeReasoningCustomParamsCount > 0;
     final hasActiveReasoningToggle =
         reasoningEnabled && hasUsableReasoningToggle;
-    final reasoningColor =
-        (hasActiveReasoningToggle ||
+    final reasoningColor = (hasActiveReasoningToggle ||
             hasActiveEffort ||
             hasActiveReasoningCustomParams)
         ? Colors.purple
         : Colors.grey;
     final bool hasActiveCustomParams = activeConfiguredCustomParamsCount > 0;
-    final Color customParamsColor = hasActiveCustomParams
-        ? toolAccentColor
-        : Colors.grey;
-    final int? customParamsBadgeCountOrNull = hasActiveCustomParams
-        ? activeConfiguredCustomParamsCount
-        : null;
+    final Color customParamsColor =
+        hasActiveCustomParams ? toolAccentColor : Colors.grey;
+    final int? customParamsBadgeCountOrNull =
+        hasActiveCustomParams ? activeConfiguredCustomParamsCount : null;
 
     final index = widget.selectedModelIndex;
     final selected = index >= 0 && index < widget.modelNames.length
@@ -365,8 +650,7 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
         : '';
     final model = widget.availableModels.elementAtOrNull(index);
     final label = model == null ? selected : _modelLabel(model);
-    final sendEnabled =
-        widget.canSubmit?.call() != false &&
+    final sendEnabled = widget.canSubmit?.call() != false &&
         _savingImages.isEmpty &&
         _pendingAttachmentImports.isEmpty &&
         _cameraCapturePreview == null &&
@@ -374,55 +658,56 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
     // Rebuild the menu from the current provider values after Back so the
     // tools count and reasoning status reflect changes made in subpanels.
     _openAddMenu = () => _showAttachmentPicker((_) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _SettingsChip(
-            key: const ValueKey('chat-custom-parameters-open'),
-            icon: Icons.tune,
-            label: l.chatCustomParameters,
-            color: customParamsColor,
-            onTap: () => _showCustomParamsPanel(back: () => _openAddMenu()),
-            badgeCount: customParamsBadgeCountOrNull,
-          ),
-          const SizedBox(height: 8),
-          Row(
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(
-                child: _SettingsChip(
-                  icon: Icons.auto_awesome_outlined,
-                  label: l.chatSkills,
-                  color: _selectedSkillIds.isEmpty ? cs.outline : cs.primary,
-                  badgeCount: _selectedSkillIds.isEmpty
-                      ? null
-                      : _selectedSkillIds.length,
-                  status: _selectedSkillIds.isEmpty
-                      ? null
-                      : '${_selectedSkillIds.length}',
-                  enabled: widget.skillIds.isNotEmpty,
-                  onTap: () =>
-                      _showReferencePanel('skill', back: () => _openAddMenu()),
-                ),
+              _SettingsChip(
+                key: const ValueKey('chat-custom-parameters-open'),
+                icon: Icons.tune,
+                label: l.chatCustomParameters,
+                color: customParamsColor,
+                onTap: () => _showCustomParamsPanel(back: () => _openAddMenu()),
+                badgeCount: customParamsBadgeCountOrNull,
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: _SettingsChip(
+                      icon: Icons.auto_awesome_outlined,
+                      label: l.chatSkills,
+                      color:
+                          _selectedSkillIds.isEmpty ? cs.outline : cs.primary,
+                      badgeCount: _selectedSkillIds.isEmpty
+                          ? null
+                          : _selectedSkillIds.length,
+                      status: _selectedSkillIds.isEmpty
+                          ? null
+                          : '${_selectedSkillIds.length}',
+                      enabled: widget.skillIds.isNotEmpty,
+                      onTap: () => _showReferencePanel('skill',
+                          back: () => _openAddMenu()),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              _SettingsChip(
+                key: const ValueKey('chat-tools-open'),
+                icon: Icons.build_outlined,
+                label: l.chatTools,
+                color: _selectedToolNames.isEmpty
+                    ? cs.outline
+                    : const Color(0xFF16A893),
+                onTap: () =>
+                    _showReferencePanel('tool', back: () => _openAddMenu()),
+                badgeCount: _selectedToolNames.isEmpty
+                    ? null
+                    : _selectedToolNames.length,
               ),
             ],
-          ),
-          const SizedBox(height: 8),
-          _SettingsChip(
-            key: const ValueKey('chat-tools-open'),
-            icon: Icons.build_outlined,
-            label: l.chatTools,
-            color: _selectedToolNames.isEmpty
-                ? cs.outline
-                : const Color(0xFF16A893),
-            onTap: () =>
-                _showReferencePanel('tool', back: () => _openAddMenu()),
-            badgeCount: _selectedToolNames.isEmpty
-                ? null
-                : _selectedToolNames.length,
-          ),
-        ],
-      );
-    });
+          );
+        });
     return Row(
       children: [
         IconButton.filledTonal(
@@ -576,26 +861,25 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
     return LayoutBuilder(
       builder: (context, constraints) {
         if (maxTextHeight != null) {
-          final textPainter =
-              TextPainter(
-                text: TextSpan(
-                  text: AppLocalizations.of(context)!.chatEditWarning,
-                  style: DefaultTextStyle.of(context).style.merge(
+          final textPainter = TextPainter(
+            text: TextSpan(
+              text: AppLocalizations.of(context)!.chatEditWarning,
+              style: DefaultTextStyle.of(context).style.merge(
                     TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w500,
                       color: cs.onSurface,
                     ),
                   ),
-                ),
-                textDirection: Directionality.of(context),
-                textScaler: MediaQuery.textScalerOf(context),
-              )..layout(
-                maxWidth: (constraints.maxWidth - 96).clamp(
-                  1.0,
-                  double.infinity,
-                ),
-              );
+            ),
+            textDirection: Directionality.of(context),
+            textScaler: MediaQuery.textScalerOf(context),
+          )..layout(
+              maxWidth: (constraints.maxWidth - 96).clamp(
+                1.0,
+                double.infinity,
+              ),
+            );
           _updateEditWarningScrollableText(textPainter.height > maxTextHeight);
         }
         return Center(
@@ -621,9 +905,9 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
                         ),
                         duration: fadingOut
                             ? ChatComposerWidgetState
-                                  ._editWarningFadeOutDuration
+                                ._editWarningFadeOutDuration
                             : ChatComposerWidgetState
-                                  ._editWarningFadeInDuration,
+                                ._editWarningFadeInDuration,
                         builder: (context, value, child) =>
                             Opacity(opacity: value, child: child),
                         child: Container(
@@ -679,8 +963,8 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
                               ),
                               const SizedBox(width: 6),
                               Tooltip(
-                                message: AppLocalizations.of(context)!
-                                    .actionClose,
+                                message:
+                                    AppLocalizations.of(context)!.actionClose,
                                 child: GestureDetector(
                                   onTap: _dismissEditWarning,
                                   // Small padding around the close icon (see the
@@ -721,15 +1005,12 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
     required bool reducedMotion,
   }) {
     final l = AppLocalizations.of(context)!;
-    final inputHeight = MediaQuery.textScalerOf(context)
-        .scale(48)
-        .clamp(48.0, 96.0)
-        .toDouble();
+    final inputHeight =
+        MediaQuery.textScalerOf(context).scale(48).clamp(48.0, 96.0).toDouble();
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(begin: 0, end: expanded ? 1 : 0),
-      duration: reducedMotion
-          ? Duration.zero
-          : const Duration(milliseconds: 220),
+      duration:
+          reducedMotion ? Duration.zero : const Duration(milliseconds: 220),
       curve: Curves.easeOutCubic,
       builder: (context, progress, _) {
         final horizontalInset = 52 - 40 * progress;
@@ -836,8 +1117,7 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
 
   Widget _buildCompactSendStop(ColorScheme cs, bool isStreaming) {
     final l10n = AppLocalizations.of(context)!;
-    final enabled =
-        widget.canSubmit?.call() != false &&
+    final enabled = widget.canSubmit?.call() != false &&
         _savingImages.isEmpty &&
         _pendingAttachmentImports.isEmpty &&
         _cameraCapturePreview == null &&
@@ -863,8 +1143,8 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
               onTap: isStreaming
                   ? widget.onStop
                   : enabled
-                  ? () => _handleSubmitted(_serializedEditorText)
-                  : null,
+                      ? () => _handleSubmitted(_serializedEditorText)
+                      : null,
               child: Center(
                 child: Container(
                   width: 44,
@@ -874,8 +1154,8 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
                     color: isStreaming
                         ? stopCircle
                         : enabled
-                        ? cs.primary
-                        : cs.surfaceContainerHighest,
+                            ? cs.primary
+                            : cs.surfaceContainerHighest,
                   ),
                   child: Center(
                     child: isStreaming
@@ -903,12 +1183,430 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
   }
 }
 
+double _measureTextWidth(
+  String value,
+  TextStyle style,
+  TextDirection textDirection,
+  TextScaler textScaler,
+) {
+  final painter = TextPainter(
+    text: TextSpan(text: value, style: style),
+    maxLines: 1,
+    textDirection: textDirection,
+    textScaler: textScaler,
+  );
+  try {
+    painter.layout();
+    return painter.width;
+  } finally {
+    painter.dispose();
+  }
+}
+
+class _PendingAttachmentTray extends StatefulWidget {
+  const _PendingAttachmentTray({
+    required this.compactChildren,
+    required this.expandedChildren,
+    required this.attachments,
+    required this.draggableCount,
+    required this.pendingImportFileNames,
+    required this.hasPendingImportError,
+    required this.hasPendingImportSaving,
+    required this.compactHeight,
+    required this.cameraPreviewIndex,
+    required this.transitionScope,
+    required this.duration,
+    required this.onReorderItem,
+    required this.collapsedPreviews,
+  });
+
+  final List<Widget> compactChildren;
+  final List<Widget> expandedChildren;
+  final List<Attachment> attachments;
+  final int draggableCount;
+  final List<String> pendingImportFileNames;
+  final bool hasPendingImportError;
+  final bool hasPendingImportSaving;
+  final double compactHeight;
+  final int? cameraPreviewIndex;
+  final Object transitionScope;
+  final Duration duration;
+  final void Function(int oldIndex, int newIndex) onReorderItem;
+  final List<Widget> collapsedPreviews;
+
+  @override
+  State<_PendingAttachmentTray> createState() => _PendingAttachmentTrayState();
+}
+
+class _PendingAttachmentTrayState extends State<_PendingAttachmentTray> {
+  bool _expanded = false;
+
+  @override
+  void didUpdateWidget(covariant _PendingAttachmentTray oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.transitionScope != widget.transitionScope ||
+        widget.attachments.length + widget.pendingImportFileNames.length <= 3) {
+      _expanded = widget.hasPendingImportError;
+    } else if (widget.hasPendingImportError) {
+      _expanded = true;
+    }
+  }
+
+  void _reorder(int oldIndex, int newIndex) {
+    if (oldIndex == newIndex || oldIndex < 0 || newIndex < 0) return;
+    widget.onReorderItem(oldIndex, newIndex);
+  }
+
+  String _countSummary(BuildContext context) {
+    final counts = <String, int>{};
+    for (final attachment in widget.attachments) {
+      final type = attachment.fileType;
+      counts[type] = (counts[type] ?? 0) + 1;
+    }
+    for (final fileName in widget.pendingImportFileNames) {
+      final mimeType = lookupMimeType(fileName) ?? '';
+      final type = mimeType.startsWith('image/')
+          ? 'image'
+          : mimeType.startsWith('video/')
+              ? 'video'
+              : mimeType.startsWith('audio/')
+                  ? 'audio'
+                  : 'document';
+      counts[type] = (counts[type] ?? 0) + 1;
+    }
+    final l10n = AppLocalizations.of(context)!;
+    final typeSummary = <String, String Function(num)>{
+      'image': l10n.chatAttachmentTrayImageCount,
+      'video': l10n.chatAttachmentTrayVideoCount,
+      'audio': l10n.chatAttachmentTrayAudioCount,
+      'document': l10n.chatAttachmentTrayFileCount,
+    };
+    return counts.entries
+        .map(
+          (entry) =>
+              (typeSummary[entry.key] ?? l10n.chatAttachmentTrayFileCount)(
+            entry.value,
+          ),
+        )
+        .join(' · ');
+  }
+
+  Widget _collapsedButton(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final summary = _countSummary(context);
+    final actionLabel = AppLocalizations.of(context)!.chatAttachmentTrayExpand;
+    final textDirection = Directionality.of(context);
+    final textScaler = MediaQuery.textScalerOf(context);
+    final actionStyle = Theme.of(context).textTheme.labelMedium!;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+      child: Material(
+        color: cs.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(22),
+        child: InkWell(
+          key: const ValueKey('pending_attachment_tray_expand'),
+          borderRadius: BorderRadius.circular(22),
+          onTap: () => setState(() => _expanded = true),
+          child: Semantics(
+            button: true,
+            label: AppLocalizations.of(context)!.chatAttachmentTrayExpand,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: widget.cameraPreviewIndex == null ? 62 : 76,
+                      height: 36,
+                      child: Stack(
+                        children: [
+                          for (var index = 0;
+                              index < widget.collapsedPreviews.length;
+                              index++)
+                            Positioned(
+                              left: index * 14,
+                              top: 2,
+                              child: Container(
+                                width: 32,
+                                height: 32,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: cs.surfaceContainerHigh,
+                                    width: 2,
+                                  ),
+                                ),
+                                child: widget.collapsedPreviews[index],
+                              ),
+                            ),
+                          if (widget.cameraPreviewIndex case final index?)
+                            Positioned(
+                              left: 42,
+                              top: 2,
+                              child: Container(
+                                width: 32,
+                                height: 32,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: cs.surfaceContainerHigh,
+                                    width: 2,
+                                  ),
+                                ),
+                                child: ClipOval(
+                                  child: FittedBox(
+                                    child: widget.compactChildren[index],
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          // Use the space left by the previews, spinner and chevron.
+                          final fits = _measureTextWidth(summary, actionStyle,
+                                          textDirection, textScaler)
+                                      .ceil() +
+                                  _measureTextWidth(actionLabel, actionStyle,
+                                          textDirection, textScaler)
+                                      .ceil() +
+                                  4 <=
+                              constraints.maxWidth;
+                          return Row(
+                            children: [
+                              Expanded(
+                                  child: Text(summary, style: actionStyle)),
+                              if (fits) ...[
+                                const SizedBox(width: 4),
+                                Text(actionLabel, style: actionStyle),
+                              ],
+                            ],
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    if (widget.hasPendingImportSaving) ...[
+                      const SizedBox(width: 8),
+                      const SizedBox.square(
+                        dimension: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    ],
+                    Icon(Icons.expand_less, color: cs.onSurfaceVariant),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _expandedGrid(BuildContext context) {
+    final collapseLabel =
+        AppLocalizations.of(context)!.chatAttachmentTrayCollapse;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  AppLocalizations.of(context)!.chatAttachmentTraySelected(
+                    widget.attachments.length +
+                        widget.pendingImportFileNames.length,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              InkWell(
+                key: const ValueKey('pending_attachment_tray_collapse'),
+                borderRadius: BorderRadius.circular(20),
+                onTap: () => setState(() => _expanded = false),
+                child: Semantics(
+                  button: true,
+                  label: collapseLabel,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (collapseLabel.runes.length <= 10)
+                            Text(collapseLabel),
+                          const SizedBox(width: 4),
+                          const Icon(Icons.expand_more, size: 20),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final preferredColumnCount = constraints.maxWidth < 296
+                  ? 4
+                  : constraints.maxWidth > 760
+                      ? 7
+                      : 5;
+              const spacing = 9.0;
+              final minimumWidthColumnCount =
+                  ((constraints.maxWidth + spacing) / (52 + spacing))
+                      .floor()
+                      .clamp(1, preferredColumnCount)
+                      .toInt();
+              final columnCount = minimumWidthColumnCount;
+              final cellWidth =
+                  (constraints.maxWidth - spacing * (columnCount - 1)) /
+                      columnCount;
+              final fileRowHeight =
+                  (48 + MediaQuery.textScalerOf(context).scale(28))
+                      .clamp(64.0, 180.0)
+                      .toDouble();
+              final children = <Widget>[];
+              for (var index = 0;
+                  index < widget.expandedChildren.length;
+                  index++) {
+                final child = widget.expandedChildren[index];
+                final isAttachment = index < widget.draggableCount;
+                final isCameraPreview = index == widget.cameraPreviewIndex;
+                final isImport = !isAttachment && !isCameraPreview;
+                final fullWidth = isImport ||
+                    (isAttachment &&
+                        widget.attachments[index].fileType != 'image' &&
+                        widget.attachments[index].fileType != 'video');
+                final item = KeyedSubtree(
+                  key: isAttachment
+                      ? ValueKey(
+                          'pending_attachment_grid_${widget.attachments[index].id}')
+                      : null,
+                  child: child,
+                );
+                final target = isAttachment
+                    ? DragTarget<int>(
+                        onWillAcceptWithDetails: (details) =>
+                            details.data != index,
+                        onAcceptWithDetails: (details) {
+                          _reorder(details.data, index);
+                        },
+                        builder: (context, candidates, _) => item,
+                      )
+                    : item;
+                children.add(
+                  SizedBox(
+                    width: fullWidth ? constraints.maxWidth : cellWidth,
+                    height: fullWidth ? fileRowHeight : cellWidth,
+                    child: isAttachment
+                        ? LongPressDraggable<int>(
+                            data: index,
+                            delay: kDragSortDelay,
+                            feedback: Material(
+                              color: Colors.transparent,
+                              child: SizedBox(
+                                width: fullWidth
+                                    ? constraints.maxWidth
+                                    : cellWidth,
+                                height: fullWidth ? fileRowHeight : cellWidth,
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .surfaceContainerHigh,
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Center(
+                                    child: Icon(
+                                      fullWidth
+                                          ? Icons.insert_drive_file_outlined
+                                          : Icons.drag_indicator,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            childWhenDragging: SizedBox(
+                              width:
+                                  fullWidth ? constraints.maxWidth : cellWidth,
+                              height: fullWidth ? fileRowHeight : cellWidth,
+                            ),
+                            child: target,
+                          )
+                        : isCameraPreview
+                            ? FittedBox(child: target)
+                            : target,
+                  ),
+                );
+              }
+              return ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 140),
+                child: SingleChildScrollView(
+                  child: Wrap(
+                    spacing: spacing,
+                    runSpacing: spacing,
+                    children: children,
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final automaticallyCollapsed =
+        widget.attachments.length + widget.pendingImportFileNames.length >= 4;
+    final body = automaticallyCollapsed && !_expanded
+        ? _collapsedButton(context)
+        : _expanded
+            ? _expandedGrid(context)
+            : _AnimatedPendingAttachmentList(
+                children: widget.compactChildren,
+                draggableCount: widget.draggableCount,
+                transitionScope: widget.transitionScope,
+                duration: widget.duration,
+                height: widget.compactHeight,
+                onReorderItem: widget.onReorderItem,
+              );
+    return SizedBox(
+      width: double.infinity,
+      child: AnimatedSize(
+        duration: widget.duration == Duration.zero
+            ? Duration.zero
+            : const Duration(milliseconds: 300),
+        curve: Curves.easeOutCubic,
+        alignment: Alignment.topCenter,
+        child: body,
+      ),
+    );
+  }
+}
+
 class _AnimatedPendingAttachmentList extends StatefulWidget {
   const _AnimatedPendingAttachmentList({
     required this.children,
     required this.draggableCount,
     required this.transitionScope,
     required this.duration,
+    required this.height,
     required this.onReorderItem,
   });
 
@@ -916,6 +1614,7 @@ class _AnimatedPendingAttachmentList extends StatefulWidget {
   final int draggableCount;
   final Object transitionScope;
   final Duration duration;
+  final double height;
   final void Function(int oldIndex, int newIndex) onReorderItem;
 
   @override
@@ -967,10 +1666,8 @@ class _AnimatedPendingAttachmentListState
       _enteringTimers.clear();
       return;
     }
-    final currentKeys = widget.children
-        .map((child) => child.key)
-        .whereType<Key>()
-        .toSet();
+    final currentKeys =
+        widget.children.map((child) => child.key).whereType<Key>().toSet();
     _exits.removeWhere((exit) {
       if (!currentKeys.contains(exit.key)) return false;
       exit.timer?.cancel();
@@ -983,10 +1680,8 @@ class _AnimatedPendingAttachmentListState
         _enteringTimers.remove(key)?.cancel();
       }
       _enteringKeys.removeAll(removedEnteringKeys);
-      final oldKeySet = oldWidget.children
-          .map((child) => child.key)
-          .whereType<Key>()
-          .toSet();
+      final oldKeySet =
+          oldWidget.children.map((child) => child.key).whereType<Key>().toSet();
       for (var index = 0; index < oldWidget.children.length; index++) {
         final child = oldWidget.children[index];
         final key = child.key;
@@ -1060,8 +1755,8 @@ class _AnimatedPendingAttachmentListState
       exit.insertionIndex = afterIndex >= 0
           ? afterIndex
           : beforeIndex >= 0
-          ? beforeIndex + 1
-          : exit.oldIndex.clamp(0, widget.children.length).toInt();
+              ? beforeIndex + 1
+              : exit.oldIndex.clamp(0, widget.children.length).toInt();
     }
   }
 
@@ -1082,9 +1777,10 @@ class _AnimatedPendingAttachmentListState
       return const SizedBox.shrink();
     final entries = <({Widget child, Key key, int? actualIndex})>[];
     for (var index = 0; index <= widget.children.length; index++) {
-      final exits =
-          _exits.where((exit) => exit.insertionIndex == index).toList()
-            ..sort((a, b) => a.oldIndex.compareTo(b.oldIndex));
+      final exits = _exits
+          .where((exit) => exit.insertionIndex == index)
+          .toList()
+        ..sort((a, b) => a.oldIndex.compareTo(b.oldIndex));
       for (final exit in exits) {
         final motionKey = ValueKey('pending-attachment-motion-${exit.key}');
         entries.add((
@@ -1119,7 +1815,7 @@ class _AnimatedPendingAttachmentListState
       }
     }
     return Container(
-      height: 56 + MediaQuery.textScalerOf(context).scale(40),
+      height: widget.height + MediaQuery.textScalerOf(context).scale(8),
       padding: const EdgeInsets.only(left: 12, top: 8),
       child: ReorderableListView.builder(
         scrollDirection: Axis.horizontal,
@@ -1208,28 +1904,44 @@ class _PendingAttachmentMotionState extends State<_PendingAttachmentMotion>
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
-    animation: _motion,
-    builder: (context, _) => ClipRect(
-      key: widget.exitDebugKey,
-      child: Align(
-        alignment: Alignment.centerLeft,
-        widthFactor: widget.resize
-            ? widget.exiting
-                  ? _motion.value
-                  : _motion.value.clamp(.01, 1).toDouble()
-            : 1,
-        child: Opacity(
-          opacity: _motion.value,
-          child: IgnorePointer(
-            ignoring: widget.exiting,
-            child: widget.exiting
-                ? ExcludeSemantics(child: widget.child)
-                : widget.child,
+        animation: _motion,
+        builder: (context, _) => ClipRect(
+          key: widget.exitDebugKey,
+          child: Align(
+            alignment: Alignment.centerLeft,
+            widthFactor: widget.resize
+                ? widget.exiting
+                    ? _motion.value
+                    : _motion.value.clamp(.01, 1).toDouble()
+                : 1,
+            child: Opacity(
+              opacity: _motion.value,
+              child: IgnorePointer(
+                ignoring: widget.exiting,
+                child: widget.exiting
+                    ? ExcludeSemantics(child: widget.child)
+                    : widget.child,
+              ),
+            ),
           ),
         ),
-      ),
-    ),
-  );
+      );
+}
+
+class _PendingAttachmentDragStartListener
+    extends ReorderableDelayedDragStartListener {
+  const _PendingAttachmentDragStartListener({
+    super.key,
+    required super.index,
+    required super.child,
+  });
+
+  @override
+  MultiDragGestureRecognizer createRecognizer() =>
+      DelayedMultiDragGestureRecognizer(
+        debugOwner: this,
+        delay: kDragSortDelay,
+      );
 }
 
 /// 待发附件芯片的拖拽启动监听器：长按 [kDragSortDelay]（280ms）即开始
@@ -1240,19 +1952,3 @@ class _PendingAttachmentMotionState extends State<_PendingAttachmentMotion>
 /// 手感不一致（DragSortArea 胶囊/行/网格 280ms、OCR 页 300ms）——发送顺序
 /// 对 API 请求有意义，用户需要能快速重排附件，因此改用全应用统一的
 /// 短延迟。
-class _PendingAttachmentDragStartListener
-    extends ReorderableDelayedDragStartListener {
-  const _PendingAttachmentDragStartListener({
-    super.key,
-    required super.index,
-    required super.child,
-  });
-
-  @override
-  MultiDragGestureRecognizer createRecognizer() {
-    return DelayedMultiDragGestureRecognizer(
-      debugOwner: this,
-      delay: kDragSortDelay,
-    );
-  }
-}

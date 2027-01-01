@@ -744,6 +744,7 @@ extension _ChatPageModelsExt on _ChatPageState {
                   ?.draftInlineReferences ??
               const [],
       onSend: _onMessageSend,
+      onPreviewAttachment: _showAttachmentPreview,
       canSubmit: () =>
           mounted &&
           !_isModifyingHistory &&
