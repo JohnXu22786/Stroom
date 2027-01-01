@@ -365,14 +365,22 @@ function applySearch(emit = true) {
         }
       }
     }
-  if (emit)
+  const currentMatch = root.querySelector("mark.current");
+  currentMatch?.scrollIntoView({ block: "center" });
+  if (emit) {
+    const viewport = root.getBoundingClientRect();
+    const match = currentMatch?.getBoundingClientRect();
     send({
       type: "searchResults",
       session: current.session,
       query: search.query,
       matches,
+      currentMatchVisible:
+        !!currentMatch &&
+        match.top >= viewport.top &&
+        match.bottom <= viewport.bottom,
     });
-  root.querySelector("mark.current")?.scrollIntoView({ block: "center" });
+  }
 }
 
 function View() {
