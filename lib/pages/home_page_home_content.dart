@@ -229,7 +229,7 @@ extension _HomePageHomeContentExt on _HomePageState {
         Icons.functions,
         strings.homeMathTitle,
         Colors.blue,
-        const MathDrawingPage()
+        const StroomMathPage()
       ),
       (
         Icons.auto_stories,
