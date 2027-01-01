@@ -740,14 +740,17 @@ class BrowserCookieService {
     );
     final platformCookies = <Map<String, dynamic>>[];
     var platformComplete = false;
+    var platformReadSucceeded = false;
     try {
       final all = await cookiePlatform.getAllCookies();
       platformCookies.addAll(all.map(_cookieToMap));
       platformComplete = true;
+      platformReadSucceeded = true;
     } on UnimplementedError {
       // Android/Windows: no getAllCookies — enumerate per visited domain.
       try {
         await _collectPerDomainCookies(platformCookies);
+        platformReadSucceeded = true;
         operation.warn(OperationLogStage.fallback);
       } catch (error) {
         operation.fail(error);
@@ -757,8 +760,10 @@ class BrowserCookieService {
     }
 
     List<Map<String, dynamic>> fileCookies;
+    var fileReadSucceeded = false;
     try {
       fileCookies = await _readCookiesFile();
+      fileReadSucceeded = true;
     } catch (e) {
       operation.warn(OperationLogStage.fallback, error: e);
       fileCookies = [];
@@ -769,6 +774,10 @@ class BrowserCookieService {
       // deleted on the platform do not resurface from the file).
       operation.success();
       return _groupAndSort(platformCookies);
+    }
+    if (!platformReadSucceeded && !fileReadSucceeded) {
+      operation.fail(StateError('cookie sources unavailable'));
+      return {};
     }
     // Partial or failed platform data: merge file + platform (platform wins
     // on conflicts).
