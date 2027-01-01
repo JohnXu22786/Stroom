@@ -53,6 +53,10 @@ List<AIStreamEvent> processAnthropicStreamData(
       } else if (blockType == 'thinking') {
         // thinking 块开始：新签名槽位
         acc.thinkingSignatures.add('');
+        final thinking = block['thinking'] as String?;
+        if (thinking != null && thinking.isNotEmpty) {
+          events.add(AIStreamEvent(thinking, isReasoning: true));
+        }
       }
 
     case 'content_block_delta':
