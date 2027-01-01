@@ -242,6 +242,17 @@ void main() {
     );
     expect((finalChipImage.image as MemoryImage).bytes, handoffBytes);
     expect(thumbnailDiskRead.isCompleted, isFalse);
+    final cameraMotionWrappers = tester
+        .widgetList<Padding>(find.byType(Padding))
+        .where(
+          (padding) =>
+              padding.key?.runtimeType ==
+                  const ValueKey<String>('').runtimeType &&
+              (padding.key as ValueKey<String>).value.startsWith(
+                'camera_capture_preview_item_',
+              ),
+        );
+    expect(cameraMotionWrappers, hasLength(1));
   });
 }
 

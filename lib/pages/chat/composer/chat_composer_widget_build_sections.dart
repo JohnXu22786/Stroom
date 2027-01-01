@@ -223,7 +223,7 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
           ),
         ),
       );
-      if (!isCameraPreviewAttachment) return attachmentChip;
+      if (cameraPreviewMotionKey == null) return attachmentChip;
       return Padding(
         key: ValueKey(cameraPreviewMotionKey),
         padding: const EdgeInsets.only(right: 8),
