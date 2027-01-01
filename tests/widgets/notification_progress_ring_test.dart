@@ -222,7 +222,8 @@ void main() {
         findsOneWidget);
     expect(find.byKey(const ValueKey('notification-ball-task-count')),
         findsOneWidget);
-    expect(find.byKey(const ValueKey('notification-ball-badge')), findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('notification-ball-badge')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -377,8 +378,8 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 250));
 
-    expect(find.byKey(const ValueKey('notification-ball-shell')),
-        findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('notification-ball-shell')), findsOneWidget);
     expect(find.byKey(const ValueKey('notification-ball-progress-ring')),
         findsOneWidget);
     expect(tester.takeException(), isNull);

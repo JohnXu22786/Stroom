@@ -1364,8 +1364,9 @@ class _NotificationFlowOverlayState
       if (next.isNotEmpty && enabled) {
         final closingProgressBanner =
             _mode == _OverlayMode.banner && _progressBannerClosing;
-        final previousTaskIds = previous?.map((operation) => operation.id).toSet() ??
-            const <String>{};
+        final previousTaskIds =
+            previous?.map((operation) => operation.id).toSet() ??
+                const <String>{};
         final hasNewTask =
             next.any((operation) => !previousTaskIds.contains(operation.id));
         final keepBanner = closingProgressBanner && hasNewTask;
@@ -1580,7 +1581,9 @@ class _NotificationFlowOverlayState
                         child: Transform.scale(
                           scale: iconScale,
                           child: Icon(
-                            items.first.success ? Icons.check : Icons.priority_high,
+                            items.first.success
+                                ? Icons.check
+                                : Icons.priority_high,
                             color: colorScheme.primary,
                           ),
                         ),
@@ -2344,10 +2347,11 @@ class _NotificationFlowOverlayState
                         const SizedBox(width: 2),
                         Text(
                           progress.length > 99 ? '99+' : '${progress.length}',
-                          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                                color: colorScheme.onSecondaryContainer,
-                                fontWeight: FontWeight.w700,
-                              ),
+                          style:
+                              Theme.of(context).textTheme.labelSmall?.copyWith(
+                                    color: colorScheme.onSecondaryContainer,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                         ),
                       ],
                     ),
