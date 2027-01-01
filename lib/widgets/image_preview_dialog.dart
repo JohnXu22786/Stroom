@@ -311,19 +311,6 @@ class _ImagePreviewDialogState extends State<ImagePreviewDialog> {
                 ],
               ),
             ),
-          if (_originalFailed)
-            Positioned(
-              bottom: 56,
-              left: 0,
-              right: 0,
-              child: Center(
-                child: FilledButton.tonalIcon(
-                  onPressed: _retryOriginal,
-                  icon: const Icon(Icons.refresh),
-                  label: Text(AppLocalizations.of(context)!.actionRetry),
-                ),
-              ),
-            ),
           // Bottom file-name
           Positioned(
             bottom: 16,
