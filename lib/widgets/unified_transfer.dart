@@ -7,6 +7,16 @@ import '../utils/directory_store.dart';
 import '../utils/folder_path_utils.dart';
 import 'unified_destination_panel.dart';
 
+/// Only probe segment boundaries, even with thousands of selected roots.
+bool hasTransferAncestor(String path, bool Function(String) contains) {
+  var slash = path.lastIndexOf('/');
+  while (slash > 0) {
+    if (contains(path.substring(0, slash))) return true;
+    slash = path.lastIndexOf('/', slash - 1);
+  }
+  return false;
+}
+
 /// Completed maps original paths to published paths, even on partial failure.
 /// Skipped lists intentional skips, excluding unprocessed items.
 typedef UnifiedTransferResult = ({
@@ -29,6 +39,7 @@ Future<UnifiedTransferResult> showUnifiedTransfer(
   Set<String> audioPaths = const {},
   Map<String, (bool, String?)>? expectedSources,
   Map<String, Map<String, DirectoryFileStat?>>? expectedFolderTrees,
+  Map<String, (String, DirectoryFileStat)?>? expectedCompanions,
   bool Function()? canContinue,
   ValueChanged<String>? onMoved,
 }) async {
@@ -57,7 +68,7 @@ Future<UnifiedTransferResult> showUnifiedTransfer(
     }
     for (final source in sources) {
       current = source;
-      if (folders.any((folder) => source.startsWith('$folder/'))) {
+      if (hasTransferAncestor(source, folders.contains)) {
         throw ArgumentError.value(source);
       }
     }
@@ -101,6 +112,11 @@ Future<UnifiedTransferResult> showUnifiedTransfer(
         throw DirectoryEntryUnavailable(source);
       }
 
+      if (expectedCompanions != null &&
+          expectedCompanions.containsKey(source) &&
+          expectedCompanions[source] != plan.companionSnapshot) {
+        throw DirectoryEntryUnavailable(source);
+      }
       if (plan.isFolder && expectedFolderTrees != null) {
         final tree = expectedFolderTrees[source];
         if (tree == null || !plan.matchesFolderSnapshot(tree)) {
@@ -161,7 +177,11 @@ Future<UnifiedTransferResult> showUnifiedTransfer(
       if (!active()) return result(cancelled: true);
       current = plan.source;
       completed[plan.source] = (await plan.commit(policy: policy))!;
-      if (move) onMoved?.call(plan.source);
+      if (move) {
+        onMoved?.call(plan.source);
+        final companion = plan.companionSnapshot;
+        if (companion != null) onMoved?.call(companion.$1);
+      }
     }
     return result();
   } catch (error) {

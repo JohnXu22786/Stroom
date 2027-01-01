@@ -9,6 +9,8 @@ import 'package:path/path.dart' as p;
 import 'package:unorm_dart/unorm_dart.dart' as unorm;
 
 import '../catcatch/models/media_kind.dart';
+import 'atomic_file_platform_stub.dart'
+    if (dart.library.ffi) 'atomic_file_platform_ffi.dart' as atomic_platform;
 import 'directory_file_kind.dart';
 import 'folder_path_utils.dart';
 import 'directory_file_publish_stub.dart'
@@ -131,7 +133,8 @@ class DirectoryStore {
   bool get canReuseNativeProbes =>
       !Platform.isWindows || _watchedDirectories.containsKey(_directory);
 
-  bool get needsNativeGuardRecheck => Platform.isWindows;
+  void Function()? acquirePublicationGuard(String path) =>
+      Platform.isWindows ? atomic_platform.guardWindowsFile(path) : null;
 
   Stream<FileSystemEvent> _trackWindowsWatch(
       String directory, Stream<FileSystemEvent> events) async* {
@@ -903,7 +906,7 @@ class DirectoryStore {
           );
         }
 
-        Future<void> verify({bool publishing = false}) async {
+        Future<void> verify() async {
           int? primaryChanged;
           // Check the potentially large primary before the companion.
           if (guardPath != null) {
@@ -919,19 +922,6 @@ class DirectoryStore {
           }
           if (expected != null) await verifyCompanion();
           if (guardPath != null && primaryChanged != null) {
-            // Windows creation time can survive a same-size rewrite with
-            // restored mtime. Stream the guard again at publication only.
-            if (publishing && needsNativeGuardRecheck) {
-              await verifyFile(
-                guardPath,
-                guardVersion!,
-                guardBytes,
-                guardFingerprint,
-              );
-              // Keep the companion as the last content read even if the
-              // extra primary pass took long enough for another edit.
-              if (expected != null) await verifyCompanion();
-            }
             final latest = await FileStat.stat(s.local(guardPath));
             if (latest.type != FileSystemEntityType.file ||
                 latest.changed.microsecondsSinceEpoch != primaryChanged ||
@@ -980,6 +970,9 @@ class DirectoryStore {
             await s.web!.put(file, '$root/$target');
           }
         } else {
+          // New companions verify the primary as their expected source.
+          final primary = guardPath ??
+              (publishWithoutReplacement ? expected?.source : null);
           await s.stage(
             target,
             (temp) async {
@@ -1000,10 +993,11 @@ class DirectoryStore {
             standalone: standalone,
             companionWrite:
                 expectedBytes != null || expectedFingerprint != null,
-            afterDestinationCheck: () async {
-              await afterDestinationCheck?.call();
-              await verify(publishing: true);
-            },
+            afterDestinationCheck: afterDestinationCheck,
+            acquireGuard: primary == null
+                ? null
+                : () => acquirePublicationGuard(s.local(primary)),
+            verify: verify,
             beforeStage: beforeStage,
           );
         }
@@ -1567,6 +1561,8 @@ class _Session {
     bool standalone = false,
     bool companionWrite = false,
     Future<void> Function()? afterDestinationCheck,
+    void Function()? Function()? acquireGuard,
+    Future<void> Function()? verify,
     Future<void> Function(String stagedPath, String targetPath)? beforeStage,
   }) async {
     final target = local(path);
@@ -1592,10 +1588,18 @@ class _Session {
         );
       }
       await afterDestinationCheck?.call();
-      if (publishWithoutReplacement && entity is File) {
-        native_publish.publishFileWithoutReplacement(entity.path, target);
-      } else {
-        await entity.rename(target);
+      // Windows creation time can survive a same-size rewrite with restored
+      // mtime. Keep the primary protected through the companion check and move.
+      final release = acquireGuard?.call();
+      try {
+        if (verify != null) await verify();
+        if (publishWithoutReplacement && entity is File) {
+          native_publish.publishFileWithoutReplacement(entity.path, target);
+        } else {
+          await entity.rename(target);
+        }
+      } finally {
+        release?.call();
       }
     } finally {
       if (!retainForRecovery) {

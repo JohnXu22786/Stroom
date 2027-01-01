@@ -168,6 +168,11 @@ class DirectoryMutation {
   final DirectoryFileStat? _victim;
   final Set<String> _audioPaths;
   final bool _sourceIsAudio;
+  (String, DirectoryFileStat)? get companionSnapshot {
+    final path = companion;
+    return path == null ? null : (path, _snapshot[path]!);
+  }
+
   bool get canReplace => _victim != null;
 
   /// Compare the tree already captured under the mutation lock. A null
