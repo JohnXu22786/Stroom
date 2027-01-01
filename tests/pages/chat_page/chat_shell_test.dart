@@ -2965,10 +2965,6 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(targetRow);
       await tester.pumpAndSettle();
-      expect(tester.widget<ListTile>(targetRow).selected, isTrue);
-      expect(find.text(strings.chatJumpTitle), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('chat-jump-message-start')));
-      await tester.pumpAndSettle();
       await tester.pump(const Duration(seconds: 1));
       expect(find.text(strings.chatJumpTitle), findsNothing);
       expect(find.byKey(const ValueKey('chat-more')), findsOneWidget);
@@ -3176,7 +3172,7 @@ void main() {
       final after = tester.getCenter(divider).dy;
       expect(after, greaterThan(before + 40));
       for (final id in ['a', 'b', 'a']) {
-        await tester.tap(find.byKey(ValueKey('chat-jump-message-$id')));
+        await tester.tap(find.byKey(ValueKey('chat-jump-outline-$id')));
         await tester.pump(const Duration(milliseconds: 40));
       }
       await tester.pumpAndSettle();
