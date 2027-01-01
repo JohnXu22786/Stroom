@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -257,58 +258,135 @@ void _stage(String stage) =>
     debugPrintSynchronously('MOBILE_NODE_STAGE $stage');
 
 Future<void> _verifyImportedPackage(MobileNodeRuntime runtime) async {
-  final server = McpImportService.parse(
-    '{"mcpServers":{"everything":{"command":"npx","args":["-y","@modelcontextprotocol/server-everything@2025.12.18"]}}}',
-  ).single;
-  final group = McpProviderGroup.custom('Imported').copyWith(enabled: false);
-  final entry = ProviderEntry(
-    type: 'mcp',
-    name: 'MCP',
-    enabled: true,
-    configs: [
-      ProviderConfigItem(
-        providerName: server.name,
-        groupId: group.id,
-        models: [
-          ModelConfig(
-              name: server.name, modelId: 'stdio', typeConfig: server.toMap())
-        ],
-      ),
-    ],
-  );
-  ProviderEntriesState state(bool enabled) => ProviderEntriesState(
-        entries: [entry],
-        mcpGroups: [group.copyWith(enabled: enabled)],
-      );
   final adapter = ChatAdapter();
-  adapter.initializeBuiltinTools(state(false));
-  await adapter.initializeMcpServers(state(false));
+  adapter.initializeBuiltinTools(const ProviderEntriesState());
   final manager = ChatService.mcpClientManager!;
-  expect(manager.clients, isEmpty);
-  final spec = mobilePackageSpec(server.command, server.args!)!;
-  _stage('install');
-  final installed = await manageMobilePackage('install', spec);
-  expect(installed.version, '2025.12.18');
-  expect(installed.bytes, greaterThan(0));
-  try {
-    expect(manager.clients, isEmpty);
-    _stage('enable');
-    await adapter.initializeMcpServers(state(true));
-    final client = manager.getClient(server.name)!;
-    _stage('discovery');
-    final tools = await client.listTools();
-    expect(tools.map((tool) => tool.name), contains('echo'));
-    manager.routeToolsToClient(server.name, tools.map((tool) => tool.name));
-    final published = manager.getPublishedToolName(server.name, 'echo');
-    expect(manager.getToolClientName(published), server.name);
-    _stage('echo');
-    final result = await client
-        .callTool(manager.getActualToolName(published), {'message': '学习 🙂'});
-    expect(result, contains('学习 🙂'));
-  } finally {
+  const packages = [
+    (
+      name: 'MCP Everything',
+      spec: '@modelcontextprotocol/server-everything@2025.12.18',
+      tools: ['echo'],
+      env: <String, String>{},
+      tool: 'echo',
+      arguments: <String, dynamic>{'message': '学习 🙂'},
+      expected: '学习 🙂',
+    ),
+    (
+      name: 'MCP Sequential Thinking',
+      spec: '@modelcontextprotocol/server-sequential-thinking@2025.12.18',
+      tools: ['sequentialthinking'],
+      env: <String, String>{'DISABLE_THOUGHT_LOGGING': 'true'},
+      tool: 'sequentialthinking',
+      arguments: <String, dynamic>{
+        'thought': 'Check the pinned MCP server response.',
+        'nextThoughtNeeded': false,
+        'thoughtNumber': 1,
+        'totalThoughts': 1,
+      },
+      expected: 'thoughtHistoryLength',
+    ),
+    (
+      name: 'MCP Memory',
+      spec: '@modelcontextprotocol/server-memory@2025.9.25',
+      tools: ['create_entities', 'search_nodes'],
+      env: <String, String>{},
+      tool: 'create_entities',
+      arguments: <String, dynamic>{
+        'entities': [
+          {
+            'name': 'StroomCompatibilityFixture',
+            'entityType': 'test fixture',
+            'observations': ['searchable compatibility marker'],
+          }
+        ],
+      },
+      expected: 'StroomCompatibilityFixture',
+    ),
+  ];
+
+  for (final package in packages) {
+    final parsed = McpImportService.parse(
+      '{"mcpServers":{"${package.name}":{"command":"npx","args":["-y","${package.spec}"]}}}',
+    ).single;
+    final memoryFile =
+        File('${(await runtime.packageRoot).path}/mcp-compat-memory.jsonl');
+    final server = McpServerConfig.stdio(
+      name: parsed.name,
+      command: parsed.command!,
+      args: parsed.args,
+      env: package.name == 'MCP Memory'
+          ? {'MEMORY_FILE_PATH': memoryFile.path}
+          : package.env,
+    );
+    final group =
+        McpProviderGroup.custom(package.name).copyWith(enabled: false);
+    final entry = ProviderEntry(
+      type: 'mcp',
+      name: 'MCP',
+      enabled: true,
+      configs: [
+        ProviderConfigItem(
+          providerName: server.name,
+          groupId: group.id,
+          models: [
+            ModelConfig(
+                name: server.name, modelId: 'stdio', typeConfig: server.toMap())
+          ],
+        ),
+      ],
+    );
+    ProviderEntriesState state(bool enabled) => ProviderEntriesState(
+          entries: [entry],
+          mcpGroups: [group.copyWith(enabled: enabled)],
+        );
+
+    adapter.initializeBuiltinTools(state(false));
     await adapter.initializeMcpServers(state(false));
-    await runtime.stop();
-    _stage('remove');
-    expect((await manageMobilePackage('remove', spec)).version, isNull);
+    expect(manager.clients, isEmpty);
+    final spec = mobilePackageSpec(server.command, server.args!)!;
+    try {
+      _stage('install-${package.name}');
+      final installed = await manageMobilePackage('install', spec);
+      expect(installed.version, spec.split('@').last);
+      expect(installed.bytes, greaterThan(0));
+      expect(manager.clients, isEmpty);
+      _stage('enable-${package.name}');
+      await adapter.initializeMcpServers(state(true));
+      final client = manager.getClient(server.name)!;
+      _stage('discovery-${package.name}');
+      final tools = await client.listTools();
+      expect(
+        tools.map((tool) => tool.name).toSet(),
+        containsAll(package.tools),
+      );
+      manager.routeToolsToClient(server.name, tools.map((tool) => tool.name));
+      final published = manager.getPublishedToolName(server.name, package.tool);
+      expect(manager.getToolClientName(published), server.name);
+      _stage('call-${package.name}');
+      final result = await client.callTool(
+        manager.getActualToolName(published),
+        package.arguments,
+      );
+      expect(result, isNot(startsWith('Error: ')));
+      expect(result, contains(package.expected));
+
+      if (package.tool == 'sequentialthinking') {
+        final thought = jsonDecode(result) as Map<String, dynamic>;
+        expect(thought['thoughtHistoryLength'], 1);
+        expect(thought['nextThoughtNeeded'], isFalse);
+      } else if (package.tool == 'create_entities') {
+        final searched = await client.callTool('search_nodes', {
+          'query': 'searchable compatibility marker',
+        });
+        final graph = jsonDecode(searched) as Map<String, dynamic>;
+        expect(graph['entities'].single['name'], 'StroomCompatibilityFixture');
+      }
+    } finally {
+      await adapter.initializeMcpServers(state(false));
+      await runtime.stop();
+      _stage('remove-${package.name}');
+      expect((await manageMobilePackage('remove', spec)).version, isNull);
+      if (await memoryFile.exists()) await memoryFile.delete();
+    }
   }
 }

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/models/chat_message.dart';
+import 'package:stroom/models/mcp.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/services/chat_adapter.dart';
 import 'package:stroom/services/chat_media_tool_service.dart';
@@ -353,6 +354,59 @@ Future<void> verifyTools() async {
   _check(
     controlledAction == 'cancel' && control.contains('cancel'),
     'execution control failed',
+  );
+
+  debugPrint('Tool acceptance: checking MCP manager survives package cycles');
+  for (final name in [
+    'Package Everything',
+    'Package Reasoning',
+    'Package Memory',
+  ]) {
+    final group = McpProviderGroup.custom(name);
+    final config = ProviderConfigItem(
+      providerName: name,
+      groupId: group.id,
+      models: [
+        ModelConfig(
+          name: name,
+          modelId: 'stdio',
+          typeConfig: McpServerConfig.stdio(
+            name: name,
+            command: 'node',
+            args: const ['-e', 'process.exit(0)'],
+            env: const {},
+          ).toMap(),
+        ),
+      ],
+    );
+    final entry = ProviderEntry(type: 'mcp', name: 'MCP', configs: [config]);
+    ProviderEntriesState packageState(bool enabled) => ProviderEntriesState(
+          entries: [entry],
+          mcpGroups: [group.copyWith(enabled: enabled)],
+        );
+
+    final disabled = packageState(false);
+    adapter.initializeBuiltinTools(disabled);
+    await adapter.initializeMcpServers(disabled);
+    _check(
+      identical(ChatService.mcpClientManager, manager) &&
+          manager.clients.isEmpty,
+      '$name left an MCP client after disable',
+    );
+
+    final enabled = packageState(true);
+    adapter.initializeBuiltinTools(enabled);
+    await adapter.initializeMcpServers(enabled);
+    _check(
+      identical(ChatService.mcpClientManager, manager) &&
+          manager.clients.containsKey(name),
+      '$name did not reuse the initialized MCP manager',
+    );
+  }
+  await adapter.initializeMcpServers(const ProviderEntriesState());
+  _check(
+    identical(ChatService.mcpClientManager, manager) && manager.clients.isEmpty,
+    'MCP package loop left clients registered',
   );
   adapter.dispose();
   debugPrint('Tool acceptance: all checks passed');
