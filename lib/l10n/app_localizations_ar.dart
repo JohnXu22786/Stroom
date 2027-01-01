@@ -13177,6 +13177,11 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get notificationReadArchiveClearFailed =>
       'تعذّر مسح سجل الإشعارات المقروءة. يُرجى المحاولة مرة أخرى.';
+
+  @override
+  String notificationActiveTaskCount(int count) {
+    return '$count مهام نشطة';
+  }
 }
 
 /// The translations for Arabic, as used in Saudi Arabia (`ar_SA`).
@@ -26351,4 +26356,9 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   @override
   String get notificationReadArchiveClearFailed =>
       'تعذّر مسح سجل الإشعارات المقروءة. يُرجى المحاولة مرة أخرى.';
+
+  @override
+  String notificationActiveTaskCount(int count) {
+    return '$count مهام نشطة';
+  }
 }

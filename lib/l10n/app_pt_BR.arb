@@ -7513,4 +7513,7 @@
   "notificationReadArchiveSavedCount": "{count} notificações salvas",
   "@notificationReadArchiveSavedCount": {"placeholders": {"count": {"type": "int"}}},
   "notificationReadArchiveClearFailed": "Não foi possível limpar o histórico. Tente novamente."
+,
+  "notificationActiveTaskCount": "{count} tarefas ativas",
+  "@notificationActiveTaskCount": {"placeholders": {"count": {"type": "int"}}}
 }

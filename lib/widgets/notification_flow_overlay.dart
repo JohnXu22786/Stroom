@@ -503,8 +503,11 @@ class _NotificationFlowOverlayState
         _islandGroupStartedAt = null;
       }
       _burst.reset();
-      _hasBall =
-          _mode == _OverlayMode.ball && !_previewActive && _storedCount > 0;
+      _hasBall = _mode == _OverlayMode.ball &&
+          !_previewActive &&
+          (_storedCount > 0 ||
+              (ref.read(inAppNotificationsEnabledProvider) &&
+                  ref.read(longRunningProgressProvider).isNotEmpty));
     }
     _burst.start();
     _ballIdleTimer?.cancel();
@@ -1394,11 +1397,17 @@ class _NotificationFlowOverlayState
     ref.listen(longRunningProgressProvider, (previous, next) {
       final enabled = ref.read(inAppNotificationsEnabledProvider);
       if (next.isNotEmpty && enabled) {
-        _progressExitTimer?.cancel();
-        _progressExitTimer = null;
-        final keepBanner =
+        final closingProgressBanner =
             _mode == _OverlayMode.banner && _progressBannerClosing;
+        final previousTaskIds =
+            previous?.map((operation) => operation.id).toSet() ??
+                const <String>{};
+        final hasNewTask =
+            next.any((operation) => !previousTaskIds.contains(operation.id));
+        final keepBanner = closingProgressBanner && hasNewTask;
         if (_mode == _OverlayMode.hidden || _progressExit || keepBanner) {
+          _progressExitTimer?.cancel();
+          _progressExitTimer = null;
           setState(() {
             _mode = keepBanner ? _OverlayMode.banner : _OverlayMode.ball;
             _progressExit = false;
@@ -1588,21 +1597,31 @@ class _NotificationFlowOverlayState
                 final center = start * ((1 - t) * (1 - t)) +
                     mid * (2 * t * (1 - t)) +
                     end * (t * t);
-                final width = 42 + (islandWidth - 42) * math.pow(1 - t, 4);
+                final width = 56 + (islandWidth - 56) * math.pow(1 - t, 4);
+                final shellOpacity = 1 - Curves.easeIn.transform(t);
+                final iconScale = .72 + .28 * Curves.easeOutBack.transform(t);
                 return Positioned(
                   left: center.dx - width / 2,
-                  top: center.dy - 24,
+                  top: center.dy - 28,
                   width: width.toDouble(),
-                  height: 48,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(28),
-                      color: colorScheme.surfaceContainerHighest,
-                    ),
-                    child: Center(
-                      child: Icon(
-                        items.first.success ? Icons.check : Icons.priority_high,
-                        color: colorScheme.primary,
+                  height: 56,
+                  child: Opacity(
+                    opacity: shellOpacity,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(28),
+                        color: colorScheme.surfaceContainerHighest,
+                      ),
+                      child: Center(
+                        child: Transform.scale(
+                          scale: iconScale,
+                          child: Icon(
+                            items.first.success
+                                ? Icons.check
+                                : Icons.priority_high,
+                            color: colorScheme.primary,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -2330,6 +2349,49 @@ class _NotificationFlowOverlayState
                           color: colorScheme.onError,
                           fontWeight: FontWeight.w700,
                         ),
+                  ),
+                ),
+              ),
+            if (progress.length > 1)
+              Positioned(
+                key: const ValueKey('notification-ball-task-count-position'),
+                left: -11,
+                bottom: -5,
+                child: Semantics(
+                  container: true,
+                  excludeSemantics: true,
+                  label: AppLocalizations.of(context)!
+                      .notificationActiveTaskCount(progress.length),
+                  value: progress.length > 99 ? '99+' : '${progress.length}',
+                  child: Container(
+                    key: const ValueKey('notification-ball-task-count'),
+                    constraints:
+                        const BoxConstraints(minWidth: 30, minHeight: 21),
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    decoration: BoxDecoration(
+                      color: colorScheme.secondaryContainer,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: colorScheme.outlineVariant),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.layers_outlined,
+                          size: 12,
+                          color: colorScheme.onSecondaryContainer,
+                        ),
+                        const SizedBox(width: 2),
+                        Text(
+                          progress.length > 99 ? '99+' : '${progress.length}',
+                          style:
+                              Theme.of(context).textTheme.labelSmall?.copyWith(
+                                    color: colorScheme.onSecondaryContainer,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

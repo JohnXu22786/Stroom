@@ -12730,6 +12730,11 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get notificationReadArchiveClearFailed =>
       '읽은 기록을 지울 수 없습니다. 다시 시도해 주세요.';
+
+  @override
+  String notificationActiveTaskCount(int count) {
+    return '활성 작업 $count개';
+  }
 }
 
 /// The translations for Korean, as used in Republic of Korea (`ko_KR`).
@@ -25457,4 +25462,9 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   @override
   String get notificationReadArchiveClearFailed =>
       '읽은 기록을 지울 수 없습니다. 다시 시도해 주세요.';
+
+  @override
+  String notificationActiveTaskCount(int count) {
+    return '활성 작업 $count개';
+  }
 }

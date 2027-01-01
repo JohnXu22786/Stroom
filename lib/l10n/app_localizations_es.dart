@@ -13277,6 +13277,11 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get notificationReadArchiveClearFailed =>
       'No se pudo borrar el historial. Inténtalo de nuevo.';
+
+  @override
+  String notificationActiveTaskCount(int count) {
+    return '$count tareas activas';
+  }
 }
 
 /// The translations for Spanish Castilian, as used in Spain (`es_ES`).
@@ -26553,4 +26558,9 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
   @override
   String get notificationReadArchiveClearFailed =>
       'No se pudo borrar el historial. Inténtalo de nuevo.';
+
+  @override
+  String notificationActiveTaskCount(int count) {
+    return '$count tareas activas';
+  }
 }

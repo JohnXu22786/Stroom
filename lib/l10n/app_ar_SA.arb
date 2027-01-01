@@ -7519,4 +7519,7 @@
   "notificationReadArchiveSavedCount": "عدد الإشعارات المحفوظة: {count}",
   "@notificationReadArchiveSavedCount": {"placeholders": {"count": {"type": "int"}}},
   "notificationReadArchiveClearFailed": "تعذّر مسح سجل الإشعارات المقروءة. يُرجى المحاولة مرة أخرى."
+,
+  "notificationActiveTaskCount": "{count} مهام نشطة",
+  "@notificationActiveTaskCount": {"placeholders": {"count": {"type": "int"}}}
 }

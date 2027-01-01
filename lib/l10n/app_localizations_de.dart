@@ -1465,7 +1465,8 @@ class AppLocalizationsDe extends AppLocalizations {
       locale: localeName,
       other:
           'Die $count ausgewählten Gespräche löschen? Dies kann nicht rückgängig gemacht werden.',
-      one: 'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
+      one:
+          'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
     );
     return '$_temp0';
   }
@@ -13245,6 +13246,11 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get notificationReadArchiveClearFailed =>
       'Der gelesene Verlauf konnte nicht gelöscht werden. Bitte versuche es erneut.';
+
+  @override
+  String notificationActiveTaskCount(int count) {
+    return '$count aktive Aufgaben';
+  }
 }
 
 /// The translations for German, as used in Germany (`de_DE`).
@@ -14707,7 +14713,8 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
       locale: localeName,
       other:
           'Die $count ausgewählten Gespräche löschen? Dies kann nicht rückgängig gemacht werden.',
-      one: 'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
+      one:
+          'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
     );
     return '$_temp0';
   }
@@ -26487,4 +26494,9 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
   @override
   String get notificationReadArchiveClearFailed =>
       'Der gelesene Verlauf konnte nicht gelöscht werden. Bitte versuche es erneut.';
+
+  @override
+  String notificationActiveTaskCount(int count) {
+    return '$count aktive Aufgaben';
+  }
 }

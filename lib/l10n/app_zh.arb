@@ -7503,4 +7503,7 @@
   "notificationReadArchiveSavedCount": "已保存 {count} 条通知",
   "@notificationReadArchiveSavedCount": {"placeholders": {"count": {"type": "int"}}},
   "notificationReadArchiveClearFailed": "无法清除已读记录，请重试。"
+,
+  "notificationActiveTaskCount": "正在运行的任务：{count}",
+  "@notificationActiveTaskCount": {"placeholders": {"count": {"type": "int"}}}
 }
