@@ -6,6 +6,7 @@ import 'dart:ui' show Locale;
 
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
@@ -19,6 +20,8 @@ import 'package:stroom/providers/background_task_provider.dart';
 import 'package:stroom/providers/locale_provider.dart'
     show appLocalizationsForLocale;
 import 'package:stroom/providers/task_provider.dart';
+import 'package:stroom/services/app_log_service.dart';
+import 'package:stroom/services/operation_log.dart';
 import 'package:stroom/services/asr_retry_storage.dart';
 import 'package:stroom/services/ios_continued_task_service.dart';
 import 'package:stroom/services/notification_service.dart';
@@ -192,6 +195,49 @@ void main() {
   // 初始化绑定，使 path_provider 在测试环境中走 MissingPluginException
   // 回退路径，持久化测试才能真正落盘。
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('task lifecycle log keeps one id and omits task details', () async {
+    final previousDebugPrint = debugPrint;
+    final lines = <String>[];
+    AppLogService.reset();
+    AppLogService.disableFileLogging();
+    OperationLog.resetForTesting();
+    debugPrint = (message, {wrapWidth}) {
+      if (message != null) lines.add(message);
+    };
+    final notifier = BackgroundTaskNotifier();
+    try {
+      final id = notifier.addTask(
+        type: BackgroundTaskType.ocr,
+        title: 'private task title',
+        taskId: 'private task id',
+        startImmediately: false,
+      );
+      expect(notifier.startTaskIfWaiting(id), isTrue);
+      notifier.completeTask(id);
+      await Future<void>.delayed(Duration.zero);
+
+      final operationLines = lines.where((line) => line.contains('Operation '));
+      expect(operationLines, hasLength(3));
+      final start = operationLines.first;
+      final running = operationLines.elementAt(1);
+      final terminal = operationLines.last;
+      final operationId = RegExp(r'id=(op-\d+)').firstMatch(start)![1];
+      expect(start, contains('module=backgroundTask operation=schedule'));
+      expect(running, contains('stage=running'));
+      expect(running, contains('id=$operationId'));
+      expect(terminal, contains('result=success'));
+      expect(terminal, contains('id=$operationId'));
+      expect(lines.join('\n'), isNot(contains('private task title')));
+      expect(lines.join('\n'), isNot(contains('private task id')));
+    } finally {
+      notifier.dispose();
+      await notifier.pendingPersistence;
+      debugPrint = previousDebugPrint;
+      AppLogService.reset();
+      OperationLog.resetForTesting();
+    }
+  });
 
   group('BackgroundTaskNotifier', () {
     // 每个测试使用独立的持久化目录：真实测试环境的所有测试共享

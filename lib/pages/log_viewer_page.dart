@@ -41,14 +41,15 @@ class _LogViewerPageState extends State<LogViewerPage>
   );
   Timer? _retryTimer;
   int _retryCount = 0;
+  int _fileLoadGeneration = 0;
+  int _usageLoadGeneration = 0;
   static const Duration _maxRetryDelay = Duration(seconds: 60);
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _loadPolicyAndUsage();
-    _loadLogFiles();
+    _refreshPage();
   }
 
   @override
@@ -61,9 +62,18 @@ class _LogViewerPageState extends State<LogViewerPage>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      _loadLogFiles();
-      _loadPolicyAndUsage();
+      _refreshPage();
     }
+  }
+
+  Future<void> _refreshPage({bool drain = true}) async {
+    if (!mounted) return;
+    final drained = drain ? await AppLogService.flushBestEffort() : null;
+    if (!mounted) return;
+    await Future.wait([
+      _loadLogFiles(drain: false, drainResult: drained),
+      _loadPolicyAndUsage(drain: false),
+    ]);
   }
 
   /// Schedule a retry to load log files after a delay.
@@ -72,6 +82,7 @@ class _LogViewerPageState extends State<LogViewerPage>
   /// Retries continue indefinitely so that the page auto-refreshes
   /// when logs are eventually generated.
   void _scheduleRetry() {
+    if (_retryTimer?.isActive == true) return;
     _retryTimer?.cancel();
     _retryCount++;
     // Exponential backoff: 1s, 2s, 4s, 8s, 16s, 32s, 60s, 60s, ...
@@ -82,30 +93,36 @@ class _LogViewerPageState extends State<LogViewerPage>
     );
     _retryTimer = Timer(delay, () {
       if (mounted) {
-        _loadLogFiles();
+        _refreshPage();
       }
     });
   }
 
-  Future<void> _loadLogFiles() async {
+  Future<void> _loadLogFiles({bool drain = true, bool? drainResult}) async {
     if (!mounted) return;
+    final generation = ++_fileLoadGeneration;
     setState(() => _isLoading = true);
     try {
+      final drained =
+          drainResult ?? (drain ? await AppLogService.flushBestEffort() : null);
       final files = await AppLogService.listLogFiles();
-      if (mounted) {
-        setState(() {
-          _logFiles = files.reversed.toList(); // 最新的在前
-          _isLoading = false;
-        });
-      }
+      if (!mounted || generation != _fileLoadGeneration) return;
+      setState(() {
+        _logFiles = files.reversed.toList(); // 最新的在前
+        _isLoading = false;
+      });
       // If no files found, schedule a retry (auto-refresh)
-      if (files.isEmpty && mounted) {
+      if ((drained == false || files.isEmpty) &&
+          mounted &&
+          generation == _fileLoadGeneration) {
         _scheduleRetry();
-      } else {
+      } else if (drained == true && generation == _fileLoadGeneration) {
+        _retryTimer?.cancel();
+        _retryTimer = null;
         _retryCount = 0; // Reset retry count on success
       }
     } catch (e) {
-      if (mounted) {
+      if (mounted && generation == _fileLoadGeneration) {
         setState(() => _isLoading = false);
         _scheduleRetry(); // Retry on error too
         IslandFeedback.show(
@@ -119,11 +136,13 @@ class _LogViewerPageState extends State<LogViewerPage>
     }
   }
 
-  Future<void> _loadPolicyAndUsage() async {
+  Future<void> _loadPolicyAndUsage({bool drain = true}) async {
+    final generation = ++_usageLoadGeneration;
     try {
+      if (drain) await AppLogService.flushBestEffort();
       final policy = await AppLogService.getPolicy();
       final usage = await AppLogService.getStorageUsage();
-      if (!mounted) return;
+      if (!mounted || generation != _usageLoadGeneration) return;
       setState(() {
         _policy = policy;
         _storageUsage = usage;
@@ -135,7 +154,9 @@ class _LogViewerPageState extends State<LogViewerPage>
 
   Future<void> _openSettings() async {
     try {
-      final policy = _policy ?? await AppLogService.getPolicy();
+      await AppLogService.flushBestEffort();
+      if (!mounted) return;
+      final AppLogPolicy policy = _policy ?? await AppLogService.getPolicy();
       final storageUsage = await AppLogService.getStorageUsage();
       if (!mounted) return;
       final updatedPolicy = await showDialog<AppLogPolicy>(
@@ -144,9 +165,9 @@ class _LogViewerPageState extends State<LogViewerPage>
             _AppLogSettingsDialog(policy: policy, storageUsage: storageUsage),
       );
       if (updatedPolicy == null || !mounted) return;
+      await AppLogService.flushBestEffort();
       await AppLogService.updatePolicy(updatedPolicy);
-      await _loadPolicyAndUsage();
-      await _loadLogFiles();
+      await _refreshPage();
       if (!mounted) return;
       IslandFeedback.show(
         context,
@@ -166,6 +187,8 @@ class _LogViewerPageState extends State<LogViewerPage>
   Future<void> _viewLogFile(String fileName) async {
     final l10n = AppLocalizations.of(context)!;
     try {
+      await AppLogService.flushBestEffort();
+      if (!mounted) return;
       final content = await AppLogService.readLogFile(fileName);
       if (!mounted) return;
 
@@ -224,6 +247,7 @@ class _LogViewerPageState extends State<LogViewerPage>
     bool? deleted;
     Object? deleteError;
     try {
+      await AppLogService.flushBestEffort();
       deleted = await AppLogService.deleteLogFile(fileName);
     } catch (e) {
       deleteError = e;
@@ -244,8 +268,7 @@ class _LogViewerPageState extends State<LogViewerPage>
               ? IslandFeedbackKind.success
               : IslandFeedbackKind.warning,
     );
-    await _loadLogFiles();
-    await _loadPolicyAndUsage();
+    await _refreshPage(drain: false);
   }
 
   /// 导出日志文件：复制文件路径到剪贴板，方便用户用系统资源管理器打开。
@@ -253,6 +276,8 @@ class _LogViewerPageState extends State<LogViewerPage>
   /// 无需另存为。
   Future<void> _exportLogFile(String fileName) async {
     try {
+      await AppLogService.flushBestEffort();
+      if (!mounted) return;
       final logDir = await AppLogService.getLogDir();
       final filePath = p.join(logDir.path, fileName);
       final file = File(filePath);
@@ -314,17 +339,16 @@ class _LogViewerPageState extends State<LogViewerPage>
             tooltip: l10n.appLogRefresh,
             onPressed: () {
               _retryCount = 0; // Reset retry count on manual refresh
-              _loadLogFiles();
-              _loadPolicyAndUsage();
+              _refreshPage();
             },
           ),
           IconButton(
             icon: const Icon(Icons.delete_sweep),
             tooltip: l10n.appLogCleanupOldLogs,
             onPressed: () async {
+              await AppLogService.flushBestEffort();
               await AppLogService.cleanupOldLogs();
-              await _loadLogFiles();
-              await _loadPolicyAndUsage();
+              await _refreshPage(drain: false);
               if (!context.mounted) return;
               IslandFeedback.show(
                 context,
@@ -374,7 +398,7 @@ class _LogViewerPageState extends State<LogViewerPage>
                     : RefreshIndicator(
                         onRefresh: () async {
                           _retryCount = 0;
-                          await _loadLogFiles();
+                          await _refreshPage();
                         },
                         child: _buildLogFileList(theme),
                       ),

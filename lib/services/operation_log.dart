@@ -11,6 +11,8 @@ enum OperationLogModule {
   attachment,
   taskFlow,
   storage,
+  backgroundTask,
+  download,
   anki,
 }
 
@@ -23,6 +25,11 @@ enum OperationLogAction {
   load,
   delete,
   process,
+  schedule,
+  execute,
+  retry,
+  cancel,
+  download,
   ankiImport,
   ankiUpload,
   ankiDownload,
@@ -40,6 +47,11 @@ enum OperationLogStage {
   retry,
   validating,
   writing,
+  queued,
+  running,
+  paused,
+  resumed,
+  restoring,
   merging,
   rollback,
 }
@@ -143,7 +155,7 @@ class OperationLog {
     required bool throttle,
   }) {
     final errorCategory = error == null ? null : _errorCategory(error);
-    final signature = '$_module|$_operation|$stage|$result|$errorCategory';
+    final signature = '$_module|$_operation|$_id|$stage|$result|$errorCategory';
     if (throttle && !_allow(signature)) return;
 
     final fields = <String>[

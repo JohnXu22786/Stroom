@@ -76,6 +76,7 @@ Future<void> downloadSingleSegment({
   /// written. A negative correction removes bytes from a rejected ranged
   /// response after its streamed byte count is found to be invalid.
   void Function(int delta)? onBytesDelta,
+  void Function(Object error)? onRetry,
   String taskId = '',
 }) async {
   if ((rangeStart == null) != (rangeLength == null) ||
@@ -170,6 +171,7 @@ Future<void> downloadSingleSegment({
             if (cancelToken?.isCancelled ?? false) return;
             if (retries < DefaultRules.maxRetriesPerSegment) {
               retries++;
+              onRetry?.call(e);
               continue;
             }
             errors[index] = e.toString();
@@ -188,6 +190,7 @@ Future<void> downloadSingleSegment({
           errors[index] = e.toString();
           return;
         }
+        onRetry?.call(e);
         debugPrint('[DownloadManager] Retry $retries for segment $index: $e');
         await Future.delayed(Duration(seconds: retries));
       }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,10 +18,13 @@ import 'package:stroom/task_flow/widgets/flow_block_card.dart';
 
 class _Flows extends TaskFlowNotifier {
   int writes = 0;
+  Future<bool>? nextPersist;
   @override
   Future<bool> persist() async {
     writes++;
-    return true;
+    final next = nextPersist;
+    nextPersist = null;
+    return next ?? true;
   }
 }
 
@@ -118,6 +123,40 @@ void main() {
       ),
       throwsA(isA<TaskFlowValidationException>()),
     );
+  });
+
+  testWidgets('task flow save retry updates its feedback in place',
+      (tester) async {
+    final flows = _Flows();
+    final flow = TaskFlowDefinition(name: 'Original');
+    await flows.saveFlow(flow);
+    flows.nextPersist = Future.value(false);
+    await _open(tester, flows, flow.id);
+
+    await tester.enterText(find.byType(TextField).first, 'Updated');
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(find.text('保存失败，更改仍保留，请重试'), findsOneWidget);
+
+    final retrySave = Completer<bool>();
+    flows.nextPersist = retrySave.future;
+    await tester.tap(find.text('重试'));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('保存中…'), findsOneWidget);
+    expect(find.byType(FilledButton).first, findsWidgets);
+
+    Navigator.of(tester.element(find.byType(TaskFlowBuilderPage))).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const Scaffold(body: Text('Other page')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    retrySave.complete(true);
+    await tester.pumpAndSettle();
+    expect(find.text('Other page'), findsOneWidget);
+    expect(find.text('任务流已更新'), findsNothing);
+    expect(flows.getFlow(flow.id)?.name, 'Updated');
+    expect(flows.writes, 3);
   });
 
   testWidgets(
