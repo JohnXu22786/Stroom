@@ -563,7 +563,6 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
     required bool isStreaming,
     required bool hasText,
     required bool hasAttachments,
-    required bool expanded,
     required double motionProgress,
   }) {
     final l = AppLocalizations.of(context)!;
@@ -731,6 +730,7 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
           style: IconButton.styleFrom(
             backgroundColor: cs.onSurface.withValues(alpha: .055),
             foregroundColor: cs.primary,
+            tapTargetSize: MaterialTapTargetSize.padded,
           ),
           key: const ValueKey('chat-add'),
           tooltip: l.chatAddMenu,
@@ -779,23 +779,30 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
                   ),
                 ),
         ),
-        if (isStreaming)
-          _buildCompactSendStop(cs, true)
-        else if (expanded)
-          IconButton.filled(
-            key: const ValueKey('chat-send'),
-            icon: const Icon(Icons.arrow_upward_rounded, size: 21),
-            style: IconButton.styleFrom(
-              disabledBackgroundColor: cs.primary.withValues(alpha: .58),
-              disabledForegroundColor: cs.onPrimary,
-            ),
-            tooltip: l.actionSend,
-            onPressed: sendEnabled
-                ? () => _handleSubmitted(_serializedEditorText)
-                : null,
-          )
-        else
-          _buildCompactSendStop(cs, false),
+        IconButton.filled(
+          key: ValueKey(isStreaming ? 'chat-stop' : 'chat-send'),
+          tooltip: isStreaming ? l.chatStopGeneration : l.actionSend,
+          style: IconButton.styleFrom(
+            tapTargetSize: MaterialTapTargetSize.padded,
+            disabledBackgroundColor: cs.surfaceContainerHighest,
+            disabledForegroundColor: cs.onSurfaceVariant,
+          ),
+          icon: isStreaming
+              ? Container(
+                  width: 13,
+                  height: 13,
+                  decoration: BoxDecoration(
+                    color: cs.onPrimary,
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                )
+              : const Icon(Icons.arrow_upward_rounded, size: 21),
+          onPressed: isStreaming
+              ? widget.onStop
+              : sendEnabled
+                  ? () => _handleSubmitted(_serializedEditorText)
+                  : null,
+        ),
       ],
     );
   }
@@ -1021,6 +1028,7 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
     required bool reducedMotion,
   }) {
     final l = AppLocalizations.of(context)!;
+    final lineHeight = MediaQuery.textScalerOf(context).scale(16) * 1.5;
     final inputHeight =
         MediaQuery.textScalerOf(context).scale(48).clamp(48.0, 96.0).toDouble();
     return TweenAnimationBuilder<double>(
@@ -1029,16 +1037,18 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
           reducedMotion ? Duration.zero : const Duration(milliseconds: 220),
       curve: Curves.easeOutCubic,
       builder: (context, progress, _) {
-        final horizontalInset = 52 - 40 * progress;
+        // The surface already contributes 4 dp on each edge.
+        final compactHeight = inputHeight * (1 - progress);
         return Stack(
           key: const ValueKey('chat-composer-motion-layout'),
           clipBehavior: Clip.none,
           children: [
             Padding(
               padding: EdgeInsets.only(
-                left: horizontalInset,
-                right: horizontalInset,
-                bottom: 60 * progress,
+                left: 52 - 40 * progress,
+                right: 52 - 12 * progress,
+                top: 4 * progress,
+                bottom: 52 * progress,
               ),
               child: GestureDetector(
                 behavior: HitTestBehavior.translucent,
@@ -1046,64 +1056,32 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
                 child: SizedBox(
                   key: const ValueKey('chat-input-hit-target'),
                   child: ConstrainedBox(
-                    constraints: BoxConstraints(minHeight: inputHeight),
+                    constraints: BoxConstraints(
+                        minHeight: compactHeight + lineHeight * progress),
                     child: Align(
-                      alignment: progress <= 0
-                          ? Alignment.center
-                          : Alignment(0, -progress),
-                      child: Transform.translate(
-                        offset: Offset(
-                          0,
-                          progress <= 0 ? (inputHeight - 48) / 2 : 0,
-                        ),
-                        child: TextField(
-                          key: _inputTextFieldKey,
-                          contextMenuBuilder: _buildInlineMentionContextMenu,
-                          controller: _textController,
-                          focusNode: _focusNode,
-                          readOnly: _sendingSkillMessage,
-                          groupId: chatComposerTapRegionGroupId,
-                          textInputAction: _isMobile(context)
-                              ? TextInputAction.newline
-                              : TextInputAction.send,
-                          onSubmitted: null,
-                          onChanged: _onTextChanged,
-                          minLines: 1,
-                          maxLines: 4,
-                          decoration: InputDecoration(
-                            isCollapsed: true,
-                            hintText: l.chatMessageHint,
-                            border: InputBorder.none,
-                            contentPadding: EdgeInsets.symmetric(
-                              horizontal: 8 + 8 * progress,
-                              vertical: 8 * progress,
-                            ),
-                            suffixIcon: progress <= 0
-                                ? null
-                                : IgnorePointer(
-                                    ignoring: progress < .98,
-                                    child: ExcludeSemantics(
-                                      excluding: progress < .98,
-                                      child: Opacity(
-                                        opacity: progress,
-                                        child: IconButton(
-                                          icon: Icon(
-                                            Icons.fullscreen,
-                                            size: 20,
-                                            color: cs.primary,
-                                          ),
-                                          tooltip: l.chatFullscreenEdit,
-                                          onPressed:
-                                              _showComposerFullscreenEditor,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                            suffixIconConstraints: const BoxConstraints(
-                              minWidth: 36,
-                              minHeight: 0,
-                            ),
-                          ),
+                      child: TextField(
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodyLarge
+                            ?.copyWith(fontSize: 16, height: 1.5),
+                        key: _inputTextFieldKey,
+                        contextMenuBuilder: _buildInlineMentionContextMenu,
+                        controller: _textController,
+                        focusNode: _focusNode,
+                        readOnly: _sendingSkillMessage,
+                        groupId: chatComposerTapRegionGroupId,
+                        textInputAction: _isMobile(context)
+                            ? TextInputAction.newline
+                            : TextInputAction.send,
+                        onSubmitted: null,
+                        onChanged: _onTextChanged,
+                        minLines: 1,
+                        maxLines: 4,
+                        decoration: InputDecoration(
+                          isCollapsed: true,
+                          hintText: l.chatMessageHint,
+                          border: InputBorder.none,
+                          contentPadding: EdgeInsets.zero,
                         ),
                       ),
                     ),
@@ -1111,90 +1089,48 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
                 ),
               ),
             ),
+            if (progress > 0)
+              Positioned(
+                right: 0,
+                top: 0,
+                width: 40,
+                height: lineHeight + 8,
+                child: IgnorePointer(
+                  ignoring: progress < .98,
+                  child: ExcludeFocus(
+                    excluding: progress < .98,
+                    child: ExcludeSemantics(
+                      excluding: progress < .98,
+                      child: Opacity(
+                        opacity: progress,
+                        child: IconButton(
+                          padding: const EdgeInsets.only(right: 8),
+                          icon: Icon(Icons.fullscreen,
+                              size: 20, color: cs.primary),
+                          tooltip: l.chatFullscreenEdit,
+                          onPressed: _showComposerFullscreenEditor,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             Positioned(
               left: 0,
               right: 0,
-              bottom: 0,
+              bottom: (inputHeight - 48) / 2 * (1 - progress),
               height: 48,
               child: _buildChipsSettingsRow(
                 cs: cs,
                 isStreaming: isStreaming,
                 hasText: hasText,
                 hasAttachments: hasAttachments,
-                expanded: expanded,
                 motionProgress: progress,
               ),
             ),
           ],
         );
       },
-    );
-  }
-
-  Widget _buildCompactSendStop(ColorScheme cs, bool isStreaming) {
-    final l10n = AppLocalizations.of(context)!;
-    final enabled = widget.canSubmit?.call() != false &&
-        _savingImages.isEmpty &&
-        _pendingAttachmentImports.isEmpty &&
-        _cameraCapturePreview == null &&
-        (_textController.text.trim().isNotEmpty ||
-            _pendingAttachments.isNotEmpty);
-    final label = isStreaming ? l10n.chatStopGeneration : l10n.actionSend;
-    const stopCircle = Color(0xFF99B4EF);
-    const stopSquare = Color(0xFF111E39);
-    return Semantics(
-      button: true,
-      enabled: isStreaming ? widget.onStop != null : enabled,
-      label: label,
-      child: Tooltip(
-        message: label,
-        child: SizedBox(
-          width: 48,
-          height: 48,
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              key: ValueKey(isStreaming ? 'chat-stop' : 'chat-send'),
-              customBorder: const CircleBorder(),
-              onTap: isStreaming
-                  ? widget.onStop
-                  : enabled
-                      ? () => _handleSubmitted(_serializedEditorText)
-                      : null,
-              child: Center(
-                child: Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: isStreaming
-                        ? stopCircle
-                        : enabled
-                            ? cs.primary
-                            : cs.surfaceContainerHighest,
-                  ),
-                  child: Center(
-                    child: isStreaming
-                        ? Container(
-                            width: 13,
-                            height: 13,
-                            decoration: BoxDecoration(
-                              color: stopSquare,
-                              borderRadius: BorderRadius.circular(3),
-                            ),
-                          )
-                        : Icon(
-                            Icons.arrow_upward_rounded,
-                            size: 21,
-                            color: enabled ? cs.onPrimary : cs.onSurfaceVariant,
-                          ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

@@ -51,6 +51,82 @@ void main() {
       await tester.binding.setSurfaceSize(const Size(1200, 2000));
     }
 
+    testWidgets('composer keeps equal action insets across focus changes',
+        (tester) async {
+      await tester.pumpWidget(createChatTestApp());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      final field = find.byType(TextField).first;
+      final add = find.byKey(const ValueKey('chat-add'));
+      final send = find.byKey(const ValueKey('chat-send'));
+      final circle = find.descendant(of: send, matching: find.byType(Material));
+      final disabled =
+          Theme.of(tester.element(send)).colorScheme.surfaceContainerHighest;
+      for (final focused in [false, true, false]) {
+        if (focused) {
+          await tester.tap(field);
+        } else {
+          tester.widget<TextField>(field).focusNode!.unfocus();
+        }
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        final surface = tester.getRect(find
+            .descendant(
+              of: find.byKey(const ValueKey('chat-composer-surface')),
+              matching: find.byType(DecoratedBox),
+            )
+            .first);
+        final text = tester.getRect(find.byType(EditableText).first);
+        expect(surface.height, focused ? 88 : 56);
+        expect(tester.getSize(add), const Size.square(48));
+        expect(tester.getSize(send), const Size.square(48));
+        expect(tester.getSize(circle), const Size.square(40));
+        expect(tester.widget<Material>(circle).color, disabled);
+        expect(tester.getCenter(add).dx - surface.left, 28);
+        expect(surface.right - tester.getCenter(send).dx, 28);
+        expect(surface.bottom - tester.getCenter(send).dy, 28);
+        expect(text.left - surface.left, focused ? 16 : 56);
+        expect(surface.right - text.right, focused ? 44 : 56);
+        if (focused) {
+          expect(text.top - surface.top, 8);
+          expect(tester.getRect(circle).top - text.bottom, 8);
+        }
+      }
+    });
+
+    testWidgets('scaled multiline input keeps fullscreen beside the first line',
+        (tester) async {
+      await tester.binding.setSurfaceSize(const Size(320, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(createChatTestApp(theme: ThemeData.dark()));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      final field = find.byType(TextField).first;
+      await tester.enterText(field, 'a\nb\nc\nd\ne');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      final editable = find.byType(EditableText).first;
+      final text = tester.getRect(editable);
+      final fullscreen = find.byIcon(Icons.fullscreen);
+      expect(text.height, 192);
+      expect(tester.getCenter(fullscreen).dy, text.top + 24);
+      expect(tester.getCenter(fullscreen).dx,
+          tester.getCenter(find.byKey(const ValueKey('chat-send'))).dx);
+      await tester.tapAt(text.topRight + const Offset(-1, 24));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(Dialog), findsNothing);
+      await tester.tap(fullscreen);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(
+          find.descendant(
+              of: find.byType(Dialog), matching: find.text('a\nb\nc\nd\ne')),
+          findsOneWidget);
+    });
+
     testWidgets('compact input hint is centered with the action icons', (
       tester,
     ) async {

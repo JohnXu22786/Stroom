@@ -2859,12 +2859,8 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
                           constraints.maxWidth < 360 ? 8 : 12,
                           8,
                         ),
-                        padding: expanded
-                            ? EdgeInsets.all(shortHeightViewport ? 4 : 6)
-                            : const EdgeInsets.symmetric(
-                                horizontal: 4,
-                                vertical: 2,
-                              ),
+                        // The 0.5 dp border completes the 4 dp inset.
+                        padding: const EdgeInsets.all(3.5),
                         decoration: BoxDecoration(
                           color: cs.brightness == Brightness.light
                               ? cs.surfaceContainerLowest

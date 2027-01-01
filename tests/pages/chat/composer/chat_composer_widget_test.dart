@@ -57,9 +57,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
 
     final send = find.byKey(const ValueKey('chat-send'));
-    final semantics = tester.getSemantics(
-      find.ancestor(of: send, matching: find.byType(Semantics)).first,
-    );
+    final semantics = tester.getSemantics(send);
     expect(semantics.hasFlag(SemanticsFlag.hasEnabledState), isTrue);
     expect(semantics.hasFlag(SemanticsFlag.isEnabled), isFalse);
   });
@@ -935,20 +933,17 @@ void main() {
       final stop = find.byKey(const ValueKey('chat-stop'));
       expect(stop, findsOneWidget);
       expect(tester.getSize(stop), const Size(48, 48));
-      final stopSemantics = tester.getSemantics(
-        find.ancestor(of: stop, matching: find.byType(Semantics)).first,
-      );
+      final stopSemantics = tester.getSemantics(stop);
       expect(stopSemantics.hasFlag(SemanticsFlag.isEnabled), isTrue);
-      final stopLayers = find.descendant(
-        of: stop,
-        matching: find.byType(Container),
-      );
-      final stopCircle = tester.widget<Container>(stopLayers.first);
+      final circle = find.descendant(of: stop, matching: find.byType(Material));
+      expect(tester.getSize(circle), const Size.square(40));
       expect(
-        (stopCircle.decoration! as BoxDecoration).color,
-        const Color(0xFF99B4EF),
+        tester.widget<Material>(circle).color,
+        Theme.of(tester.element(stop)).colorScheme.primary,
       );
-      expect(tester.getSize(stopLayers.at(1)), const Size(13, 13));
+      final square =
+          find.descendant(of: stop, matching: find.byType(Container));
+      expect(tester.getSize(square), const Size(13, 13));
       expect(tester.takeException(), isNull);
 
       // Send button should NOT be visible during streaming
