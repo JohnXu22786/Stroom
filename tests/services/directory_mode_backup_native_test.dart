@@ -135,6 +135,8 @@ void main() {
     });
 
     final files = await DirectoryMode.store('files');
+    await files.write('voice.wav', Uint8List.fromList([5]), exact: true);
+    await files.write('voice.wav.TXT', Uint8List.fromList([6]), exact: true);
     await files.write('Lesson.wav', Uint8List.fromList([1]), exact: true);
     await files.write('lesson.wav.txt', Uint8List.fromList([2]), exact: true);
     const audioOnly = BackupSelection(
@@ -182,6 +184,9 @@ void main() {
           await File(outputPath).readAsBytes(),
         );
         for (final archive in [buffered, streamed]) {
+          final names = archive.files.map((entry) => entry.name);
+          expect(names.contains('tts_audio/voice.wav.TXT'), selection.audio);
+          expect(names, isNot(contains('texts/voice.wav.TXT')));
           expect(
             archive.files.any((entry) => entry.name == 'tts_audio/Lesson.wav'),
             selection.audio,

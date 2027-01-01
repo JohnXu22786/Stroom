@@ -2943,6 +2943,56 @@ void main() {
     expect(await existingAudio.readAsBytes(), [7]);
   });
 
+  for (final streaming in [false, true]) {
+    test(
+        'unified audio replacement respects live companions (streaming: $streaming)',
+        () async {
+      DirectoryMode.unified = true;
+      DirectoryMode.enabled = true;
+      const audioOnly = BackupSelection(
+        chatRecordsAndAttachments: false,
+        settings: false,
+        pictures: false,
+        audio: true,
+        videos: false,
+        texts: false,
+        tasks: false,
+        ankiData: false,
+        browserCookies: false,
+      );
+      final files = await DirectoryMode.store('files');
+      final avi =
+          await File('tests/fixtures/catcatch/audio_only.avi').readAsBytes();
+      await files.write('clip.avi', avi, exact: true);
+      await files.write('solo.wav', Uint8List.fromList([6]), exact: true);
+      await files.write('voice.wav', Uint8List.fromList([1]), exact: true);
+      await files.write('voice.wav.txt', Uint8List.fromList([2]), exact: true);
+      final bytes =
+          await BackupService.buildBackupBytesForTest(selection: audioOnly);
+
+      await files.write('solo.wav.txt', Uint8List.fromList([7]), exact: true);
+      await files.write('clip.avi.TXT', Uint8List.fromList([3]), exact: true);
+      await files.write('voice.wav.txt.txt', Uint8List.fromList([4]),
+          exact: true);
+      await files.write('voice.wav.txt', Uint8List.fromList([5]),
+          replace: true);
+      if (streaming) {
+        final zip = await File('$workDir/audio.zip').writeAsBytes(bytes);
+        await BackupService.restoreBackup(zip.path, selection: audioOnly);
+      } else {
+        await BackupService.restoreFromBytesForTest(bytes,
+            selection: audioOnly);
+      }
+      expect(await files.read('clip.avi'), avi);
+      final restored = await files.scanFiles();
+      expect(restored.keys, isNot(contains('clip.avi.TXT')));
+      expect(restored.keys, isNot(contains('solo.wav.txt')));
+      expect(await files.read('solo.wav'), [6]);
+      expect(await files.read('voice.wav.txt'), [2]);
+      expect(await files.read('voice.wav.txt.txt'), [4]);
+    });
+  }
+
   test('unified selective restore rejects new audio and text pair collisions',
       () async {
     DirectoryMode.unified = true;
