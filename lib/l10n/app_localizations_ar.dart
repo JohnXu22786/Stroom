@@ -1698,6 +1698,77 @@ class AppLocalizationsAr extends AppLocalizations {
   String get chatAttachment => 'مرفق';
 
   @override
+  String get chatAttachmentTrayExpand => 'توسيع المرفقات';
+
+  @override
+  String get chatAttachmentTrayCollapse => 'طي المرفقات';
+
+  @override
+  String chatAttachmentTrayImageCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count صورة',
+      many: '$count صورة',
+      few: '$count صور',
+      two: 'صورتان',
+      one: 'صورة واحدة',
+      zero: 'لا صور',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatAttachmentTrayVideoCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count فيديو',
+      many: '$count فيديو',
+      few: '$count فيديوهات',
+      two: 'فيديوهان',
+      one: 'فيديو واحد',
+      zero: 'لا فيديوهات',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatAttachmentTrayAudioCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ملف صوتي',
+      many: '$count ملف صوتي',
+      few: '$count ملفات صوتية',
+      two: 'ملفان صوتيان',
+      one: 'ملف صوتي واحد',
+      zero: 'لا ملفات صوتية',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatAttachmentTrayFileCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ملف',
+      many: '$count ملف',
+      few: '$count ملفات',
+      two: 'ملفان',
+      one: 'ملف واحد',
+      zero: 'لا ملفات',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatAttachmentTraySelected(Object count) {
+    return 'المرفقات المحددة · $count';
+  }
+
+  @override
   String get chatAttachmentDetails => 'تفاصيل المرفق';
 
   @override
@@ -15144,6 +15215,77 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String get chatAttachment => 'مرفق';
+
+  @override
+  String get chatAttachmentTrayExpand => 'توسيع المرفقات';
+
+  @override
+  String get chatAttachmentTrayCollapse => 'طي المرفقات';
+
+  @override
+  String chatAttachmentTrayImageCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count صورة',
+      many: '$count صورة',
+      few: '$count صور',
+      two: 'صورتان',
+      one: 'صورة واحدة',
+      zero: 'لا صور',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatAttachmentTrayVideoCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count فيديو',
+      many: '$count فيديو',
+      few: '$count فيديوهات',
+      two: 'فيديوهان',
+      one: 'فيديو واحد',
+      zero: 'لا فيديوهات',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatAttachmentTrayAudioCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ملف صوتي',
+      many: '$count ملف صوتي',
+      few: '$count ملفات صوتية',
+      two: 'ملفان صوتيان',
+      one: 'ملف صوتي واحد',
+      zero: 'لا ملفات صوتية',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatAttachmentTrayFileCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ملف',
+      many: '$count ملف',
+      few: '$count ملفات',
+      two: 'ملفان',
+      one: 'ملف واحد',
+      zero: 'لا ملفات',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatAttachmentTraySelected(Object count) {
+    return 'المرفقات المحددة · $count';
+  }
 
   @override
   String get chatAttachmentDetails => 'تفاصيل المرفق';

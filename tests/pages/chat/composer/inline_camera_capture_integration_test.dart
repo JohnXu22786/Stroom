@@ -13,7 +13,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/pages/chat/composer/chat_composer_widget.dart';
 import 'package:stroom/utils/chat_thumbnail_loader.dart';
-import 'package:stroom/widgets/file_preview.dart';
 import 'package:stroom/widgets/inline_camera_capture.dart';
 
 Future<void> _pumpUntilVisible(WidgetTester tester, Finder finder) async {
@@ -75,9 +74,8 @@ void main() {
     await tester.tap(input);
     await tester.enterText(input, 'draft text');
     await tester.pump();
-    final focusNode = tester
-        .widget<EditableText>(find.byType(EditableText).first)
-        .focusNode;
+    final focusNode =
+        tester.widget<EditableText>(find.byType(EditableText).first).focusNode;
     expect(focusNode.hasFocus, isTrue);
 
     await tester.tap(find.byKey(const ValueKey('chat-add')));
@@ -189,8 +187,8 @@ void main() {
       (widget) =>
           widget.key is ValueKey<String> &&
           (widget.key! as ValueKey<String>).value.startsWith(
-            'camera_capture_preview_item',
-          ),
+                'camera_capture_preview_item',
+              ),
     );
     expect(cameraPreview, findsNothing);
     await tester.tap(find.byKey(const ValueKey('inline-camera-confirm')));
@@ -201,19 +199,17 @@ void main() {
       find.descendant(of: cameraPreview, matching: find.byType(Image)),
       findsOneWidget,
     );
-    final handoffBytes =
-        (tester
-                    .widget<Image>(
-                      find
-                          .descendant(
-                            of: cameraPreview,
-                            matching: find.byType(Image),
-                          )
-                          .first,
-                    )
-                    .image
-                as MemoryImage)
-            .bytes;
+    final handoffBytes = (tester
+            .widget<Image>(
+              find
+                  .descendant(
+                    of: cameraPreview,
+                    matching: find.byType(Image),
+                  )
+                  .first,
+            )
+            .image as MemoryImage)
+        .bytes;
 
     await tester.pump(const Duration(milliseconds: 175));
     expect(
@@ -230,28 +226,27 @@ void main() {
       () => Future<void>.delayed(const Duration(milliseconds: 75)),
     );
     await tester.pump();
-    await _pumpUntilVisible(tester, find.byType(FilePreviewChip));
+    await _pumpUntilVisible(tester, find.byType(ChatThumbnailPreview));
     await tester.pump(const Duration(milliseconds: 100));
     final finalChipImage = tester.widget<Image>(
       find
           .descendant(
-            of: find.byType(FilePreviewChip),
+            of: cameraPreview,
             matching: find.byType(Image),
           )
           .first,
     );
     expect((finalChipImage.image as MemoryImage).bytes, handoffBytes);
     expect(thumbnailDiskRead.isCompleted, isFalse);
-    final cameraMotionWrappers = tester
-        .widgetList<Padding>(find.byType(Padding))
-        .where(
-          (padding) =>
-              padding.key?.runtimeType ==
-                  const ValueKey<String>('').runtimeType &&
-              (padding.key as ValueKey<String>).value.startsWith(
-                'camera_capture_preview_item_',
-              ),
-        );
+    final cameraMotionWrappers =
+        tester.widgetList<Padding>(find.byType(Padding)).where(
+              (padding) =>
+                  padding.key?.runtimeType ==
+                      const ValueKey<String>('').runtimeType &&
+                  (padding.key as ValueKey<String>).value.startsWith(
+                        'camera_capture_preview_item_',
+                      ),
+            );
     expect(cameraMotionWrappers, hasLength(1));
   });
 }

@@ -1625,6 +1625,37 @@ class AppLocalizationsKo extends AppLocalizations {
   String get chatAttachment => '첨부 파일';
 
   @override
+  String get chatAttachmentTrayExpand => '첨부 파일 펼치기';
+
+  @override
+  String get chatAttachmentTrayCollapse => '첨부 파일 접기';
+
+  @override
+  String chatAttachmentTrayImageCount(num count) {
+    return '이미지 $count개';
+  }
+
+  @override
+  String chatAttachmentTrayVideoCount(num count) {
+    return '동영상 $count개';
+  }
+
+  @override
+  String chatAttachmentTrayAudioCount(num count) {
+    return '오디오 파일 $count개';
+  }
+
+  @override
+  String chatAttachmentTrayFileCount(num count) {
+    return '파일 $count개';
+  }
+
+  @override
+  String chatAttachmentTraySelected(Object count) {
+    return '선택한 첨부 파일 · $count';
+  }
+
+  @override
   String get chatAttachmentDetails => '첨부 파일 세부정보';
 
   @override
@@ -14620,6 +14651,37 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get chatAttachment => '첨부 파일';
+
+  @override
+  String get chatAttachmentTrayExpand => '첨부 파일 펼치기';
+
+  @override
+  String get chatAttachmentTrayCollapse => '첨부 파일 접기';
+
+  @override
+  String chatAttachmentTrayImageCount(num count) {
+    return '이미지 $count개';
+  }
+
+  @override
+  String chatAttachmentTrayVideoCount(num count) {
+    return '동영상 $count개';
+  }
+
+  @override
+  String chatAttachmentTrayAudioCount(num count) {
+    return '오디오 파일 $count개';
+  }
+
+  @override
+  String chatAttachmentTrayFileCount(num count) {
+    return '파일 $count개';
+  }
+
+  @override
+  String chatAttachmentTraySelected(Object count) {
+    return '선택한 첨부 파일 · $count';
+  }
 
   @override
   String get chatAttachmentDetails => '첨부 파일 세부정보';

@@ -699,6 +699,7 @@ void main() {
       final original = await addImage(tester, 'original');
       await pumpComposer(tester, editingAttachment: original);
       final newlyAdded = await addImage(tester, 'newly-added');
+      await tester.pumpAndSettle();
 
       await tester.tap(
         find.descendant(
@@ -741,6 +742,7 @@ void main() {
         editingAttachment: original,
         conversationId: 'original-conversation',
       );
+      await tester.pumpAndSettle();
 
       await tester.tap(
         find.descendant(

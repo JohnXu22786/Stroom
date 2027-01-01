@@ -2887,6 +2887,48 @@ abstract class AppLocalizations {
   /// **'Attachment'**
   String get chatAttachment;
 
+  /// No description provided for @chatAttachmentTrayExpand.
+  ///
+  /// In en, this message translates to:
+  /// **'Expand attachments'**
+  String get chatAttachmentTrayExpand;
+
+  /// No description provided for @chatAttachmentTrayCollapse.
+  ///
+  /// In en, this message translates to:
+  /// **'Collapse attachments'**
+  String get chatAttachmentTrayCollapse;
+
+  /// No description provided for @chatAttachmentTrayImageCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} image} other{{count} images}}'**
+  String chatAttachmentTrayImageCount(num count);
+
+  /// No description provided for @chatAttachmentTrayVideoCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} video} other{{count} videos}}'**
+  String chatAttachmentTrayVideoCount(num count);
+
+  /// No description provided for @chatAttachmentTrayAudioCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} audio file} other{{count} audio files}}'**
+  String chatAttachmentTrayAudioCount(num count);
+
+  /// No description provided for @chatAttachmentTrayFileCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} file} other{{count} files}}'**
+  String chatAttachmentTrayFileCount(num count);
+
+  /// No description provided for @chatAttachmentTraySelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected attachments · {count}'**
+  String chatAttachmentTraySelected(Object count);
+
   /// No description provided for @chatAttachmentDetails.
   ///
   /// In en, this message translates to:

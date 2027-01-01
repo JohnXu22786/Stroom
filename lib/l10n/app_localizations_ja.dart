@@ -1611,6 +1611,37 @@ class AppLocalizationsJa extends AppLocalizations {
   String get chatAttachment => 'アタッチメント';
 
   @override
+  String get chatAttachmentTrayExpand => '添付ファイルを展開';
+
+  @override
+  String get chatAttachmentTrayCollapse => '添付ファイルを折りたたむ';
+
+  @override
+  String chatAttachmentTrayImageCount(num count) {
+    return '$count 枚の画像';
+  }
+
+  @override
+  String chatAttachmentTrayVideoCount(num count) {
+    return '$count 本の動画';
+  }
+
+  @override
+  String chatAttachmentTrayAudioCount(num count) {
+    return '$count 個の音声ファイル';
+  }
+
+  @override
+  String chatAttachmentTrayFileCount(num count) {
+    return '$count 個のファイル';
+  }
+
+  @override
+  String chatAttachmentTraySelected(Object count) {
+    return '選択した添付ファイル · $count';
+  }
+
+  @override
   String get chatAttachmentDetails => '添付ファイルの詳細';
 
   @override
@@ -14614,6 +14645,37 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get chatAttachment => 'アタッチメント';
+
+  @override
+  String get chatAttachmentTrayExpand => '添付ファイルを展開';
+
+  @override
+  String get chatAttachmentTrayCollapse => '添付ファイルを折りたたむ';
+
+  @override
+  String chatAttachmentTrayImageCount(num count) {
+    return '$count 枚の画像';
+  }
+
+  @override
+  String chatAttachmentTrayVideoCount(num count) {
+    return '$count 本の動画';
+  }
+
+  @override
+  String chatAttachmentTrayAudioCount(num count) {
+    return '$count 個の音声ファイル';
+  }
+
+  @override
+  String chatAttachmentTrayFileCount(num count) {
+    return '$count 個のファイル';
+  }
+
+  @override
+  String chatAttachmentTraySelected(Object count) {
+    return '選択した添付ファイル · $count';
+  }
 
   @override
   String get chatAttachmentDetails => '添付ファイルの詳細';
