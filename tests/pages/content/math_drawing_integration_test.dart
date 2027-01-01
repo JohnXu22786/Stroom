@@ -50,6 +50,12 @@ void main() {
           find.byType(MathDrawingPage),
         );
         expect(workspace.options.showScaffold, isFalse);
+        expect(workspace.options.persistence.enabled, isFalse);
+        expect(workspace.options.presentation.reserveFormulaRow, isTrue);
+        expect(
+          workspace.options.presentation.labels.fallbackToEnglish,
+          isFalse,
+        );
         final controller = workspace.controller!;
         expect(controller.activeView, ViewMode.mode2D);
 
@@ -88,11 +94,44 @@ void main() {
         await tester.pumpAndSettle();
         expect(controller.activeView, ViewMode.mode2D);
 
+        await tester.tap(find.byTooltip('公式操作').first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('打开数学键盘'));
+        await tester.pumpAndSettle();
+        expect(find.byType(MathKeyboard), findsOneWidget);
+
+        await tester.tap(find.byType(BackButton));
+        await tester.pumpAndSettle();
+        expect(find.byType(StroomMathPage), findsOneWidget);
+        expect(controller.snapshot, isNotNull);
+        expect(find.byType(MathKeyboard), findsNothing);
+
         await tester.tap(find.byType(BackButton));
         await tester.pumpAndSettle();
         expect(controller.snapshot, isNull);
         expect(mathModule, findsOneWidget);
         expect(tester.takeException(), isNull);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: const Locale('en'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: const StroomMathPage(),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final englishWorkspace = tester.widget<MathDrawingPage>(
+          find.byType(MathDrawingPage),
+        );
+        expect(
+          englishWorkspace.options.presentation.labels.fallbackToEnglish,
+          isTrue,
+        );
+        expect(
+          englishWorkspace.options.presentation.labels.formulaLabel,
+          'Formula {index}',
+        );
       } finally {
         debugDefaultTargetPlatformOverride = null;
       }

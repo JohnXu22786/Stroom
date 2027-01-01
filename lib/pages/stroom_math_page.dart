@@ -16,9 +16,42 @@ class _StroomMathPageState extends State<StroomMathPage> {
   final _controller = MathDrawingController();
   final _editorKey = GlobalKey<MathDrawingPageState>();
 
+  MathWorkspaceLabels _workspaceLabels(AppLocalizations strings) {
+    final isChinese = strings.localeName.startsWith('zh');
+    return MathWorkspaceLabels(
+      pageTitle: strings.homeMathTitle,
+      addFormula: isChinese ? '添加公式' : 'Add formula',
+      view2D: '2D',
+      view3D: '3D',
+      removeFormulaTitle: strings.delete,
+      confirmRemoveFormula: isChinese
+          ? '确定要删除"公式 {index}"吗？'
+          : 'Delete formula {index}?',
+      selectColorTitle: isChinese ? '选择颜色' : 'Select color',
+      cancel: strings.cancel,
+      removeFormula: strings.delete,
+      removeFormulaTooltip: isChinese ? '删除公式' : 'Delete formula',
+      hideFormula: isChinese ? '隐藏公式' : 'Hide formula',
+      showFormula: isChinese ? '显示公式' : 'Show formula',
+      plotFormula: isChinese ? '绘制' : 'Plot',
+      fit2DCanvas: isChinese ? '缩放至适合' : 'Fit to view',
+      zoomIn: isChinese ? '放大' : 'Zoom in',
+      zoomOut: isChinese ? '缩小' : 'Zoom out',
+      formulaLabel: isChinese ? '公式 {index}' : 'Formula {index}',
+      formulaColorLabel: isChinese ? '公式颜色 {index}' : 'Formula color {index}',
+      translate: (sourceText) => switch (sourceText) {
+        '取消' => strings.cancel,
+        '删除' => strings.delete,
+        _ => sourceText,
+      },
+      fallbackToEnglish: !isChinese,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context)!;
+    final labels = _workspaceLabels(strings);
     return Scaffold(
       appBar: AppBar(
         scrolledUnderElevation: 0,
@@ -36,7 +69,19 @@ class _StroomMathPageState extends State<StroomMathPage> {
         child: MathDrawingPage(
           key: _editorKey,
           controller: _controller,
-          options: const MathWorkspaceOptions(showScaffold: false),
+          initialMathematicalMode: false,
+          options: MathWorkspaceOptions(
+            persistence: const MathWorkspacePersistence(enabled: false),
+            showScaffold: false,
+            presentation: MathWorkspacePresentation(
+              reserveFormulaRow: true,
+              labels: labels,
+              errorBuilder: (context, message) => Tooltip(
+                message: message,
+                child: ConstrainedText(strings.mathParseError, maxLines: 1),
+              ),
+            ),
+          ),
         ),
       ),
     );
