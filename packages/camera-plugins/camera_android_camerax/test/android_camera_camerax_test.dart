@@ -67,6 +67,19 @@ void main() {
   setUp(() {
     PigeonOverrides.pigeon_reset();
     GenericsPigeonOverrides.reset();
+    PigeonOverrides.cameraSize_new = CameraSize.pigeon_detached;
+    PigeonOverrides.resolutionStrategy_new =
+        ({
+          required CameraSize boundSize,
+          required ResolutionStrategyFallbackRule fallbackRule,
+        }) => MockResolutionStrategy();
+    PigeonOverrides.aspectRatioStrategy_new =
+        ({
+          required AspectRatio preferredAspectRatio,
+          required AspectRatioStrategyFallbackRule fallbackRule,
+        }) => MockAspectRatioStrategy();
+    PigeonOverrides.resolutionFilter_createWithOnePreferredSize =
+        ({required CameraSize preferredSize}) => MockResolutionFilter();
     // ImageCapture now always requests an independent highest-size selector.
     PigeonOverrides.resolutionStrategy_highestAvailableStrategy =
         MockResolutionStrategy();
@@ -215,6 +228,7 @@ void main() {
         ({
           int? targetRotation,
           CameraXFlashMode? flashMode,
+          dynamic cameraInfo,
           ResolutionSelector? resolutionSelector,
         }) {
           final mockImageCapture = MockImageCapture();
@@ -648,6 +662,7 @@ void main() {
           ({
             int? targetRotation,
             CameraXFlashMode? flashMode,
+            dynamic cameraInfo,
             ResolutionSelector? resolutionSelector,
           }) {
             return mockImageCapture;
@@ -771,7 +786,7 @@ void main() {
       when(
         mockProcessCameraProvider.bindToLifecycle(
           mockBackCameraSelector,
-          <UseCase>[mockPreview, mockImageCapture, mockImageAnalysis],
+          <UseCase>[mockPreview, mockImageCapture],
         ),
       ).thenAnswer((_) async => mockCamera);
       when(mockCamera.getCameraInfo()).thenAnswer((_) async => mockCameraInfo);
@@ -833,10 +848,14 @@ void main() {
       // createCamera.
       final mockProcessCameraProvider = MockProcessCameraProvider();
       final mockCameraInfo = MockCameraInfo();
+      List<UseCase>? lastBoundUseCases;
 
-      when(
-        mockProcessCameraProvider.bindToLifecycle(any, any),
-      ).thenAnswer((_) async => mockCamera);
+      when(mockProcessCameraProvider.bindToLifecycle(any, any)).thenAnswer((
+        invocation,
+      ) async {
+        lastBoundUseCases = invocation.positionalArguments[1] as List<UseCase>;
+        return mockCamera;
+      });
       when(mockCamera.getCameraInfo()).thenAnswer((_) async => mockCameraInfo);
       when(
         mockCameraInfo.getCameraState(),
@@ -856,31 +875,31 @@ void main() {
         );
         await camera.initializeCamera(flutterSurfaceTextureId);
 
-        late final CameraSize? expectedBoundSize;
+        late final CameraSize? expectedAnalysisSize;
 
         switch (resolutionPreset) {
           case ResolutionPreset.low:
-            expectedBoundSize = CameraSize.pigeon_detached(
+            expectedAnalysisSize = CameraSize.pigeon_detached(
               width: 320,
               height: 240,
             );
           case ResolutionPreset.medium:
-            expectedBoundSize = CameraSize.pigeon_detached(
+            expectedAnalysisSize = CameraSize.pigeon_detached(
               width: 720,
               height: 480,
             );
           case ResolutionPreset.high:
-            expectedBoundSize = CameraSize.pigeon_detached(
+            expectedAnalysisSize = CameraSize.pigeon_detached(
               width: 1280,
               height: 720,
             );
           case ResolutionPreset.veryHigh:
-            expectedBoundSize = CameraSize.pigeon_detached(
+            expectedAnalysisSize = CameraSize.pigeon_detached(
               width: 1920,
               height: 1080,
             );
           case ResolutionPreset.ultraHigh:
-            expectedBoundSize = CameraSize.pigeon_detached(
+            expectedAnalysisSize = CameraSize.pigeon_detached(
               width: 3840,
               height: 2160,
             );
@@ -893,8 +912,8 @@ void main() {
             .resolutionSelector!
             .resolutionStrategy!
             .getBoundSize();
-        expect(previewSize?.width, equals(expectedBoundSize.width));
-        expect(previewSize?.height, equals(expectedBoundSize.height));
+        expect(previewSize?.width, 960);
+        expect(previewSize?.height, 720);
         expect(
           await camera.preview!.resolutionSelector!.resolutionStrategy!
               .getFallbackRule(),
@@ -913,25 +932,28 @@ void main() {
             .resolutionSelector!
             .resolutionStrategy!
             .getBoundSize();
-        expect(imageAnalysisSize?.width, equals(expectedBoundSize.width));
-        expect(imageAnalysisSize?.height, equals(expectedBoundSize.height));
+        expect(imageAnalysisSize?.width, equals(expectedAnalysisSize.width));
+        expect(imageAnalysisSize?.height, equals(expectedAnalysisSize.height));
         expect(
           await camera.imageAnalysis!.resolutionSelector!.resolutionStrategy!
               .getFallbackRule(),
           ResolutionStrategyFallbackRule.closestLowerThenHigher,
         );
       }
+      expect(lastBoundUseCases, isNot(contains(camera.imageAnalysis)));
 
       // Test max case.
-      await camera.createCamera(
+      final maxCameraId = await camera.createCamera(
         testCameraDescription,
         ResolutionPreset.max,
         enableAudio: true,
       );
+      await camera.initializeCamera(maxCameraId);
 
       expect(
-        camera.preview!.resolutionSelector!.resolutionStrategy,
-        equals(ResolutionStrategy.highestAvailableStrategy),
+        await camera.preview!.resolutionSelector!.resolutionStrategy!
+            .getBoundSize(),
+        isNotNull,
       );
       expect(
         camera.imageCapture!.resolutionSelector!.resolutionStrategy,
@@ -949,42 +971,15 @@ void main() {
       );
       await camera.initializeCamera(flutterSurfaceTextureId);
 
-      expect(camera.preview!.resolutionSelector, isNull);
+      expect(camera.preview!.resolutionSelector, isNotNull);
       expect(
         camera.imageCapture!.resolutionSelector!.resolutionStrategy,
         equals(ResolutionStrategy.highestAvailableStrategy),
       );
       expect(camera.imageAnalysis!.resolutionSelector, isNull);
 
-      // Retry only a CameraX unsupported-combination error. The session's
-      // preview and analysis use cases remain at their requested preset.
+      // Resolution retries happen natively with the original texture.
       var bindAttempts = 0;
-      when(mockProcessCameraProvider.bindToLifecycle(any, any)).thenAnswer((
-        _,
-      ) async {
-        bindAttempts++;
-        if (bindAttempts == 1) {
-          throw PlatformException(
-            code: 'IllegalArgumentException',
-            message: 'No supported resolution combination.',
-          );
-        }
-        return mockCamera;
-      });
-      when(mockProcessCameraProvider.unbind(any)).thenAnswer((_) async {});
-      final retryCameraId = await camera.createCamera(
-        testCameraDescription,
-        ResolutionPreset.high,
-        enableAudio: enableAudio,
-      );
-      await camera.initializeCamera(retryCameraId);
-      expect(bindAttempts, 2);
-      expect(
-        camera.imageCapture!.resolutionSelector,
-        same(camera.preview!.resolutionSelector),
-      );
-      verify(mockProcessCameraProvider.unbind(any)).called(1);
-
       // Transport/lifecycle failures must surface unchanged and must not
       // release or recreate the session.
       clearInteractions(mockProcessCameraProvider);
@@ -992,7 +987,6 @@ void main() {
         code: 'channel-error',
         message: 'CameraX channel unavailable.',
       );
-      bindAttempts = 0;
       when(mockProcessCameraProvider.bindToLifecycle(any, any)).thenAnswer((
         _,
       ) async {
@@ -1095,7 +1089,10 @@ void main() {
         }
 
         if (expectedPreferredResolution == null) {
-          expect(camera.preview!.resolutionSelector!.resolutionFilter, isNull);
+          expect(
+            camera.preview!.resolutionSelector!.resolutionFilter,
+            isNotNull,
+          );
           expect(
             camera.imageCapture!.resolutionSelector!.resolutionStrategy,
             equals(ResolutionStrategy.highestAvailableStrategy),
@@ -1107,14 +1104,9 @@ void main() {
           continue;
         }
 
-        expect(
-          lastSetPreferredSize?.width,
-          equals(expectedPreferredResolution.width),
-        );
-        expect(
-          lastSetPreferredSize?.height,
-          equals(expectedPreferredResolution.height),
-        );
+        expect(camera.preview!.resolutionSelector!.resolutionFilter, isNotNull);
+        expect(lastSetPreferredSize?.width, 960);
+        expect(lastSetPreferredSize?.height, 720);
 
         final CameraSize? imageAnalysisSize = await camera
             .imageAnalysis!
@@ -1138,7 +1130,7 @@ void main() {
       );
       await camera.initializeCamera(flutterSurfaceTextureId);
 
-      expect(camera.preview!.resolutionSelector, isNull);
+      expect(camera.preview!.resolutionSelector, isNotNull);
       expect(
         camera.imageCapture!.resolutionSelector!.resolutionStrategy,
         equals(ResolutionStrategy.highestAvailableStrategy),
@@ -1205,23 +1197,23 @@ void main() {
           case ResolutionPreset.max:
         }
 
-        if (expectedAspectRatio == null) {
-          expect(
-            await camera.preview!.resolutionSelector!.getAspectRatioStrategy(),
-            equals(AspectRatioStrategy.ratio_4_3FallbackAutoStrategy),
-          );
-          expect(
-            await camera.imageAnalysis!.resolutionSelector!
-                .getAspectRatioStrategy(),
-            equals(AspectRatioStrategy.ratio_4_3FallbackAutoStrategy),
-          );
-          continue;
-        }
-
         final AspectRatioStrategy previewStrategy = await camera
             .preview!
             .resolutionSelector!
             .getAspectRatioStrategy();
+        expect(
+          await previewStrategy.getPreferredAspectRatio(),
+          AspectRatio.ratio4To3,
+        );
+        expect(
+          await previewStrategy.getFallbackRule(),
+          AspectRatioStrategyFallbackRule.auto,
+        );
+
+        if (expectedAspectRatio == null) {
+          continue;
+        }
+
         final AspectRatioStrategy imageAnalysisStrategy = await camera
             .imageAnalysis!
             .resolutionSelector!
@@ -1229,19 +1221,11 @@ void main() {
 
         // Check aspect ratio.
         expect(
-          await previewStrategy.getPreferredAspectRatio(),
-          equals(expectedAspectRatio),
-        );
-        expect(
           await imageAnalysisStrategy.getPreferredAspectRatio(),
           equals(expectedAspectRatio),
         );
 
         // Check fallback rule.
-        expect(
-          await previewStrategy.getFallbackRule(),
-          equals(expectedFallbackRule),
-        );
         expect(
           await imageAnalysisStrategy.getFallbackRule(),
           equals(expectedFallbackRule),
@@ -1252,7 +1236,7 @@ void main() {
       await camera.createCamera(testCameraDescription, null);
       await camera.initializeCamera(testCameraId);
 
-      expect(camera.preview!.resolutionSelector, isNull);
+      expect(camera.preview!.resolutionSelector, isNotNull);
       expect(
         camera.imageCapture!.resolutionSelector!.resolutionStrategy,
         equals(ResolutionStrategy.highestAvailableStrategy),
@@ -1262,7 +1246,7 @@ void main() {
   );
 
   test(
-    'createCamera and initializeCamera binds Preview, ImageCapture, and ImageAnalysis use cases to ProcessCameraProvider instance',
+    'createCamera and initializeCamera binds only Preview and ImageCapture use cases to ProcessCameraProvider instance',
     () async {
       final camera = AndroidCameraCameraX();
       const CameraLensDirection testLensDirection = CameraLensDirection.back;
@@ -1326,6 +1310,7 @@ void main() {
           ({
             int? targetRotation,
             CameraXFlashMode? flashMode,
+            dynamic cameraInfo,
             ResolutionSelector? resolutionSelector,
           }) {
             return mockImageCapture;
@@ -1430,7 +1415,7 @@ void main() {
       when(
         mockProcessCameraProvider.bindToLifecycle(
           mockBackCameraSelector,
-          <UseCase>[mockPreview, mockImageCapture, mockImageAnalysis],
+          <UseCase>[mockPreview, mockImageCapture],
         ),
       ).thenAnswer((_) async => mockCamera);
       when(mockCamera.getCameraInfo()).thenAnswer((_) async => mockCameraInfo);
@@ -1459,7 +1444,7 @@ void main() {
       verify(
         camera.processCameraProvider!.bindToLifecycle(
           camera.cameraSelector!,
-          <UseCase>[mockPreview, mockImageCapture, mockImageAnalysis],
+          <UseCase>[mockPreview, mockImageCapture],
         ),
       );
 
@@ -1816,6 +1801,7 @@ void main() {
           ({
             int? targetRotation,
             CameraXFlashMode? flashMode,
+            dynamic cameraInfo,
             ResolutionSelector? resolutionSelector,
           }) {
             return mockImageCapture;
@@ -1982,7 +1968,7 @@ void main() {
       when(
         mockProcessCameraProvider.bindToLifecycle(
           mockChosenCameraInfoCameraSelector,
-          <UseCase>[mockPreview, mockImageCapture, mockImageAnalysis],
+          <UseCase>[mockPreview, mockImageCapture],
         ),
       ).thenAnswer((_) async => mockCamera);
       when(mockCamera.getCameraInfo()).thenAnswer((_) async => mockCameraInfo);
@@ -2240,6 +2226,7 @@ void main() {
         ({
           int? targetRotation,
           CameraXFlashMode? flashMode,
+          dynamic cameraInfo,
           ResolutionSelector? resolutionSelector,
         }) => mockImageCapture;
     PigeonOverrides.recorder_new =
@@ -2334,7 +2321,7 @@ void main() {
     when(
       mockProcessCameraProvider.bindToLifecycle(
         mockBackCameraSelector,
-        <UseCase>[mockPreview, mockImageCapture, mockImageAnalysis],
+        <UseCase>[mockPreview, mockImageCapture],
       ),
     ).thenAnswer((_) async => mockCamera);
     when(mockCamera.getCameraInfo()).thenAnswer((_) async => mockCameraInfo);
@@ -2391,14 +2378,15 @@ void main() {
       camera.preview = MockPreview();
       camera.processCameraProvider = MockProcessCameraProvider();
       camera.liveCameraState = MockLiveCameraState();
-      camera.imageAnalysis = MockImageAnalysis();
+      final analysis = MockImageAnalysis();
+      camera.imageAnalysis = analysis;
 
       await camera.dispose(3);
 
       verify(camera.preview!.releaseSurfaceProvider());
       verify(camera.liveCameraState!.removeObservers());
       verify(camera.processCameraProvider!.unbindAll());
-      verify(camera.imageAnalysis!.clearAnalyzer());
+      verify(analysis.clearAnalyzer());
       expect(stoppedListeningForDeviceOrientationChange, isTrue);
     },
   );
@@ -2934,6 +2922,77 @@ void main() {
     );
 
     test(
+      'startVideoCapturing reports rejected analysis before preparing video',
+      () async {
+        final camera = AndroidCameraCameraX();
+        final provider = MockProcessCameraProvider();
+        final analysis = MockImageAnalysis();
+        final selector = MockCameraSelector();
+        final info = MockCamera2CameraInfo();
+        camera.processCameraProvider = provider;
+        camera.cameraSelector = selector;
+        camera.cameraInfo = MockCameraInfo();
+        final still = MockImageCapture();
+        camera.imageCapture = still;
+        camera.captureOrientationLocked = true;
+        final bound = MockCamera();
+        final cameraInfo = MockCameraInfo();
+        when(bound.getCameraInfo()).thenAnswer((_) async => cameraInfo);
+        when(
+          cameraInfo.getCameraState(),
+        ).thenAnswer((_) async => MockLiveCameraState());
+        GenericsPigeonOverrides.observerNew =
+            <T>({required void Function(Observer<T>, T) onChanged}) =>
+                Observer<T>.detached(onChanged: onChanged);
+        PigeonOverrides.systemServicesManager_new =
+            ({
+              required void Function(SystemServicesManager, String)
+              onCameraError,
+            }) => MockSystemServicesManager();
+        when(still.takePicture(any)).thenAnswer((_) async => 'recovered.jpg');
+        camera.imageAnalysis = analysis;
+        camera.videoCapture = MockVideoCapture();
+        camera.recorder = MockRecorder();
+        PigeonOverrides.camera2CameraInfo_from =
+            ({required dynamic cameraInfo}) => info;
+        PigeonOverrides.cameraCharacteristics_infoSupportedHardwareLevel =
+            MockCameraCharacteristicsKey();
+        when(
+          info.getCameraCharacteristic(any),
+        ).thenAnswer((_) async => InfoSupportedHardwareLevel.level3);
+        when(provider.isBound(any)).thenAnswer((_) async => false);
+        when(provider.isBound(still)).thenAnswer((_) async => true);
+        when(
+          provider.bindToLifecycle(selector, <UseCase>[still]),
+        ).thenAnswer((_) async => bound);
+        final error = PlatformException(
+          code: 'IllegalArgumentException',
+          message: 'No supported surface combination',
+        );
+        when(
+          provider.bindToLifecycle(selector, <UseCase>[analysis]),
+        ).thenThrow(error);
+        await expectLater(
+          camera.startVideoCapturing(
+            VideoCaptureOptions(17, streamCallback: (_) {}),
+          ),
+          throwsA(same(error)),
+        );
+        verifyNever(
+          provider.bindToLifecycle(selector, <UseCase>[camera.videoCapture!]),
+        );
+        verifyZeroInteractions(camera.recorder);
+        expect((await camera.takePicture(17)).path, 'recovered.jpg');
+        verifyInOrder([
+          provider.unbind(<UseCase>[still]),
+          provider.bindToLifecycle(selector, <UseCase>[analysis]),
+          provider.bindToLifecycle(selector, <UseCase>[still]),
+          still.takePicture(any),
+        ]);
+      },
+    );
+
+    test(
       'startVideoCapturing called with stream options starts image streaming',
       () async {
         // Set up mocks and constants.
@@ -3408,6 +3467,7 @@ void main() {
       PigeonOverrides.imageCapture_new =
           ({
             CameraXFlashMode? flashMode,
+            dynamic cameraInfo,
             ResolutionSelector? resolutionSelector,
             int? targetRotation,
           }) {
@@ -3671,6 +3731,7 @@ void main() {
       PigeonOverrides.imageCapture_new =
           ({
             CameraXFlashMode? flashMode,
+            dynamic cameraInfo,
             ResolutionSelector? resolutionSelector,
             int? targetRotation,
           }) {
@@ -3832,7 +3893,40 @@ void main() {
   });
 
   test(
-    'takePicture binds ImageCapture to lifecycle and makes call to take a picture',
+    'takePicture cannot rebind a disposed session while isBound is pending',
+    () async {
+      final camera = AndroidCameraCameraX();
+      final provider = MockProcessCameraProvider();
+      final still = MockImageCapture();
+      camera.imageCapture = still;
+      camera.processCameraProvider = provider;
+      camera.cameraSelector = MockCameraSelector();
+      camera.captureOrientationLocked = true;
+      PigeonOverrides.systemServicesManager_new =
+          ({
+            required void Function(SystemServicesManager, String) onCameraError,
+          }) => MockSystemServicesManager();
+      PigeonOverrides.deviceOrientationManager_new =
+          ({
+            required void Function(DeviceOrientationManager, String)
+            onDeviceOrientationChanged,
+          }) => MockDeviceOrientationManager();
+      final binding = Completer<bool>();
+      when(
+        still.takePicture(any),
+      ).thenThrow(PlatformException(code: 'capture-unbound'));
+      when(provider.isBound(still)).thenAnswer((_) => binding.future);
+      final result = camera.takePicture(3);
+      await untilCalled(provider.isBound(still));
+      await camera.dispose(3);
+      binding.complete(false);
+      await expectLater(result, throwsA(isA<CameraException>()));
+      verifyNever(provider.bindToLifecycle(any, any));
+    },
+  );
+
+  test(
+    'takePicture only rebinds when native lifecycle has detached the same capture',
     () async {
       final camera = AndroidCameraCameraX();
       final mockProcessCameraProvider = MockProcessCameraProvider();
@@ -3874,13 +3968,24 @@ void main() {
       when(
         mockCameraInfo.getCameraState(),
       ).thenAnswer((_) async => MockLiveCameraState());
+      var requests = 0;
       when(
         mockImageCapture.takePicture(argThat(isA<SystemServicesManager>())),
-      ).thenAnswer((_) async => testPicturePath);
+      ).thenAnswer((_) async {
+        if (++requests == 2) {
+          throw PlatformException(code: 'capture-unbound');
+        }
+        return testPicturePath;
+      });
 
       final XFile imageFile = await camera.takePicture(3);
+      verifyNever(mockProcessCameraProvider.isBound(any));
 
       expect(imageFile.path, equals(testPicturePath));
+      expect((await camera.takePicture(3)).path, testPicturePath);
+      expect(requests, 3);
+      verify(mockProcessCameraProvider.isBound(mockImageCapture)).called(1);
+      verify(mockProcessCameraProvider.bindToLifecycle(any, any)).called(1);
     },
   );
 
@@ -6167,6 +6272,130 @@ void main() {
   );
 
   test(
+    'onStreamedFrameAvailable cannot bind analysis after disposal',
+    () async {
+      final camera = AndroidCameraCameraX();
+      final provider = MockProcessCameraProvider();
+      final analysis = MockImageAnalysis();
+      camera.imageAnalysis = analysis;
+      camera.processCameraProvider = provider;
+      camera.cameraSelector = MockCameraSelector();
+      PigeonOverrides.deviceOrientationManager_new =
+          ({
+            required void Function(DeviceOrientationManager, String)
+            onDeviceOrientationChanged,
+          }) => MockDeviceOrientationManager();
+      final binding = Completer<bool>();
+      when(provider.isBound(analysis)).thenAnswer((_) => binding.future);
+      final result = camera.onStreamedFrameAvailable(3).first;
+      await untilCalled(provider.isBound(analysis));
+      await camera.dispose(3);
+      binding.complete(false);
+      await expectLater(result, throwsA(isA<CameraException>()));
+      verifyNever(provider.bindToLifecycle(any, any));
+      verifyNever(analysis.setAnalyzer(any));
+    },
+  );
+
+  test(
+    'onStreamedFrameAvailable restores full still binding on cancellation after renegotiation',
+    () async {
+      final camera = AndroidCameraCameraX();
+      final provider = MockProcessCameraProvider();
+      final analysis = MockImageAnalysis();
+      final still = MockImageCapture();
+      final selector = MockCameraSelector();
+      final bound = MockCamera();
+      final info = MockCameraInfo();
+      camera.processCameraProvider = provider;
+      camera.cameraSelector = selector;
+      camera.imageAnalysis = analysis;
+      camera.imageCapture = still;
+      camera.captureOrientationLocked = true;
+      PigeonOverrides.analyzer_new =
+          ({required void Function(Analyzer, ImageProxy) analyze}) =>
+              MockAnalyzer();
+      PigeonOverrides.systemServicesManager_new =
+          ({
+            required void Function(SystemServicesManager, String) onCameraError,
+          }) => MockSystemServicesManager();
+      GenericsPigeonOverrides.observerNew =
+          <T>({required void Function(Observer<T>, T) onChanged}) =>
+              Observer<T>.detached(onChanged: onChanged);
+      when(bound.getCameraInfo()).thenAnswer((_) async => info);
+      when(
+        info.getCameraState(),
+      ).thenAnswer((_) async => MockLiveCameraState());
+      when(provider.isBound(analysis)).thenAnswer((_) async => false);
+      when(provider.isBound(still)).thenAnswer((_) async => true);
+      when(provider.bindToLifecycle(selector, <UseCase>[analysis])).thenThrow(
+        PlatformException(
+          code: 'IllegalArgumentException',
+          message: 'No supported surface combination',
+        ),
+      );
+      when(
+        provider.bindToLifecycle(selector, <UseCase>[still, analysis]),
+      ).thenAnswer((_) async => bound);
+      when(
+        provider.bindToLifecycle(selector, <UseCase>[still]),
+      ).thenAnswer((_) async => bound);
+      when(still.takePicture(any)).thenAnswer((_) async => 'restored.jpg');
+      final subscription = camera.onStreamedFrameAvailable(22).listen((_) {});
+      await untilCalled(analysis.setAnalyzer(any));
+      await subscription.cancel();
+      expect((await camera.takePicture(22)).path, 'restored.jpg');
+      verifyInOrder([
+        provider.bindToLifecycle(selector, <UseCase>[still, analysis]),
+        provider.unbind(<UseCase>[analysis, still]),
+        provider.bindToLifecycle(selector, <UseCase>[still]),
+        still.takePicture(any),
+      ]);
+    },
+  );
+
+  test(
+    'onStreamedFrameAvailable restores still and reports a rejected stream retry',
+    () async {
+      final camera = AndroidCameraCameraX();
+      final provider = MockProcessCameraProvider();
+      final analysis = MockImageAnalysis();
+      final still = MockImageCapture();
+      final selector = MockCameraSelector();
+      camera.processCameraProvider = provider;
+      camera.cameraSelector = selector;
+      camera.imageAnalysis = analysis;
+      camera.imageCapture = still;
+      when(provider.isBound(analysis)).thenAnswer((_) async => false);
+      when(provider.isBound(still)).thenAnswer((_) async => true);
+      when(provider.bindToLifecycle(selector, <UseCase>[analysis])).thenThrow(
+        PlatformException(
+          code: 'IllegalArgumentException',
+          message: 'No supported surface combination',
+        ),
+      );
+      final rejected = PlatformException(code: 'channel-error');
+      when(
+        provider.bindToLifecycle(selector, <UseCase>[still, analysis]),
+      ).thenThrow(rejected);
+      when(
+        provider.bindToLifecycle(selector, <UseCase>[still]),
+      ).thenAnswer((_) async => MockCamera());
+
+      await expectLater(
+        camera.onStreamedFrameAvailable(22).first,
+        throwsA(same(rejected)),
+      );
+      verifyInOrder([
+        provider.unbind(<UseCase>[still]),
+        provider.bindToLifecycle(selector, <UseCase>[still, analysis]),
+        provider.bindToLifecycle(selector, <UseCase>[still]),
+      ]);
+      verifyNever(provider.unbindAll());
+    },
+  );
+
+  test(
     'onStreamedFrameAvailable binds ImageAnalysis use case when not already bound',
     () async {
       final camera = AndroidCameraCameraX();
@@ -6223,7 +6452,7 @@ void main() {
   );
 
   test(
-    'startVideoCapturing unbinds ImageAnalysis use case when camera device is not at least level 3, no image streaming callback is specified, and preview is not paused',
+    'startVideoCapturing drops analysis, renegotiates LIMITED video with still and restores still on failure and stop',
     () async {
       // Set up mocks and constants.
       final camera = AndroidCameraCameraX();
@@ -6240,6 +6469,11 @@ void main() {
       camera.cameraSelector = MockCameraSelector();
       camera.cameraInfo = MockCameraInfo();
       camera.imageAnalysis = MockImageAnalysis();
+      final still = MockImageCapture();
+      camera.imageCapture = still;
+      final video = camera.videoCapture!;
+      final provider = camera.processCameraProvider!;
+      final selector = camera.cameraSelector!;
       camera.enableRecordingAudio = false;
 
       // Ignore setting target rotation for this test; tested seprately.
@@ -6315,7 +6549,32 @@ void main() {
       ).thenAnswer((_) async => MockLiveCameraState());
       when(
         mockCamera2CameraInfo.getCameraCharacteristic(any),
-      ).thenAnswer((_) async => InfoSupportedHardwareLevel.full);
+      ).thenAnswer((_) async => InfoSupportedHardwareLevel.limited);
+
+      when(provider.isBound(still)).thenAnswer((_) async => true);
+      when(provider.bindToLifecycle(selector, <UseCase>[video])).thenThrow(
+        PlatformException(
+          code: 'IllegalArgumentException',
+          message: 'No supported surface combination',
+        ),
+      );
+      when(
+        provider.bindToLifecycle(selector, <UseCase>[still, video]),
+      ).thenAnswer((_) async => mockCamera);
+      when(
+        provider.bindToLifecycle(selector, <UseCase>[still]),
+      ).thenAnswer((_) async => mockCamera);
+      final failure = PlatformException(code: 'prepare-failed');
+      var prepareCount = 0;
+      when(camera.recorder!.prepareRecording(outputPath)).thenAnswer((_) async {
+        if (++prepareCount == 1) throw failure;
+        return mockPendingRecording;
+      });
+      await expectLater(
+        camera.startVideoCapturing(const VideoCaptureOptions(cameraId)),
+        throwsA(same(failure)),
+      );
+      verify(provider.bindToLifecycle(selector, <UseCase>[still])).called(1);
 
       // Simulate video recording being started so startVideoRecording completes.
       AndroidCameraCameraX.videoRecordingEventStreamController.add(
@@ -6324,9 +6583,16 @@ void main() {
 
       await camera.startVideoCapturing(const VideoCaptureOptions(cameraId));
 
-      verify(
-        camera.processCameraProvider!.unbind(<UseCase>[camera.imageAnalysis!]),
+      verify(provider.unbind(<UseCase>[camera.imageAnalysis!])).called(2);
+      AndroidCameraCameraX.videoRecordingEventStreamController.add(
+        VideoRecordEventFinalize.pigeon_detached(),
       );
+      await camera.stopVideoRecording(cameraId);
+      verifyInOrder([
+        provider.bindToLifecycle(selector, <UseCase>[still, video]),
+        provider.unbind(<UseCase>[video, still]),
+        provider.bindToLifecycle(selector, <UseCase>[still]),
+      ]);
     },
   );
 

@@ -9,14 +9,18 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import android.content.Context;
 import android.view.Surface;
 import androidx.annotation.NonNull;
+import androidx.annotation.OptIn;
+import androidx.camera.core.CameraInfo;
+import androidx.camera.core.ExperimentalZeroShutterLag;
 import androidx.camera.core.ImageCapture;
 import androidx.camera.core.ImageCaptureException;
+import androidx.camera.core.ResolutionInfo;
 import androidx.camera.core.resolutionselector.ResolutionSelector;
 import java.io.File;
 import java.io.IOException;
@@ -29,6 +33,7 @@ import org.junit.runner.RunWith;
 import org.mockito.MockedStatic;
 import org.robolectric.RobolectricTestRunner;
 
+@OptIn(markerClass = ExperimentalZeroShutterLag.class)
 @RunWith(RobolectricTestRunner.class)
 public class ImageCaptureTest {
   @Test
@@ -39,11 +44,17 @@ public class ImageCaptureTest {
     final long targetResolution = Surface.ROTATION_0;
     final ImageCapture imageCapture =
         api.pigeon_defaultConstructor(
-            mockResolutionSelector, targetResolution, CameraXFlashMode.OFF);
+            mockResolutionSelector, targetResolution, CameraXFlashMode.OFF, null);
 
     assertEquals(imageCapture.getResolutionSelector(), mockResolutionSelector);
     assertEquals(imageCapture.getTargetRotation(), Surface.ROTATION_0);
     assertEquals(imageCapture.getFlashMode(), ImageCapture.FLASH_MODE_OFF);
+    assertEquals(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY, imageCapture.getCaptureMode());
+    final CameraInfo info = mock(CameraInfo.class);
+    when(info.isZslSupported()).thenReturn(true);
+    assertEquals(
+        ImageCapture.CAPTURE_MODE_ZERO_SHUTTER_LAG,
+        api.pigeon_defaultConstructor(null, null, CameraXFlashMode.OFF, info).getCaptureMode());
   }
 
   @Test
@@ -101,6 +112,7 @@ public class ImageCaptureTest {
         };
 
     final ImageCapture instance = mock(ImageCapture.class);
+    when(instance.getResolutionInfo()).thenReturn(mock(ResolutionInfo.class));
 
     try (MockedStatic<File> mockedStaticFile = mockStatic(File.class)) {
       final File mockFile = mock(File.class);
@@ -133,6 +145,24 @@ public class ImageCaptureTest {
   }
 
   @Test
+  public void detachedCaptureCanRetryBeforeCreatingAFile() {
+    final ImageCapture instance = mock(ImageCapture.class);
+    final PigeonApiImageCapture api = new TestProxyApiRegistrar().getPigeonApiImageCapture();
+    final Throwable[] error = {null};
+    api.takePicture(
+        instance,
+        mock(SystemServicesManager.class),
+        ResultCompat.asCompatCallback(
+            reply -> {
+              error[0] = reply.exceptionOrNull();
+              return null;
+            }));
+    assertEquals("capture-unbound", ((CameraXError) error[0]).getCode());
+    verify(instance).getResolutionInfo();
+    verifyNoMoreInteractions(instance);
+  }
+
+  @Test
   public void takePicture_sendsErrorWhenTemporaryFileCannotBeCreated() {
     final ProxyApiRegistrar mockApiRegistrar = mock(ProxyApiRegistrar.class);
     final Context mockContext = mock(Context.class);
@@ -143,6 +173,7 @@ public class ImageCaptureTest {
     final PigeonApiImageCapture api = new ImageCaptureProxyApi(mockApiRegistrar);
 
     final ImageCapture instance = mock(ImageCapture.class);
+    when(instance.getResolutionInfo()).thenReturn(mock(ResolutionInfo.class));
 
     try (MockedStatic<File> mockedStaticFile = mockStatic(File.class)) {
       final IOException fileCreationException = new IOException();
@@ -165,7 +196,8 @@ public class ImageCaptureTest {
                 return null;
               }));
 
-      verifyNoInteractions(instance);
+      verify(instance).getResolutionInfo();
+      verifyNoMoreInteractions(instance);
       assertEquals(result[0], fileCreationException);
     }
   }
@@ -202,6 +234,7 @@ public class ImageCaptureTest {
         };
 
     final ImageCapture instance = mock(ImageCapture.class);
+    when(instance.getResolutionInfo()).thenReturn(mock(ResolutionInfo.class));
 
     try (MockedStatic<File> mockedStaticFile = mockStatic(File.class)) {
       final File mockFile = mock(File.class);
