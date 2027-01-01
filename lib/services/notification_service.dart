@@ -1372,9 +1372,12 @@ class StroomNotice {
             : NotificationTaskKind.values.byName(request.taskKind!.name),
         notificationType: NotificationType.values.byName(request.kind.name),
         actions: request.actions
-            ?.map((action) => NotificationActionMetadata(
-                  action: NotificationActionId.values.byName(action.kind.name),
-                ))
+            ?.map((action) => action.kind == NoticeActionKind.custom
+                ? NotificationActionMetadata.custom(action.customId!)
+                : NotificationActionMetadata(
+                    action:
+                        NotificationActionId.values.byName(action.kind.name),
+                  ))
             .toList(growable: false),
         motionId: request.motionId,
         occurredAt: request.occurredAt,
@@ -1461,17 +1464,17 @@ typedef NotificationNavigationResolver = Future<bool> Function(
 );
 
 List<NotificationActionMetadata>? _restoreNotificationActions(Object? raw) {
-  if (raw is! List) return null;
+  if (raw == null) return null;
+  if (raw is! List) return const [];
   final restored = <NotificationActionMetadata>[];
-  final seen = <NotificationActionId>{};
+  final seen = <String>{};
   for (final value in raw) {
     if (value is! Map || !value.keys.every((key) => key is String)) continue;
     final action = NotificationActionMetadata.fromJson(
       Map<String, dynamic>.from(value),
     );
-    if (action == null || !seen.add(action.action)) continue;
+    if (action == null || !seen.add(action.id)) continue;
     restored.add(action);
-    if (restored.length == 2) break;
   }
   return List.unmodifiable(restored);
 }
@@ -1533,7 +1536,12 @@ class NotificationPayload {
         'title': title,
         'typeLabel': typeLabel,
         if (actions != null)
-          'actions': actions!.map((action) => action.toJson()).toList(),
+          'actions': actions!
+              .where((entry) =>
+                  entry.action != NotificationActionId.custom ||
+                  NoticeActionRegistry.isValidId(entry.customId ?? ''))
+              .map((entry) => entry.toJson())
+              .toList(),
         if (motionId != null) 'motionId': motionId,
         if (taskKind != null) 'taskKind': taskKind!.name,
         'completedCount': completedCount,
@@ -1617,18 +1625,35 @@ class NotificationPayload {
 
 /// Persistable, allowlisted action metadata. Unknown or malformed records are
 /// ignored during restore so older/newer versions can share an inbox safely.
-enum NotificationActionId { openTarget, openResult, retry, share }
+enum NotificationActionId { openTarget, openResult, retry, share, custom }
 
 class NotificationActionMetadata {
   final NotificationActionId action;
+  final String? customId;
+
+  String get id => customId ?? 'builtin:${action.name}';
 
   const NotificationActionMetadata({
     required this.action,
-  });
+  }) : customId = null;
 
-  Map<String, Object?> toJson() => {'action': action.name};
+  const NotificationActionMetadata.custom(String id)
+      : customId = id,
+        action = NotificationActionId.custom;
+
+  Map<String, Object?> toJson() =>
+      customId == null ? {'action': action.name} : {'customId': customId};
 
   static NotificationActionMetadata? fromJson(Map<String, dynamic> json) {
+    if (json.containsKey('customId')) {
+      final customId = json['customId'];
+      if (customId is String &&
+          !json.containsKey('action') &&
+          NoticeActionRegistry.isValidId(customId)) {
+        return NotificationActionMetadata.custom(customId);
+      }
+      return null;
+    }
     final actionName = json['action'];
     if (actionName is! String) {
       return null;
@@ -1636,7 +1661,7 @@ class NotificationActionMetadata {
     final action = NotificationActionId.values
         .where((value) => value.name == actionName)
         .firstOrNull;
-    if (action == null) return null;
+    if (action == null || action == NotificationActionId.custom) return null;
     return NotificationActionMetadata(action: action);
   }
 }
