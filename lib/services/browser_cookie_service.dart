@@ -749,8 +749,8 @@ class BrowserCookieService {
     } on UnimplementedError {
       // Android/Windows: no getAllCookies — enumerate per visited domain.
       try {
-        await _collectPerDomainCookies(platformCookies);
-        platformReadSucceeded = true;
+        final successfulHosts = await _collectPerDomainCookies(platformCookies);
+        platformReadSucceeded = successfulHosts.isNotEmpty;
         operation.warn(OperationLogStage.fallback);
       } catch (error) {
         operation.fail(error);
