@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -259,7 +260,7 @@ class _AppAlbumPickerDialogState extends ConsumerState<_AppAlbumPickerDialog> {
     });
     _notifyPendingSelectionChanged();
     if (!hasData && mounted) {
-      IslandFeedback.show(context,
+      StroomFeedback.show(context,
           content: Text(AppLocalizations.of(context)!.appMediaUnreadable),
           kind: IslandFeedbackKind.error);
     }

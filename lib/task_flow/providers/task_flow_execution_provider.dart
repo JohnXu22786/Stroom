@@ -3,9 +3,9 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import '../../providers/locale_provider.dart';
-import '../../services/notification_service.dart';
 import '../../catcatch/providers/catcatch_provider.dart';
 import '../../providers/background_task_provider.dart';
 import '../../providers/task_provider.dart';
@@ -376,29 +376,28 @@ class TaskFlowExecutionNotifier extends StateNotifier<List<TaskFlowExecution>>
         .where((step) => step.outcome == FlowStepOutcome.failed)
         .length;
     final interrupted = current.status == FlowExecutionStatus.interrupted;
-    unawaited(NotificationService()
-        .showNotification(
-          source: NotificationSource.taskFlow,
-          targetId: current.id,
-          eventId: eventId ??
-              '${current.id}:${current.status.name}:${current.completedAt?.microsecondsSinceEpoch ?? DateTime.now().microsecondsSinceEpoch}',
-          title: [
-            strings.notificationGroupSummary(
-              strings.homeTaskFlowTitle,
-              completedCount,
-              failedCount,
-            ),
-            if (interrupted) strings.notificationTaskFlowInterrupted,
-          ].join(' · '),
-          typeLabel: strings.homeTaskFlowTitle,
-          taskKind: NotificationTaskKind.taskFlow,
-          success: current.status == FlowExecutionStatus.completed,
-          completedCount: completedCount,
-          failedCount: failedCount,
-          occurredAt: current.completedAt,
-          silent: silent,
-        )
-        .catchError((Object _) {}));
+    unawaited(StroomFeedback.notify(
+      target: NoticeTarget(source: NoticeSource.taskFlow, id: current.id),
+      id: eventId ??
+          '${current.id}:${current.status.name}:${current.completedAt?.microsecondsSinceEpoch ?? DateTime.now().microsecondsSinceEpoch}',
+      title: [
+        strings.notificationGroupSummary(
+          strings.homeTaskFlowTitle,
+          completedCount,
+          failedCount,
+        ),
+        if (interrupted) strings.notificationTaskFlowInterrupted,
+      ].join(' · '),
+      typeLabel: strings.homeTaskFlowTitle,
+      taskKind: NoticeTaskKind.taskFlow,
+      kind: current.status == FlowExecutionStatus.completed
+          ? NoticeKind.taskCompleted
+          : NoticeKind.taskFailed,
+      completedCount: completedCount,
+      failedCount: failedCount,
+      occurredAt: current.completedAt,
+      silent: silent,
+    ).catchError((Object _) {}));
   }
 
   void addSubTask(String executionId, FlowSubTask subTask) => _update(

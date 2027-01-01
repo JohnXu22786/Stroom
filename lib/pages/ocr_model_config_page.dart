@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:flutter/material.dart';
 
@@ -316,7 +317,7 @@ class _OcrModelConfigPageState extends State<OcrModelConfigPage> {
   void _save() {
     final modelId = _modelIdController.text.trim();
     if (modelId.isEmpty) {
-      IslandFeedback.show(
+      StroomFeedback.show(
         context,
         content: Text(AppLocalizations.of(context)!.modelIdRequired),
         kind: IslandFeedbackKind.warning,
@@ -326,7 +327,7 @@ class _OcrModelConfigPageState extends State<OcrModelConfigPage> {
 
     if ((_enableTemperature && _temperatureNeedsRepair) ||
         (_enableTopP && _topPNeedsRepair)) {
-      IslandFeedback.show(
+      StroomFeedback.show(
         context,
         content: Text(
           AppLocalizations.of(context)!.ocrSamplingSliderRepairRequired,
@@ -370,7 +371,7 @@ class _OcrModelConfigPageState extends State<OcrModelConfigPage> {
           }
         }
         if (!isNonStreaming) {
-          IslandFeedback.show(
+          StroomFeedback.show(
             context,
             content: Text(
               AppLocalizations.of(context)!.modelParamReserved('$name=true'),
@@ -387,7 +388,7 @@ class _OcrModelConfigPageState extends State<OcrModelConfigPage> {
         'top_p',
         'max_tokens',
       }.contains(name)) {
-        IslandFeedback.show(
+        StroomFeedback.show(
           context,
           content: Text(
             AppLocalizations.of(context)!.modelParamReserved(name),
@@ -400,7 +401,7 @@ class _OcrModelConfigPageState extends State<OcrModelConfigPage> {
           (!hasRequiredValue &&
               !hasImplicitTrueBoolean &&
               !hasUnsupportedStoredType)) {
-        IslandFeedback.show(
+        StroomFeedback.show(
           context,
           content: Text(
             AppLocalizations.of(context)!.modelCustomParamRequired,
@@ -410,7 +411,7 @@ class _OcrModelConfigPageState extends State<OcrModelConfigPage> {
         return;
       }
       if (!seenNames.add(name)) {
-        IslandFeedback.show(
+        StroomFeedback.show(
           context,
           content: Text(
             AppLocalizations.of(context)!.modelParamDuplicate(name),
@@ -420,7 +421,7 @@ class _OcrModelConfigPageState extends State<OcrModelConfigPage> {
         return;
       }
       if (hasUnsupportedStoredType) {
-        IslandFeedback.show(
+        StroomFeedback.show(
           context,
           content: Text(
             AppLocalizations.of(context)!
@@ -434,7 +435,7 @@ class _OcrModelConfigPageState extends State<OcrModelConfigPage> {
         try {
           jsonDecode(value);
         } catch (_) {
-          IslandFeedback.show(
+          StroomFeedback.show(
             context,
             content: Text(
               AppLocalizations.of(context)!
@@ -447,7 +448,7 @@ class _OcrModelConfigPageState extends State<OcrModelConfigPage> {
       } else if (param.type == 'number' && value.isNotEmpty) {
         final number = num.tryParse(value);
         if (number == null || !number.isFinite) {
-          IslandFeedback.show(
+          StroomFeedback.show(
             context,
             content: Text(
               AppLocalizations.of(context)!.modelParamFinite(
@@ -464,7 +465,7 @@ class _OcrModelConfigPageState extends State<OcrModelConfigPage> {
           value.isNotEmpty &&
           value.toLowerCase() != 'true' &&
           value.toLowerCase() != 'false') {
-        IslandFeedback.show(
+        StroomFeedback.show(
           context,
           content: Text(
             AppLocalizations.of(context)!
@@ -505,7 +506,7 @@ class _OcrModelConfigPageState extends State<OcrModelConfigPage> {
       if (maxTokensStr.isNotEmpty) {
         final maxTokens = int.tryParse(maxTokensStr);
         if (maxTokens == null || maxTokens <= 0) {
-          IslandFeedback.show(
+          StroomFeedback.show(
             context,
             content: Text(
               AppLocalizations.of(context)!.modelMaxTokensPositive,
@@ -517,7 +518,7 @@ class _OcrModelConfigPageState extends State<OcrModelConfigPage> {
         }
         typeConfig['maxTokens'] = maxTokens;
       } else {
-        IslandFeedback.show(
+        StroomFeedback.show(
           context,
           content: Text(AppLocalizations.of(context)!.modelUnsavedMaxTokens),
           kind: IslandFeedbackKind.warning,
@@ -533,7 +534,7 @@ class _OcrModelConfigPageState extends State<OcrModelConfigPage> {
         requestSizeBudgetText,
       );
       if (budgetBytes == null) {
-        IslandFeedback.show(
+        StroomFeedback.show(
           context,
           content: Text(AppLocalizations.of(context)!.ocrJsonSizePositive),
           kind: IslandFeedbackKind.warning,

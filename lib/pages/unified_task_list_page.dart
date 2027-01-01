@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -747,7 +748,7 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
       }
     } catch (error) {
       if (mounted) {
-        IslandFeedback.show(context,
+        StroomFeedback.show(context,
             content: Text(
               AppLocalizations.of(context)!.unifiedTaskListClearIncomplete(
                 _clearErrorMessage(error, AppLocalizations.of(context)!),
@@ -779,7 +780,7 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
       }
     }
     if (mounted) {
-      IslandFeedback.show(context,
+      StroomFeedback.show(context,
           content: Text(
             strings.unifiedTaskListBulkRetryResult(succeeded, failed),
           ),
@@ -1364,7 +1365,7 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
                               }
                             } catch (error) {
                               if (context.mounted) {
-                                IslandFeedback.show(context,
+                                StroomFeedback.show(context,
                                     content: Text(
                                       strings.unifiedTaskListClearIncomplete(
                                         _clearErrorMessage(error, strings),

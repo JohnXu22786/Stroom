@@ -442,7 +442,7 @@ void showAssistantFullEditDialog(
                     .restoreRemoteAssistant(assistant.id);
                 if (!ctx.mounted) return;
                 if (!saved) {
-                  IslandFeedback.showText(
+                  StroomFeedback.showText(
                     ctx,
                     'Could not restore prompt.',
                     kind: IslandFeedbackKind.error,

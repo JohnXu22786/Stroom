@@ -3,6 +3,7 @@ import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/widgets/stroom_menu_style.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:stroom/widgets/island_feedback.dart';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import '../anki/providers/anki_provider.dart';
 import '../anki/providers/anki_actions.dart';
@@ -782,7 +783,7 @@ class _AnkiStudyPageState extends ConsumerState<AnkiStudyPage> {
         final route = ModalRoute.of(context);
         final showBackAction = _current?.id == answeredCardId;
         final navigator = Navigator.of(context);
-        _answerFeedback = IslandFeedback.show(
+        _answerFeedback = StroomFeedback.show(
           context,
           content: Text(
             AppLocalizations.of(context)!.errorOperationFailed,
@@ -821,7 +822,7 @@ class _AnkiStudyPageState extends ConsumerState<AnkiStudyPage> {
         onAction: retry,
       );
     } else {
-      _answerFeedback = IslandFeedback.show(
+      _answerFeedback = StroomFeedback.show(
         context,
         content: Text(strings.errorOperationFailedTryAgain),
         kind: IslandFeedbackKind.error,

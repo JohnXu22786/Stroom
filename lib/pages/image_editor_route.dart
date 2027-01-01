@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import '../widgets/island_feedback.dart';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import '../l10n/app_localizations.dart';
 import 'extended_image_editor_page.dart';
@@ -30,7 +30,7 @@ Future<ImageEditorResult?> openImageEditor(
   VoidCallback? onSaving,
   ValueChanged<Object>? onFailure,
 }) async {
-  final feedback = IslandFeedback.capture(context);
+  final feedback = StroomFeedback.capture(context);
   final strings = AppLocalizations.of(context)!;
   final route = _EditorRoute(action, imageBytes, fileName, showSaveDialog);
   final export = await Navigator.push<_Export>(context, route);
@@ -46,8 +46,8 @@ Future<ImageEditorResult?> openImageEditor(
     if (onFailure != null) {
       onFailure(error);
     } else if (context.mounted) {
-      feedback.show(
-        kind: IslandFeedbackKind.error,
+      feedback.status(
+        kind: FeedbackKind.error,
         content: Text(
           strings.imageEditorProcessingFailed(
             ImageSaveFailure.reason(strings, error),

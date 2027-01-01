@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -205,7 +206,7 @@ class _StartupDataSafetyBlockPageState
     setState(() => _loadingRollback = false);
     final error = ref.read(updateProvider).downloadError;
     if (error != null) {
-      IslandFeedback.show(
+      StroomFeedback.show(
         context,
         content: Text(error),
         kind: IslandFeedbackKind.error,
@@ -216,7 +217,7 @@ class _StartupDataSafetyBlockPageState
   Future<void> _checkForUpdate() async {
     _updateCheckFeedback?.dismiss();
     final l10n = AppLocalizations.of(context)!;
-    final feedback = IslandFeedback.show(
+    final feedback = StroomFeedback.show(
       context,
       content: ConstrainedText(
         l10n.startupSafetyCheckingUpdates,
@@ -298,7 +299,7 @@ class _StartupDataSafetyBlockPageState
       // BackupService already shows a localized success message with the saved path.
     } catch (e) {
       if (!mounted) return;
-      IslandFeedback.show(
+      StroomFeedback.show(
         context,
         content: Text(l10n.backupServiceExportFailed(e.toString())),
         kind: IslandFeedbackKind.error,

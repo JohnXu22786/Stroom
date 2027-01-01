@@ -82,7 +82,7 @@ extension _ChatPageAttachmentsExt on _ChatPageState {
     final data = await AttachmentStorage.readFile(att.storagePath);
     if (data == null || data.isEmpty) {
       if (mounted) {
-        IslandFeedback.show(context,
+        StroomFeedback.show(context,
             content: Text(AppLocalizations.of(context)!.chatCannotLoadFile),
             kind: IslandFeedbackKind.error);
       }

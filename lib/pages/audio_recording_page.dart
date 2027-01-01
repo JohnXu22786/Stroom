@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:audio_waveforms/audio_waveforms.dart';
 import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
@@ -505,7 +506,7 @@ class _AudioRecordingPageState extends ConsumerState<AudioRecordingPage> {
     required IslandFeedbackKind kind,
   }) {
     if (!mounted) return;
-    IslandFeedback.showText(
+    StroomFeedback.showText(
       context,
       message,
       kind: kind,

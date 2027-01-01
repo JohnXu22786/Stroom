@@ -1,5 +1,6 @@
 import 'dart:async' show unawaited;
 import 'dart:io';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:flutter/foundation.dart'
     show debugPrint, defaultTargetPlatform, TargetPlatform, kIsWeb;
@@ -80,7 +81,7 @@ class _BackupRestorePageState extends ConsumerState<BackupRestorePage> {
     if (_isExporting) return;
     if (!_hasSelection) {
       if (mounted) {
-        IslandFeedback.show(
+        StroomFeedback.show(
           context,
           content: Text(_strings.backupRestoreSelectBackupCategory),
           kind: IslandFeedbackKind.warning,
@@ -211,7 +212,7 @@ class _BackupRestorePageState extends ConsumerState<BackupRestorePage> {
   Future<void> _onImport() async {
     if (!_hasSelection) {
       if (mounted) {
-        IslandFeedback.show(
+        StroomFeedback.show(
           context,
           content: Text(_strings.backupRestoreSelectRestoreCategory),
           kind: IslandFeedbackKind.warning,
@@ -419,7 +420,7 @@ class _BackupRestorePageState extends ConsumerState<BackupRestorePage> {
     if (_isClearing) return;
     if (!_hasSelection) {
       if (mounted) {
-        IslandFeedback.show(
+        StroomFeedback.show(
           context,
           content: Text(_strings.backupRestoreSelectClearCategory),
           kind: IslandFeedbackKind.warning,
@@ -517,7 +518,7 @@ class _BackupRestorePageState extends ConsumerState<BackupRestorePage> {
         progressShown = false;
       }
       if (mounted) {
-        IslandFeedback.show(
+        StroomFeedback.show(
           context,
           content: Text(_strings.backupRestoreClearFailed(e.toString())),
           kind: IslandFeedbackKind.error,
@@ -550,7 +551,7 @@ class _BackupRestorePageState extends ConsumerState<BackupRestorePage> {
     try {
       final path = await AnkiApkgExporter.export();
       if (mounted) {
-        IslandFeedback.show(
+        StroomFeedback.show(
           context,
           content: Text(_strings.backupRestoreAnkiExportSuccess(path)),
           kind: IslandFeedbackKind.success,
@@ -558,7 +559,7 @@ class _BackupRestorePageState extends ConsumerState<BackupRestorePage> {
       }
     } catch (e) {
       if (mounted) {
-        IslandFeedback.show(
+        StroomFeedback.show(
           context,
           content: Text(
             _strings.backupRestoreExportFailed(
@@ -584,7 +585,7 @@ class _BackupRestorePageState extends ConsumerState<BackupRestorePage> {
     final path = picked.path;
     if (path == null || !path.endsWith('.apkg')) {
       if (mounted) {
-        IslandFeedback.show(
+        StroomFeedback.show(
           context,
           content: Text(_strings.backupRestoreApkgRequired),
           kind: IslandFeedbackKind.warning,
@@ -597,7 +598,7 @@ class _BackupRestorePageState extends ConsumerState<BackupRestorePage> {
     try {
       final summary = await AnkiApkgImporter.import(path);
       if (mounted) {
-        IslandFeedback.show(
+        StroomFeedback.show(
           context,
           content: Text(summary.format(_strings)),
           kind: IslandFeedbackKind.success,
@@ -605,7 +606,7 @@ class _BackupRestorePageState extends ConsumerState<BackupRestorePage> {
       }
     } catch (e) {
       if (mounted) {
-        IslandFeedback.show(
+        StroomFeedback.show(
           context,
           content: Text(
             _strings.backupRestoreImportFailed(

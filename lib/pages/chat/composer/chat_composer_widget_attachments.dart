@@ -40,7 +40,7 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
       }
     } catch (e) {
       if (mounted) {
-        IslandFeedback.show(context,
+        StroomFeedback.show(context,
             content: Text(
               AppLocalizations.of(context)!
                   .chatAttachmentImportFailed(e.toString()),
@@ -60,7 +60,7 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
       await _addPendingAttachment(file.name, bytes, origin: origin);
     } catch (e) {
       if (mounted) {
-        IslandFeedback.show(context,
+        StroomFeedback.show(context,
             content: Text(
               AppLocalizations.of(context)!
                   .chatAttachmentCameraFailed(e.toString()),
@@ -95,7 +95,7 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
         final platform = kIsWeb
             ? l10n.chatAttachmentWebPlatform
             : l10n.chatAttachmentCurrentPlatform;
-        IslandFeedback.show(context,
+        StroomFeedback.show(context,
             content: Text(
               l10n.chatAttachmentGalleryUnsupportedPlatform(
                 platform,
@@ -124,7 +124,7 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
         } else {
           userHint = l10n.chatAttachmentGalleryFallbackHint;
         }
-        IslandFeedback.show(context,
+        StroomFeedback.show(context,
             content: Text(
               l10n.chatAttachmentImageImportFailed(e.toString(), userHint),
             ),
@@ -156,7 +156,7 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
         final platform = kIsWeb
             ? l10n.chatAttachmentWebPlatform
             : l10n.chatAttachmentCurrentPlatform;
-        IslandFeedback.show(context,
+        StroomFeedback.show(context,
             content: Text(
               l10n.chatAttachmentFileUnsupportedPlatform(
                 platform,
@@ -184,7 +184,7 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
         } else {
           userHint = l10n.chatAttachmentFileFallbackHint;
         }
-        IslandFeedback.show(context,
+        StroomFeedback.show(context,
             content: Text(
               l10n.chatAttachmentFileImportFailed(e.toString(), userHint),
             ),
@@ -272,7 +272,7 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
     // 附件变化触发草稿保存（文字未变时原有 skip 逻辑靠签名识别）
     if (scheduleDraftSave) _scheduleDraftSave();
     if (mounted) {
-      IslandFeedback.show(context,
+      StroomFeedback.show(context,
           content: Text(
             AppLocalizations.of(context)!.chatAttachmentImported(fileName),
           ),
@@ -733,7 +733,7 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
     } catch (e) {
       debugPrint('[ChatComposer] _updatePendingAttachmentAfterEdit error: $e');
       if (mounted) {
-        IslandFeedback.show(context,
+        StroomFeedback.show(context,
             content: Text(
               AppLocalizations.of(context)!
                   .chatAttachmentEditedImageSaveFailed(e.toString()),

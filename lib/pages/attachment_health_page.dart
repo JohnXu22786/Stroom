@@ -1,5 +1,6 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import '../widgets/island_feedback.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -87,7 +88,7 @@ class _HealthState extends ConsumerState<AttachmentHealthPage> {
           : await files.first.readAsBytes();
       if (bytes == null) {
         if (mounted) {
-          IslandFeedback.show(
+          StroomFeedback.show(
             context,
             content: Text(strings.attachmentMissing),
             kind: IslandFeedbackKind.warning,
@@ -104,7 +105,7 @@ class _HealthState extends ConsumerState<AttachmentHealthPage> {
         throw StateError('Attachment changed during repair');
       }
       if (!mounted) return;
-      IslandFeedback.show(
+      StroomFeedback.show(
         context,
         content: Text(strings.attachmentFixed),
         kind: IslandFeedbackKind.success,
@@ -112,7 +113,7 @@ class _HealthState extends ConsumerState<AttachmentHealthPage> {
       await _scan();
     } catch (error) {
       if (mounted) {
-        IslandFeedback.show(
+        StroomFeedback.show(
           context,
           content: Text(error is FormatException
               ? strings.attachmentMismatch

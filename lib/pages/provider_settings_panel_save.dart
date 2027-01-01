@@ -7,7 +7,7 @@ extension _ProviderSettingsPanelSaveExt on _ProviderSettingsPanelState {
     final key = _keyController.text.trim();
 
     if (name.isEmpty || host.isEmpty || key.isEmpty) {
-      IslandFeedback.show(
+      StroomFeedback.show(
         context,
         content: Text(AppLocalizations.of(context)!.providerRequiredFields),
         kind: IslandFeedbackKind.warning,
@@ -32,7 +32,7 @@ extension _ProviderSettingsPanelSaveExt on _ProviderSettingsPanelState {
               _ocrRequestSizeBudgetController.text,
             ) ==
             null) {
-      IslandFeedback.show(
+      StroomFeedback.show(
         context,
         content: Text(AppLocalizations.of(context)!.providerJsonSizePositive),
         kind: IslandFeedbackKind.warning,
@@ -47,7 +47,7 @@ extension _ProviderSettingsPanelSaveExt on _ProviderSettingsPanelState {
           quality == null ||
           quality < 1 ||
           quality > 100) {
-        IslandFeedback.show(
+        StroomFeedback.show(
           context,
           content: Text(dimension == null || dimension <= 0
               ? '${AppLocalizations.of(context)!.ocrImageCustomDimension} · ${AppLocalizations.of(context)!.assistantSchemaPositiveInteger}'
@@ -74,7 +74,7 @@ extension _ProviderSettingsPanelSaveExt on _ProviderSettingsPanelState {
                   ? param.options.first.trim().isNotEmpty
                   : param.defaultValue.trim().isNotEmpty);
       if (pn.isEmpty || !hasValue) {
-        IslandFeedback.show(
+        StroomFeedback.show(
           context,
           content: Text(
             AppLocalizations.of(context)!.providerCustomParamRequired,
@@ -85,7 +85,7 @@ extension _ProviderSettingsPanelSaveExt on _ProviderSettingsPanelState {
       }
       // 点号分段名（provider.only）不允许空段。
       if (!isValidParamName(pn)) {
-        IslandFeedback.show(
+        StroomFeedback.show(
           context,
           content: Text(
             AppLocalizations.of(context)!.providerParamNameInvalid(pn),
@@ -95,7 +95,7 @@ extension _ProviderSettingsPanelSaveExt on _ProviderSettingsPanelState {
         return false;
       }
       if (!seenNames.add(pn)) {
-        IslandFeedback.show(
+        StroomFeedback.show(
           context,
           content: Text(
             AppLocalizations.of(context)!.providerParamAlreadyExists(pn),
@@ -109,7 +109,7 @@ extension _ProviderSettingsPanelSaveExt on _ProviderSettingsPanelState {
         try {
           jsonDecode(param.defaultValue.trim());
         } catch (_) {
-          IslandFeedback.show(
+          StroomFeedback.show(
             context,
             content: Text(
               AppLocalizations.of(context)!
@@ -125,7 +125,7 @@ extension _ProviderSettingsPanelSaveExt on _ProviderSettingsPanelState {
             param.options.isNotEmpty ? param.options : [param.defaultValue];
         for (final value in values) {
           if (value.trim().isEmpty) {
-            IslandFeedback.show(
+            StroomFeedback.show(
               context,
               content: Text(
                 AppLocalizations.of(context)!.providerParamOptionsRequired(pn),
@@ -136,7 +136,7 @@ extension _ProviderSettingsPanelSaveExt on _ProviderSettingsPanelState {
           }
           final number = double.tryParse(value);
           if (number == null || !number.isFinite) {
-            IslandFeedback.show(
+            StroomFeedback.show(
               context,
               content: Text(
                 AppLocalizations.of(context)!
@@ -154,7 +154,7 @@ extension _ProviderSettingsPanelSaveExt on _ProviderSettingsPanelState {
       final order = _reasoningOptionOrder[param] ?? param.options;
       final names = order.map((v) => v.trim()).toSet();
       if (names.contains('') || names.length != order.length) {
-        IslandFeedback.show(context,
+        StroomFeedback.show(context,
             content: Text(AppLocalizations.of(context)!
                 .providerParamOptionsRequired(param.paramName)),
             kind: IslandFeedbackKind.warning);
@@ -166,7 +166,7 @@ extension _ProviderSettingsPanelSaveExt on _ProviderSettingsPanelState {
       if (param.isReasoningToggle || param.isEffortParam) continue;
       if (param.type == 'boolean') continue;
       if (param.paramName.trim().isNotEmpty && param.options.isEmpty) {
-        IslandFeedback.show(
+        StroomFeedback.show(
           context,
           content: Text(
             AppLocalizations.of(context)!.modelReasoningOptionsRequired,
@@ -180,7 +180,7 @@ extension _ProviderSettingsPanelSaveExt on _ProviderSettingsPanelState {
     for (final param in _reasoningParams) {
       final error = param.validationError;
       if (error != null) {
-        IslandFeedback.show(
+        StroomFeedback.show(
           context,
           content: Text(
             AppLocalizations.of(context)!.providerReasoningError(error),
@@ -196,7 +196,7 @@ extension _ProviderSettingsPanelSaveExt on _ProviderSettingsPanelState {
       final pn = param.paramName.trim();
       if (pn.isEmpty) continue;
       if (!seenNames.add(pn)) {
-        IslandFeedback.show(
+        StroomFeedback.show(
           context,
           content: Text(
             AppLocalizations.of(context)!.providerParamNameConflict(pn),
@@ -211,7 +211,7 @@ extension _ProviderSettingsPanelSaveExt on _ProviderSettingsPanelState {
     // 校验一致——开关显示开启但请求侧永不发送，用户被误导）
     final maxTokensStr = _maxTokensController.text.trim();
     if (_enableMaxTokens && maxTokensStr.isEmpty) {
-      IslandFeedback.show(
+      StroomFeedback.show(
         context,
         content: Text(AppLocalizations.of(context)!.providerMaxTokensMissing),
         kind: IslandFeedbackKind.warning,
@@ -221,7 +221,7 @@ extension _ProviderSettingsPanelSaveExt on _ProviderSettingsPanelState {
     if (maxTokensStr.isNotEmpty) {
       final maxTokens = int.tryParse(maxTokensStr);
       if (maxTokens == null || maxTokens <= 0) {
-        IslandFeedback.show(
+        StroomFeedback.show(
           context,
           content: Text(
             AppLocalizations.of(context)!.providerMaxTokensPositive,
@@ -236,7 +236,7 @@ extension _ProviderSettingsPanelSaveExt on _ProviderSettingsPanelState {
     final seedStr = _seedController.text.trim();
     if (seedStr.isNotEmpty) {
       if (int.tryParse(seedStr) == null) {
-        IslandFeedback.show(
+        StroomFeedback.show(
           context,
           content: Text(AppLocalizations.of(context)!.providerSeedInteger),
           kind: IslandFeedbackKind.warning,
@@ -244,7 +244,7 @@ extension _ProviderSettingsPanelSaveExt on _ProviderSettingsPanelState {
         return false;
       }
     } else if (_enableSeed) {
-      IslandFeedback.show(
+      StroomFeedback.show(
         context,
         content: Text(AppLocalizations.of(context)!.modelSeedRequired),
         kind: IslandFeedbackKind.warning,

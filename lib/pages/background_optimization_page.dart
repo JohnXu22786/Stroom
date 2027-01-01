@@ -1,4 +1,5 @@
 import 'dart:io' show Platform;
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:flutter/foundation.dart'
     show debugPrint, defaultTargetPlatform, kIsWeb, TargetPlatform;
@@ -706,7 +707,7 @@ class _BackgroundOptimizationPageState
             final saved = await setWatchdogEnabled(v);
             if (!saved) {
               if (mounted) {
-                IslandFeedback.show(
+                StroomFeedback.show(
                   context,
                   content: Text(
                     _strings.backgroundOptimizationSaveWatchdogFailed,
@@ -720,7 +721,7 @@ class _BackgroundOptimizationPageState
             if (v) {
               final activated = await rearmBackgroundServiceWatchdog();
               if (!activated && mounted) {
-                IslandFeedback.show(
+                StroomFeedback.show(
                   context,
                   content: Text(
                     _strings.backgroundOptimizationWatchdogActivationFailed,
@@ -747,7 +748,7 @@ class _BackgroundOptimizationPageState
           final saved = await setColdStartRestoreEnabled(v);
           if (!saved) {
             if (mounted) {
-              IslandFeedback.show(
+              StroomFeedback.show(
                 context,
                 content: Text(
                   _strings.backgroundOptimizationSaveColdStartFailed,

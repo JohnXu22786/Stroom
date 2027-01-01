@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import '../l10n/app_localizations.dart';
 
@@ -232,7 +233,7 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
           previousActiveConversationId: activeConversationId,
         );
         if (mounted) {
-          IslandFeedback.show(context,
+          StroomFeedback.show(context,
               content: Text(
                 AppLocalizations.of(context)!
                     .fileManagerBatchDeleteFailed(failedPaths.join(', ')),
@@ -313,7 +314,7 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
           previousActiveConversationId: activeConversationId,
         );
         if (mounted) {
-          IslandFeedback.show(context,
+          StroomFeedback.show(context,
               content: Text(
                 AppLocalizations.of(context)!
                     .fileManagerDeleteFailed(failedPaths.join(', ')),

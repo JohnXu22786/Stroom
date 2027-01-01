@@ -936,7 +936,7 @@ extension _ChatPageUiExt on _ChatPageState {
                         .join() ??
                     message.text;
         Clipboard.setData(ClipboardData(text: copyText));
-        IslandFeedback.show(context,
+        StroomFeedback.show(context,
             content: Text(AppLocalizations.of(context)!.chatCopied),
             kind: IslandFeedbackKind.success);
       },
@@ -970,7 +970,7 @@ extension _ChatPageUiExt on _ChatPageState {
         fallbackText: message.text,
       );
       if (plan == null) {
-        IslandFeedback.show(context,
+        StroomFeedback.show(context,
             content: Text(AppLocalizations.of(context)!.chatNoSavableText),
             kind: IslandFeedbackKind.info);
         return;
@@ -1074,7 +1074,7 @@ extension _ChatPageUiExt on _ChatPageState {
       );
       if (outputUri != null && mounted) {
         final outputPath = filePickerLocationLabel(outputUri);
-        IslandFeedback.show(context,
+        StroomFeedback.show(context,
             content: Text(
               AppLocalizations.of(context)!.chatSavedToPath(outputPath),
             ),
@@ -1082,7 +1082,7 @@ extension _ChatPageUiExt on _ChatPageState {
       }
     } catch (e) {
       if (mounted) {
-        IslandFeedback.show(context,
+        StroomFeedback.show(context,
             content: Text(
               AppLocalizations.of(context)!.chatSaveFailed(e.toString()),
             ),
@@ -1126,7 +1126,7 @@ extension _ChatPageUiExt on _ChatPageState {
           .replaceFirst(RegExp(r'\.md$', caseSensitive: false), '')
           .trim();
       if (fileName.isEmpty) {
-        IslandFeedback.show(context,
+        StroomFeedback.show(context,
             content: Text(AppLocalizations.of(context)!.chatFilenameRequired),
             kind: IslandFeedbackKind.warning);
         return;
@@ -1169,7 +1169,7 @@ extension _ChatPageUiExt on _ChatPageState {
         final folderPath = selectedFolder.isEmpty
             ? '$finalName.md'
             : '$selectedFolder/$finalName.md';
-        IslandFeedback.show(context,
+        StroomFeedback.show(context,
             content: Text(
               AppLocalizations.of(context)!.chatSavedToAppFiles(folderPath),
             ),
@@ -1177,7 +1177,7 @@ extension _ChatPageUiExt on _ChatPageState {
       }
     } catch (e) {
       if (mounted) {
-        IslandFeedback.show(context,
+        StroomFeedback.show(context,
             content: Text(
               AppLocalizations.of(context)!.chatSaveFailed(e.toString()),
             ),

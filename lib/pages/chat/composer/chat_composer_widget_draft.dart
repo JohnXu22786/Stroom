@@ -337,7 +337,7 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
     if (text.trim().isEmpty && _pendingAttachments.isEmpty) return;
     if (_pendingAttachments.any((a) => a.missingOriginal)) {
       final s = AppLocalizations.of(context)!;
-      IslandFeedback.show(context,
+      StroomFeedback.show(context,
           content: Text('${s.attachmentMissing} · ${s.attachmentHealth}'),
           kind: IslandFeedbackKind.warning);
       return;

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:flutter/foundation.dart'
     show debugPrint, kIsWeb, visibleForTesting;
@@ -6526,7 +6527,7 @@ class BackupService {
     BackupSelection selection = BackupSelection.all,
     void Function(String errorDetail)? onError,
   }) async {
-    final feedbackScope = IslandFeedback.capture(context);
+    final feedbackScope = StroomFeedback.capture(context);
     final l10n = AppLocalizations.of(context)!;
     final operationClock = Stopwatch()..start();
     await AppLogService.info(

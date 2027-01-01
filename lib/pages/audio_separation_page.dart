@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:isolate';
 import 'dart:typed_data';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:flutter/foundation.dart'
     show debugPrint, kIsWeb, visibleForTesting;
@@ -639,7 +640,7 @@ class _AudioSeparationPageState extends ConsumerState<AudioSeparationPage> {
 
   /// Pick from video library - shows folder-navigable video album picker.
   Future<void> _pickFromVideoLibrary() async {
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     try {
       final results = await showAppVideoPickerDialog(
         context,
@@ -1008,7 +1009,7 @@ class _AudioSeparationPageState extends ConsumerState<AudioSeparationPage> {
   // ==================================================================
 
   Future<void> _pickVideoFile() async {
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     try {
       // 移动端打开应用内相册选择器，
       // 桌面端打开文件选择器并定位到系统"视频"目录

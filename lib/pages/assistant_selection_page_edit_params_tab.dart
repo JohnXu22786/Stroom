@@ -272,7 +272,7 @@ void _addAssistantReasoningParam(
     BuildContext context, StateSetter setDlgState, _EditDialogVars vars) {
   showAddCustomParameterDialog(context, (name, type, value) {
     if (_assistantNameTaken(vars, name)) {
-      IslandFeedback.showText(context,
+      StroomFeedback.showText(context,
           AppLocalizations.of(context)!.providerParamAlreadyExists(name),
           kind: IslandFeedbackKind.warning);
       return;
@@ -335,7 +335,7 @@ class _AssistantEffortOptions extends StatelessWidget {
                             ]));
                 if (value == null || value.isEmpty || !context.mounted) return;
                 if (order.any((v) => v.toLowerCase() == value.toLowerCase())) {
-                  IslandFeedback.showText(
+                  StroomFeedback.showText(
                       context, l.providerParamAlreadyExists(value),
                       kind: IslandFeedbackKind.warning);
                   return;
@@ -692,7 +692,7 @@ Widget _buildEditParamsTab({
                 onPressed: () {
                   showAddCustomParameterDialog(context, (name, type, value) {
                     if (_assistantNameTaken(vars, name)) {
-                      IslandFeedback.showText(
+                      StroomFeedback.showText(
                           context,
                           AppLocalizations.of(context)!
                               .providerParamAlreadyExists(name),
@@ -752,7 +752,7 @@ Widget _buildEditParamsTab({
                     showEditCustomParameterDialog(context, cp,
                         (name, type, value) {
                       if (name != cp.name && _assistantNameTaken(vars, name)) {
-                        IslandFeedback.showText(
+                        StroomFeedback.showText(
                             context,
                             AppLocalizations.of(context)!
                                 .providerParamAlreadyExists(name),

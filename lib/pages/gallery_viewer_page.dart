@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:typed_data';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:flutter/material.dart';
 import '../widgets/island_feedback.dart';
@@ -621,7 +622,7 @@ class _GalleryViewerPageState extends State<GalleryViewerPage> {
     final record = widget.images[_currentIndex];
     if (_isLoading || GalleryImageSave.forId(record.id) != null) return;
     _isLoading = true;
-    final feedbackScope = IslandFeedback.capture(context);
+    final feedbackScope = StroomFeedback.capture(context);
     final strings = AppLocalizations.of(context)!;
     void reportFailure(Object error) {
       feedbackScope.showText(
@@ -681,7 +682,7 @@ class _GalleryViewerPageState extends State<GalleryViewerPage> {
     ImageRecord file,
     Uint8List editedBytes, {
     required bool isSaveAs,
-    required IslandFeedbackScope feedbackScope,
+    required StroomStatusScope feedbackScope,
     required AppLocalizations strings,
   }) async {
     final newRecord = await saveEditedGalleryImageRecord(

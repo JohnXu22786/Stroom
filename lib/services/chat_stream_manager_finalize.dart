@@ -326,11 +326,9 @@ extension _ChatStreamManagerFinalizeExt on ChatStreamManager {
             (assistantMessage != null &&
                 !assistantMessage.isError &&
                 (hasTextContent || assistantMessage.attachments.isNotEmpty)))) {
-      unawaited(NotificationService().showNotification(
-        source: NotificationSource.conversation,
-        targetId: convId,
-        eventId:
-            'reply:${assistantMessage?.id ?? state.streamingMsgId ?? convId}',
+      unawaited(StroomFeedback.notify(
+        target: NoticeTarget(source: NoticeSource.conversation, id: convId),
+        id: 'reply:${assistantMessage?.id ?? state.streamingMsgId ?? convId}',
         isEventCurrent: () => identical(
           _latestStreamGeneration[convId],
           state.generationToken,
@@ -342,8 +340,8 @@ extension _ChatStreamManagerFinalizeExt on ChatStreamManager {
                 .notificationConversationReplySuccess,
         typeLabel: appLocalizationsForLocale(_ref?.read(localeProvider))
             .conversationsTitle,
-        taskKind: NotificationTaskKind.conversation,
-        success: !hadStreamError,
+        taskKind: NoticeTaskKind.conversation,
+        kind: hadStreamError ? NoticeKind.taskFailed : NoticeKind.taskCompleted,
       ));
     }
 

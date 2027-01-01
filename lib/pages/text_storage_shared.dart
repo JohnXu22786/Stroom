@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:flutter/material.dart';
 import '../widgets/island_feedback.dart';
@@ -64,7 +65,7 @@ class TextCreatePageState extends State<TextCreatePage> {
   }
 
   Future<void> _save() async {
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     final strings = AppLocalizations.of(context)!;
     final title = _titleController.text.trim();
     final content = _contentController.text;

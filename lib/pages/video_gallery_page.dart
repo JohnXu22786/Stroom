@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:cross_platform_video_thumbnails/cross_platform_video_thumbnails.dart';
 import 'package:flutter/foundation.dart'
@@ -149,7 +150,7 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
   // ====================================================================
 
   Future<void> _recordVideo() async {
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     final strings = AppLocalizations.of(context)!;
     // 直接保存到当前正在浏览的文件夹（_currentFolder），不再弹文件夹选择
     // 记录加载对话框是否弹出：异常发生在弹窗之前（如系统相机抛错）
@@ -304,7 +305,7 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
 
   Future<void> _importFromGallery() async {
     if (_isImporting) return;
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     final strings = AppLocalizations.of(context)!;
     _isImporting = true;
     var count = 0;
@@ -488,7 +489,7 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
   // ====================================================================
 
   Future<void> _playVideo(VideoRecord file) async {
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     final strings = AppLocalizations.of(context)!;
     final filePath = await VideoManifest.readFilePath(file.storagePath);
     if (filePath == null || filePath.isEmpty) {
@@ -518,7 +519,7 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
   // ====================================================================
 
   Future<void> _exportFile(String id) async {
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     final strings = AppLocalizations.of(context)!;
     try {
       final records = ref.read(videoRecordsProvider);
@@ -563,7 +564,7 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
   /// 批量导出文件。返回用户最终使用的导出目录
   /// （用户取消目录选择或导出失败时返回 null；归档导出返回 ''）。
   Future<String?> _exportFiles(List<String> ids, String targetDirectory) async {
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     final strings = AppLocalizations.of(context)!;
     try {
       final useArchive = kIsWeb || SystemPickDirectories.isNativeMobile;
@@ -668,7 +669,7 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
     List<String> names,
     String targetDirectory,
   ) async {
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     final strings = AppLocalizations.of(context)!;
     try {
       if (kIsWeb || SystemPickDirectories.isNativeMobile) {

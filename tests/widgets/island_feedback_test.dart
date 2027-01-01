@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/widgets/island_feedback.dart';
 import 'package:stroom/feedback/motion.dart';
 import 'package:stroom/feedback/status.dart';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 Rect _textRunRect(WidgetTester tester, Finder finder, String text) {
   final paragraph = tester.renderObject<RenderParagraph>(finder);
@@ -131,6 +132,68 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  testWidgets('registered motion applies to info and warning only', (
+    tester,
+  ) async {
+    late BuildContext caller;
+    FeedbackMotion.register(
+      'test.info-warning',
+      (context, progress, size, color, reducedMotion) =>
+          Icon(Icons.star, size: size, color: color),
+    );
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(builder: (context) {
+        caller = context;
+        return const SizedBox.shrink();
+      }),
+    ));
+
+    final handle = StroomFeedback.status(
+      caller,
+      message: 'Information',
+      kind: FeedbackKind.info,
+      motion: FeedbackMotion.custom('test.info-warning'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.star), findsOneWidget);
+    handle.update(
+      message: 'Warning',
+      kind: FeedbackKind.warning,
+      motion: FeedbackMotion.custom('test.info-warning'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.star), findsOneWidget);
+    handle.update(
+      message: 'Working',
+      kind: FeedbackKind.progress,
+      motion: FeedbackMotion.custom('test.info-warning'),
+      duration: const Duration(minutes: 1),
+    );
+    await tester.pump();
+    expect(find.text('Working'), findsOneWidget);
+    expect(find.byIcon(Icons.star), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    handle.update(
+      message: 'Unregistered progress',
+      kind: FeedbackKind.progress,
+      motion: FeedbackMotion.custom('test.unregistered-progress'),
+      duration: const Duration(minutes: 1),
+    );
+    await tester.pump();
+    expect(find.text('Unregistered progress'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byIcon(Icons.star), findsNothing);
+    handle.update(
+      message: 'Fallback warning',
+      kind: FeedbackKind.warning,
+      motion: FeedbackMotion.custom('test.unregistered-warning'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
+    handle.dismiss();
+    await tester.pumpAndSettle();
   });
 
   testWidgets('shows and scopes feedback without a Scaffold', (tester) async {
