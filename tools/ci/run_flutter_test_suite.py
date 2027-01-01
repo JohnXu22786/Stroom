@@ -292,6 +292,7 @@ FUNCTIONAL_SUITES: dict[str, tuple[str, ...]] = {
         "services/android_background_service_manifest_test.dart",
         "services/android_background_service_dispose_test.dart",
         "services/app_log_service_test.dart",
+        "services/operation_log_test.dart",
         "services/background_service_test.dart",
         "services/bundled_asset_licenses_test.dart",
         "services/connectivity_test_localization_test.dart",
