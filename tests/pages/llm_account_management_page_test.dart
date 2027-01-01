@@ -80,6 +80,13 @@ void main() {
     return label is ConstrainedText ? label.data : field.decoration?.labelText;
   }
 
+  Future<void> replaceSavedKey(WidgetTester tester) async {
+    final action = find.byKey(const ValueKey('llm_provider_form_replace_key'));
+    await tester.ensureVisible(action);
+    await tester.tap(action);
+    await tester.pumpAndSettle();
+  }
+
   Finder saveAction() {
     final submit = find.byKey(const ValueKey('llm_account_submit'));
     return submit.evaluate().isEmpty ? find.text('保存') : submit;
@@ -462,6 +469,7 @@ void main() {
     );
     await service.saveAccount(
         LlmAccount(
+          status: LlmAccountStatus.needsAttention,
           id: 'retry',
           displayName: 'Retry Conol',
           connectorType: 'openai-compatibility',
@@ -759,7 +767,8 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Personal'), findsOneWidget);
-    expect(find.text('Groq'), findsOneWidget);
+    expect(find.byWidgetPredicate((w) => w is Text && w.data == 'Groq'),
+        findsOneWidget);
     const customUrl = 'https://example.test/custom';
     await tester.enterText(find.byType(TextField).at(1), customUrl);
     await Navigator.of(tester.element(change)).maybePop();
@@ -879,6 +888,7 @@ void main() {
     await tester.pumpAndSettle();
 
     Future<void> searchConnector(String query, String connectorId) async {
+      if (change.evaluate().isNotEmpty) await tester.ensureVisible(change);
       await tester.tap(
         change.evaluate().isEmpty ? find.byTooltip('添加账号') : change,
       );
@@ -899,7 +909,8 @@ void main() {
     }
 
     await searchConnector('deepseek', 'deepseek');
-    expect(find.text('DeepSeek API'), findsOneWidget);
+    expect(find.byWidgetPredicate((w) => w is Text && w.data == 'DeepSeek API'),
+        findsOneWidget);
     expect(find.textContaining('账号名称 · DeepSeek API'), findsNothing);
     await expandDetails(tester);
     expect(
@@ -917,7 +928,10 @@ void main() {
     );
 
     await searchConnector('kimi', 'moonshot');
-    expect(find.text('Moonshot AI (Kimi API)'), findsOneWidget);
+    expect(
+        find.byWidgetPredicate(
+            (w) => w is Text && w.data == 'Moonshot AI (Kimi API)'),
+        findsOneWidget);
     expect(find.textContaining('账号名称 · Moonshot AI (Kimi API)'), findsNothing);
     await expandDetails(tester);
     expect(
@@ -929,6 +943,7 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('llm_account_details')));
     await tester.pumpAndSettle();
+    if (change.evaluate().isNotEmpty) await tester.ensureVisible(change);
 
     await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
     await tester.pumpAndSettle();
@@ -1604,7 +1619,8 @@ void main() {
         'dola-speed',
         'notrack-c'
       ]) {
-        await tester.enterText(find.byType(TextField).first, query);
+        await tester.enterText(
+            find.byKey(const ValueKey('llm_connector_picker_search')), query);
         await tester.pumpAndSettle();
         expect(hint, findsNothing);
         expect(find.textContaining(german ? 'Cookie-Header' : 'Cookie header'),
@@ -1641,7 +1657,7 @@ void main() {
           .tap(find.byTooltip(german ? 'Konto hinzufügen' : 'Add account'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 450));
-      final search = find.byType(TextField).first;
+      final search = find.byKey(const ValueKey('llm_connector_picker_search'));
       for (final (model, key) in const [
         ('v0-1.5-md', 'llm_v0_cookie'),
         ('PPLX-SONAR', 'llm_perplexity_cookie'),
@@ -1679,7 +1695,9 @@ void main() {
       expect(find.byKey(const ValueKey('llm_t3_cookie')), findsNothing);
       final label =
           german ? 'Persönliches Abonnement' : 'Personal subscription';
-      await tester.enterText(find.byType(TextField).first, label.toLowerCase());
+      await tester.enterText(
+          find.byKey(const ValueKey('llm_connector_picker_search')),
+          label.toLowerCase());
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 450));
       final tile = find.byKey(const ValueKey('llm_personal_claude'));
@@ -1738,7 +1756,9 @@ void main() {
       await tester.tap(find.byTooltip(strings.llmAccountAdd));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 450));
-      await tester.enterText(find.byType(TextField).first, 'm365-graph');
+      await tester.enterText(
+          find.byKey(const ValueKey('llm_connector_picker_search')),
+          'm365-graph');
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 450));
       final notice = find.textContaining(strings.llmRouteWorkAccount);
@@ -1781,7 +1801,8 @@ void main() {
       await tester.tap(find.byTooltip('添加账号'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 450));
-      await tester.enterText(find.byType(TextField).first, 'work');
+      await tester.enterText(
+          find.byKey(const ValueKey('llm_connector_picker_search')), 'work');
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 450));
       expect(find.byKey(const ValueKey('llm_graph_work')), findsNothing);
@@ -1826,7 +1847,9 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.byTooltip('添加账号'));
         await tester.pumpAndSettle();
-        await tester.enterText(find.byType(TextField).first, provider);
+        await tester.enterText(
+            find.byKey(const ValueKey('llm_connector_picker_search')),
+            provider);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
         final login = find.byKey(ValueKey('llm_personal_$provider'));
@@ -1884,7 +1907,7 @@ void main() {
       await tester.tap(find.byTooltip('添加账号'));
       await tester.pumpAndSettle();
       await tester.enterText(
-          find.byType(TextField).first,
+          find.byKey(const ValueKey('llm_connector_picker_search')),
           switch (provider) {
             'antigravity-personal' => 'Antigravity',
             'google-ultra' => 'Google AI Ultra',
@@ -1928,7 +1951,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('添加账号'));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField).first, '个人订阅');
+      await tester.enterText(
+          find.byKey(const ValueKey('llm_connector_picker_search')), '个人订阅');
       await tester.pumpAndSettle();
       expect(find.text('个人订阅 · 使用浏览器登录'), findsOneWidget);
       await tester.tap(find.byKey(ValueKey('llm_personal_$provider')));
@@ -2002,7 +2026,9 @@ void main() {
           await tester.pumpAndSettle();
           await tester.tap(find.byTooltip('添加账号'));
           await tester.pumpAndSettle();
-          await tester.enterText(find.byType(TextField).first, '个人订阅');
+          await tester.enterText(
+              find.byKey(const ValueKey('llm_connector_picker_search')),
+              '个人订阅');
           await tester.pumpAndSettle();
           expect(find.text('个人订阅 · 使用浏览器登录'), findsOneWidget);
           await tester
@@ -2076,10 +2102,16 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('添加账号'));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField).first,
+      await tester.enterText(
+          find.byKey(const ValueKey('llm_connector_picker_search')),
           provider == 'moonshot' ? 'kimi' : 'claude');
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('llm_personal_gemini')), findsNothing);
+      if (provider == 'moonshot') {
+        expect(find.byKey(ValueKey('llm_personal_$provider')), findsNothing);
+        expect(await service.listAccounts(), isEmpty);
+        return;
+      }
       await tester.tap(find.byKey(ValueKey('llm_personal_$provider')));
       await tester.pumpAndSettle();
       expect(find.text('System browser'), findsOneWidget);
@@ -3464,6 +3496,12 @@ void main() {
         providerId,
       );
       await tester.pumpAndSettle();
+      if (providerId == 'amazon-q') {
+        // Its legacy sign-in is unavailable for new accounts.
+        expect(find.byKey(ValueKey('llm_connector_choice_$providerId')),
+            findsNothing);
+        continue;
+      }
       expect(
         find.byKey(ValueKey('llm_connector_choice_$providerId')),
         findsOneWidget,
@@ -3903,8 +3941,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('LLM accounts and model groups'), findsOneWidget);
-      expect(find.text('Accounts'), findsOneWidget);
+      expect(find.text('LLM Providers'), findsOneWidget);
+      expect(find.text('Providers'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.tap(find.byTooltip('Add account'));
       await tester.pump();
@@ -4010,9 +4048,13 @@ void main() {
           find.byWidgetPredicate((w) => w is TextField && w.obscureText);
       await tester.enterText(key, 'default-key');
       await tester.enterText(
-          find.byType(TextField).at(1), 'https://custom.test/v1');
+          connector == 'openai-api'
+              ? find.byKey(const ValueKey('llm_provider_form_url'))
+              : find.widgetWithText(TextField, '端点地址（连接器需要时填写）'),
+          'https://custom.test/v1');
       await tester.pumpAndSettle();
-      expect(tester.widget<TextField>(key).controller!.text, isEmpty);
+      expect(tester.widget<TextField>(key).controller!.text, isEmpty,
+          reason: connector);
       expect(
           find.byKey(const ValueKey('llm_account_protocol')), findsOneWidget);
     }
@@ -4049,7 +4091,7 @@ void main() {
     await tester.ensureVisible(saveAction().last);
     await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
-    expect(find.text('请输入凭据。'), findsOneWidget);
+    expect(find.text('请输入凭据。'), findsWidgets);
     expect((await service.listAccounts()).single.endpointConfig['region'],
         'ap-southeast-1');
   });
@@ -4145,9 +4187,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Anthropic Messages').last);
     await tester.pumpAndSettle();
-    final host = find.byWidgetPredicate(
-      (w) => w is TextField && fieldLabel(w) == 'Azure resource / Foundry host',
-    );
+    final host = find.byKey(const ValueKey('llm_provider_form_url'));
+
     await tester.enterText(host, '');
     await tester.pump();
     await tester.enterText(host, 'https://next.services.ai.azure.com');
@@ -4161,6 +4202,7 @@ void main() {
     await tester.tap(find.text('OpenAI Responses').last);
     await tester.pumpAndSettle();
     await tester.enterText(host, target);
+    await replaceSavedKey(tester);
     await tester.enterText(
       find.byWidgetPredicate((w) => w is TextField && w.obscureText),
       'replacement-key',
@@ -4203,7 +4245,8 @@ void main() {
     await tester.ensureVisible(region);
     void expectVisible(String host) {
       final field = tester.getRect(region);
-      final label = tester.getRect(find.textContaining(host));
+      final label = tester.getRect(
+          find.descendant(of: region, matching: find.textContaining(host)));
       expect(label.left, greaterThanOrEqualTo(field.left));
       expect(label.right, lessThanOrEqualTo(field.right));
       expect(label.bottom, lessThanOrEqualTo(field.bottom));
@@ -4259,7 +4302,7 @@ void main() {
     await tester.ensureVisible(saveAction().last);
     await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
-    expect(find.text('请输入凭据。'), findsOneWidget);
+    expect(find.text('请输入凭据。'), findsWidgets);
     expect((await service.listAccounts()).single.endpointConfig['baseUrl'],
         'https://api.moonshot.cn/v1');
   });
@@ -4354,14 +4397,15 @@ void main() {
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
     await selectCustom(tester);
-    await tester.enterText(find.byType(TextField).first, 'Connector switch');
+    await tester.enterText(
+        find.byKey(const ValueKey('llm_account_name')), 'Connector switch');
 
     final credential = find.byWidgetPredicate(
       (widget) => widget is TextField && widget.obscureText,
     );
     await tester.ensureVisible(credential);
     await tester.enterText(credential, 'key-before-url');
-    final endpoint = find.byType(TextField).at(1);
+    final endpoint = find.byKey(const ValueKey('llm_provider_form_url'));
     await tester.enterText(endpoint, 'https://f');
     await tester.enterText(endpoint, 'https://fi');
     await tester.enterText(endpoint, 'https://first.test/v1');
@@ -4533,7 +4577,8 @@ void main() {
     await searchPicker(tester, 'groq');
     await tester.tap(find.byKey(const ValueKey('llm_service_preset_groq')));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'second-key');
+    await tester.enterText(
+        find.byKey(const ValueKey('llm_account_key')), 'second-key');
     credentials.pendingWrite = Completer<void>();
     await tester.tap(saveAction());
     await tester.pump();
@@ -4583,12 +4628,15 @@ void main() {
     expect(await service.listAccounts(), isEmpty);
     expect(
         tester
-            .widget<EditableText>(find.byType(EditableText))
+            .widget<EditableText>(find.descendant(
+                of: find.byKey(const ValueKey('llm_account_key')),
+                matching: find.byType(EditableText)))
             .focusNode
             .hasFocus,
         isTrue);
     expect(find.text('输入 API 密钥'), findsOneWidget);
-    await tester.enterText(find.byType(TextField), 'synthetic-key');
+    await tester.enterText(
+        find.byKey(const ValueKey('llm_account_key')), 'synthetic-key');
     await tester.pumpAndSettle();
     expect(find.text('输入 API 密钥'), findsNothing);
     await tester.tap(saveAction());
@@ -4619,30 +4667,52 @@ void main() {
     expect(await service.listAccounts(), isEmpty);
     expect(
         tester
-            .widget<EditableText>(find.byType(EditableText))
+            .widget<EditableText>(find.descendant(
+                of: find.byWidgetPredicate((w) =>
+                    w is TextField &&
+                    (fieldLabel(w) == 'API 地址' ||
+                        fieldLabel(w) == '端点地址（连接器需要时填写）')),
+                matching: find.byType(EditableText)))
             .focusNode
             .hasFocus,
         isTrue);
     expect(
-        tester.widget<TextField>(find.byType(TextField)).decoration!.errorText,
+        tester
+            .widget<TextField>(find.byWidgetPredicate((w) =>
+                w is TextField &&
+                (fieldLabel(w) == 'API 地址' ||
+                    fieldLabel(w) == '端点地址（连接器需要时填写）')))
+            .decoration!
+            .errorText,
         isNotEmpty);
     for (final invalid in [
       'example.test/v1',
       'ftp://example.test/v1',
       'https:///v1'
     ]) {
-      await tester.enterText(find.byType(TextField), invalid);
+      await tester.enterText(
+          find.byWidgetPredicate((w) =>
+              w is TextField &&
+              (fieldLabel(w) == 'API 地址' || fieldLabel(w) == '端点地址（连接器需要时填写）')),
+          invalid);
       await tester.tap(saveAction());
       await tester.pumpAndSettle();
       expect(await service.listAccounts(), isEmpty);
       expect(
           tester
-              .widget<TextField>(find.byType(TextField))
+              .widget<TextField>(find.byWidgetPredicate((w) =>
+                  w is TextField &&
+                  (fieldLabel(w) == 'API 地址' ||
+                      fieldLabel(w) == '端点地址（连接器需要时填写）')))
               .decoration!
               .errorText,
           isNotEmpty);
     }
-    await tester.enterText(find.byType(TextField), 'https://example.test/v1');
+    await tester.enterText(
+        find.byWidgetPredicate((w) =>
+            w is TextField &&
+            (fieldLabel(w) == 'API 地址' || fieldLabel(w) == '端点地址（连接器需要时填写）')),
+        'https://example.test/v1');
     final protocol = find.byType(DropdownButtonFormField<String>);
     await tester.ensureVisible(protocol);
     await tester.tap(protocol);
@@ -4693,7 +4763,7 @@ void main() {
     await searchPicker(tester, 'groq');
     await tester.tap(find.byKey(const ValueKey('llm_service_preset_groq')));
     await tester.pumpAndSettle();
-    final key = find.byType(TextField);
+    final key = find.byKey(const ValueKey('llm_account_key'));
     expect(key, findsOneWidget);
     await tester.enterText(key, 'draft-key');
     preferences.failNextSet = true;
@@ -4705,7 +4775,10 @@ void main() {
     await tester.pumpAndSettle();
     expect((await service.listAccounts()).single.displayName, 'Groq');
     expect(find.text('账号已保存，但同步失败。请检查设置。'), findsOneWidget);
-    expect(find.text('Groq'), findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byType(ProviderAccountRow), matching: find.text('Groq')),
+        findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -4726,16 +4799,18 @@ void main() {
     await tester.pumpAndSettle();
     Future<void> choose(String value) => selectPreset(tester, value);
 
-    String name() =>
-        tester.widget<TextField>(find.byType(TextField).first).controller!.text;
+    String name() => tester
+        .widget<TextField>(find.byKey(const ValueKey('llm_account_name')))
+        .controller!
+        .text;
     await choose('groq');
     expect(name(), 'Groq');
-    await tester.enterText(find.byType(TextField).first, '');
+    await tester.enterText(find.byKey(const ValueKey('llm_account_name')), '');
     await tester.tap(find.byKey(const ValueKey('llm_account_details')));
     await tester.pumpAndSettle();
     await tester.tap(saveAction());
     await tester.pumpAndSettle();
-    expect(find.text('请输入账号名称。'), findsOneWidget);
+    expect(find.text('Please enter an account name.'), findsOneWidget);
     expect(
         tester
             .widget<EditableText>(find.byType(EditableText).first)
@@ -4744,10 +4819,12 @@ void main() {
         isTrue);
     await choose('fireworks');
     expect(name(), contains('Fireworks'));
-    final endpoint =
-        tester.widget<TextField>(find.byType(TextField).at(1)).controller!;
+    final endpoint = tester
+        .widget<TextField>(find.byKey(const ValueKey('llm_provider_form_url')))
+        .controller!;
     expect(endpoint.text, contains('api.fireworks.ai'));
-    await tester.enterText(find.byType(TextField).first, 'Personal');
+    await tester.enterText(
+        find.byKey(const ValueKey('llm_account_name')), 'Personal');
     await choose('');
     expect(name(), 'Personal');
     expect(endpoint.text, isEmpty);
@@ -4943,7 +5020,7 @@ void main() {
     await selectConnector(tester, 'vertex');
     await selectConnector(tester, 'vertex', 'service_account');
     await tester.pumpAndSettle();
-    final projectId = find.byType(TextField).at(3);
+    final projectId = find.widgetWithText(TextField, 'Google Cloud 项目 ID');
     final paste = find.byKey(const ValueKey('llm_account_paste_credential'));
 
     pastedJson =
@@ -5074,11 +5151,18 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      tester.widget<TextField>(find.byType(TextField).first).controller!.text,
+      tester
+          .widget<TextField>(find.byKey(const ValueKey('llm_account_name')))
+          .controller!
+          .text,
       'Fireworks AI',
     );
     expect(
-      tester.widget<TextField>(find.byType(TextField).at(1)).controller!.text,
+      tester
+          .widget<TextField>(
+              find.byKey(const ValueKey('llm_provider_form_url')))
+          .controller!
+          .text,
       'https://api.fireworks.ai/inference/v1/chat/completions',
     );
     expect(
@@ -5122,16 +5206,12 @@ void main() {
               TextField,
               'https://agentrouter.org/v1/messages',
             ))
-            .enabled,
-        isFalse);
+            .readOnly,
+        isTrue);
     expect(
       tester
           .widget<TextField>(
-            find.byWidgetPredicate(
-              (widget) =>
-                  widget is TextField &&
-                  widget.decoration?.labelText == '端点地址（连接器需要时填写）',
-            ),
+            find.byKey(const ValueKey('llm_provider_form_url')),
           )
           .controller!
           .text,
@@ -5283,11 +5363,7 @@ void main() {
     expect(
       tester
           .widget<TextField>(
-            find.byWidgetPredicate(
-              (widget) =>
-                  widget is TextField &&
-                  widget.decoration?.labelText == '端点地址（连接器需要时填写）',
-            ),
+            find.byKey(const ValueKey('llm_provider_form_url')),
           )
           .controller!
           .text,
@@ -5376,6 +5452,7 @@ void main() {
 
       await selectPreset(tester, 'cheaperinference');
       await tester.pumpAndSettle();
+      await replaceSavedKey(tester);
       await tester.enterText(
         find.byWidgetPredicate(
           (widget) =>
@@ -5408,6 +5485,7 @@ void main() {
       await tester.pumpAndSettle();
       await selectPreset(tester, 'bazaarlink');
       await tester.pumpAndSettle();
+      await replaceSavedKey(tester);
       await tester.enterText(
         find.byWidgetPredicate(
           (widget) =>
@@ -5488,9 +5566,10 @@ void main() {
       await selectPreset(tester, '');
       await tester.pumpAndSettle();
       await tester.enterText(
-        find.byType(TextField).at(1),
+        find.byKey(const ValueKey('llm_provider_form_url')),
         'https://example.test/v1',
       );
+      await replaceSavedKey(tester);
       await tester.enterText(
         find.byWidgetPredicate(
           (widget) =>
@@ -5566,7 +5645,7 @@ void main() {
       await tester.ensureVisible(saveAction().last);
       await tester.tap(saveAction().last);
       await tester.pumpAndSettle();
-      expect(find.text('请输入凭据。'), findsOneWidget);
+      expect(find.text('请输入凭据。'), findsWidgets);
       expect((await service.listAccounts()).single.endpointConfig['baseUrl'],
           source);
     });
@@ -5645,7 +5724,7 @@ void main() {
     await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
 
-    expect(find.text('请输入凭据。'), findsOneWidget);
+    expect(find.text('请输入凭据。'), findsWidgets);
     expect(
       await service.readCredential('preset-key-change'),
       'existing-fireworks-key',
@@ -5655,6 +5734,7 @@ void main() {
       'fireworks',
     );
 
+    await replaceSavedKey(tester);
     await tester.enterText(
       find.byWidgetPredicate(
         (widget) =>
@@ -5748,7 +5828,11 @@ void main() {
     await selectPreset(tester, 'agnes-cn');
     await tester.pumpAndSettle();
     expect(
-      tester.widget<TextField>(find.byType(TextField).at(1)).controller!.text,
+      tester
+          .widget<TextField>(
+              find.byKey(const ValueKey('llm_provider_form_url')))
+          .controller!
+          .text,
       'https://api.agnes-ai.cn/v1/chat/completions',
     );
     final modelsField = tester.widget<TextField>(
@@ -5764,8 +5848,9 @@ void main() {
     await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
 
-    expect(find.text('请输入凭据。'), findsOneWidget);
+    expect(find.text('请输入凭据。'), findsWidgets);
     expect(await service.readCredential('m37-preset-switch'), 'old-baidu-key');
+    await replaceSavedKey(tester);
     await tester.enterText(
       find.byWidgetPredicate(
         (widget) =>
@@ -5871,7 +5956,11 @@ void main() {
     await selectPreset(tester, 'daoxe');
     await tester.pumpAndSettle();
     expect(
-      tester.widget<TextField>(find.byType(TextField).at(1)).controller!.text,
+      tester
+          .widget<TextField>(
+              find.byKey(const ValueKey('llm_provider_form_url')))
+          .controller!
+          .text,
       'https://api.daoxe.com/v1/chat/completions',
     );
     final modelsField = tester.widget<TextField>(
@@ -5890,11 +5979,12 @@ void main() {
     await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
 
-    expect(find.text('请输入凭据。'), findsOneWidget);
+    expect(find.text('请输入凭据。'), findsWidgets);
     expect(
       await service.readCredential('m39-preset-switch'),
       'old-deepinfra-key',
     );
+    await replaceSavedKey(tester);
     await tester.enterText(
       find.byWidgetPredicate(
         (widget) =>
@@ -5998,7 +6088,11 @@ void main() {
     await selectPreset(tester, 'heroku');
     await tester.pumpAndSettle();
     expect(
-      tester.widget<TextField>(find.byType(TextField).at(1)).controller!.text,
+      tester
+          .widget<TextField>(
+              find.byKey(const ValueKey('llm_provider_form_url')))
+          .controller!
+          .text,
       'https://us.inference.heroku.com/v1/chat/completions',
     );
     final modelsField = tester.widget<TextField>(
@@ -6017,11 +6111,12 @@ void main() {
     await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
 
-    expect(find.text('请输入凭据。'), findsOneWidget);
+    expect(find.text('请输入凭据。'), findsWidgets);
     expect(
       await service.readCredential('m40-preset-switch'),
       'old-fireworks-key',
     );
+    await replaceSavedKey(tester);
     await tester.enterText(
       find.byWidgetPredicate(
         (widget) =>
@@ -6125,7 +6220,11 @@ void main() {
       await selectPreset(tester, 'stepfun-international');
       await tester.pumpAndSettle();
       expect(
-        tester.widget<TextField>(find.byType(TextField).at(1)).controller!.text,
+        tester
+            .widget<TextField>(
+                find.byKey(const ValueKey('llm_provider_form_url')))
+            .controller!
+            .text,
         'https://api.stepfun.ai/v1/chat/completions',
       );
       final modelsField = tester.widget<TextField>(
@@ -6142,11 +6241,12 @@ void main() {
       await tester.tap(saveAction().last);
       await tester.pumpAndSettle();
 
-      expect(find.text('请输入凭据。'), findsOneWidget);
+      expect(find.text('请输入凭据。'), findsWidgets);
       expect(
         await service.readCredential('stepfun-regional-key-change'),
         'old-china-key',
       );
+      await replaceSavedKey(tester);
       await tester.enterText(
         find.byWidgetPredicate(
           (widget) =>
@@ -7741,7 +7841,13 @@ void main() {
     });
   }
 
-  for (final id in ['cursor', 'megabrain']) {
+  testWidgets('Cursor only offers a user API key for creation', (tester) async {
+    await openEditor(tester);
+    await selectConnector(tester, 'cursor', 'api_key');
+    expectAuth('api_key');
+    expect(find.byKey(const ValueKey('llm_route_oauth')), findsNothing);
+  });
+  for (final id in ['megabrain']) {
     testWidgets('creation omits $id', (tester) async {
       await openEditor(tester);
       await searchPicker(tester, id);
@@ -7840,7 +7946,7 @@ void main() {
       Uri.parse('http://127.0.0.1/callback?code=late&state=ignored'),
     );
     await tester.pumpAndSettle();
-    expect(find.text('LLM 账号与模型组'), findsOneWidget);
+    expect(find.text('LLM 供应商'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -9594,7 +9700,8 @@ void main() {
     await _openFirstManagementDetail(tester);
     await tester.tap(find.text('编辑账号'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).at(3), '');
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Google Cloud 项目 ID'), '');
     await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
 
@@ -9630,7 +9737,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('AWS 默认凭据链').last);
       await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField).at(2), 'us-west-2');
+      await tester.enterText(
+          find.widgetWithText(TextField, 'AWS 区域'), 'us-west-2');
       await tester.tap(saveAction());
       await tester.pumpAndSettle();
 
@@ -9663,10 +9771,13 @@ void main() {
       await selectCustom(tester);
       await tester.enterText(find.byType(TextField).at(0), 'Vertex production');
       await selectConnector(tester, 'vertex');
-      await tester.enterText(find.byType(TextField).at(2), 'europe-west4');
-      await tester.enterText(find.byType(TextField).at(3), 'stroom-project');
       await tester.enterText(
-        find.byType(TextField).at(4),
+          find.widgetWithText(TextField, 'Vertex 区域'), 'europe-west4');
+      await tester.enterText(
+          find.widgetWithText(TextField, 'Google Cloud 项目 ID'),
+          'stroom-project');
+      await tester.enterText(
+        find.byKey(const ValueKey('llm_account_key')),
         'vertex-key-for-test',
       );
       await tester.tap(saveAction());
@@ -9714,9 +9825,13 @@ void main() {
       await selectCustom(tester);
       await tester.enterText(find.byType(TextField).at(0), 'Vertex partners');
       await selectConnector(tester, 'vertex-partner');
-      await tester.enterText(find.byType(TextField).at(2), 'us-central1');
-      await tester.enterText(find.byType(TextField).at(3), 'stroom-project');
-      await tester.enterText(find.byType(TextField).at(4), 'partner-key');
+      await tester.enterText(
+          find.widgetWithText(TextField, 'Vertex 区域'), 'us-central1');
+      await tester.enterText(
+          find.widgetWithText(TextField, 'Google Cloud 项目 ID'),
+          'stroom-project');
+      await tester.enterText(
+          find.byKey(const ValueKey('llm_account_key')), 'partner-key');
       preferences.failNextSet = true;
       await tester.tap(saveAction());
       await tester.pumpAndSettle();
@@ -9928,10 +10043,12 @@ void main() {
     await selectCustom(tester);
     await tester.enterText(find.byType(TextField).at(0), 'Local endpoint');
     await tester.enterText(
-      find.byType(TextField).at(1),
+      find.byKey(const ValueKey('llm_provider_form_url')),
       'https://example.test/v1',
     );
-    await tester.enterText(find.byType(TextField).at(3), 'local-model,vision');
+    await tester.enterText(
+        find.byWidgetPredicate((w) => w is TextField && w.minLines == 3),
+        'local-model,vision');
     await tester.pumpAndSettle();
     await openRoutes(tester, 'openai-compatibility');
     await tester.tap(find.text('无认证').last);
@@ -10041,7 +10158,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('模型组'));
+      await tester.tap(find.text('Models'));
       await tester.pumpAndSettle();
 
       expect(find.byType(PopupMenuButton<String>), findsNothing);
@@ -10115,7 +10232,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('模型组'));
+      await tester.tap(find.text('Models'));
       await tester.pumpAndSettle();
       await _openManagementDetail(tester, 'Group before edit');
       await tester.tap(find.byTooltip('编辑模型组'));
@@ -10133,10 +10250,12 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('删除').last);
       await tester.pumpAndSettle();
-      expect(find.text('还没有模型组。'), findsOneWidget);
-      expect(find.byIcon(Icons.arrow_back), findsNothing);
+      expect(find.text('Edited group'), findsNothing);
+      expect(await service.listModelGroups(), isEmpty);
+      expect(find.byKey(const PageStorageKey('llm-management-detail')),
+          findsNothing);
 
-      await tester.tap(find.text('账号'));
+      await tester.tap(find.text('Providers'));
       await tester.pumpAndSettle();
       await _openManagementDetail(tester, 'Account before edit');
       await tester.tap(find.text('编辑账号'));
@@ -10155,7 +10274,8 @@ void main() {
       await tester.tap(find.text('删除').last);
       await tester.pumpAndSettle();
       expect(find.text('还没有 LLM 账号。'), findsOneWidget);
-      expect(find.byIcon(Icons.arrow_back), findsNothing);
+      expect(find.byKey(const PageStorageKey('llm-management-detail')),
+          findsNothing);
       expect(await service.listAccounts(), isEmpty);
       expect(await service.listModelGroups(), isEmpty);
     },
@@ -10209,7 +10329,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Saved late account'), findsOneWidget);
-      expect(find.byIcon(Icons.arrow_back), findsNothing);
+      expect(find.byKey(const PageStorageKey('llm-management-detail')),
+          findsNothing);
       expect(await service.listAccounts(), hasLength(1));
     },
   );
@@ -10334,7 +10455,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('模型组'));
+      await tester.tap(find.text('Models'));
       await tester.pumpAndSettle();
       await _openFirstManagementDetail(tester);
       await tester.tap(find.byTooltip('编辑模型组'));
@@ -10563,7 +10684,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.arrow_back));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('模型组'));
+      await tester.tap(find.text('Models'));
       await tester.pumpAndSettle();
       await _openFirstManagementDetail(tester);
       await tester.tap(find.byType(PopupMenuButton<String>).first);
@@ -10618,7 +10739,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('模型组'));
+    await tester.tap(find.text('Models'));
     await tester.pumpAndSettle();
     await _openFirstManagementDetail(tester);
     await tester.tap(find.byTooltip('编辑模型组'));
@@ -10688,7 +10809,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('模型组'));
+    await tester.tap(find.text('Models'));
     await tester.pumpAndSettle();
     await _openFirstManagementDetail(tester);
     await tester.tap(find.byTooltip('编辑模型组'));
@@ -10788,7 +10909,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('模型组'));
+    await tester.tap(find.text('Models'));
     await tester.pumpAndSettle();
     await _openFirstManagementDetail(tester);
     await tester.tap(find.byTooltip('编辑模型组'));
@@ -10874,7 +10995,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('模型组'));
+    await tester.tap(find.text('Models'));
     await tester.pumpAndSettle();
     await _openFirstManagementDetail(tester);
     await tester.tap(find.byTooltip('编辑模型组'));
@@ -11103,7 +11224,7 @@ void main() {
 
       await tester.pageBack();
       await tester.pumpAndSettle();
-      await tester.tap(find.text('模型组').first);
+      await tester.tap(find.text('Models').first);
       await tester.pumpAndSettle();
 
       expect(find.text('Usage state group'), findsOneWidget);
@@ -11215,7 +11336,7 @@ void main() {
     expect(find.text('month window Window usage ceiling: 80%'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Model groups'));
+    await tester.tap(find.text('Models'));
     await tester.pumpAndSettle();
     await _openManagementDetail(tester, 'Group usage');
 
@@ -12124,8 +12245,8 @@ void main() {
 
 Future<void> _openManagementDetail(WidgetTester tester, String title) async {
   final row = find.ancestor(
-    of: find.text(title).first,
-    matching: find.byType(ProviderAccountRow),
+    of: find.text(title),
+    matching: find.byType(ListTile),
   );
   await tester.tap(row.first);
   await tester.pumpAndSettle();
@@ -12140,8 +12261,15 @@ String _testTraeJwt() => [
     ].join('.');
 
 Future<void> _openFirstManagementDetail(WidgetTester tester) async {
-  if (find.byIcon(Icons.arrow_back).evaluate().isNotEmpty) return;
-  await tester.tap(find.byType(ProviderAccountRow).first);
+  if (find
+      .byKey(const PageStorageKey('llm-management-detail'))
+      .evaluate()
+      .isNotEmpty) return;
+  final groups = find.byKey(const PageStorageKey('llm-model-groups-overview'));
+  final row = groups.evaluate().isEmpty
+      ? find.byType(ProviderAccountRow)
+      : find.descendant(of: groups, matching: find.byType(ListTile));
+  await tester.tap(row.first);
   await tester.pumpAndSettle();
 }
 

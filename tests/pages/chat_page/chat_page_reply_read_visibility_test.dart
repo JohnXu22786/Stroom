@@ -48,6 +48,7 @@ class _ControlledStreamManager extends ChatStreamManager {
 
   @override
   Future<StreamResult> startStreaming({
+    String? selectedAccountId,
     required String text,
     required String convId,
     required List<ChatMessage> history,
