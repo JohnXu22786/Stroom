@@ -107,6 +107,16 @@ void main() {
     );
   }
 
+  Future<void> expandParameter(WidgetTester tester, String label) async {
+    final handle = find.byTooltip(label);
+    await tester.ensureVisible(handle);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.tap(handle);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+  }
+
   testWidgets('captures fitting and clipped message search hint slots', (
     tester,
   ) async {
@@ -333,6 +343,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     final strings = AppLocalizations.of(tester.element(find.byType(Dialog)))!;
+    await expandParameter(tester, 'response_mode');
     final optionHint = strings.providerOptionExampleHint(
       'low, enabled, true, max',
     );
@@ -404,6 +415,10 @@ void main() {
                         options: [''],
                       ),
                       ReasoningParam(
+                        paramName: 'thinking.detail',
+                        options: [''],
+                      ),
+                      ReasoningParam(
                         paramName: 'thinking.style',
                         options: [''],
                       ),
@@ -426,6 +441,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     final strings = AppLocalizations.of(tester.element(find.byType(Dialog)))!;
+    await expandParameter(tester, 'thinking.detail');
+    await expandParameter(tester, 'thinking.style');
     final hint = strings.providerOptionExampleHint('low, medium, high');
     final hints = find.byWidgetPredicate(
       (widget) => widget is ConstrainedInputHint && widget.data == hint,
@@ -510,6 +527,9 @@ void main() {
                       ReasoningParam(
                         paramName: '',
                         isEffortParam: true,
+                      ),
+                      ReasoningParam(
+                        paramName: 'thinking.extra',
                         type: 'json',
                         options: [''],
                       ),
@@ -537,6 +557,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     final strings = AppLocalizations.of(tester.element(find.byType(Dialog)))!;
+    await expandParameter(tester, strings.providerReasoningToggle);
+    await expandParameter(tester, strings.providerParamNameNestedLabel);
     final nameHints = [
       strings.providerParamNameHint('thinking.type, reasoning'),
       strings.providerParamNameHint('reasoning_effort'),
@@ -575,6 +597,7 @@ void main() {
       ),
     );
 
+    await expandParameter(tester, 'thinking.extra');
     final jsonHint = strings.providerOptionExampleHint(
       '{"thinking": {"budget": 1024}}',
     );

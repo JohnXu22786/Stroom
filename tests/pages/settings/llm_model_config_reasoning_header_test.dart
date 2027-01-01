@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:stroom/pages/llm_param_settings_widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/models/tts_models.dart';
@@ -42,6 +43,28 @@ void main() {
             ],
           );
 
+      Future<void> expandRows() async {
+        final rows = find.byWidgetPredicate((w) =>
+            w is LlmParamSettingRow && w.title.endsWith('budget') ||
+            w is LlmParamSettingRow && w.title == 'budget_tokens');
+        await tester.scrollUntilVisible(
+            rows.evaluate().isEmpty ? find.text('budget_tokens') : rows.first,
+            180,
+            scrollable: find.byType(Scrollable).first);
+        for (final row
+            in tester.widgetList<LlmParamSettingRow>(rows).toList()) {
+          final icon = find.descendant(
+              of: find.byWidget(row), matching: find.byIcon(Icons.expand_more));
+          if (icon.evaluate().isNotEmpty)
+            tester
+                .widget<IconButton>(find
+                    .ancestor(of: icon, matching: find.byType(IconButton))
+                    .first)
+                .onPressed!();
+        }
+        await tester.pump();
+      }
+
       Future<void> pumpAt(Locale locale, double scale) async {
         await tester.pumpWidget(
           MaterialApp(
@@ -61,6 +84,7 @@ void main() {
         );
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
+        await expandRows();
       }
 
       tester.view.physicalSize = const Size(600, 640);
@@ -74,8 +98,8 @@ void main() {
         180,
         scrollable: find.byType(Scrollable).first,
       );
-      final wideCard =
-          find.ancestor(of: wideNameField, matching: find.byType(Card));
+      final wideCard = find.ancestor(
+          of: wideNameField, matching: find.byType(LlmParamSettingRow));
       final wideNameRect = tester.getRect(wideNameField);
       final wideTypeRect = tester.getRect(
         find.descendant(
@@ -108,7 +132,8 @@ void main() {
         await tester.pump();
 
         expect(nameField, findsOneWidget);
-        final card = find.ancestor(of: nameField, matching: find.byType(Card));
+        final card = find.ancestor(
+            of: nameField, matching: find.byType(LlmParamSettingRow));
         final nameRect = tester.getRect(nameField);
         final typeRect = tester.getRect(
           find.descendant(
@@ -142,8 +167,8 @@ void main() {
 
           tester.testTextInput.hide();
           await tester.pump();
-          final editedCard =
-              find.ancestor(of: editedField, matching: find.byType(Card));
+          final editedCard = find.ancestor(
+              of: editedField, matching: find.byType(LlmParamSettingRow));
           final resetButton = find.descendant(
             of: editedCard,
             matching: find.byIcon(Icons.refresh),
@@ -152,6 +177,7 @@ void main() {
           await tester.pump();
           await tester.tap(resetButton);
           await tester.pump();
+          await expandRows();
           expect(
             find.byWidgetPredicate(
               (widget) =>
@@ -171,8 +197,8 @@ void main() {
                 widget is TextFormField &&
                 widget.initialValue == 'budget_tokens',
           );
-          final secondCard =
-              find.ancestor(of: secondField, matching: find.byType(Card));
+          final secondCard = find.ancestor(
+              of: secondField, matching: find.byType(LlmParamSettingRow));
           final pageScrollable =
               tester.state<ScrollableState>(find.byType(Scrollable).first);
           pageScrollable.position.jumpTo(
@@ -182,7 +208,7 @@ void main() {
           await tester.pump();
           final dragHandle = find.descendant(
             of: secondCard,
-            matching: find.byIcon(Icons.drag_handle),
+            matching: find.byType(ReorderableDragStartListener),
           );
           final dragStart = tester.getCenter(dragHandle);
           final firstCenter = tester.getCenter(firstField);
@@ -208,8 +234,8 @@ void main() {
           180,
           scrollable: find.byType(Scrollable).first,
         );
-        final inheritedCard =
-            find.ancestor(of: inheritedField, matching: find.byType(Card));
+        final inheritedCard = find.ancestor(
+            of: inheritedField, matching: find.byType(LlmParamSettingRow));
         expect(
           find.descendant(
             of: inheritedCard,

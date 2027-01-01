@@ -65,14 +65,15 @@ class UpdateDialogPresentation {
     }
     if (!restoredReadyPackage &&
         ref.read(notificationInboxProvider).any(
-          (item) => item.source == NotificationSource.appUpdate,
-        )) {
+              (item) => item.source == NotificationSource.appUpdate,
+            )) {
       try {
         await ref
             .read(notificationInboxProvider.notifier)
             .removeTarget(NotificationSource.appUpdate, 'app-update');
       } catch (error) {
-        debugPrint('[UpdateDialog] Could not clear update notification: $error');
+        debugPrint(
+            '[UpdateDialog] Could not clear update notification: $error');
       }
     }
   }
@@ -98,7 +99,8 @@ class UpdateDialogPresentation {
         context: context,
         builder: (_) => const UpdateDialog(),
         barrierDismissible: true,
-        barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+        barrierLabel:
+            MaterialLocalizations.of(context).modalBarrierDismissLabel,
         themes: InheritedTheme.capture(from: context, to: navigator.context),
       );
       _activeRoute = route;
@@ -153,24 +155,24 @@ class _UpdateDialogState extends ConsumerState<UpdateDialog> {
         ? strings.updateInstalling
         : state.isVerifying
             ? strings.updateVerifying
-        : state.isDownloading
-            ? strings.updateDownloading
-            : state.downloadError != null
-                ? strings.appUpdateFailedTitle
-                : ready
-                    ? strings.appUpdateReadyTitle
-                    : strings.updateDialogTitle;
+            : state.isDownloading
+                ? strings.updateDownloading
+                : state.downloadError != null
+                    ? strings.appUpdateFailedTitle
+                    : ready
+                        ? strings.appUpdateReadyTitle
+                        : strings.updateDialogTitle;
     final headerIcon = state.isInstalling
         ? Icons.system_update_alt
         : state.isVerifying
             ? Icons.fact_check
-        : state.downloadError != null
-            ? Icons.error_outline
-            : ready
-                ? Icons.check
-                : state.isDownloading
-                    ? Icons.downloading
-                    : Icons.system_update_alt;
+            : state.downloadError != null
+                ? Icons.error_outline
+                : ready
+                    ? Icons.check
+                    : state.isDownloading
+                        ? Icons.downloading
+                        : Icons.system_update_alt;
     final availableWidth = MediaQuery.sizeOf(context).width - 48;
     final dialogWidth = math.min(520.0, availableWidth.clamp(0.0, 520.0));
 
@@ -186,173 +188,175 @@ class _UpdateDialogState extends ConsumerState<UpdateDialog> {
         child: SizedBox(
           width: dialogWidth,
           child: AlertDialog(
-        insetPadding: const EdgeInsets.symmetric(vertical: 24),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-        titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
-        actionsPadding: const EdgeInsets.fromLTRB(24, 12, 24, 20),
-        actionsAlignment: MainAxisAlignment.center,
-        title: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                color: state.downloadError != null
-                    ? cs.errorContainer
-                    : cs.primaryContainer,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                headerIcon,
-                color: state.downloadError != null
-                    ? cs.onErrorContainer
-                    : cs.onPrimaryContainer,
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              headerTitle,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-          ],
-        ),
-        contentPadding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-        content: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'v${appVersion.replaceFirst(RegExp(r'^v'), '')} → '
-                'v${(state.latestVersion ?? '').replaceFirst(RegExp(r'^v'), '')}',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: state.downloadError != null
-                          ? cs.error
-                          : cs.primary,
-                      fontWeight: FontWeight.w600,
-                    ),
-              ),
-              if (!state.isDownloading &&
-                  !state.downloadComplete &&
-                  state.downloadError == null &&
-                  state.releaseNotes != null &&
-                  state.releaseNotes!.isNotEmpty) ...[
-                const SizedBox(height: 16),
-                ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxHeight: MediaQuery.sizeOf(context).height * 0.24,
-                  ),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: cs.surfaceContainerLow,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Scrollbar(
-                        controller: _releaseNotesController,
-                        thumbVisibility: true,
-                        child: SingleChildScrollView(
-                          controller: _releaseNotesController,
-                          child: _buildReleaseNotes(
-                            state.releaseNotes!,
-                            Theme.of(context),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-              // Installing state while the explicit installer action runs.
-              if (state.isInstalling) ...[
-                const SizedBox(height: 16),
+            insetPadding: const EdgeInsets.symmetric(vertical: 24),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+            titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
+            actionsPadding: const EdgeInsets.fromLTRB(24, 12, 24, 20),
+            actionsAlignment: MainAxisAlignment.center,
+            title: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
                 Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(14),
+                  width: 56,
+                  height: 56,
                   decoration: BoxDecoration(
-                    color: cs.tertiaryContainer.withValues(alpha: 0.3),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: cs.tertiaryContainer, width: 0.5),
+                    color: state.downloadError != null
+                        ? cs.errorContainer
+                        : cs.primaryContainer,
+                    shape: BoxShape.circle,
                   ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          valueColor: AlwaysStoppedAnimation<Color>(
-                            cs.onTertiaryContainer,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Flexible(
-                        child: ConstrainedText(
-                          strings.updateInstalling,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontWeight: FontWeight.w600,
-                            color: cs.onTertiaryContainer,
-                            fontSize: 15,
-                          ),
-                        ),
-                      ),
-                    ],
+                  child: Icon(
+                    headerIcon,
+                    color: state.downloadError != null
+                        ? cs.onErrorContainer
+                        : cs.onPrimaryContainer,
                   ),
                 ),
-              ],
-              if (state.isDownloading) ...[
                 const SizedBox(height: 16),
-                _buildDownloadProgress(state),
+                Text(
+                  headerTitle,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
               ],
-              // Download error section
-              if (state.downloadError != null) ...[
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Icon(Icons.error_outline, color: cs.error, size: 18),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: Text(
-                        _localizedDownloadError(
-                          state.downloadError!,
-                          AppLocalizations.of(context)!,
+            ),
+            contentPadding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+            content: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'v${appVersion.replaceFirst(RegExp(r'^v'), '')} → '
+                    'v${(state.latestVersion ?? '').replaceFirst(RegExp(r'^v'), '')}',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          color: state.downloadError != null
+                              ? cs.error
+                              : cs.primary,
+                          fontWeight: FontWeight.w600,
                         ),
-                        style: TextStyle(color: cs.error),
+                  ),
+                  if (!state.isDownloading &&
+                      !state.downloadComplete &&
+                      state.downloadError == null &&
+                      state.releaseNotes != null &&
+                      state.releaseNotes!.isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight: MediaQuery.sizeOf(context).height * 0.24,
+                      ),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: cs.surfaceContainerLow,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Scrollbar(
+                            controller: _releaseNotesController,
+                            thumbVisibility: true,
+                            child: SingleChildScrollView(
+                              controller: _releaseNotesController,
+                              child: _buildReleaseNotes(
+                                state.releaseNotes!,
+                                Theme.of(context),
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ],
-                ),
-              ],
-              // Download complete state stays actionable until the user closes it.
-              if (state.downloadComplete && !state.isInstalling) ...[
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Icon(Icons.check_circle, color: cs.primary, size: 18),
-                    const SizedBox(width: 4),
-                    Flexible(
-                      child: ConstrainedText(
-                        strings.updateDownloadComplete,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: cs.primary),
+                  // Installing state while the explicit installer action runs.
+                  if (state.isInstalling) ...[
+                    const SizedBox(height: 16),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: cs.tertiaryContainer.withValues(alpha: 0.3),
+                        borderRadius: BorderRadius.circular(8),
+                        border:
+                            Border.all(color: cs.tertiaryContainer, width: 0.5),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                cs.onTertiaryContainer,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Flexible(
+                            child: ConstrainedText(
+                              strings.updateInstalling,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontWeight: FontWeight.w600,
+                                color: cs.onTertiaryContainer,
+                                fontSize: 15,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
-                ),
-              ],
-            ],
-          ),
-        ),
-        actions: _buildActions(state),
+                  if (state.isDownloading) ...[
+                    const SizedBox(height: 16),
+                    _buildDownloadProgress(state),
+                  ],
+                  // Download error section
+                  if (state.downloadError != null) ...[
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Icon(Icons.error_outline, color: cs.error, size: 18),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            _localizedDownloadError(
+                              state.downloadError!,
+                              AppLocalizations.of(context)!,
+                            ),
+                            style: TextStyle(color: cs.error),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                  // Download complete state stays actionable until the user closes it.
+                  if (state.downloadComplete && !state.isInstalling) ...[
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Icon(Icons.check_circle, color: cs.primary, size: 18),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: ConstrainedText(
+                            strings.updateDownloadComplete,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: cs.primary),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            actions: _buildActions(state),
           ),
         ),
       ),
@@ -407,14 +411,16 @@ class _UpdateDialogState extends ConsumerState<UpdateDialog> {
       return [
         _actionColumn(
           primary: FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+            style:
+                FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
             onPressed: () {
               notifier.downloadInBackground();
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 if (context.mounted) Navigator.of(context).pop();
               });
             },
-            child: ConstrainedText(strings.updateDownloadInBackground, maxLines: 1),
+            child: ConstrainedText(strings.updateDownloadInBackground,
+                maxLines: 1),
           ),
           secondary: TextButton(
             onPressed: notifier.cancelDownload,
@@ -435,7 +441,8 @@ class _UpdateDialogState extends ConsumerState<UpdateDialog> {
         return [
           _actionColumn(
             primary: FilledButton(
-              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+              style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48)),
               onPressed: notifier.retryInstall,
               child: ConstrainedText(strings.updateManualInstall, maxLines: 1),
             ),
@@ -452,7 +459,8 @@ class _UpdateDialogState extends ConsumerState<UpdateDialog> {
       return [
         _actionColumn(
           primary: FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+            style:
+                FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
             onPressed: notifier.retryInstall,
             child: ConstrainedText(strings.updateOpenInstaller, maxLines: 1),
           ),
@@ -476,7 +484,8 @@ class _UpdateDialogState extends ConsumerState<UpdateDialog> {
         else
           _actionColumn(
             primary: FilledButton(
-              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+              style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48)),
               onPressed: () async {
                 final attemptId = state.updateAttemptId;
                 final version = state.latestVersion;

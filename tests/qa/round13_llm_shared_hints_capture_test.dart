@@ -392,22 +392,28 @@ void main() {
       expect(page, findsOneWidget);
       final strings = AppLocalizations.of(tester.element(page))!;
       if (scrollToLabel != null) {
-        await tester.scrollUntilVisible(
-          find.text(
-            scrollToLabel == 'tokens'
-                ? strings.providerMaxOutputTokensLabel
-                : strings.llmSeedLabel,
-          ),
-          120,
-          scrollable: find.byType(Scrollable).first,
-        );
+        final tokens = scrollToLabel == 'tokens';
+        final label = tokens
+            ? strings.providerMaxOutputTokensLabel
+            : strings.llmSeedLabel;
+        final expand = find.byTooltip(label);
+        await tester.scrollUntilVisible(expand, 220,
+            scrollable: find.byType(Scrollable).first);
         await tester.pumpAndSettle();
+        await tester.tap(expand);
+        await tester.pumpAndSettle();
+        final field = find.byWidgetPredicate(
+            (w) => w is TextField && w.decoration?.labelText == label);
+        expect(field, findsOneWidget);
+        await Scrollable.ensureVisible(tester.element(field), alignment: 0.5);
+        await tester.pumpAndSettle();
+        expect(tester.widget<TextField>(field).controller!.text,
+            tokens ? '65536' : '');
+        expect(tester.takeException(), isNull);
       }
 
       final hintTexts = {
         'name': strings.modelNameHint,
-        'tokens': strings.llmMaxTokensHint,
-        'seed': strings.llmSeedHint,
       };
       for (final key in captureHints) {
         final hintText = hintTexts[key]!;
@@ -454,7 +460,7 @@ void main() {
       scale: 1,
       dark: false,
       screenshot: 'llm-model-editor-en-US-1200x1800-scale1-light.png',
-      captureHints: ['name', 'tokens', 'seed'],
+      captureHints: ['name'],
     );
     await captureRoute(
       viewport: const Size(320, 640),
@@ -470,7 +476,7 @@ void main() {
       scale: 2.5,
       dark: false,
       screenshot: 'llm-model-editor-de-DE-320x640-scale2_5-light-tokens.png',
-      captureHints: ['tokens'],
+      captureHints: [],
       scrollToLabel: 'tokens',
     );
     await captureRoute(
@@ -479,7 +485,7 @@ void main() {
       scale: 2.5,
       dark: false,
       screenshot: 'llm-model-editor-de-DE-320x640-scale2_5-light-seed.png',
-      captureHints: ['seed'],
+      captureHints: [],
       scrollToLabel: 'seed',
     );
     await captureRoute(
@@ -496,7 +502,7 @@ void main() {
       scale: 2.5,
       dark: true,
       screenshot: 'llm-model-editor-de-DE-320x640-scale2_5-dark-tokens.png',
-      captureHints: ['tokens'],
+      captureHints: [],
       scrollToLabel: 'tokens',
     );
     await captureRoute(
@@ -505,7 +511,7 @@ void main() {
       scale: 2.5,
       dark: true,
       screenshot: 'llm-model-editor-de-DE-320x640-scale2_5-dark-seed.png',
-      captureHints: ['seed'],
+      captureHints: [],
       scrollToLabel: 'seed',
     );
   });

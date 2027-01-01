@@ -88,26 +88,25 @@ extension _BuildSectionsExt on _LlmModelConfigPageState {
       // ==========================================================
       // 推理参数（可开关，每个参数独立控制）
       // ==========================================================
-      Text(
-        AppLocalizations.of(context)!.llmReasoningParams,
-        style: TextStyle(
-          fontWeight: FontWeight.w700,
-          fontSize: 16,
-          color: cs.primary,
+      LlmParamSection(
+        title: AppLocalizations.of(context)!.llmReasoningParams,
+        children: [
+          _buildReasoningToggleSection(cs),
+          _buildReasoningEffortSection(cs),
+        ],
+      ),
+      Center(
+        child: TextButton.icon(
+          icon: const Icon(Icons.add, size: 16),
+          label: ConstrainedText(
+            AppLocalizations.of(context)!.llmAddReasoningParam,
+            style: const TextStyle(fontSize: 13),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          onPressed: _addReasoningParam,
         ),
       ),
-      const SizedBox(height: 4),
-      Text(
-        AppLocalizations.of(context)!.llmReasoningFullHelp,
-        style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
-      ),
-      const SizedBox(height: 12),
-
-      // 推理开关 — 始终在第一个位置
-      _buildReasoningToggleSection(cs),
-
-      // 推理力度 — 有且只有一个 card（通过「添加推理力度」按钮添加）
-      _buildReasoningEffortSection(cs),
 
       // 附加推理参数（通过「添加推理参数」按钮添加，拖拽把手排序）
       if (_additionalReasoningParams.isNotEmpty)
@@ -133,44 +132,77 @@ extension _BuildSectionsExt on _LlmModelConfigPageState {
             );
           },
         ),
-      const SizedBox(height: 8),
-      Center(
-        child: TextButton.icon(
-          icon: Icon(Icons.add, size: 16, color: null),
-          label: ConstrainedText(
-            AppLocalizations.of(context)!.llmAddReasoningParam,
-            style: TextStyle(fontSize: 13, color: null),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          onPressed: _addReasoningParam,
-        ),
-      ),
       const SizedBox(height: 24),
     ];
   }
 
-  List<Widget> _buildLlmParamsSection(ColorScheme cs) {
-    return [
-      // ==========================================================
-      // LLM 参数设置（带开关）
-      // ==========================================================
-      Text(
-        AppLocalizations.of(context)!.providerLlmParams,
-        style: TextStyle(
-          fontWeight: FontWeight.w700,
-          fontSize: 16,
-          color: cs.primary,
-        ),
-      ),
-      const SizedBox(height: 4),
-      Text(
-        AppLocalizations.of(context)!.modelEnabledParamsHelp,
-        style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
-      ),
-      const SizedBox(height: 12),
+  void _resetLlmParam(String name) {
+    final providerConfig =
+        widget.provider?.typeConfig ?? const <String, dynamic>{};
+    final inherited = readLlmParamOverrides(providerConfig);
+    dynamic value(String key, String legacyKey, dynamic fallback) =>
+        inherited[key]?['value'] ?? providerConfig[legacyKey] ?? fallback;
+    bool enabled(String key, String legacyKey) =>
+        inherited[key]?['enabled'] as bool? ??
+        providerConfig[legacyKey] as bool? ??
+        false;
+    setState(() {
+      switch (name) {
+        case 'temperature':
+          _temperature = (value(name, 'temperature', 0.7) as num).toDouble();
+          _enableTemperature = enabled(name, 'enableTemperature');
+        case 'top_p':
+          _topP = (value(name, 'topP', 1.0) as num).toDouble();
+          _enableTopP = enabled(name, 'enableTopP');
+        case 'frequency_penalty':
+          _frequencyPenalty =
+              (value(name, 'frequencyPenalty', 0.0) as num).toDouble();
+          _enableFrequencyPenalty = enabled(name, 'enableFrequencyPenalty');
+        case 'presence_penalty':
+          _presencePenalty =
+              (value(name, 'presencePenalty', 0.0) as num).toDouble();
+          _enablePresencePenalty = enabled(name, 'enablePresencePenalty');
+        case 'max_tokens':
+          _maxTokensController.text = '${value(name, 'maxTokens', 65536)}';
+          _enableMaxTokens = enabled(name, 'enableMaxTokens');
+        case 'seed':
+          _seedController.text = '${value(name, 'seed', '')}';
+          _enableSeed = enabled(name, 'enableSeed');
+      }
+      _editedLlmParamFields.removeWhere((field) => field.startsWith('$name.'));
+      _resetLlmParamFields.addAll({'$name.value', '$name.enabled'});
+    });
+  }
 
-      // 端点类型覆盖（默认关 = 继承供应商）
+  List<Widget> _buildLlmParamsSection(ColorScheme cs) {
+    final strings = AppLocalizations.of(context)!;
+    Widget slider(
+      double value,
+      double min,
+      double max,
+      int divisions,
+      ValueChanged<double> onChanged,
+    ) =>
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Slider(
+              value: value,
+              min: min,
+              max: max,
+              divisions: divisions,
+              onChanged: onChanged,
+            ),
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: Text(
+                value.toStringAsFixed(2),
+                style: Theme.of(context).textTheme.labelLarge,
+              ),
+            ),
+          ],
+        );
+    return [
       Card(
         margin: EdgeInsets.zero,
         child: Padding(
@@ -246,83 +278,152 @@ extension _BuildSectionsExt on _LlmModelConfigPageState {
         style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
       ),
       const SizedBox(height: 12),
-
-      // Temperature
-      LlmToggleSlider(
-        label: AppLocalizations.of(context)!.modelTemperature,
-        value: _temperature,
-        min: 0.0,
-        max: 2.0,
-        divisions: 40,
-        enabled: _enableTemperature,
-        onChanged: (v) => setState(() => _temperature = v),
-        onToggle: (v) => setState(() => _enableTemperature = v),
-        description: AppLocalizations.of(context)!.llmTemperatureHelp,
+      // A legacy custom wire field replaces its matching built-in row.
+      LlmParamSection(
+        title: strings.providerLlmParams,
+        children: [
+          if (!_customParams.any((p) => p.paramName.trim() == 'temperature'))
+            LlmParamSettingRow(
+              flat: true,
+              title: strings.modelTemperature,
+              subtitle: 'temperature · ${_temperature.toStringAsFixed(2)}',
+              enabled: _enableTemperature,
+              canReset: _hasLlmParamOverride('temperature'),
+              onReset: () => _resetLlmParam('temperature'),
+              onEnabledChanged: (v) => setState(() {
+                _enableTemperature = v;
+                _editedLlmParamFields.add('temperature.enabled');
+              }),
+              details: slider(
+                _temperature,
+                0,
+                2,
+                40,
+                (v) => setState(() {
+                  _temperature = v;
+                  _editedLlmParamFields.add('temperature.value');
+                }),
+              ),
+            ),
+          if (!_customParams.any((p) => p.paramName.trim() == 'top_p'))
+            LlmParamSettingRow(
+              flat: true,
+              title: 'Top P',
+              subtitle: 'top_p · ${_topP.toStringAsFixed(2)}',
+              enabled: _enableTopP,
+              canReset: _hasLlmParamOverride('top_p'),
+              onReset: () => _resetLlmParam('top_p'),
+              onEnabledChanged: (v) => setState(() {
+                _enableTopP = v;
+                _editedLlmParamFields.add('top_p.enabled');
+              }),
+              details: slider(
+                _topP,
+                0,
+                1,
+                20,
+                (v) => setState(() {
+                  _topP = v;
+                  _editedLlmParamFields.add('top_p.value');
+                }),
+              ),
+            ),
+          if (!_customParams.any((p) => p.paramName.trim() == 'max_tokens'))
+            LlmParamSettingRow(
+              flat: true,
+              title: strings.providerMaxOutputTokensLabel,
+              subtitle: 'max_tokens · ${_maxTokensController.text}',
+              enabled: _enableMaxTokens,
+              canReset: _hasLlmParamOverride('max_tokens'),
+              onReset: () => _resetLlmParam('max_tokens'),
+              onEnabledChanged: (v) => setState(() {
+                _enableMaxTokens = v;
+                _editedLlmParamFields.add('max_tokens.enabled');
+              }),
+              details: TextField(
+                controller: _maxTokensController,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: strings.providerMaxOutputTokensLabel,
+                  border: const OutlineInputBorder(),
+                ),
+                onChanged: (_) => _editedLlmParamFields.add('max_tokens.value'),
+              ),
+            ),
+          if (!_customParams
+              .any((p) => p.paramName.trim() == 'frequency_penalty'))
+            LlmParamSettingRow(
+              flat: true,
+              title: strings.llmFrequencyPenaltyLabel,
+              subtitle:
+                  'frequency_penalty · ${_frequencyPenalty.toStringAsFixed(2)}',
+              enabled: _enableFrequencyPenalty,
+              canReset: _hasLlmParamOverride('frequency_penalty'),
+              onReset: () => _resetLlmParam('frequency_penalty'),
+              onEnabledChanged: (v) => setState(() {
+                _enableFrequencyPenalty = v;
+                _editedLlmParamFields.add('frequency_penalty.enabled');
+              }),
+              details: slider(
+                _frequencyPenalty,
+                -2,
+                2,
+                40,
+                (v) => setState(() {
+                  _frequencyPenalty = v;
+                  _editedLlmParamFields.add('frequency_penalty.value');
+                }),
+              ),
+            ),
+          if (!_customParams
+              .any((p) => p.paramName.trim() == 'presence_penalty'))
+            LlmParamSettingRow(
+              flat: true,
+              title: strings.llmPresencePenaltyLabel,
+              subtitle:
+                  'presence_penalty · ${_presencePenalty.toStringAsFixed(2)}',
+              enabled: _enablePresencePenalty,
+              canReset: _hasLlmParamOverride('presence_penalty'),
+              onReset: () => _resetLlmParam('presence_penalty'),
+              onEnabledChanged: (v) => setState(() {
+                _enablePresencePenalty = v;
+                _editedLlmParamFields.add('presence_penalty.enabled');
+              }),
+              details: slider(
+                _presencePenalty,
+                -2,
+                2,
+                40,
+                (v) => setState(() {
+                  _presencePenalty = v;
+                  _editedLlmParamFields.add('presence_penalty.value');
+                }),
+              ),
+            ),
+          if (!_customParams.any((p) => p.paramName.trim() == 'seed'))
+            LlmParamSettingRow(
+              flat: true,
+              title: strings.llmSeedLabel,
+              subtitle: 'seed · ${_seedController.text}',
+              enabled: _enableSeed,
+              canReset: _hasLlmParamOverride('seed'),
+              onReset: () => _resetLlmParam('seed'),
+              onEnabledChanged: (v) => setState(() {
+                _enableSeed = v;
+                _editedLlmParamFields.add('seed.enabled');
+              }),
+              details: TextField(
+                controller: _seedController,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: strings.llmSeedLabel,
+                  border: const OutlineInputBorder(),
+                ),
+                onChanged: (_) => _editedLlmParamFields.add('seed.value'),
+              ),
+            ),
+        ],
       ),
-
-      // Top P
-      LlmToggleSlider(
-        label: 'Top P',
-        value: _topP,
-        min: 0.0,
-        max: 1.0,
-        divisions: 20,
-        enabled: _enableTopP,
-        onChanged: (v) => setState(() => _topP = v),
-        onToggle: (v) => setState(() => _enableTopP = v),
-        description: AppLocalizations.of(context)!.llmTopPHelp,
-      ),
-
-      // Frequency Penalty
-      LlmToggleSlider(
-        label: AppLocalizations.of(context)!.llmFrequencyPenaltyLabel,
-        value: _frequencyPenalty,
-        min: -2.0,
-        max: 2.0,
-        divisions: 40,
-        enabled: _enableFrequencyPenalty,
-        onChanged: (v) => setState(() => _frequencyPenalty = v),
-        onToggle: (v) => setState(() => _enableFrequencyPenalty = v),
-        description: AppLocalizations.of(context)!.llmFrequencyPenaltyHelp,
-      ),
-
-      // Presence Penalty
-      LlmToggleSlider(
-        label: AppLocalizations.of(context)!.llmPresencePenaltyLabel,
-        value: _presencePenalty,
-        min: -2.0,
-        max: 2.0,
-        divisions: 40,
-        enabled: _enablePresencePenalty,
-        onChanged: (v) => setState(() => _presencePenalty = v),
-        onToggle: (v) => setState(() => _enablePresencePenalty = v),
-        description: AppLocalizations.of(context)!.llmPresencePenaltyHelp,
-      ),
-
-      // Max Tokens
-      LlmToggleTextField(
-        label: AppLocalizations.of(context)!.providerMaxOutputTokensLabel,
-        controller: _maxTokensController,
-        enabled: _enableMaxTokens,
-        onToggle: (v) => setState(() => _enableMaxTokens = v),
-        hintText: AppLocalizations.of(context)!.llmMaxTokensHint,
-        keyboardType: TextInputType.number,
-        description: AppLocalizations.of(context)!.llmTokensPerResponse,
-        constrainedHint: true,
-      ),
-
-      // Seed
-      LlmToggleTextField(
-        label: AppLocalizations.of(context)!.llmSeedLabel,
-        controller: _seedController,
-        enabled: _enableSeed,
-        onToggle: (v) => setState(() => _enableSeed = v),
-        hintText: AppLocalizations.of(context)!.llmSeedHint,
-        keyboardType: TextInputType.number,
-        description: AppLocalizations.of(context)!.llmSeedHelp,
-        constrainedHint: true,
-      ),
-
       const SizedBox(height: 24),
     ];
   }
@@ -359,10 +460,6 @@ extension _BuildSectionsExt on _LlmModelConfigPageState {
         ],
       ),
       const SizedBox(height: 4),
-      Text(
-        AppLocalizations.of(context)!.llmInheritedCustomHelp,
-        style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
-      ),
       const SizedBox(height: 8),
 
       if (_customParams.isEmpty)
@@ -387,220 +484,240 @@ extension _BuildSectionsExt on _LlmModelConfigPageState {
                   // 开关会失效（与保存校验一致）。
                   _reasoningParams.any((p) => p.paramName.trim() == name));
           final hasInvalidName = name.isNotEmpty && !isValidParamName(name);
-          return Card(
-            key: ObjectKey(param),
-            margin: const EdgeInsets.only(bottom: 8),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+          final upstream = widget.provider?.customParams
+              .where((p) => p.paramName.trim() == name)
+              .firstOrNull;
+          final reset = _resetLlmParamFields.contains('$name.enabled');
+          return LlmParamSettingRow(
+            flat: true,
+            key: ValueKey((param, reset)),
+            canReset: upstream != null &&
+                (!param.inheritOptions ||
+                    param.typeDefaultOverridden ||
+                    _editedCustomParamEnabled.contains(param) ||
+                    (!reset && _initialLlmParamOverrides.containsKey(name))),
+            onReset: upstream == null
+                ? null
+                : () => _restoreCustomParam(i, upstream),
+            title: name.isEmpty
+                ? AppLocalizations.of(context)!.assistantParameterName
+                : name,
+            subtitle:
+                '${param.paramName} · ${localizedParamTypeLabel(AppLocalizations.of(context)!, param.paramType)}',
+            enabled: _customParamEnabled[param] ?? false,
+            initiallyExpanded: !_initialCustomParams.contains(param),
+            onEnabledChanged: (value) => setState(() {
+              _customParamEnabled[param] = value;
+              _resetLlmParamFields.remove('$name.enabled');
+              _editedCustomParamEnabled.add(param);
+            }),
+            details: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextFormField(
+                        initialValue: param.paramName,
+                        decoration: InputDecoration(
+                          label: ConstrainedText(
+                            AppLocalizations.of(context)!
+                                .assistantParameterName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          border: const OutlineInputBorder(),
+                          isDense: true,
+                          errorText: hasInvalidName
+                              ? AppLocalizations.of(context)!
+                                  .assistantParameterNameInvalid
+                              : isDuplicate
+                                  ? AppLocalizations.of(context)!
+                                      .modelParamDuplicate(
+                                          param.paramName.trim())
+                                  : null,
+                          errorStyle: const TextStyle(fontSize: 11),
+                        ),
+                        onChanged: (v) {
+                          param.paramName = v;
+                          setState(() {});
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    // 类型选择
+                    Container(
+                      width: 110,
+                      decoration: BoxDecoration(
+                        border: Border.all(color: Colors.grey.shade400),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: DropdownButtonHideUnderline(
+                        child: DropdownButton<String>(
+                          dropdownColor: StroomMenuStyle.surface(context),
+                          borderRadius: StroomMenuStyle.borderRadius,
+                          value:
+                              ParamType.values.any((t) => t.value == param.type)
+                                  ? param.type
+                                  : 'string',
+                          isDense: true,
+                          isExpanded: true,
+                          items: ParamType.values
+                              .map(
+                                (t) => DropdownMenuItem(
+                                  value: t.value,
+                                  child: ConstrainedText(
+                                    localizedParamTypeLabel(
+                                      AppLocalizations.of(context)!,
+                                      t,
+                                    ),
+                                    style: const TextStyle(fontSize: 13),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              )
+                              .toList(),
+                          onChanged: (v) {
+                            if (v != null) {
+                              setState(() {
+                                param.type = v;
+                                param.inheritOptions = false;
+                                param.typeDefaultOverridden = true;
+                                // 切换到 string/number：注册勾选块状态
+                                // 并清空 defaultValue（json 的旧值不应
+                                // 在 options 模式下继续发送）
+                                if (v == 'string' || v == 'number') {
+                                  _customParamSelectedValues.putIfAbsent(
+                                    param,
+                                    () => param.options.toSet(),
+                                  );
+                                  _customParamBlockValues.putIfAbsent(
+                                    param,
+                                    () => List.of(param.options),
+                                  );
+                                  _providerCustomParamValues.putIfAbsent(
+                                    param,
+                                    () => const [],
+                                  );
+                                  param.defaultValue = '';
+                                }
+                                _validateJsonField(i, param);
+                              });
+                            }
+                          },
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    // 供应商传递下来的自定义参数不允许删除（只可修改
+                    // 值/勾选）；模型自己添加的参数保留删除按钮。
+                    if (!_isCustomParamInherited(param))
+                      IconButton(
+                        icon: Icon(
+                          Icons.remove_circle,
+                          color: Theme.of(context).colorScheme.error,
+                          size: 20,
+                        ),
+                        onPressed: () => _removeCustomParam(i),
+                        tooltip: AppLocalizations.of(context)!.modelParamDelete,
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                // 点号参数名（如 provider.only）自动分行展示嵌套结构
+                ParamNamePathPreview(name: name),
+                // 值区按类型区分（与推理参数同款）：
+                // string/number → 选项值胶囊块（可添加多个、删除、
+                // 长按排序）；json → 默认参数值输入框；
+                // boolean → 无参数值（只有参数名）。
+                if (param.type == 'json')
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(
                         child: TextFormField(
-                          initialValue: param.paramName,
+                          initialValue: param.defaultValue,
+                          minLines: 4,
+                          maxLines: 8,
+                          style: const TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 13,
+                          ),
+                          inputFormatters: const [CodeSmartInputFormatter()],
                           decoration: InputDecoration(
                             label: ConstrainedText(
                               AppLocalizations.of(context)!
-                                  .assistantParameterName,
+                                  .modelParamDefaultValue,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
+                            hintText: localizedParamTypeDefaultValueHint(
+                              AppLocalizations.of(context)!,
+                              param.paramType,
+                            ),
                             border: const OutlineInputBorder(),
-                            isDense: true,
-                            errorText: hasInvalidName
-                                ? AppLocalizations.of(context)!
-                                    .assistantParameterNameInvalid
-                                : isDuplicate
-                                    ? AppLocalizations.of(
-                                        context,
-                                      )!
-                                        .modelParamDuplicate(
-                                            param.paramName.trim())
-                                    : null,
-                            errorStyle: const TextStyle(fontSize: 11),
+                            errorBorder: OutlineInputBorder(
+                              borderSide: BorderSide(
+                                color: _jsonParamHasError(i)
+                                    ? Colors.red
+                                    : Colors.grey.shade400,
+                              ),
+                            ),
+                            focusedErrorBorder: OutlineInputBorder(
+                              borderSide: const BorderSide(color: Colors.red),
+                            ),
+                            errorText: _jsonErrors[i],
+                            errorMaxLines: 3,
+                            alignLabelWithHint: true,
                           ),
                           onChanged: (v) {
-                            param.paramName = v;
+                            param.defaultValue = v;
+                            param.inheritOptions = false;
+                            param.typeDefaultOverridden = true;
+                            _validateJsonField(i, param);
                             setState(() {});
                           },
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      // 类型选择
-                      Container(
-                        width: 110,
-                        decoration: BoxDecoration(
-                          border: Border.all(color: Colors.grey.shade400),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        child: DropdownButtonHideUnderline(
-                          child: DropdownButton<String>(
-                            dropdownColor: StroomMenuStyle.surface(context),
-                            borderRadius: StroomMenuStyle.borderRadius,
-                            value: ParamType.values.any(
-                              (t) => t.value == param.type,
-                            )
-                                ? param.type
-                                : 'string',
-                            isDense: true,
-                            isExpanded: true,
-                            items: ParamType.values
-                                .map(
-                                  (t) => DropdownMenuItem(
-                                    value: t.value,
-                                    child: ConstrainedText(
-                                      localizedParamTypeLabel(
-                                        AppLocalizations.of(context)!,
-                                        t,
-                                      ),
-                                      style: const TextStyle(fontSize: 13),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                )
-                                .toList(),
-                            onChanged: (v) {
-                              if (v != null) {
-                                setState(() {
-                                  param.type = v;
-                                  param.typeDefaultOverridden = true;
-                                  // 切换到 string/number：注册勾选块状态
-                                  // 并清空 defaultValue（json 的旧值不应
-                                  // 在 options 模式下继续发送）
-                                  if (v == 'string' || v == 'number') {
-                                    _customParamSelectedValues.putIfAbsent(
-                                      param,
-                                      () => param.options.toSet(),
-                                    );
-                                    _customParamBlockValues.putIfAbsent(
-                                      param,
-                                      () => List.of(param.options),
-                                    );
-                                    _providerCustomParamValues.putIfAbsent(
-                                      param,
-                                      () => const [],
-                                    );
-                                    param.defaultValue = '';
-                                  }
-                                  _validateJsonField(i, param);
-                                });
-                              }
-                            },
-                          ),
-                        ),
-                      ),
                       const SizedBox(width: 4),
-                      // 供应商传递下来的自定义参数不允许删除（只可修改
-                      // 值/勾选）；模型自己添加的参数保留删除按钮。
-                      if (!_isCustomParamInherited(param))
-                        IconButton(
-                          icon: const Icon(
-                            Icons.delete,
-                            color: Colors.red,
-                            size: 20,
-                          ),
-                          onPressed: () => _removeCustomParam(i),
-                          tooltip:
-                              AppLocalizations.of(context)!.modelParamDelete,
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  // 点号参数名（如 provider.only）自动分行展示嵌套结构
-                  ParamNamePathPreview(name: name),
-                  // 值区按类型区分（与推理参数同款）：
-                  // string/number → 选项值胶囊块（可添加多个、删除、
-                  // 长按排序）；json → 默认参数值输入框；
-                  // boolean → 无参数值（只有参数名）。
-                  if (param.type == 'json')
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: TextFormField(
+                      IconButton(
+                        icon: const Icon(Icons.fullscreen, size: 20),
+                        tooltip:
+                            AppLocalizations.of(context)!.chatFullscreenEdit,
+                        onPressed: () {
+                          showJsonValueEditorDialog(
+                            context,
                             initialValue: param.defaultValue,
-                            minLines: 4,
-                            maxLines: 8,
-                            style: const TextStyle(
-                              fontFamily: 'monospace',
-                              fontSize: 13,
+                            hintText: localizedParamTypeDefaultValueHint(
+                              AppLocalizations.of(context)!,
+                              param.paramType,
                             ),
-                            inputFormatters: const [CodeSmartInputFormatter()],
-                            decoration: InputDecoration(
-                              label: ConstrainedText(
-                                AppLocalizations.of(context)!
-                                    .modelParamDefaultValue,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              hintText: localizedParamTypeDefaultValueHint(
-                                AppLocalizations.of(context)!,
-                                param.paramType,
-                              ),
-                              border: const OutlineInputBorder(),
-                              errorBorder: OutlineInputBorder(
-                                borderSide: BorderSide(
-                                  color: _jsonParamHasError(i)
-                                      ? Colors.red
-                                      : Colors.grey.shade400,
-                                ),
-                              ),
-                              focusedErrorBorder: OutlineInputBorder(
-                                borderSide: const BorderSide(color: Colors.red),
-                              ),
-                              errorText: _jsonErrors[i],
-                              errorMaxLines: 3,
-                              alignLabelWithHint: true,
-                            ),
-                            onChanged: (v) {
-                              param.defaultValue = v;
+                            type: param.type,
+                            onSave: (result) {
+                              param.defaultValue = result;
+                              param.inheritOptions = false;
                               param.typeDefaultOverridden = true;
                               _validateJsonField(i, param);
                               setState(() {});
                             },
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        IconButton(
-                          icon: const Icon(Icons.fullscreen, size: 20),
-                          tooltip:
-                              AppLocalizations.of(context)!.chatFullscreenEdit,
-                          onPressed: () {
-                            showJsonValueEditorDialog(
-                              context,
-                              initialValue: param.defaultValue,
-                              hintText: localizedParamTypeDefaultValueHint(
-                                AppLocalizations.of(context)!,
-                                param.paramType,
-                              ),
-                              type: param.type,
-                              onSave: (result) {
-                                param.defaultValue = result;
-                                param.typeDefaultOverridden = true;
-                                _validateJsonField(i, param);
-                                setState(() {});
-                              },
-                            );
-                          },
-                        ),
-                      ],
-                    )
-                  else if (param.type == 'boolean')
-                    Text(
-                      AppLocalizations.of(context)!.llmBooleanParamHelp,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: cs.onSurfaceVariant.withValues(alpha: 0.7),
+                          );
+                        },
                       ),
-                    )
-                  else
-                    _buildCustomParamOptionBlocks(param, cs),
-                ],
-              ),
+                    ],
+                  )
+                else if (param.type == 'boolean')
+                  Text(
+                    AppLocalizations.of(context)!.llmBooleanParamHelp,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: cs.onSurfaceVariant.withValues(alpha: 0.7),
+                    ),
+                  )
+                else
+                  _buildCustomParamOptionBlocks(param, cs),
+              ],
             ),
           );
         }),
