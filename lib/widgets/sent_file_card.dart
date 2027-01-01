@@ -1,6 +1,7 @@
 import 'package:characters/characters.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 
 import '../models/chat_message.dart';
 import '../utils/format_file_size.dart';
@@ -145,10 +146,7 @@ class SentFileCard extends StatelessWidget {
                                           CrossAxisAlignment.start,
                                       children: [
                                         titleText,
-                                        Text(sizeLabel,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: sizeStyle),
+                                        Text(sizeLabel, style: sizeStyle),
                                       ],
                                     ),
                             ),
@@ -169,11 +167,29 @@ class SentFileCard extends StatelessWidget {
     final action = CustomSemanticsAction(
       label: MaterialLocalizations.of(context).showMenuTooltip,
     );
-    return Semantics(
-      customSemanticsActions: {action: more},
-      child: GestureDetector(
-        onSecondaryTap: more,
-        child: card,
+    return Shortcuts(
+      shortcuts: const {
+        SingleActivator(LogicalKeyboardKey.contextMenu): _ShowMoreIntent(),
+        SingleActivator(LogicalKeyboardKey.f10, shift: true): _ShowMoreIntent(),
+      },
+      child: Actions(
+        actions: {
+          _ShowMoreIntent: CallbackAction<_ShowMoreIntent>(
+            onInvoke: (_) {
+              more();
+              return null;
+            },
+          ),
+        },
+        child: FocusableActionDetector(
+          child: Semantics(
+            customSemanticsActions: {action: more},
+            child: GestureDetector(
+              onSecondaryTap: more,
+              child: card,
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -261,6 +277,10 @@ class SentFileCard extends StatelessWidget {
     return '${clusters.take(startCount).join()}…'
         '${clusters.skip(clusters.length - endCount).join()}';
   }
+}
+
+class _ShowMoreIntent extends Intent {
+  const _ShowMoreIntent();
 }
 
 class _FileTypeBadge extends StatelessWidget {

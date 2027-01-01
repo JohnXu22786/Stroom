@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart' show kSecondaryMouseButton;
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/models/chat_message.dart';
 import 'package:stroom/widgets/sent_file_card.dart';
@@ -79,6 +80,9 @@ void main() {
           .width,
       lessThanOrEqualTo(150),
     );
+    final sizeText = tester.widget<Text>(find.text('1.0 KB'));
+    expect(sizeText.maxLines, isNull);
+    expect(sizeText.overflow, isNull);
   });
 
   testWidgets('middle shortens a long Unicode filename and retains its tail',
@@ -114,7 +118,7 @@ void main() {
     expect(find.byTooltip(fullName), findsOneWidget);
   });
 
-  testWidgets('keeps the optional More action available to a mouse',
+  testWidgets('keeps the optional More action available to mouse and keyboard',
       (tester) async {
     var morePressed = false;
     await tester.pumpWidget(
@@ -133,6 +137,10 @@ void main() {
       find.byKey(const ValueKey('sent-file-card-surface')),
       buttons: kSecondaryMouseButton,
     );
+    expect(morePressed, isTrue);
+    morePressed = false;
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.contextMenu);
     expect(morePressed, isTrue);
   });
 }
