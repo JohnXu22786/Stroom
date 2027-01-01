@@ -1087,6 +1087,33 @@ class AppLocalizationsJa extends AppLocalizations {
   String get updateDownloadComplete => 'ダウンロード完了';
 
   @override
+  String get appUpdateReadyTitle => '更新の準備ができました';
+
+  @override
+  String get appUpdateFailedTitle => 'アップデートに失敗しました';
+
+  @override
+  String get appUpdateVerificationFailedTitle => 'アップデートの検証に失敗しました';
+
+  @override
+  String get appUpdateVerificationRetryAction => '再ダウンロード';
+
+  @override
+  String get appUpdateVerificationFailedStatus => '検証に失敗しました';
+
+  @override
+  String get appUpdateOpenAction => '更新を表示';
+
+  @override
+  String get appUpdateRetryAction => 'ダウンロードを再試行';
+
+  @override
+  String get appUpdateReadyStatus => 'インストールできます';
+
+  @override
+  String get appUpdateFailedStatus => 'ダウンロードに失敗しました';
+
+  @override
   String get updateClose => '閉じる';
 
   @override
@@ -1108,7 +1135,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get updateOpenBrowser => 'ブラウザでダウンロード';
 
   @override
-  String get updateNow => '今すぐアップデートしてください';
+  String get updateNow => '更新をダウンロード';
 
   @override
   String get updatePreviewBadge => 'プレビュー';
@@ -1121,6 +1148,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get updateDownloading => 'アップデートをダウンロード中…';
+
+  @override
+  String get updateVerifying => 'アップデートを検証中…';
 
   @override
   String get updateCancelDownload => 'ダウンロードをキャンセル';
@@ -5092,11 +5122,18 @@ class AppLocalizationsJa extends AppLocalizations {
   String get providerChunkFixedSize => '固定サイズのチャンク';
 
   @override
+  String get providerCompressionAuto => '自動 · 可逆圧縮を優先';
+
+  @override
+  String get providerCompressionAutoDescription =>
+      '上限内なら元の音声を送信し、超過時は可逆のFLACを試します。';
+
+  @override
   String get providerCompressionTitle => '圧縮符号化';
 
   @override
   String get providerCompressionHint =>
-      '有効にすると、一般的なフォールバックは最初に完全な WAV を圧縮します。エンコードされたファイルまたはリクエスト本文が依然として制限を超える場合、ソース PCM はチャンク化されてエンコードされます。';
+      '有効にすると、一般的なフォールバックは最初に完全な WAV を圧縮します。エンコードされたファイルまたはリクエスト本文が依然として制限を超える場合、ソース PCM はチャンク化されてエンコードされます。メモリ使用量を抑えるため、分割音声は送信時に再度エンコードします。';
 
   @override
   String get providerCompressionMode => '圧縮方式';
@@ -7115,6 +7152,27 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get asrSettingsTooltip => '設定';
+
+  @override
+  String get asrClearTooltip => '選択した音声を消去';
+
+  @override
+  String get asrClearTitle => '選択した音声を消去しますか？';
+
+  @override
+  String get asrClearDescription => 'このタスクから選択した音声を削除します。元のファイルは保持されます。';
+
+  @override
+  String get asrLongPressToReorder => '長押しして並べ替え';
+
+  @override
+  String get asrCompressionFollowProvider => 'プロバイダー設定に従う';
+
+  @override
+  String get asrCompressionTooltip => 'このタスクの圧縮';
+
+  @override
   String get asrPageTitle => '音声文字起こし';
 
   @override
@@ -7408,6 +7466,73 @@ class AppLocalizationsJa extends AppLocalizations {
   String ttsTextLimitWarning(int limit) {
     return 'テキストが制限を超えています (最大 $limit 文字)';
   }
+
+  @override
+  String get ttsImportText => 'テキストを読み込む';
+
+  @override
+  String get ttsPaste => 'テキストを貼り付け';
+
+  @override
+  String get ttsImportTextFiles => 'TXT または Markdown ファイルを読み込む';
+
+  @override
+  String get ttsClipboardEmpty => 'クリップボードにテキストがありません。';
+
+  @override
+  String ttsTextImportFailed(String details) {
+    return 'テキストの読み込みに失敗しました：$details';
+  }
+
+  @override
+  String get ttsLongPressToSort => '長押ししてドラッグで並べ替え';
+
+  @override
+  String get ttsReplaceText => '本文を置き換え';
+
+  @override
+  String get ttsAppendText => '末尾に追加';
+
+  @override
+  String get ttsReplaceTextConfirm => '読み込んだファイルで現在の変換テキストを置き換えますか？';
+
+  @override
+  String get ttsClearDraft => '下書きをクリア';
+
+  @override
+  String get ttsClearDraftConfirm =>
+      'タイトル、変換テキスト、音声指示、カスタムパラメーターをクリアします。保存済みの音声ファイルは削除されません。';
+
+  @override
+  String get ttsRemoveImportedFile => 'ファイルを削除';
+
+  @override
+  String get ttsKeepCurrentText => '現在の本文を保持します';
+
+  @override
+  String get ttsReplaceAfterPicking => 'ファイル選択後に置き換えを確認します';
+
+  @override
+  String get ttsImportTextDescription => 'テキストファイルを選択';
+
+  @override
+  String get ttsPasteTextDescription => 'クリップボードのテキストを末尾に追加';
+
+  @override
+  String get ttsTextImportUnsupportedFile =>
+      '対応していないファイル形式です。TXT または Markdown を選択してください。';
+
+  @override
+  String get ttsTextImportEmpty => 'テキストファイルが空です。';
+
+  @override
+  String get ttsTextImportInvalidEncoding => '有効な UTF-8 として読み取れません。';
+
+  @override
+  String get ttsTextImportTooLarge => 'ファイルまたは選択内容が 10 MB の上限を超えています。';
+
+  @override
+  String get ttsTextImportReadError => 'ファイルを読み込めませんでした。もう一度お試しください。';
 
   @override
   String get ttsSynthesisConfig => '合成設定';
@@ -13703,6 +13828,33 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get updateDownloadComplete => 'ダウンロード完了';
 
   @override
+  String get appUpdateReadyTitle => '更新の準備ができました';
+
+  @override
+  String get appUpdateFailedTitle => 'アップデートに失敗しました';
+
+  @override
+  String get appUpdateVerificationFailedTitle => 'アップデートの検証に失敗しました';
+
+  @override
+  String get appUpdateVerificationRetryAction => '再ダウンロード';
+
+  @override
+  String get appUpdateVerificationFailedStatus => '検証に失敗しました';
+
+  @override
+  String get appUpdateOpenAction => '更新を表示';
+
+  @override
+  String get appUpdateRetryAction => 'ダウンロードを再試行';
+
+  @override
+  String get appUpdateReadyStatus => 'インストールできます';
+
+  @override
+  String get appUpdateFailedStatus => 'ダウンロードに失敗しました';
+
+  @override
   String get updateClose => '閉じる';
 
   @override
@@ -13724,7 +13876,7 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get updateOpenBrowser => 'ブラウザでダウンロード';
 
   @override
-  String get updateNow => '今すぐアップデートしてください';
+  String get updateNow => '更新をダウンロード';
 
   @override
   String get updatePreviewBadge => 'プレビュー';
@@ -13737,6 +13889,9 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get updateDownloading => 'アップデートをダウンロード中…';
+
+  @override
+  String get updateVerifying => 'アップデートを検証中…';
 
   @override
   String get updateCancelDownload => 'ダウンロードをキャンセル';
@@ -17708,11 +17863,18 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get providerChunkFixedSize => '固定サイズのチャンク';
 
   @override
+  String get providerCompressionAuto => '自動 · 可逆圧縮を優先';
+
+  @override
+  String get providerCompressionAutoDescription =>
+      '上限内なら元の音声を送信し、超過時は可逆のFLACを試します。';
+
+  @override
   String get providerCompressionTitle => '圧縮符号化';
 
   @override
   String get providerCompressionHint =>
-      '有効にすると、一般的なフォールバックは最初に完全な WAV を圧縮します。エンコードされたファイルまたはリクエスト本文が依然として制限を超える場合、ソース PCM はチャンク化されてエンコードされます。';
+      '有効にすると、一般的なフォールバックは最初に完全な WAV を圧縮します。エンコードされたファイルまたはリクエスト本文が依然として制限を超える場合、ソース PCM はチャンク化されてエンコードされます。メモリ使用量を抑えるため、分割音声は送信時に再度エンコードします。';
 
   @override
   String get providerCompressionMode => '圧縮方式';
@@ -19731,6 +19893,27 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   }
 
   @override
+  String get asrSettingsTooltip => '設定';
+
+  @override
+  String get asrClearTooltip => '選択した音声を消去';
+
+  @override
+  String get asrClearTitle => '選択した音声を消去しますか？';
+
+  @override
+  String get asrClearDescription => 'このタスクから選択した音声を削除します。元のファイルは保持されます。';
+
+  @override
+  String get asrLongPressToReorder => '長押しして並べ替え';
+
+  @override
+  String get asrCompressionFollowProvider => 'プロバイダー設定に従う';
+
+  @override
+  String get asrCompressionTooltip => 'このタスクの圧縮';
+
+  @override
   String get asrPageTitle => '音声文字起こし';
 
   @override
@@ -20024,6 +20207,73 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String ttsTextLimitWarning(int limit) {
     return 'テキストが制限を超えています (最大 $limit 文字)';
   }
+
+  @override
+  String get ttsImportText => 'テキストを読み込む';
+
+  @override
+  String get ttsPaste => 'テキストを貼り付け';
+
+  @override
+  String get ttsImportTextFiles => 'TXT または Markdown ファイルを読み込む';
+
+  @override
+  String get ttsClipboardEmpty => 'クリップボードにテキストがありません。';
+
+  @override
+  String ttsTextImportFailed(String details) {
+    return 'テキストの読み込みに失敗しました：$details';
+  }
+
+  @override
+  String get ttsLongPressToSort => '長押ししてドラッグで並べ替え';
+
+  @override
+  String get ttsReplaceText => '本文を置き換え';
+
+  @override
+  String get ttsAppendText => '末尾に追加';
+
+  @override
+  String get ttsReplaceTextConfirm => '読み込んだファイルで現在の変換テキストを置き換えますか？';
+
+  @override
+  String get ttsClearDraft => '下書きをクリア';
+
+  @override
+  String get ttsClearDraftConfirm =>
+      'タイトル、変換テキスト、音声指示、カスタムパラメーターをクリアします。保存済みの音声ファイルは削除されません。';
+
+  @override
+  String get ttsRemoveImportedFile => 'ファイルを削除';
+
+  @override
+  String get ttsKeepCurrentText => '現在の本文を保持します';
+
+  @override
+  String get ttsReplaceAfterPicking => 'ファイル選択後に置き換えを確認します';
+
+  @override
+  String get ttsImportTextDescription => 'テキストファイルを選択';
+
+  @override
+  String get ttsPasteTextDescription => 'クリップボードのテキストを末尾に追加';
+
+  @override
+  String get ttsTextImportUnsupportedFile =>
+      '対応していないファイル形式です。TXT または Markdown を選択してください。';
+
+  @override
+  String get ttsTextImportEmpty => 'テキストファイルが空です。';
+
+  @override
+  String get ttsTextImportInvalidEncoding => '有効な UTF-8 として読み取れません。';
+
+  @override
+  String get ttsTextImportTooLarge => 'ファイルまたは選択内容が 10 MB の上限を超えています。';
+
+  @override
+  String get ttsTextImportReadError => 'ファイルを読み込めませんでした。もう一度お試しください。';
 
   @override
   String get ttsSynthesisConfig => '合成設定';

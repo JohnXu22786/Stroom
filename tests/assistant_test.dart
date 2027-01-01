@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 import 'package:stroom/models/assistant.dart';
+import 'package:stroom/models/tts_models.dart';
 import 'package:stroom/models/built_in_prompts.dart';
 import 'package:stroom/models/remote_assistant_catalog.dart';
 import 'package:stroom/providers/assistant_provider.dart';
@@ -55,6 +56,14 @@ void main() {
           CustomParameter(name: 'top_k', type: 'number', value: 40),
           CustomParameter(name: 'verbose', type: 'boolean', value: true),
         ],
+        reasoningParams: [
+          ReasoningParam(
+            paramName: 'reasoning_effort',
+            isEffortParam: true,
+            enabled: false,
+            options: const ['low', 'high'],
+          ),
+        ],
         llmParamOverrides: {
           'temperature': {'enabled': false},
           'my_option': {'value': 'custom'},
@@ -75,6 +84,8 @@ void main() {
       expect(restored.customParameters.length, 2);
       expect(restored.customParameters[0].name, 'top_k');
       expect(restored.customParameters[1].name, 'verbose');
+      expect(restored.reasoningParams.single.paramName, 'reasoning_effort');
+      expect(restored.reasoningParams.single.options, ['low', 'high']);
       expect(restored.llmParamOverrides['temperature']?['enabled'], false);
       expect(restored.llmParamOverrides['my_option']?['value'], 'custom');
     });
@@ -828,10 +839,9 @@ void main() {
       expect(restored.remoteSha256, 'sha-old');
       expect(restored.remoteExtensions, {'owner': 'old'});
       expect(restored.defaultModelName, 'new local model');
-      expect(
-        Assistant.fromMap(restored.toMap()).remoteExtensions,
-        {'owner': 'old'},
-      );
+      expect(Assistant.fromMap(restored.toMap()).remoteExtensions, {
+        'owner': 'old',
+      });
     });
 
     test('updateAssistantDefaults stores the absolute model identity', () {

@@ -133,27 +133,8 @@ extension _ChatPageModelsExt on _ChatPageState {
     final models = _orderedAvailableModels(entriesState);
     if (idx < 0 || idx >= models.length) return;
 
-    // Capture the old model before setState changes _selectedModelIndex.
-    final oldModel = _getCurrentAvailableModel();
-
-    // Save current model's settings before switching, using captured identity.
-    SharedPreferences.getInstance().then((prefs) {
-      try {
-        if (oldModel != null) {
-          final allSettings = _loadPerModelSettingsMap(prefs);
-          allSettings[_modelSettingsKey(oldModel)] = {
-            'reasoningEnabled': ref.read(reasoningEnabledProvider),
-            'reasoningEffortEnabled': ref.read(reasoningEffortEnabledProvider),
-            'reasoningEffort': ref.read(reasoningEffortProvider),
-            'reasoningParamValues': ref.read(reasoningParamValuesProvider),
-            'customParamValues': ref.read(customParamValuesProvider),
-          };
-          prefs.setString('per_model_chat_settings', jsonEncode(allSettings));
-        }
-      } catch (e) {
-        debugPrint('_onModelSelectionChanged save settings failed: $e');
-      }
-    });
+    // Model switching only restores settings. It never writes the inherited
+    // state into the previous model's shared snapshot.
 
     final model = models[idx];
     final selectedName = model.displayName;
@@ -179,7 +160,6 @@ extension _ChatPageModelsExt on _ChatPageState {
       try {
         // Restore the new model's per-model settings
         _restorePerModelSettings(prefs, idx);
-        _restoreRememberedEffortForCurrentModel();
       } catch (e) {
         debugPrint('_onModelSelectionChanged save index failed: $e');
       }
@@ -257,7 +237,6 @@ extension _ChatPageModelsExt on _ChatPageState {
     SharedPreferences.getInstance().then((prefs) {
       try {
         _restorePerModelSettings(prefs, displayIdx);
-        _restoreRememberedEffortForCurrentModel();
       } catch (e) {
         debugPrint('_selectModelByName restore settings failed: $e');
       }
@@ -307,57 +286,10 @@ extension _ChatPageModelsExt on _ChatPageState {
     }
   }
 
-  /// Restores the remembered global choice only after the target model's
-  /// saved toggle state has loaded, so an off model cannot send it in flight.
-  void _restoreRememberedEffortForCurrentModel() {
-    if (!ref.read(reasoningEffortEnabledProvider)) return;
-    final effortParam = findEffortParam(_adapter.reasoningParams);
-    final remembered = ref.read(reasoningEffortMemoryProvider);
-    if (effortParam == null ||
-        !effortParam.isUsable ||
-        !effortParam.options.contains(remembered)) {
-      return;
-    }
-    final values = Map<String, String>.from(
-      ref.read(reasoningParamValuesProvider),
-    )..[effortParam.paramName] = remembered;
-    ref.read(reasoningParamValuesProvider.notifier).state = values;
-    ref.read(reasoningEffortProvider.notifier).state = remembered;
-  }
-
   /// Stable per-model settings key, with display names retained as a legacy
   /// fallback when reading settings saved by older versions.
   String _modelSettingsKey(AvailableModel model) =>
       providerModelIdentity(model.providerConfigId, model.modelId);
-
-  void _writeCurrentModelSettings(
-    Map<String, dynamic> allSettings,
-    AvailableModel model,
-  ) {
-    allSettings[_modelSettingsKey(model)] = {
-      'reasoningEnabled': ref.read(reasoningEnabledProvider),
-      'reasoningEffortEnabled': ref.read(reasoningEffortEnabledProvider),
-      'reasoningEffort': ref.read(reasoningEffortProvider),
-      'reasoningParamValues': ref.read(reasoningParamValuesProvider),
-      'customParamValues': ref.read(customParamValuesProvider),
-    };
-  }
-
-  /// Saves the current reasoning/reasoning-effort/reasoning-param settings
-  /// to SharedPreferences, keyed by the current model's stable identity.
-  void _saveCurrentModelSettings(SharedPreferences prefs) {
-    try {
-      final model = _getCurrentAvailableModel();
-      if (model == null) return;
-
-      // Load existing per-model settings map
-      final allSettings = _loadPerModelSettingsMap(prefs);
-      _writeCurrentModelSettings(allSettings, model);
-      prefs.setString('per_model_chat_settings', jsonEncode(allSettings));
-    } catch (e) {
-      debugPrint('_saveCurrentModelSettings failed: $e');
-    }
-  }
 
   /// Restores the saved model selection (adapter state + per-model settings)
   /// from SharedPreferences. Also restores drag-sort order.
@@ -499,170 +431,80 @@ extension _ChatPageModelsExt on _ChatPageState {
     _selectFirstDisplayModel();
   }
 
-  /// Restores the reasoning/reasoning-effort/reasoning-param settings
-  /// for the model at the given display [index].
+  void _scheduleParameterRefresh() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final prefs = _parameterPrefs;
+      if (prefs != null) _restorePerModelSettings(prefs, _selectedModelIndex);
+    });
+  }
+
+  ChatParameterState _parameters(String? id) {
+    final model = _getCurrentAvailableModel();
+    final assistant = resolveAssistantForSend(
+        conversationAssistantId: ref
+            .read(conversationsProvider)
+            .where((c) => c.id == id)
+            .firstOrNull
+            ?.assistantId,
+        sessionAssistant: ref.read(selectedAssistantProvider),
+        assistants: ref.read(assistantProvider));
+    return ChatParameterState(
+      provider: _adapter.providerParameters,
+      model: _adapter.modelConfig?.typeConfig ?? const {},
+      definitions: _adapter.customParams,
+      reasoningDefinitions: _adapter.reasoningParams,
+      assistant: assistant?.settings,
+      edits: model == null
+          ? const {}
+          : _parameterEdits.read(id, _modelSettingsKey(model)),
+      remembered: ref.read(reasoningEffortMemoryProvider),
+    );
+  }
+
   void _restorePerModelSettings(SharedPreferences prefs, int index) {
-    final models = _orderedAvailableModels(ref.read(providerEntriesProvider));
-    if (index < 0 || index >= models.length) return;
-    final model = models[index];
-    final modelName = model.displayName;
+    if (!mounted ||
+        index != _selectedModelIndex ||
+        _getCurrentAvailableModel() == null) return;
+    if (_parameterPrefs == null) {
+      _parameterPrefs = prefs;
+      _parameterEdits.load(prefs.getString('conversation_model_chat_settings'));
+      // Preserve the stable-name backup. Legacy snapshots have no chat ID
+      // or user-edit provenance; applying them to an arbitrary chat is unsafe.
+      if (prefs.containsKey('per_model_chat_settings'))
+        _loadPerModelSettingsMap(prefs);
+      if (ref.read(reasoningEffortMemoryProvider).isEmpty) {
+        ref.read(reasoningEffortMemoryProvider.notifier).state =
+            prefs.getString('global_reasoning_effort') ?? '';
+      }
+    }
+    final view = _parameters(ref.read(activeConversationIdProvider));
+    ref.read(reasoningEnabledProvider.notifier).state = view.thinking;
+    ref.read(reasoningEffortEnabledProvider.notifier).state =
+        view.effortEnabled;
+    ref.read(reasoningEffortProvider.notifier).state = view.effort;
+    ref.read(reasoningParamValuesProvider.notifier).state =
+        view.reasoningValues;
+    ref.read(customParamValuesProvider.notifier).state = view.selected;
+    setState(() {});
+  }
 
-    final allSettings = _loadPerModelSettingsMap(prefs);
-    final modelSettings =
-        allSettings[_modelSettingsKey(model)] ?? allSettings[model.displayName];
-    if (modelSettings
-        case {
-          'reasoningEnabled': bool re,
-          'reasoningEffort': String refEff,
-          'reasoningParamValues': Map<String, dynamic> rpv,
-        }) {
-      ref.read(reasoningEnabledProvider.notifier).state = re;
-      // Restore reasoning effort enabled state (with default false)
-      final bool ree =
-          modelSettings['reasoningEffortEnabled'] as bool? ?? false;
-      ref.read(reasoningEffortEnabledProvider.notifier).state = ree;
-      // The selected value is validated against this model's live options
-      // below; arbitrary custom effort names are supported.
-      ref.read(reasoningEffortProvider.notifier).state = refEff;
-      // Cast from Map<String, dynamic> (jsonDecode result) to Map<String, String>
-      ref.read(reasoningParamValuesProvider.notifier).state = rpv.map(
-        (k, v) => MapEntry(k, v.toString()),
-      );
-    } else {
-      // No saved settings for this model — activate configured defaults so
-      // the composer reflects the parameters that the request sends by default.
-      final reasoningParams = _adapter.reasoningParams;
-      final effortParam = findEffortParam(reasoningParams);
-      final reasoningValues = <String, String>{};
-      for (final param in reasoningParams) {
-        if (!param.enabled ||
-            param.isReasoningToggle ||
-            param == effortParam ||
-            !param.isUsable) {
-          continue;
-        }
-        if (param.options.isNotEmpty) {
-          reasoningValues[param.paramName] = param.options.first;
-        } else if (param.type == 'boolean') {
-          reasoningValues[param.paramName] = 'true';
-        }
-      }
-      final effortEnabled =
-          effortParam != null && effortParam.enabled && effortParam.isUsable;
-      final reasoningToggle = reasoningParams
-          .where((param) => param.isReasoningToggle && param.isFilledToggle)
-          .firstOrNull;
-      ref.read(reasoningEnabledProvider.notifier).state =
-          reasoningToggle?.enabled ?? reasoningValues.isNotEmpty;
-      ref.read(reasoningEffortEnabledProvider.notifier).state = effortEnabled;
-      ref.read(reasoningEffortProvider.notifier).state = effortParam != null &&
-              (reasoningValues[effortParam.paramName]?.isNotEmpty ?? false)
-          ? reasoningValues[effortParam.paramName]!
-          : '';
-      ref.read(reasoningParamValuesProvider.notifier).state = reasoningValues;
-    }
-    final savedCustomValues =
-        modelSettings is Map ? modelSettings['customParamValues'] : null;
-    ref.read(customParamValuesProvider.notifier).state = savedCustomValues
-            is Map
-        ? savedCustomValues.map(
-            (key, value) => MapEntry(key.toString(), value.toString()),
-          )
-        : _adapter.customParams.fold<Map<String, String>>(<String, String>{}, (
-            values,
-            param,
-          ) {
-            final name = param.paramName;
-            if (name.trim().isEmpty) return values;
-            final value = param.type == 'json'
-                ? param.defaultValue
-                : param.options.isNotEmpty
-                    ? param.options.first
-                    : param.optionOrder.isEmpty &&
-                            param.defaultValue.trim().isNotEmpty
-                        ? param.defaultValue
-                        : param.type == 'boolean'
-                            ? 'true'
-                            : '';
-            if (value.isNotEmpty) values[name] = value;
-            return values;
-          });
+  void _saveParameterEdits() {
+    final ids = ref
+        .read(conversationsProvider)
+        .where((c) => !c.isTemporary)
+        .map((c) => c.id)
+        .toSet();
+    _parameterPrefs?.setString(
+        'conversation_model_chat_settings', _parameterEdits.encode(ids));
+  }
 
-    // Heal sessions where the effort toggle is on but no effort value was
-    // ever written to the map (the panel previously only saved explicitly
-    // tapped options). Without this, the reasoning chip keeps showing "推理"
-    // after restart even though the effort section looks configured.
-    // Symmetrically, a leftover effort value with the toggle off is pruned
-    // so the request stops sending it.
-    // NOTE: custom params are deliberately NOT auto-healed here — writing
-    // defaults for them would silently start sending params the user never
-    // engaged; the custom params panel writes values on switch interaction.
-    // The heal looks up the effort param from the adapter's CURRENT model;
-    // skip it when the adapter is not configured for the restored model
-    // (its cached reasoning params would belong to a different model).
-    final adapterModels = _adapter.availableModels(
-      ref.read(providerEntriesProvider),
-    );
-    final adapterMatchesRestoredModel = adapterModels.any(
-      (m) =>
-          m.configIndex == _adapter.currentConfigIndex &&
-          m.modelIndex == _adapter.currentModelIndex &&
-          m.displayName == modelName,
-    );
-    final restoredValues = ref.read(reasoningParamValuesProvider);
-    final normalized = adapterMatchesRestoredModel
-        ? ensureEffortValue(
-            _adapter.reasoningParams,
-            restoredValues,
-            effortEnabled: ref.read(reasoningEffortEnabledProvider),
-          )
-        : restoredValues;
-    if (normalized != restoredValues) {
-      ref.read(reasoningParamValuesProvider.notifier).state = normalized;
-    }
-    // 模型当前没有可用推理参数（开关未填满 / 无选项值 / 非布尔）时，
-    // 残留的开启标记一并清除：否则每次重启都会重新持久化陈旧状态，
-    // 且配置恢复选项后会「悄悄」重新生效（与面板灰色不可用一致）。
-    // 以适配器当前模型为准（与 ensureEffortValue 相同的守卫条件）。
-    if (adapterMatchesRestoredModel) {
-      final currentParams = _adapter.reasoningParams;
-      if (!currentParams.any((p) => p.isUsable) &&
-          ref.read(reasoningEnabledProvider)) {
-        ref.read(reasoningEnabledProvider.notifier).state = false;
-      }
-      final currentEffort = findEffortParam(currentParams);
-      if (currentEffort != null &&
-          !currentEffort.isUsable &&
-          ref.read(reasoningEffortEnabledProvider)) {
-        ref.read(reasoningEffortEnabledProvider.notifier).state = false;
-      }
-    }
-
-    final currentEffortParam = findEffortParam(_adapter.reasoningParams);
-    final storedEffort = prefs.getString('global_reasoning_effort');
-    if (storedEffort != null && storedEffort.isNotEmpty) {
-      ref.read(reasoningEffortMemoryProvider.notifier).state = storedEffort;
-    }
-    final rememberedEffort = ref.read(reasoningEffortMemoryProvider);
-    final selectedEffort = currentEffortParam == null ||
-            !currentEffortParam.isUsable ||
-            !ref.read(reasoningEffortEnabledProvider)
-        ? null
-        : currentEffortParam.options.contains(rememberedEffort)
-            ? rememberedEffort
-            : null;
-    ref.read(reasoningEffortProvider.notifier).state = selectedEffort ?? '';
-    if (currentEffortParam != null) {
-      final alignedValues = Map<String, String>.from(
-        ref.read(reasoningParamValuesProvider),
-      );
-      if (selectedEffort == null) {
-        alignedValues.remove(currentEffortParam.paramName);
-      } else {
-        alignedValues[currentEffortParam.paramName] = selectedEffort;
-      }
-      ref.read(reasoningParamValuesProvider.notifier).state = alignedValues;
-    }
+  void _editParameter(String name, Map<String, dynamic> delta) {
+    final model = _getCurrentAvailableModel();
+    if (model == null) return;
+    _parameterEdits.change(ref.read(activeConversationIdProvider),
+        _modelSettingsKey(model), name, delta);
+    _saveParameterEdits();
   }
 
   /// Loads the per-model settings map from SharedPreferences.
@@ -727,21 +569,15 @@ extension _ChatPageModelsExt on _ChatPageState {
     return settings;
   }
 
-  /// Persists the current reasoning settings to the current model's slot.
-  /// Called when reasoning toggle, effort, or param values change.
-  void _persistCurrentReasoningSettings() {
-    SharedPreferences.getInstance().then((prefs) {
-      _saveCurrentModelSettings(prefs);
-    });
-  }
-
   /// Chat composer rendered below the chat list, in the Column flow.
   Widget _buildComposer({
     required String? activeId,
     required String currentDraftText,
     required List<Attachment> currentDraftAttachments,
   }) {
+    final view = _parameters(activeId);
     return ChatComposerWidget(
+      onParameterEdit: _editParameter,
       conversationId: activeId,
       initialDraftText: currentDraftText,
       initialDraftAttachments: currentDraftAttachments,
@@ -761,8 +597,9 @@ extension _ChatPageModelsExt on _ChatPageState {
       onModelIdentitySelected: _onModelIdentitySelected,
       onModelsReordered: _onModelsReordered,
       onModelIdentitiesReordered: _onModelIdentitiesReordered,
-      reasoningParams: _adapter.reasoningParams,
-      customParams: _adapter.customParams,
+      reasoningParams: view.reasoning,
+      customParams: view.custom,
+      resolvedCustomSelections: view.selected,
       editingMessageId: _editingMessageId,
       editingMessageText: _editingMessageText,
       editingMessageAttachments: _editingMessageAttachments,

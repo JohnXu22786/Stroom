@@ -5,6 +5,7 @@ import '../../l10n/app_localizations.dart';
 
 import '../database/anki_database.dart';
 import '../models/note.dart';
+import '../../services/operation_log.dart';
 import 'anki_sync_protocol_client.dart';
 import 'anki_sync_destination_state.dart';
 
@@ -20,6 +21,26 @@ class AnkiIncrementalSync {
     AnkiDatabase collection,
     AnkiSyncProtocolClient client,
   ) async {
+    final operation = OperationLog.start(
+      OperationLogModule.anki,
+      OperationLogAction.ankiIncrementalSync,
+    );
+    try {
+      final result = await _sync(collection, client, operation: operation);
+      operation.success();
+      return result;
+    } catch (error) {
+      operation.fail(error);
+      rethrow;
+    }
+  }
+
+  static Future<AnkiCollectionSyncResult> _sync(
+    AnkiDatabase collection,
+    AnkiSyncProtocolClient client, {
+    required OperationLog operation,
+  }) async {
+    operation.debug(OperationLogStage.preparing);
     final db = collection.db;
     final destination = client.destinationIdentity;
     await _requireSameDestination(db, destination);
@@ -86,6 +107,7 @@ class AnkiIncrementalSync {
     }
 
     try {
+      operation.debug(OperationLogStage.writing);
       final result = await db.transaction((txn) async {
         await _requireSameDestination(txn, destination);
         final start = await client.requestJson('start', {

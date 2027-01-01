@@ -1975,6 +1975,60 @@ abstract class AppLocalizations {
   /// **'Download complete'**
   String get updateDownloadComplete;
 
+  /// No description provided for @appUpdateReadyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update ready'**
+  String get appUpdateReadyTitle;
+
+  /// No description provided for @appUpdateFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update failed'**
+  String get appUpdateFailedTitle;
+
+  /// No description provided for @appUpdateVerificationFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update verification failed'**
+  String get appUpdateVerificationFailedTitle;
+
+  /// No description provided for @appUpdateVerificationRetryAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Download again'**
+  String get appUpdateVerificationRetryAction;
+
+  /// No description provided for @appUpdateVerificationFailedStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Update verification failed'**
+  String get appUpdateVerificationFailedStatus;
+
+  /// No description provided for @appUpdateOpenAction.
+  ///
+  /// In en, this message translates to:
+  /// **'View update'**
+  String get appUpdateOpenAction;
+
+  /// No description provided for @appUpdateRetryAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry download'**
+  String get appUpdateRetryAction;
+
+  /// No description provided for @appUpdateReadyStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready to install'**
+  String get appUpdateReadyStatus;
+
+  /// No description provided for @appUpdateFailedStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Download failed'**
+  String get appUpdateFailedStatus;
+
   /// No description provided for @updateClose.
   ///
   /// In en, this message translates to:
@@ -2020,7 +2074,7 @@ abstract class AppLocalizations {
   /// No description provided for @updateNow.
   ///
   /// In en, this message translates to:
-  /// **'Update now'**
+  /// **'Download update'**
   String get updateNow;
 
   /// No description provided for @updatePreviewBadge.
@@ -2046,6 +2100,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Downloading update…'**
   String get updateDownloading;
+
+  /// No description provided for @updateVerifying.
+  ///
+  /// In en, this message translates to:
+  /// **'Verifying update…'**
+  String get updateVerifying;
 
   /// No description provided for @updateCancelDownload.
   ///
@@ -8808,6 +8868,18 @@ abstract class AppLocalizations {
   /// **'Fixed-size chunks'**
   String get providerChunkFixedSize;
 
+  /// No description provided for @providerCompressionAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic · lossless preferred'**
+  String get providerCompressionAuto;
+
+  /// No description provided for @providerCompressionAutoDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Sends the original when it fits the limit; tries lossless FLAC when it exceeds the limit.'**
+  String get providerCompressionAutoDescription;
+
   /// No description provided for @providerCompressionTitle.
   ///
   /// In en, this message translates to:
@@ -8817,7 +8889,7 @@ abstract class AppLocalizations {
   /// No description provided for @providerCompressionHint.
   ///
   /// In en, this message translates to:
-  /// **'When enabled, the general fallback first compresses the full WAV. If the encoded file or request body still exceeds the limit, the source PCM is chunked and encoded.'**
+  /// **'When enabled, the general fallback first compresses the full WAV. If the encoded file or request body still exceeds the limit, the source PCM is chunked and encoded. Chunks are encoded again as they are sent to keep memory use bounded.'**
   String get providerCompressionHint;
 
   /// No description provided for @providerCompressionMode.
@@ -12378,6 +12450,48 @@ abstract class AppLocalizations {
   /// **'Schema version {schema} · USN {usn} · Modified {modified}'**
   String ankiSyncSchemaStatus(int schema, int usn, String modified);
 
+  /// No description provided for @asrSettingsTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get asrSettingsTooltip;
+
+  /// No description provided for @asrClearTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear selected audio'**
+  String get asrClearTooltip;
+
+  /// No description provided for @asrClearTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear selected audio?'**
+  String get asrClearTitle;
+
+  /// No description provided for @asrClearDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'This removes the selected audio from this task. Original files are kept.'**
+  String get asrClearDescription;
+
+  /// No description provided for @asrLongPressToReorder.
+  ///
+  /// In en, this message translates to:
+  /// **'Long press to reorder'**
+  String get asrLongPressToReorder;
+
+  /// No description provided for @asrCompressionFollowProvider.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow provider'**
+  String get asrCompressionFollowProvider;
+
+  /// No description provided for @asrCompressionTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Compression for this task'**
+  String get asrCompressionTooltip;
+
   /// No description provided for @asrPageTitle.
   ///
   /// In en, this message translates to:
@@ -12845,6 +12959,132 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Text exceeds the limit (maximum {limit} characters)'**
   String ttsTextLimitWarning(int limit);
+
+  /// No description provided for @ttsImportText.
+  ///
+  /// In en, this message translates to:
+  /// **'Import text'**
+  String get ttsImportText;
+
+  /// No description provided for @ttsPaste.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste text'**
+  String get ttsPaste;
+
+  /// No description provided for @ttsImportTextFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Import TXT or Markdown files'**
+  String get ttsImportTextFiles;
+
+  /// No description provided for @ttsClipboardEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'The clipboard has no text.'**
+  String get ttsClipboardEmpty;
+
+  /// No description provided for @ttsTextImportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Text import failed: {details}'**
+  String ttsTextImportFailed(String details);
+
+  /// No description provided for @ttsLongPressToSort.
+  ///
+  /// In en, this message translates to:
+  /// **'Long press to drag and reorder'**
+  String get ttsLongPressToSort;
+
+  /// No description provided for @ttsReplaceText.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace text'**
+  String get ttsReplaceText;
+
+  /// No description provided for @ttsAppendText.
+  ///
+  /// In en, this message translates to:
+  /// **'Append to end'**
+  String get ttsAppendText;
+
+  /// No description provided for @ttsReplaceTextConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace the current conversion text with the imported files?'**
+  String get ttsReplaceTextConfirm;
+
+  /// No description provided for @ttsClearDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear draft'**
+  String get ttsClearDraft;
+
+  /// No description provided for @ttsClearDraftConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'This clears the title, conversion text, voice instructions, and custom parameter values. It does not delete saved audio files.'**
+  String get ttsClearDraftConfirm;
+
+  /// No description provided for @ttsRemoveImportedFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove file'**
+  String get ttsRemoveImportedFile;
+
+  /// No description provided for @ttsKeepCurrentText.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep current text'**
+  String get ttsKeepCurrentText;
+
+  /// No description provided for @ttsReplaceAfterPicking.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm replacement after choosing files'**
+  String get ttsReplaceAfterPicking;
+
+  /// No description provided for @ttsImportTextDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose one or more text files'**
+  String get ttsImportTextDescription;
+
+  /// No description provided for @ttsPasteTextDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Append clipboard text to the end'**
+  String get ttsPasteTextDescription;
+
+  /// No description provided for @ttsTextImportUnsupportedFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsupported file type. Choose a TXT or Markdown file.'**
+  String get ttsTextImportUnsupportedFile;
+
+  /// No description provided for @ttsTextImportEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'The text file is empty.'**
+  String get ttsTextImportEmpty;
+
+  /// No description provided for @ttsTextImportInvalidEncoding.
+  ///
+  /// In en, this message translates to:
+  /// **'The file is not valid UTF-8.'**
+  String get ttsTextImportInvalidEncoding;
+
+  /// No description provided for @ttsTextImportTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'The file or selection exceeds the 10 MB limit.'**
+  String get ttsTextImportTooLarge;
+
+  /// No description provided for @ttsTextImportReadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read the file. Try choosing it again.'**
+  String get ttsTextImportReadError;
 
   /// No description provided for @ttsSynthesisConfig.
   ///

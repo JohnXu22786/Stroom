@@ -1135,6 +1135,33 @@ class AppLocalizationsEn extends AppLocalizations {
   String get updateDownloadComplete => 'Download complete';
 
   @override
+  String get appUpdateReadyTitle => 'Update ready';
+
+  @override
+  String get appUpdateFailedTitle => 'Update failed';
+
+  @override
+  String get appUpdateVerificationFailedTitle => 'Update verification failed';
+
+  @override
+  String get appUpdateVerificationRetryAction => 'Download again';
+
+  @override
+  String get appUpdateVerificationFailedStatus => 'Update verification failed';
+
+  @override
+  String get appUpdateOpenAction => 'View update';
+
+  @override
+  String get appUpdateRetryAction => 'Retry download';
+
+  @override
+  String get appUpdateReadyStatus => 'Ready to install';
+
+  @override
+  String get appUpdateFailedStatus => 'Download failed';
+
+  @override
   String get updateClose => 'Close';
 
   @override
@@ -1156,7 +1183,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get updateOpenBrowser => 'Download in browser';
 
   @override
-  String get updateNow => 'Update now';
+  String get updateNow => 'Download update';
 
   @override
   String get updatePreviewBadge => 'Preview';
@@ -1169,6 +1196,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get updateDownloading => 'Downloading update…';
+
+  @override
+  String get updateVerifying => 'Verifying update…';
 
   @override
   String get updateCancelDownload => 'Cancel download';
@@ -5215,11 +5245,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get providerChunkFixedSize => 'Fixed-size chunks';
 
   @override
+  String get providerCompressionAuto => 'Automatic · lossless preferred';
+
+  @override
+  String get providerCompressionAutoDescription =>
+      'Sends the original when it fits the limit; tries lossless FLAC when it exceeds the limit.';
+
+  @override
   String get providerCompressionTitle => 'Compression encoding';
 
   @override
   String get providerCompressionHint =>
-      'When enabled, the general fallback first compresses the full WAV. If the encoded file or request body still exceeds the limit, the source PCM is chunked and encoded.';
+      'When enabled, the general fallback first compresses the full WAV. If the encoded file or request body still exceeds the limit, the source PCM is chunked and encoded. Chunks are encoded again as they are sent to keep memory use bounded.';
 
   @override
   String get providerCompressionMode => 'Compression method';
@@ -7295,6 +7332,28 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get asrSettingsTooltip => 'Settings';
+
+  @override
+  String get asrClearTooltip => 'Clear selected audio';
+
+  @override
+  String get asrClearTitle => 'Clear selected audio?';
+
+  @override
+  String get asrClearDescription =>
+      'This removes the selected audio from this task. Original files are kept.';
+
+  @override
+  String get asrLongPressToReorder => 'Long press to reorder';
+
+  @override
+  String get asrCompressionFollowProvider => 'Follow provider';
+
+  @override
+  String get asrCompressionTooltip => 'Compression for this task';
+
+  @override
   String get asrPageTitle => 'Audio Transcription';
 
   @override
@@ -7595,6 +7654,77 @@ class AppLocalizationsEn extends AppLocalizations {
   String ttsTextLimitWarning(int limit) {
     return 'Text exceeds the limit (maximum $limit characters)';
   }
+
+  @override
+  String get ttsImportText => 'Import text';
+
+  @override
+  String get ttsPaste => 'Paste text';
+
+  @override
+  String get ttsImportTextFiles => 'Import TXT or Markdown files';
+
+  @override
+  String get ttsClipboardEmpty => 'The clipboard has no text.';
+
+  @override
+  String ttsTextImportFailed(String details) {
+    return 'Text import failed: $details';
+  }
+
+  @override
+  String get ttsLongPressToSort => 'Long press to drag and reorder';
+
+  @override
+  String get ttsReplaceText => 'Replace text';
+
+  @override
+  String get ttsAppendText => 'Append to end';
+
+  @override
+  String get ttsReplaceTextConfirm =>
+      'Replace the current conversion text with the imported files?';
+
+  @override
+  String get ttsClearDraft => 'Clear draft';
+
+  @override
+  String get ttsClearDraftConfirm =>
+      'This clears the title, conversion text, voice instructions, and custom parameter values. It does not delete saved audio files.';
+
+  @override
+  String get ttsRemoveImportedFile => 'Remove file';
+
+  @override
+  String get ttsKeepCurrentText => 'Keep current text';
+
+  @override
+  String get ttsReplaceAfterPicking =>
+      'Confirm replacement after choosing files';
+
+  @override
+  String get ttsImportTextDescription => 'Choose one or more text files';
+
+  @override
+  String get ttsPasteTextDescription => 'Append clipboard text to the end';
+
+  @override
+  String get ttsTextImportUnsupportedFile =>
+      'Unsupported file type. Choose a TXT or Markdown file.';
+
+  @override
+  String get ttsTextImportEmpty => 'The text file is empty.';
+
+  @override
+  String get ttsTextImportInvalidEncoding => 'The file is not valid UTF-8.';
+
+  @override
+  String get ttsTextImportTooLarge =>
+      'The file or selection exceeds the 10 MB limit.';
+
+  @override
+  String get ttsTextImportReadError =>
+      'Could not read the file. Try choosing it again.';
 
   @override
   String get ttsSynthesisConfig => 'Synthesis settings';
@@ -14075,6 +14205,15 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   String get updateDownloadComplete => 'Download complete';
 
   @override
+  String get appUpdateVerificationFailedTitle => 'Update verification failed';
+
+  @override
+  String get appUpdateVerificationRetryAction => 'Download again';
+
+  @override
+  String get appUpdateVerificationFailedStatus => 'Update verification failed';
+
+  @override
   String get updateClose => 'Close';
 
   @override
@@ -14096,7 +14235,7 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   String get updateOpenBrowser => 'Download in browser';
 
   @override
-  String get updateNow => 'Update now';
+  String get updateNow => 'Download update';
 
   @override
   String get updatePreviewBadge => 'Preview';
@@ -14109,6 +14248,9 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
 
   @override
   String get updateDownloading => 'Downloading update…';
+
+  @override
+  String get updateVerifying => 'Verifying update…';
 
   @override
   String get updateCancelDownload => 'Cancel download';
@@ -18155,11 +18297,18 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   String get providerChunkFixedSize => 'Fixed-size chunks';
 
   @override
+  String get providerCompressionAuto => 'Automatic · lossless preferred';
+
+  @override
+  String get providerCompressionAutoDescription =>
+      'Sends the original when it fits the limit; tries lossless FLAC when it exceeds the limit.';
+
+  @override
   String get providerCompressionTitle => 'Compression encoding';
 
   @override
   String get providerCompressionHint =>
-      'When enabled, the general fallback first compresses the full WAV. If the encoded file or request body still exceeds the limit, the source PCM is chunked and encoded.';
+      'When enabled, the general fallback first compresses the full WAV. If the encoded file or request body still exceeds the limit, the source PCM is chunked and encoded. Chunks are encoded again as they are sent to keep memory use bounded.';
 
   @override
   String get providerCompressionMode => 'Compression method';
@@ -20235,6 +20384,28 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   }
 
   @override
+  String get asrSettingsTooltip => 'Settings';
+
+  @override
+  String get asrClearTooltip => 'Clear selected audio';
+
+  @override
+  String get asrClearTitle => 'Clear selected audio?';
+
+  @override
+  String get asrClearDescription =>
+      'This removes the selected audio from this task. Original files are kept.';
+
+  @override
+  String get asrLongPressToReorder => 'Long press to reorder';
+
+  @override
+  String get asrCompressionFollowProvider => 'Follow provider';
+
+  @override
+  String get asrCompressionTooltip => 'Compression for this task';
+
+  @override
   String get asrPageTitle => 'Audio Transcription';
 
   @override
@@ -20535,6 +20706,77 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   String ttsTextLimitWarning(int limit) {
     return 'Text exceeds the limit (maximum $limit characters)';
   }
+
+  @override
+  String get ttsImportText => 'Import text';
+
+  @override
+  String get ttsPaste => 'Paste text';
+
+  @override
+  String get ttsImportTextFiles => 'Import TXT or Markdown files';
+
+  @override
+  String get ttsClipboardEmpty => 'The clipboard has no text.';
+
+  @override
+  String ttsTextImportFailed(String details) {
+    return 'Text import failed: $details';
+  }
+
+  @override
+  String get ttsLongPressToSort => 'Long press to drag and reorder';
+
+  @override
+  String get ttsReplaceText => 'Replace text';
+
+  @override
+  String get ttsAppendText => 'Append to end';
+
+  @override
+  String get ttsReplaceTextConfirm =>
+      'Replace the current conversion text with the imported files?';
+
+  @override
+  String get ttsClearDraft => 'Clear draft';
+
+  @override
+  String get ttsClearDraftConfirm =>
+      'This clears the title, conversion text, voice instructions, and custom parameter values. It does not delete saved audio files.';
+
+  @override
+  String get ttsRemoveImportedFile => 'Remove file';
+
+  @override
+  String get ttsKeepCurrentText => 'Keep current text';
+
+  @override
+  String get ttsReplaceAfterPicking =>
+      'Confirm replacement after choosing files';
+
+  @override
+  String get ttsImportTextDescription => 'Choose one or more text files';
+
+  @override
+  String get ttsPasteTextDescription => 'Append clipboard text to the end';
+
+  @override
+  String get ttsTextImportUnsupportedFile =>
+      'Unsupported file type. Choose a TXT or Markdown file.';
+
+  @override
+  String get ttsTextImportEmpty => 'The text file is empty.';
+
+  @override
+  String get ttsTextImportInvalidEncoding => 'The file is not valid UTF-8.';
+
+  @override
+  String get ttsTextImportTooLarge =>
+      'The file or selection exceeds the 10 MB limit.';
+
+  @override
+  String get ttsTextImportReadError =>
+      'Could not read the file. Try choosing it again.';
 
   @override
   String get ttsSynthesisConfig => 'Synthesis settings';

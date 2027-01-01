@@ -92,6 +92,47 @@ void main() {
     expect(tester.getSize(clearAction).width, greaterThanOrEqualTo(48));
   });
 
+
+  testWidgets('app update read records stay private and render generically',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'in_app_notification_read_archive_v1': jsonEncode([
+        {
+          'eventId': 'attempt-17:updateFailed',
+          'source': 'appUpdate',
+          'targetId': 'app-update',
+          'succeeded': false,
+          'readAt': DateTime.utc(2026, 2, 1).millisecondsSinceEpoch,
+        },
+      ]),
+    });
+
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const NotificationReadArchivePage(),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.text('New version available · Failed'), findsOneWidget);
+    expect(find.textContaining('attempt-17'), findsNothing);
+    final record = NotificationReadRecord.fromJson({
+      'eventId': 'attempt-17:updateFailed',
+      'source': 'appUpdate',
+      'targetId': 'app-update',
+      'succeeded': false,
+      'readAt': DateTime.utc(2026, 2, 1).millisecondsSinceEpoch,
+      'error': 'private server details',
+    });
+    expect(record, isNotNull);
+    expect(record!.toJson(), isNot(contains('error')));
+  });
+
   testWidgets('clear failure keeps the archive visible and reports the error',
       (tester) async {
     SharedPreferences.setMockInitialValues({});

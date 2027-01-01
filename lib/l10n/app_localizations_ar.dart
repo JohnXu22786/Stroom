@@ -1163,6 +1163,33 @@ class AppLocalizationsAr extends AppLocalizations {
   String get updateDownloadComplete => 'اكتمل التنزيل';
 
   @override
+  String get appUpdateReadyTitle => 'التحديث جاهز';
+
+  @override
+  String get appUpdateFailedTitle => 'فشل التحديث';
+
+  @override
+  String get appUpdateVerificationFailedTitle => 'فشل التحقق من التحديث';
+
+  @override
+  String get appUpdateVerificationRetryAction => 'إعادة التنزيل';
+
+  @override
+  String get appUpdateVerificationFailedStatus => 'فشل التحقق';
+
+  @override
+  String get appUpdateOpenAction => 'عرض التحديث';
+
+  @override
+  String get appUpdateRetryAction => 'إعادة محاولة التنزيل';
+
+  @override
+  String get appUpdateReadyStatus => 'جاهز للتثبيت';
+
+  @override
+  String get appUpdateFailedStatus => 'فشل التنزيل';
+
+  @override
   String get updateClose => 'إغلاق';
 
   @override
@@ -1184,7 +1211,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get updateOpenBrowser => 'التنزيل في المتصفح';
 
   @override
-  String get updateNow => 'التحديث الآن';
+  String get updateNow => 'تنزيل التحديث';
 
   @override
   String get updatePreviewBadge => 'معاينة';
@@ -1197,6 +1224,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get updateDownloading => 'جارٍ تنزيل التحديث…';
+
+  @override
+  String get updateVerifying => 'جارٍ التحقق من التحديث…';
 
   @override
   String get updateCancelDownload => 'إلغاء التنزيل';
@@ -5255,11 +5285,18 @@ class AppLocalizationsAr extends AppLocalizations {
   String get providerChunkFixedSize => 'مقاطع بحجم ثابت';
 
   @override
+  String get providerCompressionAuto => 'تلقائي · بلا فقدان';
+
+  @override
+  String get providerCompressionAutoDescription =>
+      'يحافظ على الصوت الأصلي إذا كان ضمن الحد، وعند تجاوز الحد يجرب FLAC بلا فقدان.';
+
+  @override
   String get providerCompressionTitle => 'ترميز الضغط';
 
   @override
   String get providerCompressionHint =>
-      'عند التفعيل، يضغط الإعداد الاحتياطي العام ملف WAV بالكامل أولًا. إذا ظل الملف المشفر أو نص الطلب أكبر من الحد، يُقسّم مصدر PCM ويُشفّر.';
+      'عند التفعيل، يضغط الإعداد الاحتياطي العام ملف WAV بالكامل أولًا. إذا ظل الملف المشفر أو نص الطلب أكبر من الحد، يُقسّم مصدر PCM ويُشفّر. تُعاد معالجة المقاطع عند الإرسال للحفاظ على استخدام الذاكرة ضمن حدوده.';
 
   @override
   String get providerCompressionMode => 'طريقة الضغط';
@@ -7333,6 +7370,28 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get asrSettingsTooltip => 'الإعدادات';
+
+  @override
+  String get asrClearTooltip => 'مسح الصوت المحدد';
+
+  @override
+  String get asrClearTitle => 'هل تريد مسح الصوت المحدد؟';
+
+  @override
+  String get asrClearDescription =>
+      'سيُزال الصوت المحدد من هذه المهمة. ستبقى الملفات الأصلية محفوظة.';
+
+  @override
+  String get asrLongPressToReorder => 'اضغط مطولاً لإعادة الترتيب';
+
+  @override
+  String get asrCompressionFollowProvider => 'اتّباع إعداد المورد';
+
+  @override
+  String get asrCompressionTooltip => 'إعداد ضغط هذا الاستخدام';
+
+  @override
   String get asrPageTitle => 'تحويل الصوت إلى نص';
 
   @override
@@ -7652,6 +7711,76 @@ class AppLocalizationsAr extends AppLocalizations {
   String ttsTextLimitWarning(int limit) {
     return 'يتجاوز النص الحد (بحد أقصى $limit حرفًا)';
   }
+
+  @override
+  String get ttsImportText => 'استيراد النص';
+
+  @override
+  String get ttsPaste => 'لصق النص';
+
+  @override
+  String get ttsImportTextFiles => 'استيراد ملفات TXT أو Markdown';
+
+  @override
+  String get ttsClipboardEmpty => 'لا يوجد نص في الحافظة.';
+
+  @override
+  String ttsTextImportFailed(String details) {
+    return 'فشل استيراد النص: $details';
+  }
+
+  @override
+  String get ttsLongPressToSort => 'اضغط مطولاً للسحب وإعادة الترتيب';
+
+  @override
+  String get ttsReplaceText => 'استبدال النص';
+
+  @override
+  String get ttsAppendText => 'إضافة إلى النهاية';
+
+  @override
+  String get ttsReplaceTextConfirm =>
+      'هل تريد استبدال نص التحويل الحالي بالملفات المستوردة؟';
+
+  @override
+  String get ttsClearDraft => 'مسح المسودة';
+
+  @override
+  String get ttsClearDraftConfirm =>
+      'سيتم مسح العنوان ونص التحويل وتعليمات الصوت وقيم المعلمات المخصصة. لن تُحذف الملفات الصوتية المحفوظة.';
+
+  @override
+  String get ttsRemoveImportedFile => 'إزالة الملف';
+
+  @override
+  String get ttsKeepCurrentText => 'يتم الإبقاء على النص الحالي';
+
+  @override
+  String get ttsReplaceAfterPicking => 'سيتم طلب التأكيد بعد اختيار الملفات';
+
+  @override
+  String get ttsImportTextDescription => 'اختيار ملف نصي واحد أو أكثر';
+
+  @override
+  String get ttsPasteTextDescription => 'إضافة نص الحافظة إلى نهاية النص';
+
+  @override
+  String get ttsTextImportUnsupportedFile =>
+      'نوع الملف غير مدعوم. اختر ملف TXT أو Markdown.';
+
+  @override
+  String get ttsTextImportEmpty => 'الملف النصي فارغ.';
+
+  @override
+  String get ttsTextImportInvalidEncoding =>
+      'تعذر قراءة الملف بترميز UTF-8 صالح.';
+
+  @override
+  String get ttsTextImportTooLarge =>
+      'الملف أو مجموعة الملفات أكبر من الحد الأقصى البالغ 10 ميغابايت.';
+
+  @override
+  String get ttsTextImportReadError => 'تعذر قراءة الملف. حاول اختيار ملف آخر.';
 
   @override
   String get ttsSynthesisConfig => 'إعدادات التحويل';
@@ -14213,6 +14342,33 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   String get updateDownloadComplete => 'اكتمل التنزيل';
 
   @override
+  String get appUpdateReadyTitle => 'التحديث جاهز';
+
+  @override
+  String get appUpdateFailedTitle => 'فشل التحديث';
+
+  @override
+  String get appUpdateVerificationFailedTitle => 'فشل التحقق من التحديث';
+
+  @override
+  String get appUpdateVerificationRetryAction => 'إعادة التنزيل';
+
+  @override
+  String get appUpdateVerificationFailedStatus => 'فشل التحقق';
+
+  @override
+  String get appUpdateOpenAction => 'عرض التحديث';
+
+  @override
+  String get appUpdateRetryAction => 'إعادة محاولة التنزيل';
+
+  @override
+  String get appUpdateReadyStatus => 'جاهز للتثبيت';
+
+  @override
+  String get appUpdateFailedStatus => 'فشل التنزيل';
+
+  @override
   String get updateClose => 'إغلاق';
 
   @override
@@ -14234,7 +14390,7 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   String get updateOpenBrowser => 'التنزيل في المتصفح';
 
   @override
-  String get updateNow => 'التحديث الآن';
+  String get updateNow => 'تنزيل التحديث';
 
   @override
   String get updatePreviewBadge => 'معاينة';
@@ -14247,6 +14403,9 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String get updateDownloading => 'جارٍ تنزيل التحديث…';
+
+  @override
+  String get updateVerifying => 'جارٍ التحقق من التحديث…';
 
   @override
   String get updateCancelDownload => 'إلغاء التنزيل';
@@ -18305,11 +18464,18 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   String get providerChunkFixedSize => 'مقاطع بحجم ثابت';
 
   @override
+  String get providerCompressionAuto => 'تلقائي · بلا فقدان';
+
+  @override
+  String get providerCompressionAutoDescription =>
+      'يحافظ على الصوت الأصلي إذا كان ضمن الحد، وعند تجاوز الحد يجرب FLAC بلا فقدان.';
+
+  @override
   String get providerCompressionTitle => 'ترميز الضغط';
 
   @override
   String get providerCompressionHint =>
-      'عند التفعيل، يضغط الإعداد الاحتياطي العام ملف WAV بالكامل أولًا. إذا ظل الملف المشفر أو نص الطلب أكبر من الحد، يُقسّم مصدر PCM ويُشفّر.';
+      'عند التفعيل، يضغط الإعداد الاحتياطي العام ملف WAV بالكامل أولًا. إذا ظل الملف المشفر أو نص الطلب أكبر من الحد، يُقسّم مصدر PCM ويُشفّر. تُعاد معالجة المقاطع عند الإرسال للحفاظ على استخدام الذاكرة ضمن حدوده.';
 
   @override
   String get providerCompressionMode => 'طريقة الضغط';
@@ -20383,6 +20549,28 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   }
 
   @override
+  String get asrSettingsTooltip => 'الإعدادات';
+
+  @override
+  String get asrClearTooltip => 'مسح الصوت المحدد';
+
+  @override
+  String get asrClearTitle => 'هل تريد مسح الصوت المحدد؟';
+
+  @override
+  String get asrClearDescription =>
+      'سيُزال الصوت المحدد من هذه المهمة. ستبقى الملفات الأصلية محفوظة.';
+
+  @override
+  String get asrLongPressToReorder => 'اضغط مطولاً لإعادة الترتيب';
+
+  @override
+  String get asrCompressionFollowProvider => 'اتّباع إعداد المورد';
+
+  @override
+  String get asrCompressionTooltip => 'إعداد ضغط هذا الاستخدام';
+
+  @override
   String get asrPageTitle => 'تحويل الصوت إلى نص';
 
   @override
@@ -20702,6 +20890,76 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   String ttsTextLimitWarning(int limit) {
     return 'يتجاوز النص الحد (بحد أقصى $limit حرفًا)';
   }
+
+  @override
+  String get ttsImportText => 'استيراد النص';
+
+  @override
+  String get ttsPaste => 'لصق النص';
+
+  @override
+  String get ttsImportTextFiles => 'استيراد ملفات TXT أو Markdown';
+
+  @override
+  String get ttsClipboardEmpty => 'لا يوجد نص في الحافظة.';
+
+  @override
+  String ttsTextImportFailed(String details) {
+    return 'فشل استيراد النص: $details';
+  }
+
+  @override
+  String get ttsLongPressToSort => 'اضغط مطولاً للسحب وإعادة الترتيب';
+
+  @override
+  String get ttsReplaceText => 'استبدال النص';
+
+  @override
+  String get ttsAppendText => 'إضافة إلى النهاية';
+
+  @override
+  String get ttsReplaceTextConfirm =>
+      'هل تريد استبدال نص التحويل الحالي بالملفات المستوردة؟';
+
+  @override
+  String get ttsClearDraft => 'مسح المسودة';
+
+  @override
+  String get ttsClearDraftConfirm =>
+      'سيتم مسح العنوان ونص التحويل وتعليمات الصوت وقيم المعلمات المخصصة. لن تُحذف الملفات الصوتية المحفوظة.';
+
+  @override
+  String get ttsRemoveImportedFile => 'إزالة الملف';
+
+  @override
+  String get ttsKeepCurrentText => 'يتم الإبقاء على النص الحالي';
+
+  @override
+  String get ttsReplaceAfterPicking => 'سيتم طلب التأكيد بعد اختيار الملفات';
+
+  @override
+  String get ttsImportTextDescription => 'اختيار ملف نصي واحد أو أكثر';
+
+  @override
+  String get ttsPasteTextDescription => 'إضافة نص الحافظة إلى نهاية النص';
+
+  @override
+  String get ttsTextImportUnsupportedFile =>
+      'نوع الملف غير مدعوم. اختر ملف TXT أو Markdown.';
+
+  @override
+  String get ttsTextImportEmpty => 'الملف النصي فارغ.';
+
+  @override
+  String get ttsTextImportInvalidEncoding =>
+      'تعذر قراءة الملف بترميز UTF-8 صالح.';
+
+  @override
+  String get ttsTextImportTooLarge =>
+      'الملف أو مجموعة الملفات أكبر من الحد الأقصى البالغ 10 ميغابايت.';
+
+  @override
+  String get ttsTextImportReadError => 'تعذر قراءة الملف. حاول اختيار ملف آخر.';
 
   @override
   String get ttsSynthesisConfig => 'إعدادات التحويل';

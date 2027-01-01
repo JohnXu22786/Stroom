@@ -126,6 +126,7 @@ class AsrTaskScheduler {
   final String saveFolder;
   final Map<String, String> modelReference;
   final String? sourceTaskId;
+  final String? compressionOverride;
   final AsrRetryAudioStore _retryStore;
   final AsrService Function(AsrConfig) _serviceFactory;
   final AsrTextWriter _writeText;
@@ -147,6 +148,7 @@ class AsrTaskScheduler {
     required this.saveFolder,
     required Map<String, String> modelReference,
     this.sourceTaskId,
+    this.compressionOverride,
     this.progress,
     this.progressVisibilityOwner,
     this.isProgressOwnerVisible,
@@ -310,6 +312,7 @@ class AsrTaskScheduler {
         'configSnapshot': AsrRetryConfigSnapshot.fromConfig(config).toMap(),
         'chunks': job.chunks.map((chunk) => chunk.toMap()).toList(),
         'saveFolder': saveFolder,
+        'taskCompressionOverride': compressionOverride,
       };
 
   Map<String, dynamic> _sanitizeRetryDataForPersistence(
@@ -493,6 +496,7 @@ class AsrTaskScheduler {
             'modelReference': modelReference,
             'configSnapshot': AsrRetryConfigSnapshot.fromConfig(config).toMap(),
             'saveFolder': saveFolder,
+            'taskCompressionOverride': compressionOverride,
           };
     final sanitizedRetryData = _sanitizeRetryDataForPersistence(retryData);
     if (!await notifier.setRetryDataAndWaitForGeneration(

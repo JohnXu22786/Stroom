@@ -1100,6 +1100,33 @@ class AppLocalizationsKo extends AppLocalizations {
   String get updateDownloadComplete => '다운로드 완료';
 
   @override
+  String get appUpdateReadyTitle => '업데이트 준비 완료';
+
+  @override
+  String get appUpdateFailedTitle => '업데이트 실패';
+
+  @override
+  String get appUpdateVerificationFailedTitle => '업데이트 검증 실패';
+
+  @override
+  String get appUpdateVerificationRetryAction => '다시 다운로드';
+
+  @override
+  String get appUpdateVerificationFailedStatus => '검증 실패';
+
+  @override
+  String get appUpdateOpenAction => '업데이트 보기';
+
+  @override
+  String get appUpdateRetryAction => '다운로드 다시 시도';
+
+  @override
+  String get appUpdateReadyStatus => '설치할 수 있습니다';
+
+  @override
+  String get appUpdateFailedStatus => '다운로드 실패';
+
+  @override
   String get updateClose => '닫기';
 
   @override
@@ -1121,7 +1148,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get updateOpenBrowser => '브라우저에서 다운로드';
 
   @override
-  String get updateNow => '지금 업데이트';
+  String get updateNow => '업데이트 다운로드';
 
   @override
   String get updatePreviewBadge => '프리뷰';
@@ -1134,6 +1161,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get updateDownloading => '업데이트 다운로드 중…';
+
+  @override
+  String get updateVerifying => '업데이트 확인 중…';
 
   @override
   String get updateCancelDownload => '다운로드 취소';
@@ -5092,11 +5122,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get providerChunkFixedSize => '고정 크기로 분할';
 
   @override
+  String get providerCompressionAuto => '자동 · 무손실 우선';
+
+  @override
+  String get providerCompressionAutoDescription =>
+      '제한 이내면 원본을 보내고, 초과하면 무손실 FLAC을 시도합니다.';
+
+  @override
   String get providerCompressionTitle => '압축 인코딩';
 
   @override
   String get providerCompressionHint =>
-      '이 옵션을 켜면 일반 대체 처리에서 먼저 WAV 전체를 압축합니다. 인코딩된 파일이나 요청 본문이 여전히 한도를 초과하면 원본 PCM을 여러 구간으로 나누어 인코딩합니다.';
+      '이 옵션을 켜면 일반 대체 처리에서 먼저 WAV 전체를 압축합니다. 인코딩된 파일이나 요청 본문이 여전히 한도를 초과하면 원본 PCM을 여러 구간으로 나누어 인코딩합니다.메모리 사용을 제한하기 위해 분할 오디오는 전송 시 다시 인코딩합니다.';
 
   @override
   String get providerCompressionMode => '압축 방식';
@@ -7110,6 +7147,27 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get asrSettingsTooltip => '설정';
+
+  @override
+  String get asrClearTooltip => '선택한 오디오 지우기';
+
+  @override
+  String get asrClearTitle => '선택한 오디오를 지울까요?';
+
+  @override
+  String get asrClearDescription => '이 작업에서 선택한 오디오를 제거합니다. 원본 파일은 유지됩니다.';
+
+  @override
+  String get asrLongPressToReorder => '길게 눌러 순서 변경';
+
+  @override
+  String get asrCompressionFollowProvider => '공급자 설정 따르기';
+
+  @override
+  String get asrCompressionTooltip => '이 작업의 압축';
+
+  @override
   String get asrPageTitle => '오디오 받아쓰기';
 
   @override
@@ -7404,6 +7462,73 @@ class AppLocalizationsKo extends AppLocalizations {
   String ttsTextLimitWarning(int limit) {
     return '텍스트가 제한을 초과했습니다(최대 $limit자)';
   }
+
+  @override
+  String get ttsImportText => '텍스트 가져오기';
+
+  @override
+  String get ttsPaste => '텍스트 붙여넣기';
+
+  @override
+  String get ttsImportTextFiles => 'TXT 또는 Markdown 파일 가져오기';
+
+  @override
+  String get ttsClipboardEmpty => '클립보드에 텍스트가 없습니다.';
+
+  @override
+  String ttsTextImportFailed(String details) {
+    return '텍스트 가져오기 실패: $details';
+  }
+
+  @override
+  String get ttsLongPressToSort => '길게 눌러 드래그하여 정렬';
+
+  @override
+  String get ttsReplaceText => '본문 바꾸기';
+
+  @override
+  String get ttsAppendText => '끝에 추가';
+
+  @override
+  String get ttsReplaceTextConfirm => '가져온 파일로 현재 변환 텍스트를 바꿀까요?';
+
+  @override
+  String get ttsClearDraft => '초안 지우기';
+
+  @override
+  String get ttsClearDraftConfirm =>
+      '제목, 변환 텍스트, 음성 지침, 사용자 지정 매개변수 값을 지웁니다. 저장된 오디오 파일은 삭제하지 않습니다.';
+
+  @override
+  String get ttsRemoveImportedFile => '파일 제거';
+
+  @override
+  String get ttsKeepCurrentText => '현재 본문 유지';
+
+  @override
+  String get ttsReplaceAfterPicking => '파일 선택 후 바꾸기 확인';
+
+  @override
+  String get ttsImportTextDescription => '텍스트 파일을 하나 이상 선택';
+
+  @override
+  String get ttsPasteTextDescription => '클립보드 텍스트를 끝에 추가';
+
+  @override
+  String get ttsTextImportUnsupportedFile =>
+      '지원하지 않는 파일 형식입니다. TXT 또는 Markdown 파일을 선택하세요.';
+
+  @override
+  String get ttsTextImportEmpty => '텍스트 파일이 비어 있습니다.';
+
+  @override
+  String get ttsTextImportInvalidEncoding => '파일이 올바른 UTF-8 형식이 아닙니다.';
+
+  @override
+  String get ttsTextImportTooLarge => '파일 또는 선택 항목이 10MB 제한을 초과합니다.';
+
+  @override
+  String get ttsTextImportReadError => '파일을 읽지 못했습니다. 다시 선택해 주세요.';
 
   @override
   String get ttsSynthesisConfig => '합성 설정';
@@ -13707,6 +13832,33 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String get updateDownloadComplete => '다운로드 완료';
 
   @override
+  String get appUpdateReadyTitle => '업데이트 준비 완료';
+
+  @override
+  String get appUpdateFailedTitle => '업데이트 실패';
+
+  @override
+  String get appUpdateVerificationFailedTitle => '업데이트 검증 실패';
+
+  @override
+  String get appUpdateVerificationRetryAction => '다시 다운로드';
+
+  @override
+  String get appUpdateVerificationFailedStatus => '검증 실패';
+
+  @override
+  String get appUpdateOpenAction => '업데이트 보기';
+
+  @override
+  String get appUpdateRetryAction => '다운로드 다시 시도';
+
+  @override
+  String get appUpdateReadyStatus => '설치할 수 있습니다';
+
+  @override
+  String get appUpdateFailedStatus => '다운로드 실패';
+
+  @override
   String get updateClose => '닫기';
 
   @override
@@ -13728,7 +13880,7 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String get updateOpenBrowser => '브라우저에서 다운로드';
 
   @override
-  String get updateNow => '지금 업데이트';
+  String get updateNow => '업데이트 다운로드';
 
   @override
   String get updatePreviewBadge => '프리뷰';
@@ -13741,6 +13893,9 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get updateDownloading => '업데이트 다운로드 중…';
+
+  @override
+  String get updateVerifying => '업데이트 확인 중…';
 
   @override
   String get updateCancelDownload => '다운로드 취소';
@@ -17699,11 +17854,18 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String get providerChunkFixedSize => '고정 크기로 분할';
 
   @override
+  String get providerCompressionAuto => '자동 · 무손실 우선';
+
+  @override
+  String get providerCompressionAutoDescription =>
+      '제한 이내면 원본을 보내고, 초과하면 무손실 FLAC을 시도합니다.';
+
+  @override
   String get providerCompressionTitle => '압축 인코딩';
 
   @override
   String get providerCompressionHint =>
-      '이 옵션을 켜면 일반 대체 처리에서 먼저 WAV 전체를 압축합니다. 인코딩된 파일이나 요청 본문이 여전히 한도를 초과하면 원본 PCM을 여러 구간으로 나누어 인코딩합니다.';
+      '이 옵션을 켜면 일반 대체 처리에서 먼저 WAV 전체를 압축합니다. 인코딩된 파일이나 요청 본문이 여전히 한도를 초과하면 원본 PCM을 여러 구간으로 나누어 인코딩합니다.메모리 사용을 제한하기 위해 분할 오디오는 전송 시 다시 인코딩합니다.';
 
   @override
   String get providerCompressionMode => '압축 방식';
@@ -19717,6 +19879,27 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   }
 
   @override
+  String get asrSettingsTooltip => '설정';
+
+  @override
+  String get asrClearTooltip => '선택한 오디오 지우기';
+
+  @override
+  String get asrClearTitle => '선택한 오디오를 지울까요?';
+
+  @override
+  String get asrClearDescription => '이 작업에서 선택한 오디오를 제거합니다. 원본 파일은 유지됩니다.';
+
+  @override
+  String get asrLongPressToReorder => '길게 눌러 순서 변경';
+
+  @override
+  String get asrCompressionFollowProvider => '공급자 설정 따르기';
+
+  @override
+  String get asrCompressionTooltip => '이 작업의 압축';
+
+  @override
   String get asrPageTitle => '오디오 받아쓰기';
 
   @override
@@ -20011,6 +20194,73 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String ttsTextLimitWarning(int limit) {
     return '텍스트가 제한을 초과했습니다(최대 $limit자)';
   }
+
+  @override
+  String get ttsImportText => '텍스트 가져오기';
+
+  @override
+  String get ttsPaste => '텍스트 붙여넣기';
+
+  @override
+  String get ttsImportTextFiles => 'TXT 또는 Markdown 파일 가져오기';
+
+  @override
+  String get ttsClipboardEmpty => '클립보드에 텍스트가 없습니다.';
+
+  @override
+  String ttsTextImportFailed(String details) {
+    return '텍스트 가져오기 실패: $details';
+  }
+
+  @override
+  String get ttsLongPressToSort => '길게 눌러 드래그하여 정렬';
+
+  @override
+  String get ttsReplaceText => '본문 바꾸기';
+
+  @override
+  String get ttsAppendText => '끝에 추가';
+
+  @override
+  String get ttsReplaceTextConfirm => '가져온 파일로 현재 변환 텍스트를 바꿀까요?';
+
+  @override
+  String get ttsClearDraft => '초안 지우기';
+
+  @override
+  String get ttsClearDraftConfirm =>
+      '제목, 변환 텍스트, 음성 지침, 사용자 지정 매개변수 값을 지웁니다. 저장된 오디오 파일은 삭제하지 않습니다.';
+
+  @override
+  String get ttsRemoveImportedFile => '파일 제거';
+
+  @override
+  String get ttsKeepCurrentText => '현재 본문 유지';
+
+  @override
+  String get ttsReplaceAfterPicking => '파일 선택 후 바꾸기 확인';
+
+  @override
+  String get ttsImportTextDescription => '텍스트 파일을 하나 이상 선택';
+
+  @override
+  String get ttsPasteTextDescription => '클립보드 텍스트를 끝에 추가';
+
+  @override
+  String get ttsTextImportUnsupportedFile =>
+      '지원하지 않는 파일 형식입니다. TXT 또는 Markdown 파일을 선택하세요.';
+
+  @override
+  String get ttsTextImportEmpty => '텍스트 파일이 비어 있습니다.';
+
+  @override
+  String get ttsTextImportInvalidEncoding => '파일이 올바른 UTF-8 형식이 아닙니다.';
+
+  @override
+  String get ttsTextImportTooLarge => '파일 또는 선택 항목이 10MB 제한을 초과합니다.';
+
+  @override
+  String get ttsTextImportReadError => '파일을 읽지 못했습니다. 다시 선택해 주세요.';
 
   @override
   String get ttsSynthesisConfig => '합성 설정';

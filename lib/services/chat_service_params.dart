@@ -167,6 +167,13 @@ extension _ChatServiceParamsExt on ChatService {
 
     String? reasoningSelectionFor(ReasoningParam parameter) {
       final name = parameter.paramName;
+      if (parameter.isEffortParam &&
+          standardEffortKeys.contains(name) &&
+          reasoningParamValues.containsKey(name) &&
+          assistant?.llmParamOverrides.containsKey(name) == true) {
+        // The active provider maps the canonical effort to its own wire path.
+        return null;
+      }
       final providerOverrides =
           _providerConfig?.typeConfig['llmParamOverrides'];
       final modelOverrides = _modelConfig?.typeConfig['llmParamOverrides'];
@@ -391,6 +398,17 @@ extension _ChatServiceParamsExt on ChatService {
             selectedValue,
             source: 'model',
           );
+        }
+      }
+    }
+
+    if (reasoning && assistant != null) {
+      for (final rp in assistant.reasoningParams) {
+        if (rp.isReasoningToggle || rp.isEffortParam || !rp.isUsable) continue;
+        final selected = reasoningSelectionFor(rp);
+        if (selected != null && selected.isNotEmpty) {
+          ChatService._setReasoningParam(result, rp, selected,
+              source: 'assistant');
         }
       }
     }

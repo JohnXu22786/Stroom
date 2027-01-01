@@ -7,6 +7,7 @@ import 'package:sqflite/sqflite.dart';
 import '../database/anki_database.dart';
 import '../database/anki_schema.dart';
 import '../database/sqlite_error_classifier.dart';
+import '../../services/operation_log.dart';
 import 'anki_sync_protocol_client.dart';
 import 'anki_sync_destination_state.dart';
 import 'anki_full_download_recovery.dart';
@@ -84,6 +85,27 @@ class AnkiCollectionTransfer {
     AnkiSyncProtocolClient client, {
     String? documentsPath,
   }) async {
+    final operation = OperationLog.start(
+      OperationLogModule.anki,
+      OperationLogAction.ankiUpload,
+    );
+    try {
+      final backupPath = await _uploadLocalCollection(
+        client,
+        documentsPath: documentsPath,
+      );
+      operation.success();
+      return backupPath;
+    } catch (error) {
+      operation.fail(error);
+      rethrow;
+    }
+  }
+
+  static Future<String> _uploadLocalCollection(
+    AnkiSyncProtocolClient client, {
+    String? documentsPath,
+  }) async {
     final collectionPath = await _collectionPath(documentsPath);
     await AnkiDatabase.closeOpenedInstance();
     final collection = File(collectionPath);
@@ -112,6 +134,31 @@ class AnkiCollectionTransfer {
     AnkiSyncProtocolClient client, {
     String? documentsPath,
     AnkiFullDownloadRecovery? recovery,
+  }) async {
+    final operation = OperationLog.start(
+      OperationLogModule.anki,
+      OperationLogAction.ankiDownload,
+    );
+    try {
+      final backupPath = await _downloadAndReplaceLocalCollection(
+        client,
+        documentsPath: documentsPath,
+        recovery: recovery,
+        operation: operation,
+      );
+      operation.success();
+      return backupPath;
+    } catch (error) {
+      operation.fail(error);
+      rethrow;
+    }
+  }
+
+  static Future<String> _downloadAndReplaceLocalCollection(
+    AnkiSyncProtocolClient client, {
+    String? documentsPath,
+    AnkiFullDownloadRecovery? recovery,
+    required OperationLog operation,
   }) async {
     final collectionPath = await _collectionPath(documentsPath);
     final tempPath = '$collectionPath.sync-download.tmp';
@@ -156,6 +203,7 @@ class AnkiCollectionTransfer {
         }
         await tempFile.rename(collectionPath);
       } catch (_) {
+        operation.warn(OperationLogStage.rollback);
         if (await currentFile.exists() &&
             (await File(displacedPath).exists() || !hadOriginal)) {
           await currentFile.delete();
@@ -208,6 +256,30 @@ class AnkiCollectionTransfer {
     String? documentsPath,
     Future<void> Function(File file)? deleteDisplacedFile,
   }) async {
+    final operation = OperationLog.start(
+      OperationLogModule.anki,
+      OperationLogAction.restore,
+    );
+    try {
+      await _restoreLocalCollectionBackup(
+        backupPath,
+        documentsPath: documentsPath,
+        deleteDisplacedFile: deleteDisplacedFile,
+        operation: operation,
+      );
+      operation.success();
+    } catch (error) {
+      operation.fail(error);
+      rethrow;
+    }
+  }
+
+  static Future<void> _restoreLocalCollectionBackup(
+    String backupPath, {
+    String? documentsPath,
+    Future<void> Function(File file)? deleteDisplacedFile,
+    required OperationLog operation,
+  }) async {
     final collectionPath = await _collectionPath(documentsPath);
     await AnkiDatabase.closeOpenedInstance();
     await AnkiDatabase.invalidateLegacySyncMetadataMigrationMarker(
@@ -237,6 +309,7 @@ class AnkiCollectionTransfer {
     try {
       await restore.rename(collectionPath);
     } catch (_) {
+      operation.warn(OperationLogStage.rollback);
       if (hadDownload && await displaced.exists()) {
         await displaced.rename(collectionPath);
       }

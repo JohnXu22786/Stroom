@@ -21,6 +21,7 @@
 
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -471,6 +472,42 @@ void main() {
   //    lost. Now it must attempt fallback strategies.
   // =================================================================
   group('ConversationsNotifier._persist - survives JSON errors', () {
+    test('one real save emits one lifecycle pair', () async {
+      // ignore: invalid_use_of_visible_for_testing_member
+      SharedPreferences.setMockInitialValues({});
+      final container = ProviderContainer();
+      final previousDebugPrint = debugPrint;
+      final lines = <String>[];
+      debugPrint = (message, {wrapWidth}) {
+        if (message != null) lines.add(message);
+      };
+      try {
+        container.read(conversationsProvider);
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+        await pumpEventQueue();
+        lines.clear();
+
+        // ignore: invalid_use_of_visible_for_testing_member
+        final persisted = await container
+            .read(conversationsProvider.notifier)
+            .persistNowForTesting();
+        await Future<void>.delayed(Duration.zero);
+
+        expect(persisted, isTrue);
+        expect(
+          lines.where((line) => line.contains('stage=start')),
+          hasLength(1),
+        );
+        expect(
+          lines.where((line) => line.contains('stage=terminal')),
+          hasLength(1),
+        );
+      } finally {
+        container.dispose();
+        debugPrint = previousDebugPrint;
+      }
+    });
+
     test('normal save cycle preserves all messages and keeps payload small',
         () async {
       SharedPreferences.setMockInitialValues({});

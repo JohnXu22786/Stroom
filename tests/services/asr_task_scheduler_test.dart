@@ -75,6 +75,7 @@ class _ControlledAdapter implements HttpClientAdapter {
   final DioException? Function(RequestOptions options, int index)?
       exceptionForCall;
   final calls = <RequestOptions>[];
+  final requestBodies = <Uint8List>[];
   final requestStarted = Completer<void>();
   final cancelObserved = Completer<void>();
   final releaseResponse = Completer<void>();
@@ -97,9 +98,13 @@ class _ControlledAdapter implements HttpClientAdapter {
             : 'test connection timeout',
       );
     }
+    final body = BytesBuilder(copy: false);
     if (requestStream != null) {
-      await for (final _ in requestStream) {}
+      await for (final chunk in requestStream) {
+        body.add(chunk);
+      }
     }
+    requestBodies.add(body.takeBytes());
     if (!requestStarted.isCompleted) requestStarted.complete();
     final injectedException = exceptionForCall?.call(options, index);
     if (injectedException != null) throw injectedException;
@@ -555,7 +560,6 @@ void main() {
   test(
     'lazy batch sources are loaded sequentially before provider requests',
     () async {
-      final source = pcmToWav(Uint8List(32000));
       var loadCount = 0;
       var activeLoads = 0;
       var maxActiveLoads = 0;
@@ -575,26 +579,29 @@ void main() {
         },
       );
 
-      AsrTaskAudio lazyAudio(String name) => AsrTaskAudio(
-            bytes: Uint8List(0),
-            name: name,
-            format: 'wav',
-            byteLength: source.length,
-            onSourceReleased: () => releasedSources++,
-            loadBytesWithCancellation: (cancelToken) async {
+      AsrTaskAudio lazyAudio(String name) {
+        final source = Uint8List.fromList(utf8.encode(name));
+        return AsrTaskAudio(
+          bytes: Uint8List(0),
+          name: name,
+          format: 'mp3',
+          byteLength: source.length,
+          onSourceReleased: () => releasedSources++,
+          loadBytesWithCancellation: (cancelToken) async {
+            throwIfAsrAudioCanceled(cancelToken);
+            loadCount++;
+            activeLoads++;
+            if (activeLoads > maxActiveLoads) maxActiveLoads = activeLoads;
+            try {
+              await Future<void>.delayed(Duration.zero);
               throwIfAsrAudioCanceled(cancelToken);
-              loadCount++;
-              activeLoads++;
-              if (activeLoads > maxActiveLoads) maxActiveLoads = activeLoads;
-              try {
-                await Future<void>.delayed(Duration.zero);
-                throwIfAsrAudioCanceled(cancelToken);
-                return Uint8List.fromList(source);
-              } finally {
-                activeLoads--;
-              }
-            },
-          );
+              return Uint8List.fromList(source);
+            } finally {
+              activeLoads--;
+            }
+          },
+        );
+      }
 
       final run = scheduler(
         adapter,
@@ -608,6 +615,11 @@ void main() {
       expect(loadCount, 2);
       expect(maxActiveLoads, 1, reason: 'only one source is staged at once');
       expect(adapter.calls, hasLength(2), reason: 'requests stay serial');
+      final bodies = adapter.requestBodies
+          .map((bytes) => utf8.decode(bytes, allowMalformed: true))
+          .toList();
+      expect(bodies[0], contains('first.wav'));
+      expect(bodies[1], contains('second.wav'));
     },
   );
 
