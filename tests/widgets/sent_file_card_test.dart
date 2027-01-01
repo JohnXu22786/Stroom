@@ -75,6 +75,7 @@ void main() {
       textScaler: TextScaler.linear(3),
     );
     expect(tester.takeException(), isNull);
+    expect(find.byIcon(Icons.picture_as_pdf_outlined), findsOneWidget);
     expect(
       tester
           .getSize(find.byKey(const ValueKey('sent-file-card-surface')))
@@ -123,6 +124,7 @@ void main() {
 
     final title =
         tester.widget<Text>(find.byKey(const ValueKey('sent-file-name')));
+    expect(find.text('PDF'), findsOneWidget);
     expect(title.data, contains('…'));
     expect(title.data, startsWith('夏季咖啡'));
     expect(title.data, endsWith('v3.pdf'));

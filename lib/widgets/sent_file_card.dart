@@ -325,6 +325,8 @@ class _FileTypeBadge extends StatelessWidget {
     final isPdf =
         extension == 'pdf' || attachment.mimeType == 'application/pdf';
     if (isPdf) {
+      final labelFits =
+          MediaQuery.textScalerOf(context).scale(9) <= size * 0.45;
       return Container(
         width: size,
         height: size,
@@ -333,15 +335,21 @@ class _FileTypeBadge extends StatelessWidget {
           color: colors.errorContainer,
           borderRadius: BorderRadius.circular(8),
         ),
-        child: Text(
-          'PDF',
-          style: TextStyle(
-            color: colors.onErrorContainer,
-            fontSize: size < 24 ? 6 : 9,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.2,
-          ),
-        ),
+        child: labelFits
+            ? Text(
+                'PDF',
+                style: TextStyle(
+                  color: colors.onErrorContainer,
+                  fontSize: size < 24 ? 6 : 9,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.2,
+                ),
+              )
+            : Icon(
+                Icons.picture_as_pdf_outlined,
+                size: size * 0.7,
+                color: colors.onErrorContainer,
+              ),
       );
     }
     final icon = switch (extension) {
