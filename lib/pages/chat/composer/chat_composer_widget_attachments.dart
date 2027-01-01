@@ -752,6 +752,7 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
         context,
         imageBytes: imageBytes,
         fileName: att.fileName,
+        sourceHeroTag: ValueKey('chat-composer-image-preview-${att.id}'),
         onSaving: () {
           if (current()) {
             setState(

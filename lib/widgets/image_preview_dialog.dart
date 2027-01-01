@@ -17,12 +17,33 @@ Future<Uint8List?> previewAndEditImage(
   BuildContext context, {
   required Uint8List imageBytes,
   required String fileName,
+  Object? sourceHeroTag,
   VoidCallback? onSaving,
 }) async {
-  final action = await showDialog<ImageEditAction>(
-    context: context,
-    builder: (_) =>
-        ImagePreviewDialog(imageData: imageBytes, fileName: fileName),
+  final reducedMotion = MediaQuery.disableAnimationsOf(context);
+  final action = await Navigator.of(
+    context,
+    rootNavigator: true,
+  ).push<ImageEditAction>(
+    PageRouteBuilder<ImageEditAction>(
+      opaque: true,
+      barrierDismissible: true,
+      barrierColor: Colors.black87,
+      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+      transitionDuration: reducedMotion
+          ? Duration.zero
+          : const Duration(milliseconds: 300),
+      reverseTransitionDuration: reducedMotion
+          ? Duration.zero
+          : const Duration(milliseconds: 260),
+      pageBuilder: (_, _, _) => ImagePreviewDialog(
+        imageData: imageBytes,
+        fileName: fileName,
+        sourceHeroTag: sourceHeroTag,
+      ),
+      transitionsBuilder: (_, animation, _, child) =>
+          FadeTransition(opacity: animation, child: child),
+    ),
   );
   if (action == null || !context.mounted) return null;
 
@@ -30,6 +51,7 @@ Future<Uint8List?> previewAndEditImage(
     context,
     action: action,
     onSaving: onSaving,
+    useRootNavigator: true,
     imageBytes: imageBytes,
     fileName: fileName,
   );
@@ -51,26 +73,40 @@ Future<Uint8List?> previewAndEditImage(
 ///   [imageData]   — The image bytes to display. If null or empty,
 ///                   a "broken image" error state is shown.
 ///   [fileName]    — Display name shown at the bottom of the screen.
-class ImagePreviewDialog extends StatelessWidget {
+class ImagePreviewDialog extends StatefulWidget {
   final Uint8List? imageData;
   final String fileName;
+  final Object? sourceHeroTag;
 
   const ImagePreviewDialog({
     super.key,
     required this.imageData,
     required this.fileName,
+    this.sourceHeroTag,
   });
 
-  bool get _isSvg => fileName.toLowerCase().endsWith('.svg');
+  @override
+  State<ImagePreviewDialog> createState() => _ImagePreviewDialogState();
+}
+
+class _ImagePreviewDialogState extends State<ImagePreviewDialog> {
+  bool _fullResolution = false;
+
+  bool get _isSvg => widget.fileName.toLowerCase().endsWith('.svg');
 
   @override
   Widget build(BuildContext context) {
+    final content = _buildContent(context);
     return Dialog(
       backgroundColor: Colors.black,
       insetPadding: EdgeInsets.zero,
       child: Stack(
         children: [
-          Center(child: _buildContent(context)),
+          Center(
+            child: widget.sourceHeroTag == null
+                ? content
+                : Hero(tag: widget.sourceHeroTag!, child: content),
+          ),
           // Close button (top left)
           Positioned(
             top: MediaQuery.of(context).padding.top + 8,
@@ -136,7 +172,7 @@ class ImagePreviewDialog extends StatelessWidget {
             left: 16,
             right: 16,
             child: ConstrainedText(
-              fileName,
+              widget.fileName,
               textAlign: TextAlign.center,
               style: const TextStyle(color: Colors.white70, fontSize: 14),
               maxLines: 2,
@@ -149,7 +185,7 @@ class ImagePreviewDialog extends StatelessWidget {
   }
 
   Widget _buildContent(BuildContext context) {
-    final data = imageData;
+    final data = widget.imageData;
     if (data == null || data.isEmpty) {
       return Center(
         child: Column(
@@ -181,10 +217,22 @@ class ImagePreviewDialog extends StatelessWidget {
     }
 
     // For non-SVG: use ExtendedImage with gesture mode
+    final size = MediaQuery.sizeOf(context);
+    final pixelRatio = MediaQuery.devicePixelRatioOf(context);
+    final decodeWidth =
+        ((size.width > size.height ? size.width : size.height) * pixelRatio)
+            .round()
+            .clamp(1, 4096);
     return ExtendedImage.memory(
       data,
       fit: BoxFit.contain,
+      cacheWidth: _fullResolution ? null : decodeWidth,
       mode: ExtendedImageMode.gesture,
+      onDoubleTap: (state) {
+        final scale = (state.gestureDetails?.totalScale ?? 1) > 1.1 ? 1.0 : 3.0;
+        if (!_fullResolution) setState(() => _fullResolution = true);
+        state.handleDoubleTap(scale: scale);
+      },
       initGestureConfigHandler: (_) => GestureConfig(
         minScale: 0.5,
         maxScale: 4.0,

@@ -206,6 +206,9 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
           saving: _savingImages.containsKey(att.id),
           child: FilePreviewChip(
             attachment: att,
+            previewHeroTag: ValueKey(
+              'chat-composer-image-preview-${att.id}',
+            ),
             imageBytes:
                 _savingImages[att.id]?.bytes ?? _pendingImageBytes[att.id],
             immediateImage: isCameraPreviewAttachment,

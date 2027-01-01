@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
+import '../utils/chat_thumbnail_loader.dart';
 
 import 'home_navigation_modal_scope.dart';
 
