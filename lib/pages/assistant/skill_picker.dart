@@ -25,18 +25,19 @@ class SkillPicker {
     String? assistantName,
     String? assistantEmoji,
     Future<Set<String>?> Function()? onOpenGlobalSettings,
-  }) => showDialog<List<String>>(
-    context: context,
-    barrierDismissible: false,
-    builder: (_) => _SkillPickerDialog(
-      initialIds: ids,
-      allowedIds: allowedIds,
-      lockedIds: lockedIds,
-      assistantName: assistantName,
-      assistantEmoji: assistantEmoji,
-      onOpenGlobalSettings: onOpenGlobalSettings,
-    ),
-  );
+  }) =>
+      showDialog<List<String>>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => _SkillPickerDialog(
+          initialIds: ids,
+          allowedIds: allowedIds,
+          lockedIds: lockedIds,
+          assistantName: assistantName,
+          assistantEmoji: assistantEmoji,
+          onOpenGlobalSettings: onOpenGlobalSettings,
+        ),
+      );
 
   static Future<LocalSkill?> create(BuildContext context) =>
       showDialog<LocalSkill>(
@@ -182,28 +183,29 @@ class _SkillPickerDialogState extends State<_SkillPickerDialog> {
       .length;
 
   Widget _skillGroup(List<Widget> tiles, ThemeData theme) => Material(
-    color: theme.colorScheme.surfaceContainerLow,
-    borderRadius: BorderRadius.circular(16),
-    clipBehavior: Clip.antiAlias,
-    child: Column(
-      children: [
-        for (var index = 0; index < tiles.length; index++) ...[
-          if (index > 0) const Divider(height: 1, indent: 16, endIndent: 16),
-          tiles[index],
-        ],
-      ],
-    ),
-  );
+        color: theme.colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          children: [
+            for (var index = 0; index < tiles.length; index++) ...[
+              if (index > 0)
+                const Divider(height: 1, indent: 16, endIndent: 16),
+              tiles[index],
+            ],
+          ],
+        ),
+      );
 
   Widget _skillTile(LocalSkill skill, AppLocalizations l10n) {
     final selected = _selected.contains(skill.id);
     final globallyAvailable = _isGloballyAvailable(skill);
     final subtitle = BuiltinSkills.contains(skill.id)
         ? !globallyAvailable
-              ? l10n.capabilitiesDisabledGlobally
-              : selected
-              ? l10n.capabilitiesAssistantFollowGlobal
-              : l10n.capabilitiesAssistantDisabled
+            ? l10n.capabilitiesDisabledGlobally
+            : selected
+                ? l10n.capabilitiesAssistantFollowGlobal
+                : l10n.capabilitiesAssistantDisabled
         : skill.description;
     final locked = !globallyAvailable || _lockedIds.contains(skill.id);
     return SwitchListTile(
@@ -211,16 +213,15 @@ class _SkillPickerDialogState extends State<_SkillPickerDialog> {
       onChanged: locked
           ? null
           : (value) => setState(() {
-              if (value) {
-                _selected.add(skill.id);
-              } else {
-                _selected.remove(skill.id);
-              }
-            }),
+                if (value) {
+                  _selected.add(skill.id);
+                } else {
+                  _selected.remove(skill.id);
+                }
+              }),
       title: Text(skill.name),
-      subtitle: subtitle.isEmpty
-          ? null
-          : ConstrainedText(subtitle, maxLines: 2),
+      subtitle:
+          subtitle.isEmpty ? null : ConstrainedText(subtitle, maxLines: 2),
       controlAffinity: ListTileControlAffinity.trailing,
     );
   }
@@ -248,12 +249,10 @@ class _SkillPickerDialogState extends State<_SkillPickerDialog> {
                   skill.description.toLowerCase().contains(query)),
         )
         .toList();
-    final builtinSkills = visible
-        .where((skill) => BuiltinSkills.contains(skill.id))
-        .toList();
-    final customSkills = visible
-        .where((skill) => !BuiltinSkills.contains(skill.id))
-        .toList();
+    final builtinSkills =
+        visible.where((skill) => BuiltinSkills.contains(skill.id)).toList();
+    final customSkills =
+        visible.where((skill) => !BuiltinSkills.contains(skill.id)).toList();
     final missingIds = _selected
         .where((id) => !_skills.any((skill) => skill.id == id))
         .toList();
@@ -409,82 +408,90 @@ class _SkillPickerDialogState extends State<_SkillPickerDialog> {
                     child: _loading
                         ? const Center(child: CircularProgressIndicator())
                         : _error != null
-                        ? Center(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(_error!),
-                                TextButton(
-                                  onPressed: _load,
-                                  child: const Text('Retry'),
+                            ? Center(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(_error!),
+                                    TextButton(
+                                      onPressed: _load,
+                                      child: const Text('Retry'),
+                                    ),
+                                  ],
                                 ),
-                              ],
-                            ),
-                          )
-                        : visible.isEmpty && missingIds.isEmpty
-                        ? Center(
-                            child: Text(
-                              _skills.isEmpty
-                                  ? l10n.skillPickerEmpty
-                                  : l10n.skillPickerNoMatches,
-                              textAlign: TextAlign.center,
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          )
-                        : ListView(
-                            padding: const EdgeInsets.only(bottom: 20),
-                            children: [
-                              if (builtinSkills.isNotEmpty)
-                                _skillGroup([
-                                  for (final skill in builtinSkills)
-                                    _skillTile(skill, l10n),
-                                ], theme),
-                              if (builtinSkills.isNotEmpty &&
-                                  (customSkills.isNotEmpty ||
-                                      missingIds.isNotEmpty))
-                                Padding(
-                                  padding: const EdgeInsetsDirectional.fromSTEB(
-                                    4,
-                                    16,
-                                    4,
-                                    4,
-                                  ),
-                                  child: Align(
-                                    alignment: AlignmentDirectional.centerStart,
+                              )
+                            : visible.isEmpty && missingIds.isEmpty
+                                ? Center(
                                     child: Text(
-                                      l10n.capabilitiesMySkillsSection,
-                                      style: theme.textTheme.titleSmall
-                                          ?.copyWith(
-                                            color: theme.colorScheme.primary,
-                                          ),
-                                    ),
-                                  ),
-                                ),
-                              if (customSkills.isNotEmpty ||
-                                  missingIds.isNotEmpty)
-                                _skillGroup([
-                                  for (final id in missingIds)
-                                    SwitchListTile(
-                                      value: true,
-                                      title: Text(l10n.skillUnavailable(id)),
-                                      subtitle: Text(
-                                        l10n.skillPickerMissingHelp,
+                                      _skills.isEmpty
+                                          ? l10n.skillPickerEmpty
+                                          : l10n.skillPickerNoMatches,
+                                      textAlign: TextAlign.center,
+                                      style:
+                                          theme.textTheme.bodyMedium?.copyWith(
+                                        color:
+                                            theme.colorScheme.onSurfaceVariant,
                                       ),
-                                      onChanged: _lockedIds.contains(id)
-                                          ? null
-                                          : (_) => setState(
-                                              () => _selected.remove(id),
-                                            ),
-                                      controlAffinity:
-                                          ListTileControlAffinity.trailing,
                                     ),
-                                  for (final skill in customSkills)
-                                    _skillTile(skill, l10n),
-                                ], theme),
-                            ],
-                          ),
+                                  )
+                                : ListView(
+                                    padding: const EdgeInsets.only(bottom: 20),
+                                    children: [
+                                      if (builtinSkills.isNotEmpty)
+                                        _skillGroup([
+                                          for (final skill in builtinSkills)
+                                            _skillTile(skill, l10n),
+                                        ], theme),
+                                      if (builtinSkills.isNotEmpty &&
+                                          (customSkills.isNotEmpty ||
+                                              missingIds.isNotEmpty))
+                                        Padding(
+                                          padding: const EdgeInsetsDirectional
+                                              .fromSTEB(
+                                            4,
+                                            16,
+                                            4,
+                                            4,
+                                          ),
+                                          child: Align(
+                                            alignment: AlignmentDirectional
+                                                .centerStart,
+                                            child: Text(
+                                              l10n.capabilitiesMySkillsSection,
+                                              style: theme.textTheme.titleSmall
+                                                  ?.copyWith(
+                                                color:
+                                                    theme.colorScheme.primary,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      if (customSkills.isNotEmpty ||
+                                          missingIds.isNotEmpty)
+                                        _skillGroup([
+                                          for (final id in missingIds)
+                                            SwitchListTile(
+                                              value: true,
+                                              title: Text(
+                                                  l10n.skillUnavailable(id)),
+                                              subtitle: Text(
+                                                l10n.skillPickerMissingHelp,
+                                              ),
+                                              onChanged: _lockedIds.contains(id)
+                                                  ? null
+                                                  : (_) => setState(
+                                                        () => _selected
+                                                            .remove(id),
+                                                      ),
+                                              controlAffinity:
+                                                  ListTileControlAffinity
+                                                      .trailing,
+                                            ),
+                                          for (final skill in customSkills)
+                                            _skillTile(skill, l10n),
+                                        ], theme),
+                                    ],
+                                  ),
                   ),
                   if (widget.allowedIds == null) ...[
                     const SizedBox(height: 8),
@@ -768,9 +775,8 @@ class _ManageSkillsDialogState extends ConsumerState<_ManageSkillsDialog> {
     if (widget.initialAction == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final skill = _skills
-          .where((item) => item.id == widget.skillId)
-          .firstOrNull;
+      final skill =
+          _skills.where((item) => item.id == widget.skillId).firstOrNull;
       switch (widget.initialAction) {
         case 'edit':
           if (skill != null) _edit(skill);
@@ -1122,11 +1128,10 @@ class _ManageSkillsDialogState extends ConsumerState<_ManageSkillsDialog> {
       child: SafeArea(
         child: SizedBox(
           width: double.infinity,
-          height:
-              (narrow
-                      ? height - MediaQuery.paddingOf(context).vertical
-                      : height - 80)
-                  .clamp(320, 820),
+          height: (narrow
+                  ? height - MediaQuery.paddingOf(context).vertical
+                  : height - 80)
+              .clamp(320, 820),
           child: Padding(
             padding: EdgeInsets.fromLTRB(
               narrow ? 18 : 24,
@@ -1200,138 +1205,134 @@ class _ManageSkillsDialogState extends ConsumerState<_ManageSkillsDialog> {
                   child: _busy
                       ? const Center(child: CircularProgressIndicator())
                       : visibleSkills.isEmpty
-                      ? Center(
-                          child: Text(
-                            _skills.isEmpty
-                                ? l10n.skillPickerEmpty
-                                : l10n.skillPickerNoMatches,
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        )
-                      : ListView(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          children: [
-                            Material(
-                              color: theme.colorScheme.surfaceContainerLow,
-                              borderRadius: BorderRadius.circular(16),
-                              clipBehavior: Clip.antiAlias,
-                              child: Column(
-                                children: [
-                                  for (
-                                    var index = 0;
-                                    index < visibleSkills.length;
-                                    index++
-                                  ) ...[
-                                    if (index > 0)
-                                      const Divider(
-                                        height: 1,
-                                        indent: 16,
-                                        endIndent: 8,
-                                      ),
-                                    Builder(
-                                      builder: (context) {
-                                        final skill = visibleSkills[index];
-                                        return ListTile(
-                                          contentPadding:
-                                              const EdgeInsets.fromLTRB(
+                          ? Center(
+                              child: Text(
+                                _skills.isEmpty
+                                    ? l10n.skillPickerEmpty
+                                    : l10n.skillPickerNoMatches,
+                                textAlign: TextAlign.center,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            )
+                          : ListView(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              children: [
+                                Material(
+                                  color: theme.colorScheme.surfaceContainerLow,
+                                  borderRadius: BorderRadius.circular(16),
+                                  clipBehavior: Clip.antiAlias,
+                                  child: Column(
+                                    children: [
+                                      for (var index = 0;
+                                          index < visibleSkills.length;
+                                          index++) ...[
+                                        if (index > 0)
+                                          const Divider(
+                                            height: 1,
+                                            indent: 16,
+                                            endIndent: 8,
+                                          ),
+                                        Builder(
+                                          builder: (context) {
+                                            final skill = visibleSkills[index];
+                                            return ListTile(
+                                              contentPadding:
+                                                  const EdgeInsets.fromLTRB(
                                                 16,
                                                 8,
                                                 8,
                                                 8,
                                               ),
-                                          title: ConstrainedText(
-                                            skill.name,
-                                            maxLines: 1,
-                                          ),
-                                          subtitle: Padding(
-                                            padding: const EdgeInsets.only(
-                                              top: 4,
-                                            ),
-                                            child: Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                if (skill
-                                                    .description
-                                                    .isNotEmpty)
-                                                  ConstrainedText(
-                                                    skill.description,
-                                                    maxLines: 2,
-                                                  ),
-                                                const SizedBox(height: 4),
-                                                ConstrainedText(
-                                                  l10n.skillRevision(
-                                                    skill.revision,
-                                                  ),
-                                                  maxLines: 1,
-                                                  style: theme
-                                                      .textTheme
-                                                      .labelSmall
-                                                      ?.copyWith(
-                                                        color: theme
-                                                            .colorScheme
+                                              title: ConstrainedText(
+                                                skill.name,
+                                                maxLines: 1,
+                                              ),
+                                              subtitle: Padding(
+                                                padding: const EdgeInsets.only(
+                                                  top: 4,
+                                                ),
+                                                child: Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    if (skill
+                                                        .description.isNotEmpty)
+                                                      ConstrainedText(
+                                                        skill.description,
+                                                        maxLines: 2,
+                                                      ),
+                                                    const SizedBox(height: 4),
+                                                    ConstrainedText(
+                                                      l10n.skillRevision(
+                                                        skill.revision,
+                                                      ),
+                                                      maxLines: 1,
+                                                      style: theme
+                                                          .textTheme.labelSmall
+                                                          ?.copyWith(
+                                                        color: theme.colorScheme
                                                             .onSurfaceVariant,
                                                       ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                          trailing: PopupMenuButton<String>(
-                                            clipBehavior: Clip.antiAlias,
-                                            tooltip: l10n.skillPickerOptions,
-                                            onSelected: (action) {
-                                              if (action == 'edit') {
-                                                _edit(skill);
-                                              }
-                                              if (action == 'duplicate') {
-                                                _duplicate(skill);
-                                              }
-                                              if (action == 'export') {
-                                                _export(skill);
-                                              }
-                                              if (action == 'delete') {
-                                                _delete(skill);
-                                              }
-                                            },
-                                            itemBuilder: (_) => [
-                                              PopupMenuItem(
-                                                value: 'edit',
-                                                child: Text(
-                                                  l10n.skillEditTitle,
+                                                    ),
+                                                  ],
                                                 ),
                                               ),
-                                              PopupMenuItem(
-                                                value: 'duplicate',
-                                                child: Text(
-                                                  l10n.skillDuplicateAction,
-                                                ),
+                                              trailing: PopupMenuButton<String>(
+                                                clipBehavior: Clip.antiAlias,
+                                                tooltip:
+                                                    l10n.skillPickerOptions,
+                                                onSelected: (action) {
+                                                  if (action == 'edit') {
+                                                    _edit(skill);
+                                                  }
+                                                  if (action == 'duplicate') {
+                                                    _duplicate(skill);
+                                                  }
+                                                  if (action == 'export') {
+                                                    _export(skill);
+                                                  }
+                                                  if (action == 'delete') {
+                                                    _delete(skill);
+                                                  }
+                                                },
+                                                itemBuilder: (_) => [
+                                                  PopupMenuItem(
+                                                    value: 'edit',
+                                                    child: Text(
+                                                      l10n.skillEditTitle,
+                                                    ),
+                                                  ),
+                                                  PopupMenuItem(
+                                                    value: 'duplicate',
+                                                    child: Text(
+                                                      l10n.skillDuplicateAction,
+                                                    ),
+                                                  ),
+                                                  PopupMenuItem(
+                                                    value: 'export',
+                                                    child: Text(
+                                                      l10n.skillExportAction,
+                                                    ),
+                                                  ),
+                                                  PopupMenuItem(
+                                                    value: 'delete',
+                                                    child: Text(
+                                                      l10n.skillDeleteAction,
+                                                    ),
+                                                  ),
+                                                ],
                                               ),
-                                              PopupMenuItem(
-                                                value: 'export',
-                                                child: Text(
-                                                  l10n.skillExportAction,
-                                                ),
-                                              ),
-                                              PopupMenuItem(
-                                                value: 'delete',
-                                                child: Text(
-                                                  l10n.skillDeleteAction,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        );
-                                      },
-                                    ),
-                                  ],
-                                ],
-                              ),
+                                            );
+                                          },
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
                 ),
                 SizedBox(
                   width: double.infinity,
@@ -1497,8 +1498,8 @@ class _SkillImportPreviewDialogState extends State<_SkillImportPreviewDialog> {
                         widget.conflict == null
                             ? l10n.skillImportAction
                             : _choice == 'replace'
-                            ? l10n.skillImportReplaceAction
-                            : l10n.skillImportCopyAction,
+                                ? l10n.skillImportReplaceAction
+                                : l10n.skillImportCopyAction,
                       ),
                     ),
                   ],

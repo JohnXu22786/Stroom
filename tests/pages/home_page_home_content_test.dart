@@ -112,10 +112,11 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('home-tools-list-view')));
     await tester.pumpAndSettle();
     expect(find.text('Read text from photos and scans'), findsOneWidget);
-    expect((await SharedPreferences.getInstance())
-        .getBool('home_tools_list_view'), isTrue);
-    final semantics = tester.getSemantics(
-        find.byKey(const ValueKey('home-tools-list-view')));
+    expect(
+        (await SharedPreferences.getInstance()).getBool('home_tools_list_view'),
+        isTrue);
+    final semantics =
+        tester.getSemantics(find.byKey(const ValueKey('home-tools-list-view')));
     expect(semantics.flagsCollection.isSelected, Tristate.isTrue);
 
     await _home(tester, const Size(390, 844), const Locale('en'));
@@ -125,8 +126,9 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('home-tools-grid-view')));
     await tester.pumpAndSettle();
     expect(find.text('Read text from photos and scans'), findsNothing);
-    expect((await SharedPreferences.getInstance())
-        .getBool('home_tools_list_view'), isFalse);
+    expect(
+        (await SharedPreferences.getInstance()).getBool('home_tools_list_view'),
+        isFalse);
   });
 
   testWidgets('localized tools heading stays above scrollable phone views',
@@ -144,8 +146,8 @@ void main() {
         lessThan(tester.getRect(firstGridTool).top));
     await tester.ensureVisible(find.byIcon(Icons.auto_stories).last);
     await tester.pumpAndSettle();
-    final navigation = tester.getRect(
-        find.byKey(const ValueKey('home-bottom-navigation')));
+    final navigation =
+        tester.getRect(find.byKey(const ValueKey('home-bottom-navigation')));
     expect(tester.getRect(find.byIcon(Icons.auto_stories).last).bottom,
         lessThanOrEqualTo(navigation.top));
 
@@ -160,8 +162,9 @@ void main() {
     final lastDescription = find.text(strings.homeAnkiDescription);
     await tester.ensureVisible(lastDescription);
     await tester.pumpAndSettle();
-    final navTop = tester.getRect(
-        find.byKey(const ValueKey('home-bottom-navigation'))).top;
+    final navTop = tester
+        .getRect(find.byKey(const ValueKey('home-bottom-navigation')))
+        .top;
     expect(tester.getRect(lastDescription).bottom, lessThanOrEqualTo(navTop));
     expect(tester.takeException(), isNull);
   });
@@ -172,8 +175,8 @@ void main() {
     await _home(tester, const Size(320, 640), const Locale('zh', 'CN'),
         scale: 1.5);
     await tester.pumpAndSettle();
-    final strings = await AppLocalizations.delegate
-        .load(const Locale('zh', 'CN'));
+    final strings =
+        await AppLocalizations.delegate.load(const Locale('zh', 'CN'));
     for (final description in [
       strings.homeOcrDescription,
       strings.homeAsrDescription,
@@ -195,8 +198,9 @@ void main() {
 
     await _home(tester, const Size(390, 844), const Locale('ar'));
     await tester.pumpAndSettle();
-    final titleRow = find.ancestor(
-        of: find.text('Stroom'), matching: find.byType(Row)).first;
+    final titleRow = find
+        .ancestor(of: find.text('Stroom'), matching: find.byType(Row))
+        .first;
     expect(
       tester.getRect(find.byKey(const ValueKey('home-tools-list-view'))).right,
       closeTo(tester.getRect(titleRow).right, 4),

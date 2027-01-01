@@ -41,10 +41,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('capabilities-detail-pane')), findsOneWidget);
-    final intelligentUiRow = find.widgetWithText(
-      ListTile,
-      'Intelligent UI',
-    ).first;
+    final intelligentUiRow = find
+        .widgetWithText(
+          ListTile,
+          'Intelligent UI',
+        )
+        .first;
     expect(tester.widget<ListTile>(intelligentUiRow).selected, isTrue);
     final interactiveCards = tester.widgetList<Card>(
       find.ancestor(
@@ -67,10 +69,12 @@ void main() {
     final assistant = container.read(assistantProvider).first;
     await tester.tap(find.text('Chemical Structure Drawing'));
     await tester.pumpAndSettle();
-    final chemicalSkillRow = find.widgetWithText(
-      ListTile,
-      'Chemical Structure Drawing',
-    ).first;
+    final chemicalSkillRow = find
+        .widgetWithText(
+          ListTile,
+          'Chemical Structure Drawing',
+        )
+        .first;
     expect(tester.widget<ListTile>(chemicalSkillRow).selected, isTrue);
     final row = find.widgetWithText(SwitchListTile, assistant.name).first;
     expect(tester.widget<SwitchListTile>(row).value, isTrue);

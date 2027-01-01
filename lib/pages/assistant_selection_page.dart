@@ -1,5 +1,6 @@
 import '../services/builtin_skills.dart';
-import '../services/assistant_tool_policy.dart' show reconcileAssistantSkillSelection;
+import '../services/assistant_tool_policy.dart'
+    show reconcileAssistantSkillSelection;
 import 'dart:convert';
 import 'dart:math' as math;
 
@@ -300,8 +301,8 @@ Future<void> showCreateAssistantDialog(
                   maxWidth: 600,
                   maxHeight: 680,
                 ),
-                title: Text(AppLocalizations.of(dialogContext)!
-                    .assistantDefaultsTab),
+                title: Text(
+                    AppLocalizations.of(dialogContext)!.assistantDefaultsTab),
                 content: SizedBox(
                   width: 560,
                   height: math.min(
@@ -330,8 +331,7 @@ Future<void> showCreateAssistantDialog(
                         setDefaultsState(
                       () => draftEnableMaxToolOutputChars = value,
                     ),
-                    onMaxToolOutputCharsChanged: (value) =>
-                        setDefaultsState(
+                    onMaxToolOutputCharsChanged: (value) => setDefaultsState(
                       () => draftMaxToolOutputChars = value,
                     ),
                   ),
@@ -367,163 +367,169 @@ Future<void> showCreateAssistantDialog(
             ),
           );
         }
+
         return _assistantFormDialog(
-        context: ctx,
-        title: AppLocalizations.of(ctx)!.assistantCreateNew,
-        allowPop: allowPop,
-        content: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: AssistantEditorFields(
-            nameController: nameController,
-            descriptionController: descriptionController,
-            promptController: promptController,
-            selectedEmoji: selectedEmoji,
-            onEmojiSelected: (e) => setDlgState(() => selectedEmoji = e),
-            skillIds: selectedSkillIds,
-            lockedSkillIds: lockedSkillIds,
-            effectiveSkillCount: selectedSkillIds
-                .where(
-                  (id) =>
-                      !lockedSkillIds.contains(id) &&
-                      skills.any((skill) => skill.id == id),
-                )
-                .length,
-            onOpenGlobalSkillSettings: openGlobalSkillSettings,
-            assistantName: nameController.text.trim(),
-            onSkillIdsChanged: (ids) async {
-              localSkills = await SkillLibrary.instance.list();
-              skills = [...BuiltinSkills.listings, ...localSkills];
-              initialDefaultSkillIds.addAll(
-                localSkills
-                    .where((skill) =>
-                        skill.defaultAllAssistants &&
-                        ids.contains(skill.id) &&
-                        !initialSkillInventoryIds.contains(skill.id))
-                    .map((skill) => skill.id),
-              );
-              initialSkillInventoryIds.addAll(
-                localSkills.map((skill) => skill.id),
-              );
-              permissions = await CapabilityPermissionStore.instance.read();
-              if (!ctx.mounted) return;
-              lockedSkillIds = permissions.skillsEnabled
-                  ? Set<String>.from(permissions.disabledSkillIds)
-                  : skills.map((skill) => skill.id).toSet();
-              setDlgState(() => selectedSkillIds = ids);
-            },
-            nameError: nameError,
-            onNameChanged: (_) {
-              if (nameError != null) setDlgState(() => nameError = null);
-            },
-            autofocusName: true,
-            nameHint: AppLocalizations.of(ctx)!.assistantNewNameHint,
-            descriptionHint:
-                AppLocalizations.of(ctx)!.assistantNewDescriptionHint,
-            defaultModelSummary: defaultModelName ??
-                AppLocalizations.of(ctx)!.assistantNoDefault,
-            toolsSummary:
-                defaultsToolsEngaged && defaultToolNames != null
-                    ? AppLocalizations.of(ctx)!.assistantEnabledToolCount(
-                        '${defaultToolNames!.length}',
-                        '${defaultToolNames!.length}',
-                      )
-                    : AppLocalizations.of(ctx)!
-                        .assistantUnconfiguredToolsHelp,
-            onDefaultsTap: openDefaults,
-            advancedContent: _buildEditParamsTab(
-              context: ctx,
-              setDlgState: setDlgState,
-              vars: params,
-              seedController: seedController,
+          context: ctx,
+          title: AppLocalizations.of(ctx)!.assistantCreateNew,
+          allowPop: allowPop,
+          content: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: AssistantEditorFields(
+              nameController: nameController,
+              descriptionController: descriptionController,
+              promptController: promptController,
+              selectedEmoji: selectedEmoji,
+              onEmojiSelected: (e) => setDlgState(() => selectedEmoji = e),
+              skillIds: selectedSkillIds,
+              lockedSkillIds: lockedSkillIds,
+              effectiveSkillCount: selectedSkillIds
+                  .where(
+                    (id) =>
+                        !lockedSkillIds.contains(id) &&
+                        skills.any((skill) => skill.id == id),
+                  )
+                  .length,
+              onOpenGlobalSkillSettings: openGlobalSkillSettings,
+              assistantName: nameController.text.trim(),
+              onSkillIdsChanged: (ids) async {
+                localSkills = await SkillLibrary.instance.list();
+                skills = [...BuiltinSkills.listings, ...localSkills];
+                initialDefaultSkillIds.addAll(
+                  localSkills
+                      .where((skill) =>
+                          skill.defaultAllAssistants &&
+                          ids.contains(skill.id) &&
+                          !initialSkillInventoryIds.contains(skill.id))
+                      .map((skill) => skill.id),
+                );
+                initialSkillInventoryIds.addAll(
+                  localSkills.map((skill) => skill.id),
+                );
+                permissions = await CapabilityPermissionStore.instance.read();
+                if (!ctx.mounted) return;
+                lockedSkillIds = permissions.skillsEnabled
+                    ? Set<String>.from(permissions.disabledSkillIds)
+                    : skills.map((skill) => skill.id).toSet();
+                setDlgState(() => selectedSkillIds = ids);
+              },
+              nameError: nameError,
+              onNameChanged: (_) {
+                if (nameError != null) setDlgState(() => nameError = null);
+              },
+              autofocusName: true,
+              nameHint: AppLocalizations.of(ctx)!.assistantNewNameHint,
+              descriptionHint:
+                  AppLocalizations.of(ctx)!.assistantNewDescriptionHint,
+              defaultModelSummary: defaultModelName ??
+                  AppLocalizations.of(ctx)!.assistantNoDefault,
+              toolsSummary: defaultsToolsEngaged && defaultToolNames != null
+                  ? AppLocalizations.of(ctx)!.assistantEnabledToolCount(
+                      '${defaultToolNames!.length}',
+                      '${defaultToolNames!.length}',
+                    )
+                  : AppLocalizations.of(ctx)!.assistantUnconfiguredToolsHelp,
+              onDefaultsTap: openDefaults,
+              advancedContent: _buildEditParamsTab(
+                context: ctx,
+                setDlgState: setDlgState,
+                vars: params,
+                seedController: seedController,
+              ),
             ),
           ),
-        ),
-        onCancel: () async {
-          final confirmed = await _confirmAssistantEditorExit(
-            ctx,
-            dirty: nameController.text.trim().isNotEmpty ||
-                promptController.text != initialPrompt ||
-                descriptionController.text.trim().isNotEmpty ||
-                selectedEmoji != '🤖' ||
-                !setEquals(selectedSkillIds.toSet(), initialDefaultSkillIds) ||
-                defaultsModelEngaged ||
-                defaultsToolsEngaged ||
-                jsonEncode(makeSettings().toMap()) !=
-                    jsonEncode(initialSettings.toMap()),
-          );
-          if (!confirmed || !ctx.mounted) return;
-          setDlgState(() => allowPop = true);
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (ctx.mounted) Navigator.pop(ctx);
-          });
-        },
-        submit: FilledButton(
-          onPressed: isSaving ? null : () async {
-            final name = nameController.text.trim();
-            if (name.isEmpty) {
-              setDlgState(() => nameError =
-                  AppLocalizations.of(ctx)!.chatFilenameRequired);
-              return;
-            }
-            setDlgState(() => isSaving = true);
-            localSkills = await SkillLibrary.instance.list();
-            skills = [...BuiltinSkills.listings, ...localSkills];
-            permissions = await CapabilityPermissionStore.instance.read();
-            lockedSkillIds = permissions.skillsEnabled
-                ? Set<String>.from(permissions.disabledSkillIds)
-                : skills.map((skill) => skill.id).toSet();
-            final skillSelection = reconcileAssistantSkillSelection(
-              assistant: Assistant(name: name, prompt: promptController.text.trim()),
-              skills: skills,
-              selectedSkillIds: selectedSkillIds,
-              lockedSkillIds: lockedSkillIds,
+          onCancel: () async {
+            final confirmed = await _confirmAssistantEditorExit(
+              ctx,
+              dirty: nameController.text.trim().isNotEmpty ||
+                  promptController.text != initialPrompt ||
+                  descriptionController.text.trim().isNotEmpty ||
+                  selectedEmoji != '🤖' ||
+                  !setEquals(
+                      selectedSkillIds.toSet(), initialDefaultSkillIds) ||
+                  defaultsModelEngaged ||
+                  defaultsToolsEngaged ||
+                  jsonEncode(makeSettings().toMap()) !=
+                      jsonEncode(initialSettings.toMap()),
             );
-            final created = Assistant(
-              name: name,
-              prompt: promptController.text.trim(),
-              emoji: selectedEmoji,
-              description: descriptionController.text.trim(),
-              skillIds: skillSelection.skillIds,
-              deniedSkillIds: skillSelection.deniedSkillIds,
-              defaultModelName:
-                  defaultsModelEngaged ? defaultModelName : null,
-              defaultModelId:
-                  defaultsModelEngaged ? defaultModelId : null,
-              defaultProviderName:
-                  defaultsModelEngaged ? defaultProviderName : null,
-              defaultToolNames:
-                  defaultsToolsEngaged ? defaultToolNames : null,
-              settings: makeSettings(),
-            );
-            final saved = await ref.read(assistantProvider.notifier)
-                .saveAssistantDraft(created);
-            if (!ctx.mounted) return;
-            if (!saved) {
-              setDlgState(() => isSaving = false);
-              ScaffoldMessenger.of(ctx).showSnackBar(
-                SnackBar(content: Text(
-                  AppLocalizations.of(ctx)!.batchDlgSaveFailed(''),
-                )),
-              );
-              return;
-            }
-            onCreated?.call(created);
+            if (!confirmed || !ctx.mounted) return;
             setDlgState(() => allowPop = true);
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (ctx.mounted) Navigator.pop(ctx);
             });
           },
-          child: isSaving
-              ? const SizedBox.square(
-                  dimension: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : ConstrainedText(
-            AppLocalizations.of(ctx)!.mermaidSaveButton,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+          submit: FilledButton(
+            onPressed: isSaving
+                ? null
+                : () async {
+                    final name = nameController.text.trim();
+                    if (name.isEmpty) {
+                      setDlgState(() => nameError =
+                          AppLocalizations.of(ctx)!.chatFilenameRequired);
+                      return;
+                    }
+                    setDlgState(() => isSaving = true);
+                    localSkills = await SkillLibrary.instance.list();
+                    skills = [...BuiltinSkills.listings, ...localSkills];
+                    permissions =
+                        await CapabilityPermissionStore.instance.read();
+                    lockedSkillIds = permissions.skillsEnabled
+                        ? Set<String>.from(permissions.disabledSkillIds)
+                        : skills.map((skill) => skill.id).toSet();
+                    final skillSelection = reconcileAssistantSkillSelection(
+                      assistant: Assistant(
+                          name: name, prompt: promptController.text.trim()),
+                      skills: skills,
+                      selectedSkillIds: selectedSkillIds,
+                      lockedSkillIds: lockedSkillIds,
+                    );
+                    final created = Assistant(
+                      name: name,
+                      prompt: promptController.text.trim(),
+                      emoji: selectedEmoji,
+                      description: descriptionController.text.trim(),
+                      skillIds: skillSelection.skillIds,
+                      deniedSkillIds: skillSelection.deniedSkillIds,
+                      defaultModelName:
+                          defaultsModelEngaged ? defaultModelName : null,
+                      defaultModelId:
+                          defaultsModelEngaged ? defaultModelId : null,
+                      defaultProviderName:
+                          defaultsModelEngaged ? defaultProviderName : null,
+                      defaultToolNames:
+                          defaultsToolsEngaged ? defaultToolNames : null,
+                      settings: makeSettings(),
+                    );
+                    final saved = await ref
+                        .read(assistantProvider.notifier)
+                        .saveAssistantDraft(created);
+                    if (!ctx.mounted) return;
+                    if (!saved) {
+                      setDlgState(() => isSaving = false);
+                      ScaffoldMessenger.of(ctx).showSnackBar(
+                        SnackBar(
+                            content: Text(
+                          AppLocalizations.of(ctx)!.batchDlgSaveFailed(''),
+                        )),
+                      );
+                      return;
+                    }
+                    onCreated?.call(created);
+                    setDlgState(() => allowPop = true);
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (ctx.mounted) Navigator.pop(ctx);
+                    });
+                  },
+            child: isSaving
+                ? const SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : ConstrainedText(
+                    AppLocalizations.of(ctx)!.mermaidSaveButton,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
           ),
-        ),
         );
       },
     ),

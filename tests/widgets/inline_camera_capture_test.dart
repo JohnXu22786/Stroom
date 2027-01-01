@@ -1009,68 +1009,70 @@ Widget _cameraHarness({
   ValueNotifier<bool>? previewVisible,
   VoidCallback? onBackgroundTap,
   bool disableAnimations = false,
-}) => MaterialApp(
-  locale: const Locale('en', 'US'),
-  supportedLocales: AppLocalizations.supportedLocales,
-  localizationsDelegates: AppLocalizations.localizationsDelegates,
-  builder: (context, child) => MediaQuery(
-    data: MediaQuery.of(context).copyWith(disableAnimations: disableAnimations),
-    child: child!,
-  ),
-  home: Builder(
-    builder: (context) => Scaffold(
-      body: Column(
-        children: [
-          Expanded(
-            child: Align(
-              alignment: onBackgroundTap == null
-                  ? Alignment.center
-                  : Alignment.topCenter,
-              child: Padding(
-                padding: const EdgeInsets.only(top: 16),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Text('Draft remains here'),
-                    if (onBackgroundTap != null)
-                      TextButton(
-                        key: const ValueKey('underlying-action'),
-                        onPressed: onBackgroundTap,
-                        child: const Text('Underlying action'),
-                      ),
-                  ],
+}) =>
+    MaterialApp(
+      locale: const Locale('en', 'US'),
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context)
+            .copyWith(disableAnimations: disableAnimations),
+        child: child!,
+      ),
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: Column(
+            children: [
+              Expanded(
+                child: Align(
+                  alignment: onBackgroundTap == null
+                      ? Alignment.center
+                      : Alignment.topCenter,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 16),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text('Draft remains here'),
+                        if (onBackgroundTap != null)
+                          TextButton(
+                            key: const ValueKey('underlying-action'),
+                            onPressed: onBackgroundTap,
+                            child: const Text('Underlying action'),
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
-            ),
+              SizedBox(
+                key: originKey,
+                width: 120,
+                height: 52,
+                child: TextButton(
+                  key: const ValueKey('open-camera'),
+                  onPressed: () => onOpen(context),
+                  child: const Text('Open'),
+                ),
+              ),
+            ],
           ),
-          SizedBox(
-            key: originKey,
-            width: 120,
-            height: 52,
-            child: TextButton(
-              key: const ValueKey('open-camera'),
-              onPressed: () => onOpen(context),
-              child: const Text('Open'),
-            ),
-          ),
-        ],
+          bottomNavigationBar: previewVisible == null
+              ? const SizedBox(height: 12)
+              : ValueListenableBuilder<bool>(
+                  valueListenable: previewVisible,
+                  builder: (context, visible, _) => visible
+                      ? SizedBox(
+                          key: destinationKey,
+                          width: 56,
+                          height: 60,
+                          child: const ColoredBox(color: Colors.blue),
+                        )
+                      : const SizedBox(height: 12),
+                ),
+        ),
       ),
-      bottomNavigationBar: previewVisible == null
-          ? const SizedBox(height: 12)
-          : ValueListenableBuilder<bool>(
-              valueListenable: previewVisible,
-              builder: (context, visible, _) => visible
-                  ? SizedBox(
-                      key: destinationKey,
-                      width: 56,
-                      height: 60,
-                      child: const ColoredBox(color: Colors.blue),
-                    )
-                  : const SizedBox(height: 12),
-            ),
-    ),
-  ),
-);
+    );
 
 class _FakeCameraSession implements InlineCameraSession {
   _FakeCameraSession({

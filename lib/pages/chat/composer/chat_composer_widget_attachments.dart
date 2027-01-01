@@ -8,9 +8,9 @@ part of 'chat_composer_widget.dart';
 
 extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
   _PendingAttachmentOrigin _capturePendingAttachmentOrigin() => (
-    conversationId: widget.conversationId,
-    draftGeneration: _pendingAttachmentDraftGeneration,
-  );
+        conversationId: widget.conversationId,
+        draftGeneration: _pendingAttachmentDraftGeneration,
+      );
 
   // ═══════════════════════════════════════════════════════════════
   // Attachment / File pickers
@@ -299,9 +299,8 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
       bytes: bytes,
       origin: attachmentOrigin,
       previewBytes: clearCameraPreview ? _cameraCapturePreview : null,
-      previewMotionKey: clearCameraPreview
-          ? _cameraCapturePreviewMotionKey
-          : null,
+      previewMotionKey:
+          clearCameraPreview ? _cameraCapturePreviewMotionKey : null,
     );
     setState(() {
       _pendingAttachmentImports.add(pending);
@@ -352,10 +351,10 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
     final fileType = mimeType.startsWith('image/')
         ? 'image'
         : mimeType.startsWith('video/')
-        ? 'video'
-        : mimeType.startsWith('audio/')
-        ? 'audio'
-        : 'document';
+            ? 'video'
+            : mimeType.startsWith('audio/')
+                ? 'audio'
+                : 'document';
     String storagePath;
     try {
       storagePath = await AttachmentStorage.saveFile(fileName, bytes);
@@ -600,14 +599,12 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
     // - 编辑模式 + 原消息附件：**不立即清理**——用户可能取消编辑，
     //   原消息仍引用该附件；确定重发时（_handleSubmitted 编辑分支）
     //   再统一清理。
-    final isOriginalEditFile =
-        editingMessageId != null &&
+    final isOriginalEditFile = editingMessageId != null &&
         (composerAtStart.editingMessageAttachments?.any(
               (a) => a.storagePath == att.storagePath,
             ) ??
             false);
-    final originalEditUsesHash =
-        editingMessageId != null &&
+    final originalEditUsesHash = editingMessageId != null &&
         (composerAtStart.editingMessageAttachments?.any(
               (a) => a.hash == att.hash,
             ) ??
@@ -673,8 +670,7 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
   }) {
     var cacheDeleteQueued = false;
     for (final att in _pendingAttachments) {
-      final originalFileStillReferenced =
-          originalAttachments?.any(
+      final originalFileStillReferenced = originalAttachments?.any(
             (original) => original.storagePath == att.storagePath,
           ) ??
           false;
@@ -683,7 +679,7 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
       unawaited(_deletePendingAttachmentFile(att.storagePath));
       final originalCacheStillReferenced =
           originalAttachments?.any((original) => original.hash == att.hash) ??
-          false;
+              false;
       if (!originalCacheStillReferenced) {
         if (conversationId == null) {
           unawaited(
@@ -892,15 +888,13 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
           await _conversationsNotifier.persistSnapshotForAttachmentCleanup();
         }
       } else {
-        final isOriginalEditFile =
-            widget.editingMessageAttachments?.any(
+        final isOriginalEditFile = widget.editingMessageAttachments?.any(
               (a) =>
                   a.id == replacedAtt.id &&
                   a.storagePath == replacedAtt.storagePath,
             ) ??
             false;
-        final originalEditUsesHash =
-            widget.editingMessageAttachments?.any(
+        final originalEditUsesHash = widget.editingMessageAttachments?.any(
               (a) => a.hash == replacedAtt.hash,
             ) ??
             false;

@@ -80,7 +80,9 @@ class _ReferenceChooserPanelState extends State<_ReferenceChooserPanel> {
                       child: Text(
                         strings.chatReferenceSearch,
                         textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.bodyMedium
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodyMedium
                             ?.copyWith(color: cs.onSurfaceVariant),
                       ),
                     ),
@@ -111,9 +113,8 @@ class _ReferenceChooserPanelState extends State<_ReferenceChooserPanel> {
                   scrollController: _scrollController,
                   reducedMotion: MediaQuery.disableAnimationsOf(context),
                   itemBuilder: (item, _) {
-                    final accent = item.skill
-                        ? cs.primary
-                        : const Color(0xFF16A893);
+                    final accent =
+                        item.skill ? cs.primary : const Color(0xFF16A893);
                     final kind = item.skill ? strings.chatSkills : 'MCP';
                     return Semantics(
                       button: true,
@@ -147,7 +148,9 @@ class _ReferenceChooserPanelState extends State<_ReferenceChooserPanel> {
                                 ),
                                 Text(
                                   kind,
-                                  style: Theme.of(context).textTheme.labelLarge
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .labelLarge
                                       ?.copyWith(color: accent),
                                 ),
                               ],
@@ -178,8 +181,9 @@ class _ComposerPanelRoute extends DialogRoute<void> {
     VoidCallback? initialBack,
     this.initialBarrierProgress = 0,
   }) : page = ValueNotifier(
-         _ComposerPanelPage(child: initialChild, version: 0, back: initialBack),
-       );
+          _ComposerPanelPage(
+              child: initialChild, version: 0, back: initialBack),
+        );
 
   final bool reducedMotion;
   final double initialBarrierProgress;
@@ -435,8 +439,8 @@ class _AnimatedReferenceListState extends State<_AnimatedReferenceList> {
                         offset: row.exiting
                             ? const Offset(-.12, 0)
                             : row.entering
-                            ? const Offset(.12, 0)
-                            : Offset.zero,
+                                ? const Offset(.12, 0)
+                                : Offset.zero,
                         duration: _motionDuration,
                         curve: Curves.easeInOutCubic,
                         child: widget.itemBuilder(row.item, row.index),
@@ -482,8 +486,8 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
             if (_selectedToolNames.contains(tool.name)) return false;
             return query.isEmpty ||
                 '${tool.name} ${tool.description}'.toLowerCase().contains(
-                  query,
-                );
+                      query,
+                    );
           }).toList();
     return [
       for (final skill in skills)
@@ -520,8 +524,8 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
           label: MaterialLocalizations.of(context).modalBarrierDismissLabel,
           onDismiss: _dismissReferenceChooser,
           scrimColor: Theme.of(context).colorScheme.scrim.withValues(
-            alpha: 0.12,
-          ),
+                alpha: 0.12,
+              ),
         ),
       );
     }
@@ -702,12 +706,10 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
     }
     final origin = target.localToGlobal(Offset.zero, ancestor: overlay);
     final safeTop = MediaQuery.paddingOf(overlayContext).top;
-    final availableAbove = (origin.dy - safeTop - 8)
-        .clamp(0.0, 360.0)
-        .toDouble();
-    final maxPanelWidth = overlay.size.width > 16
-        ? overlay.size.width - 16
-        : overlay.size.width;
+    final availableAbove =
+        (origin.dy - safeTop - 8).clamp(0.0, 360.0).toDouble();
+    final maxPanelWidth =
+        overlay.size.width > 16 ? overlay.size.width - 16 : overlay.size.width;
     final panelWidth = (target.size.width > 560 ? 560.0 : target.size.width)
         .clamp(0.0, maxPanelWidth)
         .toDouble();
@@ -715,13 +717,12 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
     final contentHeight = items.isEmpty
         ? (availableAbove >= 54 ? 54.0 : availableAbove)
         : availableAbove <= 54
-        ? 0.0
-        : (items.length * 54.0 + 8)
-              .clamp(0.0, availableAbove - 54.0)
-              .toDouble();
-    final panelHeight = (54.0 + contentHeight)
-        .clamp(0.0, availableAbove)
-        .toDouble();
+            ? 0.0
+            : (items.length * 54.0 + 8)
+                .clamp(0.0, availableAbove - 54.0)
+                .toDouble();
+    final panelHeight =
+        (54.0 + contentHeight).clamp(0.0, availableAbove).toDouble();
     final maxLeft = (overlay.size.width - panelWidth - 8).clamp(
       8.0,
       double.infinity,
@@ -807,7 +808,9 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
                             _mentionCatalogFailed
                                 ? strings.skillPickerNoMatches
                                 : strings.chatReferenceNoMatches,
-                            style: Theme.of(overlayContext).textTheme.bodyMedium
+                            style: Theme.of(overlayContext)
+                                .textTheme
+                                .bodyMedium
                                 ?.copyWith(color: cs.onSurfaceVariant),
                           ),
                         ),
@@ -828,9 +831,8 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
                           overlayContext,
                         ),
                         itemBuilder: (item, index) {
-                          final accent = item.skill
-                              ? cs.primary
-                              : const Color(0xFF16A893);
+                          final accent =
+                              item.skill ? cs.primary : const Color(0xFF16A893);
                           final selected = index == _mentionHighlightedIndex;
                           final kind = item.skill ? strings.chatSkills : 'MCP';
                           return Semantics(
@@ -931,9 +933,8 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
         ignoring: _mentionOverlayClosing,
         child: TapRegion(
           groupId: chatComposerTapRegionGroupId,
-          onTapOutside: _mentionOverlayClosing
-              ? null
-              : (_) => _dismissReferenceChooser(),
+          onTapOutside:
+              _mentionOverlayClosing ? null : (_) => _dismissReferenceChooser(),
           child: ExcludeSemantics(
             key: const ValueKey('chat-reference-exiting-semantics'),
             excluding: _mentionOverlayClosing,
@@ -951,9 +952,8 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
     bool replace = false,
     bool backwards = false,
   }) {
-    final activeRoute = _panelRoutes
-        .where((route) => route.isCurrent)
-        .lastOrNull;
+    final activeRoute =
+        _panelRoutes.where((route) => route.isCurrent).lastOrNull;
     if (activeRoute != null &&
         (replace || activeRoute.page.value.back != null)) {
       final returningToParent =
@@ -970,9 +970,8 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
           (existing) => existing.animation?.status == AnimationStatus.reverse,
         )
         .lastOrNull;
-    final initialBarrierProgress = outgoingRoute == null
-        ? 0.0
-        : outgoingRoute.currentBarrierOpacity;
+    final initialBarrierProgress =
+        outgoingRoute == null ? 0.0 : outgoingRoute.currentBarrierOpacity;
     outgoingRoute?.transferBarrier();
     final box = context.findRenderObject() as RenderBox;
     final overlay = Navigator.of(
@@ -987,24 +986,20 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
     // Tall drafts can take more than half the viewport. Keep the panel
     // scrollable within the space above them instead of overlapping the draft.
     double composerInset() {
-      final viewport =
-          Scrollable.maybeOf(
-                context,
-                axis: Axis.vertical,
-              )?.context.findRenderObject()
-              as RenderBox?;
+      final viewport = Scrollable.maybeOf(
+        context,
+        axis: Axis.vertical,
+      )?.context.findRenderObject() as RenderBox?;
       final media = MediaQuery.of(navigator.context);
-      final available =
-          (overlay.size.height -
-                  media.viewInsets.bottom -
-                  media.padding.vertical)
-              .clamp(0.0, overlay.size.height);
+      final available = (overlay.size.height -
+              media.viewInsets.bottom -
+              media.padding.vertical)
+          .clamp(0.0, overlay.size.height);
       var top = box.localToGlobal(Offset.zero, ancestor: overlay).dy;
       if (viewport != null && viewport.attached) {
         // In a short window the draft can scroll above its visible area.
-        final visibleTop = viewport
-            .localToGlobal(Offset.zero, ancestor: overlay)
-            .dy;
+        final visibleTop =
+            viewport.localToGlobal(Offset.zero, ancestor: overlay).dy;
         if (top < visibleTop) top = visibleTop;
       }
       final space = top - media.padding.top;
@@ -1068,89 +1063,88 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
                   child: LayoutBuilder(
                     builder: (ctx, bounds) =>
                         ValueListenableBuilder<_ComposerPanelPage>(
-                          valueListenable: route.page,
-                          builder: (ctx, page, _) {
-                            Widget switched = AnimatedSwitcher(
-                              duration: route.reducedMotion
-                                  ? Duration.zero
-                                  : const Duration(milliseconds: 220),
-                              layoutBuilder: (current, previous) => Stack(
-                                alignment: Alignment.bottomCenter,
-                                fit: StackFit.loose,
-                                children: [
-                                  // Keep outgoing pages at their own natural
-                                  // size while the new page is measured. A
-                                  // fill layer keeps the outgoing page out of
-                                  // the Stack's size calculation; its
-                                  // OverflowBox gives it back its own natural
-                                  // height instead of the incoming page's.
-                                  for (final outgoing in previous)
-                                    Positioned.fill(
-                                      child: OverflowBox(
-                                        alignment: Alignment.bottomCenter,
-                                        minWidth: bounds.maxWidth,
-                                        maxWidth: bounds.maxWidth,
-                                        minHeight: 0,
-                                        maxHeight: double.infinity,
-                                        child: outgoing,
-                                      ),
-                                    ),
-                                  if (current case final currentChild?)
-                                    currentChild,
-                                ],
-                              ),
-                              transitionBuilder: (child, animation) {
-                                final entering = page.backwards ? -1.0 : 1.0;
-                                final isOutgoing =
-                                    child.key != ValueKey(page.version);
-                                final progress = CurvedAnimation(
-                                  parent: animation,
-                                  curve: Curves.easeInOutCubic,
-                                );
-                                return IgnorePointer(
-                                  ignoring: isOutgoing,
-                                  child: ExcludeSemantics(
-                                    excluding: isOutgoing,
-                                    child: AnimatedBuilder(
-                                      animation: progress,
-                                      child: child,
-                                      builder: (context, content) {
-                                        final distance = isOutgoing
-                                            ? -entering
-                                            : entering;
-                                        final offset =
-                                            distance * (1 - progress.value);
-                                        return FractionalTranslation(
-                                          translation: Offset(offset, 0),
-                                          child: Opacity(
-                                            opacity: progress.value,
-                                            child: content,
-                                          ),
-                                        );
-                                      },
-                                    ),
+                      valueListenable: route.page,
+                      builder: (ctx, page, _) {
+                        Widget switched = AnimatedSwitcher(
+                          duration: route.reducedMotion
+                              ? Duration.zero
+                              : const Duration(milliseconds: 220),
+                          layoutBuilder: (current, previous) => Stack(
+                            alignment: Alignment.bottomCenter,
+                            fit: StackFit.loose,
+                            children: [
+                              // Keep outgoing pages at their own natural
+                              // size while the new page is measured. A
+                              // fill layer keeps the outgoing page out of
+                              // the Stack's size calculation; its
+                              // OverflowBox gives it back its own natural
+                              // height instead of the incoming page's.
+                              for (final outgoing in previous)
+                                Positioned.fill(
+                                  child: OverflowBox(
+                                    alignment: Alignment.bottomCenter,
+                                    minWidth: bounds.maxWidth,
+                                    maxWidth: bounds.maxWidth,
+                                    minHeight: 0,
+                                    maxHeight: double.infinity,
+                                    child: outgoing,
                                   ),
-                                );
-                              },
-                              child: KeyedSubtree(
-                                key: ValueKey(page.version),
-                                child: page.child,
-                              ),
+                                ),
+                              if (current case final currentChild?)
+                                currentChild,
+                            ],
+                          ),
+                          transitionBuilder: (child, animation) {
+                            final entering = page.backwards ? -1.0 : 1.0;
+                            final isOutgoing =
+                                child.key != ValueKey(page.version);
+                            final progress = CurvedAnimation(
+                              parent: animation,
+                              curve: Curves.easeInOutCubic,
                             );
-                            if (!route.reducedMotion) {
-                              switched = AnimatedSize(
-                                alignment: Alignment.bottomCenter,
-                                duration: const Duration(milliseconds: 220),
-                                curve: Curves.easeInOutCubic,
-                                child: switched,
-                              );
-                            }
-                            if (bounds.maxHeight >= 210) return switched;
-                            return SingleChildScrollView(
-                              child: SizedBox(height: 280, child: switched),
+                            return IgnorePointer(
+                              ignoring: isOutgoing,
+                              child: ExcludeSemantics(
+                                excluding: isOutgoing,
+                                child: AnimatedBuilder(
+                                  animation: progress,
+                                  child: child,
+                                  builder: (context, content) {
+                                    final distance =
+                                        isOutgoing ? -entering : entering;
+                                    final offset =
+                                        distance * (1 - progress.value);
+                                    return FractionalTranslation(
+                                      translation: Offset(offset, 0),
+                                      child: Opacity(
+                                        opacity: progress.value,
+                                        child: content,
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
                             );
                           },
-                        ),
+                          child: KeyedSubtree(
+                            key: ValueKey(page.version),
+                            child: page.child,
+                          ),
+                        );
+                        if (!route.reducedMotion) {
+                          switched = AnimatedSize(
+                            alignment: Alignment.bottomCenter,
+                            duration: const Duration(milliseconds: 220),
+                            curve: Curves.easeInOutCubic,
+                            child: switched,
+                          );
+                        }
+                        if (bounds.maxHeight >= 210) return switched;
+                        return SingleChildScrollView(
+                          child: SizedBox(height: 280, child: switched),
+                        );
+                      },
+                    ),
                   ),
                 );
                 final maxPanelHeight = (constraints.maxHeight * .72).clamp(
@@ -1414,23 +1408,23 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
 
   void _showCustomParamsPanel({VoidCallback? back}) {
     Map<String, String> defaultValues() => {
-      for (final param in widget.customParams)
-        if (param.paramName.trim().isNotEmpty &&
-            (param.type == 'json'
-                ? param.defaultValue.trim().isNotEmpty
-                : param.options.isNotEmpty ||
-                      (param.optionOrder.isEmpty &&
-                          param.defaultValue.trim().isNotEmpty) ||
-                      param.type == 'boolean'))
-          param.paramName: param.type == 'json'
-              ? param.defaultValue
-              : param.options.isNotEmpty
-              ? param.options.first
-              : param.optionOrder.isEmpty &&
-                    param.defaultValue.trim().isNotEmpty
-              ? param.defaultValue
-              : 'true',
-    };
+          for (final param in widget.customParams)
+            if (param.paramName.trim().isNotEmpty &&
+                (param.type == 'json'
+                    ? param.defaultValue.trim().isNotEmpty
+                    : param.options.isNotEmpty ||
+                        (param.optionOrder.isEmpty &&
+                            param.defaultValue.trim().isNotEmpty) ||
+                        param.type == 'boolean'))
+              param.paramName: param.type == 'json'
+                  ? param.defaultValue
+                  : param.options.isNotEmpty
+                      ? param.options.first
+                      : param.optionOrder.isEmpty &&
+                              param.defaultValue.trim().isNotEmpty
+                          ? param.defaultValue
+                          : 'true',
+        };
     final storedCustomValues = ref.read(customParamValuesProvider);
     final customParamValues = Map<String, String>.from(
       storedCustomValues ?? defaultValues(),

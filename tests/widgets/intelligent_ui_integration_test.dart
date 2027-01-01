@@ -6,7 +6,8 @@ import 'package:stroom/pages/chat/render/intelligent_ui_scope.dart';
 import 'package:stroom/pages/chat/render/intelligent_ui_fences.dart';
 import 'package:stroom/widgets/intelligent_ui/intelligent_ui_block.dart';
 
-const program = r'''root = Col([Title("Interactive demo"), Slider($count, 1, 10, 1, "People")], 3)
+const program =
+    r'''root = Col([Title("Interactive demo"), Slider($count, 1, 10, 1, "People")], 3)
 $count = 4''';
 const block = '```openui\n$program\n```';
 

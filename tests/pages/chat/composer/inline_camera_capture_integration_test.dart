@@ -72,9 +72,8 @@ void main() {
     await tester.tap(input);
     await tester.enterText(input, 'draft text');
     await tester.pump();
-    final focusNode = tester
-        .widget<EditableText>(find.byType(EditableText).first)
-        .focusNode;
+    final focusNode =
+        tester.widget<EditableText>(find.byType(EditableText).first).focusNode;
     expect(focusNode.hasFocus, isTrue);
 
     await tester.tap(find.byKey(const ValueKey('chat-add')));
@@ -169,8 +168,8 @@ void main() {
       (widget) =>
           widget.key is ValueKey<String> &&
           (widget.key! as ValueKey<String>).value.startsWith(
-            'camera_capture_preview_item',
-          ),
+                'camera_capture_preview_item',
+              ),
     );
     expect(cameraPreview, findsNothing);
     await tester.tap(find.byKey(const ValueKey('inline-camera-confirm')));

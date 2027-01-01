@@ -65,24 +65,24 @@ class FilePreviewChip extends StatelessWidget {
                     height: 48,
                     child: isImage
                         ? immediateImage
-                              ? Image.memory(
-                                  imageBytes!,
-                                  fit: BoxFit.cover,
-                                  gaplessPlayback: true,
-                                  errorBuilder: (_, __, ___) =>
-                                      const Icon(Icons.image_outlined),
-                                )
-                              : ExtendedImage.memory(
-                                  imageBytes!,
-                                  fit: BoxFit.cover,
-                                  loadStateChanged: (state) {
-                                    if (state.extendedImageLoadState ==
-                                        LoadState.failed) {
-                                      return const Icon(Icons.image_outlined);
-                                    }
-                                    return null;
-                                  },
-                                )
+                            ? Image.memory(
+                                imageBytes!,
+                                fit: BoxFit.cover,
+                                gaplessPlayback: true,
+                                errorBuilder: (_, __, ___) =>
+                                    const Icon(Icons.image_outlined),
+                              )
+                            : ExtendedImage.memory(
+                                imageBytes!,
+                                fit: BoxFit.cover,
+                                loadStateChanged: (state) {
+                                  if (state.extendedImageLoadState ==
+                                      LoadState.failed) {
+                                    return const Icon(Icons.image_outlined);
+                                  }
+                                  return null;
+                                },
+                              )
                         : ColoredBox(
                             color: cs.surfaceContainerHighest,
                             child: Icon(
@@ -121,8 +121,8 @@ class FilePreviewChip extends StatelessWidget {
                   const SizedBox(width: 4),
                   IconButton(
                     visualDensity: VisualDensity.compact,
-                    tooltip: MaterialLocalizations.of(context)
-                        .deleteButtonTooltip,
+                    tooltip:
+                        MaterialLocalizations.of(context).deleteButtonTooltip,
                     onPressed: onRemove,
                     icon: Icon(Icons.close, color: cs.onSurfaceVariant),
                   ),

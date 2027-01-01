@@ -83,42 +83,42 @@ extension _ChatPageBuildersExt on _ChatPageState {
             // ensures the scroll area auto-adjusts as the
             // composer height changes (e.g. multi-line input).
             composerBuilder: (_) => const SizedBox.shrink(),
-            textMessageBuilder:
-                (
-                  context,
-                  message,
-                  index, {
-                  required bool isSentByMe,
-                  MessageGroupStatus? groupStatus,
-                }) => _buildStreamingMessage(
-                  context,
-                  message,
-                  index,
-                  isSentByMe: isSentByMe,
-                  groupStatus: groupStatus,
-                  isDark: isDark,
-                  isStreaming: isStreaming,
-                  activeId: activeId,
-                  controller: controller,
-                ),
-            textStreamMessageBuilder:
-                (
-                  context,
-                  message,
-                  index, {
-                  required bool isSentByMe,
-                  MessageGroupStatus? groupStatus,
-                }) => _buildStreamingMessage(
-                  context,
-                  message,
-                  index,
-                  isSentByMe: isSentByMe,
-                  groupStatus: groupStatus,
-                  isDark: isDark,
-                  isStreaming: isStreaming,
-                  activeId: activeId,
-                  controller: controller,
-                ),
+            textMessageBuilder: (
+              context,
+              message,
+              index, {
+              required bool isSentByMe,
+              MessageGroupStatus? groupStatus,
+            }) =>
+                _buildStreamingMessage(
+              context,
+              message,
+              index,
+              isSentByMe: isSentByMe,
+              groupStatus: groupStatus,
+              isDark: isDark,
+              isStreaming: isStreaming,
+              activeId: activeId,
+              controller: controller,
+            ),
+            textStreamMessageBuilder: (
+              context,
+              message,
+              index, {
+              required bool isSentByMe,
+              MessageGroupStatus? groupStatus,
+            }) =>
+                _buildStreamingMessage(
+              context,
+              message,
+              index,
+              isSentByMe: isSentByMe,
+              groupStatus: groupStatus,
+              isDark: isDark,
+              isStreaming: isStreaming,
+              activeId: activeId,
+              controller: controller,
+            ),
           ),
         ),
       ),
@@ -158,11 +158,10 @@ extension _ChatPageBuildersExt on _ChatPageState {
           activeId: activeId,
           savedMessage: message.authorId == _aiUser.id
               ? message.id == _streamingMsgId
-                    ? activeHistoryMessage
-                    : _historyMessageById(message.id)
+                  ? activeHistoryMessage
+                  : _historyMessageById(message.id)
               : null,
-          cachedActions:
-              identical(cachedActionMessage, message) &&
+          cachedActions: identical(cachedActionMessage, message) &&
                   cachedActionStreaming == isStreaming
               ? cachedActionRow
               : null,
@@ -190,9 +189,9 @@ extension _ChatPageBuildersExt on _ChatPageState {
       if (message is TextMessage) {
         final hasVisibleText =
             _chatSegments[message.id]?.whereType<TextSegment>().any(
-              (segment) => segment.hasVisibleText,
-            ) ==
-            true;
+                      (segment) => segment.hasVisibleText,
+                    ) ==
+                true;
         if (message.id == _streamingMsgId && hasVisibleText) {
           if (!identical(cachedActionMessage, message) ||
               cachedActionStreaming != isStreaming ||
@@ -247,14 +246,13 @@ extension _ChatPageBuildersExt on _ChatPageState {
     return ValueListenableBuilder<int>(
       valueListenable: _streamingBubbleRevision,
       builder: (context, _, __) {
-        final latestMessage =
-            index < controller.messages.length &&
+        final latestMessage = index < controller.messages.length &&
                 controller.messages[index].id == initialMessage.id
             ? controller.messages[index]
             : controller.messages
-                      .where((message) => message.id == initialMessage.id)
-                      .firstOrNull ??
-                  initialMessage;
+                    .where((message) => message.id == initialMessage.id)
+                    .firstOrNull ??
+                initialMessage;
         return buildMessage(latestMessage);
       },
     );
@@ -285,8 +283,7 @@ extension _ChatPageBuildersExt on _ChatPageState {
           view: View.of(context),
           child: Builder(
             builder: (context) {
-              final keyboard =
-                  MediaQuery.viewInsetsOf(context).bottom >
+              final keyboard = MediaQuery.viewInsetsOf(context).bottom >
                   ChatOverlayButtons.keyboardVisibleThreshold;
               // The list already leaves 20 dp below the last message.
               return SizedBox(
@@ -321,8 +318,7 @@ extension _ChatPageBuildersExt on _ChatPageState {
       shouldScrollToEndWhenAtBottom: _autoScrollEnabled,
       shouldScrollToEndWhenSendingMessage: _autoScrollEnabled,
     );
-    final useMatrixStretch =
-        defaultTargetPlatform == TargetPlatform.android &&
+    final useMatrixStretch = defaultTargetPlatform == TargetPlatform.android &&
         Theme.of(context).useMaterial3;
     if (!useMatrixStretch) return list;
     return ScrollConfiguration(
@@ -400,8 +396,7 @@ extension _ChatPageBuildersExt on _ChatPageState {
   }) {
     final isAi = message.authorId == _aiUser.id;
 
-    final actions =
-        cachedActions ??
+    final actions = cachedActions ??
         _buildMessageActionButtons(
           context: context,
           message: message,
@@ -411,8 +406,7 @@ extension _ChatPageBuildersExt on _ChatPageState {
     Widget? messageBubble;
     if (isAi) {
       final chatMsg = savedMessage;
-      final hasStructuredPartialError =
-          chatMsg?.isError == true &&
+      final hasStructuredPartialError = chatMsg?.isError == true &&
           chatMsg!.blocks?.any((block) => block is ErrorBlock) == true;
       if (!hasStructuredPartialError &&
           ((chatMsg?.isError == true) || message.text.startsWith('错误:'))) {
@@ -480,9 +474,9 @@ extension _ChatPageBuildersExt on _ChatPageState {
     required bool isDark,
   }) {
     Widget withAssistantSpacing(Widget child) => Container(
-      margin: const EdgeInsets.symmetric(vertical: 2),
-      child: child,
-    );
+          margin: const EdgeInsets.symmetric(vertical: 2),
+          child: child,
+        );
 
     // If the message has accumulated content (e.g.,
     // after page restoration from background streaming),
@@ -492,11 +486,9 @@ extension _ChatPageBuildersExt on _ChatPageState {
     // The legacy full-reply provider remains a fallback for old direct
     // writers. Manager-driven streams render from live segments and do not
     // keep a second growing full-text provider value.
-    final streamingFullReply = activeId == null
-        ? ''
-        : ref.read(streamingFullReplyProvider(activeId));
-    final hasIncrementalLegacyReply =
-        activeId != null &&
+    final streamingFullReply =
+        activeId == null ? '' : ref.read(streamingFullReplyProvider(activeId));
+    final hasIncrementalLegacyReply = activeId != null &&
         _legacyFullReplySnapshots.containsKey('$activeId:${message.id}');
     final segments = _chatSegments[message.id];
     if (streamingFullReply.isNotEmpty &&
@@ -568,8 +560,7 @@ extension _ChatPageBuildersExt on _ChatPageState {
                   // updateMessage() converts the message
                   // to text type and textMessageBuilder
                   // takes over with the correct flag.
-                  streaming:
-                      isStreaming &&
+                  streaming: isStreaming &&
                       message.id == _streamingMsgId &&
                       _isReasoningCompletedForMsg[message.id] != true,
                 ),

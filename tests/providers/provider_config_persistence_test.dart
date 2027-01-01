@@ -115,17 +115,21 @@ void main() {
     final notifier = ProviderEntriesNotifier();
     await notifier.load();
     final entries = notifier.state.entries;
-    final preset = entries.firstWhere((e) => e.type == 'mcp').configs
+    final preset = entries
+        .firstWhere((e) => e.type == 'mcp')
+        .configs
         .firstWhere((c) => c.providerName == 'Firecrawl');
     preset.enabled = false;
     preset.models.first.typeConfig['transport'] = 'legacy';
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('provider_entries',
-        jsonEncode(entries.map((e) => e.toMap()).toList()));
+    await prefs.setString(
+        'provider_entries', jsonEncode(entries.map((e) => e.toMap()).toList()));
     final migrated = ProviderEntriesNotifier();
     await migrated.load();
-    final updated = migrated.state.entries.firstWhere((e) => e.type == 'mcp')
-        .configs.firstWhere((c) => c.providerName == 'Firecrawl');
+    final updated = migrated.state.entries
+        .firstWhere((e) => e.type == 'mcp')
+        .configs
+        .firstWhere((c) => c.providerName == 'Firecrawl');
     expect(updated.models.first.typeConfig['transport'], isNot('legacy'));
     expect(updated.id, preset.id);
     expect(updated.enabled, isFalse);
@@ -169,7 +173,8 @@ void main() {
     );
     final migrated = ProviderEntriesNotifier();
     await migrated.load();
-    mcpEntry = migrated.state.entries.firstWhere((entry) => entry.type == 'mcp');
+    mcpEntry =
+        migrated.state.entries.firstWhere((entry) => entry.type == 'mcp');
     expect(
       mcpEntry.configs
           .where((config) => searchPresetNames.contains(config.providerName))

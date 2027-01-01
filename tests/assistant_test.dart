@@ -516,7 +516,8 @@ void main() {
       }
     });
 
-    test('capability updates persist skill bindings and roll back on failure', () async {
+    test('capability updates persist skill bindings and roll back on failure',
+        () async {
       SharedPreferences.setMockInitialValues({});
       final original = Assistant(
         id: 'capability-update',
@@ -541,7 +542,8 @@ void main() {
         'another-legacy-skill',
       ]);
       expect(notifier.state.single.deniedSkillIds, {'private-skill'});
-      expect(notifier.state.single.deniedToolNames, {'write_file', 'delete_file'});
+      expect(
+          notifier.state.single.deniedToolNames, {'write_file', 'delete_file'});
       expect(notifier.state.single.deniedMcpServiceIds, {'mcp-config-id'});
       final persisted = jsonDecode(
         (await SharedPreferences.getInstance()).getString('assistants')!,

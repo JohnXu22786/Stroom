@@ -34,12 +34,13 @@ void main() {
       Future<SkillLoadResult> load({
         Set<String> manual = const {},
         Set<String> allowed = const {id},
-      }) => SkillToolService.loadSkillResult(
-        id,
-        allowedIds: allowed,
-        manualIds: manual,
-        loadedIds: loaded,
-      );
+      }) =>
+          SkillToolService.loadSkillResult(
+            id,
+            allowedIds: allowed,
+            manualIds: manual,
+            loadedIds: loaded,
+          );
       expect((await load(allowed: {})).loaded, isFalse);
       expect((await load(manual: {id})).loaded, isFalse);
       final result = await load();
@@ -114,8 +115,8 @@ void main() {
       expect(diagram.language, m[1]);
       expect(diagram.source.trim(), m[2]);
     }
-    final equations = RegExp(r'\$+[^\n$]+\$+')
-        .allMatches(body.split('```').last);
+    final equations =
+        RegExp(r'\$+[^\n$]+\$+').allMatches(body.split('```').last);
     expect(equations, hasLength(3));
     for (final m in equations) {
       await tester.pumpWidget(host(m[0]!));

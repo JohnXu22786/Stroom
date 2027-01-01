@@ -403,9 +403,11 @@ void main() {
     final capsuleFinder = find.byType(TemporaryCountdownCapsule);
     expect(capsuleFinder, findsOneWidget);
     expect(
-      tester.widget<Text>(
-        find.descendant(of: capsuleFinder, matching: find.byType(Text)),
-      ).data,
+      tester
+          .widget<Text>(
+            find.descendant(of: capsuleFinder, matching: find.byType(Text)),
+          )
+          .data,
       '1440:00',
     );
     expect(
@@ -489,7 +491,8 @@ void main() {
   testWidgets('pause and resume without a frame never starts an away timer',
       (tester) async {
     await tester.pumpWidget(
-      _appFor(activeId: 'lifecycle-chat', convTitle: 'Lifecycle', temporary: true),
+      _appFor(
+          activeId: 'lifecycle-chat', convTitle: 'Lifecycle', temporary: true),
     );
     await tester.pumpAndSettle();
     final container = ProviderScope.containerOf(
@@ -638,7 +641,8 @@ void main() {
             matching: find.byType(PopupMenuItem<String>)),
       );
       expect(button.enabled, isTrue);
-      expect(find.byKey(const ValueKey('chat-temporary-toggle')), findsOneWidget);
+      expect(
+          find.byKey(const ValueKey('chat-temporary-toggle')), findsOneWidget);
       expect(find.byType(TemporaryCountdownCapsule), findsNothing);
       await tester.tap(find.text('搜索消息'));
       await tester.pumpAndSettle();

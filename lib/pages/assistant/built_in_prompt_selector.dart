@@ -60,15 +60,14 @@ class _BuiltInPromptSelectorDialogState
     if (existing != null) return;
     _creatingPromptIds.add(prompt.id);
     try {
-      final assistant = await ref
-          .read(assistantProvider.notifier)
-          .createBuiltInAssistant(
-            name: prompt.name,
-            prompt: prompt.prompt,
-            emoji: prompt.emoji,
-            description: prompt.description,
-            builtInPromptId: prompt.id,
-          );
+      final assistant =
+          await ref.read(assistantProvider.notifier).createBuiltInAssistant(
+                name: prompt.name,
+                prompt: prompt.prompt,
+                emoji: prompt.emoji,
+                description: prompt.description,
+                builtInPromptId: prompt.id,
+              );
       if (assistant == null) {
         _showAddFailure();
         return;
@@ -211,8 +210,8 @@ class _BuiltInPromptSelectorDialogState
                   child: Row(
                     children: [
                       IconButton(
-                        tooltip: MaterialLocalizations.of(context)
-                            .backButtonTooltip,
+                        tooltip:
+                            MaterialLocalizations.of(context).backButtonTooltip,
                         onPressed: () {
                           final tabs = DefaultTabController.of(context);
                           if (tabs.index == 1) {
@@ -228,7 +227,9 @@ class _BuiltInPromptSelectorDialogState
                           strings.assistantAddTitle,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.headlineSmall
+                          style: Theme.of(context)
+                              .textTheme
+                              .headlineSmall
                               ?.copyWith(fontWeight: FontWeight.w600),
                         ),
                       ),
@@ -301,16 +302,16 @@ class _BuiltInPromptSelectorDialogState
                       _AssistantImportTab(
                         onImport: (url, autoUpdate, reviewSafety, directFile) =>
                             showAssistantRemoteSourceDialog(
-                              context,
-                              ref,
-                              initialUrl: url,
-                              initialAutoUpdate: autoUpdate,
-                              initialReviewSafety: reviewSafety,
-                              autoLoadCatalog: false,
-                              mode: directFile
-                                  ? AssistantRemoteImportMode.directFile
-                                  : AssistantRemoteImportMode.catalog,
-                            ),
+                          context,
+                          ref,
+                          initialUrl: url,
+                          initialAutoUpdate: autoUpdate,
+                          initialReviewSafety: reviewSafety,
+                          autoLoadCatalog: false,
+                          mode: directFile
+                              ? AssistantRemoteImportMode.directFile
+                              : AssistantRemoteImportMode.catalog,
+                        ),
                       ),
                     ],
                   ),
@@ -356,20 +357,20 @@ class _AssistantSourceTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    mainAxisAlignment: MainAxisAlignment.center,
-    children: [
-      Icon(icon, size: 20),
-      const SizedBox(width: 8),
-      Flexible(
-        child: ConstrainedText(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-      ),
-    ],
-  );
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, size: 20),
+          const SizedBox(width: 8),
+          Flexible(
+            child: ConstrainedText(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      );
 }
 
 class _BuiltInPromptList extends StatelessWidget {
@@ -407,8 +408,8 @@ class _BuiltInPromptList extends StatelessWidget {
     final filtered = prompts.where((prompt) {
       if (normalizedQuery.isNotEmpty &&
           !'${prompt.name} ${prompt.description}'.toLowerCase().contains(
-            normalizedQuery,
-          )) {
+                normalizedQuery,
+              )) {
         return false;
       }
       return category == 'all' || prompt.category == category;
@@ -441,27 +442,26 @@ class _BuiltInPromptList extends StatelessWidget {
           child: ListView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 20),
-            children:
-                [
-                      ('all', strings.builtInPromptCategoryAll),
-                      ('programming', strings.builtInPromptCategoryProgramming),
-                      ('languages', strings.builtInPromptCategoryLanguages),
-                      ('writing', strings.builtInPromptCategoryWriting),
-                      ('learning', strings.builtInPromptCategoryLearning),
-                    ]
-                    .map(
-                      (entry) => Padding(
-                        padding: const EdgeInsetsDirectional.only(end: 8),
-                        child: FilterChip(
-                          label: Text(entry.$2),
-                          selected: category == entry.$1,
-                          onSelected: (_) => onCategoryChanged(entry.$1),
-                          showCheckmark: true,
-                          visualDensity: VisualDensity.compact,
-                        ),
-                      ),
-                    )
-                    .toList(),
+            children: [
+              ('all', strings.builtInPromptCategoryAll),
+              ('programming', strings.builtInPromptCategoryProgramming),
+              ('languages', strings.builtInPromptCategoryLanguages),
+              ('writing', strings.builtInPromptCategoryWriting),
+              ('learning', strings.builtInPromptCategoryLearning),
+            ]
+                .map(
+                  (entry) => Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 8),
+                    child: FilterChip(
+                      label: Text(entry.$2),
+                      selected: category == entry.$1,
+                      onSelected: (_) => onCategoryChanged(entry.$1),
+                      showCheckmark: true,
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ),
+                )
+                .toList(),
           ),
         ),
         Expanded(
@@ -544,9 +544,9 @@ class _BuiltInPromptRow extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: colorScheme.onSurface,
-                    ),
+                          fontWeight: FontWeight.w600,
+                          color: colorScheme.onSurface,
+                        ),
                   ),
                   if (prompt.description.isNotEmpty) ...[
                     const SizedBox(height: 3),
@@ -554,7 +554,9 @@ class _BuiltInPromptRow extends StatelessWidget {
                       prompt.description,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodyMedium
+                      style: Theme.of(context)
+                          .textTheme
+                          .bodyMedium
                           ?.copyWith(color: colorScheme.onSurfaceVariant),
                     ),
                   ],
@@ -610,8 +612,7 @@ class _AssistantImportTab extends StatefulWidget {
     bool autoUpdate,
     bool reviewSafety,
     bool directFile,
-  )
-  onImport;
+  ) onImport;
 
   const _AssistantImportTab({required this.onImport});
 
@@ -649,7 +650,9 @@ class _AssistantImportTabState extends State<_AssistantImportTab> {
           const SizedBox(height: 12),
           Text(
             strings.assistantImportHint,
-            style: Theme.of(context).textTheme.bodyLarge
+            style: Theme.of(context)
+                .textTheme
+                .bodyLarge
                 ?.copyWith(color: colorScheme.onSurfaceVariant),
           ),
           const SizedBox(height: 20),
@@ -695,11 +698,11 @@ class _AssistantImportTabState extends State<_AssistantImportTab> {
             onPressed: _urlController.text.trim().isEmpty
                 ? null
                 : () => widget.onImport(
-                    _urlController.text.trim(),
-                    _autoUpdate,
-                    _reviewSafety,
-                    false,
-                  ),
+                      _urlController.text.trim(),
+                      _autoUpdate,
+                      _reviewSafety,
+                      false,
+                    ),
             icon: const Icon(Icons.link),
             label: ConstrainedText(
               strings.assistantImportLoadCatalog,
@@ -718,11 +721,11 @@ class _AssistantImportTabState extends State<_AssistantImportTab> {
             onPressed: _urlController.text.trim().isEmpty
                 ? null
                 : () => widget.onImport(
-                    _urlController.text.trim(),
-                    _autoUpdate,
-                    _reviewSafety,
-                    true,
-                  ),
+                      _urlController.text.trim(),
+                      _autoUpdate,
+                      _reviewSafety,
+                      true,
+                    ),
             icon: const Icon(Icons.upload_file),
             label: ConstrainedText(
               strings.assistantImportFileAction,

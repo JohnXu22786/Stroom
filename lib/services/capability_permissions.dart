@@ -27,10 +27,10 @@ class CapabilityPermissions {
       skillsEnabled && !disabledSkillIds.contains(id);
 
   Map<String, Object?> toMap() => {
-    'version': 1,
-    'skillsEnabled': skillsEnabled,
-    'disabledSkillIds': disabledSkillIds.toList()..sort(),
-  };
+        'version': 1,
+        'skillsEnabled': skillsEnabled,
+        'disabledSkillIds': disabledSkillIds.toList()..sort(),
+      };
 
   factory CapabilityPermissions.fromMap(Map<String, dynamic> map) {
     if (map['version'] != 1 ||
@@ -43,17 +43,18 @@ class CapabilityPermissions {
       skillsEnabled: map['skillsEnabled'] as bool? ?? true,
       disabledSkillIds:
           (map['disabledSkillIds'] as List?)?.whereType<String>().toSet() ??
-          const {},
+              const {},
     );
   }
 
   CapabilityPermissions copyWith({
     bool? skillsEnabled,
     Set<String>? disabledSkillIds,
-  }) => CapabilityPermissions(
-    skillsEnabled: skillsEnabled ?? this.skillsEnabled,
-    disabledSkillIds: disabledSkillIds ?? this.disabledSkillIds,
-  );
+  }) =>
+      CapabilityPermissions(
+        skillsEnabled: skillsEnabled ?? this.skillsEnabled,
+        disabledSkillIds: disabledSkillIds ?? this.disabledSkillIds,
+      );
 }
 
 /// Small storage boundary used by capability UI and request admission checks.
@@ -220,7 +221,7 @@ class CapabilityPermissionStore {
         mcpGroups: groups,
         disabledBuiltinToolNames:
             prefs.getStringList('disabled_builtin_tool_names')?.toSet() ??
-            const {},
+                const {},
       );
     } catch (_) {
       // Corrupt global service settings must not keep an old route usable.

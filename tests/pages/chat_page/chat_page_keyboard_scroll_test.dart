@@ -93,9 +93,8 @@ Future<void> pumpChat(
         'isTemporary': temporary,
         if (temporary) 'temporaryExpiryVersion': 1,
         if (temporary)
-          'temporaryExpiresAt': DateTime.now()
-              .add(const Duration(hours: 1))
-              .toIso8601String(),
+          'temporaryExpiresAt':
+              DateTime.now().add(const Duration(hours: 1)).toIso8601String(),
         'sortOrder': 0,
       }
     ]),
@@ -615,7 +614,8 @@ void main() {
         darkMode: true,
       );
       final field = find.byType(TextField);
-      final editable = tester.state<EditableTextState>(find.byType(EditableText));
+      final editable =
+          tester.state<EditableTextState>(find.byType(EditableText));
       tester.testTextInput.log.clear();
       await tester.tap(field);
       await tester.pump(const Duration(milliseconds: 250));

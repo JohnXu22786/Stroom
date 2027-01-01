@@ -470,11 +470,10 @@ class _ConversationStreamState {
         ? const <Map<String, dynamic>>[]
         : history
             .where(
-                (message) =>
-                    !_checkpointedHistoryMessageIds.contains(message.id),
-              )
-              .map(
-                (message) => message.toMap(includeSkillContentSnapshots: true),
+              (message) => !_checkpointedHistoryMessageIds.contains(message.id),
+            )
+            .map(
+              (message) => message.toMap(includeSkillContentSnapshots: true),
             )
             .toList();
     return {
@@ -517,9 +516,8 @@ class _ConversationStreamState {
       for (final raw in savedToolCalls) {
         if (raw is! Map || raw['id'] is! String) continue;
         final id = raw['id'] as String;
-        final current = accumulatedToolCalls
-            .where((call) => call.id == id)
-            .firstOrNull;
+        final current =
+            accumulatedToolCalls.where((call) => call.id == id).firstOrNull;
         if (current != null &&
             jsonEncode(current.toMap(includeSkillContentSnapshot: true)) ==
                 jsonEncode(raw)) {
@@ -618,9 +616,8 @@ class _ConversationStreamState {
     _pendingTextDelta.write(text);
     _checkpointTextDeltas.last.write(text);
     final syntaxProbe = '$_markdownSyntaxCarry$text';
-    final markdownProbe = _markdownCarryStartsAtLineStart
-        ? syntaxProbe
-        : '\u0000$syntaxProbe';
+    final markdownProbe =
+        _markdownCarryStartsAtLineStart ? syntaxProbe : '\u0000$syntaxProbe';
     if (!_currentChunkHasMarkdownSyntax &&
         (_containsMarkdownSyntax(markdownProbe) || _scanInlineMarkdown(text))) {
       _currentChunkHasMarkdownSyntax = true;
@@ -685,8 +682,7 @@ class _ConversationStreamState {
 
   bool _scanInlineMarkdown(String text) {
     for (final codeUnit in text.codeUnits) {
-      final isDelimiter =
-          codeUnit == 42 || // *
+      final isDelimiter = codeUnit == 42 || // *
           codeUnit == 95 || // _
           codeUnit == 96 || // `
           codeUnit == 126 || // ~
@@ -732,9 +728,8 @@ class _ConversationStreamState {
           _linkScannerAtLineStart = false;
         }
       }
-      _consecutiveBackslashes = codeUnit == 92
-          ? _consecutiveBackslashes + 1
-          : 0;
+      _consecutiveBackslashes =
+          codeUnit == 92 ? _consecutiveBackslashes + 1 : 0;
       _lastScannedCodeUnit = codeUnit;
     }
     return _hasClosingInlineDelimiter();
@@ -753,8 +748,7 @@ class _ConversationStreamState {
         : delimiter == 126
             ? length >= 2
             : length >= 1;
-    final nextIsWhitespace =
-        nextCodeUnit == 9 ||
+    final nextIsWhitespace = nextCodeUnit == 9 ||
         nextCodeUnit == 10 ||
         nextCodeUnit == 13 ||
         nextCodeUnit == 32;

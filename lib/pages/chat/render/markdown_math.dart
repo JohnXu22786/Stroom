@@ -55,23 +55,23 @@ abstract final class MarkdownMath {
       );
 
   static Widget zoomable(String tex, TextStyle style, bool display) => Builder(
-    builder: (context) => Semantics(
-      button: true,
-      label: AppLocalizations.of(context)!.htmlFullscreen,
-      child: InkWell(
-        onTap: () => previewContent(
-          context,
-          (_) => MathFormula(
-            tex: tex,
-            style: style.copyWith(fontSize: 24),
-            display: true,
-            preview: true,
+        builder: (context) => Semantics(
+          button: true,
+          label: AppLocalizations.of(context)!.htmlFullscreen,
+          child: InkWell(
+            onTap: () => previewContent(
+              context,
+              (_) => MathFormula(
+                tex: tex,
+                style: style.copyWith(fontSize: 24),
+                display: true,
+                preview: true,
+              ),
+            ),
+            child: MathFormula(tex: tex, style: style, display: display),
           ),
         ),
-        child: MathFormula(tex: tex, style: style, display: display),
-      ),
-    ),
-  );
+      );
 }
 
 /// One formula, or — when it does not parse — its source, muted.
@@ -213,7 +213,8 @@ class _RenderBottomBaseline extends RenderProxyBox {
   double? computeDryBaseline(
     BoxConstraints constraints,
     TextBaseline baseline,
-  ) => getDryLayout(constraints).height;
+  ) =>
+      getDryLayout(constraints).height;
 
   @override
   double? computeDistanceToActualBaseline(TextBaseline baseline) => size.height;
@@ -233,5 +234,6 @@ class _RenderInlineBaseline extends RenderProxyBox {
   double computeDryBaseline(
     BoxConstraints constraints,
     TextBaseline baseline,
-  ) => getDryLayout(constraints).height;
+  ) =>
+      getDryLayout(constraints).height;
 }

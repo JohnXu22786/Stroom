@@ -91,14 +91,14 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
                 dimension: pending.previewBytes == null ? 24 : 56,
                 child: pending.previewBytes == null
                     ? pending.saving
-                          ? CircularProgressIndicator(
-                              strokeWidth: 2,
-                              semanticsLabel: l10n.chatLoadingConversation,
-                            )
-                          : Icon(
-                              Icons.insert_drive_file_outlined,
-                              color: cs.error,
-                            )
+                        ? CircularProgressIndicator(
+                            strokeWidth: 2,
+                            semanticsLabel: l10n.chatLoadingConversation,
+                          )
+                        : Icon(
+                            Icons.insert_drive_file_outlined,
+                            color: cs.error,
+                          )
                     : Stack(
                         fit: StackFit.expand,
                         children: [
@@ -273,20 +273,18 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
     final configuredEffort = effortParam == null
         ? null
         : reasoningParamValues[effortParam.paramName];
-    final selectedEffort =
-        configuredEffort != null &&
+    final selectedEffort = configuredEffort != null &&
             (effortOptions.isEmpty || effortOptions.contains(configuredEffort))
         ? configuredEffort
         : effortOptions.firstOrNull;
-    final reasoningLabel =
-        !reasoningEffortEnabled ||
+    final reasoningLabel = !reasoningEffortEnabled ||
             (hasUsableReasoningToggle && !reasoningEnabled)
         ? 'off'
         : hasActiveEffort && selectedEffort != null
-        ? selectedEffort
-        : effortParam?.isUsable == true
-        ? l.chatReasoningEffort
-        : l.chatReasoning;
+            ? selectedEffort
+            : effortParam?.isUsable == true
+                ? l.chatReasoningEffort
+                : l.chatReasoning;
 
     // ═══════════════════════════════════════════════════════════
     // ═══════════════════════════════════════════════════════════
@@ -301,21 +299,21 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
     ) {
       final selected = customParamValues != null
           ? customParamValues.containsKey(param.paramName)
-                ? param.type == 'json'
-                      ? param.defaultValue
-                      : customParamValues[param.paramName] ?? ''
-                : ''
+              ? param.type == 'json'
+                  ? param.defaultValue
+                  : customParamValues[param.paramName] ?? ''
+              : ''
           : param.type == 'json'
-          ? param.defaultValue
-          : param.options.isNotEmpty
-          ? param.options.first
-          : param.optionOrder.isEmpty && param.defaultValue.trim().isNotEmpty
-          ? param.defaultValue
-          : param.type == 'boolean'
-          ? 'true'
-          : '';
-      final isSelectable =
-          param.options.isNotEmpty ||
+              ? param.defaultValue
+              : param.options.isNotEmpty
+                  ? param.options.first
+                  : param.optionOrder.isEmpty &&
+                          param.defaultValue.trim().isNotEmpty
+                      ? param.defaultValue
+                      : param.type == 'boolean'
+                          ? 'true'
+                          : '';
+      final isSelectable = param.options.isNotEmpty ||
           param.optionOrder.isNotEmpty ||
           param.type == 'boolean' ||
           (param.optionOrder.isEmpty && param.defaultValue.trim().isNotEmpty);
@@ -336,19 +334,16 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
     final hasActiveReasoningCustomParams = activeReasoningCustomParamsCount > 0;
     final hasActiveReasoningToggle =
         reasoningEnabled && hasUsableReasoningToggle;
-    final reasoningColor =
-        (hasActiveReasoningToggle ||
+    final reasoningColor = (hasActiveReasoningToggle ||
             hasActiveEffort ||
             hasActiveReasoningCustomParams)
         ? Colors.purple
         : Colors.grey;
     final bool hasActiveCustomParams = activeConfiguredCustomParamsCount > 0;
-    final Color customParamsColor = hasActiveCustomParams
-        ? toolAccentColor
-        : Colors.grey;
-    final int? customParamsBadgeCountOrNull = hasActiveCustomParams
-        ? activeConfiguredCustomParamsCount
-        : null;
+    final Color customParamsColor =
+        hasActiveCustomParams ? toolAccentColor : Colors.grey;
+    final int? customParamsBadgeCountOrNull =
+        hasActiveCustomParams ? activeConfiguredCustomParamsCount : null;
 
     final index = widget.selectedModelIndex;
     final selected = index >= 0 && index < widget.modelNames.length
@@ -356,8 +351,7 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
         : '';
     final model = widget.availableModels.elementAtOrNull(index);
     final label = model == null ? selected : _modelLabel(model);
-    final sendEnabled =
-        widget.canSubmit?.call() != false &&
+    final sendEnabled = widget.canSubmit?.call() != false &&
         _savingImages.isEmpty &&
         _pendingAttachmentImports.isEmpty &&
         _cameraCapturePreview == null &&
@@ -365,55 +359,56 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
     // Rebuild the menu from the current provider values after Back so the
     // tools count and reasoning status reflect changes made in subpanels.
     _openAddMenu = () => _showAttachmentPicker((_) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _SettingsChip(
-            key: const ValueKey('chat-custom-parameters-open'),
-            icon: Icons.tune,
-            label: l.chatCustomParameters,
-            color: customParamsColor,
-            onTap: () => _showCustomParamsPanel(back: () => _openAddMenu()),
-            badgeCount: customParamsBadgeCountOrNull,
-          ),
-          const SizedBox(height: 8),
-          Row(
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(
-                child: _SettingsChip(
-                  icon: Icons.auto_awesome_outlined,
-                  label: l.chatSkills,
-                  color: _selectedSkillIds.isEmpty ? cs.outline : cs.primary,
-                  badgeCount: _selectedSkillIds.isEmpty
-                      ? null
-                      : _selectedSkillIds.length,
-                  status: _selectedSkillIds.isEmpty
-                      ? null
-                      : '${_selectedSkillIds.length}',
-                  enabled: widget.skillIds.isNotEmpty,
-                  onTap: () =>
-                      _showReferencePanel('skill', back: () => _openAddMenu()),
-                ),
+              _SettingsChip(
+                key: const ValueKey('chat-custom-parameters-open'),
+                icon: Icons.tune,
+                label: l.chatCustomParameters,
+                color: customParamsColor,
+                onTap: () => _showCustomParamsPanel(back: () => _openAddMenu()),
+                badgeCount: customParamsBadgeCountOrNull,
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: _SettingsChip(
+                      icon: Icons.auto_awesome_outlined,
+                      label: l.chatSkills,
+                      color:
+                          _selectedSkillIds.isEmpty ? cs.outline : cs.primary,
+                      badgeCount: _selectedSkillIds.isEmpty
+                          ? null
+                          : _selectedSkillIds.length,
+                      status: _selectedSkillIds.isEmpty
+                          ? null
+                          : '${_selectedSkillIds.length}',
+                      enabled: widget.skillIds.isNotEmpty,
+                      onTap: () => _showReferencePanel('skill',
+                          back: () => _openAddMenu()),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              _SettingsChip(
+                key: const ValueKey('chat-tools-open'),
+                icon: Icons.build_outlined,
+                label: l.chatTools,
+                color: _selectedToolNames.isEmpty
+                    ? cs.outline
+                    : const Color(0xFF16A893),
+                onTap: () =>
+                    _showReferencePanel('tool', back: () => _openAddMenu()),
+                badgeCount: _selectedToolNames.isEmpty
+                    ? null
+                    : _selectedToolNames.length,
               ),
             ],
-          ),
-          const SizedBox(height: 8),
-          _SettingsChip(
-            key: const ValueKey('chat-tools-open'),
-            icon: Icons.build_outlined,
-            label: l.chatTools,
-            color: _selectedToolNames.isEmpty
-                ? cs.outline
-                : const Color(0xFF16A893),
-            onTap: () =>
-                _showReferencePanel('tool', back: () => _openAddMenu()),
-            badgeCount: _selectedToolNames.isEmpty
-                ? null
-                : _selectedToolNames.length,
-          ),
-        ],
-      );
-    });
+          );
+        });
     return Row(
       children: [
         IconButton.filledTonal(
@@ -567,26 +562,25 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
     return LayoutBuilder(
       builder: (context, constraints) {
         if (maxTextHeight != null) {
-          final textPainter =
-              TextPainter(
-                text: TextSpan(
-                  text: AppLocalizations.of(context)!.chatEditWarning,
-                  style: DefaultTextStyle.of(context).style.merge(
+          final textPainter = TextPainter(
+            text: TextSpan(
+              text: AppLocalizations.of(context)!.chatEditWarning,
+              style: DefaultTextStyle.of(context).style.merge(
                     TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w500,
                       color: cs.onSurface,
                     ),
                   ),
-                ),
-                textDirection: Directionality.of(context),
-                textScaler: MediaQuery.textScalerOf(context),
-              )..layout(
-                maxWidth: (constraints.maxWidth - 96).clamp(
-                  1.0,
-                  double.infinity,
-                ),
-              );
+            ),
+            textDirection: Directionality.of(context),
+            textScaler: MediaQuery.textScalerOf(context),
+          )..layout(
+              maxWidth: (constraints.maxWidth - 96).clamp(
+                1.0,
+                double.infinity,
+              ),
+            );
           _updateEditWarningScrollableText(textPainter.height > maxTextHeight);
         }
         return Center(
@@ -612,9 +606,9 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
                         ),
                         duration: fadingOut
                             ? ChatComposerWidgetState
-                                  ._editWarningFadeOutDuration
+                                ._editWarningFadeOutDuration
                             : ChatComposerWidgetState
-                                  ._editWarningFadeInDuration,
+                                ._editWarningFadeInDuration,
                         builder: (context, value, child) =>
                             Opacity(opacity: value, child: child),
                         child: Container(
@@ -670,8 +664,8 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
                               ),
                               const SizedBox(width: 6),
                               Tooltip(
-                                message: AppLocalizations.of(context)!
-                                    .actionClose,
+                                message:
+                                    AppLocalizations.of(context)!.actionClose,
                                 child: GestureDetector(
                                   onTap: _dismissEditWarning,
                                   // Small padding around the close icon (see the
@@ -712,15 +706,12 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
     required bool reducedMotion,
   }) {
     final l = AppLocalizations.of(context)!;
-    final inputHeight = MediaQuery.textScalerOf(context)
-        .scale(48)
-        .clamp(48.0, 96.0)
-        .toDouble();
+    final inputHeight =
+        MediaQuery.textScalerOf(context).scale(48).clamp(48.0, 96.0).toDouble();
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(begin: 0, end: expanded ? 1 : 0),
-      duration: reducedMotion
-          ? Duration.zero
-          : const Duration(milliseconds: 220),
+      duration:
+          reducedMotion ? Duration.zero : const Duration(milliseconds: 220),
       curve: Curves.easeOutCubic,
       builder: (context, progress, _) {
         final horizontalInset = 52 - 40 * progress;
@@ -827,8 +818,7 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
 
   Widget _buildCompactSendStop(ColorScheme cs, bool isStreaming) {
     final l10n = AppLocalizations.of(context)!;
-    final enabled =
-        widget.canSubmit?.call() != false &&
+    final enabled = widget.canSubmit?.call() != false &&
         _savingImages.isEmpty &&
         _pendingAttachmentImports.isEmpty &&
         _cameraCapturePreview == null &&
@@ -854,8 +844,8 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
               onTap: isStreaming
                   ? widget.onStop
                   : enabled
-                  ? () => _handleSubmitted(_serializedEditorText)
-                  : null,
+                      ? () => _handleSubmitted(_serializedEditorText)
+                      : null,
               child: Center(
                 child: Container(
                   width: 44,
@@ -865,8 +855,8 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
                     color: isStreaming
                         ? stopCircle
                         : enabled
-                        ? cs.primary
-                        : cs.surfaceContainerHighest,
+                            ? cs.primary
+                            : cs.surfaceContainerHighest,
                   ),
                   child: Center(
                     child: isStreaming
@@ -958,10 +948,8 @@ class _AnimatedPendingAttachmentListState
       _enteringTimers.clear();
       return;
     }
-    final currentKeys = widget.children
-        .map((child) => child.key)
-        .whereType<Key>()
-        .toSet();
+    final currentKeys =
+        widget.children.map((child) => child.key).whereType<Key>().toSet();
     _exits.removeWhere((exit) {
       if (!currentKeys.contains(exit.key)) return false;
       exit.timer?.cancel();
@@ -974,10 +962,8 @@ class _AnimatedPendingAttachmentListState
         _enteringTimers.remove(key)?.cancel();
       }
       _enteringKeys.removeAll(removedEnteringKeys);
-      final oldKeySet = oldWidget.children
-          .map((child) => child.key)
-          .whereType<Key>()
-          .toSet();
+      final oldKeySet =
+          oldWidget.children.map((child) => child.key).whereType<Key>().toSet();
       for (var index = 0; index < oldWidget.children.length; index++) {
         final child = oldWidget.children[index];
         final key = child.key;
@@ -1051,8 +1037,8 @@ class _AnimatedPendingAttachmentListState
       exit.insertionIndex = afterIndex >= 0
           ? afterIndex
           : beforeIndex >= 0
-          ? beforeIndex + 1
-          : exit.oldIndex.clamp(0, widget.children.length).toInt();
+              ? beforeIndex + 1
+              : exit.oldIndex.clamp(0, widget.children.length).toInt();
     }
   }
 
@@ -1073,9 +1059,10 @@ class _AnimatedPendingAttachmentListState
       return const SizedBox.shrink();
     final entries = <({Widget child, Key key, int? actualIndex})>[];
     for (var index = 0; index <= widget.children.length; index++) {
-      final exits =
-          _exits.where((exit) => exit.insertionIndex == index).toList()
-            ..sort((a, b) => a.oldIndex.compareTo(b.oldIndex));
+      final exits = _exits
+          .where((exit) => exit.insertionIndex == index)
+          .toList()
+        ..sort((a, b) => a.oldIndex.compareTo(b.oldIndex));
       for (final exit in exits) {
         final motionKey = ValueKey('pending-attachment-motion-${exit.key}');
         entries.add((
@@ -1199,28 +1186,28 @@ class _PendingAttachmentMotionState extends State<_PendingAttachmentMotion>
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
-    animation: _motion,
-    builder: (context, _) => ClipRect(
-      key: widget.exitDebugKey,
-      child: Align(
-        alignment: Alignment.centerLeft,
-        widthFactor: widget.resize
-            ? widget.exiting
-                  ? _motion.value
-                  : _motion.value.clamp(.01, 1).toDouble()
-            : 1,
-        child: Opacity(
-          opacity: _motion.value,
-          child: IgnorePointer(
-            ignoring: widget.exiting,
-            child: widget.exiting
-                ? ExcludeSemantics(child: widget.child)
-                : widget.child,
+        animation: _motion,
+        builder: (context, _) => ClipRect(
+          key: widget.exitDebugKey,
+          child: Align(
+            alignment: Alignment.centerLeft,
+            widthFactor: widget.resize
+                ? widget.exiting
+                    ? _motion.value
+                    : _motion.value.clamp(.01, 1).toDouble()
+                : 1,
+            child: Opacity(
+              opacity: _motion.value,
+              child: IgnorePointer(
+                ignoring: widget.exiting,
+                child: widget.exiting
+                    ? ExcludeSemantics(child: widget.child)
+                    : widget.child,
+              ),
+            ),
           ),
         ),
-      ),
-    ),
-  );
+      );
 }
 
 /// 待发附件芯片的拖拽启动监听器：长按 [kDragSortDelay]（280ms）即开始

@@ -47,24 +47,25 @@ void main() {
     );
   }
 
-  testWidgets('MCP tools discovered on page entry are auto-enabled and visible '
+  testWidgets(
+      'MCP tools discovered on page entry are auto-enabled and visible '
       '(not stuck at built-in-only count)', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(
       ProviderScope(
-      overrides: [
+        overrides: [
           conversationsProvider.overrideWith(
             (ref) => ConversationsNotifier(ref),
           ),
-        activeConversationIdProvider.overrideWith((ref) => 'test-conv-id'),
-        providerEntriesProvider.overrideWith((ref) {
-          final notifier = ProviderEntriesNotifier();
-          // Preset the loaded state (bypasses the async load()).
-          notifier.state = vendorMcpState();
-          return notifier;
-        }),
-      ],
-      child: const MaterialApp(
+          activeConversationIdProvider.overrideWith((ref) => 'test-conv-id'),
+          providerEntriesProvider.overrideWith((ref) {
+            final notifier = ProviderEntriesNotifier();
+            // Preset the loaded state (bypasses the async load()).
+            notifier.state = vendorMcpState();
+            return notifier;
+          }),
+        ],
+        child: const MaterialApp(
           locale: const Locale('zh', 'CN'),
           supportedLocales: AppLocalizations.supportedLocales,
           localizationsDelegates: const [
@@ -101,51 +102,51 @@ void main() {
   testWidgets(
     'legacy explicit-empty per-chat prefs do not hide available references',
     (tester) async {
-    SharedPreferences.setMockInitialValues({});
-    final conv = Conversation(
-      id: 'test-conv-id',
-      title: '话题',
+      SharedPreferences.setMockInitialValues({});
+      final conv = Conversation(
+        id: 'test-conv-id',
+        title: '话题',
         enabledMcpToolNames: const {},
-      hasExplicitEnabledMcpTools: true,
-    );
+        hasExplicitEnabledMcpTools: true,
+      );
       await tester.pumpWidget(
         ProviderScope(
-      overrides: [
-        conversationsProvider.overrideWith((ref) {
-          final notifier = ConversationsNotifier(ref);
-          notifier.state = [conv];
-          return notifier;
-        }),
-        activeConversationIdProvider.overrideWith((ref) => 'test-conv-id'),
-        providerEntriesProvider.overrideWith((ref) {
-          final notifier = ProviderEntriesNotifier();
+          overrides: [
+            conversationsProvider.overrideWith((ref) {
+              final notifier = ConversationsNotifier(ref);
+              notifier.state = [conv];
+              return notifier;
+            }),
+            activeConversationIdProvider.overrideWith((ref) => 'test-conv-id'),
+            providerEntriesProvider.overrideWith((ref) {
+              final notifier = ProviderEntriesNotifier();
               notifier.state = vendorMcpState();
-          return notifier;
-        }),
-      ],
-      child: const MaterialApp(
-          locale: const Locale('zh', 'CN'),
-          supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: const [
-            AppLocalizations.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
+              return notifier;
+            }),
           ],
+          child: const MaterialApp(
+            locale: const Locale('zh', 'CN'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
             home: ChatPage(),
           ),
         ),
       );
 
-    for (var i = 0; i < 20; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
       await tester.tap(find.byKey(const ValueKey('chat-add')));
-    await tester.pump();
+      await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(find.text('工具'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
       expect(
         find.text('exa_mcp'),
         findsOneWidget,
