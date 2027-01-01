@@ -10,9 +10,9 @@ class PromptQlModel {
   final String _configId;
   final String routeId;
   PromptQlModel._(this.reference, this.label, this._configId, String project)
-    : routeId = base64Url.encode(
-        utf8.encode(jsonEncode([project, reference, _configId])),
-      );
+      : routeId = base64Url.encode(
+          utf8.encode(jsonEncode([project, reference, _configId])),
+        );
 }
 
 /// One authenticated project per client. Protocol reference: OmniRoute d1ba822.
@@ -33,11 +33,12 @@ class PromptQlChat {
             base64Url.decode(base64Url.normalize(token.split('.')[1])),
           ),
         );
-        if (body case {
-          'iss': 'enrich-token',
-          'exp': int exp,
-          'https://promptql.hasura.io': {'x-hasura-project-id': String id},
-        }) {
+        if (body
+            case {
+              'iss': 'enrich-token',
+              'exp': int exp,
+              'https://promptql.hasura.io': {'x-hasura-project-id': String id},
+            }) {
           if (exp > DateTime.now().millisecondsSinceEpoch ~/ 1000 + 30 &&
               id.isNotEmpty &&
               id == id.trim() &&
@@ -54,10 +55,10 @@ class PromptQlChat {
   }
 
   PromptQlChat.playground(this._client, String token)
-    : _token = token,
-      projectId = projectFor(token),
-      pollInterval = const Duration(seconds: 1),
-      maxPolls = 90;
+      : _token = token,
+        projectId = projectFor(token),
+        pollInterval = const Duration(seconds: 1),
+        maxPolls = 90;
   final String projectId;
   final Duration pollInterval;
   final int maxPolls;
@@ -75,21 +76,20 @@ class PromptQlChat {
     String query,
     Map<String, Object> variables,
   ) async {
-    final request =
-        http.Request(
-            'POST',
-            Uri.https(
-              'data.prompt.ql.app',
-              '/promptql/playground-v2-hge/v1/graphql',
-            ),
-          )
-          ..followRedirects = false
-          ..headers['content-type'] = 'application/json'
-          ..body = jsonEncode({
-            'operationName': name,
-            'query': query,
-            'variables': variables,
-          });
+    final request = http.Request(
+      'POST',
+      Uri.https(
+        'data.prompt.ql.app',
+        '/promptql/playground-v2-hge/v1/graphql',
+      ),
+    )
+      ..followRedirects = false
+      ..headers['content-type'] = 'application/json'
+      ..body = jsonEncode({
+        'operationName': name,
+        'query': query,
+        'variables': variables,
+      });
     final token = _token;
     if (token != null) {
       if (projectFor(token) != projectId) {
@@ -108,14 +108,19 @@ class PromptQlChat {
       if (const {200, 400, 403}.contains(response.statusCode)) {
         final body = jsonDecode(utf8.decode(response.bodyBytes));
         final errors = body is Map ? body['errors'] : null;
-        if (errors is List && errors.any((error) {
-          final extensions = error is Map ? error['extensions'] : null;
-          return extensions is Map &&
-              const {'invalid-jwt', 'UNAUTHENTICATED'}.contains(extensions['code']);
-        })) {
+        if (errors is List &&
+            errors.any((error) {
+              final extensions = error is Map ? error['extensions'] : null;
+              return extensions is Map &&
+                  const {'invalid-jwt', 'UNAUTHENTICATED'}
+                      .contains(extensions['code']);
+            })) {
           throw const LlmConnectorAuthenticationRequired();
         }
-        if (response.statusCode == 200 && body is Map && errors == null && body['data'] is Map) {
+        if (response.statusCode == 200 &&
+            body is Map &&
+            errors == null &&
+            body['data'] is Map) {
           return body['data'] as Map;
         }
       }
@@ -146,11 +151,12 @@ class PromptQlChat {
     final seen = <String>{};
     if (data['llm_config'] case List rows) {
       for (final row in rows) {
-        if (row case {
-          'id': String id,
-          'model_reference': String reference,
-          'display_label': String label,
-        }) {
+        if (row
+            case {
+              'id': String id,
+              'model_reference': String reference,
+              'display_label': String label,
+            }) {
           if (id.trim().isEmpty ||
               reference.trim().isEmpty ||
               !seen.add(reference)) {
@@ -199,10 +205,11 @@ class PromptQlChat {
       {'message': text, 'projectId': projectId, 'llmConfigId': model._configId},
     );
     check();
-    if (data['start_thread'] case {
-      'thread_id': String thread,
-      'thread_events': List initial,
-    }) {
+    if (data['start_thread']
+        case {
+          'thread_id': String thread,
+          'thread_events': List initial,
+        }) {
       var cursor = BigInt.zero;
       String? read(List rows) {
         String? answer;
@@ -256,8 +263,8 @@ class PromptQlChat {
       final children = value is Map
           ? value.values
           : value is List
-          ? value
-          : const [];
+              ? value
+              : const [];
       for (final child in children) {
         final result = structured(child);
         if (result != null) return result;

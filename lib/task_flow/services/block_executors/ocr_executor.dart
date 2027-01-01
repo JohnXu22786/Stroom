@@ -313,10 +313,8 @@ Future<String> executeOcrBlock({
     apiKey: config.key,
     credentialRef: config.credentialRef,
     credentialOrigin: config.typeConfig['credentialOrigin'] as String?,
-    credentialConnector:
-        config.typeConfig['credentialConnector'] as String?,
-    credentialOwnerType:
-        config.typeConfig['credentialOwnerType'] as String?,
+    credentialConnector: config.typeConfig['credentialConnector'] as String?,
+    credentialOwnerType: config.typeConfig['credentialOwnerType'] as String?,
     model: model.modelId,
     systemPrompt: strings.ocrDefaultSystemPrompt,
     requestSizeBudgetBytes: requestSizeBudgetBytes,

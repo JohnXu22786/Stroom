@@ -27,19 +27,26 @@ Future<AccountBrowser?> chooseAccountBrowser({
   bool web = kIsWeb,
 }) async {
   var available = hasAccountWebView(platform, web: web);
-  if (available && platform == TargetPlatform.windows &&
-      (embedded || embeddedOnly) && windowsVersion != null) {
+  if (available &&
+      platform == TargetPlatform.windows &&
+      (embedded || embeddedOnly) &&
+      windowsVersion != null) {
     try {
-      final version = await windowsVersion().timeout(const Duration(seconds: 3));
+      final version =
+          await windowsVersion().timeout(const Duration(seconds: 3));
       available = version != null && version.trim().isNotEmpty;
     } catch (_) {
       available = false;
     }
   }
-  if (!web && platform == TargetPlatform.linux && embedded && !embeddedOnly &&
+  if (!web &&
+      platform == TargetPlatform.linux &&
+      embedded &&
+      !embeddedOnly &&
       linuxSiteWindow != null) {
     try {
-      available = await linuxSiteWindow().timeout(const Duration(seconds: 3)) == true;
+      available =
+          await linuxSiteWindow().timeout(const Duration(seconds: 3)) == true;
     } catch (_) {
       available = false;
     }

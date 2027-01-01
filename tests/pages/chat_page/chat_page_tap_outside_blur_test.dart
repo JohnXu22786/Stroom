@@ -129,7 +129,7 @@ Future<void> pumpChat(
   for (var i = 0; i < 8; i++) {
     await tester.pump(const Duration(milliseconds: 500));
   }
-  tester.takeException();
+  expect(tester.takeException(), isNull);
   // Avoid pending visibility-detector re-check timers at test end.
   final oldUpdateInterval =
       VisibilityDetectorController.instance.updateInterval;

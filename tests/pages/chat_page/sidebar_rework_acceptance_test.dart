@@ -146,7 +146,8 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
-  testWidgets('resizing names drawer back compact reinstalls one-step dismissal',
+  testWidgets(
+      'resizing names drawer back compact reinstalls one-step dismissal',
       (t) async {
     await t.binding.setSurfaceSize(const Size(390, 800));
     addTearDown(() => t.binding.setSurfaceSize(null));

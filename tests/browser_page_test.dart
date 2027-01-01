@@ -11,15 +11,20 @@ import 'package:stroom/services/browser_cookie_service.dart';
 
 void main() {
   test('dedicated Windows login skips shared browser storage', () {
-    expect(usesPrivateWebsiteStore(TargetPlatform.windows,
-        web: false, dedicatedEnvironment: true), isTrue);
-    expect(usesPrivateWebsiteStore(TargetPlatform.windows,
-        web: true, dedicatedEnvironment: true), isFalse);
+    expect(
+        usesPrivateWebsiteStore(TargetPlatform.windows,
+            web: false, dedicatedEnvironment: true),
+        isTrue);
+    expect(
+        usesPrivateWebsiteStore(TargetPlatform.windows,
+            web: true, dedicatedEnvironment: true),
+        isFalse);
   });
   test('without a dedicated environment only WebKit has a private store', () {
     for (final platform in TargetPlatform.values) {
       expect(requestsWindowsPrivateMode(platform, web: true), isFalse);
-      expect(requestsWindowsPrivateMode(platform, web: false), platform == TargetPlatform.windows);
+      expect(requestsWindowsPrivateMode(platform, web: false),
+          platform == TargetPlatform.windows);
       expect(usesPrivateWebsiteStore(platform, web: true), isFalse);
       expect(usesPrivateWebsiteStore(platform, web: false),
           {TargetPlatform.iOS, TargetPlatform.macOS}.contains(platform));

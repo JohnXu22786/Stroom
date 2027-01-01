@@ -70,7 +70,8 @@ void main() {
         expect(
           hasDisabledSwitch,
           isTrue,
-          reason: 'At least one switch should be disabled when reasoningParams is empty',
+          reason:
+              'At least one switch should be disabled when reasoningParams is empty',
         );
       },
     );
@@ -380,7 +381,8 @@ void main() {
       expect(tester.widget<Switch>(find.byType(Switch).first).value, isTrue);
     });
 
-    testWidgets('effort switch is enabled and reveals options while reasoning '
+    testWidgets(
+        'effort switch is enabled and reveals options while reasoning '
         'is OFF', (tester) async {
       await showReasoningPanelForTest(
         tester,

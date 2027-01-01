@@ -8,8 +8,8 @@ import 'llm_connector_authentication.dart';
 import 'llm_connector_cancellation.dart';
 
 bool hasT3SessionCookie(String cookie) => cookie.split(';').any(
-  (part) => RegExp(r'^convex-session-id=S+$').hasMatch(part.trim()),
-);
+      (part) => RegExp(r'^convex-session-id=S+$').hasMatch(part.trim()),
+    );
 
 /// The caller supplies an account-scoped client and an eligible model.
 Stream<AIStreamEvent> sendT3Web({
@@ -89,9 +89,8 @@ Stream<AIStreamEvent> sendT3Web({
         }
         throw const FormatException();
       }
-      final events = vercelV0
-          ? AccountSse.vercelV0.decode(stream!)
-          : decodeT3Web(stream!);
+      final events =
+          vercelV0 ? AccountSse.vercelV0.decode(stream!) : decodeT3Web(stream!);
       await for (final event in events) {
         check();
         yield event;

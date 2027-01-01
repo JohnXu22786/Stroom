@@ -22,8 +22,7 @@ class _MediaEntriesNotifier extends ProviderEntriesNotifier {
           type: 'asr',
           name: 'ASR',
           enabled: entryEnabled,
-          configs:
-              configs ??
+          configs: configs ??
               [
                 ProviderConfigItem(
                   id: 'account-1',
@@ -56,11 +55,12 @@ class _MediaEntriesNotifier extends ProviderEntriesNotifier {
 
   @override
   Future<List<ProviderCredentialCandidate>>
-  eligibleServiceCredentialCandidates({
+      eligibleServiceCredentialCandidates({
     required String entryId,
     required ProviderConfigItem target,
     required String targetConnectorType,
-  }) async => _candidates;
+  }) async =>
+          _candidates;
 
   @override
   Future<ProviderConfigItem> addServiceCredential({
@@ -343,12 +343,11 @@ void main() {
         .onTap!();
     await tester.pumpAndSettle();
     tester
-            .widget<ProviderFormSurface>(
-              find.byType(ProviderFormSurface, skipOffstage: false),
-            )
-            .nameController
-            .text =
-        'Reused ASR';
+        .widget<ProviderFormSurface>(
+          find.byType(ProviderFormSurface, skipOffstage: false),
+        )
+        .nameController
+        .text = 'Reused ASR';
     final l10n = AppLocalizations.of(
       tester.element(find.byType(ProviderFormSurface, skipOffstage: false)),
     )!;
@@ -401,10 +400,12 @@ void main() {
         .onTap!();
     await tester.pumpAndSettle();
     final editorScrollable = tester.state<ScrollableState>(
-      find.descendant(
-        of: find.byType(MediaProviderConfigEditorPage, skipOffstage: false),
-        matching: find.byType(Scrollable, skipOffstage: false),
-      ).first,
+      find
+          .descendant(
+            of: find.byType(MediaProviderConfigEditorPage, skipOffstage: false),
+            matching: find.byType(Scrollable, skipOffstage: false),
+          )
+          .first,
     );
     editorScrollable.position.jumpTo(editorScrollable.position.maxScrollExtent);
     await tester.pumpAndSettle();
@@ -418,12 +419,11 @@ void main() {
         .onPressed!();
     await tester.pumpAndSettle();
     tester
-            .widget<ProviderFormSurface>(
-              find.byType(ProviderFormSurface, skipOffstage: false),
-            )
-            .apiKeyController
-            .text =
-        'new-test-key';
+        .widget<ProviderFormSurface>(
+          find.byType(ProviderFormSurface, skipOffstage: false),
+        )
+        .apiKeyController
+        .text = 'new-test-key';
     final l10n = AppLocalizations.of(
       tester.element(find.byType(ProviderFormSurface, skipOffstage: false)),
     )!;

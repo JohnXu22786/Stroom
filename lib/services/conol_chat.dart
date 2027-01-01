@@ -67,7 +67,7 @@ Future<Map<String, Set<String>>> discoverConolModels(
   final candidates = agents is List ? agents.whereType<Map>() : const <Map>[];
   final agent =
       candidates.where((a) => a['name'] == caps['defaultAgent']).firstOrNull ??
-      candidates.firstOrNull;
+          candidates.firstOrNull;
   final models = agent?['models'] ?? server?['models'];
   final catalog = <String, Set<String>>{};
   if (response.statusCode == 200 && models is List) {

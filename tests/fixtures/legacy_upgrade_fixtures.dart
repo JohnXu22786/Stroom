@@ -222,27 +222,27 @@ class LegacyUpgradeFixtures {
   }
 
   static List<Map<String, Object>> taskFlows(String releaseTag) => [
-    {
-      'id': 'fixture-flow',
-      'name': 'Synthetic flow',
-      'description': '',
-      'inputType': 'text',
-      'blocks': [
         {
-          'id': 'fixture-catcatch',
-          'typeKey': 'catcatch',
-          'params': usesNewCatCatchParams(releaseTag)
-              ? {
-                  'outputPolicy': 'audio',
-                  'resourceSelectionPolicy': 'automatic',
-                }
-              : {'audioOutput': true, 'automaticResourceSelection': true},
+          'id': 'fixture-flow',
+          'name': 'Synthetic flow',
+          'description': '',
+          'inputType': 'text',
+          'blocks': [
+            {
+              'id': 'fixture-catcatch',
+              'typeKey': 'catcatch',
+              'params': usesNewCatCatchParams(releaseTag)
+                  ? {
+                      'outputPolicy': 'audio',
+                      'resourceSelectionPolicy': 'automatic',
+                    }
+                  : {'audioOutput': true, 'automaticResourceSelection': true},
+            },
+          ],
+          'createdAt': '2026-01-01T00:00:00.000Z',
+          'updatedAt': '2026-01-01T00:00:00.000Z',
         },
-      ],
-      'createdAt': '2026-01-01T00:00:00.000Z',
-      'updatedAt': '2026-01-01T00:00:00.000Z',
-    },
-  ];
+      ];
 
   static List<int> get attachmentBytes =>
       List<int>.unmodifiable(_attachmentBytes);

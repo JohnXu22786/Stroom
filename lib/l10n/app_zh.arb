@@ -9745,5 +9745,19 @@
   "llmAccountUiCrossAccount": "跨账号回退范围",
   "@llmAccountUiCrossAccount": {
     "description": "Account management UI copy."
+  },
+  "@skillLoadedLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@skillFailedLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   }
 }

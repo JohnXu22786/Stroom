@@ -74,9 +74,8 @@ extension _ChatPageEditingExt on _ChatPageState {
   /// id-based (the message must be looked up at removal time — the loop
   /// mutates the controller list, so positions shift).
   Future<void> _removeMessageFromController(String messageId) async {
-    final ctrlMsg = _controller?.messages
-        .where((m) => m.id == messageId)
-        .firstOrNull;
+    final ctrlMsg =
+        _controller?.messages.where((m) => m.id == messageId).firstOrNull;
     if (ctrlMsg != null) {
       await _controller?.removeMessage(ctrlMsg);
     }
@@ -335,11 +334,9 @@ extension _ChatPageEditingExt on _ChatPageState {
       final index = _history.indexWhere((m) => m.id == messageId);
       if (index == -1 || index == 0 || index >= _history.length) return;
       if (retryConversationId != null &&
-          ref
-              .read(conversationsProvider)
-              .any(
+          ref.read(conversationsProvider).any(
                 (conversation) =>
-              conversation.id == retryConversationId &&
+                    conversation.id == retryConversationId &&
                     conversation.isTemporary,
               )) {
         countdownPaused = true;
@@ -403,8 +400,7 @@ extension _ChatPageEditingExt on _ChatPageState {
         countdownResolved = true;
         await conversationsNotifier.finishTemporaryCountdown(
           retryConversationId!,
-          successful:
-              result != null &&
+          successful: result != null &&
               !result.cancelled &&
               !result.failed &&
               result.assistantMessage?.isError != true,
@@ -479,8 +475,7 @@ extension _ChatPageEditingExt on _ChatPageState {
     Future<void> restoreHistory() async {
       var persisted = false;
       try {
-        persisted =
-            activeId != null &&
+        persisted = activeId != null &&
             await ref
                 .read(conversationsProvider.notifier)
                 .restoreMessagesChecked(

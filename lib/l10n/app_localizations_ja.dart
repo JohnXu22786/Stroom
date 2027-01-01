@@ -12579,10 +12579,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get skillPickerSearch => 'スキルを検索';
 
   @override
-  String get chatReferenceSearch => 'Search skills or tools';
+  String get chatReferenceSearch => 'スキルやツールを検索';
 
   @override
-  String get chatReferenceNoMatches => 'No matching skills or tools.';
+  String get chatReferenceNoMatches => '一致するスキルやツールはありません。';
 
   @override
   String skillPickerSelected(int count) {
@@ -13071,122 +13071,118 @@ class AppLocalizationsJa extends AppLocalizations {
   String get assistantGoToChat => 'チャットへ移動';
 
   @override
-  String get assistantMarketAdded => 'Assistant added';
+  String get assistantMarketAdded => 'アシスタントを追加しました';
 
   @override
-  String get assistantMarketGoToChat => 'Go to chat';
+  String get assistantMarketGoToChat => 'チャットへ';
 
   @override
-  String get assistantMarketRetry => 'Retry';
+  String get assistantMarketRetry => '再試行';
 
   @override
-  String get assistantMarketSearchOfficial => 'Search official assistants';
+  String get assistantMarketSearchOfficial => '公式アシスタントを検索';
 
   @override
-  String get assistantMarketRefreshCatalog => 'Refresh catalog';
+  String get assistantMarketRefreshCatalog => 'カタログを更新';
 
   @override
-  String get assistantMarketUnavailable =>
-      'Official assistants are unavailable';
+  String get assistantMarketUnavailable => '公式アシスタントを利用できません';
 
   @override
-  String get assistantMarketNoMatches => 'No matching assistants';
+  String get assistantMarketNoMatches => '一致するアシスタントがありません';
 
   @override
-  String get assistantMarketPromptPreview => 'Prompt preview';
+  String get assistantMarketPromptPreview => 'プロンプトのプレビュー';
 
   @override
-  String get assistantMarketAddAssistant => 'Add assistant';
+  String get assistantMarketAddAssistant => 'アシスタントを追加';
 
   @override
-  String get assistantImportPasteLink => 'Paste link';
+  String get assistantImportPasteLink => 'リンクを貼り付け';
 
   @override
   String get assistantImportPasteHelp =>
-      'Paste one assistant HTTPS link, then preview it before adding.';
+      'アシスタントの HTTPS リンクを 1 件貼り付け、追加前にプレビューを確認してください。';
 
   @override
   String get assistantImportWebLimit =>
-      'The web app supports the official catalog only. Direct links are available on desktop and mobile.';
+      'ウェブ版では公式カタログのみ利用できます。直接リンクはデスクトップ版とモバイル版で利用できます。';
 
   @override
-  String get assistantImportPreviewAssistant => 'Preview assistant';
+  String get assistantImportPreviewAssistant => 'アシスタントをプレビュー';
 
   @override
-  String get assistantImportAlreadyCurrent =>
-      'This assistant is already at this version or newer.';
+  String get assistantImportAlreadyCurrent => 'このアシスタントはすでに同じか新しいバージョンです。';
 
   @override
-  String get assistantImportReviewUpdate => 'Review assistant update';
+  String get assistantImportReviewUpdate => 'アシスタントの更新内容を確認';
 
   @override
-  String get assistantImportCurrentPrompt => 'Current prompt';
+  String get assistantImportCurrentPrompt => '現在のプロンプト';
 
   @override
-  String get assistantImportNewPrompt => 'New prompt';
+  String get assistantImportNewPrompt => '新しいプロンプト';
 
   @override
-  String get assistantImportUpdateAction => 'Update';
+  String get assistantImportUpdateAction => '更新';
 
   @override
-  String get assistantImportUpdateFailed =>
-      'Could not update assistant. Try again.';
+  String get assistantImportUpdateFailed => 'アシスタントを更新できませんでした。もう一度お試しください。';
 
   @override
-  String get assistantImportAdded => 'Assistant added';
+  String get assistantImportAdded => 'アシスタントを追加しました';
 
   @override
-  String get assistantImportFormatGuide => 'View file format example';
+  String get assistantImportFormatGuide => 'ファイル形式の例を見る';
 
   @override
-  String get assistantImportFormatTitle => 'Assistant file format';
+  String get assistantImportFormatTitle => 'アシスタントのファイル形式';
 
   @override
-  String get assistantImportStep1Title => 'Create the assistant file';
+  String get assistantImportStep1Title => 'アシスタントファイルを作成';
 
   @override
   String get assistantImportStep1Description =>
-      'Create one Markdown file for each assistant.';
+      'アシスタントごとに Markdown ファイルを 1 つ作成してください。';
 
   @override
-  String get assistantImportStep2Title => 'Publish the HTTPS link';
+  String get assistantImportStep2Title => 'HTTPS リンクを公開';
 
   @override
   String get assistantImportStep2Description =>
-      'Use a public HTTPS URL that opens directly to the file contents.';
+      'ファイルの内容を直接開ける公開 HTTPS URL を使用してください。';
 
   @override
-  String get assistantImportStep3Title => 'Publish an update';
+  String get assistantImportStep3Title => '更新を公開';
 
   @override
   String get assistantImportStep3Description =>
-      'Keep the URL and id stable. Increase version when you publish a change.';
+      'URL と id は変更せず、変更を公開するときに version を上げてください。';
 
   @override
-  String get assistantImportExampleCopied => 'Example copied';
+  String get assistantImportExampleCopied => '例をコピーしました';
 
   @override
-  String get assistantImportCopyExample => 'Copy example';
+  String get assistantImportCopyExample => '例をコピー';
 
   @override
-  String get assistantImportFullPrompt => 'Full prompt';
+  String get assistantImportFullPrompt => 'プロンプト全文';
 
   @override
-  String get assistantImportSeeFullPrompt => 'See full prompt';
+  String get assistantImportSeeFullPrompt => 'プロンプト全文を見る';
 
   @override
-  String get assistantImportSkillsLabel => 'Skills';
+  String get assistantImportSkillsLabel => 'スキル';
 
   @override
-  String get assistantImportSubscribeTitle => 'Subscribe to assistant updates';
+  String get assistantImportSubscribeTitle => 'アシスタントの更新を購読';
 
   @override
   String get assistantImportSubscribeDescription =>
-      'Notify me when a new version is available; I will confirm updates.';
+      '新しいバージョンの通知を受け取り、更新を自分で確認します。';
 
   @override
-  String get assistantMarketCachedFailure =>
-      'Showing the cached catalog; refresh failed.';
+  String get assistantMarketCachedFailure => '更新に失敗したため、キャッシュ済みのカタログを表示しています。';
 
   @override
   String get llmCliLogin => 'ブラウザでログイン';
@@ -27899,6 +27895,12 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get skillPickerSearch => 'スキルを検索';
 
   @override
+  String get chatReferenceSearch => 'スキルやツールを検索';
+
+  @override
+  String get chatReferenceNoMatches => '一致するスキルやツールはありません。';
+
+  @override
   String skillPickerSelected(int count) {
     return '$count 件選択中';
   }
@@ -28383,6 +28385,120 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get assistantGoToChat => 'チャットへ移動';
+
+  @override
+  String get assistantMarketAdded => 'アシスタントを追加しました';
+
+  @override
+  String get assistantMarketGoToChat => 'チャットへ';
+
+  @override
+  String get assistantMarketRetry => '再試行';
+
+  @override
+  String get assistantMarketSearchOfficial => '公式アシスタントを検索';
+
+  @override
+  String get assistantMarketRefreshCatalog => 'カタログを更新';
+
+  @override
+  String get assistantMarketUnavailable => '公式アシスタントを利用できません';
+
+  @override
+  String get assistantMarketNoMatches => '一致するアシスタントがありません';
+
+  @override
+  String get assistantMarketPromptPreview => 'プロンプトのプレビュー';
+
+  @override
+  String get assistantMarketAddAssistant => 'アシスタントを追加';
+
+  @override
+  String get assistantImportPasteLink => 'リンクを貼り付け';
+
+  @override
+  String get assistantImportPasteHelp =>
+      'アシスタントの HTTPS リンクを 1 件貼り付け、追加前にプレビューを確認してください。';
+
+  @override
+  String get assistantImportWebLimit =>
+      'ウェブ版では公式カタログのみ利用できます。直接リンクはデスクトップ版とモバイル版で利用できます。';
+
+  @override
+  String get assistantImportPreviewAssistant => 'アシスタントをプレビュー';
+
+  @override
+  String get assistantImportAlreadyCurrent => 'このアシスタントはすでに同じか新しいバージョンです。';
+
+  @override
+  String get assistantImportReviewUpdate => 'アシスタントの更新内容を確認';
+
+  @override
+  String get assistantImportCurrentPrompt => '現在のプロンプト';
+
+  @override
+  String get assistantImportNewPrompt => '新しいプロンプト';
+
+  @override
+  String get assistantImportUpdateAction => '更新';
+
+  @override
+  String get assistantImportUpdateFailed => 'アシスタントを更新できませんでした。もう一度お試しください。';
+
+  @override
+  String get assistantImportAdded => 'アシスタントを追加しました';
+
+  @override
+  String get assistantImportFormatGuide => 'ファイル形式の例を見る';
+
+  @override
+  String get assistantImportFormatTitle => 'アシスタントのファイル形式';
+
+  @override
+  String get assistantImportStep1Title => 'アシスタントファイルを作成';
+
+  @override
+  String get assistantImportStep1Description =>
+      'アシスタントごとに Markdown ファイルを 1 つ作成してください。';
+
+  @override
+  String get assistantImportStep2Title => 'HTTPS リンクを公開';
+
+  @override
+  String get assistantImportStep2Description =>
+      'ファイルの内容を直接開ける公開 HTTPS URL を使用してください。';
+
+  @override
+  String get assistantImportStep3Title => '更新を公開';
+
+  @override
+  String get assistantImportStep3Description =>
+      'URL と id は変更せず、変更を公開するときに version を上げてください。';
+
+  @override
+  String get assistantImportExampleCopied => '例をコピーしました';
+
+  @override
+  String get assistantImportCopyExample => '例をコピー';
+
+  @override
+  String get assistantImportFullPrompt => 'プロンプト全文';
+
+  @override
+  String get assistantImportSeeFullPrompt => 'プロンプト全文を見る';
+
+  @override
+  String get assistantImportSkillsLabel => 'スキル';
+
+  @override
+  String get assistantImportSubscribeTitle => 'アシスタントの更新を購読';
+
+  @override
+  String get assistantImportSubscribeDescription =>
+      '新しいバージョンの通知を受け取り、更新を自分で確認します。';
+
+  @override
+  String get assistantMarketCachedFailure => '更新に失敗したため、キャッシュ済みのカタログを表示しています。';
 
   @override
   String get llmCliLogin => 'ブラウザでログイン';

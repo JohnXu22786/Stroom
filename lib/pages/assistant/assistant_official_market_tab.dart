@@ -122,9 +122,7 @@ class _OfficialAssistantMarketTabState
         )
         .firstOrNull;
     if (existing != null) return;
-    final created = ref
-        .read(assistantProvider.notifier)
-        .createAssistant(
+    final created = ref.read(assistantProvider.notifier).createAssistant(
           name: importedAssistant.name,
           description: importedAssistant.description,
           emoji: importedAssistant.emoji,
@@ -207,8 +205,8 @@ class _OfficialAssistantMarketTabState
                           : const Icon(Icons.refresh),
                     )
                   : IconButton(
-                      tooltip: MaterialLocalizations.of(context)
-                          .deleteButtonTooltip,
+                      tooltip:
+                          MaterialLocalizations.of(context).deleteButtonTooltip,
                       onPressed: () {
                         _search.clear();
                         setState(() => _query = '');
@@ -367,9 +365,8 @@ class _OfficialAssistantPreview extends StatelessWidget {
                                 children: [
                                   Text(
                                     skill.name,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleSmall,
+                                    style:
+                                        Theme.of(context).textTheme.titleSmall,
                                   ),
                                   if (skill.description.isNotEmpty)
                                     Text(skill.description),

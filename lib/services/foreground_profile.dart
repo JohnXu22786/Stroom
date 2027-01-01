@@ -32,8 +32,7 @@ Future<void> deleteProfileDirectory(
   final folder = foregroundProfilePath(root, site, accountId);
   for (final entry in [path.dirname(folder), folder]) {
     if (await FileSystemEntity.type(entry, followLinks: false) !=
-        FileSystemEntityType.directory)
-      return;
+        FileSystemEntityType.directory) return;
   }
   await Directory(folder).delete(recursive: true);
 }

@@ -28,14 +28,17 @@ class UcEmailLogin {
         followRedirects: false,
         validateStatus: (status) => status == 200 || status == 401,
         headers: {
-          'Origin': 'https://uncensored.com', 'Referer': 'https://uncensored.com/',
+          'Origin': 'https://uncensored.com',
+          'Referer': 'https://uncensored.com/',
           if (_cookies.isNotEmpty)
-            'Cookie': _cookies.entries.map((e) => '${e.key}=${e.value}').join('; '),
+            'Cookie':
+                _cookies.entries.map((e) => '${e.key}=${e.value}').join('; '),
         },
       ),
     );
     if (response.statusCode == 401) throw const WebsiteReauthorization();
-    if (response.statusCode != 200 || response.data is! Map) throw const FormatException();
+    if (response.statusCode != 200 || response.data is! Map)
+      throw const FormatException();
     for (final header in response.headers['set-cookie'] ?? const <String>[]) {
       final pair = header.split(';').first;
       final split = pair.indexOf('=');
@@ -53,16 +56,21 @@ class UcEmailLogin {
   Future<void> send(String email) async {
     _attempt = null;
     _cookies.clear();
-    final body = await _post(_path, {'locale': 'en-CA', 'identifier': email.trim()});
+    final body =
+        await _post(_path, {'locale': 'en-CA', 'identifier': email.trim()});
     final data = body['response'] ?? body;
     final id = data['id'];
     final factors = data['supported_first_factors'];
-    if (id is! String || !_id.hasMatch(id) || factors is! List) throw const FormatException();
-    final factor = factors.whereType<Map>().firstWhere((f) => f['strategy'] == 'email_code');
+    if (id is! String || !_id.hasMatch(id) || factors is! List)
+      throw const FormatException();
+    final factor = factors
+        .whereType<Map>()
+        .firstWhere((f) => f['strategy'] == 'email_code');
     final address = factor['email_address_id'];
     if (address is! String || address.isEmpty) throw const FormatException();
     await _post('$_path/$id/prepare_first_factor', {
-      'email_address_id': address, 'strategy': 'email_code',
+      'email_address_id': address,
+      'strategy': 'email_code',
     });
     _attempt = id;
   }
@@ -72,15 +80,23 @@ class UcEmailLogin {
     if (id == null || code.trim().isEmpty) throw const FormatException();
     _receivedClient = false;
     final body = await _post('$_path/$id/attempt_first_factor', {
-      'strategy': 'email_code', 'code': code.trim(),
+      'strategy': 'email_code',
+      'code': code.trim(),
     });
     final data = body['response'] ?? body;
     final sid = data['created_session_id'];
     final sessions = body['client']?['sessions'];
     final cookie = _cookies['__client'];
-    if (data['status'] != 'complete' || sid is! String || !_id.hasMatch(sid) ||
-        cookie == null || !_receivedClient || cookie.isEmpty || sessions is! List) throw const FormatException();
-    final uid = sessions.whereType<Map>().firstWhere((s) => s['id'] == sid)['user']?['id'];
+    if (data['status'] != 'complete' ||
+        sid is! String ||
+        !_id.hasMatch(sid) ||
+        cookie == null ||
+        !_receivedClient ||
+        cookie.isEmpty ||
+        sessions is! List) throw const FormatException();
+    final uid = sessions
+        .whereType<Map>()
+        .firstWhere((s) => s['id'] == sid)['user']?['id'];
     if (uid is! String || uid.isEmpty) throw const FormatException();
     _attempt = null;
     return jsonEncode({'sid': sid, 'uid': uid, 'client': cookie});
@@ -90,13 +106,17 @@ class UcEmailLogin {
     final data = jsonDecode(stored);
     final sid = data['sid'];
     final cookie = data['client'];
-    if (sid is! String || !_id.hasMatch(sid) || cookie is! String ||
-        !RegExp(r'^[a-zA-Z0-9_.~-]+$').hasMatch(cookie)) throw const FormatException();
+    if (sid is! String ||
+        !_id.hasMatch(sid) ||
+        cookie is! String ||
+        !RegExp(r'^[a-zA-Z0-9_.~-]+$').hasMatch(cookie))
+      throw const FormatException();
     _cookies.clear();
     _cookies['__client'] = cookie;
     final result = await _post('/v1/client/sessions/$sid/tokens', const {});
     final jwt = result['jwt'];
-    if (jwt is! String || ucSessionUid(jwt) != data['uid']) throw const WebsiteReauthorization();
+    if (jwt is! String || ucSessionUid(jwt) != data['uid'])
+      throw const WebsiteReauthorization();
     return WebsiteGrant(jwt, stored);
   }
 }

@@ -136,8 +136,8 @@ void main() {
       const providerTitle = 'A provider title that must remain fully available';
       expect(find.text(providerTitle), findsOneWidget);
       expect(
-          find.descendant(
-              of: find.byKey(const ValueKey('config_builtin_mcp_0')),
+        find.descendant(
+          of: find.byKey(const ValueKey('config_builtin_mcp_0')),
           matching: find.text(l10n.providerBuiltinBadge),
         ),
         findsOneWidget,
@@ -185,20 +185,20 @@ void main() {
           final cardRect = tester.getRect(row);
           final title = tester.getRect(
             find.descendant(
-            of: row,
-            matching: find.byWidgetPredicate(
-              (widget) => widget is ConstrainedText && widget.data == label,
-            ),
+              of: row,
+              matching: find.byWidgetPredicate(
+                (widget) => widget is ConstrainedText && widget.data == label,
+              ),
             ),
           );
           final toggle = tester.getRect(
             find
-              .descendant(
-                of: row,
+                .descendant(
+                  of: row,
                   matching: find.byWidgetPredicate(
                     (widget) => widget is Switch,
                   ),
-              )
+                )
                 .first,
           );
           expect(title.width, greaterThan(cardRect.width * .30));
@@ -208,8 +208,8 @@ void main() {
           if (label == providerTitle) {
             final badge = tester.getRect(
               find.descendant(
-              of: row,
-              matching: find.text(l10n.providerBuiltinBadge),
+                of: row,
+                matching: find.text(l10n.providerBuiltinBadge),
               ),
             );
             expect(cardRect.intersect(badge), badge);
@@ -233,31 +233,31 @@ void main() {
   testWidgets(
     'ordinary OCR providers use the shared account group at standard width',
     (tester) async {
-    tester.view.physicalSize = const Size(700, 640);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+      tester.view.physicalSize = const Size(700, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
             providerEntriesProvider.overrideWith(
               (ref) => _ProviderBadgesNotifier(),
             ),
-        ],
-        child: MaterialApp(
-          locale: const Locale('de', 'DE'),
-          supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(disableAnimations: true),
-            child: child!,
+          ],
+          child: MaterialApp(
+            locale: const Locale('de', 'DE'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(disableAnimations: true),
+              child: child!,
+            ),
+            home: const ProviderConfigPage(entryId: 'ordinary_ocr'),
           ),
-          home: const ProviderConfigPage(entryId: 'ordinary_ocr'),
         ),
-      ),
-    );
-    await tester.pump(const Duration(milliseconds: 300));
+      );
+      await tester.pump(const Duration(milliseconds: 300));
 
       final l10n = AppLocalizations.of(
         tester.element(find.byType(ProviderConfigPage)),
@@ -265,7 +265,7 @@ void main() {
       expect(find.text('Ordinary provider'), findsWidgets);
       expect(find.byIcon(Icons.person_outline), findsOneWidget);
       expect(find.byTooltip(l10n.providerSurfacesAdd), findsOneWidget);
-    expect(tester.takeException(), isNull);
+      expect(tester.takeException(), isNull);
     },
   );
 }

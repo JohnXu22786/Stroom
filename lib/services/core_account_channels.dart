@@ -16,12 +16,29 @@ const coreAccountFamilies = {
 };
 
 bool offersNewAuth(String id, String auth) => switch (auth) {
-  'api_key' || 'service_account' || 'aws_credentials' || 'aws_credential_chain' => true,
-  'none' => const {'ollama', 'openai-compatibility', 'aihorde', 'uncloseai', 'kilocode'}.contains(id),
-  // Only these four adapters implement the personal grant envelope.
-  'personal' => const {'claude', 'gemini', 'antigravity-personal', 'google-ultra'}.contains(id),
-  'oauth' => coreAccountFamilies.containsKey(id) &&
-      id != 'claude' && id != 'antigravity-personal' && id != 'google-ultra',
-  'session_token' => id == 'devin',
-  _ => false,
-};
+      'api_key' ||
+      'service_account' ||
+      'aws_credentials' ||
+      'aws_credential_chain' =>
+        true,
+      'none' => const {
+          'ollama',
+          'openai-compatibility',
+          'aihorde',
+          'uncloseai',
+          'kilocode'
+        }.contains(id),
+      // Only these four adapters implement the personal grant envelope.
+      'personal' => const {
+          'claude',
+          'gemini',
+          'antigravity-personal',
+          'google-ultra'
+        }.contains(id),
+      'oauth' => coreAccountFamilies.containsKey(id) &&
+          id != 'claude' &&
+          id != 'antigravity-personal' &&
+          id != 'google-ultra',
+      'session_token' => id == 'devin',
+      _ => false,
+    };

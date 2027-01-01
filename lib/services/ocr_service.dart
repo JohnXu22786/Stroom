@@ -873,13 +873,13 @@ class OcrService {
             )}',
           };
     return Options(
-        headers: authorizationHeaders,
-        followRedirects: false,
-        sendTimeout: _sendTimeoutOverride ??
-            (_usesInjectedDio ? _dio.options.sendTimeout : null) ??
-            sendTimeoutForBytes(encodedBytes),
-        receiveTimeout: _dio.options.receiveTimeout ?? receiveTimeoutFallback,
-      );
+      headers: authorizationHeaders,
+      followRedirects: false,
+      sendTimeout: _sendTimeoutOverride ??
+          (_usesInjectedDio ? _dio.options.sendTimeout : null) ??
+          sendTimeoutForBytes(encodedBytes),
+      receiveTimeout: _dio.options.receiveTimeout ?? receiveTimeoutFallback,
+    );
   }
 
   Map<String, dynamic>? get _requestAuthorizationHeaders {

@@ -34,7 +34,8 @@ Future<void> _loadRealFonts(WidgetTester tester) async {
       final bytes = await File('$directory/$fileName').readAsBytes();
       await (FontLoader(
         family,
-      )..addFont(Future.value(ByteData.sublistView(bytes)))).load();
+      )..addFont(Future.value(ByteData.sublistView(bytes))))
+          .load();
     }
   });
   _fontsLoaded = true;
@@ -86,66 +87,66 @@ Widget _composerApp({
     List<String>,
     List<String>,
     List<InlineMessageReference>,
-  )?
-  onSendWithReferences,
-}) => ProviderScope(
-  overrides: [
-    streamingConversationsProvider.overrideWith((ref) => const {}),
-    conversationsProvider.overrideWith((ref) => ConversationsNotifier(ref)),
-    activeConversationIdProvider.overrideWith(
-      (ref) => 'refs-test-conversation',
-    ),
-    providerEntriesProvider.overrideWith((ref) => ProviderEntriesNotifier()),
-  ],
-  child: MaterialApp(
-    theme: ThemeData(
-      useMaterial3: true,
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: const Color(0xFF6AA8E8),
-        brightness: brightness,
-      ),
-    ),
-    supportedLocales: AppLocalizations.supportedLocales,
-    localizationsDelegates: const [
-      AppLocalizations.delegate,
-      GlobalMaterialLocalizations.delegate,
-      GlobalWidgetsLocalizations.delegate,
-      GlobalCupertinoLocalizations.delegate,
-    ],
-    builder: (context, child) => MediaQuery(
-      data: MediaQuery.of(context)
-          .copyWith(disableAnimations: disableAnimations),
-      child: RepaintBoundary(key: _captureKey, child: child!),
-    ),
-    home: Scaffold(
-      body: Align(
-        alignment: Alignment.bottomCenter,
-        child: ChatComposerWidget(
-          conversationId: 'refs-test-conversation',
-          assistantId: 'assistant-test',
-          skillIds: skillIds,
-          initialDraftText: initialText,
-          initialDraftInlineReferences: initialDraftInlineReferences,
-          editingMessageId: editingMessageId,
-          editingMessageText: editingMessageText,
-          editingReferencedSkillIds: editingReferencedSkillIds,
-          editingReferencedSkillNames: editingReferencedSkillNames,
-          editingInlineReferences: editingInlineReferences,
-          onSend: (text, attachments) async {},
-          onSendWithReferences:
-              onSendWithReferences ??
-              (text, attachments, skills, tools, references) async => true,
-          onStop: () {},
-          onEnabledToolsChanged: (_) {},
-          modelNames: const ['model-a'],
-          selectedModelIndex: 0,
-          onModelSelected: (_) {},
-          mcpTools: tools,
+  )? onSendWithReferences,
+}) =>
+    ProviderScope(
+      overrides: [
+        streamingConversationsProvider.overrideWith((ref) => const {}),
+        conversationsProvider.overrideWith((ref) => ConversationsNotifier(ref)),
+        activeConversationIdProvider.overrideWith(
+          (ref) => 'refs-test-conversation',
+        ),
+        providerEntriesProvider
+            .overrideWith((ref) => ProviderEntriesNotifier()),
+      ],
+      child: MaterialApp(
+        theme: ThemeData(
+          useMaterial3: true,
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: const Color(0xFF6AA8E8),
+            brightness: brightness,
+          ),
+        ),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(disableAnimations: disableAnimations),
+          child: RepaintBoundary(key: _captureKey, child: child!),
+        ),
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.bottomCenter,
+            child: ChatComposerWidget(
+              conversationId: 'refs-test-conversation',
+              assistantId: 'assistant-test',
+              skillIds: skillIds,
+              initialDraftText: initialText,
+              initialDraftInlineReferences: initialDraftInlineReferences,
+              editingMessageId: editingMessageId,
+              editingMessageText: editingMessageText,
+              editingReferencedSkillIds: editingReferencedSkillIds,
+              editingReferencedSkillNames: editingReferencedSkillNames,
+              editingInlineReferences: editingInlineReferences,
+              onSend: (text, attachments) async {},
+              onSendWithReferences: onSendWithReferences ??
+                  (text, attachments, skills, tools, references) async => true,
+              onStop: () {},
+              onEnabledToolsChanged: (_) {},
+              modelNames: const ['model-a'],
+              selectedModelIndex: 0,
+              onModelSelected: (_) {},
+              mcpTools: tools,
+            ),
+          ),
         ),
       ),
-    ),
-  ),
-);
+    );
 
 Future<void> _captureIfRequested(WidgetTester tester, String fileName) async {
   final directory = Platform.environment['MESSAGE_REFS_SCREENSHOT_DIR'];
@@ -352,8 +353,8 @@ void main() {
           widget is Align &&
           widget.key is ValueKey<String> &&
           (widget.key! as ValueKey<String>).value.startsWith(
-            'inline-reference-motion-',
-          ),
+                'inline-reference-motion-',
+              ),
     );
     expect(enteringReference, findsOneWidget);
     final enterWidth = tester.widget<Align>(enteringReference).widthFactor!;
@@ -375,8 +376,8 @@ void main() {
           widget is Align &&
           widget.key is ValueKey<String> &&
           (widget.key! as ValueKey<String>).value.startsWith(
-            'inline-reference-motion-',
-          ),
+                'inline-reference-motion-',
+              ),
     );
     expect(tester.widget<Align>(stableToken).widthFactor, 1);
     controller.value = TextEditingValue(
@@ -435,10 +436,10 @@ void main() {
         initialText: '@read',
         onSendWithReferences:
             (text, attachments, skills, tools, references) async {
-              sentText = text;
-              sentReferences = references;
-              return true;
-            },
+          sentText = text;
+          sentReferences = references;
+          return true;
+        },
       ),
     );
     await tester.pumpAndSettle();
@@ -573,8 +574,8 @@ void main() {
               widget is FadeTransition &&
               widget.key is ValueKey<String> &&
               (widget.key! as ValueKey<String>).value.startsWith(
-                'inline-reference-exit-',
-              ),
+                    'inline-reference-exit-',
+                  ),
         ),
         findsOneWidget,
       );
@@ -621,8 +622,8 @@ void main() {
             widget is FadeTransition &&
             widget.key is ValueKey<String> &&
             (widget.key! as ValueKey<String>).value.startsWith(
-              'inline-reference-exit-',
-            ),
+                  'inline-reference-exit-',
+                ),
       );
       expect(exitFade, findsOneWidget);
       final exitOpacity = tester.widget<FadeTransition>(exitFade).opacity.value;
@@ -633,8 +634,8 @@ void main() {
             widget is IgnorePointer &&
             widget.key is ValueKey<String> &&
             (widget.key! as ValueKey<String>).value.startsWith(
-              'inline-reference-exit-pointer-',
-            ),
+                  'inline-reference-exit-pointer-',
+                ),
       );
       expect(tester.widget<IgnorePointer>(exitPointer).ignoring, isTrue);
       final exitSemantics = find.byWidgetPredicate(
@@ -642,8 +643,8 @@ void main() {
             widget is ExcludeSemantics &&
             widget.key is ValueKey<String> &&
             (widget.key! as ValueKey<String>).value.startsWith(
-              'inline-reference-exit-semantics-',
-            ),
+                  'inline-reference-exit-semantics-',
+                ),
       );
       expect(tester.widget<ExcludeSemantics>(exitSemantics).excluding, isTrue);
       final span = controller.buildTextSpan(
@@ -691,9 +692,8 @@ void main() {
     final oldTailCaret = editable.getLocalRectForCaret(
       const TextPosition(offset: 20),
     );
-    final oldTail = editable
-        .localToGlobal(Offset(oldTailCaret.left, oldTailCaret.top))
-        .dx;
+    final oldTail =
+        editable.localToGlobal(Offset(oldTailCaret.left, oldTailCaret.top)).dx;
 
     controller.value = const TextEditingValue(
       text: 'left  tail',
@@ -709,9 +709,8 @@ void main() {
     final newTailCaret = editable.getLocalRectForCaret(
       const TextPosition(offset: 5),
     );
-    final newTail = editable
-        .localToGlobal(Offset(newTailCaret.left, newTailCaret.top))
-        .dx;
+    final newTail =
+        editable.localToGlobal(Offset(newTailCaret.left, newTailCaret.top)).dx;
     expect(intermediateLeft, lessThan(oldTail));
     expect(intermediateLeft, greaterThan(newTail));
 
@@ -825,9 +824,8 @@ void main() {
           const TextSelection(baseOffset: 5, extentOffset: 6),
         )
         .single;
-    final oldLeft = editable
-        .localToGlobal(Offset(oldTailBox.left, oldTailBox.top))
-        .dx;
+    final oldLeft =
+        editable.localToGlobal(Offset(oldTailBox.left, oldTailBox.top)).dx;
 
     controller.value = const TextEditingValue(
       text: 'top  first line\nsecond line',
@@ -845,9 +843,8 @@ void main() {
           const TextSelection(baseOffset: 4, extentOffset: 5),
         )
         .single;
-    final newLeft = editable
-        .localToGlobal(Offset(newTailBox.left, newTailBox.top))
-        .dx;
+    final newLeft =
+        editable.localToGlobal(Offset(newTailBox.left, newTailBox.top)).dx;
     expect(movingLeft, isNot(closeTo(oldLeft, 1)));
     expect(movingLeft, isNot(closeTo(newLeft, 1)));
     expect(
@@ -984,9 +981,8 @@ void main() {
           TextSelection(baseOffset: 3, extentOffset: controller.text.length),
         )
         .first;
-    final oldSuffixLeft = editable
-        .localToGlobal(Offset(oldSuffixBox.left, oldSuffixBox.top))
-        .dx;
+    final oldSuffixLeft =
+        editable.localToGlobal(Offset(oldSuffixBox.left, oldSuffixBox.top)).dx;
 
     await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
     await tester.pump();
@@ -1061,9 +1057,8 @@ void main() {
           const TextSelection(baseOffset: 6, extentOffset: 7),
         )
         .single;
-    final finalLeft = editable
-        .localToGlobal(Offset(finalTail.left, finalTail.top))
-        .dx;
+    final finalLeft =
+        editable.localToGlobal(Offset(finalTail.left, finalTail.top)).dx;
     expect(intermediateLeft, isNot(closeTo(finalLeft, 1)));
 
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
@@ -1106,9 +1101,8 @@ void main() {
           const TextSelection(baseOffset: 7, extentOffset: 8),
         )
         .single;
-    final oldTail = editable
-        .localToGlobal(Offset(oldTailBox.left, oldTailBox.top))
-        .dx;
+    final oldTail =
+        editable.localToGlobal(Offset(oldTailBox.left, oldTailBox.top)).dx;
 
     await tester.tap(find.text('Writing Polish'));
     await tester.pump();
@@ -1300,8 +1294,7 @@ void main() {
             name: 'Writing Polish',
             skill: true,
             start: legacyText.indexOf('✧ Writing Polish'),
-            end:
-                legacyText.indexOf('✧ Writing Polish') +
+            end: legacyText.indexOf('✧ Writing Polish') +
                 '✧ Writing Polish'.length,
           ),
           InlineMessageReference(

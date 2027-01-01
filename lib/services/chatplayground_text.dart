@@ -47,7 +47,8 @@ Map<String, Object?> chatPlaygroundRequest({
 Future<String> chatPlaygroundText(
   Stream<List<int>> bytes, {
   required String chatId,
-}) => chatPlaygroundChunks(bytes, chatId: chatId).join();
+}) =>
+    chatPlaygroundChunks(bytes, chatId: chatId).join();
 
 Stream<String> chatPlaygroundChunks(
   Stream<List<int>> bytes, {

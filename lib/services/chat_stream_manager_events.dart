@@ -43,7 +43,8 @@ extension _ChatStreamManagerEventsExt on ChatStreamManager {
     switch (event) {
       case InputTranscriptEvent e:
         final target = state.historyOnSuccess ?? state.history;
-        final index = target.lastIndexWhere((message) => message.role == 'user');
+        final index =
+            target.lastIndexWhere((message) => message.role == 'user');
         if (index >= 0) {
           final updated = target[index].withInputTranscript(e.text);
           target[index] = updated;
@@ -69,7 +70,7 @@ extension _ChatStreamManagerEventsExt on ChatStreamManager {
         final now = DateTime.now();
         if (state._currentTextAppendCount == 0 ||
             now.difference(state.lastTextUpdate) >=
-            ChatStreamManager._textThrottle) {
+                ChatStreamManager._textThrottle) {
           _flushTextDelta(state, convId);
         } else {
           _scheduleTextFlush(state, convId);
@@ -194,9 +195,8 @@ extension _ChatStreamManagerEventsExt on ChatStreamManager {
         for (var i = 0; i < state.toolCalls.length; i++) {
           if (state.toolCalls[i].id == e.toolCallId) {
             state.toolCalls[i] = state.toolCalls[i].copyWith(
-              status: e.isError
-                  ? ToolCallStatus.error
-                  : ToolCallStatus.completed,
+              status:
+                  e.isError ? ToolCallStatus.error : ToolCallStatus.completed,
               result: e.result,
               loadedSkillId: e.loadedSkillId,
               loadedSkillName: e.loadedSkillName,

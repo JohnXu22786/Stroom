@@ -21,13 +21,11 @@ Stream<AIStreamEvent> sendUcPersona({
   required CancelToken cancelToken,
   DateTime Function()? clock,
   Future<RealtimeChannelConnection> Function(
-        Uri,
-        Map<String, String>,
-        Duration, {
-        bool followRedirects,
-      })
-      connect =
-      connectRealtimeChannel,
+    Uri,
+    Map<String, String>,
+    Duration, {
+    bool followRedirects,
+  }) connect = connectRealtimeChannel,
 }) {
   if (!RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(uid)) throw const FormatException();
   final message = ucPersonaFrame(
@@ -43,11 +41,11 @@ Stream<AIStreamEvent> sendUcPersona({
     try {
       final cancelled = cancelToken.whenCancel.then<void>((_) {});
       Future<String> read() => Future.any([
-        credential(),
-        cancelled.then<String>(
-          (_) => throw const LlmConnectorRequestCancelled(),
-        ),
-      ]).timeout(const Duration(seconds: 10));
+            credential(),
+            cancelled.then<String>(
+              (_) => throw const LlmConnectorRequestCancelled(),
+            ),
+          ]).timeout(const Duration(seconds: 10));
       final jwt = await read();
       if (cancelToken.isCancelled) throw const LlmConnectorRequestCancelled();
       if (ucSessionUid(jwt, now: clock?.call()) != uid) {

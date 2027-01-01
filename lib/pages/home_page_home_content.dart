@@ -199,39 +199,42 @@ extension _HomePageHomeContentExt on _HomePageState {
       borderRadius: BorderRadius.circular(24),
       child: Padding(
         padding: const EdgeInsets.all(3),
-        child: Row(textDirection: TextDirection.ltr,
-            mainAxisSize: MainAxisSize.min, children: [
-          for (var index = 0; index < 2; index++)
-            Semantics(
-              button: true,
-              selected: _toolsListView == (index == 1),
-              label: labels[index],
-              child: Tooltip(
-                message: labels[index],
-                child: InkWell(
-                  key: ValueKey(index == 0
-                      ? 'home-tools-grid-view'
-                      : 'home-tools-list-view'),
-                  borderRadius: BorderRadius.circular(20),
-                  onTap: () => _setToolsListView(index == 1),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 150),
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: _toolsListView == (index == 1)
-                          ? theme.colorScheme.onSurface.withValues(alpha: 0.11)
-                          : Colors.transparent,
+        child: Row(
+            textDirection: TextDirection.ltr,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var index = 0; index < 2; index++)
+                Semantics(
+                  button: true,
+                  selected: _toolsListView == (index == 1),
+                  label: labels[index],
+                  child: Tooltip(
+                    message: labels[index],
+                    child: InkWell(
+                      key: ValueKey(index == 0
+                          ? 'home-tools-grid-view'
+                          : 'home-tools-list-view'),
                       borderRadius: BorderRadius.circular(20),
+                      onTap: () => _setToolsListView(index == 1),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 150),
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          color: _toolsListView == (index == 1)
+                              ? theme.colorScheme.onSurface
+                                  .withValues(alpha: 0.11)
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Icon(icons[index],
+                            size: 20,
+                            color: theme.colorScheme.onSurfaceVariant),
+                      ),
                     ),
-                    child: Icon(icons[index],
-                        size: 20,
-                        color: theme.colorScheme.onSurfaceVariant),
                   ),
                 ),
-              ),
-            ),
-        ]),
+            ]),
       ),
     );
   }
@@ -241,8 +244,13 @@ extension _HomePageHomeContentExt on _HomePageState {
       {required bool wide, required bool compact, required double cellWidth}) {
     final strings = AppLocalizations.of(context)!;
     final tools = [
-      (Icons.text_snippet, strings.homeOcrTitle, strings.homeOcrDescription,
-        Colors.teal, const OcrPage()),
+      (
+        Icons.text_snippet,
+        strings.homeOcrTitle,
+        strings.homeOcrDescription,
+        Colors.teal,
+        const OcrPage()
+      ),
       (
         Icons.multitrack_audio,
         strings.homeAsrTitle,
@@ -311,7 +319,8 @@ extension _HomePageHomeContentExt on _HomePageState {
                   Divider(
                     height: 1,
                     indent: 48,
-                    color: theme.colorScheme.outlineVariant.withValues(alpha: 0.55),
+                    color: theme.colorScheme.outlineVariant
+                        .withValues(alpha: 0.55),
                   ),
                 _buildToolListRow(tools[index], wide: wide),
               ],
@@ -407,13 +416,12 @@ extension _HomePageHomeContentExt on _HomePageState {
       {required bool wide}) {
     final (icon, label, description, accent, page) = tool;
     final theme = Theme.of(context);
-    final color = theme.brightness == Brightness.dark
-        ? accent.shade200
-        : accent.shade800;
+    final color =
+        theme.brightness == Brightness.dark ? accent.shade200 : accent.shade800;
     return InkWell(
       borderRadius: BorderRadius.circular(10),
-      onTap: () => Navigator.push(
-          context, MaterialPageRoute(builder: (_) => page)),
+      onTap: () =>
+          Navigator.push(context, MaterialPageRoute(builder: (_) => page)),
       child: Padding(
         padding: EdgeInsets.symmetric(vertical: wide ? 9 : 8, horizontal: 2),
         child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
@@ -439,8 +447,8 @@ extension _HomePageHomeContentExt on _HomePageState {
                 const SizedBox(height: 1),
                 Text(description,
                     softWrap: true,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant)),
+                    style: theme.textTheme.bodySmall
+                        ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
               ],
             ),
           ),
@@ -475,8 +483,7 @@ extension _HomePageHomeContentExt on _HomePageState {
                   AppLocalizations.of(context)!.homeTaskFlowTitle,
                   maxLines: 2,
                   style: theme.textTheme.titleMedium?.copyWith(
-                      color: cs.onSurface,
-                      fontWeight: FontWeight.bold),
+                      color: cs.onSurface, fontWeight: FontWeight.bold),
                 ),
                 Container(
                   padding:

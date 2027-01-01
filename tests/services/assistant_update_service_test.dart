@@ -134,7 +134,8 @@ void main() {
       );
       expect(
         AssistantUpdateService.shouldCheckOnOpen(
-          Assistant(name: 'Manual', prompt: 'Prompt', remoteUpdatePolicy: 'off'),
+          Assistant(
+              name: 'Manual', prompt: 'Prompt', remoteUpdatePolicy: 'off'),
           manual: true,
         ),
         isTrue,
@@ -169,7 +170,10 @@ void main() {
       );
       expect(
         AssistantUpdateService.shouldAutoApply(
-          assistant: Assistant(name: 'New preference', prompt: 'Prompt', remoteUpdatePolicy: 'notify'),
+          assistant: Assistant(
+              name: 'New preference',
+              prompt: 'Prompt',
+              remoteUpdatePolicy: 'notify'),
           officialVersionIsHigher: false,
           promptEdited: false,
           promptChanged: false,
@@ -179,7 +183,8 @@ void main() {
       );
       expect(
         AssistantUpdateService.shouldAutoApply(
-          assistant: Assistant(name: 'Official', prompt: 'Prompt', official: true),
+          assistant:
+              Assistant(name: 'Official', prompt: 'Prompt', official: true),
           officialVersionIsHigher: true,
           promptEdited: false,
           promptChanged: false,
@@ -189,7 +194,8 @@ void main() {
       );
       expect(
         AssistantUpdateService.shouldAutoApply(
-          assistant: Assistant(name: 'Official', prompt: 'Prompt', official: true),
+          assistant:
+              Assistant(name: 'Official', prompt: 'Prompt', official: true),
           officialVersionIsHigher: true,
           promptEdited: false,
           promptChanged: true,
@@ -376,7 +382,8 @@ void main() {
       expect(update!.definition.skills.single.body, 'Check primary sources.');
     });
 
-    test('does not repeat skill prompts without a legacy source baseline', () async {
+    test('does not repeat skill prompts without a legacy source baseline',
+        () async {
       final body = jsonEncode({
         'schemaVersion': 1,
         'id': 'stroom.test',
@@ -474,7 +481,8 @@ void main() {
       expect(update!.definition.skills.single.body, 'Check primary sources.');
     });
 
-    test('detects the first remote skill on a legacy assistant without digest', () async {
+    test('detects the first remote skill on a legacy assistant without digest',
+        () async {
       final body = jsonEncode({
         'schemaVersion': 1,
         'id': 'stroom.test',

@@ -67,15 +67,14 @@ List<String> _mergeAssistantSkillIds(Assistant current, Assistant next) {
   final currentOwned = current.skills.map((skill) => skill.id).toSet();
   final nextEnabledIds = <String>{};
   for (final nextSkill in next.skills) {
-    final previousSkill = current.skills
-            .where((skill) => skill.id == nextSkill.id)
-            .firstOrNull ??
-        current.skills
-            .where(
-              (skill) =>
-                  skill.name.toLowerCase() == nextSkill.name.toLowerCase(),
-            )
-            .firstOrNull;
+    final previousSkill =
+        current.skills.where((skill) => skill.id == nextSkill.id).firstOrNull ??
+            current.skills
+                .where(
+                  (skill) =>
+                      skill.name.toLowerCase() == nextSkill.name.toLowerCase(),
+                )
+                .firstOrNull;
     if (previousSkill == null || current.skillIds.contains(previousSkill.id)) {
       nextEnabledIds.add(nextSkill.id);
     }
@@ -179,7 +178,6 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
     // between the two providers. See conversation_provider.dart.
   }
 
-
   Future<bool> _backupCorruptAssistantData(
     SharedPreferences prefs,
     String corruptJson,
@@ -255,8 +253,10 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         if (currentIndex >= 0 && identical(state[currentIndex], draft)) {
           state = [
             for (var i = 0; i < state.length; i++)
-              if (i != currentIndex) state[i]
-              else if (previousAssistant != null) previousAssistant,
+              if (i != currentIndex)
+                state[i]
+              else if (previousAssistant != null)
+                previousAssistant,
           ];
         }
       }
@@ -527,7 +527,8 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         skills: skills ?? assistant.skills,
         skillIds: skills == null
             ? assistant.skillIds
-            : _mergeAssistantSkillIds(assistant, assistant.copyWith(skills: skills)),
+            : _mergeAssistantSkillIds(
+                assistant, assistant.copyWith(skills: skills)),
         remoteMetadata: metadata,
         previousPrompt: assistant.prompt,
         previousRemoteSkills: assistant.skills,

@@ -104,9 +104,8 @@ Stream<AIStreamEvent> sendVeniceWeb({
             'Origin': origin,
             'Referer': '$origin/',
             'Authorization': 'Bearer $jwt',
-            'x-venice-request-timestamp-ms': DateTime.now()
-                .millisecondsSinceEpoch
-                .toString(),
+            'x-venice-request-timestamp-ms':
+                DateTime.now().millisecondsSinceEpoch.toString(),
             'x-venice-version': 'interface@web',
             'x-venice-middleface-version': 'outerface@web',
           },

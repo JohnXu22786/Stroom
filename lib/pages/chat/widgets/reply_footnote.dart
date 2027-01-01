@@ -46,7 +46,9 @@ Widget? replyFootnote(
       (values?.lastIndexWhere((s) => s.trim().isNotEmpty) ?? -1) + 1;
   // Legacy histories discard empty slots, so their section count is
   // unreliable when there are tools but no validated round boundaries.
-  final starts = message.toolCalls?.requestRoundStarts(message.toolCallRoundStarts) ?? const <int>[];
+  final starts =
+      message.toolCalls?.requestRoundStarts(message.toolCallRoundStarts) ??
+          const <int>[];
   final toolRounds =
       hasValidToolCallRoundStarts(tools, starts) ? starts.length : 0;
   final steps = max(

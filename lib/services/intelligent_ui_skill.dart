@@ -17,12 +17,12 @@ const String kIntelligentUiSkillDescription =
 /// only when the skill is actually activated for a request.
 class IntelligentUiSkill {
   static LocalSkill get listing => const LocalSkill(
-    id: kIntelligentUiSkillId,
-    name: kIntelligentUiSkillName,
-    description: kIntelligentUiSkillDescription,
-    body: '',
-    defaultAllAssistants: true,
-  );
+        id: kIntelligentUiSkillId,
+        name: kIntelligentUiSkillName,
+        description: kIntelligentUiSkillDescription,
+        body: '',
+        defaultAllAssistants: true,
+      );
 
   static String loadInstructions() => _prompt;
 
@@ -43,7 +43,8 @@ class IntelligentUiSkill {
     // only actions the chat host actually implements.
     final registry = library.systemPrompt(
       const PromptOptions(
-        preamble: 'OpenUI Lang is used only inside fenced openui blocks. Mix blocks with ordinary Markdown outside them.',
+        preamble:
+            'OpenUI Lang is used only inside fenced openui blocks. Mix blocks with ordinary Markdown outside them.',
         bindings: true,
         toolCalls: false,
         builtinFunctions: true,
@@ -51,17 +52,14 @@ class IntelligentUiSkill {
     );
     final actions = registry.indexOf('## Action —');
     final streaming = registry.indexOf('## Hoisting');
-    final instructions = registry
-        .replaceRange(actions, streaming, r"""
+    final instructions = registry.replaceRange(actions, streaming, r"""
 ## Action — Button Behavior
 Use @Set($variable, value) and @Reset($variable) for local changes.
 Button("Ask", @ToAssistant("Tell me more")) puts visible text into an editable draft.
 Include relevant input values in that message. No hidden context or automatic sending.
 Use explicit actions, never navigation or clipboard actions.
 
-""")
-        .replaceAll(', @OpenUrl', '')
-        .replaceAll(', @CopyToClipboard', '');
+""").replaceAll(', @OpenUrl', '').replaceAll(', @CopyToClipboard', '');
     return '''# Intelligent UI
 
 Use OpenUI Lang only when an interactive or visual presentation helps. Mix ordinary Markdown with fenced OpenUI blocks. Each block must use exactly this form:

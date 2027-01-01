@@ -15,8 +15,8 @@ class _Adapter extends _Grant with DeepSeekPersonalAdapter {
   Dio openDeepSeekClient(String credential, CancelToken? cancelToken) => client;
   @override
   Map<String, DeepSeekChatMode> deepSeekModesFor(String credential) => {
-    'model': DeepSeekChatMode.standard,
-  };
+        'model': DeepSeekChatMode.standard,
+      };
 }
 
 class _BrokenAdapter extends _Adapter {
@@ -107,10 +107,10 @@ void main() {
               'expired' => isA<LlmConnectorAuthenticationRequired>(),
               'limited' => isA<DeepSeekRateLimited>(),
               _ => isA<StateError>().having(
-                (e) => e.message,
-                'message',
-                'DeepSeek response failed',
-              ),
+                  (e) => e.message,
+                  'message',
+                  'DeepSeek response failed',
+                ),
             },
             predicate((Object error) => !error.toString().contains('private')),
           ),
@@ -135,7 +135,9 @@ void main() {
                   handler.resolve(Response<ResponseBody>(
                     requestOptions: request,
                     statusCode: 403,
-                    headers: Headers.fromMap({'content-type': ['application/json']}),
+                    headers: Headers.fromMap({
+                      'content-type': ['application/json']
+                    }),
                     data: ResponseBody.fromString('{}', 403),
                   ));
                   return;

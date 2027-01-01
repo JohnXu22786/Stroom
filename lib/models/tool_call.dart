@@ -46,34 +46,35 @@ class ToolCallData {
     bool? presentationOnly,
     String? skillContentSnapshot,
     bool clearSkillContentSnapshot = false,
-  }) => ToolCallData(
-    id: id,
-    name: name,
-    arguments: arguments,
-    status: status ?? this.status,
-    result: result ?? this.result,
-    skillContentSnapshot: clearSkillContentSnapshot
-        ? null
-        : skillContentSnapshot ?? this.skillContentSnapshot,
-    loadedSkillId: loadedSkillId ?? _loadedSkillId,
-    loadedSkillName: loadedSkillName ?? this.loadedSkillName,
-    presentationOnly: presentationOnly ?? this.presentationOnly,
-    compactedAt: compactedAt ?? this.compactedAt,
-  );
+  }) =>
+      ToolCallData(
+        id: id,
+        name: name,
+        arguments: arguments,
+        status: status ?? this.status,
+        result: result ?? this.result,
+        skillContentSnapshot: clearSkillContentSnapshot
+            ? null
+            : skillContentSnapshot ?? this.skillContentSnapshot,
+        loadedSkillId: loadedSkillId ?? _loadedSkillId,
+        loadedSkillName: loadedSkillName ?? this.loadedSkillName,
+        presentationOnly: presentationOnly ?? this.presentationOnly,
+        compactedAt: compactedAt ?? this.compactedAt,
+      );
 
   Map<String, dynamic> toMap({bool includeSkillContentSnapshot = false}) => {
-    'id': id,
-    'name': name,
-    'arguments': arguments,
-    'status': status.name,
-    if (result != null) 'result': result,
-    if (includeSkillContentSnapshot && skillContentSnapshot != null)
-      'skillContentSnapshot': skillContentSnapshot,
-    if (_loadedSkillId != null) 'loadedSkillId': _loadedSkillId,
-    if (loadedSkillName != null) 'loadedSkillName': loadedSkillName,
-    if (presentationOnly) 'presentationOnly': true,
-    if (compactedAt != null) 'compactedAt': compactedAt!.toIso8601String(),
-  };
+        'id': id,
+        'name': name,
+        'arguments': arguments,
+        'status': status.name,
+        if (result != null) 'result': result,
+        if (includeSkillContentSnapshot && skillContentSnapshot != null)
+          'skillContentSnapshot': skillContentSnapshot,
+        if (_loadedSkillId != null) 'loadedSkillId': _loadedSkillId,
+        if (loadedSkillName != null) 'loadedSkillName': loadedSkillName,
+        if (presentationOnly) 'presentationOnly': true,
+        if (compactedAt != null) 'compactedAt': compactedAt!.toIso8601String(),
+      };
 
   factory ToolCallData.fromMap(Map<String, dynamic> map) {
     // Parse arguments defensively: handle null, non-Map, or Map types.

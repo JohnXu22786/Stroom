@@ -33,7 +33,8 @@ class _RedirectAdapter implements HttpClientAdapter {
 }
 
 void main() {
-  test('media connectivity uses a read-only versioned models request', () async {
+  test('media connectivity uses a read-only versioned models request',
+      () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => server.close(force: true));
     server.listen((request) async {
@@ -63,7 +64,8 @@ void main() {
     expect(result.details, contains('HTTP 200'));
   });
 
-  test('media connectivity does not follow credential-bearing redirects', () async {
+  test('media connectivity does not follow credential-bearing redirects',
+      () async {
     final adapter = _RedirectAdapter();
     final dio = Dio()..httpClientAdapter = adapter;
     final result = await ConnectivityTestService.runMediaProviderTest(
@@ -79,7 +81,8 @@ void main() {
 
     expect(result.succeeded, isFalse);
     expect(adapter.request?.method, 'GET');
-    expect(adapter.request?.uri.toString(), 'https://api.example.test/v1/models');
+    expect(
+        adapter.request?.uri.toString(), 'https://api.example.test/v1/models');
     expect(adapter.request?.followRedirects, isFalse);
     expect(
       adapter.request?.headers[HttpHeaders.authorizationHeader],

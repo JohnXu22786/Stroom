@@ -45,9 +45,8 @@ List<int> _message(Map<int, Object> fields) {
       bytes.addAll([..._varint(key * 8), ..._varint(v)]);
       return;
     }
-    final payload = v is String
-        ? utf8.encode(v)
-        : _message(v as Map<int, Object>);
+    final payload =
+        v is String ? utf8.encode(v) : _message(v as Map<int, Object>);
     bytes.addAll([
       ..._varint(key * 8 + 2),
       ..._varint(payload.length),
@@ -116,8 +115,7 @@ Stream<AIStreamEvent> sendMuseWeb({
     Map<String, String>,
     Duration, {
     bool followRedirects,
-  })
-  connect,
+  }) connect,
 }) async* {
   const uuid = Uuid();
   final credentials = museSession(session);

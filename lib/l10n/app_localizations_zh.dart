@@ -27127,6 +27127,12 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get skillPickerSearch => '搜索技能';
 
   @override
+  String get chatReferenceSearch => '搜索技能或工具';
+
+  @override
+  String get chatReferenceNoMatches => '没有匹配的技能或工具。';
+
+  @override
   String skillPickerSelected(int count) {
     return '已选 $count 项';
   }
@@ -27407,6 +27413,21 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   }
 
   @override
+  String get capabilitiesAssistantScope => '助手使用范围';
+
+  @override
+  String get capabilitiesAssistantFollowGlobal => '跟随全局设置';
+
+  @override
+  String get capabilitiesAssistantEnabled => '仅此助手启用';
+
+  @override
+  String get capabilitiesAssistantDisabled => '仅此助手关闭';
+
+  @override
+  String get capabilitiesDisabledGlobally => '已全局关闭';
+
+  @override
   String skillLoadedLabel(String name) {
     return '已加载技能 · $name';
   }
@@ -27561,6 +27582,24 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get assistantImportAutomaticUpdatesHint => '检查已导入助手的更新。';
 
   @override
+  String get assistantUpdateSubscription => '订阅此助手的更新';
+
+  @override
+  String get assistantCheckForUpdates => '检查更新';
+
+  @override
+  String get assistantRestorePreviousVersion => '恢复上一版本';
+
+  @override
+  String get assistantUpdatePreferenceSaveFailed => '无法保存更新订阅设置';
+
+  @override
+  String get assistantRestoreSaveFailed => '无法保存已恢复的助手版本';
+
+  @override
+  String get assistantPreviousVersionRestored => '已恢复上一版本';
+
+  @override
   String get assistantImportSafetyReview => '安全审查';
 
   @override
@@ -27577,6 +27616,115 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get assistantGoToChat => '去聊天';
+
+  @override
+  String get assistantMarketAdded => '助手已添加';
+
+  @override
+  String get assistantMarketGoToChat => '去聊天';
+
+  @override
+  String get assistantMarketRetry => '重试';
+
+  @override
+  String get assistantMarketSearchOfficial => '搜索官方助手';
+
+  @override
+  String get assistantMarketRefreshCatalog => '刷新目录';
+
+  @override
+  String get assistantMarketUnavailable => '暂时无法加载官方助手';
+
+  @override
+  String get assistantMarketNoMatches => '没有匹配的助手';
+
+  @override
+  String get assistantMarketPromptPreview => '提示词预览';
+
+  @override
+  String get assistantMarketAddAssistant => '添加助手';
+
+  @override
+  String get assistantImportPasteLink => '粘贴链接';
+
+  @override
+  String get assistantImportPasteHelp => '粘贴单个助手的 HTTPS 链接，预览后即可添加。';
+
+  @override
+  String get assistantImportWebLimit => '网页版仅支持官方助手目录；直接链接导入仅在桌面和移动端可用。';
+
+  @override
+  String get assistantImportPreviewAssistant => '预览助手';
+
+  @override
+  String get assistantImportAlreadyCurrent => '此助手已是最新版本。';
+
+  @override
+  String get assistantImportReviewUpdate => '确认更新助手';
+
+  @override
+  String get assistantImportCurrentPrompt => '当前提示词';
+
+  @override
+  String get assistantImportNewPrompt => '新提示词';
+
+  @override
+  String get assistantImportUpdateAction => '更新';
+
+  @override
+  String get assistantImportUpdateFailed => '更新助手失败，请重试。';
+
+  @override
+  String get assistantImportAdded => '助手已添加';
+
+  @override
+  String get assistantImportFormatGuide => '查看文件格式示例';
+
+  @override
+  String get assistantImportFormatTitle => '助手文件格式';
+
+  @override
+  String get assistantImportStep1Title => '创建助手文件';
+
+  @override
+  String get assistantImportStep1Description => '创建 Markdown 文件，每个文件只包含一个助手。';
+
+  @override
+  String get assistantImportStep2Title => '发布 HTTPS 链接';
+
+  @override
+  String get assistantImportStep2Description => '使用公开的 HTTPS 地址；打开链接应直接显示文件内容。';
+
+  @override
+  String get assistantImportStep3Title => '发布更新';
+
+  @override
+  String get assistantImportStep3Description =>
+      '保持 URL 和 id 不变，修改文件后递增 version。';
+
+  @override
+  String get assistantImportExampleCopied => '示例已复制';
+
+  @override
+  String get assistantImportCopyExample => '复制示例';
+
+  @override
+  String get assistantImportFullPrompt => '完整提示词';
+
+  @override
+  String get assistantImportSeeFullPrompt => '查看全文';
+
+  @override
+  String get assistantImportSkillsLabel => '专属技能';
+
+  @override
+  String get assistantImportSubscribeTitle => '订阅此助手的更新';
+
+  @override
+  String get assistantImportSubscribeDescription => '有新版本时提醒我，由我确认更新。';
+
+  @override
+  String get assistantMarketCachedFailure => '离线显示缓存目录，刷新失败。';
 
   @override
   String get llmCliLogin => '通过浏览器登录';

@@ -64,8 +64,8 @@ Map<String, ChatPlaygroundBot> chatPlaygroundCatalog(
     final known = verified[id];
     final endpoint = row.containsKey('endpoint')
         ? ChatPlaygroundEndpoint.values
-              .where((e) => e.name == row['endpoint'])
-              .firstOrNull
+            .where((e) => e.name == row['endpoint'])
+            .firstOrNull
         : known?.endpoint;
     if (endpoint == null) continue;
     final bot = (model: model, endpoint: endpoint);
@@ -78,7 +78,8 @@ Future<Map<String, ChatPlaygroundBot>> listChatPlaygroundModels({
   required Dio client,
   required CancelToken token,
   required Future<String> Function() credential,
-}) => _withCatalog(client, token, credential, (bots, _, _, _) async => bots);
+}) =>
+    _withCatalog(client, token, credential, (bots, _, _, _) async => bots);
 
 /// The caller supplies a verified bot mapping and an account-scoped client.
 Future<String> sendChatPlayground({
@@ -90,17 +91,18 @@ Future<String> sendChatPlayground({
   required String model,
   required List<Map<String, String>> messages,
   bool requireExplicitEndpoint = false,
-}) => _streamChatPlayground(
-  client: client,
-  token: token,
-  credential: credential,
-  endpoint: endpoint,
-  botId: botId,
-  model: model,
-  messages: messages,
-  requireExplicitEndpoint: requireExplicitEndpoint,
-  streaming: false,
-).join();
+}) =>
+    _streamChatPlayground(
+      client: client,
+      token: token,
+      credential: credential,
+      endpoint: endpoint,
+      botId: botId,
+      model: model,
+      messages: messages,
+      requireExplicitEndpoint: requireExplicitEndpoint,
+      streaming: false,
+    ).join();
 Stream<String> _streamChatPlayground({
   required Dio client,
   required CancelToken token,
@@ -171,8 +173,7 @@ Future<T> _withCatalog<T>(
     Options Function(ResponseType),
     void Function(int?),
     void Function(),
-  )
-  use, {
+  ) use, {
   Map<String, ChatPlaygroundBot> verified = const {},
 }) async {
   void check() {
@@ -187,18 +188,17 @@ Future<T> _withCatalog<T>(
       throw const LlmConnectorAuthenticationRequired();
     }
     Options options(ResponseType type) => Options(
-      responseType: type,
-      contentType: type == ResponseType.stream
-          ? 'text/plain;charset=UTF-8'
-          : null,
-      headers: {
-        'Authorization': 'Bearer $secret',
-        'Origin': 'https://app.chatplayground.ai',
-        'Referer': 'https://app.chatplayground.ai/',
-      },
-      followRedirects: false,
-      validateStatus: (_) => true,
-    );
+          responseType: type,
+          contentType:
+              type == ResponseType.stream ? 'text/plain;charset=UTF-8' : null,
+          headers: {
+            'Authorization': 'Bearer $secret',
+            'Origin': 'https://app.chatplayground.ai',
+            'Referer': 'https://app.chatplayground.ai/',
+          },
+          followRedirects: false,
+          validateStatus: (_) => true,
+        );
     void validate(int? status) {
       check();
       if (status == 401) throw const LlmConnectorAuthenticationRequired();

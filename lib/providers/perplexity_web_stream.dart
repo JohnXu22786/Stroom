@@ -33,8 +33,7 @@ class _Workflow {
     final payload = value['payload'];
     final text = payload is Map ? payload['text_payload'] : null;
     if (((text is Map ? text['variant'] : null) ?? value['variant']) !=
-        'answer')
-      return;
+        'answer') return;
     final chunks = text is Map ? text['chunks'] : null;
     final content = text is Map ? text['text'] : null;
     if (chunks is List && chunks.isNotEmpty) {
@@ -73,8 +72,7 @@ class _Workflow {
     }
     if (diff is! Map ||
         diff['field'] != 'workflow_block' ||
-        diff['patches'] is! List)
-      invalid();
+        diff['patches'] is! List) invalid();
     for (final patch in diff['patches'] as List) {
       if (patch is! Map || patch['path'] is! String) invalid();
       final path = patch['path'] as String;
@@ -140,9 +138,8 @@ Stream<AIStreamEvent> decodePerplexityWeb(Stream<List<int>> bytes) async* {
         final event = line.substring(6).trim();
         if (event == 'error') throw StateError('Perplexity request failed');
         if (event == 'end_of_stream') {
-          final answer = workflow.items.isEmpty
-              ? parts.join()
-              : workflow.answer;
+          final answer =
+              workflow.items.isEmpty ? parts.join() : workflow.answer;
           if (answer.trim().isEmpty) break;
           yield AIStreamEvent(answer);
           return;

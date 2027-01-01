@@ -152,8 +152,8 @@ extension _ChatPageStreamingExt on _ChatPageState {
     final reasoningSections = manager.reasoningSectionsFor(activeConvId);
 
     AppLogService.info(
-        'ChatPage',
-        '[STREAM-RESTORE] _restoreStreamingState: conv=$activeConvId msgId=$msgId '
+      'ChatPage',
+      '[STREAM-RESTORE] _restoreStreamingState: conv=$activeConvId msgId=$msgId '
           'fullReplyLen=${fullReply.length} reasoningSectionsLen=${reasoningSections.length}',
     );
 
@@ -186,22 +186,20 @@ extension _ChatPageStreamingExt on _ChatPageState {
       ref.read(streamingTextSectionsProvider(activeConvId).notifier).state =
           List<String>.from(restoredTextChunks);
       ref
-              .read(streamingToolCallRoundStartsProvider(activeConvId).notifier)
+          .read(streamingToolCallRoundStartsProvider(activeConvId).notifier)
           .state = List<int>.from(
         ref
-              .read(chatStreamManagerProvider)
+            .read(chatStreamManagerProvider)
             .toolCallRoundStartsFor(activeConvId),
       );
-      ref
-          .read(streamingToolCallsProvider(activeConvId).notifier)
-          .state = List<ToolCallData>.from(
+      ref.read(streamingToolCallsProvider(activeConvId).notifier).state =
+          List<ToolCallData>.from(
         ref.read(chatStreamManagerProvider).toolCallsFor(activeConvId),
       );
       ref.read(streamingHasFirstTokenProvider(activeConvId).notifier).state =
           ref.read(chatStreamManagerProvider).hasFirstTokenFor(activeConvId);
-      ref.read(streamingReasoningProvider(activeConvId).notifier).state = ref
-          .read(chatStreamManagerProvider)
-          .reasoningBufferFor(activeConvId);
+      ref.read(streamingReasoningProvider(activeConvId).notifier).state =
+          ref.read(chatStreamManagerProvider).reasoningBufferFor(activeConvId);
     } catch (e) {
       debugPrint('[ChatPage] _restoreStreamingState provider set failed: $e');
     }
@@ -419,10 +417,8 @@ extension _ChatPageStreamingExt on _ChatPageState {
     }
     final entriesState = ref.read(providerEntriesProvider);
     final allTools = _adapter.getAllToolDefinitions();
-    var availableTools = allTools
-        .where((tool) {
-          final configId =
-              _adapter.mcpConfigIdForToolName(tool.name) ??
+    var availableTools = allTools.where((tool) {
+      final configId = _adapter.mcpConfigIdForToolName(tool.name) ??
           mcpConfigIdForToolName(tool.name, entriesState);
       return assistantAllowsTool(
             selectedAssistant,
@@ -434,15 +430,13 @@ extension _ChatPageStreamingExt on _ChatPageState {
             entriesState,
             mcpConfigId: configId,
           );
-        })
-        .toList(growable: false);
+    }).toList(growable: false);
     final authorizedSkillIds = selectedAssistant == null
         ? const <String>{}
         : await CapabilityPermissionStore.instance.allowedSkillIdsFor(
             selectedAssistant,
           );
-    final canOfferSkillTool =
-        selectedAssistant != null &&
+    final canOfferSkillTool = selectedAssistant != null &&
         authorizedSkillIds.isNotEmpty &&
         assistantAllowsTool(selectedAssistant, kLoadSkillToolName) &&
         toolIsGloballyAvailable(kLoadSkillToolName, entriesState) &&
@@ -467,23 +461,21 @@ extension _ChatPageStreamingExt on _ChatPageState {
       }
     }
     final filteredTools = availableTools.where((tool) {
-      final configId =
-          _adapter.mcpConfigIdForToolName(tool.name) ??
-              mcpConfigIdForToolName(tool.name, entriesState);
-          return assistantAllowsTool(
-                selectedAssistant,
-                tool.name,
-                mcpConfigId: configId,
-              ) &&
-              toolIsGloballyAvailable(
-                tool.name,
-                entriesState,
-                mcpConfigId: configId,
-              );
+      final configId = _adapter.mcpConfigIdForToolName(tool.name) ??
+          mcpConfigIdForToolName(tool.name, entriesState);
+      return assistantAllowsTool(
+            selectedAssistant,
+            tool.name,
+            mcpConfigId: configId,
+          ) &&
+          toolIsGloballyAvailable(
+            tool.name,
+            entriesState,
+            mcpConfigId: configId,
+          );
     }).toList();
-    final manualSkillIdsAllowed = manualSkillIds
-        .where(authorizedSkillIds.contains)
-        .toSet();
+    final manualSkillIdsAllowed =
+        manualSkillIds.where(authorizedSkillIds.contains).toSet();
     // Treat the manual prompt and its receipts atomically if access changed.
     if (manualSkillIdsAllowed.length != manualSkillIds.toSet().length ||
         manualSkillIdsAllowed.any(
@@ -491,9 +483,8 @@ extension _ChatPageStreamingExt on _ChatPageState {
         )) {
       manualSkillIdsAllowed.clear();
     }
-    final scopedManualSkillPrompt = manualSkillIdsAllowed.isEmpty
-        ? ''
-        : manualSkillPrompt;
+    final scopedManualSkillPrompt =
+        manualSkillIdsAllowed.isEmpty ? '' : manualSkillPrompt;
     final reasoning = ref.read(reasoningEnabledProvider);
     final reasoningEffort = ref.read(reasoningEffortProvider);
     final reasoningParamValues = ref.read(reasoningParamValuesProvider);
@@ -648,16 +639,14 @@ extension _ChatPageStreamingExt on _ChatPageState {
     // Guard: only update if the user is still viewing this conversation.
     // If they switched away mid-stream, _history now holds the OTHER
     // conversation's data and overwriting it would corrupt the display.
-    final pageOwnedStream =
-        _streamingMsgId == aiMsgId &&
+    final pageOwnedStream = _streamingMsgId == aiMsgId &&
         ref.read(activeConversationIdProvider) == effectiveConvId;
     // Stop clears the page-owned id immediately so an aborted manager result
     // cannot overwrite the live partial response with an incomplete result.
     // Once the real manager returns its persisted cancellation message, apply
     // that result too; otherwise edit/regenerate leaves _history stale after
     // the stop and subsequent actions cannot find the newly saved message.
-    final finalizedStoppedStream =
-        _streamingMsgId == null &&
+    final finalizedStoppedStream = _streamingMsgId == null &&
         result.assistantMessage?.isError == true &&
         ref.read(activeConversationIdProvider) == effectiveConvId;
     final shouldApplyStreamResult = pageOwnedStream || finalizedStoppedStream;
@@ -692,22 +681,19 @@ extension _ChatPageStreamingExt on _ChatPageState {
             '';
         ref
             .read(streamingHasFirstTokenProvider(effectiveConvId).notifier)
-                .state =
-            false;
+            .state = false;
         ref.read(streamingReasoningProvider(effectiveConvId).notifier).state =
             '';
         ref
-                .read(
-                  streamingReasoningAppendProvider(effectiveConvId).notifier,
-                )
-                .state =
-            null;
+            .read(
+              streamingReasoningAppendProvider(effectiveConvId).notifier,
+            )
+            .state = null;
         ref
-                .read(
-                  streamingReasoningSectionsProvider(effectiveConvId).notifier,
-                )
-                .state =
-            [];
+            .read(
+              streamingReasoningSectionsProvider(effectiveConvId).notifier,
+            )
+            .state = [];
         ref.read(streamingToolCallsProvider(effectiveConvId).notifier).state =
             [];
         ref
@@ -717,11 +703,9 @@ extension _ChatPageStreamingExt on _ChatPageState {
         ];
         ref
             .read(
-                  streamingToolCallRoundStartsProvider(effectiveConvId)
-                      .notifier,
-                )
-                .state =
-            [];
+              streamingToolCallRoundStartsProvider(effectiveConvId).notifier,
+            )
+            .state = [];
       } catch (e) {
         debugPrint('[ChatPage] post-stream provider cleanup failed: $e');
       }
@@ -730,8 +714,8 @@ extension _ChatPageStreamingExt on _ChatPageState {
     // Log stream completion for diagnostics
     try {
       await AppLogService.info(
-          'ChatPage',
-          '[STREAM-END] _startStreaming completed: result.history.length=${result.history.length}, '
+        'ChatPage',
+        '[STREAM-END] _startStreaming completed: result.history.length=${result.history.length}, '
             'toolCalls=${result.toolCalls.length}, roundStarts=${result.toolCallRoundStarts}',
       );
     } catch (_) {}
@@ -837,8 +821,7 @@ extension _ChatPageStreamingExt on _ChatPageState {
     if (convId == null) return;
 
     final segments = buildAgentChainSegments(
-      reasoningSections:
-          _reasoningContents[msgId] ??
+      reasoningSections: _reasoningContents[msgId] ??
           ref.read(streamingReasoningSectionsProvider(convId)),
       textChunks: ref.read(streamingTextSectionsProvider(convId)),
       toolCalls: ref.read(streamingToolCallsProvider(convId)),
@@ -912,12 +895,10 @@ extension _ChatPageStreamingExt on _ChatPageState {
       // id leaves the normal history reload to read that saved result instead
       // of replacing this live message with an incomplete result object.
       if (stoppedMsgId != null && convId != null && _controller != null) {
-        final partial = ref
-            .read(chatStreamManagerProvider)
-            .fullReplyFor(convId);
-        final textChunks = ref
-            .read(chatStreamManagerProvider)
-            .textChunksFor(convId);
+        final partial =
+            ref.read(chatStreamManagerProvider).fullReplyFor(convId);
+        final textChunks =
+            ref.read(chatStreamManagerProvider).textChunksFor(convId);
         final segments = List<MessageSegment>.from(
           _chatSegments[stoppedMsgId] ?? const [],
         );
@@ -934,8 +915,8 @@ extension _ChatPageStreamingExt on _ChatPageState {
         if (textChunks.isNotEmpty &&
             textChunks.last.isNotEmpty &&
             !segments.whereType<TextSegment>().any(
-              (s) => s.chunkIndex == textChunks.length - 1,
-            )) {
+                  (s) => s.chunkIndex == textChunks.length - 1,
+                )) {
           segments.add(
             TextSegment(textChunks.last, chunkIndex: textChunks.length - 1),
           );

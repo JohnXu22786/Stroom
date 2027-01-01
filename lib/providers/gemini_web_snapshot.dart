@@ -70,8 +70,7 @@ String geminiWebSnapshot(String raw, {bool requireComplete = false}) {
         if (inner case [_, _, _, _, [[_, final List chunks, ...], ...], ...]) {
           if (requireComplete) {
             final candidate = inner[4][0] as List;
-            complete =
-                candidate.length > 8 &&
+            complete = candidate.length > 8 &&
                 candidate[8] is List &&
                 candidate[8].isNotEmpty &&
                 candidate[8][0] == 2;

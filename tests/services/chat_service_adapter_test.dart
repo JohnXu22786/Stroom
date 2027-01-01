@@ -1135,8 +1135,8 @@ void main() {
       );
       expect(
         names,
-        contains('todowrite'),
-        reason: 'the switch must leave unrelated built-in tools available',
+        isNot(contains('todowrite')),
+        reason: 'the master switch also disables the managed Todo tool',
       );
 
       adapter.initializeBuiltinTools(
@@ -1155,7 +1155,7 @@ void main() {
       names = adapter.getAllToolDefinitions().map((tool) => tool.name).toSet();
       expect(
         names,
-        containsAll(searchToolNames),
+        containsAll({...searchToolNames, 'todowrite'}),
         reason: 're-enabling the switch must restore all search tools',
       );
     });

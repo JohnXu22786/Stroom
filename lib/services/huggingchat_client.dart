@@ -55,7 +55,8 @@ class HuggingChatClient extends http.BaseClient {
       final status = response.statusCode;
       if (status == null || status < 200 || status >= 300) {
         await response.data?.stream.listen(null).cancel();
-        throw DioException(requestOptions: response.requestOptions, response: response);
+        throw DioException(
+            requestOptions: response.requestOptions, response: response);
       }
       return http.StreamedResponse(response.data!.stream, status);
     } on DioException catch (error) {

@@ -145,10 +145,8 @@ void main() {
         final entry = Map<String, dynamic>.from(entries.first as Map);
         (entry['configs'] as List).cast<Map>().single['key'] = _secret;
         final source = jsonEncode(entries);
-        final preferences =
-            _MemoryLlmPreferences({'provider_entries': source})
-              ..writeThenFailKey =
-                  LlmAccountMigrationService.accountsPreferenceKey;
+        final preferences = _MemoryLlmPreferences({'provider_entries': source})
+          ..writeThenFailKey = LlmAccountMigrationService.accountsPreferenceKey;
         final credentials = _MemoryCredentialStore();
         final service = _service(preferences, credentials);
 
@@ -1507,8 +1505,8 @@ void main() {
         final source = _legacyProviderEntries();
         final preferences = _MemoryLlmPreferences({
           'provider_entries': source,
-        })..failNextWriteKey =
-            LlmAccountMigrationService.accountsPreferenceKey;
+        })
+          ..failNextWriteKey = LlmAccountMigrationService.accountsPreferenceKey;
         final credentials = _MemoryCredentialStore()
           ..values[reference] = 'previous-secret';
         credentials.onWrite = (writtenReference, _) async {
@@ -1741,9 +1739,8 @@ void main() {
         final credentials = _MemoryCredentialStore();
         final notifier = ProviderEntriesNotifier(credentialStore: credentials);
         await notifier.load();
-        final entriesStateBefore = notifier.state.entries
-            .map((entry) => entry.toMap())
-            .toList();
+        final entriesStateBefore =
+            notifier.state.entries.map((entry) => entry.toMap()).toList();
         final prefs = await SharedPreferences.getInstance();
         final entriesBefore = prefs.getString('provider_entries')!;
         final groupsBefore = prefs.getString('mcp_provider_groups');
@@ -1852,8 +1849,7 @@ void main() {
             .singleWhere((entry) => entry.id == 'builtin_ocr');
         final asr = notifier.state.entries
             .singleWhere((entry) => entry.id == 'builtin_asr');
-        final first =
-            notifier.update(ocr.id, named(ocr, 'First failed edit'));
+        final first = notifier.update(ocr.id, named(ocr, 'First failed edit'));
         await blockingStore.firstProviderEntriesWriteStarted.future;
 
         final later =

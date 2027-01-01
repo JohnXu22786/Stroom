@@ -28736,6 +28736,59 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   String get chatSkillsClear => 'Clear selected skills';
 
   @override
+  String get skillPickerTitle => 'Choose skills';
+
+  @override
+  String get skillPickerSearch => 'Search skills';
+
+  @override
+  String get chatReferenceSearch => 'Search skills or tools';
+
+  @override
+  String get chatReferenceNoMatches => 'No matching skills or tools.';
+
+  @override
+  String skillPickerSelected(int count) {
+    return '$count selected';
+  }
+
+  @override
+  String get skillPickerNew => 'New skill';
+
+  @override
+  String get skillPickerManage => 'Manage skills';
+
+  @override
+  String get skillPickerEmpty => 'No skills yet. Create one to get started.';
+
+  @override
+  String get skillPickerNoMatches => 'No matching skills.';
+
+  @override
+  String get skillNameLabel => 'Name';
+
+  @override
+  String get skillDescriptionLabel => 'Description';
+
+  @override
+  String get skillDescriptionRequired => 'A description is required.';
+
+  @override
+  String get skillInstructionsLabel => 'Instructions';
+
+  @override
+  String get skillCreateAction => 'Create';
+
+  @override
+  String get skillPickerOptions => 'Skill options';
+
+  @override
+  String get skillPickerCancel => 'Cancel';
+
+  @override
+  String get skillPickerDone => 'Done';
+
+  @override
   String get skillEditTitle => 'Edit skill';
 
   @override
@@ -28936,6 +28989,78 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   String get providerTodoToolTitle => 'To-do';
 
   @override
+  String get capabilitiesPageTitle => 'Capabilities';
+
+  @override
+  String get capabilitiesSkillsTab => 'Skills';
+
+  @override
+  String get capabilitiesToolsTab => 'Tools';
+
+  @override
+  String get capabilitiesBuiltInSection => 'Built-in skills';
+
+  @override
+  String get capabilitiesMySkillsSection => 'My skills';
+
+  @override
+  String get capabilitiesGlobalSkills => 'Skills enabled globally';
+
+  @override
+  String get capabilitiesNewSkillsDefaultAll =>
+      'New skills are enabled for all assistants by default.';
+
+  @override
+  String get capabilitiesIntelligentUiDescription =>
+      'Create interactive charts, forms and demos on demand.';
+
+  @override
+  String get capabilitiesAllAssistants => 'Available to all assistants';
+
+  @override
+  String get capabilitiesManageAssistants => 'Manage assistant permissions';
+
+  @override
+  String get capabilitiesAssistantAccessSubtitle =>
+      'Follow global permissions unless disabled here.';
+
+  @override
+  String get capabilitiesMcpServices => 'Services';
+
+  @override
+  String get capabilitiesRestoreGlobal => 'Restore global settings';
+
+  @override
+  String get capabilitiesResetAssistant => 'Restore assistant defaults';
+
+  @override
+  String capabilitiesAssistantUsage(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count assistants',
+      one: '1 assistant',
+      zero: 'no assistants',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get capabilitiesAssistantScope => 'Assistant scope';
+
+  @override
+  String get capabilitiesAssistantFollowGlobal => 'Follows global settings';
+
+  @override
+  String get capabilitiesAssistantEnabled => 'Enabled for this assistant';
+
+  @override
+  String get capabilitiesAssistantDisabled => 'Disabled for this assistant';
+
+  @override
+  String get capabilitiesDisabledGlobally => 'Disabled globally';
+
+  @override
   String skillLoadedLabel(String name) {
     return 'Loaded skill · $name';
   }
@@ -29096,6 +29221,26 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
       'Check for updates to imported assistants.';
 
   @override
+  String get assistantUpdateSubscription => 'Subscribe to assistant updates';
+
+  @override
+  String get assistantCheckForUpdates => 'Check for updates';
+
+  @override
+  String get assistantRestorePreviousVersion => 'Restore previous version';
+
+  @override
+  String get assistantUpdatePreferenceSaveFailed =>
+      'Could not save update preference';
+
+  @override
+  String get assistantRestoreSaveFailed =>
+      'Could not save the restored assistant version';
+
+  @override
+  String get assistantPreviousVersionRestored => 'Previous version restored';
+
+  @override
   String get assistantImportSafetyReview => 'Safety review';
 
   @override
@@ -29113,6 +29258,124 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
 
   @override
   String get assistantGoToChat => 'Go to chat';
+
+  @override
+  String get assistantMarketAdded => 'Assistant added';
+
+  @override
+  String get assistantMarketGoToChat => 'Go to chat';
+
+  @override
+  String get assistantMarketRetry => 'Retry';
+
+  @override
+  String get assistantMarketSearchOfficial => 'Search official assistants';
+
+  @override
+  String get assistantMarketRefreshCatalog => 'Refresh catalog';
+
+  @override
+  String get assistantMarketUnavailable =>
+      'Official assistants are unavailable';
+
+  @override
+  String get assistantMarketNoMatches => 'No matching assistants';
+
+  @override
+  String get assistantMarketPromptPreview => 'Prompt preview';
+
+  @override
+  String get assistantMarketAddAssistant => 'Add assistant';
+
+  @override
+  String get assistantImportPasteLink => 'Paste link';
+
+  @override
+  String get assistantImportPasteHelp =>
+      'Paste one assistant HTTPS link, then preview it before adding.';
+
+  @override
+  String get assistantImportWebLimit =>
+      'The web app supports the official catalog only. Direct links are available on desktop and mobile.';
+
+  @override
+  String get assistantImportPreviewAssistant => 'Preview assistant';
+
+  @override
+  String get assistantImportAlreadyCurrent =>
+      'This assistant is already at this version or newer.';
+
+  @override
+  String get assistantImportReviewUpdate => 'Review assistant update';
+
+  @override
+  String get assistantImportCurrentPrompt => 'Current prompt';
+
+  @override
+  String get assistantImportNewPrompt => 'New prompt';
+
+  @override
+  String get assistantImportUpdateAction => 'Update';
+
+  @override
+  String get assistantImportUpdateFailed =>
+      'Could not update assistant. Try again.';
+
+  @override
+  String get assistantImportAdded => 'Assistant added';
+
+  @override
+  String get assistantImportFormatGuide => 'View file format example';
+
+  @override
+  String get assistantImportFormatTitle => 'Assistant file format';
+
+  @override
+  String get assistantImportStep1Title => 'Create the assistant file';
+
+  @override
+  String get assistantImportStep1Description =>
+      'Create one Markdown file for each assistant.';
+
+  @override
+  String get assistantImportStep2Title => 'Publish the HTTPS link';
+
+  @override
+  String get assistantImportStep2Description =>
+      'Use a public HTTPS URL that opens directly to the file contents.';
+
+  @override
+  String get assistantImportStep3Title => 'Publish an update';
+
+  @override
+  String get assistantImportStep3Description =>
+      'Keep the URL and id stable. Increase version when you publish a change.';
+
+  @override
+  String get assistantImportExampleCopied => 'Example copied';
+
+  @override
+  String get assistantImportCopyExample => 'Copy example';
+
+  @override
+  String get assistantImportFullPrompt => 'Full prompt';
+
+  @override
+  String get assistantImportSeeFullPrompt => 'See full prompt';
+
+  @override
+  String get assistantImportSkillsLabel => 'Skills';
+
+  @override
+  String get assistantImportSubscribeTitle => 'Subscribe to assistant updates';
+
+  @override
+  String get assistantImportSubscribeDescription =>
+      'Notify me when a new version is available; I will confirm updates.';
+
+  @override
+  String get assistantMarketCachedFailure =>
+      'Showing the cached catalog; refresh failed.';
 
   @override
   String get llmCliLogin => 'Sign in with browser';

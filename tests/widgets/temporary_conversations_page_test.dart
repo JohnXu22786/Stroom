@@ -241,7 +241,8 @@ void main() {
     await tester.pumpAndSettle();
     final explanation = AppLocalizations.of(
       tester.element(find.byType(ConversationsPage)),
-    )!.conversationTemporaryExplanation;
+    )!
+        .conversationTemporaryExplanation;
     expect(find.text(explanation), findsOneWidget);
     final countdownStartedAt = DateTime.now();
     await tester.tap(find.text('开启临时模式').last);

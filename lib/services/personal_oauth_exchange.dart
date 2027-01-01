@@ -41,17 +41,18 @@ abstract class PersonalOAuthExchange
 
   @override
   Uri get authorizationEndpoint => switch (provider) {
-    'claude' => Uri.https('claude.ai', '/oauth/authorize'),
-    'gemini' => Uri.https('accounts.google.com', '/o/oauth2/v2/auth'),
-    _ => throw const LlmAccountConnectorException(),
-  };
+        'claude' => Uri.https('claude.ai', '/oauth/authorize'),
+        'gemini' => Uri.https('accounts.google.com', '/o/oauth2/v2/auth'),
+        _ => throw const LlmAccountConnectorException(),
+      };
 
   @override
   String get scope => switch (provider) {
-    'claude' => 'user:profile user:inference',
-    'gemini' => 'openid https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/cloud-platform',
-    _ => throw const LlmAccountConnectorException(),
-  };
+        'claude' => 'user:profile user:inference',
+        'gemini' =>
+          'openid https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/cloud-platform',
+        _ => throw const LlmAccountConnectorException(),
+      };
 
   @override
   Future<String> exchange(String code, String verifier, Uri redirect) =>
@@ -97,7 +98,8 @@ abstract class PersonalOAuthExchange
     if (refresh == null && !expires.isAfter(now)) {
       throw const LlmConnectorAuthenticationRequired();
     }
-    if (refresh == null || expires.isAfter(now.add(const Duration(minutes: 1)))) {
+    if (refresh == null ||
+        expires.isAfter(now.add(const Duration(minutes: 1)))) {
       return credential;
     }
     if (refresh is! String || refresh.trim().isEmpty) {
@@ -116,24 +118,38 @@ abstract class PersonalOAuthExchange
   Future<String> _exchange(Map<String, String> fields, {Map? previous}) async {
     final claude = provider == 'claude';
     final ultra = provider == 'google-ultra';
-    final registration = ultra && desktopClientSecret.isEmpty && clientId == GoogleDesktopClients.ultraId
-        ? await UltraTokenProof.registration(http).timeout(const Duration(seconds: 5))
+    final registration = ultra &&
+            desktopClientSecret.isEmpty &&
+            clientId == GoogleDesktopClients.ultraId
+        ? await UltraTokenProof.registration(http)
+            .timeout(const Duration(seconds: 5))
         : desktopClientSecret;
     final proof = ultra && (previous == null || previous['proof'] != null)
-        ? UltraTokenProof(previous?['proof'] as Map?) : null;
+        ? UltraTokenProof(previous?['proof'] as Map?)
+        : null;
     late Response<Object?> response;
     for (var attempt = 0; attempt < 2; attempt++) {
       response = await http.postUri<Object?>(
-        claude ? Uri.https('platform.claude.com', '/v1/oauth/token') : UltraTokenProof.endpoint,
+        claude
+            ? Uri.https('platform.claude.com', '/v1/oauth/token')
+            : UltraTokenProof.endpoint,
         data: {
           if (!claude && registration.isNotEmpty) 'client_secret': registration,
           ...fields,
         },
         options: Options(
-          headers: {if (proof != null) 'DPoP': proof.sign(authorizationCode: fields['code'])},
+          headers: {
+            if (proof != null)
+              'DPoP': proof.sign(authorizationCode: fields['code'])
+          },
           followRedirects: false,
-          validateStatus: (status) => status == 200 || status == 400 || (proof != null && status == 401),
-          contentType: claude ? Headers.jsonContentType : Headers.formUrlEncodedContentType,
+          validateStatus: (status) =>
+              status == 200 ||
+              status == 400 ||
+              (proof != null && status == 401),
+          contentType: claude
+              ? Headers.jsonContentType
+              : Headers.formUrlEncodedContentType,
         ),
       );
       if (proof == null) break;
@@ -141,11 +157,14 @@ abstract class PersonalOAuthExchange
       if (nonce == null || nonce.isEmpty || nonce.length > 4096) break;
       proof.nonce = nonce;
       final error = response.data;
-      if (!const {400, 401}.contains(response.statusCode) || error is! Map || error['error'] != 'use_dpop_nonce') break;
+      if (!const {400, 401}.contains(response.statusCode) ||
+          error is! Map ||
+          error['error'] != 'use_dpop_nonce') break;
     }
     final data = response.data;
     if (fields['grant_type'] == 'refresh_token' &&
-        response.statusCode == 400 && data is Map &&
+        response.statusCode == 400 &&
+        data is Map &&
         data['error'] == 'invalid_grant') {
       throw const LlmConnectorAuthenticationRequired();
     }

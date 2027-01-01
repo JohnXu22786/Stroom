@@ -15,9 +15,9 @@ enum DolaMode {
   final WebsiteEventStream decoder;
 
   static DolaMode select(String id) => values.firstWhere(
-    (mode) => mode.id == id,
-    orElse: () => throw const FormatException('Unsupported Dola mode'),
-  );
+        (mode) => mode.id == id,
+        orElse: () => throw const FormatException('Unsupported Dola mode'),
+      );
 
   Map<String, dynamic> createTurn({
     required String prompt,

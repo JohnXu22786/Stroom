@@ -35,7 +35,8 @@ Future<void> _waitForWorker(bool present) async {
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('Linux science worker lifecycle recovers and releases when idle', (
+  testWidgets('Linux science worker lifecycle recovers and releases when idle',
+      (
     tester,
   ) async {
     if (!Platform.isLinux) return;

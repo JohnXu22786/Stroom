@@ -188,16 +188,15 @@ void main() {
       expect(find.byType(InteractiveViewer), findsOneWidget);
       expect(
         (tester
-                    .widget<Image>(
-                      find
-                          .descendant(
-                            of: viewport,
-                            matching: find.byType(Image),
-                          )
-                          .first,
-                    )
-                    .image
-                as MemoryImage)
+                .widget<Image>(
+                  find
+                      .descendant(
+                        of: viewport,
+                        matching: find.byType(Image),
+                      )
+                      .first,
+                )
+                .image as MemoryImage)
             .bytes,
         validPng,
       );

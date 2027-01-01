@@ -109,7 +109,8 @@ void main() {
     await restart().render(job, conversation: 'a/../one');
     expect(calls, 7);
   });
-  test('Linux ignores WebKit images and reuses newly rendered images', () async {
+  test('Linux ignores WebKit images and reuses newly rendered images',
+      () async {
     await restart(revision: 'science-v1-1600').render(job, conversation: 'one');
     ScienceRenderer current() => ScienceRenderer(draw,
         disk: ScienceCache(store: ScienceStore(folder.path)));

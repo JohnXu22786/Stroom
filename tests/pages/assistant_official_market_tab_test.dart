@@ -15,9 +15,9 @@ void main() {
     // ignore: invalid_use_of_visible_for_testing_member
     SharedPreferences.setMockInitialValues({});
     AssistantCatalogService serviceFactory() => AssistantCatalogService.testing(
-      client: MockClient((request) async {
-        if (request.url.path.endsWith('catalog.json')) {
-          return http.Response('''
+          client: MockClient((request) async {
+            if (request.url.path.endsWith('catalog.json')) {
+              return http.Response('''
 schemaVersion: 1
 catalogId: official
 assistants:
@@ -29,8 +29,8 @@ assistants:
     file: homework.md
     format: stroom-markdown-yaml-v1
 ''', 200);
-        }
-        return http.Response('''---
+            }
+            return http.Response('''---
 schemaVersion: 1
 id: stroom.homework
 name: Homework tutor
@@ -53,9 +53,9 @@ skills:
       Explain one step and then wait for the learner.
 ---
 Help students solve the problem one step at a time.''', 200);
-      }),
-      addressLookup: (_) async => const ['8.8.8.8'],
-    );
+          }),
+          addressLookup: (_) async => const ['8.8.8.8'],
+        );
     await tester.pumpWidget(
       ProviderScope(
         overrides: [

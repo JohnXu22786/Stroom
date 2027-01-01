@@ -38,7 +38,7 @@ class ChatThumbnailLoader {
 
   static Future<Uint8List?> Function(String key)? diskReadForTesting;
   static Future<void> Function(String key, Uint8List bytes)?
-  diskWriteForTesting;
+      diskWriteForTesting;
 
   static String _key(String identity, int size) =>
       '${sha256.convert(utf8.encode(identity))}@$size';
@@ -209,8 +209,8 @@ class ChatThumbnailLoader {
     if (value.length > _maxMemoryBytes) return;
     _memory[key] = value;
     _memoryBytes += value.length;
-    while (_memoryBytes > _maxMemoryBytes ||
-        _memory.length > _maxMemoryEntries) {
+    while (
+        _memoryBytes > _maxMemoryBytes || _memory.length > _maxMemoryEntries) {
       _memoryBytes -= _memory.remove(_memory.keys.first)!.length;
     }
   }
@@ -376,10 +376,9 @@ class ChatThumbnailLoader {
     }
     _negative.removeWhere((key, _) => key.startsWith(prefix));
     _inflight.removeWhere((key, _) => key.startsWith(prefix));
-    for (final key
-        in _queuedWaitersByKey.keys
-            .where((key) => key.startsWith(prefix))
-            .toList()) {
+    for (final key in _queuedWaitersByKey.keys
+        .where((key) => key.startsWith(prefix))
+        .toList()) {
       final waiter = _queuedWaitersByKey.remove(key)!;
       _waiters.remove(waiter);
       waiter.completer.complete(false);
@@ -517,8 +516,7 @@ class _ChatThumbnailPreviewState extends State<ChatThumbnailPreview>
         ),
       );
     }
-    final warm =
-        ChatThumbnailLoader.peek(widget.identity, size: widget.size) ??
+    final warm = ChatThumbnailLoader.peek(widget.identity, size: widget.size) ??
         ChatThumbnailLoader.peek(widget.identity, size: 256);
     if (warm != null) {
       _visible = warm;

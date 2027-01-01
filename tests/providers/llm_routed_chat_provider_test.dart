@@ -45,29 +45,51 @@ class _KimiFixture extends _PersonalFixture with KimiPersonalAdapter {
         final payload = utf8.encode(jsonEncode({
           'error': {'code': 'unauthenticated', 'message': credential},
         }));
-        const headers = {'content-type': ['application/connect+json']};
+        const headers = {
+          'content-type': ['application/connect+json']
+        };
         return handler.resolve(Response<ResponseBody>(
-          requestOptions: request, statusCode: 200,
+          requestOptions: request,
+          statusCode: 200,
           headers: Headers.fromMap(headers),
-          data: ResponseBody.fromBytes([2,0,0,0,payload.length,...payload], 200, headers: headers),
+          data: ResponseBody.fromBytes(
+              [2, 0, 0, 0, payload.length, ...payload], 200,
+              headers: headers),
         ));
       }
       if (status != null) {
         return handler.reject(DioException(
-          requestOptions: request, message: credential,
+          requestOptions: request,
+          message: credential,
           response: Response(requestOptions: request, statusCode: status),
         ));
       }
       final data = request.data as Uint8List;
       final json = jsonDecode(utf8.decode(data.sublist(5)));
       expect(json['message']['blocks'][0]['text']['content'], 'hello');
-      final reply = utf8.encode('{"op":"set","mask":"block.text","block":{"text":{"content":"reply"}}}');
-      const headers = {'content-type': ['application/connect+json']};
+      final reply = utf8.encode(
+          '{"op":"set","mask":"block.text","block":{"text":{"content":"reply"}}}');
+      const headers = {
+        'content-type': ['application/connect+json']
+      };
       handler.resolve(Response(
-        requestOptions: request, statusCode: 200,
+        requestOptions: request,
+        statusCode: 200,
         headers: Headers.fromMap(headers),
         data: ResponseBody.fromBytes([
-          0,0,0,0,reply.length,...reply,2,0,0,0,2,123,125,
+          0,
+          0,
+          0,
+          0,
+          reply.length,
+          ...reply,
+          2,
+          0,
+          0,
+          0,
+          2,
+          123,
+          125,
         ], 200, headers: headers),
       ));
     }));
@@ -92,19 +114,30 @@ class _DeepSeekFixture extends _PersonalFixture with DeepSeekPersonalAdapter {
   @override
   Dio openDeepSeekClient(String credential, CancelToken? cancelToken) {
     expect(credential, 'private-deepseek');
-    const data = 'data: {"p":"response/fragments","v":{"type":"ANSWER","content":"reply"}}\n\ndata: {"p":"response/status","v":"FINISHED"}\n\n';
+    const data =
+        'data: {"p":"response/fragments","v":{"type":"ANSWER","content":"reply"}}\n\ndata: {"p":"response/status","v":"FINISHED"}\n\n';
     final frame = corruptFrame;
     final transport = frame == 'json-limit'
-        ? _SseAdapter(['{"code":40002}'], contentType: 'application/json', captureBody: true)
+        ? _SseAdapter(['{"code":40002}'],
+            contentType: 'application/json', captureBody: true)
         : _SseAdapter([
-      frame == 'blank' ? data.replaceFirst('reply', '  ') :
-      frame == 'truncated' ? data.substring(0, data.lastIndexOf('data:')) :
-      frame == 'empty' ? '' :
-      frame == 'status-only' ? data.substring(data.indexOf('data: {"p":"response/status"')) :
-      frame == 'thinking-only' ? data.replaceFirst('ANSWER', 'THINK') :
-      frame == null ? data : data.replaceFirst('data: {"p":"response/status"',
-          'data: $frame\n\ndata: {"p":"response/status"'),
-    ], captureBody: true);
+            frame == 'blank'
+                ? data.replaceFirst('reply', '  ')
+                : frame == 'truncated'
+                    ? data.substring(0, data.lastIndexOf('data:'))
+                    : frame == 'empty'
+                        ? ''
+                        : frame == 'status-only'
+                            ? data.substring(
+                                data.indexOf('data: {"p":"response/status"'))
+                            : frame == 'thinking-only'
+                                ? data.replaceFirst('ANSWER', 'THINK')
+                                : frame == null
+                                    ? data
+                                    : data.replaceFirst(
+                                        'data: {"p":"response/status"',
+                                        'data: $frame\n\ndata: {"p":"response/status"'),
+          ], captureBody: true);
     final client = Dio()..httpClientAdapter = transport;
     var created = 0;
     client.interceptors.add(InterceptorsWrapper(onRequest: (options, handler) {
@@ -112,10 +145,12 @@ class _DeepSeekFixture extends _PersonalFixture with DeepSeekPersonalAdapter {
       operations.add(operation);
       if (operation == reject) {
         if (resolved) {
-          return handler.resolve(Response(requestOptions: options, statusCode: 401));
+          return handler
+              .resolve(Response(requestOptions: options, statusCode: 401));
         }
         return handler.reject(DioException(
-          requestOptions: options, message: credential,
+          requestOptions: options,
+          message: credential,
           response: Response(requestOptions: options, statusCode: 401),
         ));
       }
@@ -124,12 +159,20 @@ class _DeepSeekFixture extends _PersonalFixture with DeepSeekPersonalAdapter {
         expect(options.followRedirects, isFalse);
         expect(options.data, isEmpty);
         if (frame == 'create-limit' || frame == 'create-auth') {
-          return handler.resolve(Response(requestOptions: options, statusCode: 200,
+          return handler.resolve(Response(
+              requestOptions: options,
+              statusCode: 200,
               data: {'code': frame == 'create-auth' ? 40003 : 40002}));
         }
         created++;
-        return handler.resolve(Response(requestOptions: options, statusCode: 200,
-          data: {'data': {'biz_data': {'chat_session': {'id': 'session-$requests'}}}}));
+        return handler
+            .resolve(Response(requestOptions: options, statusCode: 200, data: {
+          'data': {
+            'biz_data': {
+              'chat_session': {'id': 'session-$requests'}
+            }
+          }
+        }));
       }
       expect(created, 1);
       expect(options.followRedirects, isFalse);
@@ -138,7 +181,8 @@ class _DeepSeekFixture extends _PersonalFixture with DeepSeekPersonalAdapter {
         expect(options.cancelToken, isNot(same(cancelToken)));
         expect(options.data, {'chat_session_id': 'session-$requests'});
         if (reject == 'completion') {
-          return handler.resolve(Response(requestOptions: options, statusCode: 200));
+          return handler
+              .resolve(Response(requestOptions: options, statusCode: 200));
         }
         expect(transport.requestCount, 1);
         final payload = jsonDecode(transport.lastBody!);
@@ -148,7 +192,8 @@ class _DeepSeekFixture extends _PersonalFixture with DeepSeekPersonalAdapter {
         expect(payload['prompt'], 'hello');
         expect(payload.containsKey('messages'), isFalse);
         requests++;
-        return handler.resolve(Response(requestOptions: options, statusCode: 200));
+        return handler
+            .resolve(Response(requestOptions: options, statusCode: 200));
       }
       expect(options.uri.path, '/api/v0/chat/completion');
       handler.next(options);
@@ -161,14 +206,15 @@ abstract class _PersonalFixture implements PersonalInferenceAdapter {
   _PersonalFixture(this.provider);
   static const deepSeekModes = {'mock-expert': DeepSeekChatMode.expert};
   String get modelId => switch (provider) {
-    'moonshot' => 'k3',
-    'deepseek' => deepSeekModes.keys.single,
-    _ => 'fixture-model',
-  };
+        'moonshot' => 'k3',
+        'deepseek' => deepSeekModes.keys.single,
+        _ => 'fixture-model',
+      };
   bool audioRevoked = false;
   bool visionRevoked = false;
   bool toolsRevoked = false;
-  bool get tools => !toolsRevoked && (provider == 'claude' || provider == 'gemini');
+  bool get tools =>
+      !toolsRevoked && (provider == 'claude' || provider == 'gemini');
   @override
   final String provider;
   @override
@@ -187,6 +233,7 @@ abstract class _PersonalFixture implements PersonalInferenceAdapter {
     await delay?.call();
     return 'private-$provider';
   }
+
   Future<void> Function()? nextExchange;
   Future<void> Function()? nextInspection;
   bool offline = false;
@@ -209,9 +256,13 @@ abstract class _PersonalFixture implements PersonalInferenceAdapter {
           id: reuseLocalId ? 'local' : refreshedModel ?? 'local',
           upstreamModelId: refreshedModel ?? modelId,
           displayName: 'Fixture',
-          capabilities: {'chat': true, 'streaming': true, 'tools': tools,
+          capabilities: {
+            'chat': true,
+            'streaming': true,
+            'tools': tools,
             if (provider == 'gemini') 'audio': !audioRevoked,
-            if (provider == 'claude' || provider == 'gemini') 'vision': !visionRevoked,
+            if (provider == 'claude' || provider == 'gemini')
+              'vision': !visionRevoked,
           },
         ),
       ],
@@ -221,7 +272,6 @@ abstract class _PersonalFixture implements PersonalInferenceAdapter {
     await delay?.call();
     return result;
   }
-
 }
 
 class _FailingSseFixture extends _SseFixture {
@@ -262,20 +312,30 @@ class _LateDenial extends _SseFixture {
           await release.future;
           yield Uint8List.fromList(utf8.encode('data: {}\n\n'));
         }
-        handler.resolve(Response<ResponseBody>(requestOptions: request, statusCode: 200,
-          headers: Headers.fromMap({'content-type': ['text/event-stream']}),
-          data: ResponseBody(chunks(), 200)));
+
+        handler.resolve(Response<ResponseBody>(
+            requestOptions: request,
+            statusCode: 200,
+            headers: Headers.fromMap({
+              'content-type': ['text/event-stream']
+            }),
+            data: ResponseBody(chunks(), 200)));
         return;
       }
       sent.complete();
       await release.future;
       if (success) {
-        handler.resolve(Response<ResponseBody>(requestOptions: request, statusCode: 200,
-          headers: Headers.fromMap({'content-type': ['text/event-stream']}),
-          data: ResponseBody.fromString('data: {}\n\n', 200)));
+        handler.resolve(Response<ResponseBody>(
+            requestOptions: request,
+            statusCode: 200,
+            headers: Headers.fromMap({
+              'content-type': ['text/event-stream']
+            }),
+            data: ResponseBody.fromString('data: {}\n\n', 200)));
         return;
       }
-      handler.reject(DioException(requestOptions: request,
+      handler.reject(DioException(
+          requestOptions: request,
           response: Response(requestOptions: request, statusCode: 401)));
     }));
 }
@@ -288,16 +348,20 @@ class _SseFixture extends _PersonalFixture with PersonalSseAdapter {
   String? invalidInput;
   bool lateFailure = false;
   static const candidateFailures = {
-    'blocked': 'data: {"promptFeedback":{"blockReason":"SAFETY","blockReasonMessage":"private-demo"}}\n\n',
+    'blocked':
+        'data: {"promptFeedback":{"blockReason":"SAFETY","blockReasonMessage":"private-demo"}}\n\n',
     'bad-list': 'data: {"candidates":{"private":"private-demo"}}\n\n',
-    'other-index': 'data: {"candidates":[{"index":1,"content":{"parts":[{"functionCall":{"name":"lookup","args":{}}}]}}]}\n\n',
-    'missing-first': 'data: {"candidates":[null,{"content":{"parts":[{"text":"other"}]}}]}\n\n',
+    'other-index':
+        'data: {"candidates":[{"index":1,"content":{"parts":[{"functionCall":{"name":"lookup","args":{}}}]}}]}\n\n',
+    'missing-first':
+        'data: {"candidates":[null,{"content":{"parts":[{"text":"other"}]}}]}\n\n',
   };
   static const streamFailures = {
     'scalar-error': 'data: {"error":"failed"}\n\n',
     'array-frame': 'data: []\n\n',
     'type-error': 'data: {"error":{"type":"private-demo"}}\n\n',
-    'object-error': 'data: {"error":{"message":"private-demo","code":"private-demo"}}\n\n',
+    'object-error':
+        'data: {"error":{"message":"private-demo","code":"private-demo"}}\n\n',
     'broken-json': 'data: {broken\n\n',
   };
 
@@ -313,11 +377,15 @@ class _SseFixture extends _PersonalFixture with PersonalSseAdapter {
     expect(credential, 'private-$provider');
     final model = modelId;
     final data = switch (provider) {
-      'claude' => 'data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"reply"}}\n\ndata: {"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"t","name":"lookup","input":{"q":"demo"}}}\n\ndata: {"type":"content_block_stop","index":1}\n\ndata: {"type":"message_delta","delta":{"stop_reason":"tool_use"}}\n\ndata: {"type":"message_stop"}\n\n',
-      'gemini' => 'data: {"candidates":[{"content":{"parts":[{"text":"reply"},{"functionCall":{"name":"lookup","args":{"q":"demo"}}}]},"finishReason":"STOP"}]}\n\n',
+      'claude' =>
+        'data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"reply"}}\n\ndata: {"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"t","name":"lookup","input":{"q":"demo"}}}\n\ndata: {"type":"content_block_stop","index":1}\n\ndata: {"type":"message_delta","delta":{"stop_reason":"tool_use"}}\n\ndata: {"type":"message_stop"}\n\n',
+      'gemini' =>
+        'data: {"candidates":[{"content":{"parts":[{"text":"reply"},{"functionCall":{"name":"lookup","args":{"q":"demo"}}}]},"finishReason":"STOP"}]}\n\n',
       _ => throw StateError('Unexpected fixture'),
     };
-    final failure = invalidInput == null ? null : streamFailures[invalidInput] ?? candidateFailures[invalidInput];
+    final failure = invalidInput == null
+        ? null
+        : streamFailures[invalidInput] ?? candidateFailures[invalidInput];
     final transport = _SseAdapter([
       if (invalidInput == 'stream-limit')
         provider == 'claude'
@@ -325,12 +393,14 @@ class _SseFixture extends _PersonalFixture with PersonalSseAdapter {
             : 'data: {"error":{"code":429,"status":"RESOURCE_EXHAUSTED","message":"private-demo"}}\n\n',
       if (errorEvent) 'event: error\ndata: {}\n\n',
       if (failure != null && !lateFailure) failure,
-      if (failure != null) data
+      if (failure != null)
+        data
       else if (invalidInput == 'missing-block')
         data.replaceRange(data.indexOf('data: {"type":"content_block_start"'),
             data.indexOf('data: {"type":"message_delta"'), '')
       else if (invalidInput == 'max_tokens' || invalidInput == 'end_turn')
-        data.replaceFirst('"stop_reason":"tool_use"', '"stop_reason":"$invalidInput"')
+        data.replaceFirst(
+            '"stop_reason":"tool_use"', '"stop_reason":"$invalidInput"')
       else if (invalidInput == 'text-only')
         provider == 'claude'
             ? '${data.split('\n\n').first}\n\ndata: {"type":"message_stop"}\n\n'
@@ -346,23 +416,40 @@ class _SseFixture extends _PersonalFixture with PersonalSseAdapter {
       else if (invalidInput == 'numeric-name')
         data.replaceFirst('"name":"lookup"', '"name":42')
       else if (invalidInput == 'omitted')
-        data.replaceFirst(',"args":{"q":"demo"}', '').replaceFirst('{"text":"reply"},', '')
+        data
+            .replaceFirst(',"args":{"q":"demo"}', '')
+            .replaceFirst('{"text":"reply"},', '')
       else if (provider == 'gemini' && invalidInput != null)
         data.replaceFirst('"args":{"q":"demo"}', '"args":$invalidInput')
       else if (invalidInput == 'initial')
         data.replaceFirst('"input":{"q":"demo"}', '"input":[]')
       else if (invalidInput != null)
-        (invalidInput == '  {}  ' ? data.replaceFirst('"text":"reply"', '"text":""') : data)
-            .replaceFirst('data: {"type":"content_block_stop"',
-          'data: ${jsonEncode({'type':'content_block_delta','index':1,'delta':{'type':'input_json_delta','partial_json':invalidInput == 'non-string' ? 42 : invalidInput}})}\n\ndata: {"type":"content_block_stop"')
+        (invalidInput == '  {}  '
+                ? data.replaceFirst('"text":"reply"', '"text":""')
+                : data)
+            .replaceFirst(
+                'data: {"type":"content_block_stop"',
+                'data: ${jsonEncode({
+                      'type': 'content_block_delta',
+                      'index': 1,
+                      'delta': {
+                        'type': 'input_json_delta',
+                        'partial_json':
+                            invalidInput == 'non-string' ? 42 : invalidInput
+                      }
+                    })}\n\ndata: {"type":"content_block_stop"')
       else if (truncated)
-        data.replaceFirst('data: {"type":"message_stop"}', '').replaceFirst(',"finishReason":"STOP"', '')
-      else data,
+        data
+            .replaceFirst('data: {"type":"message_stop"}', '')
+            .replaceFirst(',"finishReason":"STOP"', '')
+      else
+        data,
       if (replay) data,
       if (failure != null && lateFailure) failure,
     ], captureBody: true);
     final client = Dio()..httpClientAdapter = transport;
-    client.interceptors.add(InterceptorsWrapper(onResponse: (response, handler) {
+    client.interceptors
+        .add(InterceptorsWrapper(onResponse: (response, handler) {
       expect(response.requestOptions.followRedirects, isFalse);
       expect(response.requestOptions.uri.host, '$provider.invalid');
       final payload = jsonDecode(transport.lastBody!);
@@ -389,32 +476,47 @@ void main() {
     for (final failEndpoint in [true, false]) {
       test('$id protects grant setup errors, endpoint=$failEndpoint', () async {
         final fixture = _FailingSseFixture(id, failEndpoint);
-        final stream = await fixture.submit('private-$id', fixture.modelId,
-            const <String, dynamic>{}, stream: true, cancelToken: null) as Stream;
+        final stream = await fixture.submit(
+            'private-$id', fixture.modelId, const <String, dynamic>{},
+            stream: true, cancelToken: null) as Stream;
         expect(fixture.resolved, 0);
-        await expectLater(stream.drain<void>(), throwsA(isA<StateError>().having(
-          (e) => e.toString(), 'message', isNot(contains('private-$id')),
-        )));
+        await expectLater(
+            stream.drain<void>(),
+            throwsA(isA<StateError>().having(
+              (e) => e.toString(),
+              'message',
+              isNot(contains('private-$id')),
+            )));
         expect(fixture.resolved, 1);
         expect(fixture.opened, failEndpoint ? 0 : 1);
       });
     }
   }
   for (final status in [200, 401, 403, 500, null]) {
-    test('Kimi grant handles ${status ?? "cancellation"} without replay', () async {
+    test('Kimi grant handles ${status ?? "cancellation"} without replay',
+        () async {
       final adapter = _KimiFixture(status: status);
       final token = CancelToken();
-      final result = await adapter.submit('private-moonshot', 'k3', const {
-        'messages': [{'role': 'user', 'content': 'hello'}],
-      }, stream: true, cancelToken: token) as Stream;
+      final result = await adapter.submit(
+          'private-moonshot',
+          'k3',
+          const {
+            'messages': [
+              {'role': 'user', 'content': 'hello'}
+            ],
+          },
+          stream: true,
+          cancelToken: token) as Stream;
       if (status == null) token.cancel();
       final matcher = switch (status) {
         null => isA<LlmConnectorRequestCancelled>(),
         200 || 401 => isA<LlmConnectorAuthenticationRequired>(),
         _ => isA<StateError>(),
       };
-      await expectLater(result.drain<void>(), throwsA(allOf(matcher,
-          predicate((e) => !e.toString().contains('private-moonshot')))));
+      await expectLater(
+          result.drain<void>(),
+          throwsA(allOf(matcher,
+              predicate((e) => !e.toString().contains('private-moonshot')))));
       expect(adapter.requests, status == null ? 0 : 1);
     });
   }
@@ -422,24 +524,43 @@ void main() {
     test('personal stream rejection updates account for $status', () async {
       final fixture = _KimiFixture(status: status)..entitled = true;
       final accounts = LlmAccountConnectorService(
-        preferences: _MemoryPreferences(), credentialStore: _MemoryCredentialStore(),
+        preferences: _MemoryPreferences(),
+        credentialStore: _MemoryCredentialStore(),
         personalAdapters: [fixture],
       );
       final redirect = Uri.parse('http://127.0.0.1:31337/auth/callback');
       final account = (await accounts.connectPersonal(
-        provider: 'moonshot', accountId: 'moonshot', displayName: 'Kimi',
+        provider: 'moonshot',
+        accountId: 'moonshot',
+        displayName: 'Kimi',
         redirectUri: redirect,
         open: (uri) async => redirect.replace(queryParameters: {
-          'code': 'test-code', 'state': uri.queryParameters['state']!,
+          'code': 'test-code',
+          'state': uri.queryParameters['state']!,
         }),
       ))!;
-      final response = await accounts.submitPersonal(account, 'k3', const {
-        'model': 'k3', 'messages': [{'role':'user','content':'hello'}],
-      }, stream: true, cancelToken: CancelToken(), onRequestSent: null) as Stream;
-      await expectLater(response.drain<void>(), throwsA(status == 500
-          ? isA<StateError>() : isA<LlmConnectorAuthenticationRequired>()));
-      expect((await accounts.getAccount(account.id))!.status, status == 500
-          ? LlmAccountStatus.ready : LlmAccountStatus.needsAttention);
+      final response = await accounts.submitPersonal(
+          account,
+          'k3',
+          const {
+            'model': 'k3',
+            'messages': [
+              {'role': 'user', 'content': 'hello'}
+            ],
+          },
+          stream: true,
+          cancelToken: CancelToken(),
+          onRequestSent: null) as Stream;
+      await expectLater(
+          response.drain<void>(),
+          throwsA(status == 500
+              ? isA<StateError>()
+              : isA<LlmConnectorAuthenticationRequired>()));
+      expect(
+          (await accounts.getAccount(account.id))!.status,
+          status == 500
+              ? LlmAccountStatus.ready
+              : LlmAccountStatus.needsAttention);
       expect(fixture.requests, 1);
     });
   }
@@ -447,24 +568,33 @@ void main() {
     test('$provider rejects error_uri before exchanging a code', () async {
       final fixture = _LateDenial(provider);
       var exchanged = false;
-      fixture.nextExchange = () async { exchanged = true; };
+      fixture.nextExchange = () async {
+        exchanged = true;
+      };
       final accounts = LlmAccountConnectorService(
-        preferences: _MemoryPreferences(), credentialStore: _MemoryCredentialStore(),
+        preferences: _MemoryPreferences(),
+        credentialStore: _MemoryCredentialStore(),
         personalAdapters: [fixture],
       );
       final redirect = Uri.parse('http://127.0.0.1:31337/auth/callback');
-      await expectLater(accounts.connectPersonal(
-        provider: provider, accountId: provider, displayName: provider,
-        redirectUri: redirect,
-        open: (uri) async => redirect.replace(queryParameters: {
-          'code': 'test-code', 'state': uri.queryParameters['state']!,
-          'error_uri': 'https://example.invalid/error',
-        }),
-      ), throwsA(isA<LlmAccountConnectorException>()));
+      await expectLater(
+          accounts.connectPersonal(
+            provider: provider,
+            accountId: provider,
+            displayName: provider,
+            redirectUri: redirect,
+            open: (uri) async => redirect.replace(queryParameters: {
+              'code': 'test-code',
+              'state': uri.queryParameters['state']!,
+              'error_uri': 'https://example.invalid/error',
+            }),
+          ),
+          throwsA(isA<LlmAccountConnectorException>()));
       expect(exchanged, isFalse);
       expect(await accounts.listAccounts(), isEmpty);
     });
-    test('$provider can remove one grant after restart without an adapter', () async {
+    test('$provider can remove one grant after restart without an adapter',
+        () async {
       final fixture = switch (provider) {
         'deepseek' => _DeepSeekFixture(),
         'moonshot' => _KimiFixture(),
@@ -473,30 +603,37 @@ void main() {
       final store = _MemoryCredentialStore();
       final preferences = _MemoryPreferences();
       final accounts = LlmAccountConnectorService(
-        preferences: preferences, credentialStore: store,
+        preferences: preferences,
+        credentialStore: store,
         personalAdapters: [fixture],
       );
       final redirect = Uri.parse('http://127.0.0.1:31337/auth/callback');
       Future<LlmAccount?> connect(String id) => accounts.connectPersonal(
-        provider: provider, accountId: id, displayName: provider,
-        redirectUri: redirect,
-        open: (uri) async => redirect.replace(queryParameters: {
-          'code': 'test-code', 'state': uri.queryParameters['state']!,
-        }),
-      );
+            provider: provider,
+            accountId: id,
+            displayName: provider,
+            redirectUri: redirect,
+            open: (uri) async => redirect.replace(queryParameters: {
+              'code': 'test-code',
+              'state': uri.queryParameters['state']!,
+            }),
+          );
       final removed = (await connect('removed'))!;
       final retained = (await connect('retained'))!;
       final before = await store.read(retained.credentialRef!);
       expect(before, isNotNull);
       final restarted = LlmAccountConnectorService(
-        preferences: preferences, credentialStore: store,
+        preferences: preferences,
+        credentialStore: store,
       );
-      expect((await restarted.getAccount(removed.id))!.status, LlmAccountStatus.needsAttention);
+      expect((await restarted.getAccount(removed.id))!.status,
+          LlmAccountStatus.needsAttention);
       await restarted.deleteAccount(removed.id);
       expect(await restarted.getAccount(removed.id), isNull);
       expect(await store.read(removed.credentialRef!), isNull);
       expect(await store.read(retained.credentialRef!), before);
-      expect((await accounts.getAccount(retained.id))!.status, LlmAccountStatus.ready);
+      expect((await accounts.getAccount(retained.id))!.status,
+          LlmAccountStatus.ready);
     });
     for (final step in ['browser', 'exchange', 'inspection']) {
       for (final action in ['cancels', 'supersedes']) {
@@ -508,7 +645,8 @@ void main() {
           };
           final store = _MemoryCredentialStore();
           final accounts = LlmAccountConnectorService(
-            preferences: _MemoryPreferences(), credentialStore: store,
+            preferences: _MemoryPreferences(),
+            credentialStore: store,
             personalAdapters: [fixture],
           );
           final redirect = Uri.parse('http://127.0.0.1:31337/auth/callback');
@@ -519,18 +657,24 @@ void main() {
             started.complete();
             return release.future;
           }
+
           if (step == 'exchange') fixture.nextExchange = stall;
           if (step == 'inspection') fixture.nextInspection = stall;
-          Future<LlmAccount?> login(CancelToken? cancel) => accounts.connectPersonal(
-            provider: provider, accountId: provider, displayName: provider,
-            redirectUri: redirect, cancelToken: cancel,
-            open: (uri) async {
-              if (step == 'browser' && cancel != null) await stall();
-              return redirect.replace(queryParameters: {
-                'code': 'test-code', 'state': uri.queryParameters['state']!,
-              });
-            },
-          );
+          Future<LlmAccount?> login(CancelToken? cancel) =>
+              accounts.connectPersonal(
+                provider: provider,
+                accountId: provider,
+                displayName: provider,
+                redirectUri: redirect,
+                cancelToken: cancel,
+                open: (uri) async {
+                  if (step == 'browser' && cancel != null) await stall();
+                  return redirect.replace(queryParameters: {
+                    'code': 'test-code',
+                    'state': uri.queryParameters['state']!,
+                  });
+                },
+              );
           final pending = login(token);
           await started.future;
           if (action == 'cancels') {
@@ -547,11 +691,18 @@ void main() {
           }
           await Future<void>.delayed(Duration.zero);
           expect(store.values.keys.single, retry.credentialRef);
-          expect((await accounts.getAccount(provider))!.credentialRef, retry.credentialRef);
+          expect((await accounts.getAccount(provider))!.credentialRef,
+              retry.credentialRef);
         });
       }
     }
-    for (final stage in ['exchange', 'inspection', 'refresh', 'submit', 'cancel']) {
+    for (final stage in [
+      'exchange',
+      'inspection',
+      'refresh',
+      'submit',
+      'cancel'
+    ]) {
       test('$provider can retry after stalled $stage', () async {
         final fixture = switch (provider) {
           'deepseek' => _DeepSeekFixture(),
@@ -560,17 +711,21 @@ void main() {
         };
         final store = _MemoryCredentialStore();
         final accounts = LlmAccountConnectorService(
-          preferences: _MemoryPreferences(), credentialStore: store,
+          preferences: _MemoryPreferences(),
+          credentialStore: store,
           personalAdapters: [fixture],
         );
         final redirect = Uri.parse('http://127.0.0.1:31337/auth/callback');
         Future<LlmAccount?> connect() => accounts.connectPersonal(
-          provider: provider, accountId: provider, displayName: provider,
-          redirectUri: redirect,
-          open: (uri) async => redirect.replace(queryParameters: {
-            'code': 'test-code', 'state': uri.queryParameters['state']!,
-          }),
-        );
+              provider: provider,
+              accountId: provider,
+              displayName: provider,
+              redirectUri: redirect,
+              open: (uri) async => redirect.replace(queryParameters: {
+                'code': 'test-code',
+                'state': uri.queryParameters['state']!,
+              }),
+            );
         if (stage == 'cancel') {
           final saved = (await connect())!;
           final started = Completer<void>();
@@ -581,8 +736,10 @@ void main() {
           };
           fixture.expired = true;
           final token = CancelToken();
-          final result = accounts.submitPersonal(saved, saved.models.first.upstreamModelId,
-              <String, dynamic>{}, stream: true, cancelToken: token,
+          final result = accounts.submitPersonal(
+              saved, saved.models.first.upstreamModelId, <String, dynamic>{},
+              stream: true,
+              cancelToken: token,
               onRequestSent: () async => fail('sent after cancellation'));
           await started.future;
           token.cancel();
@@ -590,39 +747,55 @@ void main() {
               throwsA(isA<LlmConnectorRequestCancelled>()));
           release.complete();
           await Future<void>.delayed(Duration.zero);
-          expect((await accounts.getAccount(provider))!.status, LlmAccountStatus.ready);
+          expect((await accounts.getAccount(provider))!.status,
+              LlmAccountStatus.ready);
           fixture.expired = false;
-          expect(await accounts.discoverModels(saved, refreshRemote: true), isNotEmpty);
+          expect(await accounts.discoverModels(saved, refreshRemote: true),
+              isNotEmpty);
           return;
         }
-        final existing = stage == 'refresh' || stage == 'submit' ? (await connect())! : null;
+        final existing =
+            stage == 'refresh' || stage == 'submit' ? (await connect())! : null;
         var sent = false;
         Future<Object?> attempt() async {
           if (existing == null) return connect();
-          if (stage == 'refresh') return accounts.discoverModels(existing, refreshRemote: true);
-          return accounts.submitPersonal(existing, existing.models.first.upstreamModelId,
-              <String, dynamic>{}, stream: true, cancelToken: null,
-              onRequestSent: () async { sent = true; });
+          if (stage == 'refresh')
+            return accounts.discoverModels(existing, refreshRemote: true);
+          return accounts.submitPersonal(existing,
+              existing.models.first.upstreamModelId, <String, dynamic>{},
+              stream: true, cancelToken: null, onRequestSent: () async {
+            sent = true;
+          });
         }
+
         final release = Completer<void>();
         if (stage == 'exchange') {
           fixture.nextExchange = () => release.future;
         } else {
           fixture.nextInspection = () => release.future;
         }
-        final stalled = runZoned(attempt, zoneSpecification: ZoneSpecification(
-          createTimer: (self, parent, zone, duration, callback) => parent.createTimer(
-            zone, duration == const Duration(seconds: 30) ? Duration.zero : duration, callback,
-          ),
-        ));
-        await expectLater(stalled, throwsA(isA<LlmAccountConnectorException>()));
+        final stalled = runZoned(attempt,
+            zoneSpecification: ZoneSpecification(
+              createTimer: (self, parent, zone, duration, callback) =>
+                  parent.createTimer(
+                zone,
+                duration == const Duration(seconds: 30)
+                    ? Duration.zero
+                    : duration,
+                callback,
+              ),
+            ));
+        await expectLater(
+            stalled, throwsA(isA<LlmAccountConnectorException>()));
         if (existing != null) {
-          expect(await accounts.discoverModels(existing, refreshRemote: true), isNotEmpty);
+          expect(await accounts.discoverModels(existing, refreshRemote: true),
+              isNotEmpty);
           release.complete();
           await Future<void>.delayed(Duration.zero);
           expect(sent, isFalse);
           expect(store.values.keys.single, existing.credentialRef);
-          expect((await accounts.getAccount(provider))!.status, LlmAccountStatus.ready);
+          expect((await accounts.getAccount(provider))!.status,
+              LlmAccountStatus.ready);
           return;
         }
         expect(store.values, isEmpty);
@@ -640,28 +813,35 @@ void main() {
       };
       final store = _MemoryCredentialStore();
       final accounts = LlmAccountConnectorService(
-        preferences: _MemoryPreferences(), credentialStore: store,
+        preferences: _MemoryPreferences(),
+        credentialStore: store,
         personalAdapters: [fixture],
       );
       final redirect = Uri.parse('http://127.0.0.1:31337/auth/callback');
       Future<LlmAccount?> connect() => accounts.connectPersonal(
-        provider: provider, accountId: provider, displayName: provider,
-        redirectUri: redirect,
-        open: (uri) async => redirect.replace(queryParameters: {
-          'code': 'test-code', 'state': uri.queryParameters['state']!,
-        }),
-      );
+            provider: provider,
+            accountId: provider,
+            displayName: provider,
+            redirectUri: redirect,
+            open: (uri) async => redirect.replace(queryParameters: {
+              'code': 'test-code',
+              'state': uri.queryParameters['state']!,
+            }),
+          );
       final first = (await connect())!;
       final snapshot = Map.of(store.values);
       fixture.entitled = false;
-      await expectLater(connect(), throwsA(isA<LlmAccountConnectorException>()));
+      await expectLater(
+          connect(), throwsA(isA<LlmAccountConnectorException>()));
       expect(store.values, snapshot);
-      expect((await accounts.getAccount(provider))!.credentialRef, first.credentialRef);
+      expect((await accounts.getAccount(provider))!.credentialRef,
+          first.credentialRef);
       fixture.entitled = true;
       final models = await accounts.discoverModels(first, refreshRemote: true);
       expect(models.single.upstreamModelId, fixture.modelId);
     });
-    test('$provider deletion during credential write invalidates renewal', () async {
+    test('$provider deletion during credential write invalidates renewal',
+        () async {
       final fixture = switch (provider) {
         'deepseek' => _DeepSeekFixture()..entitled = true,
         'moonshot' => _KimiFixture()..entitled = true,
@@ -669,17 +849,21 @@ void main() {
       };
       final store = _MemoryCredentialStore();
       final accounts = LlmAccountConnectorService(
-        preferences: _MemoryPreferences(), credentialStore: store,
+        preferences: _MemoryPreferences(),
+        credentialStore: store,
         personalAdapters: [fixture],
       );
       final redirect = Uri.parse('http://127.0.0.1:31337/auth/callback');
       Future<LlmAccount?> connect() => accounts.connectPersonal(
-        provider: provider, accountId: provider, displayName: provider,
-        redirectUri: redirect,
-        open: (uri) async => redirect.replace(queryParameters: {
-          'code': 'test-code', 'state': uri.queryParameters['state']!,
-        }),
-      );
+            provider: provider,
+            accountId: provider,
+            displayName: provider,
+            redirectUri: redirect,
+            open: (uri) async => redirect.replace(queryParameters: {
+              'code': 'test-code',
+              'state': uri.queryParameters['state']!,
+            }),
+          );
       final first = (await connect())!;
       final writing = Completer<void>();
       final release = Completer<void>();
@@ -703,40 +887,56 @@ void main() {
       test('$provider late turn $mode leaves renewed grant ready', () async {
         final heartbeat = mode == 'heartbeat';
         final success = mode != 'denial';
-        final fixture = _LateDenial(provider, success: success, heartbeat: heartbeat);
+        final fixture =
+            _LateDenial(provider, success: success, heartbeat: heartbeat);
         final accounts = LlmAccountConnectorService(
-          preferences: _MemoryPreferences(), credentialStore: _MemoryCredentialStore(),
+          preferences: _MemoryPreferences(),
+          credentialStore: _MemoryCredentialStore(),
           personalAdapters: [fixture],
         );
         final redirect = Uri.parse('http://127.0.0.1:31337/auth/callback');
         Future<LlmAccount?> connect() => accounts.connectPersonal(
-          provider: provider, accountId: provider, displayName: provider,
-          redirectUri: redirect,
-          open: (uri) async => redirect.replace(queryParameters: {
-            'code': 'test-code', 'state': uri.queryParameters['state']!,
-          }),
-        );
+              provider: provider,
+              accountId: provider,
+              displayName: provider,
+              redirectUri: redirect,
+              open: (uri) async => redirect.replace(queryParameters: {
+                'code': 'test-code',
+                'state': uri.queryParameters['state']!,
+              }),
+            );
         final first = (await connect())!;
         final message = {'role': 'user', 'content': 'hello'};
-        final stream = await accounts.submitPersonal(first, fixture.modelId, <String,dynamic>{
-          'messages': [message],
-        }, stream: true, cancelToken: CancelToken(), onRequestSent: () async {
+        final stream = await accounts.submitPersonal(
+            first,
+            fixture.modelId,
+            <String, dynamic>{
+              'messages': [message],
+            },
+            stream: true,
+            cancelToken: CancelToken(), onRequestSent: () async {
           message['content'] = 'changed while authorizing';
         }) as Stream;
-        final remaining = heartbeat ? stream.skipWhile((chunk) {
-          if (fixture.sent.isCompleted) return false;
-          fixture.sent.complete();
-          return true;
-        }) : stream;
-        final failure = expectLater(remaining, emitsError(success
-            ? isA<LlmAccountConnectorException>()
-            : isA<LlmConnectorAuthenticationRequired>()));
+        final remaining = heartbeat
+            ? stream.skipWhile((chunk) {
+                if (fixture.sent.isCompleted) return false;
+                fixture.sent.complete();
+                return true;
+              })
+            : stream;
+        final failure = expectLater(
+            remaining,
+            emitsError(success
+                ? isA<LlmAccountConnectorException>()
+                : isA<LlmConnectorAuthenticationRequired>()));
         await fixture.sent.future.timeout(const Duration(seconds: 3));
         final renewed = (await connect())!;
         expect(renewed.credentialRef, isNot(first.credentialRef));
         fixture.release.complete();
         await failure;
-        expect((fixture.captured as Map)['messages'], [{'role': 'user', 'content': 'hello'}]);
+        expect((fixture.captured as Map)['messages'], [
+          {'role': 'user', 'content': 'hello'}
+        ]);
         final saved = (await accounts.getAccount(provider))!;
         expect(saved.credentialRef, renewed.credentialRef);
         expect(saved.status, LlmAccountStatus.ready);
@@ -745,34 +945,56 @@ void main() {
   }
   for (final operation in ['create', 'completion', 'delete']) {
     for (final resolved in [false, true]) {
-    test('DeepSeek 401 during $operation preserves ownership and reply resolved=$resolved', () async {
-      final fixture = _DeepSeekFixture(reject: operation, resolved: resolved)..entitled = true;
-      final accounts = LlmAccountConnectorService(
-        preferences: _MemoryPreferences(), credentialStore: _MemoryCredentialStore(),
-        personalAdapters: [fixture],
-      );
-      final redirect = Uri.parse('http://127.0.0.1:31337/auth/callback');
-      final account = (await accounts.connectPersonal(
-        provider: 'deepseek', accountId: 'deepseek', displayName: 'DeepSeek',
-        redirectUri: redirect,
-        open: (uri) async => redirect.replace(queryParameters: {
-          'code': 'test-code', 'state': uri.queryParameters['state']!,
-        }),
-      ))!;
-      final response = await accounts.submitPersonal(account, fixture.modelId, const {
-        'messages': [{'role':'user','content':'hello'}],
-      }, stream: true, cancelToken: CancelToken(), onRequestSent: null) as Stream<List<int>>;
-      final reply = response.transform(utf8.decoder).join();
-      if (operation == 'delete') {
-        expect(await reply, contains('reply'));
-      } else {
-        await expectLater(reply, throwsA(isA<LlmConnectorAuthenticationRequired>()));
-      }
-      expect(fixture.operations, operation == 'create'
-          ? ['create'] : ['create', 'completion', 'delete']);
-      expect((await accounts.getAccount(account.id))!.status, operation == 'delete'
-          ? LlmAccountStatus.ready : LlmAccountStatus.needsAttention);
-    });
+      test(
+          'DeepSeek 401 during $operation preserves ownership and reply resolved=$resolved',
+          () async {
+        final fixture = _DeepSeekFixture(reject: operation, resolved: resolved)
+          ..entitled = true;
+        final accounts = LlmAccountConnectorService(
+          preferences: _MemoryPreferences(),
+          credentialStore: _MemoryCredentialStore(),
+          personalAdapters: [fixture],
+        );
+        final redirect = Uri.parse('http://127.0.0.1:31337/auth/callback');
+        final account = (await accounts.connectPersonal(
+          provider: 'deepseek',
+          accountId: 'deepseek',
+          displayName: 'DeepSeek',
+          redirectUri: redirect,
+          open: (uri) async => redirect.replace(queryParameters: {
+            'code': 'test-code',
+            'state': uri.queryParameters['state']!,
+          }),
+        ))!;
+        final response = await accounts.submitPersonal(
+            account,
+            fixture.modelId,
+            const {
+              'messages': [
+                {'role': 'user', 'content': 'hello'}
+              ],
+            },
+            stream: true,
+            cancelToken: CancelToken(),
+            onRequestSent: null) as Stream<List<int>>;
+        final reply = response.transform(utf8.decoder).join();
+        if (operation == 'delete') {
+          expect(await reply, contains('reply'));
+        } else {
+          await expectLater(
+              reply, throwsA(isA<LlmConnectorAuthenticationRequired>()));
+        }
+        expect(
+            fixture.operations,
+            operation == 'create'
+                ? ['create']
+                : ['create', 'completion', 'delete']);
+        expect(
+            (await accounts.getAccount(account.id))!.status,
+            operation == 'delete'
+                ? LlmAccountStatus.ready
+                : LlmAccountStatus.needsAttention);
+      });
     }
   }
   test('DeepSeek rejects a login page without retrying', () async {
@@ -817,9 +1039,14 @@ void main() {
     final dio = Dio();
     final requests = <(String, String?)>[];
     dio.interceptors.add(InterceptorsWrapper(onRequest: (request, handler) {
-      requests.add((request.uri.toString(), request.headers['Authorization'] as String?));
+      requests.add((
+        request.uri.toString(),
+        request.headers['Authorization'] as String?
+      ));
       handler.resolve(Response(requestOptions: request, statusCode: 200, data: {
-        'data': [{'id': 'fixture-poe'}],
+        'data': [
+          {'id': 'fixture-poe'}
+        ],
         'choices': [],
       }));
     }));
@@ -844,8 +1071,12 @@ void main() {
         ),
         secret: secret,
       );
-      final models = await accounts.discoverModels(account, refreshRemote: true);
-      await client.request(account: account, modelId: models.single.upstreamModelId, body: const {});
+      final models =
+          await accounts.discoverModels(account, refreshRemote: true);
+      await client.request(
+          account: account,
+          modelId: models.single.upstreamModelId,
+          body: const {});
       expect(requests, [
         ('https://api.poe.com/v1/models', 'Bearer $secret'),
         ('https://api.poe.com/v1/chat/completions', 'Bearer $secret'),
@@ -897,715 +1128,998 @@ void main() {
     ('deepseek', 'openai.chat_completions'),
     ('moonshot', 'openai.chat_completions'),
   ]) {
-    for (final throttle in ['', if (id == 'deepseek') ...[' JSON throttle', ' create throttle'],
-        if (id == 'claude' || id == 'gemini') ' SSE throttle'])
-    test('personal grant for $id in Chat and Task Flow$throttle', () async {
-      final createLimit = throttle == ' create throttle';
-      final jsonLimit = createLimit || throttle == ' JSON throttle';
-      final preferences = _MemoryPreferences();
-      final fixture = switch (id) {
-        'deepseek' => _DeepSeekFixture(),
-        'moonshot' => _KimiFixture(),
-        _ => _SseFixture(id),
-      };
-      final modelId = fixture.modelId;
-      final accounts = LlmAccountConnectorService(
-        preferences: preferences,
-        credentialStore: _MemoryCredentialStore(),
-        personalAdapters: [fixture],
-      );
-      fixture.entitled = false;
-      final redirect = Uri.parse('http://127.0.0.1:31337/auth/callback');
-      Uri? previous;
-      Future<LlmAccount?> connect({bool replay = false, bool cancel = false}) =>
-          accounts.connectPersonal(
-            provider: id,
-            accountId: id,
-            displayName: id,
-            redirectUri: redirect,
-            open: (uri) async {
-              expect(uri.host, '$id.invalid');
-              expect(uri.queryParameters['code_challenge_method'], 'S256');
-              if (cancel) return null;
-              if (replay) return previous;
-              return previous = redirect.replace(queryParameters: {
-                'code': 'test-code',
-                'state': uri.queryParameters['state']!,
-              });
-            },
-          );
-      expect(await connect(cancel: true), isNull);
-      await expectLater(
-        connect(),
-        throwsA(isA<LlmAccountConnectorException>()),
-      );
-      expect(await accounts.getAccount(id), isNull);
-      fixture.entitled = true;
-      await expectLater(connect(replay: true), throwsA(isA<LlmAccountConnectorException>()));
-      final delayed = Completer<void>();
-      final opened = Completer<void>();
-      final stale = accounts.connectPersonal(
-        provider: id,
-        accountId: id,
-        displayName: 'stale',
-        redirectUri: redirect,
-        open: (uri) async {
-          opened.complete();
-          await delayed.future;
-          return redirect.replace(queryParameters: {
-            'code': 'test-code',
-            'state': uri.queryParameters['state']!,
-          });
-        },
-      );
-      await opened.future;
-      final account = (await connect())!;
-      delayed.complete();
-      expect(await stale, isNull);
-      expect((await accounts.getAccount(id))!.credentialRef, account.credentialRef);
-      expect(await accounts.readCredential(id), isNull);
-      expect(preferences.values.toString(), isNot(contains('private-')));
-      expect(
-        (await accounts.discoverModels(
-          account,
-          refreshRemote: true,
-        )).single.upstreamModelId,
-        modelId,
-      );
-      final group = LlmModelGroup(
-        id: 'group',
-        displayName: id,
-        members: [
-          LlmModelGroupMember(
-            accountId: id,
-            localModelId: 'local',
-            upstreamModelId: modelId,
+    for (final throttle in [
+      '',
+      if (id == 'deepseek') ...[' JSON throttle', ' create throttle'],
+      if (id == 'claude' || id == 'gemini') ' SSE throttle'
+    ])
+      test('personal grant for $id in Chat and Task Flow$throttle', () async {
+        final createLimit = throttle == ' create throttle';
+        final jsonLimit = createLimit || throttle == ' JSON throttle';
+        final preferences = _MemoryPreferences();
+        final fixture = switch (id) {
+          'deepseek' => _DeepSeekFixture(),
+          'moonshot' => _KimiFixture(),
+          _ => _SseFixture(id),
+        };
+        final modelId = fixture.modelId;
+        final accounts = LlmAccountConnectorService(
+          preferences: preferences,
+          credentialStore: _MemoryCredentialStore(),
+          personalAdapters: [fixture],
+        );
+        fixture.entitled = false;
+        final redirect = Uri.parse('http://127.0.0.1:31337/auth/callback');
+        Uri? previous;
+        Future<LlmAccount?> connect(
+                {bool replay = false, bool cancel = false}) =>
+            accounts.connectPersonal(
+              provider: id,
+              accountId: id,
+              displayName: id,
+              redirectUri: redirect,
+              open: (uri) async {
+                expect(uri.host, '$id.invalid');
+                expect(uri.queryParameters['code_challenge_method'], 'S256');
+                if (cancel) return null;
+                if (replay) return previous;
+                return previous = redirect.replace(queryParameters: {
+                  'code': 'test-code',
+                  'state': uri.queryParameters['state']!,
+                });
+              },
+            );
+        expect(await connect(cancel: true), isNull);
+        await expectLater(
+          connect(),
+          throwsA(isA<LlmAccountConnectorException>()),
+        );
+        expect(await accounts.getAccount(id), isNull);
+        fixture.entitled = true;
+        await expectLater(connect(replay: true),
+            throwsA(isA<LlmAccountConnectorException>()));
+        final delayed = Completer<void>();
+        final opened = Completer<void>();
+        final stale = accounts.connectPersonal(
+          provider: id,
+          accountId: id,
+          displayName: 'stale',
+          redirectUri: redirect,
+          open: (uri) async {
+            opened.complete();
+            await delayed.future;
+            return redirect.replace(queryParameters: {
+              'code': 'test-code',
+              'state': uri.queryParameters['state']!,
+            });
+          },
+        );
+        await opened.future;
+        final account = (await connect())!;
+        delayed.complete();
+        expect(await stale, isNull);
+        expect((await accounts.getAccount(id))!.credentialRef,
+            account.credentialRef);
+        expect(await accounts.readCredential(id), isNull);
+        expect(preferences.values.toString(), isNot(contains('private-')));
+        expect(
+          (await accounts.discoverModels(
+            account,
+            refreshRemote: true,
+          ))
+              .single
+              .upstreamModelId,
+          modelId,
+        );
+        final group = LlmModelGroup(
+          id: 'group',
+          displayName: id,
+          members: [
+            LlmModelGroupMember(
+              accountId: id,
+              localModelId: 'local',
+              upstreamModelId: modelId,
+            ),
+          ],
+        );
+        await accounts.saveModelGroup(group);
+        final transport = _SseAdapter([]);
+        final runtime = LlmChatRoutingRuntime(
+          accountService: accounts,
+          routingService: LlmRoutingService(
+            accountService: accounts,
+            stateStore: LlmRoutingStateStore(preferences: preferences),
+            concurrency: LlmConcurrencyReservations(),
           ),
-        ],
-      );
-      await accounts.saveModelGroup(group);
-      final transport = _SseAdapter([]);
-      final runtime = LlmChatRoutingRuntime(
-        accountService: accounts,
-        routingService: LlmRoutingService(
-          accountService: accounts,
-          stateStore: LlmRoutingStateStore(preferences: preferences),
-          concurrency: LlmConcurrencyReservations(),
-        ),
-        connectorClient: LlmConnectorHttpClient(
-          accountService: accounts,
-          dio: Dio()..httpClientAdapter = transport,
-        ),
-      );
-      final config = buildLlmModelGroupProviderConfigs(
-        accounts: [account],
-        groups: [group],
-      ).single;
-      final entries = ProviderEntriesState(
-        entries: [
-          ProviderEntry(id: id, type: 'llm', name: id, configs: [config]),
-        ],
-      );
-      final adapter = ChatAdapter(routingRuntime: Future.value(runtime))
-        ..configure(entries);
-      addTearDown(adapter.dispose);
-      final service = adapter.getOrCreateService(
-        'flow',
-        entriesState: entries,
-        modelReference: {
-          'configId': config.id,
-          'modelId': config.models.single.id,
-        },
-      );
-      final providers = [
-        LlmRoutedChatProvider(
-          runtime: Future.value(runtime),
-          groupId: group.id,
-          localModelId: 'local',
-          endpointType: protocol,
-        ),
-        // ignore: invalid_use_of_visible_for_testing_member
-        service!.provider!,
-      ];
-      const messages = [
-        {'role': 'user', 'content': 'hello'},
-      ];
-      for (final provider in providers) {
-        final events = await provider.chatStream(messages, tools: !fixture.tools ? null : const [
-          {'type':'function','function':{'name':'lookup','parameters':{'type':'object'}}},
-        ]).toList();
-        expect(events.map((e) => e.text).join(), 'reply');
-        if (fixture.tools) {
-          final call = events.expand((event) => event.toolCalls ?? const <Map<String,dynamic>>[]).single;
-          if (id == 'claude') {
-            expect(call['name'], 'lookup');
-            expect(call['input'], {'q': 'demo'});
-          } else {
-            expect(call['function']['name'], 'lookup');
-            expect(jsonDecode(call['function']['arguments']), {'q': 'demo'});
+          connectorClient: LlmConnectorHttpClient(
+            accountService: accounts,
+            dio: Dio()..httpClientAdapter = transport,
+          ),
+        );
+        final config = buildLlmModelGroupProviderConfigs(
+          accounts: [account],
+          groups: [group],
+        ).single;
+        final entries = ProviderEntriesState(
+          entries: [
+            ProviderEntry(id: id, type: 'llm', name: id, configs: [config]),
+          ],
+        );
+        final adapter = ChatAdapter(routingRuntime: Future.value(runtime))
+          ..configure(entries);
+        addTearDown(adapter.dispose);
+        final service = adapter.getOrCreateService(
+          'flow',
+          entriesState: entries,
+          modelReference: {
+            'configId': config.id,
+            'modelId': config.models.single.id,
+          },
+        );
+        final providers = [
+          LlmRoutedChatProvider(
+            runtime: Future.value(runtime),
+            groupId: group.id,
+            localModelId: 'local',
+            endpointType: protocol,
+          ),
+          // ignore: invalid_use_of_visible_for_testing_member
+          service!.provider!,
+        ];
+        const messages = [
+          {'role': 'user', 'content': 'hello'},
+        ];
+        for (final provider in providers) {
+          final events = await provider
+              .chatStream(messages,
+                  tools: !fixture.tools
+                      ? null
+                      : const [
+                          {
+                            'type': 'function',
+                            'function': {
+                              'name': 'lookup',
+                              'parameters': {'type': 'object'}
+                            }
+                          },
+                        ])
+              .toList();
+          expect(events.map((e) => e.text).join(), 'reply');
+          if (fixture.tools) {
+            final call = events
+                .expand((event) =>
+                    event.toolCalls ?? const <Map<String, dynamic>>[])
+                .single;
+            if (id == 'claude') {
+              expect(call['name'], 'lookup');
+              expect(call['input'], {'q': 'demo'});
+            } else {
+              expect(call['function']['name'], 'lookup');
+              expect(jsonDecode(call['function']['arguments']), {'q': 'demo'});
+            }
           }
         }
-      }
-      var expectedRequests = 2;
-      if (fixture is _SseFixture) {
-        fixture.errorEvent = true;
-        for (final provider in providers) {
-          await expectLater(provider.chatStream(messages, tools: const [
-            {'type':'function','function':{'name':'lookup','parameters':{'type':'object'}}},
-          ]).toList(), throwsA(isA<AiGatewayExecutionException>()));
-          expectedRequests++;
+        var expectedRequests = 2;
+        if (fixture is _SseFixture) {
+          fixture.errorEvent = true;
+          for (final provider in providers) {
+            await expectLater(
+                provider.chatStream(messages, tools: const [
+                  {
+                    'type': 'function',
+                    'function': {
+                      'name': 'lookup',
+                      'parameters': {'type': 'object'}
+                    }
+                  },
+                ]).toList(),
+                throwsA(isA<AiGatewayExecutionException>()));
+            expectedRequests++;
+          }
+          fixture.errorEvent = false;
+          for (final (provider, replay) in [
+            for (final replay in [false, true])
+              for (final provider in providers) (provider, replay),
+          ]) {
+            fixture.truncated = !replay;
+            fixture.replay = replay;
+            final calls = <Object>[];
+            await expectLater(
+                provider.chatStream(messages, tools: const [
+                  {
+                    'type': 'function',
+                    'function': {
+                      'name': 'lookup',
+                      'parameters': {'type': 'object'}
+                    }
+                  },
+                ]).forEach(
+                    (event) => calls.addAll(event.toolCalls ?? const [])),
+                throwsA(isA<AiGatewayExecutionException>()));
+            expect(calls, isEmpty);
+            expectedRequests++;
+          }
+          fixture.truncated = false;
+          fixture.replay = false;
+          {
+            final invalidInputs = id == 'claude'
+                ? ['{', '[]', 'null', 'initial', '  ', 'non-string']
+                : ['null', '[]', '"{}"'];
+            for (final late in [false, true]) {
+              fixture.lateFailure = late;
+              for (final frame in [
+                ..._SseFixture.streamFailures.keys,
+                if (id == 'gemini') ..._SseFixture.candidateFailures.keys
+              ]) {
+                fixture.invalidInput = frame;
+                for (final provider in providers) {
+                  final calls = <dynamic>[];
+                  await expectLater(
+                      provider.chatStream(messages, tools: const [
+                        {
+                          'type': 'function',
+                          'function': {
+                            'name': 'lookup',
+                            'parameters': {'type': 'object'}
+                          }
+                        },
+                      ]).forEach(
+                          (event) => calls.addAll(event.toolCalls ?? const [])),
+                      throwsA(isA<AiGatewayExecutionException>().having(
+                        (e) => e.code,
+                        'code',
+                        isNot('private-demo'),
+                      )));
+                  expect(jsonEncode(provider.lastResponseData),
+                      isNot(contains('private-demo')));
+                  expect(calls, isEmpty);
+                  expectedRequests++;
+                }
+              }
+            }
+            fixture.lateFailure = false;
+            for (final input in [
+              ...invalidInputs,
+              if (id == 'claude') ...[
+                'max_tokens',
+                'end_turn',
+                'missing-block'
+              ],
+              'empty-answer',
+              'missing-name',
+              'blank-name',
+              'numeric-name'
+            ]) {
+              fixture.invalidInput = input;
+              await expectLater(
+                  providers.first.chatStream(messages, tools: const [
+                    {
+                      'type': 'function',
+                      'function': {
+                        'name': 'lookup',
+                        'parameters': {'type': 'object'}
+                      }
+                    },
+                  ]).toList(),
+                  throwsA(isA<AiGatewayExecutionException>()));
+              expectedRequests++;
+            }
+            if (id == 'gemini' || id == 'claude') {
+              fixture.invalidInput = 'text-only';
+              final text =
+                  await providers.first.chatStream(messages, tools: const [
+                {
+                  'type': 'function',
+                  'function': {
+                    'name': 'lookup',
+                    'parameters': {'type': 'object'}
+                  }
+                },
+              ]).toList();
+              expect(text.map((e) => e.text).join(), 'reply');
+              expectedRequests++;
+              fixture.invalidInput = id == 'gemini' ? 'omitted' : '  {}  ';
+              final events =
+                  await providers.first.chatStream(messages, tools: const [
+                {
+                  'type': 'function',
+                  'function': {
+                    'name': 'lookup',
+                    'parameters': {'type': 'object'}
+                  }
+                },
+              ]).toList();
+              final call = events
+                  .expand((event) =>
+                      event.toolCalls ?? const <Map<String, dynamic>>[])
+                  .single;
+              final args = id == 'claude'
+                  ? call['input']
+                  : jsonDecode(call['function']['arguments']);
+              expect(args, <String, dynamic>{});
+              expectedRequests++;
+            }
+            fixture.invalidInput = null;
+          }
         }
-        fixture.errorEvent = false;
-        for (final (provider, replay) in [
-          for (final replay in [false, true])
-            for (final provider in providers) (provider, replay),
-        ]) {
-          fixture.truncated = !replay;
-          fixture.replay = replay;
-          final calls = <Object>[];
-          await expectLater(provider.chatStream(messages, tools: const [
-            {'type':'function','function':{'name':'lookup','parameters':{'type':'object'}}},
-          ]).forEach((event) => calls.addAll(event.toolCalls ?? const [])),
-              throwsA(isA<AiGatewayExecutionException>()));
-          expect(calls, isEmpty);
-          expectedRequests++;
-        }
-        fixture.truncated = false;
-        fixture.replay = false;
-        {
-          final invalidInputs = id == 'claude'
-              ? ['{', '[]', 'null', 'initial', '  ', 'non-string']
-              : ['null', '[]', '"{}"'];
-          for (final late in [false, true]) {
-            fixture.lateFailure = late;
-            for (final frame in [..._SseFixture.streamFailures.keys,
-                if (id == 'gemini') ..._SseFixture.candidateFailures.keys]) {
-              fixture.invalidInput = frame;
-              for (final provider in providers) {
-                final calls = <dynamic>[];
-                await expectLater(provider.chatStream(messages, tools: const [
-                  {'type':'function','function':{'name':'lookup','parameters':{'type':'object'}}},
-                ]).forEach((event) => calls.addAll(event.toolCalls ?? const [])),
-                    throwsA(isA<AiGatewayExecutionException>().having(
-                      (e) => e.code, 'code', isNot('private-demo'),
-                    )));
-                expect(jsonEncode(provider.lastResponseData), isNot(contains('private-demo')));
-                expect(calls, isEmpty);
+        if (fixture is _DeepSeekFixture) {
+          for (final frame in [
+            'blank',
+            'truncated',
+            'empty',
+            'status-only',
+            'thinking-only',
+            '{"type":"error"}',
+            '{"error":"failed"}',
+            '{"error":true}',
+            '{broken',
+            '[]',
+            '{}\n\nevent: stream_error\ndata: {}'
+          ]) {
+            fixture.corruptFrame = frame;
+            for (final provider in providers) {
+              final before = fixture.operations.length;
+              await expectLater(provider.chatStream(messages).toList(),
+                  throwsA(isA<AiGatewayExecutionException>()));
+              expect(fixture.operations.skip(before),
+                  ['create', 'completion', 'delete']);
+              expectedRequests++;
+            }
+          }
+          fixture.corruptFrame = null;
+          for (final provider in providers) {
+            for (final (options, expected)
+                in <(Map<String, dynamic>, (bool, bool))>[
+              (
+                {
+                  'thinking': {'type': 'enabled'}
+                },
+                (true, false)
+              ),
+              (
+                {
+                  'thinking': {'type': 'disabled'},
+                  'reasoning_effort': 'max'
+                },
+                (false, false)
+              ),
+              (
+                {
+                  'reasoning': {'effort': 'max'}
+                },
+                (true, false)
+              ),
+              (
+                {
+                  'reasoning': {'effort': 'none'}
+                },
+                (false, false)
+              ),
+              ({'reasoning_effort': 'max'}, (true, false)),
+              ({'thinking': true, 'search': true}, (true, true)),
+              ({'reasoning_effort': 'high', 'web_search': true}, (true, true)),
+              ({'reasoning_effort': 'none', 'search': 'true'}, (false, false)),
+              (
+                {
+                  'thinking_enabled': false,
+                  'thinking': true,
+                  'search_enabled': false,
+                  'web_search': true
+                },
+                (false, false)
+              ),
+            ]) {
+              final before = fixture.flags.length;
+              await provider
+                  .chatStream(messages, extraParams: options)
+                  .toList();
+              expect(fixture.flags.skip(before).single, expected,
+                  reason: '$options');
+              expectedRequests++;
+            }
+            for (final thinking in [true, false]) {
+              for (final search in [true, false]) {
+                final before = fixture.flags.length;
+                await provider.chatStream(messages, extraParams: {
+                  'thinking_enabled': thinking,
+                  'search_enabled': search,
+                }).toList();
+                expect(fixture.flags.skip(before).single, (thinking, search));
                 expectedRequests++;
               }
             }
           }
-          fixture.lateFailure = false;
-          for (final input in [...invalidInputs, if (id == 'claude') ...['max_tokens', 'end_turn', 'missing-block'], 'empty-answer', 'missing-name', 'blank-name', 'numeric-name']) {
-            fixture.invalidInput = input;
-            await expectLater(providers.first.chatStream(messages, tools: const [
-              {'type':'function','function':{'name':'lookup','parameters':{'type':'object'}}},
-            ]).toList(), throwsA(isA<AiGatewayExecutionException>()));
-            expectedRequests++;
-          }
-          if (id == 'gemini' || id == 'claude') {
-            fixture.invalidInput = 'text-only';
-            final text = await providers.first.chatStream(messages, tools: const [
-              {'type':'function','function':{'name':'lookup','parameters':{'type':'object'}}},
-            ]).toList();
-            expect(text.map((e) => e.text).join(), 'reply');
-            expectedRequests++;
-            fixture.invalidInput = id == 'gemini' ? 'omitted' : '  {}  ';
-            final events = await providers.first.chatStream(messages, tools: const [
-              {'type':'function','function':{'name':'lookup','parameters':{'type':'object'}}},
-            ]).toList();
-            final call = events.expand((event) => event.toolCalls ?? const <Map<String,dynamic>>[]).single;
-            final args = id == 'claude' ? call['input'] : jsonDecode(call['function']['arguments']);
-            expect(args, <String, dynamic>{});
-            expectedRequests++;
-          }
-          fixture.invalidInput = null;
         }
-      }
-      if (fixture is _DeepSeekFixture) {
-        for (final frame in ['blank', 'truncated', 'empty', 'status-only', 'thinking-only', '{"type":"error"}', '{"error":"failed"}', '{"error":true}', '{broken', '[]', '{}\n\nevent: stream_error\ndata: {}']) {
-          fixture.corruptFrame = frame;
-          for (final provider in providers) {
-            final before = fixture.operations.length;
-            await expectLater(provider.chatStream(messages).toList(),
-                throwsA(isA<AiGatewayExecutionException>()));
-            expect(fixture.operations.skip(before), ['create', 'completion', 'delete']);
-            expectedRequests++;
-          }
-        }
-        fixture.corruptFrame = null;
-        for (final provider in providers) {
-          for (final (options, expected) in <(Map<String, dynamic>, (bool, bool))>[
-            ({'thinking': {'type': 'enabled'}}, (true, false)),
-            ({'thinking': {'type': 'disabled'}, 'reasoning_effort': 'max'}, (false, false)),
-            ({'reasoning': {'effort': 'max'}}, (true, false)),
-            ({'reasoning': {'effort': 'none'}}, (false, false)),
-            ({'reasoning_effort': 'max'}, (true, false)),
-            ({'thinking': true, 'search': true}, (true, true)),
-            ({'reasoning_effort': 'high', 'web_search': true}, (true, true)),
-            ({'reasoning_effort': 'none', 'search': 'true'}, (false, false)),
-            ({'thinking_enabled': false, 'thinking': true,
-              'search_enabled': false, 'web_search': true}, (false, false)),
-          ]) {
-            final before = fixture.flags.length;
-            await provider.chatStream(messages, extraParams: options).toList();
-            expect(fixture.flags.skip(before).single, expected, reason: '$options');
-            expectedRequests++;
-          }
-          for (final thinking in [true, false]) {
-            for (final search in [true, false]) {
-              final before = fixture.flags.length;
-              await provider.chatStream(messages, extraParams: {
-                'thinking_enabled': thinking,
-                'search_enabled': search,
-              }).toList();
-              expect(fixture.flags.skip(before).single, (thinking, search));
-              expectedRequests++;
-            }
-          }
-        }
-      }
-      final paid = await accounts.saveAccount(
-        LlmAccount(
-          id: 'paid',
-          displayName: 'API',
-          connectorType: id,
-          authType: 'api_key',
-          status: LlmAccountStatus.ready,
-          models: account.models,
-        ),
-        secret: 'api-key',
-      );
-      final mixed = LlmModelGroup(
-        id: group.id,
-        displayName: id,
-        members: [
-          ...group.members,
-          LlmModelGroupMember(
-            accountId: paid.id,
-            localModelId: 'local',
-            upstreamModelId: modelId,
+        final paid = await accounts.saveAccount(
+          LlmAccount(
+            id: 'paid',
+            displayName: 'API',
+            connectorType: id,
+            authType: 'api_key',
+            status: LlmAccountStatus.ready,
+            models: account.models,
           ),
-        ],
-      );
-      await expectLater(accounts.saveModelGroup(mixed),
-          throwsA(isA<LlmAccountConnectorException>()));
-      const groupKey = LlmAccountMigrationService.modelGroupsPreferenceKey;
-      final original = preferences.values[groupKey]!;
-      preferences.values[groupKey] = jsonEncode({
-        'version': 1,
-        'items': [mixed.toMap()],
-      });
-      await expectLater(providers.first.chatStream(messages).toList(),
-          throwsA(isA<AiGatewayRoutingException>()));
-      preferences.values[groupKey] = original;
-      fixture.entitled = false;
-      await expectLater(
-        providers.first.chatStream(messages).toList(),
-        throwsA(isA<AiGatewayExecutionException>()),
-      );
-      expect((await accounts.getAccount(id))!.status, LlmAccountStatus.needsAttention);
-      fixture.entitled = true;
-      await accounts.discoverModels(account);
-      expect((await accounts.getAccount(id))!.status, LlmAccountStatus.ready);
-      fixture.offline = true;
-      await expectLater(accounts.discoverModels(account),
-          throwsA(isA<LlmAccountConnectorException>()));
-      expect((await accounts.getAccount(id))!.status, LlmAccountStatus.ready);
-      fixture.offline = false;
-      fixture.nextInspection = () async => throw const LlmConnectorAuthenticationRequired();
-      await expectLater(accounts.discoverModels(account),
-          throwsA(isA<LlmAccountConnectorException>()));
-      expect((await accounts.getAccount(id))!.status, LlmAccountStatus.needsAttention);
-      await accounts.discoverModels(account);
-      expect((await accounts.getAccount(id))!.status, LlmAccountStatus.ready);
-      if (fixture is _DeepSeekFixture && createLimit) {
-        final before = fixture.operations.length;
-        fixture.corruptFrame = 'create-auth';
+          secret: 'api-key',
+        );
+        final mixed = LlmModelGroup(
+          id: group.id,
+          displayName: id,
+          members: [
+            ...group.members,
+            LlmModelGroupMember(
+              accountId: paid.id,
+              localModelId: 'local',
+              upstreamModelId: modelId,
+            ),
+          ],
+        );
+        await expectLater(accounts.saveModelGroup(mixed),
+            throwsA(isA<LlmAccountConnectorException>()));
+        const groupKey = LlmAccountMigrationService.modelGroupsPreferenceKey;
+        final original = preferences.values[groupKey]!;
+        preferences.values[groupKey] = jsonEncode({
+          'version': 1,
+          'items': [mixed.toMap()],
+        });
         await expectLater(providers.first.chatStream(messages).toList(),
-            throwsA(isA<AiGatewayExecutionException>()));
-        expect((await accounts.getAccount(id))!.status, LlmAccountStatus.needsAttention);
-        await expectLater(providers.last.chatStream(messages).toList(),
             throwsA(isA<AiGatewayRoutingException>()));
-        expect(fixture.operations.skip(before), ['create']);
-        fixture.corruptFrame = null;
+        preferences.values[groupKey] = original;
+        fixture.entitled = false;
+        await expectLater(
+          providers.first.chatStream(messages).toList(),
+          throwsA(isA<AiGatewayExecutionException>()),
+        );
+        expect((await accounts.getAccount(id))!.status,
+            LlmAccountStatus.needsAttention);
+        fixture.entitled = true;
         await accounts.discoverModels(account);
         expect((await accounts.getAccount(id))!.status, LlmAccountStatus.ready);
-      }
-      final startedRejection = Completer<void>();
-      final releaseRejection = Completer<void>();
-      fixture.nextInspection = () async {
-        startedRejection.complete();
-        await releaseRejection.future;
-        throw const LlmConnectorAuthenticationRequired();
-      };
-      final delayedRejection = accounts.discoverModels(account);
-      await startedRejection.future;
-      await accounts.discoverModels(account);
-      releaseRejection.complete();
-      await expectLater(delayedRejection, throwsA(isA<LlmAccountConnectorException>()));
-      expect((await accounts.getAccount(id))!.status, LlmAccountStatus.ready);
-      if (fixture is _DeepSeekFixture) {
-        final before = fixture.operations.length;
-        fixture.corruptFrame = createLimit ? 'create-limit' : jsonLimit ? 'json-limit' : '{}\n\nevent: hint\ndata: {"type":"error","finish_reason":"rate_limit_reached"}';
-        await expectLater(providers.first.chatStream(messages).toList(),
-            throwsA(jsonLimit ? isA<AiGatewayRoutingException>().having(
-              (e) => e.decisions.map((d) => d.reason), 'reasons', contains('request_rateLimited'),
-            ) : isA<AiGatewayExecutionException>().having(
-              (e) => e.code, 'code', 'rate_limit_reached',
-            )));
-        if (!createLimit) expectedRequests++;
-        await expectLater(providers.last.chatStream(messages).toList(),
-            throwsA(isA<AiGatewayRoutingException>()));
-        expect(fixture.operations.skip(before),
-            createLimit ? ['create'] : ['create', 'completion', 'delete']);
+        fixture.offline = true;
+        await expectLater(accounts.discoverModels(account),
+            throwsA(isA<LlmAccountConnectorException>()));
         expect((await accounts.getAccount(id))!.status, LlmAccountStatus.ready);
-        fixture.corruptFrame = null;
-      }
-      if (fixture is _SseFixture) {
-        fixture.invalidInput = throttle == ' SSE throttle' ? 'stream-limit' : 'http-limit';
-        final before = fixture.requests;
-        for (final route in providers) {
-          await expectLater(route.chatStream(messages, tools: const [
-            {'type':'function','function':{'name':'lookup','parameters':{'type':'object'}}},
-          ]).toList(), throwsA(isA<AiGatewayRoutingException>().having(
-            (e) => e.decisions.map((d) => d.reason), 'reasons',
-            route == providers.first ? contains('request_rateLimited') : isNotEmpty,
-          )));
-          expect(jsonEncode(route.lastResponseData), isNot(contains('private-demo')));
+        fixture.offline = false;
+        fixture.nextInspection =
+            () async => throw const LlmConnectorAuthenticationRequired();
+        await expectLater(accounts.discoverModels(account),
+            throwsA(isA<LlmAccountConnectorException>()));
+        expect((await accounts.getAccount(id))!.status,
+            LlmAccountStatus.needsAttention);
+        await accounts.discoverModels(account);
+        expect((await accounts.getAccount(id))!.status, LlmAccountStatus.ready);
+        if (fixture is _DeepSeekFixture && createLimit) {
+          final before = fixture.operations.length;
+          fixture.corruptFrame = 'create-auth';
+          await expectLater(providers.first.chatStream(messages).toList(),
+              throwsA(isA<AiGatewayExecutionException>()));
+          expect((await accounts.getAccount(id))!.status,
+              LlmAccountStatus.needsAttention);
+          await expectLater(providers.last.chatStream(messages).toList(),
+              throwsA(isA<AiGatewayRoutingException>()));
+          expect(fixture.operations.skip(before), ['create']);
+          fixture.corruptFrame = null;
+          await accounts.discoverModels(account);
+          expect(
+              (await accounts.getAccount(id))!.status, LlmAccountStatus.ready);
         }
-        expect(fixture.requests, before + 1);
-        expectedRequests++;
+        final startedRejection = Completer<void>();
+        final releaseRejection = Completer<void>();
+        fixture.nextInspection = () async {
+          startedRejection.complete();
+          await releaseRejection.future;
+          throw const LlmConnectorAuthenticationRequired();
+        };
+        final delayedRejection = accounts.discoverModels(account);
+        await startedRejection.future;
+        await accounts.discoverModels(account);
+        releaseRejection.complete();
+        await expectLater(
+            delayedRejection, throwsA(isA<LlmAccountConnectorException>()));
         expect((await accounts.getAccount(id))!.status, LlmAccountStatus.ready);
-        fixture.invalidInput = null;
-      }
-      final snapshot = Completer<void>();
-      final finishOldCatalog = Completer<void>();
-      fixture.nextInspection = () {
-        snapshot.complete();
-        return finishOldCatalog.future;
-      };
-      final staleCatalog = accounts.discoverModels(account, refreshRemote: true);
-      await snapshot.future;
-      fixture.refreshedModel = 'replacement';
-      expect((await accounts.discoverModels(account, refreshRemote: true)).single.upstreamModelId, 'replacement');
-      finishOldCatalog.complete();
-      await expectLater(staleCatalog, throwsA(isA<LlmAccountConnectorException>()));
-      expect((await accounts.getAccount(id))!.models.single.upstreamModelId, 'replacement');
-      fixture.refreshedModel = null;
-      await accounts.discoverModels(account, refreshRemote: true);
-      final inspecting = Completer<void>();
-      final release = Completer<void>();
-      fixture.nextInspection = () {
-        inspecting.complete();
-        return release.future;
-      };
-      final earlier = accounts.discoverModels(account);
-      await inspecting.future;
-      fixture.expired = true;
-      await expectLater(accounts.discoverModels(account),
-          throwsA(isA<LlmAccountConnectorException>()));
-      release.complete();
-      await expectLater(earlier, throwsA(isA<LlmAccountConnectorException>()));
-      expect((await accounts.getAccount(id))!.status, LlmAccountStatus.needsAttention);
-      await expectLater(
-        accounts.discoverModels(account),
-        throwsA(isA<LlmAccountConnectorException>()),
-      );
-      await expectLater(
-        connect(),
-        throwsA(isA<LlmAccountConnectorException>()),
-      );
-      expect((await accounts.getAccount(id))!.status, LlmAccountStatus.needsAttention);
-      final expiring = Completer<void>();
-      final finishExpired = Completer<void>();
-      fixture.nextInspection = () {
-        expiring.complete();
-        return finishExpired.future;
-      };
-      final oldDenial = accounts.discoverModels(account);
-      await expiring.future;
-      fixture.expired = false;
-      await accounts.discoverModels(account);
-      finishExpired.complete();
-      await expectLater(oldDenial, throwsA(isA<LlmAccountConnectorException>()));
-      expect((await accounts.getAccount(id))!.status, LlmAccountStatus.ready);
-      fixture.subject = 'other';
-      await expectLater(
-        connect(),
-        throwsA(isA<LlmAccountConnectorException>()),
-      );
-      expect((await accounts.getAccount(id))!.status, LlmAccountStatus.ready);
-      await expectLater(accounts.discoverModels(account),
-          throwsA(isA<LlmAccountConnectorException>()));
-      expect((await accounts.getAccount(id))!.status, LlmAccountStatus.needsAttention);
-      for (final latestMatches in [true, false]) {
-        final started = Completer<void>();
+        if (fixture is _DeepSeekFixture) {
+          final before = fixture.operations.length;
+          fixture.corruptFrame = createLimit
+              ? 'create-limit'
+              : jsonLimit
+                  ? 'json-limit'
+                  : '{}\n\nevent: hint\ndata: {"type":"error","finish_reason":"rate_limit_reached"}';
+          await expectLater(
+              providers.first.chatStream(messages).toList(),
+              throwsA(jsonLimit
+                  ? isA<AiGatewayRoutingException>().having(
+                      (e) => e.decisions.map((d) => d.reason),
+                      'reasons',
+                      contains('request_rateLimited'),
+                    )
+                  : isA<AiGatewayExecutionException>().having(
+                      (e) => e.code,
+                      'code',
+                      'rate_limit_reached',
+                    )));
+          if (!createLimit) expectedRequests++;
+          await expectLater(providers.last.chatStream(messages).toList(),
+              throwsA(isA<AiGatewayRoutingException>()));
+          expect(fixture.operations.skip(before),
+              createLimit ? ['create'] : ['create', 'completion', 'delete']);
+          expect(
+              (await accounts.getAccount(id))!.status, LlmAccountStatus.ready);
+          fixture.corruptFrame = null;
+        }
+        if (fixture is _SseFixture) {
+          fixture.invalidInput =
+              throttle == ' SSE throttle' ? 'stream-limit' : 'http-limit';
+          final before = fixture.requests;
+          for (final route in providers) {
+            await expectLater(
+                route.chatStream(messages, tools: const [
+                  {
+                    'type': 'function',
+                    'function': {
+                      'name': 'lookup',
+                      'parameters': {'type': 'object'}
+                    }
+                  },
+                ]).toList(),
+                throwsA(isA<AiGatewayRoutingException>().having(
+                  (e) => e.decisions.map((d) => d.reason),
+                  'reasons',
+                  route == providers.first
+                      ? contains('request_rateLimited')
+                      : isNotEmpty,
+                )));
+            expect(jsonEncode(route.lastResponseData),
+                isNot(contains('private-demo')));
+          }
+          expect(fixture.requests, before + 1);
+          expectedRequests++;
+          expect(
+              (await accounts.getAccount(id))!.status, LlmAccountStatus.ready);
+          fixture.invalidInput = null;
+        }
+        final snapshot = Completer<void>();
+        final finishOldCatalog = Completer<void>();
+        fixture.nextInspection = () {
+          snapshot.complete();
+          return finishOldCatalog.future;
+        };
+        final staleCatalog =
+            accounts.discoverModels(account, refreshRemote: true);
+        await snapshot.future;
+        fixture.refreshedModel = 'replacement';
+        expect(
+            (await accounts.discoverModels(account, refreshRemote: true))
+                .single
+                .upstreamModelId,
+            'replacement');
+        finishOldCatalog.complete();
+        await expectLater(
+            staleCatalog, throwsA(isA<LlmAccountConnectorException>()));
+        expect((await accounts.getAccount(id))!.models.single.upstreamModelId,
+            'replacement');
+        fixture.refreshedModel = null;
+        await accounts.discoverModels(account, refreshRemote: true);
+        final inspecting = Completer<void>();
         final release = Completer<void>();
         fixture.nextInspection = () {
-          started.complete();
+          inspecting.complete();
           return release.future;
         };
-        final stale = accounts.discoverModels(account);
-        await started.future;
-        fixture.subject = latestMatches ? 'member' : 'other';
-        try {
-          if (latestMatches) {
-            await accounts.discoverModels(account);
-          } else {
-            await expectLater(accounts.discoverModels(account),
-                throwsA(isA<LlmAccountConnectorException>()));
-          }
-        } finally {
-          release.complete();
-        }
-        await expectLater(stale, throwsA(isA<LlmAccountConnectorException>()));
+        final earlier = accounts.discoverModels(account);
+        await inspecting.future;
+        fixture.expired = true;
+        await expectLater(accounts.discoverModels(account),
+            throwsA(isA<LlmAccountConnectorException>()));
+        release.complete();
+        await expectLater(
+            earlier, throwsA(isA<LlmAccountConnectorException>()));
         expect((await accounts.getAccount(id))!.status,
-            latestMatches ? LlmAccountStatus.ready : LlmAccountStatus.needsAttention);
-      }
-      fixture.subject = 'member';
-      await accounts.discoverModels(account);
-      expect((await accounts.getAccount(id))!.status, LlmAccountStatus.ready);
-      if (fixture.tools) {
-        final before = fixture.requests;
-        final image = id == 'claude' ? {
-          'messages': [{'role': 'user', 'content': [{'type': 'image', 'source': {'type': 'base64', 'media_type': 'image/png', 'data': 'AA=='}}]}],
-        } : {
-          'contents': [{'role': 'user', 'parts': [{'inlineData': {'mimeType': 'image/png', 'data': 'AA=='}}]}],
+            LlmAccountStatus.needsAttention);
+        await expectLater(
+          accounts.discoverModels(account),
+          throwsA(isA<LlmAccountConnectorException>()),
+        );
+        await expectLater(
+          connect(),
+          throwsA(isA<LlmAccountConnectorException>()),
+        );
+        expect((await accounts.getAccount(id))!.status,
+            LlmAccountStatus.needsAttention);
+        final expiring = Completer<void>();
+        final finishExpired = Completer<void>();
+        fixture.nextInspection = () {
+          expiring.complete();
+          return finishExpired.future;
         };
-        await expectLater(accounts.submitPersonal(account, modelId, image,
-            stream: true, cancelToken: null, onRequestSent: () async {
-          fixture.visionRevoked = true;
-        }), throwsA(isA<LlmAccountConnectorException>()));
-        expect(fixture.visionRevoked, isTrue);
-        expect(fixture.requests, before);
-        fixture.visionRevoked = false;
-        if (id == 'gemini') {
-          await expectLater(accounts.submitPersonal(account, modelId, const {
-            'contents': [
-              {'role': 'user', 'parts': [
-                {'inlineData': {'mimeType': 'image/png', 'data': 'AA=='}},
-                {'file_data': {'mime_type': 'audio/wav', 'file_uri': 'mock'}},
-              ]},
-            ],
-          }, stream: true, cancelToken: null, onRequestSent: () async {
-            fixture.audioRevoked = true;
-          }), throwsA(isA<LlmAccountConnectorException>()));
-          expect(fixture.audioRevoked, isTrue);
+        final oldDenial = accounts.discoverModels(account);
+        await expiring.future;
+        fixture.expired = false;
+        await accounts.discoverModels(account);
+        finishExpired.complete();
+        await expectLater(
+            oldDenial, throwsA(isA<LlmAccountConnectorException>()));
+        expect((await accounts.getAccount(id))!.status, LlmAccountStatus.ready);
+        fixture.subject = 'other';
+        await expectLater(
+          connect(),
+          throwsA(isA<LlmAccountConnectorException>()),
+        );
+        expect((await accounts.getAccount(id))!.status, LlmAccountStatus.ready);
+        await expectLater(accounts.discoverModels(account),
+            throwsA(isA<LlmAccountConnectorException>()));
+        expect((await accounts.getAccount(id))!.status,
+            LlmAccountStatus.needsAttention);
+        for (final latestMatches in [true, false]) {
+          final started = Completer<void>();
+          final release = Completer<void>();
+          fixture.nextInspection = () {
+            started.complete();
+            return release.future;
+          };
+          final stale = accounts.discoverModels(account);
+          await started.future;
+          fixture.subject = latestMatches ? 'member' : 'other';
+          try {
+            if (latestMatches) {
+              await accounts.discoverModels(account);
+            } else {
+              await expectLater(accounts.discoverModels(account),
+                  throwsA(isA<LlmAccountConnectorException>()));
+            }
+          } finally {
+            release.complete();
+          }
+          await expectLater(
+              stale, throwsA(isA<LlmAccountConnectorException>()));
+          expect(
+              (await accounts.getAccount(id))!.status,
+              latestMatches
+                  ? LlmAccountStatus.ready
+                  : LlmAccountStatus.needsAttention);
+        }
+        fixture.subject = 'member';
+        await accounts.discoverModels(account);
+        expect((await accounts.getAccount(id))!.status, LlmAccountStatus.ready);
+        if (fixture.tools) {
+          final before = fixture.requests;
+          final image = id == 'claude'
+              ? {
+                  'messages': [
+                    {
+                      'role': 'user',
+                      'content': [
+                        {
+                          'type': 'image',
+                          'source': {
+                            'type': 'base64',
+                            'media_type': 'image/png',
+                            'data': 'AA=='
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                }
+              : {
+                  'contents': [
+                    {
+                      'role': 'user',
+                      'parts': [
+                        {
+                          'inlineData': {
+                            'mimeType': 'image/png',
+                            'data': 'AA=='
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                };
+          await expectLater(
+              accounts.submitPersonal(account, modelId, image,
+                  stream: true, cancelToken: null, onRequestSent: () async {
+                fixture.visionRevoked = true;
+              }),
+              throwsA(isA<LlmAccountConnectorException>()));
+          expect(fixture.visionRevoked, isTrue);
           expect(fixture.requests, before);
-          fixture.audioRevoked = false;
-          for (final output in ['IMAGE', 'AUDIO']) {
-            await expectLater(accounts.submitPersonal(account, modelId, {
-              'contents': [{'parts': [{'text': 'hello'}]}],
-              'generationConfig': {'responseModalities': ['TEXT', output]},
-            }, stream: true, cancelToken: null, onRequestSent: () async {
-              fixture.audioRevoked = output == 'AUDIO';
-              fixture.visionRevoked = output == 'IMAGE';
-            }), throwsA(isA<LlmAccountConnectorException>()));
-            expect(fixture.audioRevoked || fixture.visionRevoked, isTrue);
+          fixture.visionRevoked = false;
+          if (id == 'gemini') {
+            await expectLater(
+                accounts.submitPersonal(
+                    account,
+                    modelId,
+                    const {
+                      'contents': [
+                        {
+                          'role': 'user',
+                          'parts': [
+                            {
+                              'inlineData': {
+                                'mimeType': 'image/png',
+                                'data': 'AA=='
+                              }
+                            },
+                            {
+                              'file_data': {
+                                'mime_type': 'audio/wav',
+                                'file_uri': 'mock'
+                              }
+                            },
+                          ]
+                        },
+                      ],
+                    },
+                    stream: true,
+                    cancelToken: null, onRequestSent: () async {
+                  fixture.audioRevoked = true;
+                }),
+                throwsA(isA<LlmAccountConnectorException>()));
+            expect(fixture.audioRevoked, isTrue);
             expect(fixture.requests, before);
-            fixture.audioRevoked = fixture.visionRevoked = false;
+            fixture.audioRevoked = false;
+            for (final output in ['IMAGE', 'AUDIO']) {
+              await expectLater(
+                  accounts.submitPersonal(
+                      account,
+                      modelId,
+                      {
+                        'contents': [
+                          {
+                            'parts': [
+                              {'text': 'hello'}
+                            ]
+                          }
+                        ],
+                        'generationConfig': {
+                          'responseModalities': ['TEXT', output]
+                        },
+                      },
+                      stream: true,
+                      cancelToken: null, onRequestSent: () async {
+                    fixture.audioRevoked = output == 'AUDIO';
+                    fixture.visionRevoked = output == 'IMAGE';
+                  }),
+                  throwsA(isA<LlmAccountConnectorException>()));
+              expect(fixture.audioRevoked || fixture.visionRevoked, isTrue);
+              expect(fixture.requests, before);
+              fixture.audioRevoked = fixture.visionRevoked = false;
+            }
+          }
+          for (final key in ['tools', 'functions']) {
+            await expectLater(
+                accounts.submitPersonal(
+                    account,
+                    modelId,
+                    {
+                      key: [
+                        {'name': 'lookup'}
+                      ],
+                    },
+                    stream: true,
+                    cancelToken: null, onRequestSent: () async {
+                  fixture.toolsRevoked = true;
+                }),
+                throwsA(isA<LlmAccountConnectorException>()));
+            expect(fixture.requests, before);
+            fixture.toolsRevoked = false;
           }
         }
-        for (final key in ['tools', 'functions']) {
-          await expectLater(accounts.submitPersonal(account, modelId, {
-            key: [{'name': 'lookup'}],
-          }, stream: true, cancelToken: null, onRequestSent: () async {
-            fixture.toolsRevoked = true;
-          }), throwsA(isA<LlmAccountConnectorException>()));
-          expect(fixture.requests, before);
-          fixture.toolsRevoked = false;
-        }
-      }
-      var marked = false;
-      await expectLater(
-        accounts.submitPersonal(
-          account, modelId, const {'model': 'ungranted'},
-          stream: true, cancelToken: null,
-          onRequestSent: () async { marked = true; },
-        ),
-        throwsA(isA<InvalidPersonalRequest>()),
-      );
-      await expectLater(
-        accounts.submitPersonal(
-          account, modelId, {'messages': [Object()]},
-          stream: true, cancelToken: null,
-          onRequestSent: () async { marked = true; },
-        ),
-        throwsA(isA<InvalidPersonalRequest>()),
-      );
-      expect(marked, isFalse);
-      expect(fixture.requests, expectedRequests);
-      Future<void> checkInvalidation(LlmAccount active, Future<void> Function() change) async {
+        var marked = false;
         await expectLater(
           accounts.submitPersonal(
-            active,
+            account,
             modelId,
-            const {
-              'messages': [
-                {'role': 'user', 'content': 'hello'},
-              ],
+            const {'model': 'ungranted'},
+            stream: true,
+            cancelToken: null,
+            onRequestSent: () async {
+              marked = true;
+            },
+          ),
+          throwsA(isA<InvalidPersonalRequest>()),
+        );
+        await expectLater(
+          accounts.submitPersonal(
+            account,
+            modelId,
+            {
+              'messages': [Object()]
             },
             stream: true,
             cancelToken: null,
-            onRequestSent: change,
+            onRequestSent: () async {
+              marked = true;
+            },
           ),
+          throwsA(isA<InvalidPersonalRequest>()),
+        );
+        expect(marked, isFalse);
+        expect(fixture.requests, expectedRequests);
+        Future<void> checkInvalidation(
+            LlmAccount active, Future<void> Function() change) async {
+          await expectLater(
+            accounts.submitPersonal(
+              active,
+              modelId,
+              const {
+                'messages': [
+                  {'role': 'user', 'content': 'hello'},
+                ],
+              },
+              stream: true,
+              cancelToken: null,
+              onRequestSent: change,
+            ),
+            throwsA(isA<LlmAccountConnectorException>()),
+          );
+          expect(fixture.requests, expectedRequests);
+        }
+
+        await checkInvalidation(account, () async {
+          fixture.entitled = false;
+        });
+        fixture.entitled = true;
+        Future<Object> prepareTurn([CancelToken? token]) {
+          final body = <String, dynamic>{
+            'model': modelId,
+            'messages': [
+              {'role': 'user', 'content': 'hello'},
+            ],
+          };
+          return accounts.submitPersonal(
+            account,
+            modelId,
+            body,
+            stream: true,
+            cancelToken: token ?? CancelToken(),
+            onRequestSent: () async {
+              body['model'] = 'ungranted';
+            },
+          );
+        }
+
+        {
+          final token = CancelToken();
+          final cancelled = await prepareTurn(token) as Stream;
+          token.cancel('private');
+          await expectLater(cancelled.drain<void>(),
+              throwsA(isA<LlmConnectorRequestCancelled>()));
+          expect(fixture.requests, expectedRequests);
+          final revoked = await prepareTurn() as Stream;
+          fixture.entitled = false;
+          await expectLater(revoked.drain<void>(),
+              throwsA(isA<LlmAccountConnectorException>()));
+          expect(fixture.requests, expectedRequests);
+          fixture.entitled = true;
+        }
+        final pending = await prepareTurn();
+        await checkInvalidation(account, () async {
+          await connect();
+        });
+        if (pending is Stream) {
+          await expectLater(pending.drain<void>(),
+              throwsA(isA<LlmAccountConnectorException>()));
+          expect(fixture.requests, expectedRequests);
+        }
+        await checkInvalidation((await accounts.getAccount(id))!, () async {
+          await accounts.deleteAccount(id);
+        });
+        final renewed = (await connect())!;
+        expect(renewed.credentialRef, isNot(account.credentialRef));
+        expect(
+          await accounts.credentialStore.read(account.credentialRef!),
+          isNull,
+        );
+        final staleTurn = await accounts.submitPersonal(
+          renewed,
+          modelId,
+          <String, dynamic>{
+            'model': modelId,
+            'messages': [
+              {'role': 'user', 'content': 'hello'}
+            ],
+          },
+          stream: true,
+          cancelToken: null,
+          onRequestSent: null,
+        ) as Stream;
+        fixture.refreshedModel = 'replacement';
+        fixture.reuseLocalId = true;
+        await expectLater(accounts.discoverModels(renewed, refreshRemote: true),
+            throwsA(isA<LlmAccountConnectorException>()));
+        expect((await accounts.getAccount(id))!.models.single.upstreamModelId,
+            modelId);
+        fixture.reuseLocalId = false;
+        await accounts.discoverModels(renewed, refreshRemote: true);
+        expect((await accounts.getAccount(id))!.models.single.upstreamModelId,
+            'replacement');
+        fixture.refreshedModel = null;
+        await checkInvalidation(renewed, () async {
+          marked = true;
+        });
+        expect(marked, isFalse);
+        // A later entitlement probe cannot restore a removed catalog entry.
+        await expectLater(staleTurn.drain<void>(),
+            throwsA(isA<LlmAccountConnectorException>()));
+        expect(fixture.requests, expectedRequests);
+        await accounts.discoverModels(renewed, refreshRemote: true);
+        expect((await accounts.getAccount(id))!.models.single.upstreamModelId,
+            modelId);
+        final disabled = LlmAccountConnectorService(
+          preferences: preferences,
+          credentialStore: accounts.credentialStore,
+        );
+        await expectLater(
+          disabled.discoverModels(renewed),
           throwsA(isA<LlmAccountConnectorException>()),
         );
         expect(fixture.requests, expectedRequests);
-      }
-      await checkInvalidation(account, () async {
-        fixture.entitled = false;
-      });
-      fixture.entitled = true;
-      Future<Object> prepareTurn([CancelToken? token]) {
-        final body = <String, dynamic>{
-          'model': modelId,
-          'messages': [
-            {'role': 'user', 'content': 'hello'},
-          ],
-        };
-        return accounts.submitPersonal(
-          account, modelId, body,
-          stream: true,
-          cancelToken: token ?? CancelToken(),
-          onRequestSent: () async { body['model'] = 'ungranted'; },
+        expect(transport.requestCount, 0);
+        final visible = (await runtime.accountManagement.listAccounts())
+            .singleWhere((item) => item.id == id);
+        const key = LlmAccountMigrationService.accountsPreferenceKey;
+        final envelope = jsonDecode(preferences.values[key]!) as Map;
+        final record =
+            (envelope['items'] as List).singleWhere((item) => item['id'] == id);
+        record['remainingQuota'] = LlmMetricObservation.reported(
+          42,
+          unit: 'credits',
+          source: 'test.connector',
+          observedAt: DateTime.now().toUtc(),
+        ).toMap();
+        preferences.values[key] = jsonEncode(envelope);
+        final beforePause = (await accounts.getAccount(id))!;
+        final paused = await accounts.saveAccount(LlmAccount.fromMap({
+          ...beforePause.toMap(),
+          'status': 'paused',
+          'policy': LlmRoutingPolicy(concurrencyLimit: 2).toMap(),
+        }));
+        expect(paused.credentialRef, beforePause.credentialRef);
+        expect(paused.status, LlmAccountStatus.paused);
+        final reconnected = await runtime.oauthAuthorization.authorize(
+          visible,
+          openExternalAuthorization: (uri, callback, cancel) async {
+            final target = Uri.parse(uri.queryParameters['redirect_uri']!);
+            expect(target.path, '/auth/callback');
+            callback.ignore();
+            return target.replace(queryParameters: {
+              'code': 'test-code',
+              'state': uri.queryParameters['state']!,
+            });
+          },
         );
-      }
-      {
-        final token = CancelToken();
-        final cancelled = await prepareTurn(token) as Stream;
-        token.cancel('private');
-        await expectLater(cancelled.drain<void>(),
-            throwsA(isA<LlmConnectorRequestCancelled>()));
-        expect(fixture.requests, expectedRequests);
-        final revoked = await prepareTurn() as Stream;
-        fixture.entitled = false;
-        await expectLater(revoked.drain<void>(),
-            throwsA(isA<LlmAccountConnectorException>()));
-        expect(fixture.requests, expectedRequests);
-        fixture.entitled = true;
-      }
-      final pending = await prepareTurn();
-      await checkInvalidation(account, () async {
-        await connect();
+        expect(reconnected.authType, 'personal');
+        expect(reconnected.id, id);
+        final afterRenewal = (await accounts.getAccount(id))!;
+        expect(afterRenewal.status, LlmAccountStatus.paused);
+        expect(afterRenewal.policy.concurrencyLimit, 2);
+        expect(afterRenewal.remainingQuota.value, 42);
+        expect(afterRenewal.credentialRef, isNot(paused.credentialRef));
+        await expectLater(
+          accounts.saveAccount(paused),
+          throwsA(isA<LlmAccountConnectorException>()),
+        );
+        expect(await accounts.readCredential(id), isNull);
+        final removed = await accounts.connectPersonal(
+          provider: id,
+          accountId: id,
+          displayName: id,
+          redirectUri: redirect,
+          open: (uri) async {
+            await accounts.deleteAccount(id);
+            return redirect.replace(queryParameters: {
+              'code': 'test-code',
+              'state': uri.queryParameters['state']!,
+            });
+          },
+        );
+        expect(removed, isNull);
+        expect(
+          await accounts.credentialStore.read(renewed.credentialRef!),
+          isNull,
+        );
+        expect(await accounts.getAccount(id), isNull);
       });
-      if (pending is Stream) {
-        await expectLater(pending.drain<void>(),
-            throwsA(isA<LlmAccountConnectorException>()));
-        expect(fixture.requests, expectedRequests);
-      }
-      await checkInvalidation((await accounts.getAccount(id))!, () async {
-        await accounts.deleteAccount(id);
-      });
-      final renewed = (await connect())!;
-      expect(renewed.credentialRef, isNot(account.credentialRef));
-      expect(
-        await accounts.credentialStore.read(account.credentialRef!),
-        isNull,
-      );
-      final staleTurn = await accounts.submitPersonal(
-        renewed, modelId, <String, dynamic>{
-          'model': modelId,
-          'messages': [{'role': 'user', 'content': 'hello'}],
-        },
-        stream: true, cancelToken: null, onRequestSent: null,
-      ) as Stream;
-      fixture.refreshedModel = 'replacement';
-      fixture.reuseLocalId = true;
-      await expectLater(accounts.discoverModels(renewed, refreshRemote: true),
-          throwsA(isA<LlmAccountConnectorException>()));
-      expect((await accounts.getAccount(id))!.models.single.upstreamModelId,
-          modelId);
-      fixture.reuseLocalId = false;
-      await accounts.discoverModels(renewed, refreshRemote: true);
-      expect((await accounts.getAccount(id))!.models.single.upstreamModelId,
-          'replacement');
-      fixture.refreshedModel = null;
-      await checkInvalidation(renewed, () async { marked = true; });
-      expect(marked, isFalse);
-      // A later entitlement probe cannot restore a removed catalog entry.
-      await expectLater(staleTurn.drain<void>(),
-          throwsA(isA<LlmAccountConnectorException>()));
-      expect(fixture.requests, expectedRequests);
-      await accounts.discoverModels(renewed, refreshRemote: true);
-      expect((await accounts.getAccount(id))!.models.single.upstreamModelId,
-          modelId);
-      final disabled = LlmAccountConnectorService(
-        preferences: preferences,
-        credentialStore: accounts.credentialStore,
-      );
-      await expectLater(
-        disabled.discoverModels(renewed),
-        throwsA(isA<LlmAccountConnectorException>()),
-      );
-      expect(fixture.requests, expectedRequests);
-      expect(transport.requestCount, 0);
-      final visible = (await runtime.accountManagement.listAccounts())
-          .singleWhere((item) => item.id == id);
-      const key = LlmAccountMigrationService.accountsPreferenceKey;
-      final envelope = jsonDecode(preferences.values[key]!) as Map;
-      final record = (envelope['items'] as List).singleWhere((item) => item['id'] == id);
-      record['remainingQuota'] =
-          LlmMetricObservation.reported(
-        42,
-        unit: 'credits',
-        source: 'test.connector',
-        observedAt: DateTime.now().toUtc(),
-      ).toMap();
-      preferences.values[key] = jsonEncode(envelope);
-      final beforePause = (await accounts.getAccount(id))!;
-      final paused = await accounts.saveAccount(LlmAccount.fromMap({
-        ...beforePause.toMap(),
-        'status': 'paused',
-        'policy': LlmRoutingPolicy(concurrencyLimit: 2).toMap(),
-      }));
-      expect(paused.credentialRef, beforePause.credentialRef);
-      expect(paused.status, LlmAccountStatus.paused);
-      final reconnected = await runtime.oauthAuthorization.authorize(
-        visible,
-        openExternalAuthorization: (uri, callback, cancel) async {
-          final target = Uri.parse(uri.queryParameters['redirect_uri']!);
-          expect(target.path, '/auth/callback');
-          callback.ignore();
-          return target.replace(queryParameters: {
-            'code': 'test-code',
-            'state': uri.queryParameters['state']!,
-          });
-        },
-      );
-      expect(reconnected.authType, 'personal');
-      expect(reconnected.id, id);
-      final afterRenewal = (await accounts.getAccount(id))!;
-      expect(afterRenewal.status, LlmAccountStatus.paused);
-      expect(afterRenewal.policy.concurrencyLimit, 2);
-      expect(afterRenewal.remainingQuota.value, 42);
-      expect(afterRenewal.credentialRef, isNot(paused.credentialRef));
-      await expectLater(
-        accounts.saveAccount(paused),
-        throwsA(isA<LlmAccountConnectorException>()),
-      );
-      expect(await accounts.readCredential(id), isNull);
-      final removed = await accounts.connectPersonal(
-        provider: id,
-        accountId: id,
-        displayName: id,
-        redirectUri: redirect,
-        open: (uri) async {
-          await accounts.deleteAccount(id);
-          return redirect.replace(queryParameters: {
-            'code': 'test-code',
-            'state': uri.queryParameters['state']!,
-          });
-        },
-      );
-      expect(removed, isNull);
-      expect(
-        await accounts.credentialStore.read(renewed.credentialRef!),
-        isNull,
-      );
-      expect(await accounts.getAccount(id), isNull);
-    });
   }
 
   test(
@@ -2308,15 +2822,16 @@ esac
 grep -Eq 'Say hello|Summarize the task'
 echo '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"Local Claude reply"}}}'
 echo '{"type":"result","subtype":"success","is_error":false,"result":"Local Claude reply"}'
-'''.replaceAll('METHOD',method));
-    await Process.run('chmod',['700',file.path]);
+'''
+        .replaceAll('METHOD', method));
+    await Process.run('chmod', ['700', file.path]);
     return ClaudeCliService.forTesting(file.path);
   }
 
   test('Claude CLI rejects API key sign-in', () async {
     final service = await fakeClaude('api_key');
-    expect(await service.signedIn(),isFalse);
-  },skip: Platform.isWindows);
+    expect(await service.signedIn(), isFalse);
+  }, skip: Platform.isWindows);
 
   Future<GoogleCliService> fakeGoogle({
     bool unsafe = false,
@@ -2396,9 +2911,8 @@ esac
       const accountId = 'local-account';
       const groupId = 'local-group';
       const modelId = 'local-model';
-      final upstreamModelId = route == 'claude-cli'
-          ? 'sonnet'
-          : googleCliModels[route]!.first;
+      final upstreamModelId =
+          route == 'claude-cli' ? 'sonnet' : googleCliModels[route]!.first;
       final account = await accounts.saveAccount(
         LlmAccount(
           id: accountId,
@@ -6063,8 +6577,12 @@ esac
               id: 'local',
               upstreamModelId: modelId,
               displayName: modelId,
-              capabilities: {'chat': true, 'streaming': true, 'tools': true,
-                if (id == 'deepseek') 'vision': true},
+              capabilities: {
+                'chat': true,
+                'streaming': true,
+                'tools': true,
+                if (id == 'deepseek') 'vision': true
+              },
               config: {'apiProtocolOverride': 'openai.chat_completions'},
             ),
           ],
@@ -6138,10 +6656,15 @@ esac
         service!.provider!,
       ];
       for (final provider in providers) {
-        final content = id == 'deepseek' ? const [
-          {'type': 'text', 'text': 'hello'},
-          {'type': 'image_url', 'image_url': {'url': 'data:image/png;base64,AQID'}},
-        ] : 'hello';
+        final content = id == 'deepseek'
+            ? const [
+                {'type': 'text', 'text': 'hello'},
+                {
+                  'type': 'image_url',
+                  'image_url': {'url': 'data:image/png;base64,AQID'}
+                },
+              ]
+            : 'hello';
         final events = await provider.chatStream([
           {'role': 'user', 'content': content},
         ], tools: const [
@@ -6203,7 +6726,8 @@ esac
           expect(partial, ['why', 'yes']);
         }
         expect(transport.requestCount, 6);
-        transport.chunks.add('data: {"p":"response/status","v":"FINISHED"}\n\n');
+        transport.chunks
+            .add('data: {"p":"response/status","v":"FINISHED"}\n\n');
         for (final provider in providers) {
           await expectLater(
             provider.chatStream(prompt, extraParams: const {
@@ -6273,7 +6797,8 @@ esac
       ),
     );
     final config = buildLlmModelGroupProviderConfigs(
-      accounts: [account], groups: [group],
+      accounts: [account],
+      groups: [group],
     ).single;
     final entries = ProviderEntriesState(entries: [
       ProviderEntry(id: 'aws', type: 'llm', name: 'AWS', configs: [config]),
@@ -6284,7 +6809,10 @@ esac
     final service = adapter.getOrCreateService(
       'flow',
       entriesState: entries,
-      modelReference: {'configId': config.id, 'modelId': config.models.single.id},
+      modelReference: {
+        'configId': config.id,
+        'modelId': config.models.single.id
+      },
     );
     for (final provider in [
       LlmRoutedChatProvider(
@@ -9403,7 +9931,8 @@ class _SseAdapter implements HttpClientAdapter {
   RequestOptions? lastRequest;
 
   final String contentType;
-  _SseAdapter(this.chunks, {
+  _SseAdapter(
+    this.chunks, {
     this.captureBody = false,
     this.contentType = 'text/event-stream',
   });
@@ -9423,7 +9952,9 @@ class _SseAdapter implements HttpClientAdapter {
       Stream.fromIterable(
           chunks.map((chunk) => Uint8List.fromList(utf8.encode(chunk)))),
       200,
-      headers: {'content-type': [contentType]},
+      headers: {
+        'content-type': [contentType]
+      },
     );
   }
 

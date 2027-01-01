@@ -37,7 +37,8 @@ Map? websiteJwtClaims(String token) {
   final parts = token.split('.');
   if (parts.length != 3 || parts[1].length > 32768) return null;
   try {
-    final data = jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))));
+    final data = jsonDecode(
+        utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))));
     return data is Map ? data : null;
   } on FormatException {
     return null;
@@ -46,5 +47,6 @@ Map? websiteJwtClaims(String token) {
 
 bool websiteJwtExpired(String token, {int skew = 0}) {
   final exp = websiteJwtClaims(token)?['exp'];
-  return exp is num && exp <= DateTime.now().millisecondsSinceEpoch ~/ 1000 + skew;
+  return exp is num &&
+      exp <= DateTime.now().millisecondsSinceEpoch ~/ 1000 + skew;
 }

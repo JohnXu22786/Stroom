@@ -30,12 +30,10 @@ void showImagePreviewDialog({
       barrierDismissible: true,
       barrierColor: Colors.black,
       barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-      transitionDuration: reducedMotion
-          ? Duration.zero
-          : const Duration(milliseconds: 300),
-      reverseTransitionDuration: reducedMotion
-          ? Duration.zero
-          : const Duration(milliseconds: 260),
+      transitionDuration:
+          reducedMotion ? Duration.zero : const Duration(milliseconds: 300),
+      reverseTransitionDuration:
+          reducedMotion ? Duration.zero : const Duration(milliseconds: 260),
       pageBuilder: (_, _, _) => _ChatImagePreviewDialog(
         fileName: fileName,
         data: data,
@@ -179,9 +177,9 @@ class _ChatImagePreviewDialogState extends State<_ChatImagePreviewDialog> {
           : descriptor.height;
       if (imageExtent <= screenExtent) return descriptor.width;
       return (descriptor.width * screenExtent / imageExtent).round().clamp(
-        1,
-        descriptor.width,
-      );
+            1,
+            descriptor.width,
+          );
     } finally {
       descriptor?.dispose();
       buffer?.dispose();
@@ -253,18 +251,17 @@ class _ChatImagePreviewDialogState extends State<_ChatImagePreviewDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final source = widget.sourceImage?.isNotEmpty == true
-        ? widget.sourceImage
-        : null;
+    final source =
+        widget.sourceImage?.isNotEmpty == true ? widget.sourceImage : null;
     final visible = _displayData ?? source;
     final child = visible == null
         ? (_loadError == null
-              ? const Center(
-                  child: CircularProgressIndicator(color: Colors.white),
-                )
-              : _BrokenImage(
-                  onRetry: widget.dataLoader == null ? null : _loadOriginal,
-                ))
+            ? const Center(
+                child: CircularProgressIndicator(color: Colors.white),
+              )
+            : _BrokenImage(
+                onRetry: widget.dataLoader == null ? null : _loadOriginal,
+              ))
         : _buildImage(visible);
 
     return Material(

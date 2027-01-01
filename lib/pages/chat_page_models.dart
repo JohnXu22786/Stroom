@@ -122,8 +122,7 @@ extension _ChatPageModelsExt on _ChatPageState {
       final names = prefs.getStringList('model_order');
       final identities = prefs.getStringList('model_order_identities');
       if (listEquals(names, _savedModelOrder) &&
-          listEquals(identities, _savedModelIdentityOrder))
-        return;
+          listEquals(identities, _savedModelIdentityOrder)) return;
       setState(() {
         _savedModelOrder = names;
         _savedModelIdentityOrder = identities;
@@ -136,9 +135,8 @@ extension _ChatPageModelsExt on _ChatPageState {
 
   void _navigateToProviderConfig() {
     final entriesState = ref.read(providerEntriesProvider);
-    final llmEntry = entriesState.entries
-        .where((e) => e.type == 'llm')
-        .firstOrNull;
+    final llmEntry =
+        entriesState.entries.where((e) => e.type == 'llm').firstOrNull;
     if (llmEntry != null) {
       Navigator.of(context, rootNavigator: true)
           .push(
@@ -260,9 +258,7 @@ extension _ChatPageModelsExt on _ChatPageState {
     // （模型ID + 供应商名）：显示名重命名后该记录仍能解析回同一模型。
     final convId = ref.read(activeConversationIdProvider);
     if (convId != null) {
-      ref
-          .read(conversationsProvider.notifier)
-          .updateLastUsedModel(
+      ref.read(conversationsProvider.notifier).updateLastUsedModel(
             convId,
             selectedName,
             modelId: model.modelId,
@@ -566,7 +562,8 @@ extension _ChatPageModelsExt on _ChatPageState {
     final allSettings = _loadPerModelSettingsMap(prefs);
     final modelSettings =
         allSettings[_modelSettingsKey(model)] ?? allSettings[model.displayName];
-    if (modelSettings case {
+    if (modelSettings
+        case {
           'reasoningEnabled': bool re,
           'reasoningEffort': String refEff,
           'reasoningParamValues': Map<String, dynamic> rpv,
@@ -608,19 +605,16 @@ extension _ChatPageModelsExt on _ChatPageState {
       ref.read(reasoningEnabledProvider.notifier).state =
           reasoningToggle?.enabled ?? reasoningValues.isNotEmpty;
       ref.read(reasoningEffortEnabledProvider.notifier).state = effortEnabled;
-      ref.read(reasoningEffortProvider.notifier).state =
-          effortParam != null &&
+      ref.read(reasoningEffortProvider.notifier).state = effortParam != null &&
               (reasoningValues[effortParam.paramName]?.isNotEmpty ?? false)
           ? reasoningValues[effortParam.paramName]!
           : 'medium';
       ref.read(reasoningParamValuesProvider.notifier).state = reasoningValues;
     }
-    final savedCustomValues = modelSettings is Map
-        ? modelSettings['customParamValues']
-        : null;
-    ref
-        .read(customParamValuesProvider.notifier)
-        .state = savedCustomValues is Map
+    final savedCustomValues =
+        modelSettings is Map ? modelSettings['customParamValues'] : null;
+    ref.read(customParamValuesProvider.notifier).state = savedCustomValues
+            is Map
         ? savedCustomValues.map(
             (key, value) => MapEntry(key.toString(), value.toString()),
           )
@@ -713,16 +707,15 @@ extension _ChatPageModelsExt on _ChatPageState {
 
     final models = _adapter.availableModels(ref.read(providerEntriesProvider));
     final legacyNamesByConfig = legacyProviderNamesByConfig([
-        ...?prefs.getStringList(providerModelIdentityAliasesPreferenceKey),
-        ...?prefs.getStringList('model_order_identities'),
+      ...?prefs.getStringList(providerModelIdentityAliasesPreferenceKey),
+      ...?prefs.getStringList('model_order_identities'),
     ]);
     final migratedKeys = <String>{};
     var changed = false;
     for (final model in models) {
       final stableKey = _modelSettingsKey(model);
       if (settings.containsKey(stableKey)) continue;
-      final uniqueDisplayName =
-          models
+      final uniqueDisplayName = models
               .where((candidate) => candidate.displayName == model.displayName)
               .length ==
           1;
@@ -793,18 +786,15 @@ extension _ChatPageModelsExt on _ChatPageState {
     final composerSkillIds = composerAssistant == null
         ? const <String>[]
         : ref
-                  .watch(
-                    effectiveAssistantSkillIdsProvider(composerAssistant.id),
-                  )
-                  .asData
-                  ?.value
-                  .toList() ??
-              const <String>[];
-    final composerTools = _adapter
-        .getAllToolDefinitions()
-        .where((tool) {
-          final configId =
-              _adapter.mcpConfigIdForToolName(tool.name) ??
+                .watch(
+                  effectiveAssistantSkillIdsProvider(composerAssistant.id),
+                )
+                .asData
+                ?.value
+                .toList() ??
+            const <String>[];
+    final composerTools = _adapter.getAllToolDefinitions().where((tool) {
+      final configId = _adapter.mcpConfigIdForToolName(tool.name) ??
           mcpConfigIdForToolName(tool.name, entriesState);
       return assistantAllowsTool(
             composerAssistant,
@@ -816,8 +806,7 @@ extension _ChatPageModelsExt on _ChatPageState {
             entriesState,
             mcpConfigId: configId,
           );
-        })
-        .toList(growable: false);
+    }).toList(growable: false);
     return ChatComposerWidget(
       key: _composerStateKey,
       conversationId: activeId,
@@ -853,7 +842,8 @@ extension _ChatPageModelsExt on _ChatPageState {
             !result.failed &&
             result.assistantMessage?.isError != true;
       },
-      onSendWithReferences: (text, attachments, skillIds, toolNames, inlineReferences) async {
+      onSendWithReferences:
+          (text, attachments, skillIds, toolNames, inlineReferences) async {
         final result = await _onMessageSend(
           text,
           attachments,
@@ -866,14 +856,11 @@ extension _ChatPageModelsExt on _ChatPageState {
             !result.failed &&
             result.assistantMessage?.isError != true;
       },
-      mcpTools: composerTools
-          .where((tool) {
-            final configId =
-                _adapter.mcpConfigIdForToolName(tool.name) ??
-                mcpConfigIdForToolName(tool.name, entriesState);
-            return configId != null && tool.name != kLoadSkillToolName;
-          })
-          .toList(growable: false),
+      mcpTools: composerTools.where((tool) {
+        final configId = _adapter.mcpConfigIdForToolName(tool.name) ??
+            mcpConfigIdForToolName(tool.name, entriesState);
+        return configId != null && tool.name != kLoadSkillToolName;
+      }).toList(growable: false),
       enabledTools: const {},
       onEnabledToolsChanged: (_) {},
       availableModels: _orderedAvailableModels(

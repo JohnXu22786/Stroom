@@ -13178,10 +13178,11 @@ class AppLocalizationsFr extends AppLocalizations {
   String get skillPickerSearch => 'Rechercher des compétences';
 
   @override
-  String get chatReferenceSearch => 'Search skills or tools';
+  String get chatReferenceSearch => 'Rechercher des compétences ou des outils';
 
   @override
-  String get chatReferenceNoMatches => 'No matching skills or tools.';
+  String get chatReferenceNoMatches =>
+      'Aucune compétence ni aucun outil correspondant.';
 
   @override
   String skillPickerSelected(int count) {
@@ -13702,122 +13703,126 @@ class AppLocalizationsFr extends AppLocalizations {
   String get assistantGoToChat => 'Aller au chat';
 
   @override
-  String get assistantMarketAdded => 'Assistant added';
+  String get assistantMarketAdded => 'Assistant ajouté';
 
   @override
-  String get assistantMarketGoToChat => 'Go to chat';
+  String get assistantMarketGoToChat => 'Ouvrir la discussion';
 
   @override
-  String get assistantMarketRetry => 'Retry';
+  String get assistantMarketRetry => 'Réessayer';
 
   @override
-  String get assistantMarketSearchOfficial => 'Search official assistants';
+  String get assistantMarketSearchOfficial =>
+      'Rechercher des assistants officiels';
 
   @override
-  String get assistantMarketRefreshCatalog => 'Refresh catalog';
+  String get assistantMarketRefreshCatalog => 'Actualiser le catalogue';
 
   @override
   String get assistantMarketUnavailable =>
-      'Official assistants are unavailable';
+      'Les assistants officiels sont indisponibles';
 
   @override
-  String get assistantMarketNoMatches => 'No matching assistants';
+  String get assistantMarketNoMatches => 'Aucun assistant correspondant';
 
   @override
-  String get assistantMarketPromptPreview => 'Prompt preview';
+  String get assistantMarketPromptPreview => 'Aperçu des instructions';
 
   @override
-  String get assistantMarketAddAssistant => 'Add assistant';
+  String get assistantMarketAddAssistant => 'Ajouter un assistant';
 
   @override
-  String get assistantImportPasteLink => 'Paste link';
+  String get assistantImportPasteLink => 'Coller le lien';
 
   @override
   String get assistantImportPasteHelp =>
-      'Paste one assistant HTTPS link, then preview it before adding.';
+      'Collez un lien HTTPS vers un assistant et vérifiez l’aperçu avant de l’ajouter.';
 
   @override
   String get assistantImportWebLimit =>
-      'The web app supports the official catalog only. Direct links are available on desktop and mobile.';
+      'L’application web prend uniquement en charge le catalogue officiel. Les liens directs sont disponibles sur ordinateur et mobile.';
 
   @override
-  String get assistantImportPreviewAssistant => 'Preview assistant';
+  String get assistantImportPreviewAssistant => 'Aperçu de l’assistant';
 
   @override
   String get assistantImportAlreadyCurrent =>
-      'This assistant is already at this version or newer.';
+      'Cet assistant utilise déjà cette version ou une version plus récente.';
 
   @override
-  String get assistantImportReviewUpdate => 'Review assistant update';
+  String get assistantImportReviewUpdate =>
+      'Vérifier la mise à jour de l’assistant';
 
   @override
-  String get assistantImportCurrentPrompt => 'Current prompt';
+  String get assistantImportCurrentPrompt => 'Instructions actuelles';
 
   @override
-  String get assistantImportNewPrompt => 'New prompt';
+  String get assistantImportNewPrompt => 'Nouvelles instructions';
 
   @override
-  String get assistantImportUpdateAction => 'Update';
+  String get assistantImportUpdateAction => 'Mettre à jour';
 
   @override
   String get assistantImportUpdateFailed =>
-      'Could not update assistant. Try again.';
+      'Impossible de mettre à jour l’assistant. Réessayez.';
 
   @override
-  String get assistantImportAdded => 'Assistant added';
+  String get assistantImportAdded => 'Assistant ajouté';
 
   @override
-  String get assistantImportFormatGuide => 'View file format example';
+  String get assistantImportFormatGuide =>
+      'Voir un exemple de format de fichier';
 
   @override
-  String get assistantImportFormatTitle => 'Assistant file format';
+  String get assistantImportFormatTitle => 'Format de fichier de l’assistant';
 
   @override
-  String get assistantImportStep1Title => 'Create the assistant file';
+  String get assistantImportStep1Title => 'Créer le fichier de l’assistant';
 
   @override
   String get assistantImportStep1Description =>
-      'Create one Markdown file for each assistant.';
+      'Créez un fichier Markdown par assistant.';
 
   @override
-  String get assistantImportStep2Title => 'Publish the HTTPS link';
+  String get assistantImportStep2Title => 'Publier le lien HTTPS';
 
   @override
   String get assistantImportStep2Description =>
-      'Use a public HTTPS URL that opens directly to the file contents.';
+      'Utilisez une URL HTTPS publique qui ouvre directement le contenu du fichier.';
 
   @override
-  String get assistantImportStep3Title => 'Publish an update';
+  String get assistantImportStep3Title => 'Publier une mise à jour';
 
   @override
   String get assistantImportStep3Description =>
-      'Keep the URL and id stable. Increase version when you publish a change.';
+      'Conservez l’URL et le champ id. Incrémentez version à chaque modification publiée.';
 
   @override
-  String get assistantImportExampleCopied => 'Example copied';
+  String get assistantImportExampleCopied => 'Exemple copié';
 
   @override
-  String get assistantImportCopyExample => 'Copy example';
+  String get assistantImportCopyExample => 'Copier l’exemple';
 
   @override
-  String get assistantImportFullPrompt => 'Full prompt';
+  String get assistantImportFullPrompt => 'Instructions complètes';
 
   @override
-  String get assistantImportSeeFullPrompt => 'See full prompt';
+  String get assistantImportSeeFullPrompt => 'Voir les instructions complètes';
 
   @override
-  String get assistantImportSkillsLabel => 'Skills';
+  String get assistantImportSkillsLabel => 'Compétences';
 
   @override
-  String get assistantImportSubscribeTitle => 'Subscribe to assistant updates';
+  String get assistantImportSubscribeTitle =>
+      'S’abonner aux mises à jour de l’assistant';
 
   @override
   String get assistantImportSubscribeDescription =>
-      'Notify me when a new version is available; I will confirm updates.';
+      'Me prévenir des nouvelles versions. Je confirmerai les mises à jour.';
 
   @override
   String get assistantMarketCachedFailure =>
-      'Showing the cached catalog; refresh failed.';
+      'Échec de l’actualisation. Le catalogue en cache est affiché.';
 
   @override
   String get llmCliLogin => 'Se connecter avec le navigateur';
@@ -29231,6 +29236,13 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
   String get skillPickerSearch => 'Rechercher des compétences';
 
   @override
+  String get chatReferenceSearch => 'Rechercher des compétences ou des outils';
+
+  @override
+  String get chatReferenceNoMatches =>
+      'Aucune compétence ni aucun outil correspondant.';
+
+  @override
   String skillPickerSelected(int count) {
     return '$count sélectionnée(s)';
   }
@@ -29747,6 +29759,128 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
 
   @override
   String get assistantGoToChat => 'Aller au chat';
+
+  @override
+  String get assistantMarketAdded => 'Assistant ajouté';
+
+  @override
+  String get assistantMarketGoToChat => 'Ouvrir la discussion';
+
+  @override
+  String get assistantMarketRetry => 'Réessayer';
+
+  @override
+  String get assistantMarketSearchOfficial =>
+      'Rechercher des assistants officiels';
+
+  @override
+  String get assistantMarketRefreshCatalog => 'Actualiser le catalogue';
+
+  @override
+  String get assistantMarketUnavailable =>
+      'Les assistants officiels sont indisponibles';
+
+  @override
+  String get assistantMarketNoMatches => 'Aucun assistant correspondant';
+
+  @override
+  String get assistantMarketPromptPreview => 'Aperçu des instructions';
+
+  @override
+  String get assistantMarketAddAssistant => 'Ajouter un assistant';
+
+  @override
+  String get assistantImportPasteLink => 'Coller le lien';
+
+  @override
+  String get assistantImportPasteHelp =>
+      'Collez un lien HTTPS vers un assistant et vérifiez l’aperçu avant de l’ajouter.';
+
+  @override
+  String get assistantImportWebLimit =>
+      'L’application web prend uniquement en charge le catalogue officiel. Les liens directs sont disponibles sur ordinateur et mobile.';
+
+  @override
+  String get assistantImportPreviewAssistant => 'Aperçu de l’assistant';
+
+  @override
+  String get assistantImportAlreadyCurrent =>
+      'Cet assistant utilise déjà cette version ou une version plus récente.';
+
+  @override
+  String get assistantImportReviewUpdate =>
+      'Vérifier la mise à jour de l’assistant';
+
+  @override
+  String get assistantImportCurrentPrompt => 'Instructions actuelles';
+
+  @override
+  String get assistantImportNewPrompt => 'Nouvelles instructions';
+
+  @override
+  String get assistantImportUpdateAction => 'Mettre à jour';
+
+  @override
+  String get assistantImportUpdateFailed =>
+      'Impossible de mettre à jour l’assistant. Réessayez.';
+
+  @override
+  String get assistantImportAdded => 'Assistant ajouté';
+
+  @override
+  String get assistantImportFormatGuide =>
+      'Voir un exemple de format de fichier';
+
+  @override
+  String get assistantImportFormatTitle => 'Format de fichier de l’assistant';
+
+  @override
+  String get assistantImportStep1Title => 'Créer le fichier de l’assistant';
+
+  @override
+  String get assistantImportStep1Description =>
+      'Créez un fichier Markdown par assistant.';
+
+  @override
+  String get assistantImportStep2Title => 'Publier le lien HTTPS';
+
+  @override
+  String get assistantImportStep2Description =>
+      'Utilisez une URL HTTPS publique qui ouvre directement le contenu du fichier.';
+
+  @override
+  String get assistantImportStep3Title => 'Publier une mise à jour';
+
+  @override
+  String get assistantImportStep3Description =>
+      'Conservez l’URL et le champ id. Incrémentez version à chaque modification publiée.';
+
+  @override
+  String get assistantImportExampleCopied => 'Exemple copié';
+
+  @override
+  String get assistantImportCopyExample => 'Copier l’exemple';
+
+  @override
+  String get assistantImportFullPrompt => 'Instructions complètes';
+
+  @override
+  String get assistantImportSeeFullPrompt => 'Voir les instructions complètes';
+
+  @override
+  String get assistantImportSkillsLabel => 'Compétences';
+
+  @override
+  String get assistantImportSubscribeTitle =>
+      'S’abonner aux mises à jour de l’assistant';
+
+  @override
+  String get assistantImportSubscribeDescription =>
+      'Me prévenir des nouvelles versions. Je confirmerai les mises à jour.';
+
+  @override
+  String get assistantMarketCachedFailure =>
+      'Échec de l’actualisation. Le catalogue en cache est affiché.';
 
   @override
   String get llmCliLogin => 'Se connecter avec le navigateur';

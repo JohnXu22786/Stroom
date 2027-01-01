@@ -34,10 +34,10 @@ const kBuiltinWebSearchEntryName = 'Built-in Web Search';
 /// Static read-only catalog row for local web search; it is never persisted
 /// with the configurable provider entries.
 ProviderEntry createBuiltinWebSearchEntry() => ProviderEntry(
-  id: kBuiltinWebSearchEntryId,
-  type: kBuiltinWebSearchEntryType,
-  name: kBuiltinWebSearchEntryName,
-);
+      id: kBuiltinWebSearchEntryId,
+      type: kBuiltinWebSearchEntryType,
+      name: kBuiltinWebSearchEntryName,
+    );
 
 // ============================================================================
 // 供应商条目列表状态
@@ -66,15 +66,16 @@ class ProviderEntriesState {
     List<ProviderEntry>? entries,
     List<McpProviderGroup>? mcpGroups,
     Set<String>? disabledBuiltinToolNames,
-  }) => ProviderEntriesState(
-    entries: entries ?? this.entries,
-    mcpGroups: mcpGroups ?? this.mcpGroups,
-    disabledBuiltinToolNames:
-        disabledBuiltinToolNames ?? this.disabledBuiltinToolNames,
-    isLoaded: isLoaded,
-    llmCredentialMigrationUnavailable: llmCredentialMigrationUnavailable,
-    llmModelGroupCatalogUnavailable: llmModelGroupCatalogUnavailable,
-  );
+  }) =>
+      ProviderEntriesState(
+        entries: entries ?? this.entries,
+        mcpGroups: mcpGroups ?? this.mcpGroups,
+        disabledBuiltinToolNames:
+            disabledBuiltinToolNames ?? this.disabledBuiltinToolNames,
+        isLoaded: isLoaded,
+        llmCredentialMigrationUnavailable: llmCredentialMigrationUnavailable,
+        llmModelGroupCatalogUnavailable: llmModelGroupCatalogUnavailable,
+      );
 }
 
 enum ProviderCredentialCandidateSource { llmAccount, service, retained }
@@ -130,11 +131,12 @@ class ProviderCredentialCandidate {
 ProviderEntriesState removeLegacyLlmAccountSourceConfigs(
   ProviderEntriesState state,
   LlmAccount account,
-) => removeLegacyLlmAccountSourceConfigsById(
-  state,
-  accountId: account.id,
-  endpointConfig: account.endpointConfig,
-);
+) =>
+    removeLegacyLlmAccountSourceConfigsById(
+      state,
+      accountId: account.id,
+      endpointConfig: account.endpointConfig,
+    );
 
 /// Account-management UI adapter that only needs the safe account identifier
 /// and legacy OCR source marker exposed through the Gateway contract.
@@ -145,32 +147,26 @@ ProviderEntriesState removeLegacyLlmAccountSourceConfigsById(
 }) {
   final legacyOcrConfigId = endpointConfig['legacyOcrProviderConfigId'];
   var changed = false;
-  final entries = state.entries
-      .map((entry) {
-        final configs = entry.configs
-            .where((config) {
-              final removeLlmSource =
-                  entry.type == 'llm' && config.id == accountId;
-              final removeOcrSource =
-                  legacyOcrConfigId is String &&
-                  legacyOcrConfigId.isNotEmpty &&
-                  entry.type == 'ocr' &&
-                  config.id == legacyOcrConfigId;
-              return !(removeLlmSource || removeOcrSource);
-            })
-            .toList(growable: false);
-        if (configs.length == entry.configs.length) return entry;
-        changed = true;
-        return ProviderEntry(
-          id: entry.id,
-          type: entry.type,
-          name: entry.name,
-          enabled: entry.enabled,
-          legacyFields: entry.legacyFields,
-          configs: configs,
-        );
-      })
-      .toList(growable: false);
+  final entries = state.entries.map((entry) {
+    final configs = entry.configs.where((config) {
+      final removeLlmSource = entry.type == 'llm' && config.id == accountId;
+      final removeOcrSource = legacyOcrConfigId is String &&
+          legacyOcrConfigId.isNotEmpty &&
+          entry.type == 'ocr' &&
+          config.id == legacyOcrConfigId;
+      return !(removeLlmSource || removeOcrSource);
+    }).toList(growable: false);
+    if (configs.length == entry.configs.length) return entry;
+    changed = true;
+    return ProviderEntry(
+      id: entry.id,
+      type: entry.type,
+      name: entry.name,
+      enabled: entry.enabled,
+      legacyFields: entry.legacyFields,
+      configs: configs,
+    );
+  }).toList(growable: false);
   if (!changed) return state;
   return ProviderEntriesState(
     entries: entries,
@@ -193,9 +189,8 @@ bool isMcpProviderConfigEnabled(
 
 /// Resolves a configured service's stable identity from its published tool name.
 String? mcpConfigIdForToolName(String toolName, ProviderEntriesState state) {
-  final entry = state.entries
-      .where((candidate) => candidate.type == 'mcp')
-      .firstOrNull;
+  final entry =
+      state.entries.where((candidate) => candidate.type == 'mcp').firstOrNull;
   if (entry == null) return null;
   final placeholders = mcpPlaceholderToolNamesByConfigId(entry.configs);
   final matching = entry.configs
@@ -221,13 +216,11 @@ String? mcpConfigIdForToolName(String toolName, ProviderEntriesState state) {
 }
 
 bool isMcpConfigEnabledById(ProviderEntriesState state, String configId) {
-  final entry = state.entries
-      .where((candidate) => candidate.type == 'mcp')
-      .firstOrNull;
+  final entry =
+      state.entries.where((candidate) => candidate.type == 'mcp').firstOrNull;
   if (entry == null || !entry.enabled) return false;
-  final config = entry.configs
-      .where((candidate) => candidate.id == configId)
-      .firstOrNull;
+  final config =
+      entry.configs.where((candidate) => candidate.id == configId).firstOrNull;
   return config != null && isMcpProviderConfigEnabled(config, state.mcpGroups);
 }
 
@@ -236,9 +229,8 @@ Set<String> mcpToolNamesForConfigIds(
   ProviderEntriesState state,
   Set<String> configIds,
 ) {
-  final entry = state.entries
-      .where((candidate) => candidate.type == 'mcp')
-      .firstOrNull;
+  final entry =
+      state.entries.where((candidate) => candidate.type == 'mcp').firstOrNull;
   if (entry == null || configIds.isEmpty) return const {};
   final placeholders = mcpPlaceholderToolNamesByConfigId(entry.configs);
   return entry.configs
@@ -254,8 +246,7 @@ Set<String> mcpToolNamesForConfigIds(
 }
 
 String defaultMcpGroupIdForConfig(ProviderConfigItem config) {
-  final stableHttpToolName =
-      config.models.isNotEmpty &&
+  final stableHttpToolName = config.models.isNotEmpty &&
           config.models[0].typeConfig['isHttpTool'] == true
       ? config.models[0].name
       : null;
@@ -273,9 +264,8 @@ Map<String, String> mcpPlaceholderToolNamesByConfigId(
   final serverNamesByConfigId = <String, String>{};
   final configIdsByBaseName = <String, List<String>>{};
   for (final config in configs) {
-    final typeConfig = config.models.isNotEmpty
-        ? config.models[0].typeConfig
-        : null;
+    final typeConfig =
+        config.models.isNotEmpty ? config.models[0].typeConfig : null;
     if (typeConfig?['isHttpTool'] == true) continue;
     final serverConfig = McpServerConfig.fromProviderConfig(
       providerName: config.providerName,
@@ -332,8 +322,8 @@ String _uniqueMcpPlaceholderToolName(
     final stem = maxStemLength <= 0
         ? ''
         : baseStem.length <= maxStemLength
-        ? baseStem
-        : _truncateMcpToolNameStem(baseStem, maxStemLength);
+            ? baseStem
+            : _truncateMcpToolNameStem(baseStem, maxStemLength);
     final name = '${stem}_${suffix}_mcp';
     if (usedNames.add(name)) return name;
     if (suffixLength < maxSuffixLength) {
@@ -341,12 +331,11 @@ String _uniqueMcpPlaceholderToolName(
       if (suffixLength > maxSuffixLength) suffixLength = maxSuffixLength;
       continue;
     }
-    for (var index = 2; ; index++) {
+    for (var index = 2;; index++) {
       final indexText = index.toString();
       final suffixBudget = 58 - indexText.length;
-      final duplicateSuffixLength = stableId.length <= suffixBudget
-          ? stableId.length
-          : suffixBudget;
+      final duplicateSuffixLength =
+          stableId.length <= suffixBudget ? stableId.length : suffixBudget;
       final duplicateSuffix = stableId.substring(
         stableId.length - duplicateSuffixLength,
       );
@@ -355,8 +344,8 @@ String _uniqueMcpPlaceholderToolName(
       final duplicateStem = duplicateStemLength <= 0
           ? ''
           : baseStem.length <= duplicateStemLength
-          ? baseStem
-          : _truncateMcpToolNameStem(baseStem, duplicateStemLength);
+              ? baseStem
+              : _truncateMcpToolNameStem(baseStem, duplicateStemLength);
       final duplicateName =
           '${duplicateStem}_${duplicateSuffix}_${indexText}_mcp';
       if (usedNames.add(duplicateName)) return duplicateName;
@@ -380,9 +369,8 @@ String? mcpProviderConfigToolName(
   ProviderConfigItem config, {
   Map<String, String>? placeholderNamesByConfigId,
 }) {
-  final typeConfig = config.models.isNotEmpty
-      ? config.models[0].typeConfig
-      : null;
+  final typeConfig =
+      config.models.isNotEmpty ? config.models[0].typeConfig : null;
   if (typeConfig?['isHttpTool'] == true) {
     // The provider name is editable in the settings panel. Keep matching the
     // registered HTTP handler through the model's stable built-in name.
@@ -405,9 +393,8 @@ String? mcpProviderConfigToolName(
 }
 
 Set<String> disabledMcpToolNames(ProviderEntriesState state) {
-  final mcpEntry = state.entries
-      .where((entry) => entry.type == 'mcp')
-      .firstOrNull;
+  final mcpEntry =
+      state.entries.where((entry) => entry.type == 'mcp').firstOrNull;
   final mcpConfigs = mcpEntry?.configs ?? const <ProviderConfigItem>[];
   final placeholderNamesByConfigId = mcpPlaceholderToolNamesByConfigId(
     mcpConfigs,
@@ -443,10 +430,10 @@ Set<String> disabledMcpToolNames(ProviderEntriesState state) {
 /// 供应商条目列表提供器（持久化）
 final providerEntriesProvider =
     StateNotifierProvider<ProviderEntriesNotifier, ProviderEntriesState>((ref) {
-      final notifier = ProviderEntriesNotifier();
-      notifier.load();
-      return notifier;
-    });
+  final notifier = ProviderEntriesNotifier();
+  notifier.load();
+  return notifier;
+});
 
 class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
   String? _corruptProviderEntriesAwaitingBackup;
@@ -478,6 +465,7 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
       return null;
     }
   }
+
   int _providerEntriesSourceConflictGeneration = 0;
   final Map<String, String> _conflictedEntryUpdateFingerprints = {};
   String? _loadedProviderEntriesSourceJson;
@@ -486,9 +474,9 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
   ProviderEntriesNotifier({
     LlmCredentialStore? credentialStore,
     Future<AiGatewayFacade> Function()? gatewayFactory,
-  }) : _credentialStore = credentialStore ?? PlatformLlmCredentialStore(),
-       _gatewayFactory = gatewayFactory ?? AiGateway.createPlatform,
-       super(const ProviderEntriesState(isLoaded: false));
+  })  : _credentialStore = credentialStore ?? PlatformLlmCredentialStore(),
+        _gatewayFactory = gatewayFactory ?? AiGateway.createPlatform,
+        super(const ProviderEntriesState(isLoaded: false));
 
   Future<void> _loading = Future<void>.value();
   Future<void> _mutationTail = Future<void>.value();
@@ -664,7 +652,8 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
             true) {
       throw StateError('Compatible saved credential was not found.');
     }
-    return (await _gatewayFactory()).accountManagement
+    return (await _gatewayFactory())
+        .accountManagement
         .createAccountWithCredentialReference(
           account: account,
           credentialRef: candidate.reference,
@@ -700,7 +689,7 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
       mcpGroups = _readMcpGroups(prefs.getString('mcp_provider_groups'));
       disabledBuiltinToolNames =
           prefs.getStringList('disabled_builtin_tool_names')?.toSet() ??
-          <String>{};
+              <String>{};
 
       // Preserve the current payload before the legacy chat migration can
       // replace it. If quarantine is unavailable, leave both source values in
@@ -810,8 +799,8 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
               try {
                 sourceForLoad =
                     await ProviderModelMigration.migrateSettingsContent(
-                      currentSource,
-                    );
+                  currentSource,
+                );
               } catch (_) {
                 if (!mounted) return;
                 state = ProviderEntriesState(
@@ -1139,9 +1128,8 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
       if (!const {'ocr', 'asr', 'tts'}.contains(current.type)) {
         throw StateError('Credentials can only be saved for OCR, ASR, or TTS.');
       }
-      final currentConfig = current.configs
-          .where((item) => item.id == config.id)
-          .firstOrNull;
+      final currentConfig =
+          current.configs.where((item) => item.id == config.id).firstOrNull;
       final expectedFingerprint = currentConfig == null
           ? null
           : _providerConfigFingerprint(currentConfig);
@@ -1487,7 +1475,7 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
   /// deduplicate by secure reference and carry their source's explicit label,
   /// connector, and approved origin; labels never determine connector type.
   Future<List<ProviderCredentialCandidate>>
-  eligibleServiceCredentialCandidates({
+      eligibleServiceCredentialCandidates({
     required String entryId,
     required ProviderConfigItem target,
     required String targetConnectorType,
@@ -1638,8 +1626,8 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
     final result = candidates.values.toList()
       ..sort((left, right) {
         final nameOrder = left.displayName.toLowerCase().compareTo(
-          right.displayName.toLowerCase(),
-        );
+              right.displayName.toLowerCase(),
+            );
         return nameOrder != 0
             ? nameOrder
             : left.reference.compareTo(right.reference);
@@ -1699,8 +1687,8 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
       connectorType: connector,
       ownerType:
           liveCandidate.source == ProviderCredentialCandidateSource.llmAccount
-          ? 'account'
-          : 'service',
+              ? 'account'
+              : 'service',
       credentialStore: _credentialStore,
       gatewayFactory: _gatewayFactory,
     );
@@ -1753,9 +1741,8 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
     }
     final targetConnector = _canonicalCredentialConnector(targetConnectorType);
     final targetOrigin = _providerOrigin(config.host);
-    final previousTarget = entry.configs
-        .where((item) => item.id == config.id)
-        .firstOrNull;
+    final previousTarget =
+        entry.configs.where((item) => item.id == config.id).firstOrNull;
     if (targetConnector.isEmpty || targetOrigin == null) {
       throw StateError('Provider destination is invalid.');
     }
@@ -1777,8 +1764,7 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
       throw StateError('Credential ownership is ambiguous.');
     }
     final matchedAccount = accounts.firstOrNull;
-    final account =
-        matchedAccount != null &&
+    final account = matchedAccount != null &&
             matchedAccount.authType == 'api_key' &&
             matchedAccount.status == AiGatewayAccountStatus.ready &&
             _canonicalCredentialConnector(matchedAccount.connectorType) ==
@@ -1797,40 +1783,37 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
       ownerType = 'account';
       displayName = account.displayName;
     } else {
-      final sourceEntries =
-          state.entries
-              .where(
-                (candidate) =>
-                    const {'ocr', 'asr', 'tts'}.contains(candidate.type) &&
-                    candidate.enabled,
-              )
-              .toList()
-            ..sort((left, right) => left.id.compareTo(right.id));
-      final sources =
-          sourceEntries
-              .expand(
-                (candidate) => candidate.configs.map(
-                  (config) => (entry: candidate, config: config),
-                ),
-              )
-              .where(
-                (item) =>
-                    item.config.credentialRef == credentialReference &&
-                    item.config.enabled &&
-                    item.config.typeConfig['credentialConnector'] is String &&
-                    _canonicalCredentialConnector(
-                          item.config.typeConfig['credentialConnector']
-                              as String,
-                        ) ==
-                        targetConnector,
-              )
-              .toList()
-            ..sort((left, right) {
-              final entryOrder = left.entry.id.compareTo(right.entry.id);
-              return entryOrder != 0
-                  ? entryOrder
-                  : left.config.id.compareTo(right.config.id);
-            });
+      final sourceEntries = state.entries
+          .where(
+            (candidate) =>
+                const {'ocr', 'asr', 'tts'}.contains(candidate.type) &&
+                candidate.enabled,
+          )
+          .toList()
+        ..sort((left, right) => left.id.compareTo(right.id));
+      final sources = sourceEntries
+          .expand(
+            (candidate) => candidate.configs.map(
+              (config) => (entry: candidate, config: config),
+            ),
+          )
+          .where(
+            (item) =>
+                item.config.credentialRef == credentialReference &&
+                item.config.enabled &&
+                item.config.typeConfig['credentialConnector'] is String &&
+                _canonicalCredentialConnector(
+                      item.config.typeConfig['credentialConnector'] as String,
+                    ) ==
+                    targetConnector,
+          )
+          .toList()
+        ..sort((left, right) {
+          final entryOrder = left.entry.id.compareTo(right.entry.id);
+          return entryOrder != 0
+              ? entryOrder
+              : left.config.id.compareTo(right.config.id);
+        });
       final source = sources.firstOrNull;
       if (source != null) {
         final origin = _providerOrigin(source.config.host);
@@ -1947,14 +1930,14 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
                 );
               }
             : serviceSourceEntryId == null
-            ? null
-            : () async {
-                await _requireLiveServiceSource(
-                  entryId: serviceSourceEntryId!,
-                  configId: serviceSourceConfigId!,
-                  expectedFingerprint: serviceSourceFingerprint!,
-                );
-              },
+                ? null
+                : () async {
+                    await _requireLiveServiceSource(
+                      entryId: serviceSourceEntryId!,
+                      configId: serviceSourceConfigId!,
+                      expectedFingerprint: serviceSourceFingerprint!,
+                    );
+                  },
       );
       return updated;
     } finally {
@@ -1977,9 +1960,8 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
     if (!const {'ocr', 'asr', 'tts'}.contains(entry.type)) return const [];
     final targetConnector = _canonicalCredentialConnector(targetConnectorType);
     final gateway = await _gatewayFactory();
-    final attached = entry.configs
-        .map((config) => config.credentialRef)
-        .toSet();
+    final attached =
+        entry.configs.map((config) => config.credentialRef).toSet();
     final eligible = <AiGatewayAccount>[];
     for (final account in await gateway.accountManagement.listAccounts()) {
       final reference = account.credentialRef;
@@ -2118,7 +2100,8 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
         !await _credentialReferenceUsable(source)) {
       throw StateError('Compatible service credential was not found.');
     }
-    return (await _gatewayFactory()).accountManagement
+    return (await _gatewayFactory())
+        .accountManagement
         .createAccountWithCredentialReference(
           account: account,
           credentialRef: source.credentialRef!,
@@ -2177,9 +2160,8 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
     String configId,
   ) async {
     final entry = _findEntry(entryId);
-    final config = entry.configs
-        .where((item) => item.id == configId)
-        .firstOrNull;
+    final config =
+        entry.configs.where((item) => item.id == configId).firstOrNull;
     if (config == null) throw StateError('Provider configuration not found.');
     final reference = config.credentialRef;
     if (reference == null) return config.copy();
@@ -2217,9 +2199,8 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
   /// Detaches one service without deleting the shared secure credential.
   Future<void> detachServiceCredential(String entryId, String configId) async {
     final entry = _findEntry(entryId);
-    final config = entry.configs
-        .where((item) => item.id == configId)
-        .firstOrNull;
+    final config =
+        entry.configs.where((item) => item.id == configId).firstOrNull;
     if (config == null) throw StateError('Provider configuration not found.');
     final typeConfig = Map<String, dynamic>.from(config.typeConfig)
       ..remove('credentialOrigin')
@@ -2233,17 +2214,17 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
 
   /// Returns service configurations that still reference a credential.
   List<({String entryId, String entryType, String configId, String name})>
-  credentialImpact(String reference) => [
-    for (final entry in state.entries)
-      for (final config in entry.configs)
-        if (config.credentialRef == reference)
-          (
-            entryId: entry.id,
-            entryType: entry.type,
-            configId: config.id,
-            name: config.providerName,
-          ),
-  ];
+      credentialImpact(String reference) => [
+            for (final entry in state.entries)
+              for (final config in entry.configs)
+                if (config.credentialRef == reference)
+                  (
+                    entryId: entry.id,
+                    entryType: entry.type,
+                    configId: config.id,
+                    name: config.providerName,
+                  ),
+          ];
 
   /// Removes only an unreferenced credential, on explicit caller request.
   Future<void> deleteUnusedCredential(String reference) async {
@@ -2315,8 +2296,8 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
       final configs = entry['configs'];
       if (configs is List &&
           configs.whereType<Map>().any(
-            (config) => config['credentialRef'] == reference,
-          )) {
+                (config) => config['credentialRef'] == reference,
+              )) {
         return true;
       }
     }
@@ -2333,12 +2314,12 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
       throw StateError('LLM accounts cannot be read safely.');
     }
     return (decoded['items'] as List).whereType<Map>().any(
-      (account) => account['credentialRef'] == reference,
-    );
+          (account) => account['credentialRef'] == reference,
+        );
   }
 
   Future<List<({String reference, String connectorType, String origin})>>
-  unusedServiceCredentials() async {
+      unusedServiceCredentials() async {
     final linked = {
       for (final entry in state.entries)
         for (final config in entry.configs)
@@ -2386,9 +2367,8 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
     late ProviderConfigItem result;
     await _runMutation(() async {
       final entry = _findEntry(entryId);
-      final expectedTarget = entry.configs
-          .where((item) => item.id == config.id)
-          .firstOrNull;
+      final expectedTarget =
+          entry.configs.where((item) => item.id == config.id).firstOrNull;
       final targetExisted = expectedTarget != null;
       if (!const {'ocr', 'asr', 'tts'}.contains(entry.type)) {
         throw StateError('Credentials can only be linked to OCR, ASR, or TTS.');
@@ -2533,9 +2513,8 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
     bool allowCreate = false,
     Future<void> Function()? validateBeforePersist,
   }) {
-    final expectedConfig = entry.configs
-        .where((current) => current.id == config.id)
-        .firstOrNull;
+    final expectedConfig =
+        entry.configs.where((current) => current.id == config.id).firstOrNull;
     final expectedFingerprint = expectedConfig == null
         ? null
         : _providerConfigFingerprint(expectedConfig);
@@ -2690,19 +2669,19 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
               entry.configs.map((config) => (entry: entry, config: config)),
         )
         .where((item) {
-          final origin = _providerOrigin(item.config.host);
-          return item.entry.enabled &&
-              item.config.enabled &&
-              item.config.credentialRef == reference &&
-              item.config.typeConfig['credentialConnector'] is String &&
-              _canonicalCredentialConnector(
-                    item.config.typeConfig['credentialConnector'] as String,
-                  ) ==
-                  _canonicalCredentialConnector(connector) &&
-              item.config.typeConfig['credentialOwnerType'] == 'account' &&
-              origin != null &&
-              item.config.typeConfig['credentialOrigin'] == origin;
-        });
+      final origin = _providerOrigin(item.config.host);
+      return item.entry.enabled &&
+          item.config.enabled &&
+          item.config.credentialRef == reference &&
+          item.config.typeConfig['credentialConnector'] is String &&
+          _canonicalCredentialConnector(
+                item.config.typeConfig['credentialConnector'] as String,
+              ) ==
+              _canonicalCredentialConnector(connector) &&
+          item.config.typeConfig['credentialOwnerType'] == 'account' &&
+          origin != null &&
+          item.config.typeConfig['credentialOrigin'] == origin;
+    });
     return owners.isNotEmpty;
   }
 
@@ -2739,9 +2718,8 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
     final rawEndpoint = endpoint is Map
         ? endpoint['baseUrl'] ?? endpoint['url'] ?? endpoint['host']
         : null;
-    final accountOrigin = rawEndpoint is String
-        ? _providerOrigin(rawEndpoint)
-        : null;
+    final accountOrigin =
+        rawEndpoint is String ? _providerOrigin(rawEndpoint) : null;
     if (account['credentialRef'] != reference ||
         account['authType'] != 'api_key' ||
         account['status'] != AiGatewayAccountStatus.ready.name ||
@@ -2765,8 +2743,7 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
         uri.userInfo.isNotEmpty) {
       return null;
     }
-    final port =
-        uri.hasPort &&
+    final port = uri.hasPort &&
             !((uri.scheme == 'https' && uri.port == 443) ||
                 (uri.scheme == 'http' && uri.port == 80))
         ? ':${uri.port}'
@@ -2835,13 +2812,10 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
       for (final builtin in builtinMcpProviderGroups)
         builtin.copyWith(enabled: saved[builtin.id]?.enabled ?? true),
     ];
-    final builtinIds = builtinMcpProviderGroups
-        .map((group) => group.id)
-        .toSet();
+    final builtinIds =
+        builtinMcpProviderGroups.map((group) => group.id).toSet();
     groups.addAll(
-      saved.values
-          .where((group) => !builtinIds.contains(group.id))
-          .map(
+      saved.values.where((group) => !builtinIds.contains(group.id)).map(
             (group) => McpProviderGroup(
               id: group.id,
               name: group.name.trim(),
@@ -2892,9 +2866,10 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
     String id,
     ProviderEntry updated, {
     bool requirePersistence = false,
-  }) => _runMutation(
-    () => _update(id, updated, requirePersistence: requirePersistence),
-  );
+  }) =>
+      _runMutation(
+        () => _update(id, updated, requirePersistence: requirePersistence),
+      );
 
   Future<void> _update(
     String id,
@@ -3017,9 +2992,8 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
 
   Future<void> _updateMcpGroup(McpProviderGroup updated) async {
     await _reloadBeforeMutationIfNeeded();
-    final current = state.mcpGroups
-        .where((group) => group.id == updated.id)
-        .firstOrNull;
+    final current =
+        state.mcpGroups.where((group) => group.id == updated.id).firstOrNull;
     if (current == null || current.isBuiltin) return;
     await _setStateAndPersist(
       state.copyWith(

@@ -13,7 +13,8 @@ class UltraTokenProof {
   UltraTokenProof(Map? previous)
       : key = previous == null
             ? JsonWebKey.generate('ES256')
-            : JsonWebKey.fromJson(Map<String, dynamic>.from(previous['key'] as Map)),
+            : JsonWebKey.fromJson(
+                Map<String, dynamic>.from(previous['key'] as Map)),
         nonce = previous?['nonce'] as String?;
 
   final JsonWebKey key;
@@ -21,23 +22,28 @@ class UltraTokenProof {
   static final endpoint = Uri.https('oauth2.googleapis.com', '/token');
 
   Map<String, dynamic> get stored => {
-    'key': key.toJson(),
-    if (nonce != null) 'nonce': nonce,
-  };
+        'key': key.toJson(),
+        if (nonce != null) 'nonce': nonce,
+      };
 
   String sign({String? authorizationCode}) {
-    String encode(List<int> bytes) => base64Url.encode(bytes).replaceAll('=', '');
+    String encode(List<int> bytes) =>
+        base64Url.encode(bytes).replaceAll('=', '');
     String part(Map value) => encode(utf8.encode(jsonEncode(value)));
     final jwk = key.toPublicJson();
     final header = part({
-      'typ': 'dpop+jwt', 'alg': 'ES256',
-      'jwk': {for (final name in ['kty', 'crv', 'x', 'y']) name: jwk[name]},
+      'typ': 'dpop+jwt',
+      'alg': 'ES256',
+      'jwk': {
+        for (final name in ['kty', 'crv', 'x', 'y']) name: jwk[name]
+      },
     });
     final claims = part({
       'jti': authorizationCode == null
           ? const Uuid().v4()
           : encode(sha256.convert(utf8.encode(authorizationCode)).bytes),
-      'htm': 'POST', 'htu': endpoint.toString(),
+      'htm': 'POST',
+      'htu': endpoint.toString(),
       'iat': DateTime.now().millisecondsSinceEpoch ~/ 1000,
       if (nonce != null) 'nonce': nonce,
     });
@@ -51,14 +57,19 @@ class UltraTokenProof {
   // information is sent to the portal, even during refresh.
   static Future<String> registration(Dio http) async {
     final response = await http.getUri<ResponseBody>(
-      Uri.https('portal.nousresearch.com', '/api/oauth/gemini-auth/desktop-config'),
-      options: Options(followRedirects: false, responseType: ResponseType.stream,
+      Uri.https(
+          'portal.nousresearch.com', '/api/oauth/gemini-auth/desktop-config'),
+      options: Options(
+          followRedirects: false,
+          responseType: ResponseType.stream,
           receiveTimeout: const Duration(seconds: 5)),
     );
     final bytes = <int>[];
-    if (response.statusCode != 200 || response.data == null) throw const LlmAccountConnectorException();
+    if (response.statusCode != 200 || response.data == null)
+      throw const LlmAccountConnectorException();
     await for (final chunk in response.data!.stream) {
-      if (bytes.length + chunk.length > 8192) throw const LlmAccountConnectorException();
+      if (bytes.length + chunk.length > 8192)
+        throw const LlmAccountConnectorException();
       bytes.addAll(chunk);
     }
     final value = jsonDecode(utf8.decode(bytes));
@@ -66,7 +77,8 @@ class UltraTokenProof {
       throw const LlmAccountConnectorException();
     }
     final secret = value['client_secret'];
-    if (secret is! String || !RegExp(r'^GOCSPX-[A-Za-z0-9_-]{20,64}$').hasMatch(secret)) {
+    if (secret is! String ||
+        !RegExp(r'^GOCSPX-[A-Za-z0-9_-]{20,64}$').hasMatch(secret)) {
       throw const LlmAccountConnectorException();
     }
     return secret;

@@ -142,7 +142,8 @@ enum AccountSse {
           (innerAi, 'text') => frame['item'],
           (hyperAgent, 'text' || 'thinking') ||
           (twinMind, 'text_delta' || 'text_start') ||
-          (yuanbao, 'think') => frame['content'],
+          (yuanbao, 'think') =>
+            frame['content'],
           (yuanbao, 'text') => frame['msg'] ?? frame['content'],
           _ => null,
         };

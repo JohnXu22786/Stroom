@@ -14,8 +14,7 @@ class _Transport extends http.BaseClient {
         'https://data.prompt.ql.app/promptql/playground-v2-hge/v1/graphql';
     if (request is! http.Request ||
         request.url.toString() != endpoint ||
-        request.method != 'POST')
-      throw StateError('Invalid PromptQL request');
+        request.method != 'POST') throw StateError('Invalid PromptQL request');
     await check();
     final response = await client.post<ResponseBody>(
       endpoint,

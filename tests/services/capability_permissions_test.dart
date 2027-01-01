@@ -98,7 +98,8 @@ void main() {
         await store.allowedSkillIdsFor(assistant),
         isNot(contains(kIntelligentUiCapabilityId)),
       );
-      expect(await store.allowedSkillIdsFor(assistant), isNot(contains(owned.id)));
+      expect(
+          await store.allowedSkillIdsFor(assistant), isNot(contains(owned.id)));
     },
   );
 

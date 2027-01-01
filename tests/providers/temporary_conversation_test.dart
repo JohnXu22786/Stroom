@@ -94,7 +94,8 @@ void main() {
   });
 
   group('toggleTemporary', () {
-    test('enabling from a list starts the configured retention window', () async {
+    test('enabling from a list starts the configured retention window',
+        () async {
       final container = _createContainer(initialState: [_conv('c1')]);
       addTearDown(container.dispose);
       SharedPreferences.setMockInitialValues({
@@ -115,7 +116,8 @@ void main() {
       expect(remaining.inMinutes, lessThanOrEqualTo(15));
     });
 
-    test('enabling in the visible conversation arms without a deadline', () async {
+    test('enabling in the visible conversation arms without a deadline',
+        () async {
       final container = _createContainer(initialState: [_conv('visible')]);
       addTearDown(container.dispose);
       final notifier = container.read(conversationsProvider.notifier);
@@ -127,7 +129,8 @@ void main() {
       expect(conversation.temporaryExpiresAt, isNull);
     });
 
-    test('departure during enable preference load starts the deadline', () async {
+    test('departure during enable preference load starts the deadline',
+        () async {
       final container = _createContainer(initialState: [_conv('visible')]);
       addTearDown(container.dispose);
       final notifier = container.read(conversationsProvider.notifier);
@@ -136,7 +139,8 @@ void main() {
         'visible',
         conversationVisible: true,
       );
-      final leaving = notifier.setTemporaryConversationVisible('visible', false);
+      final leaving =
+          notifier.setTemporaryConversationVisible('visible', false);
       await Future.wait([enabling, leaving]);
 
       final conversation = container.read(conversationsProvider).single;
@@ -144,7 +148,8 @@ void main() {
       expect(conversation.temporaryExpiresAt, isNotNull);
     });
 
-    test('leaving starts one deadline and returning before expiry cancels it', () async {
+    test('leaving starts one deadline and returning before expiry cancels it',
+        () async {
       final container = _createContainer(
         initialState: [_conv('visible', isTemporary: true)],
       );
@@ -156,10 +161,12 @@ void main() {
           container.read(conversationsProvider).single.temporaryExpiresAt;
       expect(deadline, isNotNull);
       await notifier.setTemporaryConversationVisible('visible', false);
-      expect(container.read(conversationsProvider).single.temporaryExpiresAt, deadline);
+      expect(container.read(conversationsProvider).single.temporaryExpiresAt,
+          deadline);
 
       await notifier.setTemporaryConversationVisible('visible', true);
-      expect(container.read(conversationsProvider).single.temporaryExpiresAt, isNull);
+      expect(container.read(conversationsProvider).single.temporaryExpiresAt,
+          isNull);
     });
 
     test('departure and return deadlines are persisted immediately', () async {
@@ -239,7 +246,8 @@ void main() {
   });
 
   group('streaming retention', () {
-    test('expired temporary conversation is retained only while streaming', () async {
+    test('expired temporary conversation is retained only while streaming',
+        () async {
       final container = _createContainer(
         initialState: [
           _conv(
@@ -280,7 +288,8 @@ void main() {
 
         await notifier.pauseTemporaryCountdown('c1');
         await notifier.finishTemporaryCountdown('c1', successful: true);
-        expect(container.read(conversationsProvider).single.temporaryExpiresAt, expiresAt);
+        expect(container.read(conversationsProvider).single.temporaryExpiresAt,
+            expiresAt);
         expect(conv.temporaryPausedRemainingMilliseconds, isNull);
       },
     );
@@ -370,7 +379,8 @@ void main() {
       expect(restored.temporaryExpiresAt, isNull);
     });
 
-    test('isTemporary without an expiry remains armed but not counting down', () {
+    test('isTemporary without an expiry remains armed but not counting down',
+        () {
       // A visible temporary conversation has no deadline until it is left.
       final restored = Conversation.fromMap({
         'id': 'c1',

@@ -482,7 +482,8 @@ class ChatAdapter {
         assistant?.modelId?.trim().isNotEmpty == true
             ? assistant!.modelId
             : assistant?.defaultModelId;
-    final hasBoundAssistantModel = assistant?.modelId?.trim().isNotEmpty == true;
+    final hasBoundAssistantModel =
+        assistant?.modelId?.trim().isNotEmpty == true;
     final hasQualifiedDefaultModel =
         assistant?.defaultModelId?.trim().isNotEmpty == true &&
             assistant?.defaultProviderName?.trim().isNotEmpty == true;

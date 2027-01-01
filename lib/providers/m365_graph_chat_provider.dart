@@ -55,16 +55,17 @@ final class M365GraphChatProvider extends BaseChatProvider {
     CancelToken? cancelToken,
     Map<String, dynamic>? extraParams,
     String? system,
-  }) => _submit(
-    messages,
-    model,
-    system,
-    reasoning,
-    extraParams,
-    null,
-    cancelToken ?? CancelToken(),
-    false,
-  );
+  }) =>
+      _submit(
+        messages,
+        model,
+        system,
+        reasoning,
+        extraParams,
+        null,
+        cancelToken ?? CancelToken(),
+        false,
+      );
   @override
   Stream<AIStreamEvent> chatStream(
     List<Map<String, dynamic>> messages, {

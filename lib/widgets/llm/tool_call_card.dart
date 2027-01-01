@@ -46,17 +46,15 @@ class _ToolCallCardState extends State<ToolCallCard>
       expanded: data.loadedSkillId == null && expanded,
       error: data.status == ToolCallStatus.error,
       onToggle: data.loadedSkillId == null ? toggleExpansion : null,
-      icon:
-          data.status == ToolCallStatus.error
-              ? Icon(Icons.error_outline, semanticLabel: l.statusFailed)
-              : Icon(icon),
-      badge:
-          data.status == ToolCallStatus.running
-              ? const SizedBox.square(
-                dimension: 14,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
-              : data.compactedAt == null
+      icon: data.status == ToolCallStatus.error
+          ? Icon(Icons.error_outline, semanticLabel: l.statusFailed)
+          : Icon(icon),
+      badge: data.status == ToolCallStatus.running
+          ? const SizedBox.square(
+              dimension: 14,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : data.compactedAt == null
               ? null
               : Text(l.toolCallCompacted,
                   style: TextStyle(

@@ -150,7 +150,8 @@ const _qwenCloudRegions = {
 };
 
 String _amazonQRegion(LlmAccount account, Map<String, dynamic> credential) {
-  final profileRegion = AmazonQConnector.profileRegion(credential['profileArn']);
+  final profileRegion =
+      AmazonQConnector.profileRegion(credential['profileArn']);
   if (profileRegion != null) return profileRegion;
   final configured = account.endpointConfig['region'];
   final credentialRegion =
@@ -158,8 +159,8 @@ String _amazonQRegion(LlmAccount account, Map<String, dynamic> credential) {
   final value = configured is String && configured.trim().isNotEmpty
       ? configured
       : credentialRegion is String && credentialRegion.trim().isNotEmpty
-      ? credentialRegion
-      : 'us-east-1';
+          ? credentialRegion
+          : 'us-east-1';
   final region = value.trim().toLowerCase();
   if (!AmazonQConnector.isSupportedRegion(region)) {
     throw const LlmAccountConnectorException();
@@ -233,16 +234,16 @@ void _addConversationHeaders(
   String key = conversationId?.trim().isNotEmpty == true
       ? conversationId!.trim()
       : [map['session_id'], map['prompt_cache_key'], map['conversation_id']]
-            .whereType<String>()
-            .map((value) => value.trim())
-            .firstWhere((value) => value.isNotEmpty, orElse: () => '');
+          .whereType<String>()
+          .map((value) => value.trim())
+          .firstWhere((value) => value.isNotEmpty, orElse: () => '');
   if (key.isEmpty && !workbuddy) {
     final messages = map['messages'];
     if (messages is Iterable) {
       final firstUser = messages.whereType<Map>().firstWhere(
-        (message) => message['role'] == 'user',
-        orElse: () => const {},
-      );
+            (message) => message['role'] == 'user',
+            orElse: () => const {},
+          );
       if (firstUser.isNotEmpty) key = jsonEncode(firstUser);
     }
   }
@@ -300,9 +301,9 @@ List<String>? _commandCodeProtocolsForModel(Map<String, dynamic> model) {
   final protocols = <String>[];
   for (final endpoint in endpoints.whereType<String>()) {
     final normalized = endpoint.trim().toLowerCase().replaceFirst(
-      RegExp(r'/+$'),
-      '',
-    );
+          RegExp(r'/+$'),
+          '',
+        );
     for (final entry in _commandCodeProtocolByEndpoint.entries) {
       if (normalized.endsWith(entry.key) && !protocols.contains(entry.value)) {
         protocols.add(entry.value);
@@ -339,9 +340,8 @@ String _qwenCloudProtocolBaseUrl(
   final host = connectorType == 'qwen-cloud-token-plan'
       ? 'token-plan.maas.qwencloudapi.com'
       : Uri.parse(_qwenCloudBaseUrl(config)).host;
-  final path = nativeFormat == 'anthropic'
-      ? '/apps/anthropic'
-      : '/compatible-mode/v1';
+  final path =
+      nativeFormat == 'anthropic' ? '/apps/anthropic' : '/compatible-mode/v1';
   return 'https://$host$path';
 }
 
@@ -432,8 +432,7 @@ abstract final class LlmConnectorRegistry {
       metadata['type'],
     ].whereType<String>().join(' ').toLowerCase();
     final methods = metadata['supportedGenerationMethods'];
-    final methodsExcludeChat =
-        methods is Iterable &&
+    final methodsExcludeChat = methods is Iterable &&
         !methods.contains('generateContent') &&
         !methods.contains('streamGenerateContent');
     return metadata['chat'] != false &&
@@ -445,9 +444,9 @@ abstract final class LlmConnectorRegistry {
   }
 
   static bool isConversationalModelId(String modelId) => !RegExp(
-    r'(^|[._:/-])(embed(?:ding)?|rerank(?:er)?|re-rank|whisper|tts|transcrib|imagen|dall-e)([._:/-]|$)|(^|[._:/-])grok(?:[._:/-][a-z0-9]+)*[._:/-]image([._:/-]|$)',
-    caseSensitive: false,
-  ).hasMatch(modelId);
+        r'(^|[._:/-])(embed(?:ding)?|rerank(?:er)?|re-rank|whisper|tts|transcrib|imagen|dall-e)([._:/-]|$)|(^|[._:/-])grok(?:[._:/-][a-z0-9]+)*[._:/-]image([._:/-]|$)',
+        caseSensitive: false,
+      ).hasMatch(modelId);
 
   static List<LlmConnectorDefinition> get all => [..._definitions];
   static const List<LlmConnectorDefinition> _definitions = [
@@ -661,47 +660,55 @@ abstract final class LlmConnectorRegistry {
       canRefreshCredentials: true,
       quotaAvailability: LlmQuotaAvailability.requestUsageOnly,
     ),
-    if (!kIsWeb) LlmConnectorDefinition(
-      id: 'm365-graph', displayName: 'Microsoft 365 Copilot',
-      protocol: LlmNativeProtocol.openAIChatCompletions,
-      authTypes: {'graph_delegated'},
-    ),
-    if (!kIsWeb) LlmConnectorDefinition(
-      id: 'venice-web',
-      displayName: 'Venice Web',
-      protocol: LlmNativeProtocol.openAIChatCompletions,
-      authTypes: {'session_token'},
-    ),
-    if (!kIsWeb) LlmConnectorDefinition(
-      id: 'uc',
-      displayName: 'UC',
-      protocol: LlmNativeProtocol.openAIChatCompletions,
-      authTypes: {'session_token'},
-    ),
-    if (!kIsWeb) LlmConnectorDefinition(
-      id: 'adapta-web',
-      displayName: 'Adapta',
-      protocol: LlmNativeProtocol.openAIChatCompletions,
-      authTypes: {'session_token'},
-    ),
-    if (!kIsWeb) LlmConnectorDefinition(
-      id: 'chatplayground',
-      displayName: 'ChatPlayground',
-      protocol: LlmNativeProtocol.openAIChatCompletions,
-      authTypes: {'session_token'},
-    ),
-    if (!kIsWeb) LlmConnectorDefinition(
-      id: 'promptql',
-      displayName: 'PromptQL',
-      protocol: LlmNativeProtocol.openAIChatCompletions,
-      authTypes: {'session_token'},
-    ),
-    if (!kIsWeb) LlmConnectorDefinition(
-      id: 'copilot-web',
-      displayName: 'Microsoft Copilot Web',
-      protocol: LlmNativeProtocol.openAIChatCompletions,
-      authTypes: {'session_token'},
-    ),
+    if (!kIsWeb)
+      LlmConnectorDefinition(
+        id: 'm365-graph',
+        displayName: 'Microsoft 365 Copilot',
+        protocol: LlmNativeProtocol.openAIChatCompletions,
+        authTypes: {'graph_delegated'},
+      ),
+    if (!kIsWeb)
+      LlmConnectorDefinition(
+        id: 'venice-web',
+        displayName: 'Venice Web',
+        protocol: LlmNativeProtocol.openAIChatCompletions,
+        authTypes: {'session_token'},
+      ),
+    if (!kIsWeb)
+      LlmConnectorDefinition(
+        id: 'uc',
+        displayName: 'UC',
+        protocol: LlmNativeProtocol.openAIChatCompletions,
+        authTypes: {'session_token'},
+      ),
+    if (!kIsWeb)
+      LlmConnectorDefinition(
+        id: 'adapta-web',
+        displayName: 'Adapta',
+        protocol: LlmNativeProtocol.openAIChatCompletions,
+        authTypes: {'session_token'},
+      ),
+    if (!kIsWeb)
+      LlmConnectorDefinition(
+        id: 'chatplayground',
+        displayName: 'ChatPlayground',
+        protocol: LlmNativeProtocol.openAIChatCompletions,
+        authTypes: {'session_token'},
+      ),
+    if (!kIsWeb)
+      LlmConnectorDefinition(
+        id: 'promptql',
+        displayName: 'PromptQL',
+        protocol: LlmNativeProtocol.openAIChatCompletions,
+        authTypes: {'session_token'},
+      ),
+    if (!kIsWeb)
+      LlmConnectorDefinition(
+        id: 'copilot-web',
+        displayName: 'Microsoft Copilot Web',
+        protocol: LlmNativeProtocol.openAIChatCompletions,
+        authTypes: {'session_token'},
+      ),
     LlmConnectorDefinition(
       id: 'copilot-m365-web',
       displayName: 'Microsoft 365 Copilot Web',
@@ -834,8 +841,14 @@ abstract final class LlmConnectorRegistry {
       displayName: 'Freebuff',
       protocol: LlmNativeProtocol.openAIChatCompletions,
       authTypes: {'oauth'},
-      modelCatalog: ['deepseek/deepseek-v4-flash', 'deepseek/deepseek-v4-pro',
-        'openai/gpt-5.6-luna', 'minimax/minimax-m3', 'mimo/mimo-v2.5', 'z-ai/glm-5.2'],
+      modelCatalog: [
+        'deepseek/deepseek-v4-flash',
+        'deepseek/deepseek-v4-pro',
+        'openai/gpt-5.6-luna',
+        'minimax/minimax-m3',
+        'mimo/mimo-v2.5',
+        'z-ai/glm-5.2'
+      ],
     ),
     LlmConnectorDefinition(
       id: 'minimax-code',
@@ -1095,13 +1108,13 @@ abstract final class LlmConnectorRegistry {
   /// M1 migrated legacy provider names before M2's provider registry existed.
   /// Keep those records routable while preserving their account IDs and refs.
   static String canonicalId(String id) => switch (id.trim()) {
-    'anthropic' => 'claude',
-    'clova' => 'clova-studio',
-    'openai' => 'openai-compatibility',
-    'cf' => 'cloudflare-ai',
-    'glmt' => 'glm',
-    final normalized => normalized,
-  };
+        'anthropic' => 'claude',
+        'clova' => 'clova-studio',
+        'openai' => 'openai-compatibility',
+        'cf' => 'cloudflare-ai',
+        'glmt' => 'glm',
+        final normalized => normalized,
+      };
 
   static String? chatAdapterEndpointType(String connectorType) =>
       switch (canonicalId(connectorType)) {
@@ -1132,8 +1145,14 @@ abstract final class LlmConnectorRegistry {
         'gitlab-duo' ||
         'zed-hosted' ||
         'qoder' ||
-        'qwenwork' || 'qwenwork-enterprise' || 'inf-code' || 'freebuff' || 'mistral-vibe' || 'megabrain' ||
-        'kilocode' => 'openai',
+        'qwenwork' ||
+        'qwenwork-enterprise' ||
+        'inf-code' ||
+        'freebuff' ||
+        'mistral-vibe' ||
+        'megabrain' ||
+        'kilocode' =>
+          'openai',
         'minimax-code' || 'minimax-code-cn' || 'claude' => 'anthropic',
         'gemini' || 'antigravity-personal' => 'google.gemini.generate_content',
         'aistudio' => 'google.gemini.generate_content',
@@ -1145,7 +1164,18 @@ abstract final class LlmConnectorRegistry {
         'devin-cli-agentic' => 'devin.acp',
         'auggie' => 'auggie.cli',
         'cursor' => 'cursor.agent_connect_rpc',
-        'trae' || 'syntx' || 'copilot-m365-web' || 'twinmind' || 'copilot-web' || 'promptql' || 'chatplayground' || 'adapta-web' || 'venice-web' || 'm365-graph' || 'uc' => 'openai',
+        'trae' ||
+        'syntx' ||
+        'copilot-m365-web' ||
+        'twinmind' ||
+        'copilot-web' ||
+        'promptql' ||
+        'chatplayground' ||
+        'adapta-web' ||
+        'venice-web' ||
+        'm365-graph' ||
+        'uc' =>
+          'openai',
         'bedrock' => 'openai',
         'openai-compatibility' ||
         'openai-api' ||
@@ -1169,7 +1199,8 @@ abstract final class LlmConnectorRegistry {
         'qwen-cloud-token-plan' ||
         'kimi' ||
         'kimi-ai' ||
-        'kimi.ai' => 'openai',
+        'kimi.ai' =>
+          'openai',
         _ => null,
       };
 
@@ -1180,7 +1211,8 @@ abstract final class LlmConnectorRegistry {
     String connectorType,
     String authType,
   ) {
-    if (authType == 'personal') return _personalProviders.contains(connectorType);
+    if (authType == 'personal')
+      return _personalProviders.contains(connectorType);
     final connector = find(connectorType);
     if (connector == null || !connector.authTypes.contains(authType)) {
       return false;
@@ -1190,7 +1222,11 @@ abstract final class LlmConnectorRegistry {
       'codex-app-server' => authType == 'none',
       'claude' => authType == 'api_key',
       'kimi-coding' => authType == 'oauth',
-      'agy-cli' || 'gemini-cli' || 'claude-cli' || 'zcode-cli' => authType == 'none',
+      'agy-cli' ||
+      'gemini-cli' ||
+      'claude-cli' ||
+      'zcode-cli' =>
+        authType == 'none',
       'xai' || 'meta' => authType == 'api_key',
       'muse-code' => authType == 'oauth',
       'antigravity' => false,
@@ -1215,11 +1251,32 @@ const _promptQlPrefix = 'stroom.llm.promptql.';
 const _playgroundPrefix = 'stroom.llm.chatplayground.';
 const _copilotWebPrefix = 'stroom.llm.copilot-web.';
 const _m365Prefix = 'stroom.llm.m365web.';
-const _websiteSessions = {'copilot-m365-web', 'syntx', 'twinmind', 'copilot-web', 'promptql', 'chatplayground', 'adapta-web', 'venice-web', 'uc'};
+const _websiteSessions = {
+  'copilot-m365-web',
+  'syntx',
+  'twinmind',
+  'copilot-web',
+  'promptql',
+  'chatplayground',
+  'adapta-web',
+  'venice-web',
+  'uc'
+};
 bool _websiteSessionReference(String ref) =>
-    ref.startsWith(_m365Prefix) || ref.startsWith(_syntxPrefix) || ref.startsWith(_twinMindPrefix) || ref.startsWith(_copilotWebPrefix) || ref.startsWith(_promptQlPrefix) || ref.startsWith(_playgroundPrefix) || ref.startsWith(_adaptaPrefix) || ref.startsWith(_deepSeekWebPrefix) || ref.startsWith(_kimiWebPrefix) || ref.startsWith(_venicePrefix) || ref.startsWith(_ucPrefix);
+    ref.startsWith(_m365Prefix) ||
+    ref.startsWith(_syntxPrefix) ||
+    ref.startsWith(_twinMindPrefix) ||
+    ref.startsWith(_copilotWebPrefix) ||
+    ref.startsWith(_promptQlPrefix) ||
+    ref.startsWith(_playgroundPrefix) ||
+    ref.startsWith(_adaptaPrefix) ||
+    ref.startsWith(_deepSeekWebPrefix) ||
+    ref.startsWith(_kimiWebPrefix) ||
+    ref.startsWith(_venicePrefix) ||
+    ref.startsWith(_ucPrefix);
 String _websiteSessionBinding(LlmAccount account) {
-  if (!_websiteSessions.contains(account.connectorType) || account.authType != 'session_token' ||
+  if (!_websiteSessions.contains(account.connectorType) ||
+      account.authType != 'session_token' ||
       account.endpointConfig.isNotEmpty) {
     throw const LlmAccountConnectorException();
   }
@@ -1255,14 +1312,23 @@ String _websiteSessionBinding(LlmAccount account) {
   }
   if (account.connectorType == 'copilot-web') {
     if (kIsWeb) throw const LlmAccountConnectorException();
-    final scope = jsonEncode([account.id, 'https://copilot.microsoft.com', 'wss://copilot.microsoft.com']);
+    final scope = jsonEncode([
+      account.id,
+      'https://copilot.microsoft.com',
+      'wss://copilot.microsoft.com'
+    ]);
     return '$_copilotWebPrefix${crypto.sha256.convert(utf8.encode(scope))}.';
   }
   final twin = account.connectorType == 'twinmind';
   final prefix = twin ? _twinMindPrefix : _syntxPrefix;
-  final binding = jsonEncode([account.id, if (twin) ...[
-    'https://api.twinmind.com', 'https://api2.twinmind.com',
-  ] else 'https://api.syntx.ai']);
+  final binding = jsonEncode([
+    account.id,
+    if (twin) ...[
+      'https://api.twinmind.com',
+      'https://api2.twinmind.com',
+    ] else
+      'https://api.syntx.ai'
+  ]);
   return '$prefix${crypto.sha256.convert(utf8.encode(binding))}.';
 }
 
@@ -1274,7 +1340,8 @@ bool _isOmniRoute(LlmAccount account) =>
 
 String _gatewayBinding(LlmAccount account) {
   final base = account.endpointConfig['baseUrl'];
-  if (account.authType != 'api_key' || base is! String ||
+  if (account.authType != 'api_key' ||
+      base is! String ||
       !isOmniRouteEndpoint(base)) {
     throw const LlmAccountConnectorException();
   }
@@ -1387,7 +1454,14 @@ class LlmConnectorObservation {
 }
 
 const _personalPrefix = 'stroom.llm.personal.';
-const _personalProviders = {'claude', 'gemini', 'google-ultra', 'antigravity-personal', 'deepseek', 'moonshot'};
+const _personalProviders = {
+  'claude',
+  'gemini',
+  'google-ultra',
+  'antigravity-personal',
+  'deepseek',
+  'moonshot'
+};
 
 /// Implementations must check the provider's personal inference entitlement
 /// and submit only against that same quota. No production grant is assumed.
@@ -1417,7 +1491,8 @@ class PersonalProjectRequired extends LlmAccountConnectorException {
 }
 
 abstract interface class PersonalLoginInspection {
-  Future<PersonalAccess> inspectLogin(String credential, bool Function() current);
+  Future<PersonalAccess> inspectLogin(
+      String credential, bool Function() current);
 }
 
 abstract interface class PersonalProjectGrant {
@@ -1425,7 +1500,9 @@ abstract interface class PersonalProjectGrant {
 }
 
 abstract interface class PersonalCallbackExchange {
-  Future<String> exchangeCallback(LlmOAuthAuthorizationAttempt attempt, String code, {String? clientSecret});
+  Future<String> exchangeCallback(
+      LlmOAuthAuthorizationAttempt attempt, String code,
+      {String? clientSecret});
 }
 
 class PersonalAccess {
@@ -1470,13 +1547,17 @@ class LlmAccountConnectorService {
     };
   }
 
-  void noteRejectedWebsiteSession(LlmAccount account, {String? rejectedAccess}) {
+  void noteRejectedWebsiteSession(LlmAccount account,
+      {String? rejectedAccess}) {
     final ref = account.credentialRef;
     final cached = _webAccess[ref];
-    if (rejectedAccess != null && cached != null && cached.access != rejectedAccess) return;
+    if (rejectedAccess != null &&
+        cached != null &&
+        cached.access != rejectedAccess) return;
     if (ref != null && ref.startsWith(_websiteSessionBinding(account))) {
       if (rejectedAccess != null &&
-          const {'uc', 'copilot-m365-web', 'twinmind'}.contains(account.connectorType)) {
+          const {'uc', 'copilot-m365-web', 'twinmind'}
+              .contains(account.connectorType)) {
         final until = _earlyWebRefresh[ref];
         // Duplicate failures may arrive while the next access is pending.
         if (cached == null && until != null) return;
@@ -1509,12 +1590,14 @@ class LlmAccountConnectorService {
   // Re-read under the lease so delayed responses cannot undo a new login.
   Future<void> _persistWebsiteRejection(LlmAccount account, String ref) async {
     try {
-      final lease = await LlmAccountMigrationService.acquireCredentialTransaction();
+      final lease =
+          await LlmAccountMigrationService.acquireCredentialTransaction();
       try {
         final key = LlmAccountMigrationService.accountsPreferenceKey;
         final records = await _readEnvelope(await preferences.getString(key));
         for (final record in records) {
-          if (record['id'] != account.id || record['credentialRef'] != ref ||
+          if (record['id'] != account.id ||
+              record['credentialRef'] != ref ||
               record['authType'] != account.authType) continue;
           if (record['status'] == LlmAccountStatus.paused.name ||
               record['status'] == LlmAccountStatus.needsAttention.name) return;
@@ -1534,19 +1617,24 @@ class LlmAccountConnectorService {
       jsonEncode(access.models.map((model) => model.toMap()).toList());
 
   int _inspectionSequence = 0;
-  final Map<String, ({String ref, int sequence, bool denied, String? catalog})> _observations = {};
+  final Map<String, ({String ref, int sequence, bool denied, String? catalog})>
+      _observations = {};
   final Map<String, PersonalInferenceAdapter> _personalAdapters;
 
-  final Map<String, PersonalInferenceAdapter Function(String)> personalFactories;
+  final Map<String, PersonalInferenceAdapter Function(String)>
+      personalFactories;
 
-  Future<Map<String, String>> personalLoginSettings(String accountId, String provider) async {
+  Future<Map<String, String>> personalLoginSettings(
+      String accountId, String provider) async {
     final grant = await _personalLoginGrant(accountId, provider);
     final client = grant['client_id'];
-    if (client is! String || !_validPersonalClient.hasMatch(client)) return const {};
+    if (client is! String || !_validPersonalClient.hasMatch(client))
+      return const {};
     final project = grant['fallback_project'];
     return {
       'personalClientId': client,
-      if (provider == 'gemini' && project is String) 'googleCloudProjectId': project,
+      if (provider == 'gemini' && project is String)
+        'googleCloudProjectId': project,
     };
   }
 
@@ -1554,13 +1642,17 @@ class LlmAccountConnectorService {
     if (!personalFactories.containsKey(provider)) return const {};
     final account = await getAccount(accountId);
     final ref = account?.credentialRef;
-    if (account?.connectorType != provider || account?.authType != 'personal' ||
-        ref == null || !ref.startsWith(_personalPrefix)) return const {};
+    if (account?.connectorType != provider ||
+        account?.authType != 'personal' ||
+        ref == null ||
+        !ref.startsWith(_personalPrefix)) return const {};
     final source = await credentialStore.read(ref);
     if (source == null) return const {};
     try {
       final record = jsonDecode(source);
-      if (record is! Map || record['account'] != accountId || record['provider'] != provider ||
+      if (record is! Map ||
+          record['account'] != accountId ||
+          record['provider'] != provider ||
           record['credential'] is! String) return const {};
       final grant = jsonDecode(record['credential']);
       if (grant is! Map || grant['provider'] != provider) return const {};
@@ -1572,13 +1664,17 @@ class LlmAccountConnectorService {
 
   static final _validPersonalClient = RegExp(r'^[A-Za-z0-9._-]{1,256}$');
 
-  String? defaultPersonalClient(String provider) => _personalAdapters[provider]?.clientId;
+  String? defaultPersonalClient(String provider) =>
+      _personalAdapters[provider]?.clientId;
 
   bool needsPersonalClient(String provider) =>
-      personalFactories.containsKey(provider) && !_personalAdapters.containsKey(provider);
+      personalFactories.containsKey(provider) &&
+      !_personalAdapters.containsKey(provider);
 
-  bool supportsPersonalGrant(String provider) => _personalProviders.contains(provider) &&
-      (_personalAdapters.containsKey(provider) || personalFactories.containsKey(provider));
+  bool supportsPersonalGrant(String provider) =>
+      _personalProviders.contains(provider) &&
+      (_personalAdapters.containsKey(provider) ||
+          personalFactories.containsKey(provider));
 
   PersonalInferenceAdapter? _personalAdapter(String provider, String? id) {
     if (id == null) return _personalAdapters[provider];
@@ -1588,19 +1684,21 @@ class LlmAccountConnectorService {
 
   final _personalRenewals = <String, Future<String>>{};
 
-  Future<String> _renewGrant(String ref, String source,
-      PersonalInferenceAdapter adapter) async {
+  Future<String> _renewGrant(
+      String ref, String source, PersonalInferenceAdapter adapter) async {
     final saved = jsonDecode(source);
     final previous = saved['credential'] as String;
     final next = await (adapter as RenewablePersonalGrant)
-        .renewIfExpired(previous).timeout(_personalStepTimeout);
+        .renewIfExpired(previous)
+        .timeout(_personalStepTimeout);
     if (next == previous) return previous;
     final access = await adapter.inspect(next).timeout(_personalStepTimeout);
     access.validate();
     if (access.subject != saved['subject'] || !access.personalInference) {
       throw const LlmAccountConnectorException();
     }
-    final lease = await LlmAccountMigrationService.acquireCredentialTransaction();
+    final lease =
+        await LlmAccountMigrationService.acquireCredentialTransaction();
     try {
       if (await credentialStore.read(ref) != source) {
         throw const LlmAccountConnectorException();
@@ -1625,22 +1723,28 @@ class LlmAccountConnectorService {
     String? personalClientSecret,
     Future<String?> Function()? requestPersonalProject,
   }) async {
-    if (personalClientSecret != null && (provider != 'gemini' || personalClientId == null)) {
+    if (personalClientSecret != null &&
+        (provider != 'gemini' || personalClientId == null)) {
       throw const LlmAccountConnectorException();
     }
     final adapter = _personalAdapter(provider, personalClientId);
-    if (!_personalProviders.contains(provider) || adapter == null ||
+    if (!_personalProviders.contains(provider) ||
+        adapter == null ||
         (fallbackProject != null && adapter is! PersonalProjectGrant)) {
       throw const LlmAccountConnectorException();
     }
     if (cancelToken?.isCancelled == true) return null;
     final ticket = Object();
     _pendingPersonal[accountId] = ticket;
-    Future<T> waitForLogin<T>(Future<T> work) => cancelToken == null ? work : Future.any<T>([
-      work,
-      cancelToken.whenCancel.then<T>((_) => throw const LlmConnectorRequestCancelled()),
-    ]);
-    bool current() => _pendingPersonal[accountId] == ticket &&
+    Future<T> waitForLogin<T>(Future<T> work) => cancelToken == null
+        ? work
+        : Future.any<T>([
+            work,
+            cancelToken.whenCancel
+                .then<T>((_) => throw const LlmConnectorRequestCancelled()),
+          ]);
+    bool current() =>
+        _pendingPersonal[accountId] == ticket &&
         cancelToken?.isCancelled != true;
     try {
       String credential;
@@ -1656,7 +1760,9 @@ class LlmAccountConnectorService {
             .timeout(const Duration(minutes: 5));
         if (callback == null || !current()) return null;
         final result = attempt.consumeCallback(callback);
-        if (provider == 'gemini' && personalClientSecret == null && personalClientId != null) {
+        if (provider == 'gemini' &&
+            personalClientSecret == null &&
+            personalClientId != null) {
           final previous = await _personalLoginGrant(accountId, provider);
           if (!current()) return null;
           if (previous['client_id'] == personalClientId) {
@@ -1665,26 +1771,36 @@ class LlmAccountConnectorService {
         }
         final exchanged = await waitForLogin(
           adapter is PersonalCallbackExchange
-              ? (adapter as PersonalCallbackExchange).exchangeCallback(attempt, result.code, clientSecret: personalClientSecret)
-              : adapter.exchange(result.code, attempt.codeVerifier, redirectUri),
-        )
-            .timeout(_personalStepTimeout);
-        credential = fallbackProject == null ? exchanged :
-            (adapter as PersonalProjectGrant).withProject(exchanged, fallbackProject);
-        if (credential.trim().isEmpty) throw const LlmAccountConnectorException();
+              ? (adapter as PersonalCallbackExchange).exchangeCallback(
+                  attempt, result.code, clientSecret: personalClientSecret)
+              : adapter.exchange(
+                  result.code, attempt.codeVerifier, redirectUri),
+        ).timeout(_personalStepTimeout);
+        credential = fallbackProject == null
+            ? exchanged
+            : (adapter as PersonalProjectGrant)
+                .withProject(exchanged, fallbackProject);
+        if (credential.trim().isEmpty)
+          throw const LlmAccountConnectorException();
         if (!current()) return null;
         Future<PersonalAccess> inspect() =>
             waitForLogin(adapter is PersonalLoginInspection
-                ? (adapter as PersonalLoginInspection).inspectLogin(credential, current)
-                : adapter.inspect(credential)).timeout(_personalStepTimeout);
+                    ? (adapter as PersonalLoginInspection)
+                        .inspectLogin(credential, current)
+                    : adapter.inspect(credential))
+                .timeout(_personalStepTimeout);
         try {
           access = await inspect();
         } on PersonalProjectRequired {
-          if (!current() || provider != 'gemini' || fallbackProject != null ||
-              requestPersonalProject == null || adapter is! PersonalProjectGrant) rethrow;
+          if (!current() ||
+              provider != 'gemini' ||
+              fallbackProject != null ||
+              requestPersonalProject == null ||
+              adapter is! PersonalProjectGrant) rethrow;
           final project = await waitForLogin(requestPersonalProject());
           if (project == null || !current()) return null;
-          credential = (adapter as PersonalProjectGrant).withProject(exchanged, project);
+          credential =
+              (adapter as PersonalProjectGrant).withProject(exchanged, project);
           access = await inspect();
         }
         access.validate();
@@ -1718,18 +1834,21 @@ class LlmAccountConnectorService {
   }
 
   Future<
-    ({
-      PersonalAccess access,
-      String credential,
-      PersonalInferenceAdapter adapter,
-    })
-  >
-  _personalSession(LlmAccount account, {CancelToken? cancelToken}) async {
-    Future<T> pending<T>(Future<T> work) => cancelToken == null ? work : Future.any<T>([
-      work,
-      cancelToken.whenCancel.then<T>((_) => throw const LlmConnectorRequestCancelled()),
-    ]);
-    if (cancelToken?.isCancelled == true) throw const LlmConnectorRequestCancelled();
+          ({
+            PersonalAccess access,
+            String credential,
+            PersonalInferenceAdapter adapter,
+          })>
+      _personalSession(LlmAccount account, {CancelToken? cancelToken}) async {
+    Future<T> pending<T>(Future<T> work) => cancelToken == null
+        ? work
+        : Future.any<T>([
+            work,
+            cancelToken.whenCancel
+                .then<T>((_) => throw const LlmConnectorRequestCancelled()),
+          ]);
+    if (cancelToken?.isCancelled == true)
+      throw const LlmConnectorRequestCancelled();
     final provider = account.connectorType;
     final ref = account.credentialRef;
     if (account.authType != 'personal' ||
@@ -1745,32 +1864,43 @@ class LlmAccountConnectorService {
           data['provider'] != account.connectorType) {
         throw const LlmAccountConnectorException();
       }
-      final adapter = _personalAdapter(provider, personalFactories.containsKey(provider)
-          ? jsonDecode(data['credential'])['client_id'] as String
-          : null);
+      final adapter = _personalAdapter(
+          provider,
+          personalFactories.containsKey(provider)
+              ? jsonDecode(data['credential'])['client_id'] as String
+              : null);
       if (adapter == null) throw const LlmAccountConnectorException();
       final sequence = ++_inspectionSequence;
       final PersonalAccess access;
       final String credential;
       try {
         credential = adapter is RenewablePersonalGrant
-            ? await pending(_personalRenewals.putIfAbsent(ref, () =>
-                _renewGrant(ref, source, adapter).whenComplete(() { _personalRenewals.remove(ref); })))
+            ? await pending(_personalRenewals.putIfAbsent(
+                ref,
+                () => _renewGrant(ref, source, adapter).whenComplete(() {
+                      _personalRenewals.remove(ref);
+                    })))
             : data['credential'] as String;
-        access = await pending(adapter.inspect(credential)).timeout(_personalStepTimeout);
+        access = await pending(adapter.inspect(credential))
+            .timeout(_personalStepTimeout);
       } on LlmConnectorAuthenticationRequired {
         final current = await pending(getAccount(account.id));
         final latest = _observations[account.id];
-        if (cancelToken?.isCancelled != true && current?.credentialRef == ref &&
-            (latest == null || latest.ref != ref || latest.sequence < sequence)) {
-          _observations[account.id] = (ref: ref, sequence: sequence, denied: true, catalog: null);
+        if (cancelToken?.isCancelled != true &&
+            current?.credentialRef == ref &&
+            (latest == null ||
+                latest.ref != ref ||
+                latest.sequence < sequence)) {
+          _observations[account.id] =
+              (ref: ref, sequence: sequence, denied: true, catalog: null);
         }
         rethrow;
       }
       if ((await pending(getAccount(account.id)))?.credentialRef != ref) {
         throw const LlmAccountConnectorException();
       }
-      if (cancelToken?.isCancelled == true) throw const LlmConnectorRequestCancelled();
+      if (cancelToken?.isCancelled == true)
+        throw const LlmConnectorRequestCancelled();
       final denied = data['subject'] != access.subject ||
           !access.personalInference ||
           !access.expiresAt.isAfter(DateTime.now());
@@ -1783,18 +1913,22 @@ class LlmAccountConnectorService {
           throw const LlmAccountConnectorException();
         }
       } else {
-        _observations[account.id] = (ref: ref, sequence: sequence, denied: denied, catalog: catalog);
+        _observations[account.id] =
+            (ref: ref, sequence: sequence, denied: denied, catalog: catalog);
       }
       if (denied) throw const LlmAccountConnectorException();
       return (access: access, credential: credential, adapter: adapter);
     } on DioException catch (error) {
-      if (cancelToken?.isCancelled == true) throw const LlmConnectorRequestCancelled();
+      if (cancelToken?.isCancelled == true)
+        throw const LlmConnectorRequestCancelled();
       if (error.response?.statusCode == 429) throw const PersonalRateLimited();
-      if (error.response?.statusCode == 401) throw const LlmConnectorAuthenticationRequired();
+      if (error.response?.statusCode == 401)
+        throw const LlmConnectorAuthenticationRequired();
       // Do not forward request headers or OAuth response bodies to the UI.
       throw StateError('Personal subscription service unavailable');
     } catch (_) {
-      if (cancelToken?.isCancelled == true) throw const LlmConnectorRequestCancelled();
+      if (cancelToken?.isCancelled == true)
+        throw const LlmConnectorRequestCancelled();
       throw const LlmAccountConnectorException();
     }
   }
@@ -1838,28 +1972,47 @@ class LlmAccountConnectorService {
       }
       if (part is! Map) return;
       if (const {
-        'image', 'image_url', 'input_image', 'output_image', 'video_url',
-        'video_frame', 'input_video', 'file', 'input_file', 'document',
+        'image',
+        'image_url',
+        'input_image',
+        'output_image',
+        'video_url',
+        'video_frame',
+        'input_video',
+        'file',
+        'input_file',
+        'document',
       }.contains(part['type'])) {
         media.add('vision');
       }
       if (const {
-        'input_audio', 'output_audio', 'audio', 'audio_url',
-        'audio_transcription', 'text_audio',
+        'input_audio',
+        'output_audio',
+        'audio',
+        'audio_url',
+        'audio_transcription',
+        'text_audio',
       }.contains(part['type'])) {
         media.add('audio');
       }
-      for (final key in ['inlineData', 'inline_data', 'fileData', 'file_data']) {
+      for (final key in [
+        'inlineData',
+        'inline_data',
+        'fileData',
+        'file_data'
+      ]) {
         final data = part[key];
         if (data is Map) {
           final mime = data['mimeType'] ?? data['mime_type'];
           media.add(mime is String && mime.toLowerCase().startsWith('audio/')
-              ? 'audio' : 'vision');
+              ? 'audio'
+              : 'vision');
         }
       }
       inspectInput(part['content']);
       inspectInput(part['parts']);
     }
+
     for (final key in ['messages', 'contents', 'input']) {
       inspectInput(payload[key]);
     }
@@ -1870,10 +2023,12 @@ class LlmAccountConnectorService {
     if (!session.access.models.any(eligible)) {
       throw const LlmAccountConnectorException();
     }
-    if (cancelToken?.isCancelled == true) throw const LlmConnectorRequestCancelled();
+    if (cancelToken?.isCancelled == true)
+      throw const LlmConnectorRequestCancelled();
     Future<void> checkCurrent() async {
       final current = await getAccount(account.id);
-      if (cancelToken?.isCancelled == true) throw const LlmConnectorRequestCancelled();
+      if (cancelToken?.isCancelled == true)
+        throw const LlmConnectorRequestCancelled();
       if (current == null ||
           current.credentialRef != account.credentialRef ||
           current.connectorType != account.connectorType ||
@@ -1887,7 +2042,8 @@ class LlmAccountConnectorService {
     }
 
     Future<void> revalidate() async {
-      if (cancelToken?.isCancelled == true) throw const LlmConnectorRequestCancelled();
+      if (cancelToken?.isCancelled == true)
+        throw const LlmConnectorRequestCancelled();
       final latest = await _personalSession(account, cancelToken: cancelToken);
       if (!latest.access.models.any(eligible)) {
         throw const LlmAccountConnectorException();
@@ -1899,9 +2055,13 @@ class LlmAccountConnectorService {
     void rejected(int sequence) {
       final ref = account.credentialRef;
       final latest = _observations[account.id];
-      if (ref == null || latest == null || latest.ref != ref ||
-          latest.sequence > sequence || cancelToken?.isCancelled == true) return;
-      _observations[account.id] = (ref: ref, sequence: sequence, denied: true, catalog: null);
+      if (ref == null ||
+          latest == null ||
+          latest.ref != ref ||
+          latest.sequence > sequence ||
+          cancelToken?.isCancelled == true) return;
+      _observations[account.id] =
+          (ref: ref, sequence: sequence, denied: true, catalog: null);
     }
 
     // A lazy transport may not start its request until the first listener.
@@ -1917,7 +2077,8 @@ class LlmAccountConnectorService {
             LlmAccountMigrationService.accountsPreferenceKey,
           );
           final observed = _observations[account.id];
-          if (snapshot == null || snapshot != checkedAccounts ||
+          if (snapshot == null ||
+              snapshot != checkedAccounts ||
               (observed != null && observed.sequence > checkedSequence)) {
             await checkCurrent();
             checkedAccounts = snapshot;
@@ -1960,6 +2121,7 @@ class LlmAccountConnectorService {
     await checkCurrent();
     return result;
   }
+
   static const _maxModelDiscoveryPages = 100;
 
   final LlmAccountPreferences preferences;
@@ -1981,14 +2143,18 @@ class LlmAccountConnectorService {
   Future<String?> _delegatedSubject(String id, String ref) async {
     if (kIsWeb || !webAuthorization.configured) return null;
     final account = await getAccount(id);
-    if (account == null || account.connectorType != 'copilot-m365-web' ||
-        account.credentialRef != ref || account.status == LlmAccountStatus.paused ||
+    if (account == null ||
+        account.connectorType != 'copilot-m365-web' ||
+        account.credentialRef != ref ||
+        account.status == LlmAccountStatus.paused ||
         !ref.startsWith(_websiteSessionBinding(account))) return null;
     final raw = await credentialStore.read(ref);
     if (raw == null || !raw.startsWith('{')) return null;
     final data = jsonDecode(raw);
-    if (data is! Map || data['tenant'] != webAuthorization.tenant ||
-        data['client'] != webAuthorization.clientId || data['subject'] is! String) return null;
+    if (data is! Map ||
+        data['tenant'] != webAuthorization.tenant ||
+        data['client'] != webAuthorization.clientId ||
+        data['subject'] is! String) return null;
     return data['subject'] as String;
   }
 
@@ -2010,8 +2176,14 @@ class LlmAccountConnectorService {
   }) async {
     if (kIsWeb) throw const LlmAccountConnectorException();
     final existing = await getAccount(id);
-    final subject = expectedReference == null ? null : await _delegatedSubject(id, expectedReference);
-    if (expectedReference == null ? existing != null : existing == null || existing.credentialRef != expectedReference || subject == null) {
+    final subject = expectedReference == null
+        ? null
+        : await _delegatedSubject(id, expectedReference);
+    if (expectedReference == null
+        ? existing != null
+        : existing == null ||
+            existing.credentialRef != expectedReference ||
+            subject == null) {
       throw const LlmAccountConnectorException();
     }
     final client = graphHttp();
@@ -2021,15 +2193,25 @@ class LlmAccountConnectorService {
       if (subject != null && m365Route(grant.access) != subject) {
         throw const LlmAccountConnectorException();
       }
-      final saved = await _saveAccount(existing ?? LlmAccount(
-        id: id, displayName: name, connectorType: 'copilot-m365-web',
-        authType: 'session_token', status: LlmAccountStatus.ready,
-        models: [LlmUpstreamModel(
-          id: 'm365-web-chat', upstreamModelId: 'm365-web-chat',
-          displayName: 'Microsoft 365 Chat',
-          capabilities: const {'chat': true, 'streaming': true},
-        )],
-      ), secret: grant.stored, webGrant: grant,
+      final saved = await _saveAccount(
+          existing ??
+              LlmAccount(
+                id: id,
+                displayName: name,
+                connectorType: 'copilot-m365-web',
+                authType: 'session_token',
+                status: LlmAccountStatus.ready,
+                models: [
+                  LlmUpstreamModel(
+                    id: 'm365-web-chat',
+                    upstreamModelId: 'm365-web-chat',
+                    displayName: 'Microsoft 365 Chat',
+                    capabilities: const {'chat': true, 'streaming': true},
+                  )
+                ],
+              ),
+          secret: grant.stored,
+          webGrant: grant,
           grantCurrent: () => cancelToken?.isCancelled != true);
       _webAccess[saved.credentialRef!] = grant;
       return saved;
@@ -2038,22 +2220,26 @@ class LlmAccountConnectorService {
     }
   }
 
-  Future<String> _renewWebAccess(String site, String ref, String previous) async {
+  Future<String> _renewWebAccess(
+      String site, String ref, String previous) async {
     final client = graphHttp();
     try {
       final grant = site == 'uc'
           ? await UcEmailLogin(_dio).renew(previous)
           : site == 'twinmind'
-          ? await twinAuthorization.renew(client, previous)
-          : await webAuthorization.renew(client, previous);
-      final lease = await LlmAccountMigrationService.acquireCredentialTransaction();
+              ? await twinAuthorization.renew(client, previous)
+              : await webAuthorization.renew(client, previous);
+      final lease =
+          await LlmAccountMigrationService.acquireCredentialTransaction();
       try {
         if (await credentialStore.read(ref) != previous ||
-            !(await _readAccounts()).any((record) => record['credentialRef'] == ref &&
+            !(await _readAccounts()).any((record) =>
+                record['credentialRef'] == ref &&
                 record['connectorType'] == site)) {
           throw const LlmAccountConnectorException();
         }
-        if (grant.stored != previous) await credentialStore.write(ref, grant.stored);
+        if (grant.stored != previous)
+          await credentialStore.write(ref, grant.stored);
         _webAccess[ref] = grant;
         return grant.access;
       } finally {
@@ -2069,9 +2255,13 @@ class LlmAccountConnectorService {
   final graph_http.Client Function() graphHttp;
   final _graphSessions = <String, GraphAccountSession>{};
   GraphAccountSession graphSession(String id) => _graphSessions.putIfAbsent(
-    id, () => GraphAccountSession(store: credentialStore, accountId: id,
-        tenantId: graphTenant, clientId: graphClient),
-  );
+        id,
+        () => GraphAccountSession(
+            store: credentialStore,
+            accountId: id,
+            tenantId: graphTenant,
+            clientId: graphClient),
+      );
 
   Future<LlmAccount?> connectGraph({
     required String id,
@@ -2087,18 +2277,29 @@ class LlmAccountConnectorService {
     LlmAccount? result;
     try {
       await graphSession(id).authorize(
-        client: client, redirectUri: redirect, open: open,
+        client: client,
+        redirectUri: redirect,
+        open: open,
         persist: (ref, secret) async {
-          result = await _saveAccount(LlmAccount(
-            id: id, displayName: name, connectorType: 'm365-graph',
-            authType: 'graph_delegated', status: LlmAccountStatus.ready,
-            models: [LlmUpstreamModel(
-              id: 'm365-copilot', upstreamModelId: 'm365-copilot',
-              displayName: 'Microsoft 365 Copilot',
-              capabilities: const {'chat': true, 'streaming': true},
-            )],
-          ), secret: secret, graphReference: ref,
-            grantCurrent: () => cancelToken?.isCancelled != true);
+          result = await _saveAccount(
+              LlmAccount(
+                id: id,
+                displayName: name,
+                connectorType: 'm365-graph',
+                authType: 'graph_delegated',
+                status: LlmAccountStatus.ready,
+                models: [
+                  LlmUpstreamModel(
+                    id: 'm365-copilot',
+                    upstreamModelId: 'm365-copilot',
+                    displayName: 'Microsoft 365 Copilot',
+                    capabilities: const {'chat': true, 'streaming': true},
+                  )
+                ],
+              ),
+              secret: secret,
+              graphReference: ref,
+              grantCurrent: () => cancelToken?.isCancelled != true);
         },
       );
       return result;
@@ -2106,6 +2307,7 @@ class LlmAccountConnectorService {
       client.close();
     }
   }
+
   LlmAccountConnectorService({
     this.twinAuthorization = const TwinMindAuthorization(
       String.fromEnvironment('STROOM_TWINMIND_FIREBASE_PROJECT'),
@@ -2115,9 +2317,9 @@ class LlmAccountConnectorService {
       String.fromEnvironment('STROOM_M365_WEB_TENANT_ID'),
       String.fromEnvironment('STROOM_M365_WEB_CLIENT_ID'),
     ),
-    this.graphTenant=const String.fromEnvironment('STROOM_GRAPH_TENANT_ID'),
-    this.graphClient=const String.fromEnvironment('STROOM_GRAPH_CLIENT_ID'),
-    this.graphHttp=graph_http.Client.new,
+    this.graphTenant = const String.fromEnvironment('STROOM_GRAPH_TENANT_ID'),
+    this.graphClient = const String.fromEnvironment('STROOM_GRAPH_CLIENT_ID'),
+    this.graphHttp = graph_http.Client.new,
     this.personalFactories = const {},
     List<PersonalInferenceAdapter> personalAdapters = const [],
     required this.preferences,
@@ -2126,22 +2328,24 @@ class LlmAccountConnectorService {
     QoderCliService? qoderCliService,
     AuggieCliService? auggieCliService,
     ZcodeCliService? zcodeCliService,
-  }) : _personalAdapters = {for (final adapter in personalAdapters) adapter.provider: adapter},
-       _qoderCliOverride = qoderCliService,
-       _auggieCli = auggieCliService ?? AuggieCliService(),
-       _zcodeCli = zcodeCliService ?? ZcodeCliService(),
-       _dio =
-           dio ??
-           Dio(
-             BaseOptions(
-               connectTimeout: const Duration(seconds: 10),
-               receiveTimeout: const Duration(seconds: 30),
-             ),
-           );
+  })  : _personalAdapters = {
+          for (final adapter in personalAdapters) adapter.provider: adapter
+        },
+        _qoderCliOverride = qoderCliService,
+        _auggieCli = auggieCliService ?? AuggieCliService(),
+        _zcodeCli = zcodeCliService ?? ZcodeCliService(),
+        _dio = dio ??
+            Dio(
+              BaseOptions(
+                connectTimeout: const Duration(seconds: 10),
+                receiveTimeout: const Duration(seconds: 30),
+              ),
+            );
 
   static bool poeGrantExpired(LlmAccount account) {
     final expiry = account.endpointConfig['poeExpiresAt'];
-    if (expiry == null || account.connectorType != 'openai-compatibility' ||
+    if (expiry == null ||
+        account.connectorType != 'openai-compatibility' ||
         account.endpointConfig['providerPresetId'] != 'poe') return false;
     return expiry is! String ||
         DateTime.tryParse(expiry)?.isAfter(DateTime.now()) != true;
@@ -2164,12 +2368,17 @@ class LlmAccountConnectorService {
         final unavailablePersonal = account.authType == 'personal' &&
             (!supportsPersonalGrant(account.connectorType) ||
                 account.credentialRef == null ||
-                (observed != null && observed.denied &&
+                (observed != null &&
+                    observed.denied &&
                     observed.ref == account.credentialRef));
-        final rejected = (account.authType == 'cookie' || _websiteSessions.contains(account.connectorType)) &&
+        final rejected = (account.authType == 'cookie' ||
+                _websiteSessions.contains(account.connectorType)) &&
             _rejectedWebsiteCredentials.contains(account.credentialRef);
         if (!visibleSites.containsKey(account.connectorType) &&
-            !rejected && !unavailablePersonal && !expiredQoder && !poeGrantExpired(account)) {
+            !rejected &&
+            !unavailablePersonal &&
+            !expiredQoder &&
+            !poeGrantExpired(account)) {
           continue;
         }
         accounts[index] = LlmAccount(
@@ -2228,13 +2437,13 @@ class LlmAccountConnectorService {
     final expiry = expiryValue is String
         ? DateTime.tryParse(expiryValue)
         : expiryValue is num
-        ? DateTime.fromMillisecondsSinceEpoch(
-            expiryValue > 100000000000
-                ? expiryValue.toInt()
-                : expiryValue.toInt() * 1000,
-            isUtc: true,
-          )
-        : null;
+            ? DateTime.fromMillisecondsSinceEpoch(
+                expiryValue > 100000000000
+                    ? expiryValue.toInt()
+                    : expiryValue.toInt() * 1000,
+                isUtc: true,
+              )
+            : null;
     return expiry == null ||
         !expiry.isAfter(
           DateTime.now().toUtc().add(const Duration(seconds: 30)),
@@ -2307,12 +2516,10 @@ class LlmAccountConnectorService {
       final accountIndex = accountRecords.indexWhere(
         (record) => record['id'] == accountId,
       );
-      final previousRecord = accountIndex < 0
-          ? null
-          : accountRecords[accountIndex];
-      final existing = previousRecord == null
-          ? null
-          : LlmAccount.fromMap(previousRecord);
+      final previousRecord =
+          accountIndex < 0 ? null : accountRecords[accountIndex];
+      final existing =
+          previousRecord == null ? null : LlmAccount.fromMap(previousRecord);
       if (existing != null &&
           existing.endpointConfig['legacyOcrProviderConfigId'] !=
               sourceConfigId) {
@@ -2333,14 +2540,14 @@ class LlmAccountConnectorService {
               capabilities: const {'vision': true},
             )
           : refreshModel
-          ? LlmUpstreamModel(
-              id: existingModel.id,
-              upstreamModelId: upstreamModelId,
-              displayName: displayName,
-              capabilities: existingModel.capabilities,
-              config: existingModel.config,
-            )
-          : existingModel;
+              ? LlmUpstreamModel(
+                  id: existingModel.id,
+                  upstreamModelId: upstreamModelId,
+                  displayName: displayName,
+                  capabilities: existingModel.capabilities,
+                  config: existingModel.config,
+                )
+              : existingModel;
       final endpointConfig = <String, dynamic>{
         ...?existing?.endpointConfig,
         if (existing == null || refreshEndpoint) 'baseUrl': baseUrl.trim(),
@@ -2350,11 +2557,11 @@ class LlmAccountConnectorService {
       final models = existingModel == null
           ? [...?existing?.models, model]
           : refreshModel
-          ? [
-              for (final existingModel in existing.models)
-                existingModel.id == localModelId ? model : existingModel,
-            ]
-          : existing!.models;
+              ? [
+                  for (final existingModel in existing.models)
+                    existingModel.id == localModelId ? model : existingModel,
+                ]
+              : existing!.models;
       var authType =
           existing?.authType ?? (apiKey.isEmpty ? 'none' : 'api_key');
       String? effectiveCredentialReference = existing?.credentialRef;
@@ -2420,8 +2627,7 @@ class LlmAccountConnectorService {
         }
       }
 
-      final connectionIdentityChanged =
-          existing != null &&
+      final connectionIdentityChanged = existing != null &&
           (existing.authType != authType ||
               (refreshEndpoint &&
                   existing.endpointConfig['baseUrl'] != baseUrl.trim()) ||
@@ -2437,9 +2643,8 @@ class LlmAccountConnectorService {
         endpointConfig: endpointConfig,
         models: models,
         policy: existing?.policy,
-        usageByWindow: connectionIdentityChanged
-            ? const {}
-            : existing?.usageByWindow,
+        usageByWindow:
+            connectionIdentityChanged ? const {} : existing?.usageByWindow,
         remainingQuota: connectionIdentityChanged
             ? const LlmMetricObservation.unknown()
             : existing?.remainingQuota ?? const LlmMetricObservation.unknown(),
@@ -2467,8 +2672,7 @@ class LlmAccountConnectorService {
       if (account.credentialRef == null) {
         accountRecord.remove('credentialRef');
       }
-      final accountChanged =
-          existing == null ||
+      final accountChanged = existing == null ||
           jsonEncode(existing.toMap()) != jsonEncode(account.toMap());
       if (accountChanged) {
         if (accountIndex < 0) {
@@ -2481,14 +2685,12 @@ class LlmAccountConnectorService {
       final groupIndex = groupRecords.indexWhere(
         (record) => record['id'] == groupId,
       );
-      final previousGroupRecord = groupIndex < 0
-          ? null
-          : groupRecords[groupIndex];
+      final previousGroupRecord =
+          groupIndex < 0 ? null : groupRecords[groupIndex];
       final existingGroup = previousGroupRecord == null
           ? null
           : LlmModelGroup.fromMap(previousGroupRecord);
-      final hasMember =
-          existingGroup?.members.any(
+      final hasMember = existingGroup?.members.any(
             (member) =>
                 member.accountId == accountId &&
                 member.localModelId == localModelId,
@@ -2534,8 +2736,7 @@ class LlmAccountConnectorService {
       };
       _validateModelGroupMembers(group, accountsById);
       final groupRecord = group.toMap();
-      final groupChanged =
-          existingGroup == null ||
+      final groupChanged = existingGroup == null ||
           jsonEncode(existingGroup.toMap()) != jsonEncode(groupRecord);
       if (groupChanged) {
         if (groupIndex < 0) {
@@ -2684,9 +2885,8 @@ class LlmAccountConnectorService {
       }
       previous = await preferences.getString(key);
       final records = await _readEnvelope(previous);
-      final updated = records
-          .where((record) => record['id'] != groupId)
-          .toList();
+      final updated =
+          records.where((record) => record['id'] != groupId).toList();
       if (updated.length == records.length) return;
       final encoded = _encodeEnvelope(updated);
       writeAttempted = true;
@@ -2819,8 +3019,9 @@ class LlmAccountConnectorService {
     LlmModelGroup group,
     Map<String, LlmAccount> accounts,
   ) {
-    if (group.members.length > 1 && group.members.any((member) =>
-        accounts[member.accountId]?.authType == 'personal')) {
+    if (group.members.length > 1 &&
+        group.members.any(
+            (member) => accounts[member.accountId]?.authType == 'personal')) {
       throw const LlmAccountConnectorException();
     }
     final seenMappings = <String>{};
@@ -2866,19 +3067,33 @@ class LlmAccountConnectorService {
   final _renewedThrough = <String, int>{};
 
   static const rotatingCookieSites = {
-    geminiWebBase, claudeWebBase, grokBase, perplexityBase,
-    arenaBase, poeWebBase, blackboxBase, notionBase, zenMuxStudioBase,
-    conolBase, yuanbaoBase, huggingChatBase, t3Base, vercelBase,
-    hyperAgentBase, notrackBase,
+    geminiWebBase,
+    claudeWebBase,
+    grokBase,
+    perplexityBase,
+    arenaBase,
+    poeWebBase,
+    blackboxBase,
+    notionBase,
+    zenMuxStudioBase,
+    conolBase,
+    yuanbaoBase,
+    huggingChatBase,
+    t3Base,
+    vercelBase,
+    hyperAgentBase,
+    notrackBase,
   };
 
-  final _cookieSessions = <String, ({String stored, String value, Set<String> temporary})>{};
+  final _cookieSessions =
+      <String, ({String stored, String value, Set<String> temporary})>{};
 
   // Cache only expiry times outside secure storage. Each credential reference
   // identifies one login generation. Session-only values stay in memory.
   String _deadlineKey(String ref) => 'website.expiry.$ref';
 
-  Map<String, int> _sessionDeadlines(LlmAccount account, Map<String, int> values) {
+  Map<String, int> _sessionDeadlines(
+      LlmAccount account, Map<String, int> values) {
     // Organization selection is routing metadata. Its lifetime does not
     // determine whether a Claude session needs renewal or sign-in.
     if (account.endpointConfig['baseUrl'] == claudeWebBase) {
@@ -2889,7 +3104,10 @@ class LlmAccountConnectorService {
 
   Future<Map<String, int>> _deadlines(String ref, LlmAccount account) async {
     final raw = await preferences.getString(_deadlineKey(ref));
-    return raw == null ? {} : _sessionDeadlines(account, Map<String, int>.from(jsonDecode(raw) as Map));
+    return raw == null
+        ? {}
+        : _sessionDeadlines(
+            account, Map<String, int>.from(jsonDecode(raw) as Map));
   }
 
   Future<void> _forgetCookieSession(String ref) async {
@@ -2906,33 +3124,50 @@ class LlmAccountConnectorService {
     }
   }
 
-  Future<void> _checkCookieDeadline(LlmAccount account, bool Function() active) async {
+  Future<void> _checkCookieDeadline(
+      LlmAccount account, bool Function() active) async {
     final ref = account.credentialRef!;
     final base = account.endpointConfig['baseUrl'];
     final homepage = const {
-      claudeWebBase, grokBase, perplexityBase, arenaBase, blackboxBase,
-      yuanbaoBase, t3Base, vercelBase, hyperAgentBase, notrackBase,
-      poeWebBase, notionBase, zenMuxStudioBase,
+      claudeWebBase,
+      grokBase,
+      perplexityBase,
+      arenaBase,
+      blackboxBase,
+      yuanbaoBase,
+      t3Base,
+      vercelBase,
+      hyperAgentBase,
+      notrackBase,
+      poeWebBase,
+      notionBase,
+      zenMuxStudioBase,
     }.contains(base);
     int? due;
     late final Map<String, int> snapshot;
-    final lease = await LlmAccountMigrationService.acquireCredentialTransaction();
+    final lease =
+        await LlmAccountMigrationService.acquireCredentialTransaction();
     try {
       final deadlines = await _deadlines(ref, account);
       if (!active()) return;
       final session = _cookieSessions[ref];
       final now = DateTime.now().millisecondsSinceEpoch;
       for (final entry in deadlines.entries) {
-        if (entry.value > now || session?.temporary.contains(entry.key) == true) continue;
+        if (entry.value > now || session?.temporary.contains(entry.key) == true)
+          continue;
         noteRejectedCookie(account);
         return;
       }
-      if (deadlines.isNotEmpty && session == null &&
-          (homepage || base == geminiWebBase || (deadlines.length == 1 &&
-              const {conolBase, huggingChatBase}.contains(base)))) {
+      if (deadlines.isNotEmpty &&
+          session == null &&
+          (homepage ||
+              base == geminiWebBase ||
+              (deadlines.length == 1 &&
+                  const {conolBase, huggingChatBase}.contains(base)))) {
         final end = deadlines.values.reduce((a, b) => a < b ? a : b);
         final last = _cookieMaintenanceAttempt[ref];
-        if (end > now && end - now <= 120000 &&
+        if (end > now &&
+            end - now <= 120000 &&
             (last == null || last.deadline != end || last.retry)) {
           due = end;
           snapshot = deadlines;
@@ -2948,106 +3183,148 @@ class LlmAccountConnectorService {
     void dispatched() {
       _cookieMaintenanceAttempt[ref] = (deadline: deadline, retry: false);
     }
+
     void failed(DioException error) {
-      if (!retrying && error.response == null &&
+      if (!retrying &&
+          error.response == null &&
           (error.type == DioExceptionType.connectionError ||
               error.type == DioExceptionType.connectionTimeout) &&
           _cookieMaintenanceAttempt[ref]?.deadline == deadline) {
         _cookieMaintenanceAttempt[ref] = (deadline: deadline, retry: true);
       }
     }
+
     if (homepage || base == geminiWebBase) {
       final cookie = await readCookieCredential(account);
-      if (!await _maintenanceCurrent(account, cookie, snapshot) || !active() ||
+      if (!await _maintenanceCurrent(account, cookie, snapshot) ||
+          !active() ||
           (base == geminiWebBase && !geminiCookie(cookie))) return;
       final origin = _CookieAuth.origin(account).origin;
       final turn = WebsiteCookieTurn(origin, cookie);
       final header = homepage ? turn.homepageCookie(snapshot) : cookie;
       if (header.isEmpty) return;
       final browserTurn = WebsiteCookieTurn(origin, cookie);
-      final refreshed = await refreshInSiteWindow(browserTurn, header, snapshot);
-      if (!active() || !await _maintenanceCurrent(account, cookie, snapshot) || !active()) return;
+      final refreshed =
+          await refreshInSiteWindow(browserTurn, header, snapshot);
+      if (!active() ||
+          !await _maintenanceCurrent(account, cookie, snapshot) ||
+          !active()) return;
       if (refreshed) {
         dispatched();
-        await finishCookieTurn(account, browserTurn, expectedDeadlines: snapshot);
+        await finishCookieTurn(account, browserTurn,
+            expectedDeadlines: snapshot);
         return;
       }
       final client = _websiteMaintenanceClient();
-      if (base == geminiWebBase) client.interceptors.add(geminiRequestGuard(maintenance: true));
+      if (base == geminiWebBase)
+        client.interceptors.add(geminiRequestGuard(maintenance: true));
       dispatched();
       try {
         final target = Uri.parse(homepage ? '$origin/' : '$origin/app');
-        final page = await client.getUri<ResponseBody>(target,
-          options: Options(responseType: ResponseType.stream, followRedirects: false,
-            receiveTimeout: const Duration(seconds: 15), headers: {'Cookie': header}),
+        final page = await client.getUri<ResponseBody>(
+          target,
+          options: Options(
+              responseType: ResponseType.stream,
+              followRedirects: false,
+              receiveTimeout: const Duration(seconds: 15),
+              headers: {'Cookie': header}),
         );
         final status = page.statusCode ?? 0;
-        if (status >= 200 && status < 300 && page.redirects.isEmpty &&
-            page.requestOptions.uri == target && page.requestOptions.headers['Cookie'] == header) {
-          turn.absorbResponse(target, page.headers['set-cookie'] ?? const <String>[]);
+        if (status >= 200 &&
+            status < 300 &&
+            page.redirects.isEmpty &&
+            page.requestOptions.uri == target &&
+            page.requestOptions.headers['Cookie'] == header) {
+          turn.absorbResponse(
+              target, page.headers['set-cookie'] ?? const <String>[]);
         }
         await page.data?.stream.listen(null).cancel();
       } on DioException catch (error) {
         failed(error);
         if (!homepage && error.response?.statusCode == 401) turn.revoked = true;
       } finally {
-        if (turn.touched) await finishCookieTurn(account, turn, expectedDeadlines: snapshot);
+        if (turn.touched)
+          await finishCookieTurn(account, turn, expectedDeadlines: snapshot);
       }
       return;
     }
-    await _discoverModels(account, refreshRemote: true, maintenance: active,
-        onDispatch: dispatched, onMaintenanceError: failed, expectedDeadlines: snapshot);
+    await _discoverModels(account,
+        refreshRemote: true,
+        maintenance: active,
+        onDispatch: dispatched,
+        onMaintenanceError: failed,
+        expectedDeadlines: snapshot);
   }
 
-  Future<bool> _maintenanceCurrent(LlmAccount account, String cookie, Map<String, int> snapshot) async {
+  Future<bool> _maintenanceCurrent(
+      LlmAccount account, String cookie, Map<String, int> snapshot) async {
     final ref = account.credentialRef;
     if (ref == null) return false;
-    final lease = await LlmAccountMigrationService.acquireCredentialTransaction();
+    final lease =
+        await LlmAccountMigrationService.acquireCredentialTransaction();
     try {
-      final record = (await _readAccounts()).where((r) => r['id'] == account.id).firstOrNull;
-      if (record == null || record['credentialRef'] != ref || record['authType'] != 'cookie' ||
-          record['status'] != LlmAccountStatus.ready.name || _cookieSessions.containsKey(ref) ||
+      final record = (await _readAccounts())
+          .where((r) => r['id'] == account.id)
+          .firstOrNull;
+      if (record == null ||
+          record['credentialRef'] != ref ||
+          record['authType'] != 'cookie' ||
+          record['status'] != LlmAccountStatus.ready.name ||
+          _cookieSessions.containsKey(ref) ||
           _rejectedWebsiteCredentials.contains(ref)) return false;
       final current = LlmAccount.fromMap(record);
       if (current.connectorType != account.connectorType ||
-          current.endpointConfig['baseUrl'] != account.endpointConfig['baseUrl'] ||
-          _CookieAuth.value(await credentialStore.read(ref)) != cookie) return false;
+          current.endpointConfig['baseUrl'] !=
+              account.endpointConfig['baseUrl'] ||
+          _CookieAuth.value(await credentialStore.read(ref)) != cookie)
+        return false;
       final deadlines = await _deadlines(ref, current);
       final now = DateTime.now().millisecondsSinceEpoch;
-      return mapEquals(snapshot, deadlines) && deadlines.values.every((end) => end > now);
+      return mapEquals(snapshot, deadlines) &&
+          deadlines.values.every((end) => end > now);
     } finally {
       lease.release();
     }
   }
 
   // Share the transport without inheriting default credentials or URL parameters.
-  Dio _websiteMaintenanceClient() => _dio.clone(options: BaseOptions(
-    followRedirects: false,
-    connectTimeout: const Duration(seconds: 15),
-    receiveTimeout: const Duration(seconds: 15),
-  ));
+  Dio _websiteMaintenanceClient() => _dio.clone(
+          options: BaseOptions(
+        followRedirects: false,
+        connectTimeout: const Duration(seconds: 15),
+        receiveTimeout: const Duration(seconds: 15),
+      ));
 
   final _cookieMaintenanceAttempt = <String, ({int deadline, bool retry})>{};
 
-  Future<void> finishCookieTurn(LlmAccount account, WebsiteCookieTurn turn, {
+  Future<void> finishCookieTurn(
+    LlmAccount account,
+    WebsiteCookieTurn turn, {
     Map<String, int>? expectedDeadlines,
   }) async {
     final ref = account.credentialRef;
     if (ref == null || !turn.touched || account.authType != 'cookie') return;
     try {
-      final lease = await LlmAccountMigrationService.acquireCredentialTransaction();
+      final lease =
+          await LlmAccountMigrationService.acquireCredentialTransaction();
       try {
-        final record = (await _readAccounts()).where((r) => r['id'] == account.id).firstOrNull;
-        if (record == null || record['credentialRef'] != ref ||
-            record['authType'] != 'cookie' || record['status'] != LlmAccountStatus.ready.name ||
+        final record = (await _readAccounts())
+            .where((r) => r['id'] == account.id)
+            .firstOrNull;
+        if (record == null ||
+            record['credentialRef'] != ref ||
+            record['authType'] != 'cookie' ||
+            record['status'] != LlmAccountStatus.ready.name ||
             _rejectedWebsiteCredentials.contains(ref)) return;
         final active = LlmAccount.fromMap(record);
-        if (active.endpointConfig['baseUrl'] != account.endpointConfig['baseUrl'] ||
+        if (active.endpointConfig['baseUrl'] !=
+                account.endpointConfig['baseUrl'] ||
             _CookieAuth.origin(active).origin != turn.origin ||
             !ref.startsWith(_CookieAuth.referencePrefix(active))) return;
         final old = await credentialStore.read(ref);
         final session = _cookieSessions[ref];
-        if (old == null || (session != null && session.stored != old) ||
+        if (old == null ||
+            (session != null && session.stored != old) ||
             (session?.value ?? old) != turn.initial) return;
         if (turn.started <= (_lastAppliedTurn[ref] ?? 0)) return;
         if (turn.revoked && turn.started <= (_renewedThrough[ref] ?? 0)) return;
@@ -3057,7 +3334,8 @@ class LlmAccountConnectorService {
         }
         // A chat response can renew the same cookie while maintenance is in flight.
         final deadlines = await _deadlines(ref, active);
-        if (expectedDeadlines != null && !mapEquals(expectedDeadlines, deadlines)) return;
+        if (expectedDeadlines != null &&
+            !mapEquals(expectedDeadlines, deadlines)) return;
         var stored = old;
         final temporary = {...?session?.temporary, ...turn.temporary};
         if (turn.revoked) {
@@ -3067,27 +3345,33 @@ class LlmAccountConnectorService {
         _validateCredential(active, turn.current);
         final updates = turn.deadlines;
         if (updates.isNotEmpty || turn.temporary.isNotEmpty) {
-          final fields = {for (final pair in turn.current.split(RegExp(r'; ?')))
-            pair.split('=').first: pair};
+          final fields = {
+            for (final pair in turn.current.split(RegExp(r'; ?')))
+              pair.split('=').first: pair
+          };
           final whole = turn.origin == 'https://www.perplexity.ai';
-          final value = whole ? (updates.isEmpty ? old : turn.current)
-            : old.split(RegExp(r'; ?')).map((pair) {
-            final key = pair.split('=').first;
-            return updates.containsKey(key) ? fields[key]! : pair;
-          }).join('; ');
+          final value = whole
+              ? (updates.isEmpty ? old : turn.current)
+              : old.split(RegExp(r'; ?')).map((pair) {
+                  final key = pair.split('=').first;
+                  return updates.containsKey(key) ? fields[key]! : pair;
+                }).join('; ');
           _validateCredential(active, value);
           temporary.removeAll(updates.keys);
           final previous = jsonEncode(deadlines);
           if (whole) {
             deadlines.clear();
-            temporary..clear()..addAll(turn.temporary);
+            temporary
+              ..clear()
+              ..addAll(turn.temporary);
           }
           // Do not resurrect a persistent login after a session-only replacement.
           for (final name in turn.temporary) {
             deadlines[name] = 0;
           }
           deadlines.addAll(updates);
-          if (!await preferences.setString(_deadlineKey(ref), jsonEncode(deadlines))) return;
+          if (!await preferences.setString(
+              _deadlineKey(ref), jsonEncode(deadlines))) return;
           try {
             if (value != old) await credentialStore.write(ref, value);
             stored = value;
@@ -3110,7 +3394,8 @@ class LlmAccountConnectorService {
         if (temporary.isEmpty) {
           _cookieSessions.remove(ref);
         } else {
-          _cookieSessions[ref] = (stored: stored, value: turn.current, temporary: temporary);
+          _cookieSessions[ref] =
+              (stored: stored, value: turn.current, temporary: temporary);
         }
       } finally {
         lease.release();
@@ -3131,7 +3416,8 @@ class LlmAccountConnectorService {
       final stored = _CookieAuth.value(await credentialStore.read(ref));
       final deadlines = await _deadlines(ref, account);
       final current = await getAccount(account.id);
-      if (current == null || current.credentialRef != ref ||
+      if (current == null ||
+          current.credentialRef != ref ||
           current.authType != 'cookie' ||
           !ref.startsWith(_CookieAuth.referencePrefix(current))) {
         throw const LlmAccountConnectorException();
@@ -3143,7 +3429,8 @@ class LlmAccountConnectorService {
         _cookieSessions.remove(ref);
       }
       final value = _cookieSessions[ref]?.value ?? stored;
-      if (deadlines.values.any((end) => end <= DateTime.now().millisecondsSinceEpoch)) {
+      if (deadlines.values
+          .any((end) => end <= DateTime.now().millisecondsSinceEpoch)) {
         noteRejectedCookie(current);
         throw const LlmConnectorAuthenticationRequired();
       }
@@ -3163,7 +3450,8 @@ class LlmAccountConnectorService {
   bool _maintainingWebsites = false;
   final _websiteCheckAfter = <String, num>{};
 
-  Future<void> maintainWebsiteSessions({required bool Function() active}) async {
+  Future<void> maintainWebsiteSessions(
+      {required bool Function() active}) async {
     if (_maintainingWebsites || !active()) return;
     _maintainingWebsites = true;
     try {
@@ -3178,8 +3466,10 @@ class LlmAccountConnectorService {
       _earlyWebRefresh.removeWhere((ref, _) => !refs.contains(ref));
       for (final account in accounts) {
         if (!active()) return;
-        if (account.authType == 'cookie' && account.status == LlmAccountStatus.ready &&
-            account.credentialRef != null && rotatingCookieSites.contains(account.endpointConfig['baseUrl'])) {
+        if (account.authType == 'cookie' &&
+            account.status == LlmAccountStatus.ready &&
+            account.credentialRef != null &&
+            rotatingCookieSites.contains(account.endpointConfig['baseUrl'])) {
           try {
             await _checkCookieDeadline(account, active);
           } catch (_) {
@@ -3188,10 +3478,12 @@ class LlmAccountConnectorService {
           continue;
         }
         final cookie = account.authType == 'cookie' &&
-            const {innerAiBase, museBase}.contains(account.endpointConfig['baseUrl']);
+            const {innerAiBase, museBase}
+                .contains(account.endpointConfig['baseUrl']);
         final session = account.authType == 'session_token' &&
             _websiteSessions.contains(account.connectorType);
-        if ((!cookie && !session) || account.status != LlmAccountStatus.ready ||
+        if ((!cookie && !session) ||
+            account.status != LlmAccountStatus.ready ||
             account.credentialRef == null) {
           continue;
         }
@@ -3199,17 +3491,22 @@ class LlmAccountConnectorService {
         final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
         if ((_websiteCheckAfter[ref] ?? 0) > now) continue;
         final cached = _webAccess[ref];
-        if (cached != null && !websiteJwtExpired(cached.access, skew: 120)) continue;
+        if (cached != null && !websiteJwtExpired(cached.access, skew: 120))
+          continue;
         try {
           // UC mints its one-minute socket token on demand.
-          if (account.connectorType == 'uc' && (await credentialStore.read(ref))?.startsWith('{') == true) continue;
+          if (account.connectorType == 'uc' &&
+              (await credentialStore.read(ref))?.startsWith('{') == true)
+            continue;
           final access = cookie
-              ? _cookieAccess(account, await readCookieCredential(account)) ?? ''
+              ? _cookieAccess(account, await readCookieCredential(account)) ??
+                  ''
               : await readWebsiteSession(account, maintenance: active);
           if (!_webAccess.containsKey(ref)) {
             // Manual credentials cannot be renewed. Keep only the next check time.
             final exp = websiteJwtClaims(access)?['exp'];
-            _websiteCheckAfter[ref] = exp is num && exp > now ? exp : now + 3600;
+            _websiteCheckAfter[ref] =
+                exp is num && exp > now ? exp : now + 3600;
           }
         } catch (_) {
           // Explicit expiry is recorded by the reader. Retry transient failures later.
@@ -3222,7 +3519,8 @@ class LlmAccountConnectorService {
     }
   }
 
-  Future<String> readWebsiteSession(LlmAccount account, {bool Function()? maintenance}) async {
+  Future<String> readWebsiteSession(LlmAccount account,
+      {bool Function()? maintenance}) async {
     final ref = account.credentialRef;
     if (ref == null || !ref.startsWith(_websiteSessionBinding(account))) {
       throw const LlmAccountConnectorException();
@@ -3230,25 +3528,34 @@ class LlmAccountConnectorService {
     Future<void> checkBinding() async {
       final current = await getAccount(account.id);
       if (_rejectedWebsiteCredentials.contains(ref) ||
-          (current?.credentialRef == ref && current?.status == LlmAccountStatus.needsAttention)) {
+          (current?.credentialRef == ref &&
+              current?.status == LlmAccountStatus.needsAttention)) {
         throw const LlmConnectorAuthenticationRequired();
       }
-      if (current == null || current.credentialRef != ref ||
-          (maintenance != null && (!maintenance() || current.status != LlmAccountStatus.ready)) ||
+      if (current == null ||
+          current.credentialRef != ref ||
+          (maintenance != null &&
+              (!maintenance() || current.status != LlmAccountStatus.ready)) ||
           _websiteSessionBinding(current) != _websiteSessionBinding(account)) {
         throw const LlmAccountConnectorException();
       }
     }
+
     await checkBinding();
     final value = await credentialStore.read(ref);
     await checkBinding();
     if (value == null) throw const LlmAccountConnectorException();
     final site = account.connectorType;
-    if (const {'uc', 'twinmind', 'copilot-m365-web'}.contains(site) && value.startsWith('{')) {
+    if (const {'uc', 'twinmind', 'copilot-m365-web'}.contains(site) &&
+        value.startsWith('{')) {
       final cached = _webAccess[ref];
-      if (cached != null && cached.stored == value &&
-          (site == 'uc' || maintenance == null || !websiteJwtExpired(cached.access, skew: 120)) &&
-          (site != 'copilot-m365-web' ? !websiteJwtExpired(cached.access, skew: 30)
+      if (cached != null &&
+          cached.stored == value &&
+          (site == 'uc' ||
+              maintenance == null ||
+              !websiteJwtExpired(cached.access, skew: 120)) &&
+          (site != 'copilot-m365-web'
+              ? !websiteJwtExpired(cached.access, skew: 30)
               : m365Route(cached.access) != null)) {
         return cached.access;
       }
@@ -3257,10 +3564,11 @@ class LlmAccountConnectorService {
         throw const LlmAccountConnectorException();
       }
       try {
-        final access = await _webRenewals.putIfAbsent(ref, () =>
-            _renewWebAccess(site, ref, value).whenComplete(() {
-              _webRenewals.remove(ref);
-            }));
+        final access = await _webRenewals.putIfAbsent(
+            ref,
+            () => _renewWebAccess(site, ref, value).whenComplete(() {
+                  _webRenewals.remove(ref);
+                }));
         await checkBinding();
         return access;
       } on WebsiteReauthorization {
@@ -3270,12 +3578,20 @@ class LlmAccountConnectorService {
         throw const LlmAccountConnectorException();
       }
     }
-    if (account.connectorType == 'copilot-m365-web' && m365Route(value) == null) {
+    if (account.connectorType == 'copilot-m365-web' &&
+        m365Route(value) == null) {
       noteRejectedWebsiteSession(account);
       throw const LlmConnectorAuthenticationRequired();
     }
-    if (const {'syntx', 'twinmind', 'chatplayground', 'adapta-web',
-        'copilot-web', 'uc'}.contains(site) && websiteJwtExpired(value)) {
+    if (const {
+          'syntx',
+          'twinmind',
+          'chatplayground',
+          'adapta-web',
+          'copilot-web',
+          'uc'
+        }.contains(site) &&
+        websiteJwtExpired(value)) {
       noteRejectedWebsiteSession(account);
       throw const LlmConnectorAuthenticationRequired();
     }
@@ -3333,7 +3649,8 @@ class LlmAccountConnectorService {
     if (account != null && poeGrantExpired(account)) return null;
     final reference = account?.credentialRef;
     if (reference == null ||
-        reference.startsWith('stroom.llm.graph.') || reference.startsWith(_personalPrefix) ||
+        reference.startsWith('stroom.llm.graph.') ||
+        reference.startsWith(_personalPrefix) ||
         reference.startsWith(_CookieAuth.prefix) ||
         reference.startsWith(_gatewayPrefix) ||
         _websiteSessionReference(reference) ||
@@ -3397,7 +3714,8 @@ class LlmAccountConnectorService {
   Future<List<LlmUpstreamModel>> discoverModels(
     LlmAccount account, {
     bool refreshRemote = false,
-  }) => _discoverModels(account, refreshRemote: refreshRemote);
+  }) =>
+      _discoverModels(account, refreshRemote: refreshRemote);
 
   /// True only for standard API-key connectors whose model catalog is backed
   /// by a real remote discovery request. Static or entitlement catalogs must
@@ -3448,8 +3766,8 @@ class LlmAccountConnectorService {
     final credential = key?.isNotEmpty == true
         ? key
         : account.credentialRef == null
-        ? null
-        : await _readSecureValue(account.credentialRef!);
+            ? null
+            : await _readSecureValue(account.credentialRef!);
     if (credential == null || credential.isEmpty) {
       throw const LlmAccountConnectorException();
     }
@@ -3476,10 +3794,14 @@ class LlmAccountConnectorService {
   }) async {
     account = _canonicalAccount(account);
     final savedAccount = await getAccount(account.id);
-    if (maintenance != null && (!maintenance() || savedAccount == null ||
-        savedAccount.status != LlmAccountStatus.ready ||
-        savedAccount.authType != 'cookie' || savedAccount.credentialRef != account.credentialRef ||
-        savedAccount.endpointConfig['baseUrl'] != account.endpointConfig['baseUrl'])) {
+    if (maintenance != null &&
+        (!maintenance() ||
+            savedAccount == null ||
+            savedAccount.status != LlmAccountStatus.ready ||
+            savedAccount.authType != 'cookie' ||
+            savedAccount.credentialRef != account.credentialRef ||
+            savedAccount.endpointConfig['baseUrl'] !=
+                account.endpointConfig['baseUrl'])) {
       return const [];
     }
     if (savedAccount != null) {
@@ -3492,52 +3814,80 @@ class LlmAccountConnectorService {
     if (poeGrantExpired(account)) {
       throw const LlmAccountConnectorException();
     }
-    if (account.connectorType=='m365-graph') return account.models;
+    if (account.connectorType == 'm365-graph') return account.models;
     if (account.authType == 'personal') {
       final access = (await _personalSession(account)).access;
       if (refreshRemote) {
         final catalog = _personalCatalog(access);
-        return (await _saveAccount(account, catalogGrant: access, grantCurrent: () {
+        return (await _saveAccount(account, catalogGrant: access,
+                grantCurrent: () {
           final observed = _observations[account.id];
-          return observed != null && observed.ref == account.credentialRef &&
-              observed.catalog == catalog && access.expiresAt.isAfter(DateTime.now());
-        })).models;
+          return observed != null &&
+              observed.ref == account.credentialRef &&
+              observed.catalog == catalog &&
+              access.expiresAt.isAfter(DateTime.now());
+        }))
+            .models;
       }
       return access.models;
     }
     if (_websiteSessions.contains(account.connectorType)) {
       _websiteSessionBinding(account);
-      if (const {'uc', 'venice-web'}.contains(account.connectorType)) return account.models;
+      if (const {'uc', 'venice-web'}.contains(account.connectorType))
+        return account.models;
       if (!refreshRemote && account.models.isNotEmpty) return account.models;
       try {
         Future<String> credential() => readWebsiteSession(account);
         final models = account.connectorType == 'copilot-m365-web'
             ? const {'m365-web-chat': 'Microsoft 365 Chat'}
             : account.connectorType == 'adapta-web'
-            ? const {'adapta-one': 'Adapta One'}
-            : account.connectorType == 'promptql'
-            ? await promptQlCatalog(_dio, await credential(), () async { await credential(); })
-            : account.connectorType == 'chatplayground'
-            ? (await listChatPlaygroundModels(client: _dio, token: CancelToken(), credential: credential))
-                .map((id, bot) => MapEntry(chatPlaygroundRoute(id, bot), '${bot.model} · $id (${bot.endpoint.name})'))
-            : account.connectorType == 'copilot-web'
-            ? const {'copilot-chat': 'Chat', 'copilot-think': 'Think', 'copilot-smart': 'Smart'}
-            : account.connectorType == 'twinmind'
-            ? await listTwinMindModels(_dio, CancelToken(), credential)
-            : (await listSyntxModels(_dio, CancelToken(), credential))
-                .map((id, model) => MapEntry(id, model.label));
+                ? const {'adapta-one': 'Adapta One'}
+                : account.connectorType == 'promptql'
+                    ? await promptQlCatalog(_dio, await credential(), () async {
+                        await credential();
+                      })
+                    : account.connectorType == 'chatplayground'
+                        ? (await listChatPlaygroundModels(
+                                client: _dio,
+                                token: CancelToken(),
+                                credential: credential))
+                            .map((id, bot) => MapEntry(
+                                chatPlaygroundRoute(id, bot),
+                                '${bot.model} · $id (${bot.endpoint.name})'))
+                        : account.connectorType == 'copilot-web'
+                            ? const {
+                                'copilot-chat': 'Chat',
+                                'copilot-think': 'Think',
+                                'copilot-smart': 'Smart'
+                              }
+                            : account.connectorType == 'twinmind'
+                                ? await listTwinMindModels(
+                                    _dio, CancelToken(), credential)
+                                : (await listSyntxModels(
+                                        _dio, CancelToken(), credential))
+                                    .map((id, model) =>
+                                        MapEntry(id, model.label));
         if (account.credentialRef != null) {
           final current = await getAccount(account.id);
-          if (current == null || current.credentialRef != account.credentialRef ||
+          if (current == null ||
+              current.credentialRef != account.credentialRef ||
               current.status != account.status) {
             throw const LlmAccountConnectorException();
           }
         }
-        return [for (final entry in models.entries) LlmUpstreamModel(
-          id: account.models.where((m) => m.upstreamModelId == entry.key).firstOrNull?.id ?? 'model-${entry.key}',
-          upstreamModelId: entry.key, displayName: entry.value,
-          capabilities: const {'chat': true, 'streaming': true},
-        )];
+        return [
+          for (final entry in models.entries)
+            LlmUpstreamModel(
+              id: account.models
+                      .where((m) => m.upstreamModelId == entry.key)
+                      .firstOrNull
+                      ?.id ??
+                  'model-${entry.key}',
+              upstreamModelId: entry.key,
+              displayName: entry.value,
+              capabilities: const {'chat': true, 'streaming': true},
+            )
+        ];
       } on LlmConnectorAuthenticationRequired {
         noteRejectedWebsiteSession(account);
         throw const LlmAccountConnectorException();
@@ -3548,7 +3898,10 @@ class LlmAccountConnectorService {
     if (account.authType == 'cookie') {
       _CookieAuth.origin(account);
       final base = account.endpointConfig['baseUrl'];
-      if (base == notionBase || base == conolBase || base == huggingChatBase || base == innerAiBase) {
+      if (base == notionBase ||
+          base == conolBase ||
+          base == huggingChatBase ||
+          base == innerAiBase) {
         // Notion derives its route locally from the current workspace and user.
         if (base != notionBase && !refreshRemote && account.models.isNotEmpty) {
           return account.models;
@@ -3556,51 +3909,81 @@ class LlmAccountConnectorService {
         WebsiteCookieTurn? turn;
         try {
           final remote = base == huggingChatBase || base == conolBase;
-          final client = maintenance != null ? _websiteMaintenanceClient()
-              : remote ? _dio.clone() : _dio;
+          final client = maintenance != null
+              ? _websiteMaintenanceClient()
+              : remote
+                  ? _dio.clone()
+                  : _dio;
           if (remote) {
             final pending = WebsiteCookieTurn(
-              _CookieAuth.origin(account).origin, await readCookieCredential(account),
+              _CookieAuth.origin(account).origin,
+              await readCookieCredential(account),
             );
             turn = pending;
             client.interceptors.add(pending);
             if (onMaintenanceError != null) {
-              client.interceptors.add(InterceptorsWrapper(onError: (error, handler) {
+              client.interceptors
+                  .add(InterceptorsWrapper(onError: (error, handler) {
                 onMaintenanceError(error);
                 handler.next(error);
               }));
             }
           }
           Future<Map<String, String>> headers() async {
-            if (maintenance != null && (expectedDeadlines == null ||
-                !await _maintenanceCurrent(account, turn!.initial, expectedDeadlines) || !maintenance())) {
+            if (maintenance != null &&
+                (expectedDeadlines == null ||
+                    !await _maintenanceCurrent(
+                        account, turn!.initial, expectedDeadlines) ||
+                    !maintenance())) {
               throw const LlmAccountConnectorException();
             }
             onDispatch?.call();
             return {'Cookie': turn!.initial};
           }
+
           final catalog = base == notionBase
-              ? {notionSession(await readCookieCredential(account))!.route: 'Notion AI'}
+              ? {
+                  notionSession(await readCookieCredential(account))!.route:
+                      'Notion AI'
+                }
               : base == innerAiBase
-              ? {for (final id in await InnerAiChat(_dio, CancelToken(),
-                    () async => innerAiToken(await readCookieCredential(account))!).models()) id: id}
-              : base == huggingChatBase
-              ? await listHuggingChatModels(HuggingChatClient(client, CancelToken(), headers,
-                    onUnauthorized: () { turn!.revoked = true; }))
-              : (await discoverConolModels(client, CancelToken(), headers: headers))
-                  .map((id, _) => MapEntry(id, id));
+                  ? {
+                      for (final id in await InnerAiChat(
+                          _dio,
+                          CancelToken(),
+                          () async => innerAiToken(
+                              await readCookieCredential(account))!).models())
+                        id: id
+                    }
+                  : base == huggingChatBase
+                      ? await listHuggingChatModels(HuggingChatClient(
+                          client, CancelToken(), headers, onUnauthorized: () {
+                          turn!.revoked = true;
+                        }))
+                      : (await discoverConolModels(client, CancelToken(),
+                              headers: headers))
+                          .map((id, _) => MapEntry(id, id));
           final current = await getAccount(account.id);
-          if (current == null || current.authType != 'cookie' ||
+          if (current == null ||
+              current.authType != 'cookie' ||
               current.status != account.status ||
               current.endpointConfig['baseUrl'] != base ||
               current.credentialRef != account.credentialRef) {
             throw const LlmAccountConnectorException();
           }
-          return [for (final id in catalog.keys) LlmUpstreamModel(
-            id: account.models.where((m) => m.upstreamModelId == id).firstOrNull?.id ?? 'model-$id',
-            upstreamModelId: id, displayName: catalog[id]!,
-            capabilities: const {'chat': true, 'streaming': true},
-          )];
+          return [
+            for (final id in catalog.keys)
+              LlmUpstreamModel(
+                id: account.models
+                        .where((m) => m.upstreamModelId == id)
+                        .firstOrNull
+                        ?.id ??
+                    'model-$id',
+                upstreamModelId: id,
+                displayName: catalog[id]!,
+                capabilities: const {'chat': true, 'streaming': true},
+              )
+          ];
         } on DioException catch (error) {
           if (error.response?.statusCode == 401) {
             if (turn != null) {
@@ -3614,12 +3997,27 @@ class LlmAccountConnectorService {
           throw const LlmAccountConnectorException();
         } finally {
           if (turn != null && turn.touched) {
-            await finishCookieTurn(account, turn, expectedDeadlines: expectedDeadlines);
+            await finishCookieTurn(account, turn,
+                expectedDeadlines: expectedDeadlines);
           }
         }
       }
       // The developer catalog cannot establish Studio model access.
-      if (base == zenMuxStudioBase || base == yuanbaoBase || base == notrackBase || base == museBase || base == geminiWebBase || base == claudeWebBase || base == arenaBase || base == blackboxBase || base == hyperAgentBase || base == poeWebBase || base == dolaBase || base == grokBase || base == perplexityBase || base == vercelBase || base == t3Base) {
+      if (base == zenMuxStudioBase ||
+          base == yuanbaoBase ||
+          base == notrackBase ||
+          base == museBase ||
+          base == geminiWebBase ||
+          base == claudeWebBase ||
+          base == arenaBase ||
+          base == blackboxBase ||
+          base == hyperAgentBase ||
+          base == poeWebBase ||
+          base == dolaBase ||
+          base == grokBase ||
+          base == perplexityBase ||
+          base == vercelBase ||
+          base == t3Base) {
         return account.models;
       }
     } else if (account.credentialRef?.startsWith(_CookieAuth.prefix) == true) {
@@ -3742,8 +4140,7 @@ class LlmAccountConnectorService {
         account.endpointConfig,
         'baseUrl',
       );
-      final apiVersion =
-          LlmNativeRequestBuilder._configString(
+      final apiVersion = LlmNativeRequestBuilder._configString(
             account.endpointConfig,
             'apiVersion',
           ) ??
@@ -3837,13 +4234,14 @@ class LlmAccountConnectorService {
       if (token == null) throw const LlmAccountConnectorException();
 
       Future<Response<Object?>> fetchModels() => _dio.getUri<Object?>(
-        AmazonQConnector.modelsUri(_amazonQRegion(account, credential), profileArn: credential['profileArn'] as String?),
-        options: Options(
-          headers: {'Authorization': 'Bearer $token'},
-          followRedirects: false,
-          validateStatus: (status) => status != null,
-        ),
-      );
+            AmazonQConnector.modelsUri(_amazonQRegion(account, credential),
+                profileArn: credential['profileArn'] as String?),
+            options: Options(
+              headers: {'Authorization': 'Bearer $token'},
+              followRedirects: false,
+              validateStatus: (status) => status != null,
+            ),
+          );
       var response = await fetchModels();
       if (response.statusCode == 401 && await refreshCredential(account)) {
         final refreshed = await readCredential(account.id);
@@ -3955,8 +4353,7 @@ class LlmAccountConnectorService {
     if (hasRemoteCatalog && savedAccount == null) {
       throw const LlmAccountConnectorException();
     }
-    final accountEntitlementCatalog =
-        account.connectorType == 'github' ||
+    final accountEntitlementCatalog = account.connectorType == 'github' ||
         account.connectorType == 'ghe-copilot' ||
         account.connectorType == 'zed-hosted' ||
         account.connectorType == 'grok-cli' ||
@@ -4064,9 +4461,8 @@ class LlmAccountConnectorService {
       }
       if (account.connectorType == 'grok-cli' ||
           account.connectorType == 'xai-oauth') {
-        final entitledIds = discovered
-            .map((model) => model.upstreamModelId)
-            .toSet();
+        final entitledIds =
+            discovered.map((model) => model.upstreamModelId).toSet();
         return _mergeModelMappings(
           discovered,
           account.models
@@ -4078,9 +4474,8 @@ class LlmAccountConnectorService {
         return _mergeCommandCodeModelMappings(discovered, account.models);
       }
       if (account.connectorType == 'muse-code') {
-        final entitledIds = discovered
-            .map((model) => model.upstreamModelId)
-            .toSet();
+        final entitledIds =
+            discovered.map((model) => model.upstreamModelId).toSet();
         return _mergeModelMappings(
           discovered,
           account.models
@@ -4089,9 +4484,8 @@ class LlmAccountConnectorService {
         );
       }
       if (account.connectorType == 'trae') {
-        final discoveredIds = discovered
-            .map((model) => model.upstreamModelId)
-            .toSet();
+        final discoveredIds =
+            discovered.map((model) => model.upstreamModelId).toSet();
         return _mergeModelMappings(
           discovered,
           account.models
@@ -4101,9 +4495,8 @@ class LlmAccountConnectorService {
       }
       if (account.connectorType == 'github' ||
           account.connectorType == 'ghe-copilot') {
-        final entitledIds = discovered
-            .map((model) => model.upstreamModelId)
-            .toSet();
+        final entitledIds =
+            discovered.map((model) => model.upstreamModelId).toSet();
         return _mergeModelMappings(
           discovered,
           account.models
@@ -4112,7 +4505,8 @@ class LlmAccountConnectorService {
         );
       }
       if (_isOmniRoute(account) &&
-          subscriptionGateways.contains(account.endpointConfig['providerPresetId'])) {
+          subscriptionGateways
+              .contains(account.endpointConfig['providerPresetId'])) {
         // Retain local group references but trust only current gateway rows.
         final saved = {for (final m in account.models) m.upstreamModelId: m};
         return _withPresetProtocols(account, [
@@ -4121,7 +4515,8 @@ class LlmAccountConnectorService {
               id: saved[model.upstreamModelId]?.id ??
                   '${account.id}:gateway:${model.upstreamModelId}',
               upstreamModelId: model.upstreamModelId,
-              displayName: saved[model.upstreamModelId]?.displayName ?? model.displayName,
+              displayName: saved[model.upstreamModelId]?.displayName ??
+                  model.displayName,
               capabilities: model.capabilities,
               config: model.config,
             ),
@@ -4150,84 +4545,86 @@ class LlmAccountConnectorService {
               : connector.modelCatalog[index],
           capabilities: switch (connector.id) {
             'uncloseai' => const {
-              'chat': true,
-              'streaming': true,
-              'contextLength': _uncloseAiDefaultContextLength,
-              'supportedApiProtocols': ['openai.chat_completions'],
-            },
+                'chat': true,
+                'streaming': true,
+                'contextLength': _uncloseAiDefaultContextLength,
+                'supportedApiProtocols': ['openai.chat_completions'],
+              },
             'devin-cli-agentic' => const {'chat': true, 'streaming': true},
             'agy-cli' || 'gemini-cli' || 'claude-cli' => const {
-              'chat': true,
-              'streaming': true,
-              'textOnly': true,
-              'supportedApiProtocols': ['openai.chat_completions'],
-            },
-            'codex-app-server' => {
-              if (!connector.modelCatalog[index].startsWith('gpt-image-'))
                 'chat': true,
-              if (!connector.modelCatalog[index].startsWith('gpt-image-'))
                 'streaming': true,
-              if (!connector.modelCatalog[index].startsWith('gpt-image-'))
-                'tools': true,
-              if (!connector.modelCatalog[index].startsWith('gpt-image-'))
-                'reasoning': true,
-              if (!connector.modelCatalog[index].startsWith('gpt-image-'))
                 'textOnly': true,
-              'contextLength': 400000,
-              'supportedApiProtocols': ['openai.responses'],
-            },
+                'supportedApiProtocols': ['openai.chat_completions'],
+              },
+            'codex-app-server' => {
+                if (!connector.modelCatalog[index].startsWith('gpt-image-'))
+                  'chat': true,
+                if (!connector.modelCatalog[index].startsWith('gpt-image-'))
+                  'streaming': true,
+                if (!connector.modelCatalog[index].startsWith('gpt-image-'))
+                  'tools': true,
+                if (!connector.modelCatalog[index].startsWith('gpt-image-'))
+                  'reasoning': true,
+                if (!connector.modelCatalog[index].startsWith('gpt-image-'))
+                  'textOnly': true,
+                'contextLength': 400000,
+                'supportedApiProtocols': ['openai.responses'],
+              },
             // The Cursor adapter maps Stroom's supported inline image blocks;
             // remote or unsupported image representations fail explicitly.
             'cursor' => const {'chat': true, 'streaming': true, 'vision': true},
             'clova-studio' => {
-              'chat': true,
-              'streaming': true,
-              if (connector.modelCatalog[index] == 'HCX-005') 'vision': true,
-              if (connector.modelCatalog[index] == 'HCX-007') 'reasoning': true,
-              'contextLength': connector.modelCatalog[index] == 'HCX-DASH-002'
-                  ? 32000
-                  : 128000,
-              'maxOutputTokens': connector.modelCatalog[index] == 'HCX-007'
-                  ? 32768
-                  : 4096,
-              'supportedApiProtocols': [kClovaStudioProtocolId],
-            },
+                'chat': true,
+                'streaming': true,
+                if (connector.modelCatalog[index] == 'HCX-005') 'vision': true,
+                if (connector.modelCatalog[index] == 'HCX-007')
+                  'reasoning': true,
+                'contextLength': connector.modelCatalog[index] == 'HCX-DASH-002'
+                    ? 32000
+                    : 128000,
+                'maxOutputTokens':
+                    connector.modelCatalog[index] == 'HCX-007' ? 32768 : 4096,
+                'supportedApiProtocols': [kClovaStudioProtocolId],
+              },
             'oneminai' => const {
-              'chat': true,
-              'streaming': true,
-              'supportedApiProtocols': [kOneMinAiProtocolId],
-            },
+                'chat': true,
+                'streaming': true,
+                'supportedApiProtocols': [kOneMinAiProtocolId],
+              },
             'codebuddy-cn' ||
-            'codebuddy-intl' => _staticTencentModelCapabilities(
-              connector.id,
-              connector.modelCatalog[index],
-            ),
+            'codebuddy-intl' =>
+              _staticTencentModelCapabilities(
+                connector.id,
+                connector.modelCatalog[index],
+              ),
             'devin' => {
-              // Stroom emits a completed SSE event for Devin's unary RPC so
-              // Chat and Task Flow share the standard stream lifecycle.
-              'chat': true,
-              'streaming': true,
-              if (!const {
-                'devin/glm-5-2',
-                'devin/glm-5-3',
-                'devin/deepseek-v4-flash',
-              }.contains(connector.modelCatalog[index]))
-                'vision': true,
-            },
+                // Stroom emits a completed SSE event for Devin's unary RPC so
+                // Chat and Task Flow share the standard stream lifecycle.
+                'chat': true,
+                'streaming': true,
+                if (!const {
+                  'devin/glm-5-2',
+                  'devin/glm-5-3',
+                  'devin/deepseek-v4-flash',
+                }.contains(connector.modelCatalog[index]))
+                  'vision': true,
+              },
             _ => const {},
           },
           config: switch (connector.id) {
             'devin-cli-agentic' => const {
-              'catalogSource': 'devin_cli_acp_default',
-            },
+                'catalogSource': 'devin_cli_acp_default',
+              },
             'cursor' => const {
-              'catalogSource': 'cursor_provider_registry',
-              'imageInputSupport': 'Inline PNG, JPEG, GIF, or WebP data only; maximum 12 images at 1 MiB each. Remote URLs and other image representations are unsupported.',
-            },
+                'catalogSource': 'cursor_provider_registry',
+                'imageInputSupport':
+                    'Inline PNG, JPEG, GIF, or WebP data only; maximum 12 images at 1 MiB each. Remote URLs and other image representations are unsupported.',
+              },
             _ => const {
-              'catalogSource':
-                  'pinned_provider_registry@$kLlmConnectorReferenceRevision',
-            },
+                'catalogSource':
+                    'pinned_provider_registry@$kLlmConnectorReferenceRevision',
+              },
           },
         ),
     ]);
@@ -4464,7 +4861,7 @@ class LlmAccountConnectorService {
     if (refreshToken == null) return false;
     final clientId =
         _firstString(account.endpointConfig, const ['copilotClientId']) ??
-        LlmOAuthTokenClient.githubCopilotClientId;
+            LlmOAuthTokenClient.githubCopilotClientId;
     final oauthBase = account.connectorType == 'github'
         ? Uri.parse('https://github.com')
         : Uri.tryParse(gheUrl ?? '');
@@ -4722,7 +5119,8 @@ class LlmAccountConnectorService {
                 headers: spec.headers,
                 contentType: spec.contentType,
                 responseType: ResponseType.json,
-                followRedirects: account.connectorType != 'codex-device' && account.connectorType != 'amazon-q' &&
+                followRedirects: account.connectorType != 'codex-device' &&
+                    account.connectorType != 'amazon-q' &&
                     account.connectorType != 'inf-code' &&
                     !account.connectorType.startsWith('minimax-code') &&
                     !qwenWorkTypes.contains(account.connectorType),
@@ -4733,9 +5131,8 @@ class LlmAccountConnectorService {
       final outerTokenResponse = _asJsonMap(response.data);
       if (account.connectorType == 'trae') {
         final responseMetadata = outerTokenResponse?['ResponseMetadata'];
-        final responseError = responseMetadata is Map
-            ? responseMetadata['Error']
-            : null;
+        final responseError =
+            responseMetadata is Map ? responseMetadata['Error'] : null;
         final errorCode = responseError is Map ? responseError['Code'] : null;
         if (errorCode != null && errorCode != false && errorCode != '') {
           throw const LlmAccountConnectorException();
@@ -4745,20 +5142,22 @@ class LlmAccountConnectorService {
       final traeResult = outerTokenResponse?['Result'];
       final tokenResponse = account.connectorType == 'trae'
           ? traeResult is Map
-                ? Map<String, dynamic>.from(traeResult)
-                : null
+              ? Map<String, dynamic>.from(traeResult)
+              : null
           : nestedTokenData is Map
-          ? Map<String, dynamic>.from(nestedTokenData)
-          : outerTokenResponse;
+              ? Map<String, dynamic>.from(nestedTokenData)
+              : outerTokenResponse;
       final accessToken = _firstString(tokenResponse, [
         'access_token',
         'accessToken',
         if (account.connectorType == 'trae') 'Token',
-        if (qwenWorkTypes.contains(account.connectorType)) ...['token', 'device_token'],
+        if (qwenWorkTypes.contains(account.connectorType)) ...[
+          'token',
+          'device_token'
+        ],
       ]);
       if (accessToken == null) throw const LlmAccountConnectorException();
-      final xaiRefreshScope =
-          account.connectorType == 'grok-cli' ||
+      final xaiRefreshScope = account.connectorType == 'grok-cli' ||
               account.connectorType == 'xai-oauth'
           ? _validatedXaiRefreshScope(tokenResponse, account.connectorType)
           : null;
@@ -4778,16 +5177,16 @@ class LlmAccountConnectorService {
         final epochMilliseconds = expiryValue is num
             ? expiryValue.toInt()
             : expiryValue is String
-            ? int.tryParse(expiryValue)
-            : null;
+                ? int.tryParse(expiryValue)
+                : null;
         final expiry = epochMilliseconds != null
             ? DateTime.fromMillisecondsSinceEpoch(
                 epochMilliseconds,
                 isUtc: true,
               )
             : expiryValue is String
-            ? DateTime.tryParse(expiryValue)
-            : null;
+                ? DateTime.tryParse(expiryValue)
+                : null;
         if (expiry != null) {
           updated['expires_at'] = expiry.toIso8601String();
         } else {
@@ -4813,17 +5212,22 @@ class LlmAccountConnectorService {
         if (accountId != null) updated['account_uuid'] = accountId;
         if (email != null) updated['email'] = email;
       }
-      if (account.connectorType == 'codex-device' || account.connectorType == 'inf-code') {
+      if (account.connectorType == 'codex-device' ||
+          account.connectorType == 'inf-code') {
         final parts = accessToken.split('.');
         if (parts.length == 3) {
-          final claims = jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))));
+          final claims = jsonDecode(
+              utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))));
           final exp = claims is Map ? claims['exp'] : null;
           if (exp is int) {
-            updated['expires_at'] = DateTime.fromMillisecondsSinceEpoch(exp * 1000, isUtc: true).toIso8601String();
+            updated['expires_at'] =
+                DateTime.fromMillisecondsSinceEpoch(exp * 1000, isUtc: true)
+                    .toIso8601String();
           }
           if (account.connectorType == 'codex-device') {
             final auth = claims['https://api.openai.com/auth'];
-            if (auth is! Map || auth['chatgpt_account_id'] != bundle['account_id']) {
+            if (auth is! Map ||
+                auth['chatgpt_account_id'] != bundle['account_id']) {
               throw const LlmAccountConnectorException();
             }
             updated['account_id'] = bundle['account_id'];
@@ -4859,16 +5263,15 @@ class LlmAccountConnectorService {
         if (sourceExpiry != null) updated['expires_at'] = sourceExpiry;
         updated['oauth_contract'] = 'cline-workos-v1';
       }
-      final expiresIn =
-          tokenResponse?['expires_in'] ??
+      final expiresIn = tokenResponse?['expires_in'] ??
           tokenResponse?['expiresIn'] ??
           bundle['expires_in'] ??
           bundle['expiresIn'];
       final seconds = expiresIn is num
           ? expiresIn.toInt()
           : expiresIn is String
-          ? int.tryParse(expiresIn)
-          : null;
+              ? int.tryParse(expiresIn)
+              : null;
       if (seconds != null && seconds > 0) {
         final expiry = DateTime.now().toUtc().add(Duration(seconds: seconds));
         updated['expires_in'] = seconds;
@@ -4937,13 +5340,12 @@ class LlmAccountConnectorService {
         final expiry = expiryValue is String
             ? DateTime.tryParse(expiryValue)
             : expiryValue is num
-            ? DateTime.fromMillisecondsSinceEpoch(
-                expiryValue.toInt() * 1000,
-                isUtc: true,
-              )
-            : null;
-        final isExpiring =
-            expiry != null &&
+                ? DateTime.fromMillisecondsSinceEpoch(
+                    expiryValue.toInt() * 1000,
+                    isUtc: true,
+                  )
+                : null;
+        final isExpiring = expiry != null &&
             !expiry.isAfter(
               DateTime.now().toUtc().add(const Duration(seconds: 30)),
             );
@@ -5116,8 +5518,7 @@ class LlmAccountConnectorService {
       if (status == 401 || status == 403) {
         throw const LlmAccountConnectorException();
       }
-      final retryable =
-          status == 429 ||
+      final retryable = status == 429 ||
           status == 500 ||
           status == 502 ||
           status == 503 ||
@@ -5221,8 +5622,8 @@ class LlmAccountConnectorService {
   static int? _intValue(Object? value) => value is num
       ? value.toInt()
       : value is String
-      ? int.tryParse(value)
-      : null;
+          ? int.tryParse(value)
+          : null;
 
   static Map<String, dynamic> _decodeCredentialBundle(String secret) {
     try {
@@ -5244,7 +5645,8 @@ class LlmAccountConnectorService {
         final response = await _dio.postUri<Object?>(
           Uri.https('prod.us-east-1.auth.desktop.kiro.dev', '/refreshToken'),
           data: {'refreshToken': refreshToken},
-          options: Options(followRedirects: false, contentType: Headers.jsonContentType),
+          options: Options(
+              followRedirects: false, contentType: Headers.jsonContentType),
           cancelToken: cancelToken,
         );
         final tokens = _asJsonMap(response.data);
@@ -5258,7 +5660,8 @@ class LlmAccountConnectorService {
           ..remove('accessToken')
           ..remove('refreshToken')
           ..['access_token'] = access
-          ..['refresh_token'] = _firstString(tokens, const ['refreshToken']) ?? refreshToken
+          ..['refresh_token'] =
+              _firstString(tokens, const ['refreshToken']) ?? refreshToken
           ..['expires_at'] = _durationExpiry(tokens?['expiresIn'] ?? 3600);
         if (arn != null) updated['profileArn'] = arn;
         await saveAccount(account, secret: jsonEncode(updated));
@@ -5403,7 +5806,7 @@ class LlmAccountConnectorService {
       case 'trae':
         final clientId =
             _firstString(bundle, const ['client_id', 'clientId']) ??
-            'en1oxy7wnw8j9n';
+                'en1oxy7wnw8j9n';
         final providerData = bundle['providerSpecificData'];
         final hostValue = providerData is Map
             ? _firstString(Map<String, dynamic>.from(providerData), const [
@@ -5440,8 +5843,11 @@ class LlmAccountConnectorService {
       case 'codex-device':
         return _LlmTokenRefreshRequest(
           uri: Uri.https('auth.openai.com', '/oauth/token'),
-          body: {'client_id': CodexDeviceGrant.clientId, 'grant_type': 'refresh_token',
-            'refresh_token': refreshToken},
+          body: {
+            'client_id': CodexDeviceGrant.clientId,
+            'grant_type': 'refresh_token',
+            'refresh_token': refreshToken
+          },
           contentType: formContentType,
         );
       case 'codex':
@@ -5470,8 +5876,7 @@ class LlmAccountConnectorService {
       case 'gitlab-duo':
         final clientId = _firstString(bundle, const ['client_id', 'clientId']);
         final configuredBase = account.endpointConfig['baseUrl'];
-        final baseUrl =
-            _firstString(bundle, const ['base_url']) ??
+        final baseUrl = _firstString(bundle, const ['base_url']) ??
             (configuredBase is String && configuredBase.trim().isNotEmpty
                 ? configuredBase.trim()
                 : 'https://gitlab.com');
@@ -5556,8 +5961,7 @@ class LlmAccountConnectorService {
           contentType: formContentType,
         );
       case 'kimi' || 'kimi-ai' || 'kimi.ai':
-        final domain =
-            _firstString(bundle, const ['domain']) ??
+        final domain = _firstString(bundle, const ['domain']) ??
             (account.connectorType == 'kimi' ? 'kimi.com' : 'kimi.ai');
         final host = domain.toLowerCase().contains('kimi.ai')
             ? 'auth.kimi.ai'
@@ -5578,7 +5982,8 @@ class LlmAccountConnectorService {
           contentType: 'application/json',
         );
       case 'qwenwork' || 'qwenwork-enterprise':
-        final host = qwenWorkHost(account.connectorType, account.endpointConfig['baseUrl']);
+        final host = qwenWorkHost(
+            account.connectorType, account.endpointConfig['baseUrl']);
         if (host != bundle['account_host']) return null;
         return _LlmTokenRefreshRequest(
           uri: Uri.https(host, '/api/v1/deviceToken/refresh'),
@@ -5588,12 +5993,19 @@ class LlmAccountConnectorService {
       case 'minimax-code' || 'minimax-code-cn':
         final client = _firstString(bundle, const ['client_id']);
         final host = _firstString(bundle, const ['account_host']);
-        if (client == null || host == null ||
-            host != (account.connectorType == 'minimax-code-cn'
-                ? 'account.minimax.cn' : 'account.minimax.io')) return null;
+        if (client == null ||
+            host == null ||
+            host !=
+                (account.connectorType == 'minimax-code-cn'
+                    ? 'account.minimax.cn'
+                    : 'account.minimax.io')) return null;
         return _LlmTokenRefreshRequest(
           uri: Uri.https(host, '/oauth2/token'),
-          body: {'client_id': client, 'grant_type': 'refresh_token', 'refresh_token': refreshToken},
+          body: {
+            'client_id': client,
+            'grant_type': 'refresh_token',
+            'refresh_token': refreshToken
+          },
           contentType: formContentType,
         );
       case 'kimi-coding':
@@ -5642,8 +6054,8 @@ class LlmAccountConnectorService {
         final host = account.connectorType == 'codebuddy-cn'
             ? 'copilot.tencent.com'
             : account.connectorType == 'codebuddy-intl'
-            ? 'www.codebuddy.ai'
-            : 'www.workbuddy.ai';
+                ? 'www.codebuddy.ai'
+                : 'www.workbuddy.ai';
         final headers = <String, String>{
           'Content-Type': 'application/json',
           'Accept': 'application/json',
@@ -5653,8 +6065,8 @@ class LlmAccountConnectorService {
           'User-Agent': account.connectorType == 'workbuddy'
               ? 'WorkBuddy/5.5.6'
               : account.connectorType == 'codebuddy-cn'
-              ? 'CLI/2.108.1 CodeBuddy/2.108.1'
-              : 'IDE/2.108.1 CodeBuddy/2.108.1',
+                  ? 'CLI/2.108.1 CodeBuddy/2.108.1'
+                  : 'IDE/2.108.1 CodeBuddy/2.108.1',
           if (account.connectorType != 'workbuddy') ...{
             'X-Requested-With': 'XMLHttpRequest',
             'X-Auth-Refresh-Source': 'plugin',
@@ -5705,9 +6117,8 @@ class LlmAccountConnectorService {
       throw const LlmAccountConnectorException();
     }
     var raw = await _readSecureValue(account.credentialRef!);
-    var bundle = raw == null
-        ? <String, dynamic>{}
-        : _decodeCredentialBundle(raw);
+    var bundle =
+        raw == null ? <String, dynamic>{} : _decodeCredentialBundle(raw);
     var token = _firstString(bundle, const ['copilot_token']);
     final expiresAt = DateTime.tryParse(
       _firstString(bundle, const ['copilot_expires_at']) ?? '',
@@ -5724,9 +6135,8 @@ class LlmAccountConnectorService {
       if (token == null) {
         await refreshCredential(account);
         raw = await _readSecureValue(account.credentialRef!);
-        bundle = raw == null
-            ? <String, dynamic>{}
-            : _decodeCredentialBundle(raw);
+        bundle =
+            raw == null ? <String, dynamic>{} : _decodeCredentialBundle(raw);
         token = _firstString(bundle, const ['copilot_token']);
       }
     }
@@ -5946,8 +6356,7 @@ class LlmAccountConnectorService {
         account.authType == 'oauth') {
       throw const LlmAccountConnectorException();
     }
-    final isGemini =
-        account.connectorType == 'gemini' ||
+    final isGemini = account.connectorType == 'gemini' ||
         account.connectorType == 'aistudio' ||
         account.connectorType == 'gemini-interactions';
     if (account.connectorType == 'bedrock') {
@@ -5999,7 +6408,8 @@ class LlmAccountConnectorService {
           validateStatus: (status) => status != null,
         ),
       );
-      if (response.statusCode == 401) throw const LlmConnectorAuthenticationRequired();
+      if (response.statusCode == 401)
+        throw const LlmConnectorAuthenticationRequired();
       if ((response.statusCode ?? 0) < 200 ||
           (response.statusCode ?? 0) >= 300) {
         throw const LlmAccountConnectorException();
@@ -6026,7 +6436,8 @@ class LlmAccountConnectorService {
       'claude' => 'https://api.anthropic.com/v1',
       'gemini' ||
       'aistudio' ||
-      'gemini-interactions' => 'https://generativelanguage.googleapis.com',
+      'gemini-interactions' =>
+        'https://generativelanguage.googleapis.com',
       final id when regionalApiRoutes.containsKey(id) =>
         regionalApiRoutes[id]!.baseUrls.first,
       'qwen-cloud' => _qwenCloudBaseUrl(account.endpointConfig),
@@ -6045,16 +6456,15 @@ class LlmAccountConnectorService {
       'trae' => TraeSoloConnector.defaultBaseUrl,
       _ => null,
     };
-    final base =
-        account.connectorType == 'megabrain' ||
-        account.connectorType == 'kilocode' ||
+    final base = account.connectorType == 'megabrain' ||
+            account.connectorType == 'kilocode' ||
             account.connectorType == 'uncloseai'
         ? fallbackBase
         : LlmNativeRequestBuilder._configString(
-                account.endpointConfig,
-                'baseUrl',
-              ) ??
-              fallbackBase;
+              account.endpointConfig,
+              'baseUrl',
+            ) ??
+            fallbackBase;
     if (base == null || base.isEmpty) {
       throw const LlmAccountConnectorException();
     }
@@ -6062,16 +6472,15 @@ class LlmAccountConnectorService {
         (account.authType == 'cookie' || _isOmniRoute(account)
             ? await readRequestCredential(account)
             : account.credentialRef == null
-            ? null
-            : await _readSecureValue(account.credentialRef!));
+                ? null
+                : await _readSecureValue(account.credentialRef!));
     final featured = account.connectorType == 'openai-compatibility'
         ? featuredAccountPreset(account.endpointConfig)
         : null;
-    final canonicalPreset = featured?.matchesProtocolEndpoint(base) == true
-        ? featured
-        : null;
-    final configuredModelsUrl =
-        LlmNativeRequestBuilder._configString(account.endpointConfig, 'modelsUrl') ??
+    final canonicalPreset =
+        featured?.matchesProtocolEndpoint(base) == true ? featured : null;
+    final configuredModelsUrl = LlmNativeRequestBuilder._configString(
+            account.endpointConfig, 'modelsUrl') ??
         canonicalPreset?.modelsUrl;
     final configuredModelsUri = configuredModelsUrl == null
         ? null
@@ -6079,16 +6488,16 @@ class LlmAccountConnectorService {
     final uri = account.connectorType == 'workbuddy'
         ? Uri.https('www.workbuddy.ai', '/v3/config')
         : account.connectorType == 'ollama'
-        ? _ollamaModelListUri(base)
-        : {'vertex', 'vertex-partner'}.contains(account.connectorType)
-        ? _vertexModelListUri(account.endpointConfig, base, secret)
-        : configuredModelsUrl != null
-        ? configuredModelsUri
-        : _modelListUri(
-            canonicalPreset?.baseUrl ?? base,
-            isGemini: isGemini,
-            routes: regionalApiRoutes[account.connectorType],
-          );
+            ? _ollamaModelListUri(base)
+            : {'vertex', 'vertex-partner'}.contains(account.connectorType)
+                ? _vertexModelListUri(account.endpointConfig, base, secret)
+                : configuredModelsUrl != null
+                    ? configuredModelsUri
+                    : _modelListUri(
+                        canonicalPreset?.baseUrl ?? base,
+                        isGemini: isGemini,
+                        routes: regionalApiRoutes[account.connectorType],
+                      );
     if (uri == null ||
         !uri.hasScheme ||
         uri.host.isEmpty ||
@@ -6116,25 +6525,21 @@ class LlmAccountConnectorService {
     }
     LlmNativeRequestBuilder._validateProviderBaseUrl(account, uri);
     final headers = <String, String>{'Accept': 'application/json'};
-    final usesGeminiOAuth =
-        account.authType == 'oauth' &&
+    final usesGeminiOAuth = account.authType == 'oauth' &&
         (account.connectorType == 'gemini' ||
             account.connectorType == 'aistudio');
-    final usesXaiOAuth =
-        account.authType == 'oauth' &&
+    final usesXaiOAuth = account.authType == 'oauth' &&
         (account.connectorType == 'grok-cli' ||
             account.connectorType == 'xai-oauth');
     final usesMuseOAuth =
         account.authType == 'oauth' && account.connectorType == 'muse-code';
-    final usesTencentOAuth =
-        account.authType == 'oauth' &&
+    final usesTencentOAuth = account.authType == 'oauth' &&
         {
           'codebuddy-cn',
           'codebuddy-intl',
           'workbuddy',
         }.contains(account.connectorType);
-    final usesRefreshableOAuth =
-        usesGeminiOAuth ||
+    final usesRefreshableOAuth = usesGeminiOAuth ||
         usesXaiOAuth ||
         usesTencentOAuth ||
         (account.authType == 'oauth' &&
@@ -6144,7 +6549,7 @@ class LlmAccountConnectorService {
         account.authType == 'oauth' && account.connectorType == 'grok-cli';
     final usesKiloOAuth =
         account.authType == 'oauth' && account.connectorType == 'megabrain' ||
-        account.authType == 'oauth' && account.connectorType == 'kilocode';
+            account.authType == 'oauth' && account.connectorType == 'kilocode';
     final configuredHeaders = account.endpointConfig['headers'];
     if (configuredHeaders is Map) {
       for (final entry in configuredHeaders.entries) {
@@ -6229,8 +6634,8 @@ class LlmAccountConnectorService {
       if (usesGeminiOAuth) {
         headers['x-goog-user-project'] =
             LlmNativeRequestBuilder._requiredGoogleCloudProjectId(
-              account.endpointConfig,
-            );
+          account.endpointConfig,
+        );
       }
     } else if (usesMuseOAuth) {
       if (secret == null || secret.isEmpty) {
@@ -6238,7 +6643,8 @@ class LlmAccountConnectorService {
       }
       headers['Authorization'] =
           'Bearer ${LlmNativeRequestBuilder._credentialValue(account, secret)}';
-      headers['User-Agent'] = 'muse-build/1.3.0 (interactive; macos-aarch64; build ac7280f2aca67769d1455a8847bb502b617d50f6)';
+      headers['User-Agent'] =
+          'muse-build/1.3.0 (interactive; macos-aarch64; build ac7280f2aca67769d1455a8847bb502b617d50f6)';
       headers['X-Client-Id'] = 'tbh:tui';
     } else if (usesKiloOAuth) {
       if (secret == null || secret.isEmpty) {
@@ -6281,11 +6687,11 @@ class LlmAccountConnectorService {
       final expiry = expiryValue is String
           ? DateTime.tryParse(expiryValue)
           : expiryValue is num
-          ? DateTime.fromMillisecondsSinceEpoch(
-              expiryValue.toInt() * 1000,
-              isUtc: true,
-            )
-          : null;
+              ? DateTime.fromMillisecondsSinceEpoch(
+                  expiryValue.toInt() * 1000,
+                  isUtc: true,
+                )
+              : null;
       if (expiry != null &&
           !expiry.isAfter(
             DateTime.now().toUtc().add(const Duration(seconds: 30)),
@@ -6331,7 +6737,8 @@ class LlmAccountConnectorService {
               );
         Response<Object?> response;
         try {
-          final transport = _isOmniRoute(account) ? omniRouteTransport(_dio) : _dio;
+          final transport =
+              _isOmniRoute(account) ? omniRouteTransport(_dio) : _dio;
           response = await transport.getUri<Object?>(
             pageUri,
             options: Options(
@@ -6369,23 +6776,22 @@ class LlmAccountConnectorService {
         }
         final innerWorkbuddy =
             account.connectorType == 'workbuddy' && data?['data'] is Map
-            ? Map<String, dynamic>.from(data!['data'] as Map)
-            : null;
-        final rawModels =
-            innerWorkbuddy?['models'] ??
+                ? Map<String, dynamic>.from(data!['data'] as Map)
+                : null;
+        final rawModels = innerWorkbuddy?['models'] ??
             data?['data'] ??
             data?['models'] ??
             data?['publisherModels'];
         final normalizedWorkbuddyModels = rawModels is Map
             ? rawModels.entries
-                  .map(
-                    (entry) => <String, dynamic>{
-                      'id': entry.key,
-                      if (entry.value is Map)
-                        ...Map<String, dynamic>.from(entry.value as Map),
-                    },
-                  )
-                  .toList()
+                .map(
+                  (entry) => <String, dynamic>{
+                    'id': entry.key,
+                    if (entry.value is Map)
+                      ...Map<String, dynamic>.from(entry.value as Map),
+                  },
+                )
+                .toList()
             : rawModels;
         if (normalizedWorkbuddyModels is! List) break;
         for (final raw in normalizedWorkbuddyModels) {
@@ -6394,7 +6800,7 @@ class LlmAccountConnectorService {
           if (_isOmniRoute(account) &&
               (map['id'] is! String ||
                   !isOmniRouteChatModel(map['id'] as String, map,
-                    preset: account.endpointConfig['providerPresetId']))) {
+                      preset: account.endpointConfig['providerPresetId']))) {
             continue;
           }
           final rawId = map['id'] ?? map['name'];
@@ -6502,11 +6908,9 @@ class LlmAccountConnectorService {
               // unknown when this Ollama server cannot describe them.
             }
           }
-          final isVertexImagen =
-              account.connectorType == 'vertex' &&
+          final isVertexImagen = account.connectorType == 'vertex' &&
               modelId.toLowerCase().contains('imagen');
-          final supportsImagenPredict =
-              isVertexImagen &&
+          final supportsImagenPredict = isVertexImagen &&
               actions is List &&
               actions.any(
                 (action) =>
@@ -6543,19 +6947,19 @@ class LlmAccountConnectorService {
               .firstOrNull;
           final inheritsPresetProtocol =
               savedModel?.config['apiProtocolOverrideSource'] ==
-              'provider-preset-inherit';
+                  'provider-preset-inherit';
           final apiProtocolOverride =
               savedModel?.config['apiProtocolOverride'] ??
-              (inheritsPresetProtocol
-                  ? null
-                  : presetModel?.apiProtocolOverride);
+                  (inheritsPresetProtocol
+                      ? null
+                      : presetModel?.apiProtocolOverride);
           final apiProtocolOverrideSource = inheritsPresetProtocol
               ? 'provider-preset-inherit'
               : savedModel?.config['apiProtocolOverride'] != null
-              ? savedModel?.config['apiProtocolOverrideSource']
-              : presetModel?.apiProtocolOverride != null
-              ? 'provider-preset-default'
-              : null;
+                  ? savedModel?.config['apiProtocolOverrideSource']
+                  : presetModel?.apiProtocolOverride != null
+                      ? 'provider-preset-default'
+                      : null;
           models.add(
             LlmUpstreamModel(
               id: '${account.id}:remote:${models.length}',
@@ -6595,8 +6999,7 @@ class LlmAccountConnectorService {
                 if (account.connectorType == 'uncloseai') ...{
                   'chat': true,
                   'streaming': true,
-                  'contextLength':
-                      map['max_model_len'] is num &&
+                  'contextLength': map['max_model_len'] is num &&
                           (map['max_model_len'] as num) > 0
                       ? (map['max_model_len'] as num).toInt()
                       : _uncloseAiDefaultContextLength,
@@ -6663,7 +7066,8 @@ class LlmAccountConnectorService {
                   // provider capabilities explicitly say otherwise.
                   'tools': true,
                 if (providerCapabilities == null &&
-                    account.connectorType == 'deepseek' && _deepSeekFlashIds.contains(modelId))
+                    account.connectorType == 'deepseek' &&
+                    _deepSeekFlashIds.contains(modelId))
                   'vision': true,
                 if (providerCapabilities == null &&
                     _catalogImpliesToolSupport(account.connectorType, modelId))
@@ -6765,14 +7169,14 @@ class LlmAccountConnectorService {
     }
     if (token == null) throw const LlmAccountConnectorException();
     Future<Response<Object?>> fetch() => _dio.getUri<Object?>(
-      Uri.https('api.openai.com', '/v1/models'),
-      options: Options(
-        responseType: ResponseType.json,
-        followRedirects: false,
-        validateStatus: (status) => status != null,
-        headers: {'Authorization': 'Bearer $token'},
-      ),
-    );
+          Uri.https('api.openai.com', '/v1/models'),
+          options: Options(
+            responseType: ResponseType.json,
+            followRedirects: false,
+            validateStatus: (status) => status != null,
+            headers: {'Authorization': 'Bearer $token'},
+          ),
+        );
     var response = await fetch();
     if (response.statusCode == 401 && await refreshCredential(account)) {
       credential = _decodeCredentialBundle(
@@ -6889,9 +7293,8 @@ class LlmAccountConnectorService {
         for (final raw in rawFull.whereType<Map>()) {
           final model = Map<String, dynamic>.from(raw);
           final architecture = model['architecture'];
-          final modality = architecture is Map
-              ? architecture['modality']
-              : null;
+          final modality =
+              architecture is Map ? architecture['modality'] : null;
           if (modality is String &&
               modality.toLowerCase().split('->').last.trim() == 'text') {
             candidates.add(model);
@@ -6917,9 +7320,8 @@ class LlmAccountConnectorService {
         LlmUpstreamModel(
           id: '${account.id}:cline:${models.length}',
           upstreamModelId: modelId,
-          displayName: name is String && name.trim().isNotEmpty
-              ? name.trim()
-              : modelId,
+          displayName:
+              name is String && name.trim().isNotEmpty ? name.trim() : modelId,
           capabilities: const {'chat': true, 'streaming': true},
           config: const {
             'catalogSource': 'cline-public-catalog',
@@ -6964,9 +7366,8 @@ class LlmAccountConnectorService {
     final apiKey = account.authType == 'api_key'
         ? LlmNativeRequestBuilder._credentialValue(account, secret)
         : null;
-    final awsCredentials = apiKey == null
-        ? await _awsCredentialsFor(account, secret)
-        : null;
+    final awsCredentials =
+        apiKey == null ? await _awsCredentialsFor(account, secret) : null;
     if (apiKey == null && awsCredentials == null) {
       throw const LlmAccountConnectorException();
     }
@@ -7228,10 +7629,10 @@ class LlmAccountConnectorService {
   ) {
     final project =
         LlmNativeRequestBuilder._configString(config, 'projectId') ??
-        LlmNativeRequestBuilder._credentialBundleString(credential, const [
-          'project_id',
-          'projectId',
-        ]);
+            LlmNativeRequestBuilder._credentialBundleString(credential, const [
+              'project_id',
+              'projectId',
+            ]);
     final location =
         LlmNativeRequestBuilder._vertexLocation(config) ?? 'us-central1';
     if (project == null ||
@@ -7239,8 +7640,7 @@ class LlmAccountConnectorService {
         !RegExp(r'^(global|[a-z0-9-]+)$').hasMatch(location)) {
       throw const LlmAccountConnectorException();
     }
-    final parent =
-        'projects/${Uri.encodeComponent(project)}'
+    final parent = 'projects/${Uri.encodeComponent(project)}'
         '/locations/${Uri.encodeComponent(location)}/publishers/google';
     return Uri.parse(base).replace(path: '/v1/$parent/models');
   }
@@ -7252,7 +7652,9 @@ class LlmAccountConnectorService {
     final fallback = [
       for (final (index, id) in LlmConnectorRegistry.find(
         'vertex-partner',
-      )!.modelCatalog.indexed)
+      )!
+          .modelCatalog
+          .indexed)
         LlmUpstreamModel(
           id: '${account.id}:catalog:$index',
           upstreamModelId: id,
@@ -7295,8 +7697,7 @@ class LlmAccountConnectorService {
     if (secret == null || secret.isEmpty) {
       throw const LlmAccountConnectorException();
     }
-    final project =
-        configuredProject ??
+    final project = configuredProject ??
         LlmNativeRequestBuilder._projectIdFromCredential(secret);
     if (project == null ||
         !RegExp(r'^[a-z][a-z0-9-]{4,28}[a-z0-9]$').hasMatch(project)) {
@@ -7426,9 +7827,9 @@ class LlmAccountConnectorService {
 
   static bool _isOpenCodeStandardGatewayModelId(String modelId) {
     final normalized = modelId.trim().toLowerCase().replaceFirst(
-      RegExp(r'^(?:opencode-go|opencode_go|opencode-zen|opencode)/'),
-      '',
-    );
+          RegExp(r'^(?:opencode-go|opencode_go|opencode-zen|opencode)/'),
+          '',
+        );
     return !normalized.startsWith('gemini-') && !normalized.startsWith('jev-');
   }
 
@@ -7457,7 +7858,8 @@ class LlmAccountConnectorService {
   }
 
   Future<String?> _readSecureValue(String reference) async {
-    if (reference.startsWith('stroom.llm.graph.') || reference.startsWith(_personalPrefix) ||
+    if (reference.startsWith('stroom.llm.graph.') ||
+        reference.startsWith(_personalPrefix) ||
         reference.startsWith(_CookieAuth.prefix) ||
         _websiteSessionReference(reference) ||
         reference.startsWith(_gatewayPrefix)) {
@@ -7505,8 +7907,8 @@ class LlmAccountConnectorService {
     final requestPath = path.endsWith('/models')
         ? path
         : isGemini && path.endsWith('/v1beta')
-        ? '$path/models'
-        : '$apiRoot$suffix';
+            ? '$path/models'
+            : '$apiRoot$suffix';
     return parsed.replace(path: requestPath, query: null, fragment: null);
   }
 
@@ -7532,20 +7934,26 @@ class LlmAccountConnectorService {
   /// Adds or updates an account. Pass [secret] to replace its secure value;
   /// omit it to retain the existing value. API/OAuth/service-account secrets
   /// never enter the account's endpoint configuration or preference record.
-  Future<LlmAccount> saveAccount(LlmAccount account, {
+  Future<LlmAccount> saveAccount(
+    LlmAccount account, {
     Map<String, int> cookieDeadlines = const {},
-    String? secret, bool traeCallbackIssued = false,
+    String? secret,
+    bool traeCallbackIssued = false,
     bool confirmSharedCredentialRotation = false,
   }) {
     if (account.authType == 'personal' &&
         (secret != null || account.credentialRef == null)) {
       throw const LlmAccountConnectorException();
     }
-    if (const {'twinmind', 'uc'}.contains(account.connectorType) && account.authType == 'session_token' &&
-        secret != null && secret.startsWith('{')) {
+    if (const {'twinmind', 'uc'}.contains(account.connectorType) &&
+        account.authType == 'session_token' &&
+        secret != null &&
+        secret.startsWith('{')) {
       return _importWebsiteGrant(account, secret);
     }
-    return _saveAccount(account, secret: secret, traeCallbackIssued: traeCallbackIssued,
+    return _saveAccount(account,
+        secret: secret,
+        traeCallbackIssued: traeCallbackIssued,
         cookieDeadlines: Map.unmodifiable(cookieDeadlines),
         confirmSharedCredentialRotation: confirmSharedCredentialRotation);
   }
@@ -7559,7 +7967,8 @@ class LlmAccountConnectorService {
         .map(LlmAccount.fromMap)
         .where((item) => item.id == accountId)
         .firstOrNull;
-    if (account == null || account.authType != 'api_key' ||
+    if (account == null ||
+        account.authType != 'api_key' ||
         credentialReference.isEmpty) {
       throw const LlmAccountConnectorException();
     }
@@ -7567,13 +7976,15 @@ class LlmAccountConnectorService {
     if (secret == null || secret.isEmpty) {
       throw const LlmAccountConnectorException();
     }
-    final rawIndex = await preferences.getString('provider_credential_accounts');
+    final rawIndex =
+        await preferences.getString('provider_credential_accounts');
     final decodedIndex = rawIndex == null ? null : jsonDecode(rawIndex);
-    final metadata = decodedIndex is Map ? decodedIndex[credentialReference] : null;
-    final indexedConnector =
-        metadata is Map ? metadata['connectorType'] : null;
+    final metadata =
+        decodedIndex is Map ? decodedIndex[credentialReference] : null;
+    final indexedConnector = metadata is Map ? metadata['connectorType'] : null;
     if (indexedConnector is! String ||
-        LlmConnectorRegistry.canonicalId(indexedConnector.trim().toLowerCase()) !=
+        LlmConnectorRegistry.canonicalId(
+                indexedConnector.trim().toLowerCase()) !=
             LlmConnectorRegistry.canonicalId(
               account.connectorType.trim().toLowerCase(),
             )) {
@@ -7584,7 +7995,8 @@ class LlmAccountConnectorService {
       account.endpointConfig['baseUrl'] as String? ??
           account.endpointConfig['url'] as String?,
     );
-    if (sourceOrigin is! String || targetOrigin == null ||
+    if (sourceOrigin is! String ||
+        targetOrigin == null ||
         (sourceOrigin != targetOrigin && !allowDifferentOrigin) ||
         (account.credentialRef != null &&
             account.credentialRef != credentialReference)) {
@@ -7624,11 +8036,11 @@ class LlmAccountConnectorService {
         credentialReference.trim().isEmpty) {
       throw const LlmAccountConnectorException();
     }
-    final rawIndex = await preferences.getString('provider_credential_accounts');
+    final rawIndex =
+        await preferences.getString('provider_credential_accounts');
     final decodedIndex = rawIndex == null ? null : jsonDecode(rawIndex);
-    final metadata = decodedIndex is Map
-        ? decodedIndex[credentialReference]
-        : null;
+    final metadata =
+        decodedIndex is Map ? decodedIndex[credentialReference] : null;
     if (metadata is! Map) throw const LlmAccountConnectorException();
     final indexedConnector = metadata['connectorType'];
     final sourceOrigin = metadata['origin'];
@@ -7670,21 +8082,23 @@ class LlmAccountConnectorService {
     );
   }
 
-  Future<LlmAccount> _importWebsiteGrant(LlmAccount account, String secret) async {
-      final client = graphHttp();
-      try {
-        _websiteSessionBinding(account);
-        final grant = account.connectorType == 'uc'
+  Future<LlmAccount> _importWebsiteGrant(
+      LlmAccount account, String secret) async {
+    final client = graphHttp();
+    try {
+      _websiteSessionBinding(account);
+      final grant = account.connectorType == 'uc'
           ? await UcEmailLogin(_dio).renew(secret)
           : await twinAuthorization.connect(client, secret);
-        final saved = await _saveAccount(account, secret: grant.stored, webGrant: grant);
-        _webAccess[saved.credentialRef!] = grant;
-        return saved;
-      } catch (_) {
-        throw const LlmAccountConnectorException();
-      } finally {
-        client.close();
-      }
+      final saved =
+          await _saveAccount(account, secret: grant.stored, webGrant: grant);
+      _webAccess[saved.credentialRef!] = grant;
+      return saved;
+    } catch (_) {
+      throw const LlmAccountConnectorException();
+    } finally {
+      client.close();
+    }
   }
 
   Future<LlmAccount> _saveAccount(
@@ -7756,9 +8170,13 @@ class LlmAccountConnectorService {
         // Validate newly available choices without invalidating legacy
         // declarations for other protocols during account updates.
         final restricted = switch (account.connectorType) {
-          'bedrock' || 'azure-ai' || 'azure-openai' =>
+          'bedrock' ||
+          'azure-ai' ||
+          'azure-openai' =>
             protocol == 'anthropic.messages' || protocol == 'openai.responses',
-          'claude' || 'gemini' || 'aistudio' =>
+          'claude' ||
+          'gemini' ||
+          'aistudio' =>
             protocol == 'openai.chat_completions',
           _ => false,
         };
@@ -7773,13 +8191,13 @@ class LlmAccountConnectorService {
         }
       }
       if (secret != null) {
-      _validateCredential(account, webGrant?.access ?? secret);
-      try {
-        _checkWebsiteClaims(account, webGrant?.access ?? secret);
-      } catch (_) {
-        throw const LlmAccountConnectorException();
+        _validateCredential(account, webGrant?.access ?? secret);
+        try {
+          _checkWebsiteClaims(account, webGrant?.access ?? secret);
+        } catch (_) {
+          throw const LlmAccountConnectorException();
+        }
       }
-    }
       final currentRecords = await _readAccounts();
       oldAccountJson = await preferences.getString(
         LlmAccountMigrationService.accountsPreferenceKey,
@@ -7791,45 +8209,64 @@ class LlmAccountConnectorService {
       if (requireNewAccount && previous != null) {
         throw const LlmAccountConnectorException();
       }
-      if (webGrant != null && account.connectorType == 'uc' && previous != null) {
+      if (webGrant != null &&
+          account.connectorType == 'uc' &&
+          previous != null) {
         final ref = account.credentialRef;
-        if (ref == null || previous['credentialRef'] != ref || previous['connectorType'] != 'uc' ||
-            !ref.startsWith(_websiteSessionBinding(account))) throw const LlmAccountConnectorException();
+        if (ref == null ||
+            previous['credentialRef'] != ref ||
+            previous['connectorType'] != 'uc' ||
+            !ref.startsWith(_websiteSessionBinding(account)))
+          throw const LlmAccountConnectorException();
         final prior = await credentialStore.read(ref);
-        final uid = prior == null ? null : prior.startsWith('{')
-            ? jsonDecode(prior)['uid'] : websiteJwtClaims(prior)?['uid'];
-        if (uid != ucSessionUid(webGrant.access)) throw const LlmAccountConnectorException();
+        final uid = prior == null
+            ? null
+            : prior.startsWith('{')
+                ? jsonDecode(prior)['uid']
+                : websiteJwtClaims(prior)?['uid'];
+        if (uid != ucSessionUid(webGrant.access))
+          throw const LlmAccountConnectorException();
       }
-      if (webGrant != null && account.connectorType == 'twinmind' &&
+      if (webGrant != null &&
+          account.connectorType == 'twinmind' &&
           (previous != null || account.credentialRef != null)) {
         final ref = account.credentialRef;
-        if (previous == null || ref == null || previous['credentialRef'] != ref ||
-            previous['connectorType'] != account.connectorType || previous['authType'] != 'session_token' ||
+        if (previous == null ||
+            ref == null ||
+            previous['credentialRef'] != ref ||
+            previous['connectorType'] != account.connectorType ||
+            previous['authType'] != 'session_token' ||
             !ref.startsWith(_websiteSessionBinding(account))) {
           throw const LlmAccountConnectorException();
         }
         final prior = await credentialStore.read(ref);
-        if (prior == null || !twinAuthorization.matchesPrevious(prior, webGrant)) {
+        if (prior == null ||
+            !twinAuthorization.matchesPrevious(prior, webGrant)) {
           throw const LlmAccountConnectorException();
         }
       }
-      final reconnectWeb = webGrant != null && account.connectorType == 'copilot-m365-web' &&
+      final reconnectWeb = webGrant != null &&
+          account.connectorType == 'copilot-m365-web' &&
           account.credentialRef != null;
       if (webGrant != null && account.connectorType == 'copilot-m365-web') {
         if (reconnectWeb) {
-          if (previous == null || previous['credentialRef'] != account.credentialRef ||
-              previous['connectorType'] != account.connectorType || previous['authType'] != 'session_token' ||
+          if (previous == null ||
+              previous['credentialRef'] != account.credentialRef ||
+              previous['connectorType'] != account.connectorType ||
+              previous['authType'] != 'session_token' ||
               previous['status'] == LlmAccountStatus.paused.name) {
             throw const LlmAccountConnectorException();
           }
-          account = LlmAccount.fromMap({...previous, 'status': LlmAccountStatus.ready.name});
+          account = LlmAccount.fromMap(
+              {...previous, 'status': LlmAccountStatus.ready.name});
         } else if (previous != null) {
           throw const LlmAccountConnectorException();
         }
       }
       if (account.authType == 'personal') {
         if (secret == null) {
-          if (previous == null || previous['credentialRef'] != account.credentialRef ||
+          if (previous == null ||
+              previous['credentialRef'] != account.credentialRef ||
               previous['authType'] != 'personal' ||
               previous['connectorType'] != account.connectorType) {
             throw const LlmAccountConnectorException();
@@ -7838,7 +8275,8 @@ class LlmAccountConnectorService {
           account = LlmAccount.fromMap({
             ...previous,
             if (catalogGrant != null)
-              'models': catalogGrant.models.map((model) => model.toMap()).toList()
+              'models':
+                  catalogGrant.models.map((model) => model.toMap()).toList()
             else ...{
               'status': account.status.name,
               'policy': account.policy.toMap(),
@@ -7854,18 +8292,22 @@ class LlmAccountConnectorService {
       }
       if (previous != null &&
           _isOmniRoute(account) &&
-          subscriptionGateways.contains(account.endpointConfig['providerPresetId'])) {
+          subscriptionGateways
+              .contains(account.endpointConfig['providerPresetId'])) {
         final old = LlmAccount.fromMap(previous);
         // A new gateway cannot inherit catalog membership or owner metadata.
         if (old.credentialRef?.startsWith(_gatewayBinding(account)) != true ||
-            old.endpointConfig['providerPresetId'] != account.endpointConfig['providerPresetId']) {
-          account = LlmAccount.fromMap({...account.toMap(), 'models': const []});
+            old.endpointConfig['providerPresetId'] !=
+                account.endpointConfig['providerPresetId']) {
+          account =
+              LlmAccount.fromMap({...account.toMap(), 'models': const []});
         }
       }
       if (account.connectorType == 'auggie') {
         final savedAuggieModelIds = previous?['connectorType'] == 'auggie'
-            ? LlmAccount.fromMap(previous!).models
-                  .map((model) => model.upstreamModelId)
+            ? LlmAccount.fromMap(previous!)
+                .models
+                .map((model) => model.upstreamModelId)
             : const <String>[];
         for (final model in account.models) {
           try {
@@ -7918,20 +8360,32 @@ class LlmAccountConnectorService {
         }
       }
       final previousReference = previous?['credentialRef'] as String?;
-      if (account.connectorType=='m365-graph' || previous?['connectorType']=='m365-graph') {
-        if(account.connectorType!='m365-graph' || account.authType!='graph_delegated' ||
-            (previous==null ? graphReference==null : (previous['connectorType']!='m365-graph' || secret!=null || previousReference!=account.credentialRef))) throw const LlmAccountConnectorException();
+      if (account.connectorType == 'm365-graph' ||
+          previous?['connectorType'] == 'm365-graph') {
+        if (account.connectorType != 'm365-graph' ||
+            account.authType != 'graph_delegated' ||
+            (previous == null
+                ? graphReference == null
+                : (previous['connectorType'] != 'm365-graph' ||
+                    secret != null ||
+                    previousReference != account.credentialRef)))
+          throw const LlmAccountConnectorException();
       }
       if (previous != null &&
-          (account.authType == 'personal' || previous['authType'] == 'personal')) {
+          (account.authType == 'personal' ||
+              previous['authType'] == 'personal')) {
         if (previous['authType'] != account.authType ||
             previous['connectorType'] != account.connectorType ||
-            previousReference == null || !previousReference.startsWith(_personalPrefix)) {
+            previousReference == null ||
+            !previousReference.startsWith(_personalPrefix)) {
           throw const LlmAccountConnectorException();
         }
-        final old = jsonDecode((await credentialStore.read(previousReference))!);
-        if (old['account'] != account.id || old['provider'] != account.connectorType ||
-            (secret != null && old['subject'] != jsonDecode(secret)['subject'])) {
+        final old =
+            jsonDecode((await credentialStore.read(previousReference))!);
+        if (old['account'] != account.id ||
+            old['provider'] != account.connectorType ||
+            (secret != null &&
+                old['subject'] != jsonDecode(secret)['subject'])) {
           throw const LlmAccountConnectorException();
         }
       }
@@ -7985,26 +8439,35 @@ class LlmAccountConnectorService {
           }
           reference = '$_personalPrefix${const Uuid().v4()}';
         }
-      } else if (_websiteSessions.contains(account.connectorType) || _websiteSessionReference(reference) ||
+      } else if (_websiteSessions.contains(account.connectorType) ||
+          _websiteSessionReference(reference) ||
           _isOmniRoute(account) ||
           reference.startsWith(_gatewayPrefix) ||
-          account.authType == 'cookie' || previous?['authType'] == 'cookie') {
+          account.authType == 'cookie' ||
+          previous?['authType'] == 'cookie') {
         final binding = _websiteSessions.contains(account.connectorType)
             ? _websiteSessionBinding(account)
             : _isOmniRoute(account)
-            ? _gatewayBinding(account)
-            : account.authType == 'cookie'
-            ? _CookieAuth.referencePrefix(account)
-            : null;
-        if (secret == null && _requiresSecret(account.authType) &&
+                ? _gatewayBinding(account)
+                : account.authType == 'cookie'
+                    ? _CookieAuth.referencePrefix(account)
+                    : null;
+        if (secret == null &&
+            _requiresSecret(account.authType) &&
             (binding == null || !reference.startsWith(binding))) {
           throw const LlmAccountConnectorException();
         }
         // Previously routed turns must never inherit a replacement Cookie.
         if (secret != null &&
-            (reconnectWeb || (webGrant != null && const {'uc', 'twinmind'}.contains(account.connectorType) && previousReference != null) ||
-              binding == null || !reference.startsWith(binding) ||
-                ((account.authType == 'cookie' || _websiteSessions.contains(account.connectorType)) && previousReference != null &&
+            (reconnectWeb ||
+                (webGrant != null &&
+                    const {'uc', 'twinmind'}.contains(account.connectorType) &&
+                    previousReference != null) ||
+                binding == null ||
+                !reference.startsWith(binding) ||
+                ((account.authType == 'cookie' ||
+                        _websiteSessions.contains(account.connectorType)) &&
+                    previousReference != null &&
                     await credentialStore.read(previousReference) != secret))) {
           if (previousReference != null && otherOwners.isEmpty) {
             credentialToDelete = previousReference;
@@ -8064,14 +8527,19 @@ class LlmAccountConnectorService {
         throw const LlmAccountConnectorException();
       }
       if (cookieDeadlines.isNotEmpty) {
-        if (secret == null || account.authType != 'cookie' ||
+        if (secret == null ||
+            account.authType != 'cookie' ||
             !rotatingCookieSites.contains(account.endpointConfig['baseUrl'])) {
           throw const LlmAccountConnectorException();
         }
-        final names = secret.split(';').map((pair) => pair.trim().split('=').first).toSet();
+        final names = secret
+            .split(';')
+            .map((pair) => pair.trim().split('=').first)
+            .toSet();
         final now = DateTime.now().millisecondsSinceEpoch;
         final sessionDeadlines = _sessionDeadlines(account, cookieDeadlines);
-        if (sessionDeadlines.entries.any((item) => !names.contains(item.key) || item.value <= now)) {
+        if (sessionDeadlines.entries
+            .any((item) => !names.contains(item.key) || item.value <= now)) {
           throw const LlmAccountConnectorException();
         }
         // Identical credentials retain their existing rejection and expiry state.
@@ -8079,7 +8547,8 @@ class LlmAccountConnectorService {
           final key = _deadlineKey(reference);
           final encoded = jsonEncode(sessionDeadlines);
           importedDeadlineKey = key;
-          if (!await preferences.setString(key, encoded) || await preferences.getString(key) != encoded) {
+          if (!await preferences.setString(key, encoded) ||
+              await preferences.getString(key) != encoded) {
             throw const LlmAccountConnectorException();
           }
         }
@@ -8087,20 +8556,23 @@ class LlmAccountConnectorService {
       final savedRecord = <String, dynamic>{...?previous, ...account.toMap()};
       if (previous != null) {
         // A stale editor cannot clear a rejection by saving settings alone.
-        if ((account.authType == 'cookie' || _websiteSessions.contains(account.connectorType)) &&
+        if ((account.authType == 'cookie' ||
+                _websiteSessions.contains(account.connectorType)) &&
             account.status != LlmAccountStatus.paused &&
             previous['status'] != LlmAccountStatus.paused.name &&
             (previous['status'] == LlmAccountStatus.needsAttention.name ||
                 _rejectedWebsiteCredentials.contains(previousReference))) {
-          savedRecord['status'] = (reference != previousReference && secret != null
-              ? LlmAccountStatus.ready
-              : LlmAccountStatus.needsAttention).name;
+          savedRecord['status'] =
+              (reference != previousReference && secret != null
+                      ? LlmAccountStatus.ready
+                      : LlmAccountStatus.needsAttention)
+                  .name;
         }
         final endpointConfigChanged =
             jsonEncode(previous['endpointConfig'] ?? const {}) !=
-            jsonEncode(account.endpointConfig);
-        final connectionIdentityChanged =
-            previous['connectorType'] != account.connectorType ||
+                jsonEncode(account.endpointConfig);
+        final connectionIdentityChanged = previous['connectorType'] !=
+                account.connectorType ||
             previous['authType'] != account.authType ||
             endpointConfigChanged ||
             // Personal renewal already verified the same provider and subject.
@@ -8109,8 +8581,8 @@ class LlmAccountConnectorService {
           // Provider quota belongs to the old connection and must not affect
           // routing or the account UI after its connector changes.
           savedRecord['usageByWindow'] = const <String, dynamic>{};
-          savedRecord['remainingQuota'] = LlmMetricObservation.unknown()
-              .toMap();
+          savedRecord['remainingQuota'] =
+              LlmMetricObservation.unknown().toMap();
           savedRecord['quotaSignals'] = const <String, dynamic>{};
         } else {
           // Account settings dialogs can stay open while requests record newer
@@ -8193,7 +8665,8 @@ class LlmAccountConnectorService {
           oldAccountJson,
         );
       }
-      if (importedDeadlineKey != null) await _restorePreference(importedDeadlineKey, null);
+      if (importedDeadlineKey != null)
+        await _restorePreference(importedDeadlineKey, null);
       if (credentialWasChanged && reference != null) {
         await _restoreCredential(reference, oldCredential);
         if (rotatedCredential != null && credentialToDelete != null) {
@@ -8258,8 +8731,7 @@ class LlmAccountConnectorService {
         'weeklyRemainingPercent': LlmUsageWindow.week,
         'monthlyRemainingPercent': LlmUsageWindow.month,
       };
-      var changed =
-          jsonEncode(nextRemainingQuota.toMap()) !=
+      var changed = jsonEncode(nextRemainingQuota.toMap()) !=
           jsonEncode(account.remainingQuota.toMap());
       for (final entry in validSignals.entries) {
         final current =
@@ -8433,8 +8905,7 @@ class LlmAccountConnectorService {
                   encodedGroups)) {
         throw const LlmAccountConnectorException();
       }
-      final hasRemainingOwner =
-          credentialReference != null &&
+      final hasRemainingOwner = credentialReference != null &&
           (accounts.any(
                 (record) => record['credentialRef'] == credentialReference,
               ) ||
@@ -8478,7 +8949,8 @@ class LlmAccountConnectorService {
     String reference, {
     required bool allowDifferentOrigin,
   }) async {
-    final rawIndex = await preferences.getString('provider_credential_accounts');
+    final rawIndex =
+        await preferences.getString('provider_credential_accounts');
     dynamic decodedIndex;
     try {
       decodedIndex = rawIndex == null ? null : jsonDecode(rawIndex);
@@ -8488,11 +8960,10 @@ class LlmAccountConnectorService {
     final metadata = decodedIndex is Map ? decodedIndex[reference] : null;
     final connector = metadata is Map ? metadata['connectorType'] : null;
     final sourceOrigin = metadata is Map ? metadata['origin'] : null;
-    final rawEndpoint = account.endpointConfig['baseUrl'] ??
-        account.endpointConfig['url'];
-    final targetOrigin = rawEndpoint is String
-        ? _credentialBindingOrigin(rawEndpoint)
-        : null;
+    final rawEndpoint =
+        account.endpointConfig['baseUrl'] ?? account.endpointConfig['url'];
+    final targetOrigin =
+        rawEndpoint is String ? _credentialBindingOrigin(rawEndpoint) : null;
     if (connector is! String ||
         LlmConnectorRegistry.canonicalId(connector) !=
             LlmConnectorRegistry.canonicalId(account.connectorType) ||
@@ -8693,7 +9164,8 @@ class LlmAccountConnectorService {
     if (const {'deepseek-web', 'kimi-web'}.contains(account.connectorType)) {
       throw const LlmAccountConnectorException();
     }
-    if (_websiteSessions.contains(account.connectorType)) _websiteSessionBinding(account);
+    if (_websiteSessions.contains(account.connectorType))
+      _websiteSessionBinding(account);
     if (account.authType == 'cookie') _CookieAuth.origin(account);
     final connector = LlmConnectorRegistry.find(account.connectorType);
     if (account.id.trim().isEmpty ||
@@ -8701,7 +9173,8 @@ class LlmAccountConnectorService {
         connector == null ||
         connector.id !=
             LlmConnectorRegistry.canonicalId(account.connectorType) ||
-        !(account.authType == 'personal' && _personalProviders.contains(account.connectorType)) &&
+        !(account.authType == 'personal' &&
+                _personalProviders.contains(account.connectorType)) &&
             !connector.authTypes.contains(account.authType)) {
       throw const LlmAccountConnectorException();
     }
@@ -8751,7 +9224,8 @@ class LlmAccountConnectorService {
       throw const LlmAccountConnectorException();
     }
     final cliModels = googleCliModels[account.connectorType] ?? claudeCliModels;
-    if ((account.connectorType == 'claude-cli' || googleCliModels.containsKey(account.connectorType)) &&
+    if ((account.connectorType == 'claude-cli' ||
+            googleCliModels.containsKey(account.connectorType)) &&
         (account.authType != 'none' ||
             account.credentialRef != null ||
             account.endpointConfig.isNotEmpty ||
@@ -8791,8 +9265,7 @@ class LlmAccountConnectorService {
       }
     }
     if ({'vertex', 'vertex-partner'}.contains(account.connectorType)) {
-      final location =
-          account.endpointConfig['location'] ??
+      final location = account.endpointConfig['location'] ??
           account.endpointConfig['region'];
       if (location != null &&
           (location is! String ||
@@ -8817,7 +9290,8 @@ class LlmAccountConnectorService {
 
   static void _validateCredential(LlmAccount account, String secret) {
     if (_websiteSessions.contains(account.connectorType)) {
-      if (account.connectorType == 'copilot-m365-web' && m365Route(secret) == null) {
+      if (account.connectorType == 'copilot-m365-web' &&
+          m365Route(secret) == null) {
         throw const LlmAccountConnectorException();
       }
       if (!RegExp(r'^[a-zA-Z0-9._~-]+$').hasMatch(secret)) {
@@ -8828,42 +9302,55 @@ class LlmAccountConnectorService {
     if (account.authType == 'cookie') {
       _CookieAuth.value(secret);
       if (account.endpointConfig['baseUrl'] == museBase &&
-          (kIsWeb || museSession(secret) == null || account.models.length != 1 ||
+          (kIsWeb ||
+              museSession(secret) == null ||
+              account.models.length != 1 ||
               account.models.single.upstreamModelId != museModel)) {
         throw const LlmAccountConnectorException();
       }
       if (account.endpointConfig['baseUrl'] == geminiWebBase &&
-          (kIsWeb || !geminiCookie(secret) || account.models.length != 1 ||
+          (kIsWeb ||
+              !geminiCookie(secret) ||
+              account.models.length != 1 ||
               account.models.single.upstreamModelId != geminiWebModel)) {
         throw const LlmAccountConnectorException();
       }
       if (account.endpointConfig['baseUrl'] == claudeWebBase &&
-          (claudeWebSession(secret) == null || account.models.isEmpty ||
+          (claudeWebSession(secret) == null ||
+              account.models.isEmpty ||
               account.models.any((m) => !claudeWebModel(m.upstreamModelId)))) {
         throw const LlmAccountConnectorException();
       }
       if (account.endpointConfig['baseUrl'] == arenaBase &&
-          (!arenaCookie(secret) || account.models.isEmpty ||
+          (!arenaCookie(secret) ||
+              account.models.isEmpty ||
               account.models.any((m) => !arenaModel(m.upstreamModelId)))) {
         throw const LlmAccountConnectorException();
       }
-      if (account.endpointConfig['baseUrl'] == blackboxBase && blackboxSession(secret) == null) {
+      if (account.endpointConfig['baseUrl'] == blackboxBase &&
+          blackboxSession(secret) == null) {
         throw const LlmAccountConnectorException();
       }
       if (account.endpointConfig['baseUrl'] == poeWebBase &&
-          (!secret.startsWith('p-b=') || secret.length <= 4 || secret.contains(';'))) {
+          (!secret.startsWith('p-b=') ||
+              secret.length <= 4 ||
+              secret.contains(';'))) {
         throw const LlmAccountConnectorException();
       }
-      if (account.endpointConfig['baseUrl'] == notionBase && notionSession(secret) == null) {
+      if (account.endpointConfig['baseUrl'] == notionBase &&
+          notionSession(secret) == null) {
         throw const LlmAccountConnectorException();
       }
-      if (account.endpointConfig['baseUrl'] == dolaBase && dolaSession(secret) == null) {
+      if (account.endpointConfig['baseUrl'] == dolaBase &&
+          dolaSession(secret) == null) {
         throw const LlmAccountConnectorException();
       }
-      if (account.endpointConfig['baseUrl'] == grokBase && !validGrokCookie(secret)) {
+      if (account.endpointConfig['baseUrl'] == grokBase &&
+          !validGrokCookie(secret)) {
         throw const LlmAccountConnectorException();
       }
-      if (account.endpointConfig['baseUrl'] == perplexityBase && !validPerplexityCookie(secret)) {
+      if (account.endpointConfig['baseUrl'] == perplexityBase &&
+          !validPerplexityCookie(secret)) {
         throw const LlmAccountConnectorException();
       }
       return;
@@ -8987,9 +9474,9 @@ class LlmAccountConnectorService {
           };
           if (uri.queryParameters.keys.any((key) {
             final normalizedQueryKey = key.toLowerCase().replaceAll(
-              RegExp(r'[^a-z]'),
-              '',
-            );
+                  RegExp(r'[^a-z]'),
+                  '',
+                );
             return sensitiveQueryKeys.contains(normalizedQueryKey) ||
                 normalizedQueryKey.contains('apikey') ||
                 normalizedQueryKey.contains('accesskey') ||
@@ -9021,9 +9508,9 @@ class LlmAccountConnectorService {
     if (value is Map) {
       for (final entry in value.entries) {
         final normalized = entry.key.toString().toLowerCase().replaceAll(
-          RegExp(r'[^a-z]'),
-          '',
-        );
+              RegExp(r'[^a-z]'),
+              '',
+            );
         if (normalized == 'key' ||
             normalized.endsWith('key') ||
             normalized == 'token' ||
@@ -9071,8 +9558,8 @@ class LlmPreparedNativeRequest {
     required Map<String, String> headers,
     required this.body,
     Map<String, Uint8List> requestBlobs = const {},
-  }) : headers = Map.unmodifiable(headers),
-       requestBlobs = Map.unmodifiable(requestBlobs);
+  })  : headers = Map.unmodifiable(headers),
+        requestBlobs = Map.unmodifiable(requestBlobs);
 
   @override
   String toString() {
@@ -9124,14 +9611,12 @@ class LlmNativeRequestBuilder {
         ? preset?.protocolRoutes[_apiProtocolForNativeFormat(nativeFormat)]
         : null;
     final configuredName = endpointConfig['apiKeyHeader'];
-    final headerName =
-        route?.authorizationHeader ??
+    final headerName = route?.authorizationHeader ??
         (configuredName is String
             ? configuredName
             : preset?.authorizationHeader ?? 'Authorization');
     final configuredScheme = endpointConfig['apiKeyScheme'];
-    final scheme =
-        route?.authorizationScheme ??
+    final scheme = route?.authorizationScheme ??
         (configuredScheme is String
             ? configuredScheme
             : preset?.authorizationScheme ?? 'Bearer');
@@ -9171,7 +9656,8 @@ class LlmNativeRequestBuilder {
   static String? credentialBundleString(
     String? credential,
     List<String> keys,
-  ) => _credentialBundleString(credential, keys);
+  ) =>
+      _credentialBundleString(credential, keys);
 
   LlmPreparedNativeRequest build({
     required LlmAccount account,
@@ -9263,14 +9749,21 @@ class LlmNativeRequestBuilder {
       );
     }
     if (qwenWorkTypes.contains(account.connectorType)) {
-      if (account.authType != 'oauth' || credential == null || body is! Map ||
+      if (account.authType != 'oauth' ||
+          credential == null ||
+          body is! Map ||
           !account.models.any((model) => model.upstreamModelId == modelId)) {
         throw const LlmAccountConnectorException();
       }
-      final host = qwenWorkHost(account.connectorType, account.endpointConfig['baseUrl']);
-      final request = qwenWorkChat(host, jsonDecode(credential) as Map, modelId, body, conversationId);
-      return LlmPreparedNativeRequest(uri: request.uri, method: 'POST',
-          headers: request.headers, body: request.body);
+      final host = qwenWorkHost(
+          account.connectorType, account.endpointConfig['baseUrl']);
+      final request = qwenWorkChat(
+          host, jsonDecode(credential) as Map, modelId, body, conversationId);
+      return LlmPreparedNativeRequest(
+          uri: request.uri,
+          method: 'POST',
+          headers: request.headers,
+          body: request.body);
     }
     if (account.connectorType == 'cursor') {
       final accessToken = _credentialBundleString(credential, const [
@@ -9360,13 +9853,17 @@ class LlmNativeRequestBuilder {
       throw const LlmAccountConnectorException();
     }
     if (account.connectorType == 'mistral-vibe' &&
-        (account.authType != 'oauth' || modelId != 'mistral-vibe-cli-latest' ||
-            nativeFormat != null && nativeFormat != 'openai.chat_completions')) {
+        (account.authType != 'oauth' ||
+            modelId != 'mistral-vibe-cli-latest' ||
+            nativeFormat != null &&
+                nativeFormat != 'openai.chat_completions')) {
       throw const LlmAccountConnectorException();
     }
     if (account.connectorType == 'megabrain' &&
-        (account.authType != 'oauth' || modelId != 'mb-auto/free' ||
-            nativeFormat != null && nativeFormat != 'openai.chat_completions')) {
+        (account.authType != 'oauth' ||
+            modelId != 'mb-auto/free' ||
+            nativeFormat != null &&
+                nativeFormat != 'openai.chat_completions')) {
       throw const LlmAccountConnectorException();
     }
     if (account.connectorType == 'kilocode' &&
@@ -9450,8 +9947,8 @@ class LlmNativeRequestBuilder {
     final headers = <String, String>{..._defaultJsonHeaders};
     final secret =
         account.connectorType == 'bedrock' && account.authType != 'api_key'
-        ? ''
-        : _credentialValue(account, credential);
+            ? ''
+            : _credentialValue(account, credential);
     final config = account.endpointConfig;
     final configuredHeaders = config['headers'];
     if (account.connectorType == 'oneminai' &&
@@ -9481,9 +9978,8 @@ class LlmNativeRequestBuilder {
     );
     switch (account.connectorType) {
       case 'aihorde':
-        final chatKey = account.authType == 'none'
-            ? kAiHordeAnonymousKey
-            : secret.trim();
+        final chatKey =
+            account.authType == 'none' ? kAiHordeAnonymousKey : secret.trim();
         if (chatKey.isEmpty) {
           throw const LlmAccountConnectorException();
         }
@@ -9515,8 +10011,8 @@ class LlmNativeRequestBuilder {
           throw const LlmAccountConnectorException();
         }
         headers.removeWhere((name, _) => name.toLowerCase() == 'authorization');
-        headers[nativeFormat == 'anthropic' ? 'x-api-key' : 'api-key'] = secret
-            .trim();
+        headers[nativeFormat == 'anthropic' ? 'x-api-key' : 'api-key'] =
+            secret.trim();
         break;
       case 'gitlab-duo':
         headers['Authorization'] = 'Bearer $secret';
@@ -9561,7 +10057,8 @@ class LlmNativeRequestBuilder {
         headers['Authorization'] = 'Bearer $secret';
         break;
       case 'freebuff':
-        if (account.authType != 'oauth' || !freebuffAgents.containsKey(modelId)) {
+        if (account.authType != 'oauth' ||
+            !freebuffAgents.containsKey(modelId)) {
           throw const LlmAccountConnectorException();
         }
         headers['Authorization'] = 'Bearer $secret';
@@ -9617,8 +10114,11 @@ class LlmNativeRequestBuilder {
         break;
       case 'codex-device':
         final id = _credentialBundleString(credential, const ['account_id']);
-        if (account.authType != 'oauth' || id == null || secret.isEmpty ||
-            !RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(id)) throw const LlmAccountConnectorException();
+        if (account.authType != 'oauth' ||
+            id == null ||
+            secret.isEmpty ||
+            !RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(id))
+          throw const LlmAccountConnectorException();
         headers['ChatGPT-Account-Id'] = id;
         headers['Authorization'] = 'Bearer $secret';
         headers['originator'] = 'stroom';
@@ -9672,7 +10172,8 @@ class LlmNativeRequestBuilder {
         break;
       case 'meta' || 'muse-code':
         headers['Authorization'] = 'Bearer $secret';
-        headers['User-Agent'] = 'muse-build/1.3.0 (interactive; macos-aarch64; build ac7280f2aca67769d1455a8847bb502b617d50f6)';
+        headers['User-Agent'] =
+            'muse-build/1.3.0 (interactive; macos-aarch64; build ac7280f2aca67769d1455a8847bb502b617d50f6)';
         headers['X-Client-Id'] = 'tbh:tui';
         break;
       case 'grok-cli':
@@ -9685,8 +10186,8 @@ class LlmNativeRequestBuilder {
       case 'cline' || 'clinepass':
         final token =
             account.authType == 'oauth' && !secret.startsWith('workos:')
-            ? 'workos:$secret'
-            : secret;
+                ? 'workos:$secret'
+                : secret;
         headers['Authorization'] = 'Bearer $token';
         headers.addAll({
           'HTTP-Referer': 'https://cline.bot',
@@ -9771,15 +10272,18 @@ class LlmNativeRequestBuilder {
               .where((m) => m.upstreamModelId == modelId)
               .firstOrNull;
           final extensions = model?.config['extensions'];
-          final row = extensions is Map ? extensions[account.connectorType] : null;
-          if (row is! Map || row['id'] != modelId ||
+          final row =
+              extensions is Map ? extensions[account.connectorType] : null;
+          if (row is! Map ||
+              row['id'] != modelId ||
               !isOmniRouteChatModel(modelId, Map<String, dynamic>.from(row),
                   preset: config['providerPresetId'])) {
             throw const LlmAccountConnectorException();
           }
         }
         if (_isOmniRoute(account) &&
-            (account.credentialRef?.startsWith(_gatewayBinding(account)) != true ||
+            (account.credentialRef?.startsWith(_gatewayBinding(account)) !=
+                    true ||
                 uri.origin != Uri.parse(config['baseUrl'] as String).origin ||
                 nativeFormat != 'openai.chat_completions' ||
                 (config['providerPresetId'] == 'omniroute' &&
@@ -9834,9 +10338,9 @@ class LlmNativeRequestBuilder {
       headers.putIfAbsent('anthropic-version', () => '2023-06-01');
     }
     final isChatGptPlan =
-        const {'codex', 'codex-device'}.contains(account.connectorType) && account.authType == 'oauth';
-    final upstreamStream =
-        stream ||
+        const {'codex', 'codex-device'}.contains(account.connectorType) &&
+            account.authType == 'oauth';
+    final upstreamStream = stream ||
         isChatGptPlan ||
         account.connectorType == 'ghe-copilot' ||
         account.connectorType == 'cline' ||
@@ -9851,54 +10355,55 @@ class LlmNativeRequestBuilder {
     final connectorBody = account.connectorType == 'cloudflare-ai'
         ? CloudflareWorkersAiConnector.normalizeRequestBody(body)
         : account.connectorType == 'vertex-partner' &&
-              modelId.toLowerCase().startsWith('claude-') &&
-              body is Map
-        ? (Map<String, dynamic>.from(body)
-            ..remove('model')
-            ..['anthropic_version'] = 'vertex-2023-10-16')
-        : body;
-    final baseRequestBody =
-        account.connectorType == 'devin' && account.authType == 'oauth'
+                modelId.toLowerCase().startsWith('claude-') &&
+                body is Map
+            ? (Map<String, dynamic>.from(body)
+              ..remove('model')
+              ..['anthropic_version'] = 'vertex-2023-10-16')
+            : body;
+    final baseRequestBody = account.connectorType == 'devin' &&
+            account.authType == 'oauth'
         ? DevinConnectRpc.encodeChatRequest(
             sessionToken: secret,
             modelId: modelId,
             body: body is Map ? body : const {},
           )
         : account.connectorType == 'grok-cli'
-        ? _grokBuildPayload(
-            _applyBodyStreamOption(
-              account: account,
-              config: config,
-              body: body,
-              stream: stream,
-              nativeFormat: nativeFormat,
-            ),
-          )
-        : useConverse
-        ? AwsBedrockConverseAdapter.toConverse(body)
-        : account.connectorType == 'antigravity'
-        ? _antigravityPayload(account, credential, modelId, body)
-        : _isVertexImagen(
-            account,
-            modelId,
-            config: config,
-            nativeFormat: nativeFormat,
-          )
-        ? _vertexImagenPayload(body)
-        : _applyBodyStreamOption(
-            account: account,
-            config: config,
-            body: account.connectorType == 'aihorde'
-                ? _aiHordeChatBody(connectorBody)
-                : connectorBody,
-            stream: upstreamStream,
-            nativeFormat: nativeFormat,
-          );
+            ? _grokBuildPayload(
+                _applyBodyStreamOption(
+                  account: account,
+                  config: config,
+                  body: body,
+                  stream: stream,
+                  nativeFormat: nativeFormat,
+                ),
+              )
+            : useConverse
+                ? AwsBedrockConverseAdapter.toConverse(body)
+                : account.connectorType == 'antigravity'
+                    ? _antigravityPayload(account, credential, modelId, body)
+                    : _isVertexImagen(
+                        account,
+                        modelId,
+                        config: config,
+                        nativeFormat: nativeFormat,
+                      )
+                        ? _vertexImagenPayload(body)
+                        : _applyBodyStreamOption(
+                            account: account,
+                            config: config,
+                            body: account.connectorType == 'aihorde'
+                                ? _aiHordeChatBody(connectorBody)
+                                : connectorBody,
+                            stream: upstreamStream,
+                            nativeFormat: nativeFormat,
+                          );
 
     Object? requestBody = baseRequestBody;
     if (account.connectorType == 'amazon-q' && requestBody is Map) {
       final arn = _credentialBundleString(credential, const ['profileArn']);
-      requestBody = Map<String, dynamic>.from(requestBody)..remove('profileArn');
+      requestBody = Map<String, dynamic>.from(requestBody)
+        ..remove('profileArn');
       if (arn != null) requestBody['profileArn'] = arn;
     }
     if (_isOmniRoute(account)) {
@@ -9955,7 +10460,8 @@ class LlmNativeRequestBuilder {
           }
         }
       }
-      if (account.connectorType == 'codex-device') payload['instructions'] ??= '';
+      if (account.connectorType == 'codex-device')
+        payload['instructions'] ??= '';
       payload['store'] = false;
       payload['stream'] = true;
       requestBody = payload;
@@ -9987,14 +10493,13 @@ class LlmNativeRequestBuilder {
 
     final agentRouterAnthropic =
         account.connectorType == 'openai-compatibility' &&
-        config['providerPresetId'] == 'agentrouter' &&
-        _apiProtocolForNativeFormat(nativeFormat) == 'anthropic.messages';
+            config['providerPresetId'] == 'agentrouter' &&
+            _apiProtocolForNativeFormat(nativeFormat) == 'anthropic.messages';
     if (agentRouterAnthropic) {
       if (requestBody is! Map || secret.trim().isEmpty) {
         throw const LlmAccountConnectorException();
       }
-      final sessionId =
-          conversationId != null &&
+      final sessionId = conversationId != null &&
               RegExp(
                 r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
               ).hasMatch(conversationId)
@@ -10005,8 +10510,7 @@ class LlmNativeRequestBuilder {
             .convert(utf8.encode('stroom-agentrouter:$label:${account.id}'))
             .toString()
             .substring(0, 32);
-        final hex =
-            '${digest.substring(0, 12)}4${digest.substring(13, 16)}'
+        final hex = '${digest.substring(0, 12)}4${digest.substring(13, 16)}'
             '${'89ab'[int.parse(digest[16], radix: 16) & 3]}'
             '${digest.substring(17)}';
         return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
@@ -10021,15 +10525,14 @@ class LlmNativeRequestBuilder {
       final systemBlocks = originalSystem is List
           ? List<dynamic>.from(originalSystem)
           : originalSystem is String
-          ? <dynamic>[
-              {'type': 'text', 'text': originalSystem},
-            ]
-          : <dynamic>[];
+              ? <dynamic>[
+                  {'type': 'text', 'text': originalSystem},
+                ]
+              : <dynamic>[];
       systemBlocks.insertAll(0, [
         {
           'type': 'text',
-          'text':
-              'x-anthropic-billing-header: cc_version='
+          'text': 'x-anthropic-billing-header: cc_version='
               '${(agentRouterClaudeVersion ?? const AgentRouterClaudeClientVersion('2.1.280')).billingVersion}; '
               'cc_entrypoint=cli; cch=00000;',
         },
@@ -10067,21 +10570,20 @@ class LlmNativeRequestBuilder {
           if (!fieldOrder.contains(entry.key)) entry.key: entry.value,
       };
       final serialized = jsonEncode(orderedPayload);
-      final signature =
-          (xxHash64(
-                    utf8.encode(serialized),
-                    seed: BigInt.parse('6e52736ac806831e', radix: 16),
-                  ) &
-                  BigInt.from(0xfffff))
-              .toRadixString(16)
-              .padLeft(5, '0');
+      final signature = (xxHash64(
+                utf8.encode(serialized),
+                seed: BigInt.parse('6e52736ac806831e', radix: 16),
+              ) &
+              BigInt.from(0xfffff))
+          .toRadixString(16)
+          .padLeft(5, '0');
       requestBody = serialized.replaceFirst('cch=00000;', 'cch=$signature;');
-      final agentRouterVersion =
-          agentRouterClaudeVersion ??
+      final agentRouterVersion = agentRouterClaudeVersion ??
           const AgentRouterClaudeClientVersion('2.1.280');
       headers.addAll({
         'Accept': 'application/json',
-        'anthropic-beta': 'claude-code-20250219,interleaved-thinking-2025-05-14,effort-2025-11-24',
+        'anthropic-beta':
+            'claude-code-20250219,interleaved-thinking-2025-05-14,effort-2025-11-24',
         'anthropic-dangerous-direct-browser-access': 'true',
         'anthropic-version': '2023-06-01',
         'User-Agent': agentRouterVersion.userAgent,
@@ -10176,13 +10678,13 @@ class LlmNativeRequestBuilder {
         final content = switch (rawContent) {
           String value => value,
           Iterable values => values.map((part) {
-            if (part is! Map ||
-                !const {'text', 'input_text'}.contains(part['type']) ||
-                part['text'] is! String) {
-              throw const LlmAccountConnectorException();
-            }
-            return part['text'] as String;
-          }).join(),
+              if (part is! Map ||
+                  !const {'text', 'input_text'}.contains(part['type']) ||
+                  part['text'] is! String) {
+                throw const LlmAccountConnectorException();
+              }
+              return part['text'] as String;
+            }).join(),
           null => '',
           _ => throw const LlmAccountConnectorException(),
         };
@@ -10275,49 +10777,51 @@ class LlmNativeRequestBuilder {
     LlmAccount account,
     Map<String, dynamic> config,
     String? nativeFormat,
-  ) => switch (account.connectorType) {
-    'gemini' || 'aistudio' => nativeFormat == 'openai.chat_completions',
-    'bedrock' || 'ollama' => nativeFormat != null,
-    'azure-ai' ||
-    'azure-openai' ||
-    'codex-device' ||
-    'codex' ||
-    'claude' ||
-    'kimi-coding' ||
-    'minimax-code' ||
-    'minimax-code-cn' ||
-    'inf-code' ||
-    'freebuff' ||
-    'mistral-vibe' ||
-    'megabrain' ||
-    'kilocode' ||
-    'kimi' ||
-    'kimi-ai' ||
-    'kimi.ai' ||
-    'xai' ||
-    'grok-cli' ||
-    'xai-oauth' ||
-    'meta' ||
-    'muse-code' ||
-    'codebuddy-cn' ||
-    'codebuddy-intl' ||
-    'workbuddy' ||
-    'github' ||
-    'ghe-copilot' ||
-    'gemini-interactions' ||
-    'openai-compatibility' ||
-    'openai-api' ||
-    'openference' ||
-    'openference-api' ||
-    'cline' ||
-    'clinepass' ||
-    'opencode-go' ||
-    'opencode-zen' ||
-    'qoder' => true,
-    final id when regionalApiRoutes.containsKey(id) => true,
-    'vertex' => _usesVertexInteractions(config, nativeFormat),
-    _ => false,
-  };
+  ) =>
+      switch (account.connectorType) {
+        'gemini' || 'aistudio' => nativeFormat == 'openai.chat_completions',
+        'bedrock' || 'ollama' => nativeFormat != null,
+        'azure-ai' ||
+        'azure-openai' ||
+        'codex-device' ||
+        'codex' ||
+        'claude' ||
+        'kimi-coding' ||
+        'minimax-code' ||
+        'minimax-code-cn' ||
+        'inf-code' ||
+        'freebuff' ||
+        'mistral-vibe' ||
+        'megabrain' ||
+        'kilocode' ||
+        'kimi' ||
+        'kimi-ai' ||
+        'kimi.ai' ||
+        'xai' ||
+        'grok-cli' ||
+        'xai-oauth' ||
+        'meta' ||
+        'muse-code' ||
+        'codebuddy-cn' ||
+        'codebuddy-intl' ||
+        'workbuddy' ||
+        'github' ||
+        'ghe-copilot' ||
+        'gemini-interactions' ||
+        'openai-compatibility' ||
+        'openai-api' ||
+        'openference' ||
+        'openference-api' ||
+        'cline' ||
+        'clinepass' ||
+        'opencode-go' ||
+        'opencode-zen' ||
+        'qoder' =>
+          true,
+        final id when regionalApiRoutes.containsKey(id) => true,
+        'vertex' => _usesVertexInteractions(config, nativeFormat),
+        _ => false,
+      };
 
   static String _credentialValue(LlmAccount account, String? credential) {
     if (account.authType == 'cookie') return _CookieAuth.value(credential);
@@ -10337,26 +10841,25 @@ class LlmNativeRequestBuilder {
       final candidates = switch (account.authType) {
         'api_key' => const ['api_key', 'apiKey', 'key'],
         'setup_token' => const [
-          'setup_token',
-          'setupToken',
-          'access_token',
-          'accessToken',
-        ],
-        'oauth' =>
-          account.connectorType == 'qoder'
-              ? const ['api_key', 'apiKey']
-              : account.connectorType == 'devin'
-              ? const ['session_token']
-              : account.connectorType == 'meta' ||
-                    account.connectorType == 'muse-code'
-              ? const ['api_key', 'apiKey', 'access_token', 'accessToken']
-              : const ['access_token', 'accessToken'],
+            'setup_token',
+            'setupToken',
+            'access_token',
+            'accessToken',
+          ],
+        'oauth' => account.connectorType == 'qoder'
+            ? const ['api_key', 'apiKey']
+            : account.connectorType == 'devin'
+                ? const ['session_token']
+                : account.connectorType == 'meta' ||
+                        account.connectorType == 'muse-code'
+                    ? const ['api_key', 'apiKey', 'access_token', 'accessToken']
+                    : const ['access_token', 'accessToken'],
         'session_token' => const [
-          'session_token',
-          'sessionToken',
-          'access_token',
-          'accessToken',
-        ],
+            'session_token',
+            'sessionToken',
+            'access_token',
+            'accessToken',
+          ],
         'service_account' => const ['access_token', 'accessToken'],
         _ => const <String>[],
       };
@@ -10437,8 +10940,7 @@ class LlmNativeRequestBuilder {
       if (decoded is! Map) return null;
       final serviceAccount = decoded['service_account'];
       for (final key in keys) {
-        final value =
-            decoded[key] ??
+        final value = decoded[key] ??
             (serviceAccount is Map ? serviceAccount[key] : null);
         if (value is String && value.trim().isNotEmpty) return value.trim();
       }
@@ -10464,13 +10966,11 @@ class LlmNativeRequestBuilder {
     payload['userAgent'] = 'antigravity';
     var requestType = payload['requestType'];
     if (requestType is! String || requestType.trim().isEmpty) {
-      requestType = modelId.toLowerCase().contains('image')
-          ? 'image_gen'
-          : 'agent';
+      requestType =
+          modelId.toLowerCase().contains('image') ? 'image_gen' : 'agent';
       payload['requestType'] = requestType;
     }
-    final projectId =
-        _configString(account.endpointConfig, 'projectId') ??
+    final projectId = _configString(account.endpointConfig, 'projectId') ??
         _projectIdFromCredential(credential);
     if (projectId == null || projectId.isEmpty) {
       payload.remove('project');
@@ -10565,8 +11065,8 @@ class LlmNativeRequestBuilder {
     String? amazonQRegion;
     final preserveLegacyOcrEndpoint =
         account.connectorType == 'openai-compatibility' &&
-        config['legacyOcrFullEndpoint'] == true &&
-        nativeFormat == null;
+            config['legacyOcrFullEndpoint'] == true &&
+            nativeFormat == null;
     if (account.connectorType == 'cloudflare-ai') {
       final accountId = _configString(config, 'cloudflareAccountId');
       if (accountId == null) throw const LlmAccountConnectorException();
@@ -10579,8 +11079,7 @@ class LlmNativeRequestBuilder {
     if (account.connectorType == 'azure-ai' ||
         account.connectorType == 'azure-openai') {
       final deploymentId = _configString(config, 'azureDeploymentId');
-      final apiVersion =
-          _configString(config, 'apiVersion') ??
+      final apiVersion = _configString(config, 'apiVersion') ??
           AzureOpenAiEndpoint.defaultApiVersion;
       if (deploymentId == null || deploymentId != modelId) {
         throw const LlmAccountConnectorException();
@@ -10596,7 +11095,8 @@ class LlmNativeRequestBuilder {
           'anthropic' when resource.host.endsWith('.services.ai.azure.com') =>
             '/anthropic/v1/messages',
           'responses' => '/openai/v1/responses',
-          null || 'openai.chat_completions' =>
+          null ||
+          'openai.chat_completions' =>
             apiVersion == 'v1' ? '/openai/v1/chat/completions' : null,
           _ => throw const LlmAccountConnectorException(),
         };
@@ -10608,7 +11108,8 @@ class LlmNativeRequestBuilder {
     switch (account.connectorType) {
       case 'amazon-q':
         amazonQRegion = _amazonQRegion(account, {
-          'profileArn': _credentialBundleString(credential, const ['profileArn']),
+          'profileArn':
+              _credentialBundleString(credential, const ['profileArn']),
           'region': _credentialBundleString(credential, const [
             'region',
             'regionId',
@@ -10617,8 +11118,10 @@ class LlmNativeRequestBuilder {
         });
         final target = AmazonQConnector.chatUri(
           amazonQRegion,
-          kiro: _credentialBundleString(credential, const ['profileArn']) != null ||
-              _credentialBundleString(credential, const ['authMethod']) == 'builder-id',
+          kiro: _credentialBundleString(credential, const ['profileArn']) !=
+                  null ||
+              _credentialBundleString(credential, const ['authMethod']) ==
+                  'builder-id',
         );
         baseUrl = target.origin;
         path = target.path;
@@ -10744,8 +11247,7 @@ class LlmNativeRequestBuilder {
         if (nativeFormat == 'openai.chat_completions') {
           path = '/v1beta/openai/chat/completions';
         } else if (nativeFormat == null) {
-          path =
-              '/v1beta/models/${Uri.encodeComponent(modelId)}:'
+          path = '/v1beta/models/${Uri.encodeComponent(modelId)}:'
               '${stream ? 'streamGenerateContent' : 'generateContent'}';
           if (stream) query = 'alt=sse';
         } else {
@@ -10774,9 +11276,8 @@ class LlmNativeRequestBuilder {
           }
           path = '/v1/messages';
         } else {
-          path = nativeFormat == 'responses'
-              ? '/responses'
-              : '/chat/completions';
+          path =
+              nativeFormat == 'responses' ? '/responses' : '/chat/completions';
         }
       case 'command-code':
         baseUrl = _baseUrl(config, kCommandCodeBaseUrl);
@@ -10816,8 +11317,7 @@ class LlmNativeRequestBuilder {
         baseUrl =
             'https://${awsRegionalEndpointHost('bedrock-runtime', region)}';
         if (nativeFormat == null) {
-          path =
-              '/model/${Uri.encodeComponent(modelId)}/'
+          path = '/model/${Uri.encodeComponent(modelId)}/'
               '${stream ? 'converse-stream' : 'converse'}';
         } else {
           if (!bedrockCompatibilityFormats(
@@ -10847,8 +11347,7 @@ class LlmNativeRequestBuilder {
           _ => throw const LlmAccountConnectorException(),
         };
       case 'vertex-partner':
-        final projectId =
-            _configString(config, 'projectId') ??
+        final projectId = _configString(config, 'projectId') ??
             _projectIdFromCredential(credential);
         if (projectId == null ||
             !RegExp(r'^[a-z][a-z0-9-]{4,28}[a-z0-9]$').hasMatch(projectId)) {
@@ -10867,14 +11366,12 @@ class LlmNativeRequestBuilder {
                 ? 'https://aiplatform.googleapis.com'
                 : 'https://$location-aiplatform.googleapis.com',
           );
-          path =
-              '/v1/projects/$encodedProject/locations/'
+          path = '/v1/projects/$encodedProject/locations/'
               '${Uri.encodeComponent(location)}/publishers/anthropic/models/'
               '$model:rawPredict';
         } else {
           baseUrl = _baseUrl(config, 'https://aiplatform.googleapis.com');
-          path =
-              '/v1/projects/$encodedProject/locations/global/'
+          path = '/v1/projects/$encodedProject/locations/global/'
               'endpoints/openapi/chat/completions';
         }
         if (account.authType == 'api_key') {
@@ -10887,14 +11384,13 @@ class LlmNativeRequestBuilder {
         break;
       case 'vertex':
         if (_usesVertexInteractions(config, nativeFormat)) {
-          final projectId =
-              _configString(config, 'projectId') ??
+          final projectId = _configString(config, 'projectId') ??
               _projectIdFromCredential(credential);
           baseUrl = _baseUrl(config, 'https://aiplatform.googleapis.com');
           path = projectId == null || projectId.isEmpty
               ? '/v1beta1/interactions'
               : '/v1beta1/projects/${Uri.encodeComponent(projectId)}'
-                    '/locations/global/interactions';
+                  '/locations/global/interactions';
           if (stream) query = 'alt=sse';
           break;
         }
@@ -10908,26 +11404,23 @@ class LlmNativeRequestBuilder {
               ? 'https://aiplatform.googleapis.com'
               : 'https://$location-aiplatform.googleapis.com',
         );
-        final projectId =
-            _configString(config, 'projectId') ??
+        final projectId = _configString(config, 'projectId') ??
             _projectIdFromCredential(credential);
         final model = Uri.encodeComponent(modelId);
-        final action =
-            _isVertexImagen(
-              account,
-              modelId,
-              config: config,
-              nativeFormat: nativeFormat,
-            )
+        final action = _isVertexImagen(
+          account,
+          modelId,
+          config: config,
+          nativeFormat: nativeFormat,
+        )
             ? 'predict'
             : stream
-            ? 'streamGenerateContent'
-            : 'generateContent';
+                ? 'streamGenerateContent'
+                : 'generateContent';
         if (projectId == null || projectId.isEmpty) {
           path = '/v1/publishers/google/models/$model:$action';
         } else {
-          path =
-              '/v1/projects/${Uri.encodeComponent(projectId)}'
+          path = '/v1/projects/${Uri.encodeComponent(projectId)}'
               '/locations/${Uri.encodeComponent(location)}'
               '/publishers/google/models/$model:$action';
         }
@@ -10935,9 +11428,10 @@ class LlmNativeRequestBuilder {
       case 'openai-compatibility':
         final presetId = config['providerPresetId'];
         final featured = featuredAccountPreset(config);
-        final preset = featured ?? findLlmOpenAiProviderPreset(
-          presetId is String ? presetId : null,
-        );
+        final preset = featured ??
+            findLlmOpenAiProviderPreset(
+              presetId is String ? presetId : null,
+            );
         final protocol = _apiProtocolForNativeFormat(nativeFormat);
         final route = preset?.protocolRoutes[protocol];
         final configuredBase = _baseUrl(config, '');
@@ -10951,10 +11445,10 @@ class LlmNativeRequestBuilder {
         } else {
           if (route == null) throw const LlmAccountConnectorException();
           // Both native and OpenAI-compatible Mistral Chat URLs are valid.
-          baseUrl = featured.id == 'mistral' &&
-                  protocol == 'openai.chat_completions'
-              ? configuredBase
-              : route.endpoint;
+          baseUrl =
+              featured.id == 'mistral' && protocol == 'openai.chat_completions'
+                  ? configuredBase
+                  : route.endpoint;
         }
         final baseUri = Uri.tryParse(baseUrl);
         if (baseUri == null ||
@@ -10967,12 +11461,12 @@ class LlmNativeRequestBuilder {
         final endpointPath = baseUri.path.replaceFirst(RegExp(r'/+$'), '');
         final desiredPath =
             switch (LlmNativeRequestBuilder._apiProtocolForNativeFormat(
-              nativeFormat,
-            )) {
-              'openai.responses' => '/responses',
-              'anthropic.messages' => '/messages',
-              _ => '/chat/completions',
-            };
+          nativeFormat,
+        )) {
+          'openai.responses' => '/responses',
+          'anthropic.messages' => '/messages',
+          _ => '/chat/completions',
+        };
         if (preserveLegacyOcrEndpoint) {
           path = '';
         } else {
@@ -10981,9 +11475,8 @@ class LlmNativeRequestBuilder {
             '/responses',
             '/messages',
           ];
-          final currentSuffix = endpointSuffixes
-              .where(endpointPath.endsWith)
-              .firstOrNull;
+          final currentSuffix =
+              endpointSuffixes.where(endpointPath.endsWith).firstOrNull;
           if (currentSuffix == desiredPath) {
             path = '';
           } else {
@@ -11007,9 +11500,8 @@ class LlmNativeRequestBuilder {
     }
     final usesProtocolSpecificQwenBase =
         account.connectorType == 'qwen-cloud' ||
-        account.connectorType == 'qwen-cloud-token-plan';
-    final base =
-        account.connectorType == 'amazon-q' ||
+            account.connectorType == 'qwen-cloud-token-plan';
+    final base = account.connectorType == 'amazon-q' ||
             account.connectorType == 'aihorde' ||
             account.connectorType == 'uncloseai' ||
             account.connectorType == 'openai-compatibility' ||
@@ -11057,10 +11549,8 @@ class LlmNativeRequestBuilder {
   }
 
   static bool _isLoopbackHost(String host) {
-    final normalized = host
-        .toLowerCase()
-        .replaceAll('[', '')
-        .replaceAll(']', '');
+    final normalized =
+        host.toLowerCase().replaceAll('[', '').replaceAll(']', '');
     if (normalized == 'localhost' || normalized == '::1') return true;
     final octets = normalized.split('.');
     if (octets.length != 4 || octets.first != '127') return false;
@@ -11075,8 +11565,7 @@ class LlmNativeRequestBuilder {
     final gheHost = gheText == null ? null : Uri.tryParse(gheText)?.host;
     final hostParts = host.split('.');
     final gheParts = (gheHost ?? '').split('.');
-    final sharesRegisteredDomain =
-        hostParts.length >= 2 &&
+    final sharesRegisteredDomain = hostParts.length >= 2 &&
         gheParts.length >= 2 &&
         hostParts.skip(1).join('.') == gheParts.skip(1).join('.');
     return host.endsWith('.githubcopilot.com') ||
@@ -11149,9 +11638,8 @@ class LlmNativeRequestBuilder {
     }
     if (body.containsKey('sampleCount')) {
       final value = body['sampleCount'];
-      parameters['sampleCount'] = value is num
-          ? value.toInt()
-          : int.tryParse(value.toString()) ?? 0;
+      parameters['sampleCount'] =
+          value is num ? value.toInt() : int.tryParse(value.toString()) ?? 0;
     }
     final instance = <String, dynamic>{'prompt': prompt};
     if (body.containsKey('negativePrompt')) {
@@ -11191,8 +11679,7 @@ class LlmNativeRequestBuilder {
         base.scheme != 'https') {
       throw const LlmAccountConnectorException();
     }
-    final supportsCustomApiKeyEndpoint =
-        account.authType == 'api_key' &&
+    final supportsCustomApiKeyEndpoint = account.authType == 'api_key' &&
         {
           'codex',
           'claude',
@@ -11233,7 +11720,8 @@ class LlmNativeRequestBuilder {
       'meta' || 'muse-code' => host == 'api.meta.ai',
       'gemini' ||
       'gemini-interactions' ||
-      'aistudio' => host == 'generativelanguage.googleapis.com',
+      'aistudio' =>
+        host == 'generativelanguage.googleapis.com',
       'openai-api' => host == 'api.openai.com',
       'openference' || 'openference-api' => host == 'api.openference.com',
       'opencode-go' || 'opencode-zen' => host == 'opencode.ai',
@@ -11241,26 +11729,26 @@ class LlmNativeRequestBuilder {
       'aihorde' => host == 'oai.aihorde.net',
       'uncloseai' => host == 'hermes.ai.unturf.com',
       'azure-ai' ||
-      'azure-openai' => AzureOpenAiEndpoint.isAzureResourceHost(host),
+      'azure-openai' =>
+        AzureOpenAiEndpoint.isAzureResourceHost(host),
       final id when regionalApiRoutes.containsKey(id) =>
         regionalApiRoutes[id]!.hosts.contains(host),
-      'qwen-cloud' =>
-        _qwenCloudRegions
-            .map((region) => '$region.maas.qwencloudapi.com')
-            .contains(host),
+      'qwen-cloud' => _qwenCloudRegions
+          .map((region) => '$region.maas.qwencloudapi.com')
+          .contains(host),
       'qwen-cloud-token-plan' => host == 'token-plan.maas.qwencloudapi.com',
       'bedrock' => host == bedrockHost,
-      'amazon-q' =>
-        AmazonQConnector.isSupportedRegion(
-              amazonQRegion ??
-                  _configString(account.endpointConfig, 'region') ??
-                  '',
-            ) &&
-            (host == 'q.${amazonQRegion ?? _configString(account.endpointConfig, 'region')}.amazonaws.com' ||
-                (amazonQRegion == 'us-east-1' && host == 'codewhisperer.us-east-1.amazonaws.com')),
-      'vertex' || 'vertex-partner' =>
-        host == 'aiplatform.googleapis.com' ||
-            host == '$location-aiplatform.googleapis.com',
+      'amazon-q' => AmazonQConnector.isSupportedRegion(
+            amazonQRegion ??
+                _configString(account.endpointConfig, 'region') ??
+                '',
+          ) &&
+          (host ==
+                  'q.${amazonQRegion ?? _configString(account.endpointConfig, 'region')}.amazonaws.com' ||
+              (amazonQRegion == 'us-east-1' &&
+                  host == 'codewhisperer.us-east-1.amazonaws.com')),
+      'vertex' || 'vertex-partner' => host == 'aiplatform.googleapis.com' ||
+          host == '$location-aiplatform.googleapis.com',
       _ => false,
     };
     if (!allowed) throw const LlmAccountConnectorException();
@@ -11522,15 +12010,16 @@ LlmConnectorObservation parseLlmConnectorHeaderObservation(
 LlmConnectorObservation mergeLlmConnectorObservations(
   LlmConnectorObservation first,
   LlmConnectorObservation second,
-) => LlmConnectorObservation(
-  requestUsage: second.requestUsage.isKnown
-      ? second.requestUsage
-      : first.requestUsage,
-  remainingQuota: second.remainingQuota.isKnown
-      ? second.remainingQuota
-      : first.remainingQuota,
-  quotaSignals: {...first.quotaSignals, ...second.quotaSignals},
-);
+) =>
+    LlmConnectorObservation(
+      requestUsage: second.requestUsage.isKnown
+          ? second.requestUsage
+          : first.requestUsage,
+      remainingQuota: second.remainingQuota.isKnown
+          ? second.remainingQuota
+          : first.remainingQuota,
+      quotaSignals: {...first.quotaSignals, ...second.quotaSignals},
+    );
 
 class LlmConnectorSseObservationAccumulator {
   final String connectorType;
@@ -11678,8 +12167,7 @@ LlmConnectorObservation _parseDevinConnectUsage(
 
   while (offset + 5 <= response.length) {
     final flag = response[offset];
-    final length =
-        (response[offset + 1] << 24) |
+    final length = (response[offset + 1] << 24) |
         (response[offset + 2] << 16) |
         (response[offset + 3] << 8) |
         response[offset + 4];
@@ -11716,7 +12204,7 @@ LlmConnectorObservation _parseDevinConnectUsage(
 }
 
 ({num? promptTokens, num? completionTokens, num? cachedTokens})
-_parseDevinFrameUsage(Uint8List payload) {
+    _parseDevinFrameUsage(Uint8List payload) {
   var offset = 0;
   num? promptTokens;
   num? completionTokens;
@@ -11761,7 +12249,7 @@ _parseDevinFrameUsage(Uint8List payload) {
 }
 
 ({num? promptTokens, num? completionTokens, num? cachedTokens})
-_parseDevinUsage(Uint8List payload) {
+    _parseDevinUsage(Uint8List payload) {
   var offset = 0;
   num? promptTokens;
   num? completionTokens;
@@ -11798,7 +12286,7 @@ _parseDevinUsage(Uint8List payload) {
 }
 
 ({num? promptTokens, num? completionTokens, num? cachedTokens})
-_parseDevinDimensionGroup(Uint8List payload) {
+    _parseDevinDimensionGroup(Uint8List payload) {
   var offset = 0;
   String? title;
   final metrics = <String, num>{};

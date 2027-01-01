@@ -184,7 +184,15 @@ void main() {
 
       // The test binding starts in the resumed state; transition through
       // paused so the resumed observer callback is delivered.
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
 
       var dialogShown = false;

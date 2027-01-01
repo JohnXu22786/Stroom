@@ -93,10 +93,31 @@ class LlmConnectorResponse {
 /// path, authentication headers, and request body; no protocol conversion is
 /// performed here.
 class LlmConnectorHttpClient {
-  static const nativeCookieEvents = {conolBase, huggingChatBase, yuanbaoBase, museBase, geminiWebBase, claudeWebBase, arenaBase, notrackBase, blackboxBase, hyperAgentBase, poeWebBase, innerAiBase, notionBase, dolaBase, grokBase, perplexityBase, vercelBase, t3Base};
+  static const nativeCookieEvents = {
+    conolBase,
+    huggingChatBase,
+    yuanbaoBase,
+    museBase,
+    geminiWebBase,
+    claudeWebBase,
+    arenaBase,
+    notrackBase,
+    blackboxBase,
+    hyperAgentBase,
+    poeWebBase,
+    innerAiBase,
+    notionBase,
+    dolaBase,
+    grokBase,
+    perplexityBase,
+    vercelBase,
+    t3Base
+  };
   final LlmAccountConnectorService accountService;
   final Dio _dio;
-  final Future<RealtimeChannelConnection> Function(Uri,Map<String,String>,Duration,{bool followRedirects}) ucSocket;
+  final Future<RealtimeChannelConnection> Function(
+      Uri, Map<String, String>, Duration,
+      {bool followRedirects}) ucSocket;
   final CopilotSocketOpener copilotSocket;
   final HttpClientAdapter Function()? syntxTransport;
   final LlmNativeRequestBuilder _requestBuilder;
@@ -259,7 +280,8 @@ class LlmConnectorHttpClient {
     if ((account.authType == 'cookie' || storedAccount.authType == 'cookie') &&
         (storedAccount.authType != account.authType ||
             storedAccount.credentialRef != account.credentialRef ||
-            storedAccount.endpointConfig['baseUrl'] != account.endpointConfig['baseUrl'])) {
+            storedAccount.endpointConfig['baseUrl'] !=
+                account.endpointConfig['baseUrl'])) {
       throw const LlmConnectorAuthenticationRequired();
     }
     if (visibleSites.containsKey(storedAccount.connectorType)) {
@@ -267,47 +289,80 @@ class LlmConnectorHttpClient {
     }
     if (storedAccount.connectorType == 'm365-graph') {
       final session = accountService.graphSession(account.id);
-      if (account.credentialRef != session.reference || storedAccount.credentialRef != session.reference ||
-          account.authType != 'graph_delegated' || storedAccount.authType != account.authType ||
-          !stream || modelId != 'm365-copilot' || body is! Map || body['model'] != modelId) {
+      if (account.credentialRef != session.reference ||
+          storedAccount.credentialRef != session.reference ||
+          account.authType != 'graph_delegated' ||
+          storedAccount.authType != account.authType ||
+          !stream ||
+          modelId != 'm365-copilot' ||
+          body is! Map ||
+          body['model'] != modelId) {
         throw const LlmConnectorHttpException();
       }
       conolPrompt(body);
-      final messages = [for (final m in body['messages'] as List) Map<String,dynamic>.from(m as Map)];
+      final messages = [
+        for (final m in body['messages'] as List)
+          Map<String, dynamic>.from(m as Map)
+      ];
       Stream<AIStreamEvent> graphEvents() async* {
         final auth = accountService.graphHttp();
         try {
-          final provider = await M365GraphChatProvider.fromSession(session: session,
-              authorizationClient: auth, client: _dio, timeZone: 'UTC');
-          if ((await accountService.getAccount(account.id))?.credentialRef != session.reference) {
+          final provider = await M365GraphChatProvider.fromSession(
+              session: session,
+              authorizationClient: auth,
+              client: _dio,
+              timeZone: 'UTC');
+          if ((await accountService.getAccount(account.id))?.credentialRef !=
+              session.reference) {
             throw const LlmConnectorAuthenticationRequired();
           }
-          if (cancelToken?.isCancelled == true) throw const LlmConnectorRequestCancelled();
+          if (cancelToken?.isCancelled == true)
+            throw const LlmConnectorRequestCancelled();
           markRequestSent();
           await waitForRequestSentMarker();
-          yield* provider.chatStream(messages, model: modelId, cancelToken: cancelToken);
-        } finally { auth.close(); }
+          yield* provider.chatStream(messages,
+              model: modelId, cancelToken: cancelToken);
+        } finally {
+          auth.close();
+        }
       }
-      return LlmConnectorResponse(statusCode: 200, body: graphEvents(), observation: LlmConnectorObservation());
+
+      return LlmConnectorResponse(
+          statusCode: 200,
+          body: graphEvents(),
+          observation: LlmConnectorObservation());
     }
-    if (LlmConnectorRegistry.isTextOnlyWebsiteSession(storedAccount.connectorType)) {
+    if (LlmConnectorRegistry.isTextOnlyWebsiteSession(
+        storedAccount.connectorType)) {
       final saved = storedAccount;
       if (account.credentialRef != saved.credentialRef ||
-          account.authType != 'session_token' || saved.authType != account.authType) {
+          account.authType != 'session_token' ||
+          saved.authType != account.authType) {
         throw const LlmConnectorAuthenticationRequired();
       }
       if (!stream || body is! Map || body['model'] != modelId) {
         throw const LlmConnectorHttpException();
       }
       final prompt = conolPrompt(body);
-      final messages = const {'chatplayground', 'adapta-web', 'venice-web', 'uc'}.contains(saved.connectorType) ? [
-        for (final m in body['messages'] as List)
-          <String,String>{'role': m['role'] as String, 'content': m['content'] as String},
-      ] : null;
+      final messages = const {
+        'chatplayground',
+        'adapta-web',
+        'venice-web',
+        'uc'
+      }.contains(saved.connectorType)
+          ? [
+              for (final m in body['messages'] as List)
+                <String, String>{
+                  'role': m['role'] as String,
+                  'content': m['content'] as String
+                },
+            ]
+          : null;
       final token = cancelToken ?? CancelToken();
       Future<LlmAccount> checkedSession() async {
         final current = await accountService.getAccount(saved.id);
-        if (current == null || current.credentialRef != saved.credentialRef ||
+        if (current == null ||
+            current.credentialRef != saved.credentialRef ||
             current.status == LlmAccountStatus.paused ||
             current.status == LlmAccountStatus.needsAttention ||
             !current.models.any((m) => m.upstreamModelId == modelId)) {
@@ -315,11 +370,14 @@ class LlmConnectorHttpClient {
         }
         return current;
       }
+
       Future<String> credential() async {
-        final secret = await accountService.readWebsiteSession(await checkedSession());
+        final secret =
+            await accountService.readWebsiteSession(await checkedSession());
         await checkedSession();
         return secret;
       }
+
       Stream<AIStreamEvent> events() async* {
         if (token.isCancelled) throw const LlmConnectorRequestCancelled();
         late void Function() rejectAccess;
@@ -328,6 +386,7 @@ class LlmConnectorHttpClient {
           rejectAccess = accountService.websiteRejectionHandler(saved, access);
           return access;
         }
+
         final session = await requestCredential();
         await onRequestSent?.call();
         try {
@@ -336,7 +395,8 @@ class LlmConnectorHttpClient {
             try {
               text = await sendPromptQl(_dio, session, token, () async {
                 await checkedSession();
-                if (token.isCancelled) throw const LlmConnectorRequestCancelled();
+                if (token.isCancelled)
+                  throw const LlmConnectorRequestCancelled();
               }, modelId, prompt);
             } catch (_) {
               if (token.isCancelled) throw const LlmConnectorRequestCancelled();
@@ -346,65 +406,104 @@ class LlmConnectorHttpClient {
             return;
           }
           if (saved.connectorType == 'venice-web') {
-            await for (final event in sendVeniceWeb(client: _dio, token: token,
-                credential: credential, model: modelId, messages: messages!,
-                grantedModels: saved.models.map((m) => m.upstreamModelId).toSet())) {
+            await for (final event in sendVeniceWeb(
+                client: _dio,
+                token: token,
+                credential: credential,
+                model: modelId,
+                messages: messages!,
+                grantedModels:
+                    saved.models.map((m) => m.upstreamModelId).toSet())) {
               yield event;
             }
             return;
           }
           if (saved.connectorType == 'uc') {
-            await for (final event in sendUcPersona(uid: ucSessionUid(session),
-                model: modelId, grantedModels: saved.models.map((m)=>m.upstreamModelId).toSet(),
-                messages: messages!, credential: credential, cancelToken: token, connect: ucSocket)) {
+            await for (final event in sendUcPersona(
+                uid: ucSessionUid(session),
+                model: modelId,
+                grantedModels:
+                    saved.models.map((m) => m.upstreamModelId).toSet(),
+                messages: messages!,
+                credential: credential,
+                cancelToken: token,
+                connect: ucSocket)) {
               yield event;
             }
             return;
           }
           if (saved.connectorType == 'adapta-web') {
-            await for (final event in sendAdapta(client: _dio, token: token,
-                sessionToken: credential, model: modelId, messages: messages!)) {
+            await for (final event in sendAdapta(
+                client: _dio,
+                token: token,
+                sessionToken: credential,
+                model: modelId,
+                messages: messages!)) {
               yield event;
             }
             return;
           }
           if (messages != null) {
-            await for (final text in sendChatPlaygroundRoute(client: _dio, token: token,
-                credential: credential, route: modelId, messages: messages)) {
+            await for (final text in sendChatPlaygroundRoute(
+                client: _dio,
+                token: token,
+                credential: credential,
+                route: modelId,
+                messages: messages)) {
               yield AIStreamEvent(text);
             }
             return;
           }
           if (saved.connectorType == 'copilot-web') {
-            await for (final event in sendCopilotSession(client: _dio,
-                credential: credential, prompt: prompt, model: modelId,
-                cancelToken: token, connect: copilotSocket)) {
+            await for (final event in sendCopilotSession(
+                client: _dio,
+                credential: credential,
+                prompt: prompt,
+                model: modelId,
+                cancelToken: token,
+                connect: copilotSocket)) {
               yield event;
             }
             return;
           }
           if (saved.connectorType == 'copilot-m365-web') {
-            if (modelId != 'm365-web-chat') throw const LlmConnectorHttpException();
-            await for (final event in sendM365Web(session: session, prompt: prompt, credential: requestCredential,
-                token: token, connect: ucSocket)) {
+            if (modelId != 'm365-web-chat')
+              throw const LlmConnectorHttpException();
+            await for (final event in sendM365Web(
+                session: session,
+                prompt: prompt,
+                credential: requestCredential,
+                token: token,
+                connect: ucSocket)) {
               yield event;
             }
             return;
           }
           if (saved.connectorType == 'twinmind') {
-            await for (final event in sendTwinMind(client: _dio, token: token,
-                credential: requestCredential, model: modelId, prompt: prompt)) {
+            await for (final event in sendTwinMind(
+                client: _dio,
+                token: token,
+                credential: requestCredential,
+                model: modelId,
+                prompt: prompt)) {
               yield event;
             }
             return;
           }
-          await for (final event in sendSyntx(openClient: () {
-            final client = Dio(BaseOptions(connectTimeout: const Duration(seconds: 10),
-                receiveTimeout: const Duration(seconds: 60)));
-            if (syntxTransport != null) client.httpClientAdapter = syntxTransport!();
-            return client;
-          }, openStreamTransport: syntxTransport, credential: credential,
-              token: token, model: modelId, prompt: prompt)) {
+          await for (final event in sendSyntx(
+              openClient: () {
+                final client = Dio(BaseOptions(
+                    connectTimeout: const Duration(seconds: 10),
+                    receiveTimeout: const Duration(seconds: 60)));
+                if (syntxTransport != null)
+                  client.httpClientAdapter = syntxTransport!();
+                return client;
+              },
+              openStreamTransport: syntxTransport,
+              credential: credential,
+              token: token,
+              model: modelId,
+              prompt: prompt)) {
             yield event;
           }
         } on LlmConnectorAuthenticationRequired {
@@ -418,12 +517,19 @@ class LlmConnectorHttpClient {
           throw const LlmConnectorHttpException();
         }
       }
-      return LlmConnectorResponse(statusCode: 200, body: events(), observation: LlmConnectorObservation());
+
+      return LlmConnectorResponse(
+          statusCode: 200,
+          body: events(),
+          observation: LlmConnectorObservation());
     }
     final cookieBase = storedAccount.endpointConfig['baseUrl'];
-    if (storedAccount.authType == 'cookie' && nativeCookieEvents.contains(cookieBase)) {
+    if (storedAccount.authType == 'cookie' &&
+        nativeCookieEvents.contains(cookieBase)) {
       final saved = storedAccount;
-      if (!stream || body is! Map || body['model'] != modelId ||
+      if (!stream ||
+          body is! Map ||
+          body['model'] != modelId ||
           !saved.models.any((m) => m.upstreamModelId == modelId)) {
         throw const LlmConnectorHttpException();
       }
@@ -431,17 +537,24 @@ class LlmConnectorHttpClient {
         throw const LlmConnectorHttpException();
       }
       final prompt = conolPrompt(body);
-      final t3Messages = const {t3Base, vercelBase, blackboxBase}.contains(cookieBase) ? [
-        for (final m in body['messages'] as List)
-          <String,String>{'role': m['role'] as String, 'content': m['content'] as String},
-      ] : null;
+      final t3Messages =
+          const {t3Base, vercelBase, blackboxBase}.contains(cookieBase)
+              ? [
+                  for (final m in body['messages'] as List)
+                    <String, String>{
+                      'role': m['role'] as String,
+                      'content': m['content'] as String
+                    },
+                ]
+              : null;
       if (cookieBase == dolaBase && !dolaModels.contains(modelId)) {
         throw const LlmConnectorHttpException();
       }
       if (cookieBase == grokBase && !grokModes.contains(modelId)) {
         throw const LlmConnectorHttpException();
       }
-      if (cookieBase == perplexityBase && !perplexityModels.containsKey(modelId)) {
+      if (cookieBase == perplexityBase &&
+          !perplexityModels.containsKey(modelId)) {
         throw const LlmConnectorHttpException();
       }
       if (cookieBase == notrackBase &&
@@ -452,7 +565,8 @@ class LlmConnectorHttpClient {
       final token = cancelToken ?? CancelToken();
       Future<LlmAccount> checkedCookie() async {
         final active = await accountService.getAccount(saved.id);
-        if (active == null || active.authType != 'cookie' ||
+        if (active == null ||
+            active.authType != 'cookie' ||
             active.endpointConfig['baseUrl'] != cookieBase ||
             active.credentialRef != saved.credentialRef ||
             active.status == LlmAccountStatus.paused ||
@@ -462,11 +576,14 @@ class LlmConnectorHttpClient {
         }
         return active;
       }
+
       Future<Map<String, String>> headers() async {
-        final cookie = await accountService.readCookieCredential(await checkedCookie());
+        final cookie =
+            await accountService.readCookieCredential(await checkedCookie());
         await checkedCookie();
         return {'Cookie': cookie};
       }
+
       Stream<AIStreamEvent> events() async* {
         if (token.isCancelled) throw const LlmConnectorRequestCancelled();
         await checkedCookie();
@@ -479,58 +596,88 @@ class LlmConnectorHttpClient {
           if (pending != null) {
             // Compare the original value under the same lease as a rotation.
             pending.revoked = true;
-          } else if (!LlmAccountConnectorService.rotatingCookieSites.contains(cookieBase)) {
+          } else if (!LlmAccountConnectorService.rotatingCookieSites
+              .contains(cookieBase)) {
             accountService.noteRejectedCookie(saved);
           }
         }
+
         final client = _dio.clone();
         try {
-          if (LlmAccountConnectorService.rotatingCookieSites.contains(cookieBase)) {
+          if (LlmAccountConnectorService.rotatingCookieSites
+              .contains(cookieBase)) {
             final raw = (await headers())['Cookie']!;
-            turn = WebsiteCookieTurn(Uri.parse(cookieBase as String).origin, raw);
+            turn =
+                WebsiteCookieTurn(Uri.parse(cookieBase as String).origin, raw);
             client.interceptors.add(turn);
           }
           if (cookieBase == museBase) {
             if (modelId != museModel) throw const LlmConnectorHttpException();
             Future<String> credential() async => (await headers())['Cookie']!;
-            await for (final event in sendMuseWeb(session: await credential(), credential: credential,
-                prompt: prompt, token: token, connect: ucSocket)) {
+            await for (final event in sendMuseWeb(
+                session: await credential(),
+                credential: credential,
+                prompt: prompt,
+                token: token,
+                connect: ucSocket)) {
               yield event;
             }
             return;
           }
           if (cookieBase == geminiWebBase) {
-            await for (final event in sendGeminiWeb(client: client, headers: headers, prompt: prompt, model: modelId, token: token)) {
+            await for (final event in sendGeminiWeb(
+                client: client,
+                headers: headers,
+                prompt: prompt,
+                model: modelId,
+                token: token)) {
               yield event;
             }
             return;
           }
           if (cookieBase == claudeWebBase) {
-            await for (final event in sendClaudeWeb(client: client, cookie: (await headers())['Cookie']!,
-              token: token, model: modelId, prompt: prompt)) {
+            await for (final event in sendClaudeWeb(
+                client: client,
+                cookie: (await headers())['Cookie']!,
+                token: token,
+                model: modelId,
+                prompt: prompt)) {
               yield event;
             }
             return;
           }
           if (cookieBase == arenaBase) {
-            await for (final event in sendArena(client: client, cookie: (await headers())['Cookie']!,
-              token: token, model: modelId, prompt: prompt)) {
+            await for (final event in sendArena(
+                client: client,
+                cookie: (await headers())['Cookie']!,
+                token: token,
+                model: modelId,
+                prompt: prompt)) {
               yield event;
             }
             return;
           }
           if (cookieBase == blackboxBase) {
-            if (modelId != blackboxModel) throw const LlmConnectorHttpException();
-            await for (final event in sendBlackbox(client: client, secret: (await headers())['Cookie']!,
-              token: token, messages: t3Messages!)) {
+            if (modelId != blackboxModel)
+              throw const LlmConnectorHttpException();
+            await for (final event in sendBlackbox(
+                client: client,
+                secret: (await headers())['Cookie']!,
+                token: token,
+                messages: t3Messages!)) {
               yield event;
             }
             return;
           }
           if (cookieBase == hyperAgentBase) {
-            await for (final event in sendHyperAgent(client: client, headers: headers, token: token,
-              prompt: prompt, model: modelId,
-              selectedModels: saved.models.map((m) => m.upstreamModelId).toSet())) {
+            await for (final event in sendHyperAgent(
+                client: client,
+                headers: headers,
+                token: token,
+                prompt: prompt,
+                model: modelId,
+                selectedModels:
+                    saved.models.map((m) => m.upstreamModelId).toSet())) {
               yield event;
             }
             return;
@@ -539,9 +686,15 @@ class LlmConnectorHttpClient {
             if (modelId != poeWebModel) throw const LlmConnectorHttpException();
             try {
               final text = await sendPoeWeb(
-                client: client, cookie: (await headers())['Cookie']!, token: token,
-                bot: 'Assistant', grantedBots: const {'Assistant'}, completedState: 'complete',
-                messages: [{'role': 'user', 'content': prompt}],
+                client: client,
+                cookie: (await headers())['Cookie']!,
+                token: token,
+                bot: 'Assistant',
+                grantedBots: const {'Assistant'},
+                completedState: 'complete',
+                messages: [
+                  {'role': 'user', 'content': prompt}
+                ],
               );
               yield AIStreamEvent(text);
             } on LlmConnectorAuthenticationRequired {
@@ -553,12 +706,19 @@ class LlmConnectorHttpClient {
           if (cookieBase == notionBase) {
             final cookie = (await headers())['Cookie']!;
             final session = notionSession(cookie);
-            if (session == null) throw const LlmConnectorAuthenticationRequired();
+            if (session == null)
+              throw const LlmConnectorAuthenticationRequired();
             final String text;
             try {
-              text = await sendFreshNotionThread(client: client, cookie: cookie,
-                spaceId: session.space, userId: session.user, routeId: modelId,
-                grantedModels: const {'notion-ai'}, text: prompt, token: token);
+              text = await sendFreshNotionThread(
+                  client: client,
+                  cookie: cookie,
+                  spaceId: session.space,
+                  userId: session.user,
+                  routeId: modelId,
+                  grantedModels: const {'notion-ai'},
+                  text: prompt,
+                  token: token);
             } on LlmConnectorAuthenticationRequired {
               rejectSession();
               rethrow;
@@ -569,9 +729,14 @@ class LlmConnectorHttpClient {
           }
           if (cookieBase == dolaBase) {
             final session = dolaSession((await headers())['Cookie']!);
-            if (session == null) throw const LlmConnectorAuthenticationRequired();
-            await for (final event in sendDolaWeb(client: client, token: token,
-                model: modelId, query: prompt, deviceId: session.deviceId,
+            if (session == null)
+              throw const LlmConnectorAuthenticationRequired();
+            await for (final event in sendDolaWeb(
+                client: client,
+                token: token,
+                model: modelId,
+                query: prompt,
+                deviceId: session.deviceId,
                 onUnauthorized: () => rejectSession(),
                 cookie: () async {
                   await checkedCookie();
@@ -584,35 +749,70 @@ class LlmConnectorHttpClient {
           final hugging = cookieBase == huggingChatBase
               ? HuggingChatClient(client, token, headers, onUnauthorized: () {
                   if (!token.isCancelled) rejectSession();
-                }) : null;
+                })
+              : null;
           final replies = hugging != null
-              ? sendHuggingChat(hugging, cleanup: hugging.cleanup,
-                  model: modelId, text: prompt, cancelled: () => token.isCancelled)
+              ? sendHuggingChat(hugging,
+                  cleanup: hugging.cleanup,
+                  model: modelId,
+                  text: prompt,
+                  cancelled: () => token.isCancelled)
               : cookieBase == innerAiBase
-              ? InnerAiChat(client, token, () async => innerAiToken((await headers())['Cookie']!)!)
-                  .send(modelId, prompt)
-              : t3Messages != null
-              ? sendT3Web(vercelV0: cookieBase == vercelBase, client: client, token: token, model: modelId, messages: t3Messages,
-                  onUnauthorized: () => rejectSession(),
-                  cookie: () async => (await headers())['Cookie']!)
-              : cookieBase == grokBase
-              ? sendGrokWeb(client: client, token: token, model: modelId, query: prompt,
-                  onUnauthorized: () => rejectSession(),
-                  cookie: () async => (await headers())['Cookie']!)
-              : cookieBase == perplexityBase
-              ? sendPerplexityWeb(client: client, token: token, model: modelId, query: prompt,
-                  onUnauthorized: () => rejectSession(),
-                  cookie: () async => (await headers())['Cookie']!)
-              : cookieBase == notrackBase
-              ? sendNotrack(client: client, headers: headers, token: token, prompt: prompt)
-              : cookieBase == yuanbaoBase
-              ? sendYuanbao(client: client, headers: headers, model: modelId,
-                  prompt: prompt, token: token)
-              : sendConol(
-            authorizedClient: client, headers: headers, prompt: prompt,
-            model: modelId, effort: effort == 'none' ? null : effort as String?,
-            cancelToken: token,
-          );
+                  ? InnerAiChat(
+                          client,
+                          token,
+                          () async =>
+                              innerAiToken((await headers())['Cookie']!)!)
+                      .send(modelId, prompt)
+                  : t3Messages != null
+                      ? sendT3Web(
+                          vercelV0: cookieBase == vercelBase,
+                          client: client,
+                          token: token,
+                          model: modelId,
+                          messages: t3Messages,
+                          onUnauthorized: () => rejectSession(),
+                          cookie: () async => (await headers())['Cookie']!)
+                      : cookieBase == grokBase
+                          ? sendGrokWeb(
+                              client: client,
+                              token: token,
+                              model: modelId,
+                              query: prompt,
+                              onUnauthorized: () => rejectSession(),
+                              cookie: () async => (await headers())['Cookie']!)
+                          : cookieBase == perplexityBase
+                              ? sendPerplexityWeb(
+                                  client: client,
+                                  token: token,
+                                  model: modelId,
+                                  query: prompt,
+                                  onUnauthorized: () => rejectSession(),
+                                  cookie: () async =>
+                                      (await headers())['Cookie']!)
+                              : cookieBase == notrackBase
+                                  ? sendNotrack(
+                                      client: client,
+                                      headers: headers,
+                                      token: token,
+                                      prompt: prompt)
+                                  : cookieBase == yuanbaoBase
+                                      ? sendYuanbao(
+                                          client: client,
+                                          headers: headers,
+                                          model: modelId,
+                                          prompt: prompt,
+                                          token: token)
+                                      : sendConol(
+                                          authorizedClient: client,
+                                          headers: headers,
+                                          prompt: prompt,
+                                          model: modelId,
+                                          effort: effort == 'none'
+                                              ? null
+                                              : effort as String?,
+                                          cancelToken: token,
+                                        );
           await for (final event in replies) {
             yield event;
           }
@@ -636,25 +836,34 @@ class LlmConnectorHttpClient {
           }
         }
       }
-      return LlmConnectorResponse(statusCode: 200, body: events(), observation: LlmConnectorObservation());
+
+      return LlmConnectorResponse(
+          statusCode: 200,
+          body: events(),
+          observation: LlmConnectorObservation());
     }
     if (LlmAccountConnectorService.poeGrantExpired(storedAccount)) {
       throw const LlmConnectorAuthenticationRequired();
     }
-    if (storedAccount.authType == 'personal' || account.authType == 'personal') {
+    if (storedAccount.authType == 'personal' ||
+        account.authType == 'personal') {
       if (storedAccount.authType != account.authType ||
           storedAccount.credentialRef != account.credentialRef) {
         throw const LlmConnectorAuthenticationRequired();
       }
       try {
         final result = await accountService.submitPersonal(
-          storedAccount, modelId, body,
+          storedAccount,
+          modelId,
+          body,
           stream: stream,
           cancelToken: cancelToken,
           onRequestSent: onRequestSent,
         );
         return LlmConnectorResponse(
-          statusCode: 200, body: result, observation: LlmConnectorObservation(),
+          statusCode: 200,
+          body: result,
+          observation: LlmConnectorObservation(),
         );
       } on InvalidPersonalRequest {
         throw const LlmConnectorHttpException();
@@ -739,9 +948,8 @@ class LlmConnectorHttpClient {
               : null;
       final useConverse =
           storedAccount.connectorType == 'bedrock' && nativeFormat == null;
-      final useBedrockEventStream = useConverse &&
-          stream &&
-          bedrockStreamingCapability != false;
+      final useBedrockEventStream =
+          useConverse && stream && bedrockStreamingCapability != false;
       final useAmazonQEventStream = storedAccount.connectorType == 'amazon-q';
       if (storedAccount.connectorType == 'trae') {
         if (storedAccount.authType != 'session_token' ||
@@ -1118,15 +1326,18 @@ class LlmConnectorHttpClient {
         }
       }
       try {
-        final transport = storedAccount.connectorType == 'openai-compatibility' &&
-                isGatewayPreset(storedAccount.endpointConfig['providerPresetId'])
-            ? omniRouteTransport(_dio)
-            : _dio;
+        final transport =
+            storedAccount.connectorType == 'openai-compatibility' &&
+                    isGatewayPreset(
+                        storedAccount.endpointConfig['providerPresetId'])
+                ? omniRouteTransport(_dio)
+                : _dio;
         final studio = storedAccount.authType == 'cookie' &&
             storedAccount.endpointConfig['baseUrl'] == zenMuxStudioBase;
         if (studio) {
           final latest = await accountService.getAccount(storedAccount.id);
-          if (latest == null || latest.status != LlmAccountStatus.ready ||
+          if (latest == null ||
+              latest.status != LlmAccountStatus.ready ||
               latest.credentialRef != storedAccount.credentialRef ||
               latest.authType != 'cookie' ||
               latest.endpointConfig['baseUrl'] != zenMuxStudioBase ||
@@ -1135,65 +1346,85 @@ class LlmConnectorHttpClient {
             throw const LlmConnectorHttpException();
           }
         }
-        if (studio && (prepared.uri.toString() != '$zenMuxStudioBase/messages' ||
-            storedAccount.endpointConfig['apiProtocol'] != 'anthropic.messages' ||
-            !storedAccount.models.any((m) => m.upstreamModelId == modelId) ||
-            !stream || prepared.body is! Map ||
-            (prepared.body as Map)['model'] != modelId)) {
+        if (studio &&
+            (prepared.uri.toString() != '$zenMuxStudioBase/messages' ||
+                storedAccount.endpointConfig['apiProtocol'] !=
+                    'anthropic.messages' ||
+                !storedAccount.models
+                    .any((m) => m.upstreamModelId == modelId) ||
+                !stream ||
+                prepared.body is! Map ||
+                (prepared.body as Map)['model'] != modelId)) {
           throw const LlmConnectorHttpException();
         }
         final studioTurn = studio
-            ? WebsiteCookieTurn(prepared.uri.origin, prepared.headers['Cookie'] as String)
+            ? WebsiteCookieTurn(
+                prepared.uri.origin, prepared.headers['Cookie'] as String)
             : null;
         final subscription = studio
             ? zenMuxStudioRequest(prepared.headers['Cookie'] as String)
             : null;
         final run = storedAccount.connectorType == 'freebuff'
-            ? await FreebuffRun.start(transport, prepared.headers['Authorization'] as String,
-                modelId, requestCancelToken)
+            ? await FreebuffRun.start(
+                transport,
+                prepared.headers['Authorization'] as String,
+                modelId,
+                requestCancelToken)
             : null;
         late final Response<Object?> response;
         var accepted = false;
         try {
           response = await transport.requestUri<Object?>(
-          subscription?.uri ?? prepared.uri,
-          data: run == null ? prepared.body : {
-            ...prepared.body as Map, 'codebuff_metadata': run.metadata,
-          },
-          options: Options(
-            method: prepared.method,
-            headers: run != null ? {...prepared.headers, ...run.headers} : subscription == null ? prepared.headers : {
-              ...prepared.headers, ...subscription.headers,
-            },
-            // Keep the response streamed until its status is known so an
-            // oversized error body can be cancelled before Dio buffers it.
-            responseType: ResponseType.stream,
-            validateStatus: (status) => status != null,
-            followRedirects:
-                run == null && storedAccount.connectorType != 'codex-device' && storedAccount.connectorType != 'inf-code' &&
-                !qwenWorkTypes.contains(storedAccount.connectorType) &&
-                !storedAccount.connectorType.startsWith('minimax-code') &&
-                storedAccount.authType != 'cookie' &&
-                !(storedAccount.connectorType == 'openai-compatibility' &&
-                    featuredAccountPreset(storedAccount.endpointConfig) !=
-                        null) &&
-                storedAccount.connectorType != 'command-code' &&
-                storedAccount.connectorType != 'aihorde' &&
-                storedAccount.connectorType != 'amazon-q',
-            connectTimeout: connectTimeout,
-            sendTimeout: sendTimeout,
-            receiveTimeout: receiveTimeout ??
-                (storedAccount.connectorType == 'aihorde'
-                    ? kAiHordeChatTimeout
-                    : null),
-          ),
-          cancelToken: requestCancelToken,
-          onSendProgress: reportSendProgress,
-        );
+            subscription?.uri ?? prepared.uri,
+            data: run == null
+                ? prepared.body
+                : {
+                    ...prepared.body as Map,
+                    'codebuff_metadata': run.metadata,
+                  },
+            options: Options(
+              method: prepared.method,
+              headers: run != null
+                  ? {...prepared.headers, ...run.headers}
+                  : subscription == null
+                      ? prepared.headers
+                      : {
+                          ...prepared.headers,
+                          ...subscription.headers,
+                        },
+              // Keep the response streamed until its status is known so an
+              // oversized error body can be cancelled before Dio buffers it.
+              responseType: ResponseType.stream,
+              validateStatus: (status) => status != null,
+              followRedirects: run == null &&
+                  storedAccount.connectorType != 'codex-device' &&
+                  storedAccount.connectorType != 'inf-code' &&
+                  !qwenWorkTypes.contains(storedAccount.connectorType) &&
+                  !storedAccount.connectorType.startsWith('minimax-code') &&
+                  storedAccount.authType != 'cookie' &&
+                  !(storedAccount.connectorType == 'openai-compatibility' &&
+                      featuredAccountPreset(storedAccount.endpointConfig) !=
+                          null) &&
+                  storedAccount.connectorType != 'command-code' &&
+                  storedAccount.connectorType != 'aihorde' &&
+                  storedAccount.connectorType != 'amazon-q',
+              connectTimeout: connectTimeout,
+              sendTimeout: sendTimeout,
+              receiveTimeout: receiveTimeout ??
+                  (storedAccount.connectorType == 'aihorde'
+                      ? kAiHordeChatTimeout
+                      : null),
+            ),
+            cancelToken: requestCancelToken,
+            onSendProgress: reportSendProgress,
+          );
           final payload = response.data;
-          if (run != null && payload is ResponseBody && (response.statusCode ?? 0) ~/ 100 == 2) {
+          if (run != null &&
+              payload is ResponseBody &&
+              (response.statusCode ?? 0) ~/ 100 == 2) {
             payload.stream = run.observe(payload.stream);
-            unawaited(requestCancelToken.whenCancel.then((_) => run.finish(false)));
+            unawaited(
+                requestCancelToken.whenCancel.then((_) => run.finish(false)));
             accepted = true;
           }
         } finally {
@@ -1207,7 +1438,12 @@ class LlmConnectorHttpClient {
         if (studio) {
           // The Studio URI contains a session token. Do not forward arbitrary
           // headers that can echo the request target.
-          final mime = response.headers.value('content-type')?.split(';').first.trim().toLowerCase();
+          final mime = response.headers
+              .value('content-type')
+              ?.split(';')
+              .first
+              .trim()
+              .toLowerCase();
           final updates = response.headers['set-cookie']?.toList();
           response.headers.clear();
           if (status >= 200 && status < 300) {
@@ -1216,9 +1452,13 @@ class LlmConnectorHttpClient {
               throw const LlmConnectorHttpException();
             }
             response.headers.set('content-type', 'text/event-stream');
-            if (updates != null && updates.isNotEmpty && !requestCancelToken.isCancelled &&
-                response.redirects.isEmpty && response.requestOptions.uri == subscription!.uri &&
-                response.requestOptions.headers['Cookie'] == prepared.headers['Cookie']) {
+            if (updates != null &&
+                updates.isNotEmpty &&
+                !requestCancelToken.isCancelled &&
+                response.redirects.isEmpty &&
+                response.requestOptions.uri == subscription!.uri &&
+                response.requestOptions.headers['Cookie'] ==
+                    prepared.headers['Cookie']) {
               final turn = studioTurn!;
               turn.absorbResponse(prepared.uri, updates);
               await accountService.finishCookieTurn(storedAccount, turn);
@@ -1227,8 +1467,13 @@ class LlmConnectorHttpClient {
         } else if (storedAccount.authType == 'cookie') {
           // Even successful responses can echo session URLs in metadata.
           for (final name in const [
-            'set-cookie', 'cookie', 'location', 'content-location', 'link',
-            'refresh', 'referer',
+            'set-cookie',
+            'cookie',
+            'location',
+            'content-location',
+            'link',
+            'refresh',
+            'referer',
           ]) {
             response.headers.removeAll(name);
           }
@@ -1567,19 +1812,20 @@ class LlmConnectorHttpClient {
               ? responseBody.stream
               : responseBody as Stream<List<int>>;
           final completed = Completer<LlmConnectorObservation>();
-          final normalizedSource = qwenWorkTypes.contains(storedAccount.connectorType)
-              ? qwenWorkEvents(source)
-              : storedAccount.connectorType == 'zed-hosted'
-              ? zedHostedCompletionEvents(source)
-              : source;
+          final normalizedSource =
+              qwenWorkTypes.contains(storedAccount.connectorType)
+                  ? qwenWorkEvents(source)
+                  : storedAccount.connectorType == 'zed-hosted'
+                      ? zedHostedCompletionEvents(source)
+                      : source;
           final chunks = _observeResponseStream(
             storedAccount.connectorType,
             normalizedSource,
             headerObservation,
             completed,
-            requireResponsesCompletion:
-                const {'codex', 'codex-device'}.contains(storedAccount.connectorType) &&
-                    storedAccount.authType == 'oauth',
+            requireResponsesCompletion: const {'codex', 'codex-device'}
+                    .contains(storedAccount.connectorType) &&
+                storedAccount.authType == 'oauth',
           );
           return LlmConnectorResponse(
             statusCode: status,
@@ -1590,19 +1836,22 @@ class LlmConnectorHttpClient {
           );
         }
         final responseData = response.data;
-        final rawResponse = qwenWorkTypes.contains(storedAccount.connectorType) && responseData is ResponseBody
-            ? await _readResponseStream(qwenWorkEvents(responseData.stream))
-            : responseData is ResponseBody
-            ? await _readResponseStream(responseData.stream)
-            : responseData is Stream<List<int>>
-                ? await _readResponseStream(responseData)
-                : responseData;
+        final rawResponse =
+            qwenWorkTypes.contains(storedAccount.connectorType) &&
+                    responseData is ResponseBody
+                ? await _readResponseStream(qwenWorkEvents(responseData.stream))
+                : responseData is ResponseBody
+                    ? await _readResponseStream(responseData.stream)
+                    : responseData is Stream<List<int>>
+                        ? await _readResponseStream(responseData)
+                        : responseData;
         final isSseResponse = response.headers
                 .value('content-type')
                 ?.toLowerCase()
                 .contains('text/event-stream') ??
             false;
-        if (const {'codex', 'codex-device'}.contains(storedAccount.connectorType) &&
+        if (const {'codex', 'codex-device'}
+                .contains(storedAccount.connectorType) &&
             storedAccount.authType == 'oauth' &&
             !isSseResponse) {
           throw const LlmConnectorHttpException();
@@ -1610,31 +1859,32 @@ class LlmConnectorHttpClient {
         final decoded = qwenWorkTypes.contains(storedAccount.connectorType)
             ? _bufferOpenAiChatSse(rawResponse)
             : !stream &&
-                const {'codex', 'codex-device'}.contains(storedAccount.connectorType) &&
-                storedAccount.authType == 'oauth' &&
-                isSseResponse
-            ? _bufferOpenAiResponsesSse(rawResponse, requireCompleted: true)
-            : !stream &&
-                    storedAccount.connectorType == 'ghe-copilot' &&
+                    const {'codex', 'codex-device'}
+                        .contains(storedAccount.connectorType) &&
+                    storedAccount.authType == 'oauth' &&
                     isSseResponse
-                ? nativeFormat == 'anthropic'
-                    ? _bufferAnthropicMessagesSse(rawResponse)
-                    : nativeFormat == 'responses' ||
-                            (nativeFormat == null &&
-                                modelId.toLowerCase().contains('codex'))
-                        ? _bufferOpenAiResponsesSse(rawResponse)
-                        : _bufferOpenAiChatSse(rawResponse)
+                ? _bufferOpenAiResponsesSse(rawResponse, requireCompleted: true)
                 : !stream &&
-                        const {
-                          'codebuddy-cn',
-                          'codebuddy-intl',
-                          'workbuddy',
-                          'cline',
-                          'clinepass',
-                        }.contains(storedAccount.connectorType) &&
+                        storedAccount.connectorType == 'ghe-copilot' &&
                         isSseResponse
-                    ? _bufferOpenAiChatSse(rawResponse)
-                    : _decodeResponseBody(rawResponse);
+                    ? nativeFormat == 'anthropic'
+                        ? _bufferAnthropicMessagesSse(rawResponse)
+                        : nativeFormat == 'responses' ||
+                                (nativeFormat == null &&
+                                    modelId.toLowerCase().contains('codex'))
+                            ? _bufferOpenAiResponsesSse(rawResponse)
+                            : _bufferOpenAiChatSse(rawResponse)
+                    : !stream &&
+                            const {
+                              'codebuddy-cn',
+                              'codebuddy-intl',
+                              'workbuddy',
+                              'cline',
+                              'clinepass',
+                            }.contains(storedAccount.connectorType) &&
+                            isSseResponse
+                        ? _bufferOpenAiChatSse(rawResponse)
+                        : _decodeResponseBody(rawResponse);
         final bodyObservation = decoded is Uint8List || decoded is List<int>
             ? mergeLlmConnectorObservations(
                 parseLlmConnectorObservation(

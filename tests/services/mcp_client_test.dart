@@ -180,8 +180,10 @@ void main() {
   group('McpClientManager', () {
     test('permission view reads routed aliases without connecting', () {
       final manager = McpClientManager();
-      final client = McpClient(config: McpServerConfig.sse(
-        name: 'Test', url: 'http://localhost:3001/sse',
+      final client = McpClient(
+          config: McpServerConfig.sse(
+        name: 'Test',
+        url: 'http://localhost:3001/sse',
       ));
       manager.addClient('server', client);
       manager.setPlaceholderClientNames(

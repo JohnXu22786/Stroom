@@ -125,7 +125,11 @@ String builtinDefaultApiProtocolForConnector(String? connectorType) =>
         'openai.responses',
       'minimax-code' || 'minimax-code-cn' || 'claude' => 'anthropic.messages',
       'clova-studio' => 'clova.studio.chat',
-      'gemini' || 'aistudio' || 'vertex' || 'antigravity-personal' => 'google.gemini.generate_content',
+      'gemini' ||
+      'aistudio' ||
+      'vertex' ||
+      'antigravity-personal' =>
+        'google.gemini.generate_content',
       'antigravity' => kAntigravityProtocolId,
       'vertex-partner' || 'google-ultra' => 'openai.chat_completions',
       'gemini-interactions' => 'google.gemini.interactions',
@@ -135,7 +139,11 @@ String builtinDefaultApiProtocolForConnector(String? connectorType) =>
       'devin' => 'devin.connect_rpc',
       'devin-cli-agentic' => 'devin.acp',
       'auggie' => 'auggie.cli',
-      'agy-cli' || 'gemini-cli' || 'claude-cli' || 'zcode-cli' => 'openai.chat_completions',
+      'agy-cli' ||
+      'gemini-cli' ||
+      'claude-cli' ||
+      'zcode-cli' =>
+        'openai.chat_completions',
       'opencode-go' ||
       'opencode-zen' ||
       'command-code' =>
@@ -230,9 +238,9 @@ Set<String> supportedApiProtocolsForSupplier(
     'minimax-code' || 'minimax-code-cn' => const {'anthropic.messages'},
     'claude' => const {'anthropic.messages', 'openai.chat_completions'},
     'gemini' || 'aistudio' => const {
-      'google.gemini.generate_content',
-      'openai.chat_completions',
-    },
+        'google.gemini.generate_content',
+        'openai.chat_completions',
+      },
     'ollama' => const {'ollama.chat', ...kCustomHttpApiProtocols},
     'xai' => const {'openai.responses', 'openai.chat_completions'},
     'opencode-go' ||
@@ -246,13 +254,20 @@ Set<String> supportedApiProtocolsForSupplier(
       },
     'amazon-q' => const {'amazon-q.chat'},
     'auggie' => const {'auggie.cli'},
-    'agy-cli' || 'gemini-cli' || 'claude-cli' || 'zcode-cli' => const {'openai.chat_completions'},
+    'agy-cli' || 'gemini-cli' || 'claude-cli' || 'zcode-cli' => const {
+        'openai.chat_completions'
+      },
     'oneminai' => const {'oneminai.chat'},
     'codebuddy-cn' ||
     'codebuddy-intl' ||
     'workbuddy' ||
     'qoder' ||
-    'qwenwork' || 'qwenwork-enterprise' || 'inf-code' || 'freebuff' || 'mistral-vibe' || 'megabrain' ||
+    'qwenwork' ||
+    'qwenwork-enterprise' ||
+    'inf-code' ||
+    'freebuff' ||
+    'mistral-vibe' ||
+    'megabrain' ||
     'kilocode' ||
     'trae' ||
     'cloudflare-ai' ||
@@ -283,13 +298,10 @@ Set<String> supportedApiProtocolsForSupplier(
     'gemini-interactions' => 'google.gemini.interactions',
     'antigravity-personal' => 'google.gemini.generate_content',
     'vertex-partner' || 'google-ultra' => 'openai.chat_completions',
-    'grok-cli' ||
-    'xai-oauth' ||
-    'meta' ||
-    'muse-code' =>
-      'openai.responses',
+    'grok-cli' || 'xai-oauth' || 'meta' || 'muse-code' => 'openai.responses',
     'vertex' ||
-    'codex-device' || 'codex' ||
+    'codex-device' ||
+    'codex' ||
     'antigravity' ||
     'devin' =>
       supplierProtocol,

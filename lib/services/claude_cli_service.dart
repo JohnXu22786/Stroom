@@ -36,8 +36,7 @@ class ClaudeCliService {
     final home =
         Platform.environment[Platform.isWindows ? 'USERPROFILE' : 'HOME'];
     if (home == null || !File(home).isAbsolute) throw _error();
-    final path =
-        _testPath ??
+    final path = _testPath ??
         '$home/.local/bin/claude${Platform.isWindows ? ".exe" : ""}';
     final directory = await Directory.systemTemp.createTemp('stroom-claude-');
     Process? child;
@@ -89,8 +88,8 @@ class ClaudeCliService {
       );
       unawaited(process.stderr.drain<void>());
       void stop() => child?.kill(
-        Platform.isWindows ? ProcessSignal.sigterm : ProcessSignal.sigkill,
-      );
+            Platform.isWindows ? ProcessSignal.sigterm : ProcessSignal.sigkill,
+          );
       timer = Timer(
         input == null && !login
             ? const Duration(seconds: 15)
@@ -215,23 +214,25 @@ class ClaudeCliService {
       } on FormatException {
         throw _error();
       }
-      if (data case {
-        'type': 'stream_event',
-        'event': {
-          'type': 'content_block_delta',
-          'delta': {'type': 'text_delta', 'text': final String text},
-        },
-      }) {
+      if (data
+          case {
+            'type': 'stream_event',
+            'event': {
+              'type': 'content_block_delta',
+              'delta': {'type': 'text_delta', 'text': final String text},
+            },
+          }) {
         if (text.isNotEmpty) {
           emitted = true;
           yield text;
         }
-      } else if (data case {
-        'type': 'result',
-        'subtype': 'success',
-        'is_error': false,
-        'result': final String result,
-      }) {
+      } else if (data
+          case {
+            'type': 'result',
+            'subtype': 'success',
+            'is_error': false,
+            'result': final String result,
+          }) {
         success = emitted || result.isNotEmpty;
         if (!emitted) yield result;
       }

@@ -68,7 +68,8 @@ void main() {
     expect(result, [allowed.id]);
   });
 
-  testWidgets('built-in skills can be selected in assistant and composer pickers', (
+  testWidgets(
+      'built-in skills can be selected in assistant and composer pickers', (
     tester,
   ) async {
     // ignore: invalid_use_of_visible_for_testing_member
@@ -117,7 +118,8 @@ void main() {
     expect(find.text('Chemical Structure Drawing'), findsOneWidget);
   });
 
-  testWidgets('global lock hides effective builtin state and refreshes on return', (
+  testWidgets(
+      'global lock hides effective builtin state and refreshes on return', (
     tester,
   ) async {
     // ignore: invalid_use_of_visible_for_testing_member
@@ -176,7 +178,8 @@ void main() {
     expect(find.text('0 selected'), findsOneWidget);
     expect(find.text('Disabled globally'), findsNWidgets(2));
     expect(
-      tester.widgetList<SwitchListTile>(find.byType(SwitchListTile))
+      tester
+          .widgetList<SwitchListTile>(find.byType(SwitchListTile))
           .take(2)
           .every((tile) => !tile.value && tile.onChanged == null),
       isTrue,
@@ -190,7 +193,8 @@ void main() {
     await tester.tap(find.text('Capabilities'));
     await tester.pumpAndSettle();
     expect(
-      tester.widgetList<SwitchListTile>(find.byType(SwitchListTile))
+      tester
+          .widgetList<SwitchListTile>(find.byType(SwitchListTile))
           .take(2)
           .every((tile) => tile.value && tile.onChanged != null),
       isTrue,
@@ -201,12 +205,14 @@ void main() {
     );
     expect(refreshedCustom.value, isTrue);
     expect(refreshedCustom.onChanged, isNotNull);
-    await tester.ensureVisible(find.widgetWithText(SwitchListTile, kIntelligentUiSkillName));
+    await tester.ensureVisible(
+        find.widgetWithText(SwitchListTile, kIntelligentUiSkillName));
     await tester.tap(find.byType(SwitchListTile).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
-    expect(result, [kChemicalStructureSkillId, custom.id, 'missing-custom-skill']);
+    expect(
+        result, [kChemicalStructureSkillId, custom.id, 'missing-custom-skill']);
   });
 
   testWidgets('assistant context exposes manage skills directly', (
@@ -262,7 +268,8 @@ void main() {
   ) async {
     // ignore: invalid_use_of_visible_for_testing_member
     SharedPreferences.setMockInitialValues({
-      'local_skill_library_v1': '{"version":1,"skills":[{"id":"legacy-skill","name":"Legacy skill","description":"","body":"Existing instructions","revision":1}]}',
+      'local_skill_library_v1':
+          '{"version":1,"skills":[{"id":"legacy-skill","name":"Legacy skill","description":"","body":"Existing instructions","revision":1}]}',
     });
     await tester.pumpWidget(
       ProviderScope(

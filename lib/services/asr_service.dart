@@ -3897,10 +3897,8 @@ AsrConfig createAsrConfigFromProviderModel({
     credentialRef:
         credentialRef ?? providerTypeConfig['credentialRef'] as String?,
     credentialOrigin: providerTypeConfig['credentialOrigin'] as String?,
-    credentialConnector:
-        providerTypeConfig['credentialConnector'] as String?,
-    credentialOwnerType:
-        providerTypeConfig['credentialOwnerType'] as String?,
+    credentialConnector: providerTypeConfig['credentialConnector'] as String?,
+    credentialOwnerType: providerTypeConfig['credentialOwnerType'] as String?,
     model: model.modelId,
     typeConfig: Map<String, dynamic>.from(model.typeConfig),
     customParams: model.customParams.map((param) => param.copy()).toList(),

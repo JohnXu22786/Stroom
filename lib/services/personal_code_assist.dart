@@ -10,12 +10,16 @@ import 'personal_sse.dart';
 
 class PersonalAntigravity extends PersonalCodeAssist {
   PersonalAntigravity(String id, Dio http, String secret)
-      : super(id, http, desktopClientSecret: secret, personalTierIds: const {}, fallbackProject: '');
+      : super(id, http,
+            desktopClientSecret: secret,
+            personalTierIds: const {},
+            fallbackProject: '');
 
   @override
   String get provider => 'antigravity-personal';
   @override
-  Uri get authorizationEndpoint => Uri.https('accounts.google.com', '/o/oauth2/v2/auth');
+  Uri get authorizationEndpoint =>
+      Uri.https('accounts.google.com', '/o/oauth2/v2/auth');
   @override
   String get scope => 'openid https://www.googleapis.com/auth/cloud-platform '
       'https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/userinfo.profile '
@@ -25,7 +29,8 @@ class PersonalAntigravity extends PersonalCodeAssist {
 class PersonalCodeAssist extends PersonalOAuthExchange
     implements PersonalProjectGrant, PersonalLoginInspection {
   @override
-  Future<PersonalAccess> inspectLogin(String credential, bool Function() current) async =>
+  Future<PersonalAccess> inspectLogin(
+          String credential, bool Function() current) async =>
       (await _load(credential, loginActive: current)).access;
 
   PersonalCodeAssist(
@@ -66,11 +71,12 @@ class PersonalCodeAssist extends PersonalOAuthExchange
   bool get _antigravity => provider == 'antigravity-personal';
 
   Map<String, String> _headers(String token) => {
-    'Authorization': 'Bearer $token',
-    if (_antigravity) 'User-Agent': kLlmAntigravityRequestUserAgent,
-  };
+        'Authorization': 'Bearer $token',
+        if (_antigravity) 'User-Agent': kLlmAntigravityRequestUserAgent,
+      };
 
-  Future<({PersonalAccess access, String project, String token, String host})> _load(
+  Future<({PersonalAccess access, String project, String token, String host})>
+      _load(
     String credential, {
     bool Function()? loginActive,
   }) async {
@@ -99,24 +105,31 @@ class PersonalCodeAssist extends PersonalOAuthExchange
     }
     var host = _host;
     Future<Map> post(String operation, Map data) async {
-      final hosts = {host, if (_antigravity) ...[_host, 'daily-cloudcode-pa.googleapis.com']};
+      final hosts = {
+        host,
+        if (_antigravity) ...[_host, 'daily-cloudcode-pa.googleapis.com']
+      };
       for (final candidate in hosts) {
-        if (loginActive != null && !loginActive()) throw const LlmAccountConnectorException();
+        if (loginActive != null && !loginActive())
+          throw const LlmAccountConnectorException();
         try {
           final res = await inspectResponse(http.postUri<Map>(
             Uri.https(candidate, '/v1internal:$operation'),
             data: data,
             options: options,
           ));
-          if (res.statusCode != 200 || res.data == null || res.data!['error'] != null) {
+          if (res.statusCode != 200 ||
+              res.data == null ||
+              res.data!['error'] != null) {
             throw const LlmAccountConnectorException();
           }
           host = candidate;
           return res.data!;
         } on DioException catch (error) {
-          final retry = const {404, 502, 503, 504}.contains(error.response?.statusCode) ||
-              error.type == DioExceptionType.connectionTimeout ||
-              error.type == DioExceptionType.connectionError;
+          final retry =
+              const {404, 502, 503, 504}.contains(error.response?.statusCode) ||
+                  error.type == DioExceptionType.connectionTimeout ||
+                  error.type == DioExceptionType.connectionError;
           if (!retry || candidate == hosts.last) rethrow;
         }
       }
@@ -130,6 +143,7 @@ class PersonalCodeAssist extends PersonalOAuthExchange
         final assigned = profile['cloudaicompanionProject'];
         return assigned is Map ? assigned['id'] : assigned;
       }
+
       final profile = await load();
       var project = projectId(profile);
       if ((project == null || project == '') && loginActive != null) {
@@ -137,18 +151,23 @@ class PersonalCodeAssist extends PersonalOAuthExchange
         final tiers = [
           profile['paidTier'],
           if (profile['ineligibleTiers'] == null ||
-              (profile['ineligibleTiers'] is List && profile['ineligibleTiers'].isEmpty))
+              (profile['ineligibleTiers'] is List &&
+                  profile['ineligibleTiers'].isEmpty))
             profile['currentTier'],
           if (allowed is List)
-            ...allowed.whereType<Map>().where((tier) => tier['isDefault'] == true),
+            ...allowed
+                .whereType<Map>()
+                .where((tier) => tier['isDefault'] == true),
         ];
         for (final tier in tiers.whereType<Map>()) {
           final id = tier['id'];
           if (id is! String || id.trim().isEmpty) continue;
           for (var attempt = 0; attempt < 5; attempt++) {
-            if (attempt > 0) await Future<void>.delayed(const Duration(seconds: 3));
+            if (attempt > 0)
+              await Future<void>.delayed(const Duration(seconds: 3));
             if (!loginActive()) throw const LlmAccountConnectorException();
-            final result = await post('onboardUser', {'tier_id': id, 'metadata': metadata});
+            final result = await post(
+                'onboardUser', {'tier_id': id, 'metadata': metadata});
             if (result['done'] == true) break;
           }
           if (!loginActive()) throw const LlmAccountConnectorException();
@@ -173,9 +192,12 @@ class PersonalCodeAssist extends PersonalOAuthExchange
                 !(deprecated is Map && deprecated.containsKey(id)) &&
                 RegExp(r'^[a-zA-Z0-9._-]+$').hasMatch(id) &&
                 !RegExp(r'(^|-)(image|embedding|tts|native-audio|live|video)(-|$)',
-                    caseSensitive: false).hasMatch(id))
+                        caseSensitive: false)
+                    .hasMatch(id))
               LlmUpstreamModel(
-                id: id, upstreamModelId: id, displayName: id,
+                id: id,
+                upstreamModelId: id,
+                displayName: id,
                 capabilities: const {'chat': true, 'streaming': true},
               ),
         ],
@@ -188,35 +210,45 @@ class PersonalCodeAssist extends PersonalOAuthExchange
         ? fallback
         : null;
     Future<Map> loadGemini() => post('loadCodeAssist', {
-      if (requested != null) 'cloudaicompanionProject': requested,
-      'metadata': {
-        'ideType': 'IDE_UNSPECIFIED',
-        'pluginType': 'GEMINI',
-        if (requested != null) 'duetProject': requested,
-      },
-    });
+          if (requested != null) 'cloudaicompanionProject': requested,
+          'metadata': {
+            'ideType': 'IDE_UNSPECIFIED',
+            'pluginType': 'GEMINI',
+            if (requested != null) 'duetProject': requested,
+          },
+        });
     var profile = await loadGemini();
     Object? assignedProject(Map response) {
       final value = response['cloudaicompanionProject'];
       return value is Map ? value['id'] : value;
     }
+
     var assigned = assignedProject(profile);
-    if (loginActive != null && requested == null && (assigned == null || assigned == '') &&
-        profile['currentTier'] == null && profile['paidTier'] == null &&
+    if (loginActive != null &&
+        requested == null &&
+        (assigned == null || assigned == '') &&
+        profile['currentTier'] == null &&
+        profile['paidTier'] == null &&
         (profile['ineligibleTiers'] == null ||
-            (profile['ineligibleTiers'] is List && profile['ineligibleTiers'].isEmpty))) {
+            (profile['ineligibleTiers'] is List &&
+                profile['ineligibleTiers'].isEmpty))) {
       final allowed = profile['allowedTiers'];
       if (allowed is List) {
         for (final tier in allowed.whereType<Map>()) {
           final id = tier['id'];
-          if (tier['isDefault'] != true || tier['userDefinedCloudaicompanionProject'] == true ||
-              id is! String || id.isEmpty) continue;
+          if (tier['isDefault'] != true ||
+              tier['userDefinedCloudaicompanionProject'] == true ||
+              id is! String ||
+              id.isEmpty) continue;
           for (var i = 0; i < 5; i++) {
             if (i > 0) await Future<void>.delayed(const Duration(seconds: 2));
             if (!loginActive()) throw const LlmAccountConnectorException();
             final result = await post('onboardUser', {
               'tierId': id,
-              'metadata': {'ideType': 'IDE_UNSPECIFIED', 'pluginType': 'GEMINI'},
+              'metadata': {
+                'ideType': 'IDE_UNSPECIFIED',
+                'pluginType': 'GEMINI'
+              },
             });
             if (result['done'] == true) {
               final response = result['response'];
@@ -237,13 +269,11 @@ class PersonalCodeAssist extends PersonalOAuthExchange
     // A configured tier allowlist still applies below.
     final current = profile['currentTier'];
     final credits = current is Map ? current['availableCredits'] : null;
-    final googleOne =
-        credits is List &&
+    final googleOne = credits is List &&
         credits.whereType<Map>().any(
-          (entry) => entry['creditType'] == 'GOOGLE_ONE_AI',
-        );
-    final paid =
-        profile['paidTier'] ??
+              (entry) => entry['creditType'] == 'GOOGLE_ONE_AI',
+            );
+    final paid = profile['paidTier'] ??
         (personalTierIds.isNotEmpty || googleOne ? current : null);
     if (paid is! Map ||
         paid['id'] is! String ||

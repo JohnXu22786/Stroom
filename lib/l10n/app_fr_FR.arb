@@ -9700,5 +9700,64 @@
   "llmAccountUiCrossAccount": "Plage de restauration entre comptes",
   "@llmAccountUiCrossAccount": {
     "description": "Account management UI copy."
-  }
+  },
+  "chatReferenceSearch": "Rechercher des compétences ou des outils",
+  "chatReferenceNoMatches": "Aucune compétence ni aucun outil correspondant.",
+  "@capabilitiesAssistantUsage": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@skillLoadedLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@skillFailedLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "assistantMarketAdded": "Assistant ajouté",
+  "assistantMarketGoToChat": "Ouvrir la discussion",
+  "assistantMarketRetry": "Réessayer",
+  "assistantMarketSearchOfficial": "Rechercher des assistants officiels",
+  "assistantMarketRefreshCatalog": "Actualiser le catalogue",
+  "assistantMarketUnavailable": "Les assistants officiels sont indisponibles",
+  "assistantMarketNoMatches": "Aucun assistant correspondant",
+  "assistantMarketPromptPreview": "Aperçu des instructions",
+  "assistantMarketAddAssistant": "Ajouter un assistant",
+  "assistantImportPasteLink": "Coller le lien",
+  "assistantImportPasteHelp": "Collez un lien HTTPS vers un assistant et vérifiez l’aperçu avant de l’ajouter.",
+  "assistantImportWebLimit": "L’application web prend uniquement en charge le catalogue officiel. Les liens directs sont disponibles sur ordinateur et mobile.",
+  "assistantImportPreviewAssistant": "Aperçu de l’assistant",
+  "assistantImportAlreadyCurrent": "Cet assistant utilise déjà cette version ou une version plus récente.",
+  "assistantImportReviewUpdate": "Vérifier la mise à jour de l’assistant",
+  "assistantImportCurrentPrompt": "Instructions actuelles",
+  "assistantImportNewPrompt": "Nouvelles instructions",
+  "assistantImportUpdateAction": "Mettre à jour",
+  "assistantImportUpdateFailed": "Impossible de mettre à jour l’assistant. Réessayez.",
+  "assistantImportAdded": "Assistant ajouté",
+  "assistantImportFormatGuide": "Voir un exemple de format de fichier",
+  "assistantImportFormatTitle": "Format de fichier de l’assistant",
+  "assistantImportStep1Title": "Créer le fichier de l’assistant",
+  "assistantImportStep1Description": "Créez un fichier Markdown par assistant.",
+  "assistantImportStep2Title": "Publier le lien HTTPS",
+  "assistantImportStep2Description": "Utilisez une URL HTTPS publique qui ouvre directement le contenu du fichier.",
+  "assistantImportStep3Title": "Publier une mise à jour",
+  "assistantImportStep3Description": "Conservez l’URL et le champ id. Incrémentez version à chaque modification publiée.",
+  "assistantImportExampleCopied": "Exemple copié",
+  "assistantImportCopyExample": "Copier l’exemple",
+  "assistantImportFullPrompt": "Instructions complètes",
+  "assistantImportSeeFullPrompt": "Voir les instructions complètes",
+  "assistantImportSkillsLabel": "Compétences",
+  "assistantImportSubscribeTitle": "S’abonner aux mises à jour de l’assistant",
+  "assistantImportSubscribeDescription": "Me prévenir des nouvelles versions. Je confirmerai les mises à jour.",
+  "assistantMarketCachedFailure": "Échec de l’actualisation. Le catalogue en cache est affiché."
 }

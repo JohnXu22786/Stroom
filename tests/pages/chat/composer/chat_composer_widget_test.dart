@@ -465,19 +465,16 @@ void main() {
     expect(visibleScrimCount, 1);
     await tester.pumpAndSettle();
     final childHeight = tester.getRect(panelSurface).height;
-    final minimumHeight = childHeight < parentBounds.height
-        ? childHeight
-        : parentBounds.height;
-    final maximumHeight = childHeight > parentBounds.height
-        ? childHeight
-        : parentBounds.height;
+    final minimumHeight =
+        childHeight < parentBounds.height ? childHeight : parentBounds.height;
+    final maximumHeight =
+        childHeight > parentBounds.height ? childHeight : parentBounds.height;
     expect(
       transitionHeights.every(
         (height) => height >= minimumHeight - 1 && height <= maximumHeight + 1,
       ),
       isTrue,
-      reason:
-          'drill heights $transitionHeights should stay in '
+      reason: 'drill heights $transitionHeights should stay in '
           '[$minimumHeight, $maximumHeight]',
     );
     expect(
@@ -535,19 +532,16 @@ void main() {
       findsOneWidget,
     );
     final returnedHeight = tester.getRect(panelSurface).height;
-    final returnMinimum = returnedHeight < childBackHeight
-        ? returnedHeight
-        : childBackHeight;
-    final returnMaximum = returnedHeight > childBackHeight
-        ? returnedHeight
-        : childBackHeight;
+    final returnMinimum =
+        returnedHeight < childBackHeight ? returnedHeight : childBackHeight;
+    final returnMaximum =
+        returnedHeight > childBackHeight ? returnedHeight : childBackHeight;
     expect(
       returnHeights.every(
         (height) => height >= returnMinimum - 1 && height <= returnMaximum + 1,
       ),
       isTrue,
-      reason:
-          'return heights $returnHeights should stay in '
+      reason: 'return heights $returnHeights should stay in '
           '[$returnMinimum, $returnMaximum]',
     );
     final parentScrimOpacity = tester

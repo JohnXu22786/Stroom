@@ -258,8 +258,8 @@ void main() {
   });
 
   test('corrupt disk thumbnail falls back to the valid source', () async {
-    ChatThumbnailLoader.diskReadForTesting = (_) async =>
-        Uint8List.fromList([1, 2, 3]);
+    ChatThumbnailLoader.diskReadForTesting =
+        (_) async => Uint8List.fromList([1, 2, 3]);
     ChatThumbnailLoader.diskWriteForTesting = (_, _) async {};
     final source = await _png(80, 40);
     var reads = 0;

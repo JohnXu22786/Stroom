@@ -51,7 +51,7 @@ void main() {
   ///
   /// Returns mock ProcessCameraProvider that is used to select test camera.
   MockProcessCameraProvider
-  setUpMockCameraSelectorAndMockProcessCameraProviderForSelectingTestCamera({
+      setUpMockCameraSelectorAndMockProcessCameraProviderForSelectingTestCamera({
     required MockCameraSelector mockCameraSelector,
     required int sensorRotationDegrees,
     required bool isCameraFrontFacing,
@@ -95,80 +95,74 @@ void main() {
     required CameraSelector Function({
       LensFacing? requireLensFacing,
       dynamic cameraInfoForFilter,
-    })
-    createCameraSelector,
+    }) createCameraSelector,
     required bool handlesCropAndRotation,
   }) {
-    PigeonOverrides.processCameraProvider_getInstance = () async =>
-        mockProcessCameraProvider;
+    PigeonOverrides.processCameraProvider_getInstance =
+        () async => mockProcessCameraProvider;
     PigeonOverrides.cameraSelector_new = createCameraSelector;
-    PigeonOverrides.preview_new =
-        ({
-          int? targetRotation,
-          CameraIntegerRange? targetFpsRange,
-          ResolutionSelector? resolutionSelector,
-        }) {
-          final preview = MockPreview();
-          when(
-            preview.surfaceProducerHandlesCropAndRotation(),
-          ).thenAnswer((_) async => handlesCropAndRotation);
-          when(preview.getResolutionInfo()).thenAnswer(
-            (_) async =>
-                ResolutionInfo.pigeon_detached(resolution: MockCameraSize()),
-          );
-          return preview;
-        };
-    PigeonOverrides.imageCapture_new =
-        ({
-          int? targetRotation,
-          CameraXFlashMode? flashMode,
-          ResolutionSelector? resolutionSelector,
-        }) => MockImageCapture();
-    PigeonOverrides.recorder_new =
-        ({
-          int? aspectRatio,
-          int? targetVideoEncodingBitRate,
-          QualitySelector? qualitySelector,
-        }) => MockRecorder();
-    PigeonOverrides.videoCapture_withOutput =
-        ({
-          required VideoOutput videoOutput,
-          CameraIntegerRange? targetFpsRange,
-        }) {
-          return MockVideoCapture();
-        };
-    PigeonOverrides.imageAnalysis_new =
-        ({
-          int? targetRotation,
-          CameraIntegerRange? targetFpsRange,
-          ResolutionSelector? resolutionSelector,
-          int? outputImageFormat,
-        }) {
-          return MockImageAnalysis();
-        };
-    PigeonOverrides.resolutionStrategy_new =
-        ({
-          required CameraSize boundSize,
-          required ResolutionStrategyFallbackRule fallbackRule,
-        }) {
-          return MockResolutionStrategy();
-        };
-    PigeonOverrides.resolutionSelector_new =
-        ({
-          AspectRatioStrategy? aspectRatioStrategy,
-          ResolutionStrategy? resolutionStrategy,
-          ResolutionFilter? resolutionFilter,
-        }) {
-          return MockResolutionSelector();
-        };
+    PigeonOverrides.preview_new = ({
+      int? targetRotation,
+      CameraIntegerRange? targetFpsRange,
+      ResolutionSelector? resolutionSelector,
+    }) {
+      final preview = MockPreview();
+      when(
+        preview.surfaceProducerHandlesCropAndRotation(),
+      ).thenAnswer((_) async => handlesCropAndRotation);
+      when(preview.getResolutionInfo()).thenAnswer(
+        (_) async =>
+            ResolutionInfo.pigeon_detached(resolution: MockCameraSize()),
+      );
+      return preview;
+    };
+    PigeonOverrides.imageCapture_new = ({
+      int? targetRotation,
+      CameraXFlashMode? flashMode,
+      ResolutionSelector? resolutionSelector,
+    }) =>
+        MockImageCapture();
+    PigeonOverrides.recorder_new = ({
+      int? aspectRatio,
+      int? targetVideoEncodingBitRate,
+      QualitySelector? qualitySelector,
+    }) =>
+        MockRecorder();
+    PigeonOverrides.videoCapture_withOutput = ({
+      required VideoOutput videoOutput,
+      CameraIntegerRange? targetFpsRange,
+    }) {
+      return MockVideoCapture();
+    };
+    PigeonOverrides.imageAnalysis_new = ({
+      int? targetRotation,
+      CameraIntegerRange? targetFpsRange,
+      ResolutionSelector? resolutionSelector,
+      int? outputImageFormat,
+    }) {
+      return MockImageAnalysis();
+    };
+    PigeonOverrides.resolutionStrategy_new = ({
+      required CameraSize boundSize,
+      required ResolutionStrategyFallbackRule fallbackRule,
+    }) {
+      return MockResolutionStrategy();
+    };
+    PigeonOverrides.resolutionSelector_new = ({
+      AspectRatioStrategy? aspectRatioStrategy,
+      ResolutionStrategy? resolutionStrategy,
+      ResolutionFilter? resolutionFilter,
+    }) {
+      return MockResolutionSelector();
+    };
     PigeonOverrides.fallbackStrategy_lowerQualityOrHigherThan =
         ({required VideoQuality quality}) {
-          return MockFallbackStrategy();
-        };
+      return MockFallbackStrategy();
+    };
     PigeonOverrides.fallbackStrategy_lowerQualityThan =
         ({required VideoQuality quality}) {
-          return MockFallbackStrategy();
-        };
+      return MockFallbackStrategy();
+    };
     PigeonOverrides.camera2CameraInfo_from = ({required dynamic cameraInfo}) {
       final camera2cameraInfo = MockCamera2CameraInfo();
       when(
@@ -178,41 +172,39 @@ void main() {
     };
     PigeonOverrides.qualitySelector_from =
         ({required VideoQuality quality, FallbackStrategy? fallbackStrategy}) {
-          return MockQualitySelector();
-        };
+      return MockQualitySelector();
+    };
     GenericsPigeonOverrides.observerNew =
         <T>({required void Function(Observer<T>, T) onChanged}) {
-          return Observer<T>.detached(onChanged: onChanged);
-        };
-    PigeonOverrides.systemServicesManager_new =
-        ({
-          required void Function(SystemServicesManager, String) onCameraError,
-        }) {
-          return MockSystemServicesManager();
-        };
-    PigeonOverrides.deviceOrientationManager_new =
-        ({
-          required void Function(DeviceOrientationManager, String)
+      return Observer<T>.detached(onChanged: onChanged);
+    };
+    PigeonOverrides.systemServicesManager_new = ({
+      required void Function(SystemServicesManager, String) onCameraError,
+    }) {
+      return MockSystemServicesManager();
+    };
+    PigeonOverrides.deviceOrientationManager_new = ({
+      required void Function(DeviceOrientationManager, String)
           onDeviceOrientationChanged,
-        }) => deviceOrientationManager;
-    PigeonOverrides.aspectRatioStrategy_new =
-        ({
-          required AspectRatio preferredAspectRatio,
-          required AspectRatioStrategyFallbackRule fallbackRule,
-        }) {
-          final mockAspectRatioStrategy = MockAspectRatioStrategy();
-          when(
-            mockAspectRatioStrategy.getFallbackRule(),
-          ).thenAnswer((_) async => fallbackRule);
-          when(
-            mockAspectRatioStrategy.getPreferredAspectRatio(),
-          ).thenAnswer((_) async => preferredAspectRatio);
-          return mockAspectRatioStrategy;
-        };
+    }) =>
+        deviceOrientationManager;
+    PigeonOverrides.aspectRatioStrategy_new = ({
+      required AspectRatio preferredAspectRatio,
+      required AspectRatioStrategyFallbackRule fallbackRule,
+    }) {
+      final mockAspectRatioStrategy = MockAspectRatioStrategy();
+      when(
+        mockAspectRatioStrategy.getFallbackRule(),
+      ).thenAnswer((_) async => fallbackRule);
+      when(
+        mockAspectRatioStrategy.getPreferredAspectRatio(),
+      ).thenAnswer((_) async => preferredAspectRatio);
+      return mockAspectRatioStrategy;
+    };
     PigeonOverrides.resolutionFilter_createWithOnePreferredSize =
         ({required CameraSize preferredSize}) {
-          return MockResolutionFilter();
-        };
+      return MockResolutionFilter();
+    };
   }
 
   /// Set up overrides used to mock all calls to native Android in
@@ -226,8 +218,7 @@ void main() {
     required CameraSelector Function({
       LensFacing? requireLensFacing,
       dynamic cameraInfoForFilter,
-    })
-    createCameraSelector,
+    }) createCameraSelector,
     required bool handlesCropAndRotation,
     required Future<String> Function() getUiOrientation,
     required Future<int> Function() getDefaultDisplayRotation,
@@ -251,8 +242,7 @@ void main() {
   MockCameraSelector Function({
     LensFacing? requireLensFacing,
     dynamic cameraInfoForFilter,
-  })
-  createCameraSelectorForFrontCamera(MockCameraSelector mockCameraSelector) {
+  }) createCameraSelectorForFrontCamera(MockCameraSelector mockCameraSelector) {
     return ({LensFacing? requireLensFacing, dynamic cameraInfoForFilter}) {
       switch (requireLensFacing) {
         case LensFacing.front:
@@ -270,8 +260,7 @@ void main() {
   MockCameraSelector Function({
     LensFacing? requireLensFacing,
     dynamic cameraInfoForFilter,
-  })
-  createCameraSelectorForBackCamera(MockCameraSelector mockCameraSelector) {
+  }) createCameraSelectorForBackCamera(MockCameraSelector mockCameraSelector) {
     return ({LensFacing? requireLensFacing, dynamic cameraInfoForFilter}) {
       switch (requireLensFacing) {
         case LensFacing.back:
@@ -367,8 +356,7 @@ void main() {
       late MockCameraSelector Function({
         LensFacing? requireLensFacing,
         dynamic cameraInfoForFilter,
-      })
-      fakeCreateCameraSelector;
+      }) fakeCreateCameraSelector;
       late MediaSettings testMediaSettings;
 
       setUp(() {
@@ -381,10 +369,10 @@ void main() {
         // Set up test camera and fake camera selector (specifics irrelevant for this test).
         mockProcessCameraProvider =
             setUpMockCameraSelectorAndMockProcessCameraProviderForSelectingTestCamera(
-              mockCameraSelector: mockCameraSelector,
-              sensorRotationDegrees: /* irrelevant for test */ 90,
-              isCameraFrontFacing: false,
-            );
+          mockCameraSelector: mockCameraSelector,
+          sensorRotationDegrees: /* irrelevant for test */ 90,
+          isCameraFrontFacing: false,
+        );
         fakeCreateCameraSelector = createCameraSelectorForBackCamera(
           mockCameraSelector,
         );
@@ -409,14 +397,14 @@ void main() {
           );
 
           // Get and create test camera.
-          final List<CameraDescription> availableCameras = await camera
-              .availableCameras();
+          final List<CameraDescription> availableCameras =
+              await camera.availableCameras();
           expect(availableCameras.length, 1);
-          final int flutterSurfaceTextureId = await camera
-              .createCameraWithSettings(
-                availableCameras.first,
-                testMediaSettings,
-              );
+          final int flutterSurfaceTextureId =
+              await camera.createCameraWithSettings(
+            availableCameras.first,
+            testMediaSettings,
+          );
           await camera.initializeCamera(flutterSurfaceTextureId);
 
           // Put camera preview in widget tree and pump one frame so that Future to retrieve
@@ -464,14 +452,14 @@ void main() {
           );
 
           // Get and create test camera.
-          final List<CameraDescription> availableCameras = await camera
-              .availableCameras();
+          final List<CameraDescription> availableCameras =
+              await camera.availableCameras();
           expect(availableCameras.length, 1);
-          final int flutterSurfaceTextureId = await camera
-              .createCameraWithSettings(
-                availableCameras.first,
-                testMediaSettings,
-              );
+          final int flutterSurfaceTextureId =
+              await camera.createCameraWithSettings(
+            availableCameras.first,
+            testMediaSettings,
+          );
           await camera.initializeCamera(flutterSurfaceTextureId);
 
           // Put camera preview in widget tree and pump one frame so that Future to retrieve
@@ -517,14 +505,14 @@ void main() {
           );
 
           // Get and create test camera.
-          final List<CameraDescription> availableCameras = await camera
-              .availableCameras();
+          final List<CameraDescription> availableCameras =
+              await camera.availableCameras();
           expect(availableCameras.length, 1);
-          final int flutterSurfaceTextureId = await camera
-              .createCameraWithSettings(
-                availableCameras.first,
-                testMediaSettings,
-              );
+          final int flutterSurfaceTextureId =
+              await camera.createCameraWithSettings(
+            availableCameras.first,
+            testMediaSettings,
+          );
           await camera.initializeCamera(flutterSurfaceTextureId);
 
           // Put camera preview in widget tree and pump one frame so that Future to retrieve
@@ -570,14 +558,14 @@ void main() {
           );
 
           // Get and create test camera.
-          final List<CameraDescription> availableCameras = await camera
-              .availableCameras();
+          final List<CameraDescription> availableCameras =
+              await camera.availableCameras();
           expect(availableCameras.length, 1);
-          final int flutterSurfaceTextureId = await camera
-              .createCameraWithSettings(
-                availableCameras.first,
-                testMediaSettings,
-              );
+          final int flutterSurfaceTextureId =
+              await camera.createCameraWithSettings(
+            availableCameras.first,
+            testMediaSettings,
+          );
           await camera.initializeCamera(flutterSurfaceTextureId);
 
           // Put camera preview in widget tree and pump one frame so that Future to retrieve
@@ -619,8 +607,7 @@ void main() {
       late MockCameraSelector Function({
         LensFacing? requireLensFacing,
         dynamic cameraInfoForFilter,
-      })
-      fakeCreateCameraSelector;
+      }) fakeCreateCameraSelector;
       late MediaSettings testMediaSettings;
 
       setUp(() {
@@ -633,10 +620,10 @@ void main() {
         // Set up test camera (specifics irrelevant for this test).
         mockProcessCameraProvider =
             setUpMockCameraSelectorAndMockProcessCameraProviderForSelectingTestCamera(
-              mockCameraSelector: mockCameraSelector,
-              sensorRotationDegrees: /* irrelevant for test */ 90,
-              isCameraFrontFacing: false,
-            );
+          mockCameraSelector: mockCameraSelector,
+          sensorRotationDegrees: /* irrelevant for test */ 90,
+          isCameraFrontFacing: false,
+        );
         fakeCreateCameraSelector = createCameraSelectorForBackCamera(
           mockCameraSelector,
         );
@@ -661,14 +648,14 @@ void main() {
           );
 
           // Get and create test camera.
-          final List<CameraDescription> availableCameras = await camera
-              .availableCameras();
+          final List<CameraDescription> availableCameras =
+              await camera.availableCameras();
           expect(availableCameras.length, 1);
-          final int flutterSurfaceTextureId = await camera
-              .createCameraWithSettings(
-                availableCameras.first,
-                testMediaSettings,
-              );
+          final int flutterSurfaceTextureId =
+              await camera.createCameraWithSettings(
+            availableCameras.first,
+            testMediaSettings,
+          );
           await camera.initializeCamera(flutterSurfaceTextureId);
 
           // Put camera preview in widget tree and pump one frame so that Future to retrieve
@@ -714,14 +701,14 @@ void main() {
           );
 
           // Get and create test camera.
-          final List<CameraDescription> availableCameras = await camera
-              .availableCameras();
+          final List<CameraDescription> availableCameras =
+              await camera.availableCameras();
           expect(availableCameras.length, 1);
-          final int flutterSurfaceTextureId = await camera
-              .createCameraWithSettings(
-                availableCameras.first,
-                testMediaSettings,
-              );
+          final int flutterSurfaceTextureId =
+              await camera.createCameraWithSettings(
+            availableCameras.first,
+            testMediaSettings,
+          );
           await camera.initializeCamera(flutterSurfaceTextureId);
 
           // Put camera preview in widget tree and pump one frame so that Future to retrieve
@@ -767,14 +754,14 @@ void main() {
           );
 
           // Get and create test camera.
-          final List<CameraDescription> availableCameras = await camera
-              .availableCameras();
+          final List<CameraDescription> availableCameras =
+              await camera.availableCameras();
           expect(availableCameras.length, 1);
-          final int flutterSurfaceTextureId = await camera
-              .createCameraWithSettings(
-                availableCameras.first,
-                testMediaSettings,
-              );
+          final int flutterSurfaceTextureId =
+              await camera.createCameraWithSettings(
+            availableCameras.first,
+            testMediaSettings,
+          );
           await camera.initializeCamera(flutterSurfaceTextureId);
 
           // Put camera preview in widget tree and pump one frame so that Future to retrieve
@@ -820,14 +807,14 @@ void main() {
           );
 
           // Get and create test camera.
-          final List<CameraDescription> availableCameras = await camera
-              .availableCameras();
+          final List<CameraDescription> availableCameras =
+              await camera.availableCameras();
           expect(availableCameras.length, 1);
-          final int flutterSurfaceTextureId = await camera
-              .createCameraWithSettings(
-                availableCameras.first,
-                testMediaSettings,
-              );
+          final int flutterSurfaceTextureId =
+              await camera.createCameraWithSettings(
+            availableCameras.first,
+            testMediaSettings,
+          );
           await camera.initializeCamera(flutterSurfaceTextureId);
 
           // Put camera preview in widget tree and pump one frame so that Future to retrieve
@@ -874,16 +861,15 @@ void main() {
         final MockCameraSelector Function({
           LensFacing? requireLensFacing,
           dynamic cameraInfoForFilter,
-        })
-        proxyCreateCameraSelectorForFrontCamera =
+        }) proxyCreateCameraSelectorForFrontCamera =
             createCameraSelectorForFrontCamera(mockFrontCameraSelector);
         final MockProcessCameraProvider
-        mockProcessCameraProviderForFrontCamera =
+            mockProcessCameraProviderForFrontCamera =
             setUpMockCameraSelectorAndMockProcessCameraProviderForSelectingTestCamera(
-              mockCameraSelector: mockFrontCameraSelector,
-              sensorRotationDegrees: 270,
-              isCameraFrontFacing: false,
-            );
+          mockCameraSelector: mockFrontCameraSelector,
+          sensorRotationDegrees: 270,
+          isCameraFrontFacing: false,
+        );
         const testMediaSettings = MediaSettings();
 
         // Tell camera that handlesCropAndRotation is true, set camera initial device orientation
@@ -906,14 +892,14 @@ void main() {
         );
 
         // Get and create test front camera.
-        final List<CameraDescription> availableCameras = await camera
-            .availableCameras();
+        final List<CameraDescription> availableCameras =
+            await camera.availableCameras();
         expect(availableCameras.length, 1);
-        final int flutterSurfaceTextureId = await camera
-            .createCameraWithSettings(
-              availableCameras.first,
-              testMediaSettings,
-            );
+        final int flutterSurfaceTextureId =
+            await camera.createCameraWithSettings(
+          availableCameras.first,
+          testMediaSettings,
+        );
         await camera.initializeCamera(flutterSurfaceTextureId);
 
         // Calculated according to: counterClockwiseCurrentDefaultDisplayRotation - cameraPreviewPreAppliedRotation,
@@ -947,7 +933,8 @@ void main() {
 
           // Verify Texture is rotated by expected clockwise degrees.
           final int expectedQuarterTurns =
-              expectedRotationPerDefaultDisplayRotation[currentDefaultDisplayRotation]!;
+              expectedRotationPerDefaultDisplayRotation[
+                  currentDefaultDisplayRotation]!;
           final RotatedBox rotatedBox = tester.widget<RotatedBox>(
             find.byType(RotatedBox),
           );
@@ -980,16 +967,15 @@ void main() {
         final MockCameraSelector Function({
           LensFacing? requireLensFacing,
           dynamic cameraInfoForFilter,
-        })
-        proxyCreateCameraSelectorForFrontCamera =
+        }) proxyCreateCameraSelectorForFrontCamera =
             createCameraSelectorForFrontCamera(mockFrontCameraSelector);
         final MockProcessCameraProvider
-        mockProcessCameraProviderForFrontCamera =
+            mockProcessCameraProviderForFrontCamera =
             setUpMockCameraSelectorAndMockProcessCameraProviderForSelectingTestCamera(
-              mockCameraSelector: mockFrontCameraSelector,
-              sensorRotationDegrees: 270,
-              isCameraFrontFacing: true,
-            );
+          mockCameraSelector: mockFrontCameraSelector,
+          sensorRotationDegrees: 270,
+          isCameraFrontFacing: true,
+        );
         const testMediaSettings = MediaSettings();
 
         // Tell camera that handlesCropAndRotation is true, set camera initial device orientation
@@ -1006,14 +992,14 @@ void main() {
         );
 
         // Get and create test front camera.
-        final List<CameraDescription> availableCameras = await camera
-            .availableCameras();
+        final List<CameraDescription> availableCameras =
+            await camera.availableCameras();
         expect(availableCameras.length, 1);
-        final int flutterSurfaceTextureId = await camera
-            .createCameraWithSettings(
-              availableCameras.first,
-              testMediaSettings,
-            );
+        final int flutterSurfaceTextureId =
+            await camera.createCameraWithSettings(
+          availableCameras.first,
+          testMediaSettings,
+        );
         await camera.initializeCamera(flutterSurfaceTextureId);
 
         // Calculated according to: counterClockwiseCurrentDefaultDisplayRotation - cameraPreviewPreAppliedRotation,
@@ -1074,8 +1060,7 @@ void main() {
         late MockCameraSelector Function({
           LensFacing? requireLensFacing,
           dynamic cameraInfoForFilter,
-        })
-        proxyCreateCameraSelectorForFrontCamera;
+        }) proxyCreateCameraSelectorForFrontCamera;
         late MockProcessCameraProvider mockProcessCameraProviderForFrontCamera;
         late Future<int> Function() proxyGetDefaultDisplayRotation;
         late MediaSettings testMediaSettings;
@@ -1092,12 +1077,12 @@ void main() {
               createCameraSelectorForFrontCamera(mockFrontCameraSelector);
           mockProcessCameraProviderForFrontCamera =
               setUpMockCameraSelectorAndMockProcessCameraProviderForSelectingTestCamera(
-                mockCameraSelector: mockFrontCameraSelector,
-                sensorRotationDegrees: 270,
-                isCameraFrontFacing: true,
-              );
-          proxyGetDefaultDisplayRotation = () =>
-              Future<int>.value(Surface.rotation0);
+            mockCameraSelector: mockFrontCameraSelector,
+            sensorRotationDegrees: 270,
+            isCameraFrontFacing: true,
+          );
+          proxyGetDefaultDisplayRotation =
+              () => Future<int>.value(Surface.rotation0);
 
           // Media settings to create camera; irrelevant for test.
           testMediaSettings = const MediaSettings();
@@ -1119,14 +1104,14 @@ void main() {
             );
 
             // Get and create test front camera.
-            final List<CameraDescription> availableCameras = await camera
-                .availableCameras();
+            final List<CameraDescription> availableCameras =
+                await camera.availableCameras();
             expect(availableCameras.length, 1);
-            final int flutterSurfaceTextureId = await camera
-                .createCameraWithSettings(
-                  availableCameras.first,
-                  testMediaSettings,
-                );
+            final int flutterSurfaceTextureId =
+                await camera.createCameraWithSettings(
+              availableCameras.first,
+              testMediaSettings,
+            );
             await camera.initializeCamera(flutterSurfaceTextureId);
 
             // Put camera preview in widget tree and pump one frame so that Future to retrieve
@@ -1180,14 +1165,14 @@ void main() {
             );
 
             // Get and create test front camera.
-            final List<CameraDescription> availableCameras = await camera
-                .availableCameras();
+            final List<CameraDescription> availableCameras =
+                await camera.availableCameras();
             expect(availableCameras.length, 1);
-            final int flutterSurfaceTextureId = await camera
-                .createCameraWithSettings(
-                  availableCameras.first,
-                  testMediaSettings,
-                );
+            final int flutterSurfaceTextureId =
+                await camera.createCameraWithSettings(
+              availableCameras.first,
+              testMediaSettings,
+            );
             await camera.initializeCamera(flutterSurfaceTextureId);
 
             // Put camera preview in widget tree and pump one frame so that Future to retrieve
@@ -1241,14 +1226,14 @@ void main() {
             );
 
             // Get and create test front camera.
-            final List<CameraDescription> availableCameras = await camera
-                .availableCameras();
+            final List<CameraDescription> availableCameras =
+                await camera.availableCameras();
             expect(availableCameras.length, 1);
-            final int flutterSurfaceTextureId = await camera
-                .createCameraWithSettings(
-                  availableCameras.first,
-                  testMediaSettings,
-                );
+            final int flutterSurfaceTextureId =
+                await camera.createCameraWithSettings(
+              availableCameras.first,
+              testMediaSettings,
+            );
             await camera.initializeCamera(flutterSurfaceTextureId);
 
             // Put camera preview in widget tree and pump one frame so that Future to retrieve
@@ -1302,14 +1287,14 @@ void main() {
             );
 
             // Get and create test front camera.
-            final List<CameraDescription> availableCameras = await camera
-                .availableCameras();
+            final List<CameraDescription> availableCameras =
+                await camera.availableCameras();
             expect(availableCameras.length, 1);
-            final int flutterSurfaceTextureId = await camera
-                .createCameraWithSettings(
-                  availableCameras.first,
-                  testMediaSettings,
-                );
+            final int flutterSurfaceTextureId =
+                await camera.createCameraWithSettings(
+              availableCameras.first,
+              testMediaSettings,
+            );
             await camera.initializeCamera(flutterSurfaceTextureId);
 
             // Put camera preview in widget tree and pump one frame so that Future to retrieve
@@ -1360,8 +1345,7 @@ void main() {
         late MockCameraSelector Function({
           LensFacing? requireLensFacing,
           dynamic cameraInfoForFilter,
-        })
-        proxyCreateCameraSelectorForFrontCamera;
+        }) proxyCreateCameraSelectorForFrontCamera;
         late Future<String> Function() proxyGetUiOrientation;
         late MediaSettings testMediaSettings;
 
@@ -1377,10 +1361,10 @@ void main() {
               createCameraSelectorForFrontCamera(mockFrontCameraSelector);
           mockProcessCameraProviderForFrontCamera =
               setUpMockCameraSelectorAndMockProcessCameraProviderForSelectingTestCamera(
-                mockCameraSelector: mockFrontCameraSelector,
-                sensorRotationDegrees: 270,
-                isCameraFrontFacing: true,
-              );
+            mockCameraSelector: mockFrontCameraSelector,
+            sensorRotationDegrees: 270,
+            isCameraFrontFacing: true,
+          );
           proxyGetUiOrientation = () async =>
               _serializeDeviceOrientation(DeviceOrientation.landscapeLeft);
 
@@ -1404,14 +1388,14 @@ void main() {
             );
 
             // Get and create test front camera.
-            final List<CameraDescription> availableCameras = await camera
-                .availableCameras();
+            final List<CameraDescription> availableCameras =
+                await camera.availableCameras();
             expect(availableCameras.length, 1);
-            final int flutterSurfaceTextureId = await camera
-                .createCameraWithSettings(
-                  availableCameras.first,
-                  testMediaSettings,
-                );
+            final int flutterSurfaceTextureId =
+                await camera.createCameraWithSettings(
+              availableCameras.first,
+              testMediaSettings,
+            );
             await camera.initializeCamera(flutterSurfaceTextureId);
 
             // Put camera preview in widget tree and pump one frame so that Future to retrieve
@@ -1465,14 +1449,14 @@ void main() {
             );
 
             // Get and create test front camera.
-            final List<CameraDescription> availableCameras = await camera
-                .availableCameras();
+            final List<CameraDescription> availableCameras =
+                await camera.availableCameras();
             expect(availableCameras.length, 1);
-            final int flutterSurfaceTextureId = await camera
-                .createCameraWithSettings(
-                  availableCameras.first,
-                  testMediaSettings,
-                );
+            final int flutterSurfaceTextureId =
+                await camera.createCameraWithSettings(
+              availableCameras.first,
+              testMediaSettings,
+            );
             await camera.initializeCamera(flutterSurfaceTextureId);
 
             // Put camera preview in widget tree and pump one frame so that Future to retrieve
@@ -1530,14 +1514,14 @@ void main() {
             );
 
             // Get and create test front camera.
-            final List<CameraDescription> availableCameras = await camera
-                .availableCameras();
+            final List<CameraDescription> availableCameras =
+                await camera.availableCameras();
             expect(availableCameras.length, 1);
-            final int flutterSurfaceTextureId = await camera
-                .createCameraWithSettings(
-                  availableCameras.first,
-                  testMediaSettings,
-                );
+            final int flutterSurfaceTextureId =
+                await camera.createCameraWithSettings(
+              availableCameras.first,
+              testMediaSettings,
+            );
             await camera.initializeCamera(flutterSurfaceTextureId);
 
             // Put camera preview in widget tree and pump one frame so that Future to retrieve
@@ -1593,14 +1577,14 @@ void main() {
             );
 
             // Get and create test front camera.
-            final List<CameraDescription> availableCameras = await camera
-                .availableCameras();
+            final List<CameraDescription> availableCameras =
+                await camera.availableCameras();
             expect(availableCameras.length, 1);
-            final int flutterSurfaceTextureId = await camera
-                .createCameraWithSettings(
-                  availableCameras.first,
-                  testMediaSettings,
-                );
+            final int flutterSurfaceTextureId =
+                await camera.createCameraWithSettings(
+              availableCameras.first,
+              testMediaSettings,
+            );
             await camera.initializeCamera(flutterSurfaceTextureId);
 
             // Put camera preview in widget tree and pump one frame so that Future to retrieve
@@ -1659,16 +1643,15 @@ void main() {
         final MockCameraSelector Function({
           LensFacing? requireLensFacing,
           dynamic cameraInfoForFilter,
-        })
-        proxyCreateCameraSelectorForFrontCamera =
+        }) proxyCreateCameraSelectorForFrontCamera =
             createCameraSelectorForFrontCamera(mockFrontCameraSelector);
         final MockProcessCameraProvider
-        mockProcessCameraProviderForFrontCamera =
+            mockProcessCameraProviderForFrontCamera =
             setUpMockCameraSelectorAndMockProcessCameraProviderForSelectingTestCamera(
-              mockCameraSelector: mockFrontCameraSelector,
-              sensorRotationDegrees: 270,
-              isCameraFrontFacing: true,
-            );
+          mockCameraSelector: mockFrontCameraSelector,
+          sensorRotationDegrees: 270,
+          isCameraFrontFacing: true,
+        );
         const testMediaSettings = MediaSettings();
 
         // Tell camera that handlesCropAndRotation is true, set camera initial device orientation
@@ -1690,14 +1673,14 @@ void main() {
         );
 
         // Get and create test front camera.
-        final List<CameraDescription> availableCameras = await camera
-            .availableCameras();
+        final List<CameraDescription> availableCameras =
+            await camera.availableCameras();
         expect(availableCameras.length, 1);
-        final int flutterSurfaceTextureId = await camera
-            .createCameraWithSettings(
-              availableCameras.first,
-              testMediaSettings,
-            );
+        final int flutterSurfaceTextureId =
+            await camera.createCameraWithSettings(
+          availableCameras.first,
+          testMediaSettings,
+        );
         await camera.initializeCamera(flutterSurfaceTextureId);
 
         // Calculated according to: ((270 - counterClockwiseDefaultDisplayRotation * 1 + 360) % 360) - 90.
@@ -1731,7 +1714,8 @@ void main() {
 
           // Verify Texture is rotated by expected clockwise degrees.
           final int expectedQuarterTurns =
-              expectedRotationPerDefaultDisplayRotation[currentDefaultDisplayRotation]!;
+              expectedRotationPerDefaultDisplayRotation[
+                  currentDefaultDisplayRotation]!;
           final RotatedBox rotatedBox = tester.widget<RotatedBox>(
             find.byType(RotatedBox),
           );
@@ -1775,16 +1759,15 @@ void main() {
         final MockCameraSelector Function({
           LensFacing? requireLensFacing,
           dynamic cameraInfoForFilter,
-        })
-        proxyCreateCameraSelectorForFrontCamera =
+        }) proxyCreateCameraSelectorForFrontCamera =
             createCameraSelectorForFrontCamera(mockFrontCameraSelector);
         final MockProcessCameraProvider
-        mockProcessCameraProviderForFrontCamera =
+            mockProcessCameraProviderForFrontCamera =
             setUpMockCameraSelectorAndMockProcessCameraProviderForSelectingTestCamera(
-              mockCameraSelector: mockFrontCameraSelector,
-              sensorRotationDegrees: 90,
-              isCameraFrontFacing: true,
-            );
+          mockCameraSelector: mockFrontCameraSelector,
+          sensorRotationDegrees: 90,
+          isCameraFrontFacing: true,
+        );
 
         // Media settings to create camera; irrelevant for test.
         const testMediaSettings = MediaSettings();
@@ -1804,14 +1787,14 @@ void main() {
         );
 
         // Get and create test front camera.
-        final List<CameraDescription> availableCameras = await camera
-            .availableCameras();
+        final List<CameraDescription> availableCameras =
+            await camera.availableCameras();
         expect(availableCameras.length, 1);
-        final int flutterSurfaceTextureId = await camera
-            .createCameraWithSettings(
-              availableCameras.first,
-              testMediaSettings,
-            );
+        final int flutterSurfaceTextureId =
+            await camera.createCameraWithSettings(
+          availableCameras.first,
+          testMediaSettings,
+        );
         await camera.initializeCamera(flutterSurfaceTextureId);
 
         // Calculated according to: ((90 - 270 * 1 + 360) % 360) - cameraPreviewPreAppliedRotation.
@@ -1888,8 +1871,7 @@ void main() {
         late MockCameraSelector Function({
           LensFacing? requireLensFacing,
           dynamic cameraInfoForFilter,
-        })
-        proxyCreateCameraSelectorForBackCamera;
+        }) proxyCreateCameraSelectorForBackCamera;
         late Future<int> Function() proxyGetDefaultDisplayRotation;
         late MediaSettings testMediaSettings;
         late DeviceOrientation testInitialDeviceOrientation;
@@ -1906,8 +1888,8 @@ void main() {
           mockBackCameraSelector = MockCameraSelector();
           proxyCreateCameraSelectorForBackCamera =
               createCameraSelectorForBackCamera(mockBackCameraSelector);
-          proxyGetDefaultDisplayRotation = () =>
-              Future<int>.value(Surface.rotation270);
+          proxyGetDefaultDisplayRotation =
+              () => Future<int>.value(Surface.rotation270);
 
           testMediaSettings = const MediaSettings();
         });
@@ -1918,12 +1900,12 @@ void main() {
             // Create mock ProcessCameraProvider that will acknowledge that the test back camera with sensor orientation degrees
             // 90 is available.
             final MockProcessCameraProvider
-            mockProcessCameraProviderForBackCamera =
+                mockProcessCameraProviderForBackCamera =
                 setUpMockCameraSelectorAndMockProcessCameraProviderForSelectingTestCamera(
-                  mockCameraSelector: mockBackCameraSelector,
-                  sensorRotationDegrees: 90,
-                  isCameraFrontFacing: false,
-                );
+              mockCameraSelector: mockBackCameraSelector,
+              sensorRotationDegrees: 90,
+              isCameraFrontFacing: false,
+            );
 
             // Set up test to use back camera, tell camera that handlesCropAndRotation is false,
             // set camera initial device orientation to landscape left.
@@ -1937,14 +1919,14 @@ void main() {
             );
 
             // Get and create test back camera.
-            final List<CameraDescription> availableCameras = await camera
-                .availableCameras();
+            final List<CameraDescription> availableCameras =
+                await camera.availableCameras();
             expect(availableCameras.length, 1);
-            final int flutterSurfaceTextureId = await camera
-                .createCameraWithSettings(
-                  availableCameras.first,
-                  testMediaSettings,
-                );
+            final int flutterSurfaceTextureId =
+                await camera.createCameraWithSettings(
+              availableCameras.first,
+              testMediaSettings,
+            );
             await camera.initializeCamera(flutterSurfaceTextureId);
 
             // Put camera preview in widget tree and pump one frame so that Future to retrieve
@@ -1979,12 +1961,12 @@ void main() {
             // Create mock ProcessCameraProvider that will acknowledge that the test back camera with sensor orientation degrees
             // 270 is available.
             final MockProcessCameraProvider
-            mockProcessCameraProviderForBackCamera =
+                mockProcessCameraProviderForBackCamera =
                 setUpMockCameraSelectorAndMockProcessCameraProviderForSelectingTestCamera(
-                  mockCameraSelector: mockBackCameraSelector,
-                  sensorRotationDegrees: 270,
-                  isCameraFrontFacing: false,
-                );
+              mockCameraSelector: mockBackCameraSelector,
+              sensorRotationDegrees: 270,
+              isCameraFrontFacing: false,
+            );
 
             // Set up test to use back camera, tell camera that handlesCropAndRotation is false,
             // set camera initial device orientation to landscape left.
@@ -1998,14 +1980,14 @@ void main() {
             );
 
             // Get and create test back camera.
-            final List<CameraDescription> availableCameras = await camera
-                .availableCameras();
+            final List<CameraDescription> availableCameras =
+                await camera.availableCameras();
             expect(availableCameras.length, 1);
-            final int flutterSurfaceTextureId = await camera
-                .createCameraWithSettings(
-                  availableCameras.first,
-                  testMediaSettings,
-                );
+            final int flutterSurfaceTextureId =
+                await camera.createCameraWithSettings(
+              availableCameras.first,
+              testMediaSettings,
+            );
             await camera.initializeCamera(flutterSurfaceTextureId);
 
             // Put camera preview in widget tree and pump one frame so that Future to retrieve
@@ -2056,8 +2038,8 @@ void main() {
           testSensorOrientation = 90;
 
           // Create mock for seting initial default display rotation to 180 degrees.
-          proxyGetDefaultDisplayRotation = () =>
-              Future<int>.value(Surface.rotation90);
+          proxyGetDefaultDisplayRotation =
+              () => Future<int>.value(Surface.rotation90);
 
           // Media settings to create camera; irrelevant for test.
           testMediaSettings = const MediaSettings();
@@ -2070,16 +2052,15 @@ void main() {
             final mockFrontCameraSelector = MockCameraSelector();
             final MockProcessCameraProvider mockProcessCameraProvider =
                 setUpMockCameraSelectorAndMockProcessCameraProviderForSelectingTestCamera(
-                  mockCameraSelector: mockFrontCameraSelector,
-                  sensorRotationDegrees: testSensorOrientation,
-                  isCameraFrontFacing: true,
-                );
+              mockCameraSelector: mockFrontCameraSelector,
+              sensorRotationDegrees: testSensorOrientation,
+              isCameraFrontFacing: true,
+            );
             // Set up front camera selection and initial device orientation as landscape right.
             final MockCameraSelector Function({
               LensFacing? requireLensFacing,
               dynamic cameraInfoForFilter,
-            })
-            proxyCreateCameraSelectorForFrontCamera =
+            }) proxyCreateCameraSelectorForFrontCamera =
                 createCameraSelectorForFrontCamera(mockFrontCameraSelector);
             setUpOverridesForCreatingTestCamera(
               mockProcessCameraProvider: mockProcessCameraProvider,
@@ -2091,14 +2072,14 @@ void main() {
             );
 
             // Get and create test camera.
-            final List<CameraDescription> availableCameras = await camera
-                .availableCameras();
+            final List<CameraDescription> availableCameras =
+                await camera.availableCameras();
             expect(availableCameras.length, 1);
-            final int flutterSurfaceTextureId = await camera
-                .createCameraWithSettings(
-                  availableCameras.first,
-                  testMediaSettings,
-                );
+            final int flutterSurfaceTextureId =
+                await camera.createCameraWithSettings(
+              availableCameras.first,
+              testMediaSettings,
+            );
             await camera.initializeCamera(flutterSurfaceTextureId);
 
             // Put camera preview in widget tree and pump one frame so that Future to retrieve
@@ -2145,17 +2126,16 @@ void main() {
             final mockBackCameraSelector = MockCameraSelector();
             final MockProcessCameraProvider mockProcessCameraProvider =
                 setUpMockCameraSelectorAndMockProcessCameraProviderForSelectingTestCamera(
-                  mockCameraSelector: mockBackCameraSelector,
-                  sensorRotationDegrees: testSensorOrientation,
-                  isCameraFrontFacing: false,
-                );
+              mockCameraSelector: mockBackCameraSelector,
+              sensorRotationDegrees: testSensorOrientation,
+              isCameraFrontFacing: false,
+            );
 
             // Set up front camera selection and initial device orientation as landscape right.
             final MockCameraSelector Function({
               LensFacing? requireLensFacing,
               dynamic cameraInfoForFilter,
-            })
-            proxyCreateCameraSelectorForFrontCamera =
+            }) proxyCreateCameraSelectorForFrontCamera =
                 createCameraSelectorForBackCamera(mockBackCameraSelector);
             setUpOverridesForCreatingTestCamera(
               mockProcessCameraProvider: mockProcessCameraProvider,
@@ -2167,14 +2147,14 @@ void main() {
             );
 
             // Get and create test camera.
-            final List<CameraDescription> availableCameras = await camera
-                .availableCameras();
+            final List<CameraDescription> availableCameras =
+                await camera.availableCameras();
             expect(availableCameras.length, 1);
-            final int flutterSurfaceTextureId = await camera
-                .createCameraWithSettings(
-                  availableCameras.first,
-                  testMediaSettings,
-                );
+            final int flutterSurfaceTextureId =
+                await camera.createCameraWithSettings(
+              availableCameras.first,
+              testMediaSettings,
+            );
             await camera.initializeCamera(flutterSurfaceTextureId);
 
             // Put camera preview in widget tree and pump one frame so that Future to retrieve

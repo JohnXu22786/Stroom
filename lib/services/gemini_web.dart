@@ -11,26 +11,34 @@ const geminiWebModel = 'gemini-web-default';
 bool geminiCookie(String value) {
   final seen = <String>{};
   for (final part in value.split(';')) {
-    final match = RegExp(r'^(__Secure-1PSID(?:TS)?)=([^;\s]+)$')
-        .firstMatch(part.trim());
+    final match =
+        RegExp(r'^(__Secure-1PSID(?:TS)?)=([^;\s]+)$').firstMatch(part.trim());
     if (match == null || !seen.add(match[1]!)) return false;
   }
   return seen.contains('__Secure-1PSID');
 }
 
-const _generatePath = '/_/BardChatUi/data/assistant.lamda.BardFrontendService/StreamGenerate';
+const _generatePath =
+    '/_/BardChatUi/data/assistant.lamda.BardFrontendService/StreamGenerate';
 
 // Run last so an inherited Dio interceptor cannot redirect the session.
 Interceptor geminiRequestGuard({required bool maintenance}) =>
     InterceptorsWrapper(onRequest: (options, handler) {
       final uri = options.uri;
       final cookie = options.headers['Cookie'];
-      final page = options.method == 'GET' && uri.path == '/app' && !uri.hasQuery;
-      final chat = !maintenance && options.method == 'POST' && uri.path == _generatePath;
-      if (uri.scheme != 'https' || uri.origin != geminiWebBase || uri.userInfo.isNotEmpty ||
-          uri.hasFragment || options.followRedirects || (!page && !chat) ||
+      final page =
+          options.method == 'GET' && uri.path == '/app' && !uri.hasQuery;
+      final chat =
+          !maintenance && options.method == 'POST' && uri.path == _generatePath;
+      if (uri.scheme != 'https' ||
+          uri.origin != geminiWebBase ||
+          uri.userInfo.isNotEmpty ||
+          uri.hasFragment ||
+          options.followRedirects ||
+          (!page && !chat) ||
           options.headers.keys.any((key) => key.toLowerCase() == 'host') ||
-          cookie is! String || !geminiCookie(cookie)) {
+          cookie is! String ||
+          !geminiCookie(cookie)) {
         handler.reject(DioException(requestOptions: options));
         return;
       }
@@ -79,8 +87,8 @@ Stream<AIStreamEvent> sendGeminiWeb({
     'f.sid': field('FdrFJe'),
     'hl': 'en',
     'rt': 'c',
-    '_reqid': (DateTime.now().millisecondsSinceEpoch % 90000 + 10000)
-        .toString(),
+    '_reqid':
+        (DateTime.now().millisecondsSinceEpoch % 90000 + 10000).toString(),
   };
   final input = List<Object?>.filled(81, null);
   <int, Object>{
