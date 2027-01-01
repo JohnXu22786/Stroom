@@ -734,7 +734,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
     }
   }
 
-  Future<void> _saveFlow() async {
+  Future<void> _saveFlow({bool isRetry = false}) async {
     if (!mounted || _isSaving || _isRunMode) return;
     final name = _nameController.text.trim();
     if (name.isEmpty) {
@@ -803,28 +803,43 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
     _editingFlowId = flow.id;
     final feedbackScope = IslandFeedback.capture(context);
     final saveRoute = ModalRoute.of(context);
+    final strings = AppLocalizations.of(context)!;
     setState(() => _isSaving = true);
-    final saved = await notifier.saveFlow(flow);
+    if (isRetry && _saveFeedback != null) {
+      _saveFeedback!.updateText(
+        strings.batchDlgSaving,
+        kind: IslandFeedbackKind.progress,
+      );
+    } else {
+      _saveFeedback?.dismiss();
+      _saveFeedback = feedbackScope.show(
+        content: Text(strings.batchDlgSaving),
+        kind: IslandFeedbackKind.progress,
+      );
+    }
+    var saved = false;
+    try {
+      saved = await notifier.saveFlow(flow);
+    } catch (error, stackTrace) {
+      debugPrint('[TaskFlowBuilder] Save failed: $error\n$stackTrace');
+    }
     if (!mounted) return;
     _failedSave = saved ? null : flow;
     setState(() => _isSaving = false);
-    _saveFeedback?.dismiss();
     if (!saved) {
-      _saveFeedback = feedbackScope.show(
-        content: Text(AppLocalizations.of(context)!.taskFlowUiSaveFailed),
+      _saveFeedback?.update(
+        content: Text(strings.taskFlowUiSaveFailed),
         kind: IslandFeedbackKind.error,
-        actionLabel: AppLocalizations.of(context)!.taskFlowUiRetry,
+        actionLabel: strings.taskFlowUiRetry,
         onAction: () {
-          if (mounted && saveRoute?.isCurrent == true) _saveFlow();
+          if (mounted && saveRoute?.isCurrent == true) _retrySaveFlow();
         },
       );
       return;
     }
-    _saveFeedback = feedbackScope.show(
+    _saveFeedback?.update(
       content: Text(
-        _isEditing
-            ? AppLocalizations.of(context)!.taskFlowUiUpdated
-            : AppLocalizations.of(context)!.taskFlowUiCreated,
+        _isEditing ? strings.taskFlowUiUpdated : strings.taskFlowUiCreated,
       ),
       kind: IslandFeedbackKind.success,
     );
@@ -841,7 +856,15 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
       setState(() => _isRunMode = true);
       return;
     }
+    _saveFeedback = null;
     Navigator.of(context).pop();
+  }
+
+  Future<void> _retrySaveFlow() async {
+    if (!mounted || _isSaving || ModalRoute.of(context)?.isCurrent != true) {
+      return;
+    }
+    await _saveFlow(isRetry: true);
   }
 
   // ============================================================

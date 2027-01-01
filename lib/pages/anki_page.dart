@@ -755,6 +755,7 @@ class _AnkiStudyPageState extends ConsumerState<AnkiStudyPage> {
   Future<void> _answer(int rating) async {
     if (_current == null || _answering || _currentAnswered) return;
     _answerFeedback?.dismiss();
+    _answerFeedback = null;
     final answeredCardId = _current!.id;
     setState(() => _answering = true);
     var answerSaved = false;
@@ -807,23 +808,45 @@ class _AnkiStudyPageState extends ConsumerState<AnkiStudyPage> {
 
   void _showRetryLoadError() {
     final route = ModalRoute.of(context);
-    _answerFeedback = IslandFeedback.show(
-      context,
-      content: Text(AppLocalizations.of(context)!.errorOperationFailedTryAgain),
-      kind: IslandFeedbackKind.error,
-      actionLabel: AppLocalizations.of(context)!.actionRetry,
-      onAction: () {
-        if (mounted && route?.isCurrent == true) _retryLoad();
-      },
-    );
+    final strings = AppLocalizations.of(context)!;
+    void retry() {
+      if (mounted && route?.isCurrent == true) _retryLoad();
+    }
+
+    if (_answerFeedback != null) {
+      _answerFeedback!.update(
+        content: Text(strings.errorOperationFailedTryAgain),
+        kind: IslandFeedbackKind.error,
+        actionLabel: strings.actionRetry,
+        onAction: retry,
+      );
+    } else {
+      _answerFeedback = IslandFeedback.show(
+        context,
+        content: Text(strings.errorOperationFailedTryAgain),
+        kind: IslandFeedbackKind.error,
+        actionLabel: strings.actionRetry,
+        onAction: retry,
+      );
+    }
   }
 
   Future<void> _retryLoad() async {
     if (!mounted || _answering) return;
     final retryingInitialLoad = _initialLoadError != null;
     setState(() => _answering = true);
+    if (!retryingInitialLoad) {
+      _answerFeedback?.updateText(
+        AppLocalizations.of(context)!.batchDlgSaving,
+        kind: IslandFeedbackKind.progress,
+      );
+    }
     try {
       await _load();
+      if (!retryingInitialLoad) {
+        _answerFeedback?.dismiss();
+        _answerFeedback = null;
+      }
     } catch (error) {
       if (!mounted) return;
       if (retryingInitialLoad) {
