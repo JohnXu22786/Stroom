@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import '../widgets/island_feedback.dart';
 
@@ -228,7 +229,7 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
   }
 
   Future<void> _pasteText() async {
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     final l10n = AppLocalizations.of(context)!;
     try {
       final clipboard = await Clipboard.getData(Clipboard.kTextPlain);
@@ -255,7 +256,7 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
   }
 
   Future<void> _pickTextFiles({required bool replaceExisting}) async {
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     final l10n = AppLocalizations.of(context)!;
     try {
       final sources = widget.textFilePickerOverride == null
@@ -789,7 +790,7 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
 
   Future<void> _generateSpeech() async {
     if (_isSubmitting) return;
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     final strings = AppLocalizations.of(context)!;
 
     if (!_isTTSConfigured() ||

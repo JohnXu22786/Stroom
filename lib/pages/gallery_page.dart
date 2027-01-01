@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:typed_data';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -297,7 +298,7 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
 
   Future<void> _showImagePreview(ImageRecord file) async {
     if (_isPreviewing) return;
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     final strings = AppLocalizations.of(context)!;
     _isPreviewing = true;
     try {
@@ -349,7 +350,7 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
   // ====================================================================
 
   Future<void> _takePhoto() async {
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     final strings = AppLocalizations.of(context)!;
     // 直接保存到当前正在浏览的文件夹（_currentFolder），不再弹文件夹选择
     var success = false;
@@ -445,7 +446,7 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
 
   Future<void> _importFromGallery() async {
     if (_isImporting) return;
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     final strings = AppLocalizations.of(context)!;
     _isImporting = true;
     var count = 0;
@@ -572,7 +573,7 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
       await ref.read(imageFolderListProvider.notifier).loadFolders();
       // 没有任何文件被导入（如全部跳过）时不显示成功提示
       if (mounted && count > 0) {
-        IslandFeedback.capture(context).show(
+        StroomFeedback.capture(context).show(
           kind: IslandFeedbackKind.success,
           content: Text(_galleryImportCountMessage(strings, count)),
           mergeKey: 'gallery-import-${identityHashCode(this)}-$_currentFolder',
@@ -625,7 +626,7 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
       ModalRoute.of(context)?.isCurrent == true;
 
   Future<void> _exportFile(String id) async {
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     final strings = AppLocalizations.of(context)!;
     try {
       final file = await _resolveSource(id);
@@ -673,7 +674,7 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
   /// 批量导出文件。返回用户最终使用的导出目录
   /// （用户取消目录选择或导出失败时返回 null；归档导出返回 ''）。
   Future<String?> _exportFiles(List<String> ids, String targetDirectory) async {
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     final strings = AppLocalizations.of(context)!;
     try {
       final files = await Future.wait(ids.map(_resolveSource));
@@ -782,7 +783,7 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
     List<String> names,
     String targetDirectory,
   ) async {
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     final strings = AppLocalizations.of(context)!;
     // For each folder, export all files within preserving folder structure
     try {

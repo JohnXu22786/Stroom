@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:flutter/material.dart';
 
@@ -218,7 +219,7 @@ class _AsrModelConfigPageState extends State<AsrModelConfigPage> {
   void _save() {
     final modelId = _modelIdController.text.trim();
     if (modelId.isEmpty) {
-      IslandFeedback.show(
+      StroomFeedback.show(
         context,
         content: Text(AppLocalizations.of(context)!.modelIdRequired),
         kind: IslandFeedbackKind.warning,
@@ -231,7 +232,7 @@ class _AsrModelConfigPageState extends State<AsrModelConfigPage> {
       final param = _customParams[i];
       final name = param.paramName.trim();
       if (name.isEmpty || param.defaultValue.trim().isEmpty) {
-        IslandFeedback.show(
+        StroomFeedback.show(
           context,
           content: Text(
             AppLocalizations.of(context)!.modelCustomParamRequired,
@@ -241,7 +242,7 @@ class _AsrModelConfigPageState extends State<AsrModelConfigPage> {
         return;
       }
       if (!seenNames.add(name)) {
-        IslandFeedback.show(
+        StroomFeedback.show(
           context,
           content: Text(
             AppLocalizations.of(context)!.modelParamDuplicate(name),
@@ -254,7 +255,7 @@ class _AsrModelConfigPageState extends State<AsrModelConfigPage> {
         try {
           jsonDecode(param.defaultValue.trim());
         } catch (_) {
-          IslandFeedback.show(
+          StroomFeedback.show(
             context,
             content: Text(
               AppLocalizations.of(context)!

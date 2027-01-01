@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -1027,7 +1028,7 @@ class _BrowserPageState extends State<BrowserPage> {
       },
       onNavigationFailure: () {
         if (!mounted) return;
-        IslandFeedback.show(context,
+        StroomFeedback.show(context,
             content: Text(
               AppLocalizations.of(context)!.browserNavigationFailed,
             ),
@@ -1438,7 +1439,7 @@ class _BrowserPageState extends State<BrowserPage> {
                   _pauseRecoveryRetriesForUserAction();
                   final controller = _webViewController;
                   if (controller == null) return;
-                  final feedbackScope = IslandFeedback.capture(context);
+                  final feedbackScope = StroomFeedback.capture(context);
                   setState(() {
                     _isDesktopMode = !_isDesktopMode;
                   });
@@ -1479,7 +1480,7 @@ class _BrowserPageState extends State<BrowserPage> {
                     ? l10n.browserCookieRetentionOnTooltip
                     : l10n.browserCookieRetentionOffTooltip,
                 onPressed: () async {
-                  final feedbackScope = IslandFeedback.capture(context);
+                  final feedbackScope = StroomFeedback.capture(context);
                   final newValue =
                       await BrowserCookieService.toggleRetentionMode();
                   if (!mounted) return;

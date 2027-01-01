@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io' show File;
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -1174,7 +1175,7 @@ class _FlowCheckpointDetails extends ConsumerWidget {
     final strings = AppLocalizations.of(context)!;
     if (!await _isAvailable(ref, step, child, payload)) {
       if (context.mounted) {
-        IslandFeedback.show(context,
+        StroomFeedback.show(context,
             content: Text(
               strings.taskFlowCheckpointMissingFile(
                 payload.fileName ?? strings.taskFlowCheckpointUnknownFile,
@@ -1493,7 +1494,7 @@ class _ExpandedContent extends ConsumerWidget {
       await action();
     } catch (error) {
       if (context.mounted)
-        IslandFeedback.show(context,
+        StroomFeedback.show(context,
             content: Text(error.toString()), kind: IslandFeedbackKind.error);
     }
   }
@@ -1593,7 +1594,7 @@ class _ExpandedContent extends ConsumerWidget {
           !ref
               .read(taskFlowListProvider)
               .any((f) => f.id == execution.flowId)) {
-        IslandFeedback.show(context,
+        StroomFeedback.show(context,
             content: Text(error.toString()), kind: IslandFeedbackKind.error);
         return;
       }
@@ -1609,7 +1610,7 @@ class _ExpandedContent extends ConsumerWidget {
       );
     } catch (error) {
       if (context.mounted)
-        IslandFeedback.show(context,
+        StroomFeedback.show(context,
             content: Text(error.toString()), kind: IslandFeedbackKind.error);
     }
   }
@@ -1730,7 +1731,7 @@ class _ExpandedContent extends ConsumerWidget {
                       strings.taskFlowCardBackgroundDeletePersistError,
                     _ => error.toString(),
                   };
-                  IslandFeedback.show(context,
+                  StroomFeedback.show(context,
                       content: Text(message), kind: IslandFeedbackKind.error);
                 }
               }
@@ -2468,7 +2469,7 @@ class _TaskFlowDetailsPageState extends ConsumerState<TaskFlowDetailsPage> {
                           ),
                         );
                         if (context.mounted) {
-                          IslandFeedback.show(context,
+                          StroomFeedback.show(context,
                               content: Text(strings.taskFlowDetailsCopied),
                               kind: IslandFeedbackKind.success);
                         }

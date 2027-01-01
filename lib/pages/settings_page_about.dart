@@ -250,7 +250,7 @@ extension _SettingsPageAboutExt on _SettingsPageState {
   Future<void> _checkForUpdate() async {
     _updateCheckFeedback?.dismiss();
     final strings = AppLocalizations.of(context)!;
-    final feedback = IslandFeedback.show(
+    final feedback = StroomFeedback.show(
       context,
       content: ConstrainedText(
         strings.aboutCheckingUpdates,

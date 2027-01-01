@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:flutter/material.dart';
 
@@ -125,7 +126,7 @@ class _LogViewerPageState extends State<LogViewerPage>
       if (mounted && generation == _fileLoadGeneration) {
         setState(() => _isLoading = false);
         _scheduleRetry(); // Retry on error too
-        IslandFeedback.show(
+        StroomFeedback.show(
           context,
           content: Text(
             AppLocalizations.of(context)!.appLogLoadFilesError(e),
@@ -169,14 +170,14 @@ class _LogViewerPageState extends State<LogViewerPage>
       await AppLogService.updatePolicy(updatedPolicy);
       await _refreshPage();
       if (!mounted) return;
-      IslandFeedback.show(
+      StroomFeedback.show(
         context,
         content: Text(AppLocalizations.of(context)!.appLogSettingsSaved),
         kind: IslandFeedbackKind.success,
       );
     } catch (e) {
       if (!mounted) return;
-      IslandFeedback.show(
+      StroomFeedback.show(
         context,
         content: Text(AppLocalizations.of(context)!.appLogSettingsError(e)),
         kind: IslandFeedbackKind.error,
@@ -210,7 +211,7 @@ class _LogViewerPageState extends State<LogViewerPage>
         }
 
         if (mounted) {
-          IslandFeedback.show(
+          StroomFeedback.show(
             context,
             content: Text(errorMsg),
             kind: IslandFeedbackKind.error,
@@ -234,7 +235,7 @@ class _LogViewerPageState extends State<LogViewerPage>
       );
     } catch (e) {
       if (mounted) {
-        IslandFeedback.show(
+        StroomFeedback.show(
           context,
           content: Text(AppLocalizations.of(context)!.appLogReadFileError(e)),
           kind: IslandFeedbackKind.error,
@@ -259,7 +260,7 @@ class _LogViewerPageState extends State<LogViewerPage>
         : deleted == true
             ? l10n.appLogDeleteDone(fileName)
             : l10n.appLogDeleteUnconfirmed;
-    IslandFeedback.show(
+    StroomFeedback.show(
       context,
       content: Text(message),
       kind: deleteError != null
@@ -283,7 +284,7 @@ class _LogViewerPageState extends State<LogViewerPage>
       final file = File(filePath);
       if (!await file.exists()) {
         if (mounted) {
-          IslandFeedback.show(
+          StroomFeedback.show(
             context,
             content: Text(
               AppLocalizations.of(context)!.appLogExportMissing(fileName),
@@ -296,7 +297,7 @@ class _LogViewerPageState extends State<LogViewerPage>
 
       await Clipboard.setData(ClipboardData(text: filePath));
       if (mounted) {
-        IslandFeedback.show(
+        StroomFeedback.show(
           context,
           content: Text(
             AppLocalizations.of(context)!.appLogPathCopied(filePath),
@@ -306,7 +307,7 @@ class _LogViewerPageState extends State<LogViewerPage>
       }
     } catch (e) {
       if (mounted) {
-        IslandFeedback.show(
+        StroomFeedback.show(
           context,
           content: Text(AppLocalizations.of(context)!.appLogExportError(e)),
           kind: IslandFeedbackKind.error,
@@ -350,7 +351,7 @@ class _LogViewerPageState extends State<LogViewerPage>
               await AppLogService.cleanupOldLogs();
               await _refreshPage(drain: false);
               if (!context.mounted) return;
-              IslandFeedback.show(
+              StroomFeedback.show(
                 context,
                 content: Text(l10n.appLogCleanupDone),
                 kind: IslandFeedbackKind.success,
@@ -895,7 +896,7 @@ class _LogContentPageState extends State<LogContentPage> {
       await Clipboard.setData(ClipboardData(text: widget.content));
     } catch (e) {
       if (!mounted) return;
-      IslandFeedback.show(
+      StroomFeedback.show(
         context,
         content: Text(AppLocalizations.of(context)!.appLogCopyError(e)),
         kind: IslandFeedbackKind.error,
@@ -904,7 +905,7 @@ class _LogContentPageState extends State<LogContentPage> {
     }
     if (!mounted) return;
     final l10n = AppLocalizations.of(context)!;
-    IslandFeedback.show(
+    StroomFeedback.show(
       context,
       content: Text(l10n.appLogCopyDone),
       kind: IslandFeedbackKind.success,

@@ -4,9 +4,9 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:stroom/feedback/stroom_feedback.dart';
 import 'package:path/path.dart' as p;
 import '../../services/storage_service.dart';
-import '../../services/notification_service.dart';
 import '../../providers/locale_provider.dart';
 import '../../services/background_service.dart';
 import 'package:uuid/uuid.dart';
@@ -561,25 +561,22 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
           .where((child) => child.status == TaskStatus.completed)
           .length;
       final strings = appLocalizationsForLocale(ref.read(localeProvider));
-      unawaited(NotificationService()
-          .showNotification(
-            source: NotificationSource.catCatch,
-            targetId: parentId,
-            eventId:
-                '$parentId:${status.name}:${state[index].completedAt?.microsecondsSinceEpoch ?? DateTime.now().microsecondsSinceEpoch}',
-            title: strings.notificationGroupSummary(
-              strings.taskFlowBlockCatCatch,
-              completedCount,
-              failedCount,
-            ),
-            typeLabel: strings.taskFlowBlockCatCatch,
-            taskKind: NotificationTaskKind.catCatch,
-            success: failedCount == 0,
-            completedCount: completedCount,
-            failedCount: failedCount,
-            occurredAt: state[index].completedAt,
-          )
-          .catchError((Object _) {}));
+      unawaited(StroomFeedback.notify(
+        target: NoticeTarget(source: NoticeSource.catCatch, id: parentId),
+        id: '$parentId:${status.name}:${state[index].completedAt?.microsecondsSinceEpoch ?? DateTime.now().microsecondsSinceEpoch}',
+        title: strings.notificationGroupSummary(
+          strings.taskFlowBlockCatCatch,
+          completedCount,
+          failedCount,
+        ),
+        typeLabel: strings.taskFlowBlockCatCatch,
+        taskKind: NoticeTaskKind.catCatch,
+        kind:
+            failedCount == 0 ? NoticeKind.taskCompleted : NoticeKind.taskFailed,
+        completedCount: completedCount,
+        failedCount: failedCount,
+        occurredAt: state[index].completedAt,
+      ).catchError((Object _) {}));
     }
     unawaited(_persistTasks());
   }
@@ -1553,21 +1550,19 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
         current.metadata[flowTaskExecutionIdKey]?.isNotEmpty == true) {
       return;
     }
-    unawaited(NotificationService()
-        .showNotification(
-          source: NotificationSource.catCatch,
-          targetId: current.id,
-          eventId:
-              '${current.id}:${current.status.name}:${current.completedAt?.microsecondsSinceEpoch ?? current.statusChangedAt?.microsecondsSinceEpoch ?? DateTime.now().microsecondsSinceEpoch}',
-          title: current.title,
-          typeLabel: appLocalizationsForLocale(ref.read(localeProvider))
-              .taskFlowBlockCatCatch,
-          taskKind: NotificationTaskKind.catCatch,
-          success: current.status == TaskStatus.completed,
-          error: current.error,
-          occurredAt: current.completedAt ?? current.statusChangedAt,
-        )
-        .catchError((Object _) {}));
+    unawaited(StroomFeedback.notify(
+      target: NoticeTarget(source: NoticeSource.catCatch, id: current.id),
+      id: '${current.id}:${current.status.name}:${current.completedAt?.microsecondsSinceEpoch ?? current.statusChangedAt?.microsecondsSinceEpoch ?? DateTime.now().microsecondsSinceEpoch}',
+      title: current.title,
+      typeLabel: appLocalizationsForLocale(ref.read(localeProvider))
+          .taskFlowBlockCatCatch,
+      taskKind: NoticeTaskKind.catCatch,
+      kind: current.status == TaskStatus.completed
+          ? NoticeKind.taskCompleted
+          : NoticeKind.taskFailed,
+      error: current.error,
+      occurredAt: current.completedAt ?? current.statusChangedAt,
+    ).catchError((Object _) {}));
   }
 
   // ===========================================================================

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -856,7 +857,7 @@ class _CodeBlockSourceViewState extends State<CodeBlockSourceView> {
       setState(() {
         _showCopyFeedback = false;
       });
-      IslandFeedback.show(context,
+      StroomFeedback.show(context,
           content: Text(
             AppLocalizations.of(context)!.codeCopyFailed(e.toString()),
           ),
@@ -895,7 +896,7 @@ class _CodeBlockSourceViewState extends State<CodeBlockSourceView> {
     try {
       if (widget.code.isEmpty) {
         if (mounted) {
-          IslandFeedback.show(context,
+          StroomFeedback.show(context,
               content: Text(AppLocalizations.of(context)!.codeEmptySave),
               kind: IslandFeedbackKind.warning);
         }
@@ -912,7 +913,7 @@ class _CodeBlockSourceViewState extends State<CodeBlockSourceView> {
       );
       if (outputUri != null && mounted) {
         final outputPath = filePickerLocationLabel(outputUri);
-        IslandFeedback.show(context,
+        StroomFeedback.show(context,
             content: Text(
               AppLocalizations.of(context)!.codeSavedTo(outputPath),
             ),
@@ -920,7 +921,7 @@ class _CodeBlockSourceViewState extends State<CodeBlockSourceView> {
       }
     } catch (e) {
       if (mounted) {
-        IslandFeedback.show(context,
+        StroomFeedback.show(context,
             content: Text(
               AppLocalizations.of(context)!.codeSaveFailed(e.toString()),
             ),

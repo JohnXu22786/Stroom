@@ -25,7 +25,7 @@ import 'chat_adapter.dart';
 import 'chat_protocol.dart' show rebuildToolResultText;
 import 'attachment_storage.dart';
 import 'chat_service.dart' show ChatService;
-import 'notification_service.dart';
+import 'package:stroom/feedback/stroom_feedback.dart';
 import 'context_manager.dart';
 import 'chat_retry_policy.dart'
     show

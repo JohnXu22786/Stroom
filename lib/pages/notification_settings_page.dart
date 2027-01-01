@@ -1,4 +1,5 @@
 import 'dart:io' show Platform;
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, kIsWeb, TargetPlatform;
@@ -191,7 +192,7 @@ class _NotificationSettingsPageState
   void _showNotificationSaveError() {
     if (!mounted) return;
     final isChinese = Localizations.localeOf(context).languageCode == 'zh';
-    IslandFeedback.show(
+    StroomFeedback.show(
       context,
       content: Text(
         isChinese

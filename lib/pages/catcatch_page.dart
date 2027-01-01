@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/widgets/island_feedback.dart';
 import '../widgets/notification_ball_avoidance.dart';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import '../catcatch/providers/catcatch_provider.dart';
 import '../utils/duration_parser.dart';
@@ -155,13 +156,13 @@ class _CatCatchPageState extends ConsumerState<CatCatchPage> {
     if (!mounted || captured == null || captured.isEmpty) return;
     final trimmed = captured.trim();
     if (!_isValidUrl(trimmed)) {
-      IslandFeedback.show(context,
+      StroomFeedback.show(context,
           content: Text(_l10n.catCatchInvalidCapturedUrl),
           kind: IslandFeedbackKind.warning);
       return;
     }
     _addTaskEntry(initialUrl: trimmed);
-    IslandFeedback.show(context,
+    StroomFeedback.show(context,
         content: Text(_l10n.catCatchCapturedFromBrowser(_shortName(trimmed))),
         kind: IslandFeedbackKind.success);
   }
@@ -219,7 +220,7 @@ class _CatCatchPageState extends ConsumerState<CatCatchPage> {
       final url = task.urlController.text.trim();
       if (url.isEmpty) continue;
       if (!_isValidUrl(url)) {
-        IslandFeedback.show(context,
+        StroomFeedback.show(context,
             content: Text(
               '${_l10n.catCatchInvalidCapturedUrl} (card ${i + 1})',
             ),
@@ -237,7 +238,7 @@ class _CatCatchPageState extends ConsumerState<CatCatchPage> {
     }
 
     if (validEntries.isEmpty) {
-      IslandFeedback.show(context,
+      StroomFeedback.show(context,
           content: Text(_l10n.catCatchEnterValidUrl),
           kind: IslandFeedbackKind.warning);
       return;
@@ -253,7 +254,7 @@ class _CatCatchPageState extends ConsumerState<CatCatchPage> {
       if (!mounted) return;
       final route = ModalRoute.of(context);
       final navigator = Navigator.of(context);
-      IslandFeedback.show(
+      StroomFeedback.show(
         context,
         content: Text(_l10n.catCatchTaskAdded),
         kind: IslandFeedbackKind.success,

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -241,7 +242,7 @@ class _AudioPlayerPageState extends ConsumerState<AudioPlayerPage> {
 
   /// 从应用内已保存的文本文件中选择源文本
   Future<void> _pickSourceTextFromApp() async {
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     try {
       final result = await showMediaPickerDialog<TextRecord>(
         context,
@@ -279,7 +280,7 @@ class _AudioPlayerPageState extends ConsumerState<AudioPlayerPage> {
 
   /// 从设备文件系统中选择源文本文件
   Future<void> _pickSourceTextFromSystem() async {
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     try {
       final file = await FilePicker.pickFile(
         type: FileType.custom,
@@ -312,7 +313,7 @@ class _AudioPlayerPageState extends ConsumerState<AudioPlayerPage> {
 
   /// 将原始字节解码为文本并应用到源文本（保存 + 更新 UI）
   Future<void> _applySourceTextContent(Uint8List bytes) async {
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     if (bytes.isEmpty) {
       if (mounted) {
         feedback.show(
@@ -620,7 +621,7 @@ class _AudioPlayerPageState extends ConsumerState<AudioPlayerPage> {
   }
 
   void _startStreamingPlayback(String text, StreamModelOption opt) {
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     final strings = _l10n;
     final notifier = ref.read(ttsStateProvider.notifier);
     unawaited(
@@ -669,7 +670,7 @@ class _AudioPlayerPageState extends ConsumerState<AudioPlayerPage> {
     required IslandFeedbackKind kind,
   }) {
     if (!mounted) return;
-    IslandFeedback.showText(context, message, kind: kind);
+    StroomFeedback.showText(context, message, kind: kind);
   }
 
   @override

@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:flutter/material.dart';
 import 'island_feedback.dart';
@@ -243,7 +244,7 @@ class _AppMediaPickerDialogState<T> extends State<_AppMediaPickerDialog<T>> {
   bool _isSelected(String recordId) => _selectedItems.containsKey(recordId);
 
   Future<void> _toggleSelection(T record) async {
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     final strings = AppLocalizations.of(context)!;
     final key = _getRecordId(record);
     if (_selectedItems.containsKey(key)) {

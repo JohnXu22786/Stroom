@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -230,7 +231,7 @@ class _CatCatchTaskCardState extends ConsumerState<CatCatchTaskCard> {
   }
 
   void _showFlowActionError(String message) {
-    IslandFeedback.show(context,
+    StroomFeedback.show(context,
         content: Text(message), kind: IslandFeedbackKind.error);
   }
 

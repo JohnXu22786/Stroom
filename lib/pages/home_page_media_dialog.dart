@@ -37,7 +37,7 @@ extension _HomePageMediaDialogExt on _HomePageState {
       _openMediaSelectionDialogs.remove(task.id);
       return;
     }
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     final strings = AppLocalizations.of(context)!;
     final selectableIdentities =
         selectableMedia.map((media) => media.selectionIdentity).toSet();

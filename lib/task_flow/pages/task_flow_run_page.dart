@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:stroom/widgets/island_feedback.dart';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import '../../pages/unified_task_list/task_flow_card.dart';
 import '../providers/task_flow_execution_provider.dart';
@@ -51,7 +52,7 @@ class TaskFlowRunPage extends ConsumerWidget {
                       .cancelBatch(batchId);
                 } catch (error) {
                   if (context.mounted)
-                    IslandFeedback.show(context,
+                    StroomFeedback.show(context,
                         content: Text(error.toString()),
                         kind: IslandFeedbackKind.error);
                 }

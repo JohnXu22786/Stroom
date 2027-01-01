@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:flutter/material.dart';
 import '../widgets/island_feedback.dart';
@@ -86,7 +87,7 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
   Future<void> _importTextFile() async {
     final l10n = AppLocalizations.of(context)!;
     if (_isImporting) return;
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     _isImporting = true;
     // 记录加载对话框是否弹出：异常发生在弹窗之前（如文件选择器/系统
     // 相册抛错）或成功弹出之后（如 loadRecords 抛错）时，catch 中的
@@ -214,7 +215,7 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
 
   Future<void> _createNewText() async {
     final l10n = AppLocalizations.of(context)!;
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     final result = await Navigator.push<String>(
       context,
       MaterialPageRoute(
@@ -238,7 +239,7 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
   // ====================================================================
 
   Future<void> _previewText(TextRecord file) async {
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     final l10n = AppLocalizations.of(context)!;
     final content = await TextManifest.readText(file.storagePath);
     if (!mounted) return;
@@ -282,7 +283,7 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
 
   Future<void> _exportFile(String id) async {
     final l10n = AppLocalizations.of(context)!;
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     try {
       final records = ref.read(textRecordsProvider);
       final file = records.firstWhere((r) => r.id == id);
@@ -328,7 +329,7 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
   /// （用户取消目录选择或导出失败时返回 null；归档导出返回 ''）。
   Future<String?> _exportFiles(List<String> ids, String targetDirectory) async {
     final l10n = AppLocalizations.of(context)!;
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     try {
       final useArchive = kIsWeb || SystemPickDirectories.isNativeMobile;
       String? outputDir;
@@ -436,7 +437,7 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
     String targetDirectory,
   ) async {
     final l10n = AppLocalizations.of(context)!;
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     try {
       if (kIsWeb || SystemPickDirectories.isNativeMobile) {
         if (kIsWeb) {

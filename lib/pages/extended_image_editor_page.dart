@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 import 'dart:ui' as ui;
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:flutter/material.dart';
 import '../widgets/island_feedback.dart';
@@ -59,7 +60,7 @@ class _ExtendedImageEditorPageState extends State<ExtendedImageEditorPage> {
 
   Future<void> _onSave() async {
     if (_isProcessing || _isClosing) return;
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     final strings = AppLocalizations.of(context)!;
 
     final editorState = _editorKey.currentState;

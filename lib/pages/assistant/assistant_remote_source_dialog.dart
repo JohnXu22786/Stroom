@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:stroom/widgets/island_feedback.dart';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import '../../models/assistant.dart';
 import '../../models/remote_assistant_catalog.dart';
@@ -161,7 +162,7 @@ class _AssistantRemoteSourceDialogState
     required String? catalogUrl,
   }) async {
     if (_busy) return;
-    final feedbackScope = IslandFeedback.capture(context);
+    final feedbackScope = StroomFeedback.capture(context);
     setState(() {
       _busy = true;
       _error = null;

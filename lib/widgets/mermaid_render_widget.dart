@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:flutter/material.dart';
 import 'package:stroom/widgets/mermaid_canvas.dart';
@@ -69,7 +70,7 @@ class _MermaidRenderWidgetState extends State<MermaidRenderWidget> {
     final content = widget.mermaidCode.trim();
     if (content.isEmpty) {
       if (mounted) {
-        IslandFeedback.show(context,
+        StroomFeedback.show(context,
             content: Text(AppLocalizations.of(context)!.mermaidSaveEmpty),
             kind: IslandFeedbackKind.warning);
       }
@@ -84,7 +85,7 @@ class _MermaidRenderWidgetState extends State<MermaidRenderWidget> {
     } catch (e) {
       _isSaving = false;
       if (mounted) {
-        IslandFeedback.show(context,
+        StroomFeedback.show(context,
             content: Text(
               AppLocalizations.of(context)!
                   .mermaidFolderLoadFailed(e.toString()),
@@ -137,7 +138,7 @@ class _MermaidRenderWidgetState extends State<MermaidRenderWidget> {
 
     if (userFileName.isEmpty) {
       if (mounted) {
-        IslandFeedback.show(context,
+        StroomFeedback.show(context,
             content: Text(AppLocalizations.of(context)!.mermaidFilenameEmpty),
             kind: IslandFeedbackKind.warning);
       }
@@ -184,7 +185,7 @@ class _MermaidRenderWidgetState extends State<MermaidRenderWidget> {
 
       widget.testOnlyOnMmdSaveComplete?.call();
       if (mounted) {
-        IslandFeedback.show(context,
+        StroomFeedback.show(context,
             content: Text(
               AppLocalizations.of(context)!.mermaidSaveSuccess(
                 selectedFolder.isEmpty
@@ -198,7 +199,7 @@ class _MermaidRenderWidgetState extends State<MermaidRenderWidget> {
       _isSaving = false;
     } catch (e) {
       if (mounted) {
-        IslandFeedback.show(context,
+        StroomFeedback.show(context,
             content: Text(
               AppLocalizations.of(context)!.mermaidSaveFailed(e.toString()),
             ),

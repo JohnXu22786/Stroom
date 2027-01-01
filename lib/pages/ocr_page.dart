@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:flutter/material.dart';
 
@@ -2554,7 +2555,7 @@ class _OcrPageState extends ConsumerState<OcrPage> {
 
   /// Take a photo using the system camera.
   Future<void> _takePhotoWithSystemCamera() async {
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     final strings = AppLocalizations.of(context)!;
     var importGeneration = _imageImportGeneration;
     var importPending = false;
@@ -2628,7 +2629,7 @@ class _OcrPageState extends ConsumerState<OcrPage> {
 
   /// Pick images from the device gallery (supports batch selection).
   Future<void> _pickFromSystemGallery() async {
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     final strings = AppLocalizations.of(context)!;
     var importGeneration = _imageImportGeneration;
     var importPending = false;
@@ -2731,7 +2732,7 @@ class _OcrPageState extends ConsumerState<OcrPage> {
 
   /// Pick images from the app's album.
   Future<void> _pickFromAppAlbum() async {
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     final strings = AppLocalizations.of(context)!;
     var importGeneration = _imageImportGeneration;
     var importPending = false;
@@ -2792,7 +2793,7 @@ class _OcrPageState extends ConsumerState<OcrPage> {
     required int importGeneration,
   }) async {
     if (!mounted || importGeneration != _imageImportGeneration) return false;
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     final strings = AppLocalizations.of(context)!;
     try {
       var payload = await _prepareImagePayload(data);
@@ -2861,7 +2862,7 @@ class _OcrPageState extends ConsumerState<OcrPage> {
       return;
     }
 
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     final strings = AppLocalizations.of(context)!;
     // Full-screen preview with left/right swipe paging — the same
     // interaction as the file page's gallery viewer. Pops with the
@@ -2933,7 +2934,7 @@ class _OcrPageState extends ConsumerState<OcrPage> {
         )) {
       return;
     }
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
 
     try {
       final payload =

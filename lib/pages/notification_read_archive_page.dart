@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import '../l10n/app_localizations.dart';
 import '../providers/notification_provider.dart';
@@ -45,7 +46,7 @@ class _NotificationReadArchivePageState
     );
     if (!mounted || confirmed != true) return;
 
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     try {
       final recoveredPendingTransaction = await archive.clear();
       if (mounted && recoveredPendingTransaction) {
@@ -144,7 +145,7 @@ class _NotificationReadArchivePageState
   }
 
   Future<void> _openRecord(NotificationReadRecord record) async {
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     try {
       final opened = await NotificationService().resolveNotificationTarget(
         NotificationTapTarget(

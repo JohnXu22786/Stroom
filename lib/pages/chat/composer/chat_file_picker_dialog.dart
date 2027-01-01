@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' show SemanticsRole;
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:flutter/material.dart';
 import 'package:extended_image/extended_image.dart';
@@ -1104,7 +1105,7 @@ class _AppFilePickerDialogState extends State<_AppFilePickerDialog>
         return;
       }
       if (bytes == null) {
-        IslandFeedback.show(context,
+        StroomFeedback.show(context,
             content: Text(AppLocalizations.of(context)!.appMediaUnreadable),
             kind: IslandFeedbackKind.error);
         return;

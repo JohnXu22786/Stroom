@@ -1106,32 +1106,34 @@ class _FeedbackPresentationState extends State<_FeedbackPresentation>
                                 child: text == null ? item.content : Text(text),
                               ),
                             ));
-                        final indicator = item.kind ==
-                                IslandFeedbackKind.progress
-                            ? SizedBox.square(
-                                dimension: 22,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
+                        final usesMotion = item.kind ==
+                                IslandFeedbackKind.success ||
+                            item.kind == IslandFeedbackKind.error ||
+                            FeedbackMotion.rendererFor(item.motion.id) != null;
+                        final indicator = usesMotion
+                            ? TweenAnimationBuilder<double>(
+                                key: ValueKey((item.kind, item.revision)),
+                                duration: media.disableAnimations
+                                    ? Duration.zero
+                                    : const Duration(milliseconds: 420),
+                                tween: Tween(begin: 0, end: 1),
+                                builder: (context, progress, _) =>
+                                    FeedbackMotionIndicator(
+                                  motionId: item.motion.id,
                                   color: status.$2,
+                                  size: 22,
+                                  progress: progress,
+                                  reducedMotion: media.disableAnimations,
+                                  success:
+                                      item.kind == IslandFeedbackKind.success,
                                 ),
                               )
-                            : item.kind == IslandFeedbackKind.success ||
-                                    item.kind == IslandFeedbackKind.error
-                                ? TweenAnimationBuilder<double>(
-                                    key: ValueKey((item.kind, item.revision)),
-                                    duration: media.disableAnimations
-                                        ? Duration.zero
-                                        : const Duration(milliseconds: 420),
-                                    tween: Tween(begin: 0, end: 1),
-                                    builder: (context, progress, _) =>
-                                        FeedbackMotionIndicator(
-                                      motionId: item.motion.id,
+                            : item.kind == IslandFeedbackKind.progress
+                                ? SizedBox.square(
+                                    dimension: 22,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
                                       color: status.$2,
-                                      size: 22,
-                                      progress: progress,
-                                      reducedMotion: media.disableAnimations,
-                                      success: item.kind ==
-                                          IslandFeedbackKind.success,
                                     ),
                                   )
                                 : Icon(

@@ -51,6 +51,54 @@ class StroomStatusScope {
 
   final IslandFeedbackScope _scope;
 
+  /// Compatibility adapter for mechanical producer migrations. New callers
+  /// should prefer [status] and [StatusAction].
+  IslandFeedbackHandle show({
+    required Widget content,
+    FeedbackKind kind = FeedbackKind.success,
+    String? mergeKey,
+    int? batchCount,
+    String Function(int count)? batchMessageBuilder,
+    String? actionLabel,
+    VoidCallback? onAction,
+    FeedbackMotion motion = FeedbackMotion.check,
+    Duration? duration,
+  }) =>
+      _scope.show(
+        content: content,
+        kind: kind,
+        mergeKey: mergeKey,
+        batchCount: batchCount,
+        batchMessageBuilder: batchMessageBuilder,
+        actionLabel: actionLabel,
+        onAction: onAction,
+        motion: motion,
+        duration: duration,
+      );
+
+  IslandFeedbackHandle showText(
+    String message, {
+    FeedbackKind kind = FeedbackKind.success,
+    String? mergeKey,
+    int? batchCount,
+    String Function(int count)? batchMessageBuilder,
+    String? actionLabel,
+    VoidCallback? onAction,
+    FeedbackMotion motion = FeedbackMotion.check,
+    Duration? duration,
+  }) =>
+      _scope.showText(
+        message,
+        kind: kind,
+        mergeKey: mergeKey,
+        batchCount: batchCount,
+        batchMessageBuilder: batchMessageBuilder,
+        actionLabel: actionLabel,
+        onAction: onAction,
+        motion: motion,
+        duration: duration,
+      );
+
   StroomStatusHandle status({
     String? message,
     Widget? content,

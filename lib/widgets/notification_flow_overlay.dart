@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -1225,7 +1226,7 @@ class _NotificationFlowOverlayState
     if (navigator == null) return;
     final overlay = navigator.overlay;
     if (overlay == null) return;
-    IslandFeedback.showText(
+    StroomFeedback.showText(
       overlay.context,
       AppLocalizations.of(context)!.notificationUnknownError,
       kind: IslandFeedbackKind.error,

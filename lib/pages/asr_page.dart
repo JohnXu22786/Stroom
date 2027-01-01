@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -1517,7 +1518,7 @@ class _AsrPageState extends ConsumerState<AsrPage> with RouteAware {
   /// a URL entry. The provider downloads the file server-side, so no bytes
   /// are read on the device.
   Future<void> _showUrlInputDialog() async {
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     final strings = AppLocalizations.of(context)!;
     final url = await showDialog<String>(
       context: context,
@@ -1624,7 +1625,7 @@ class _AsrPageState extends ConsumerState<AsrPage> with RouteAware {
   }
 
   Future<void> _pickAudioFile() async {
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     final strings = AppLocalizations.of(context)!;
     try {
       final files = await FilePicker.pickFiles(
@@ -1687,7 +1688,7 @@ class _AsrPageState extends ConsumerState<AsrPage> with RouteAware {
   /// Show a dialog to pick from in-app audio recordings using the unified
   /// media picker (matching the OCR image picker pattern).
   Future<void> _showInAppAudioPicker() async {
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     final strings = AppLocalizations.of(context)!;
     List<AudioRecord> selectedRecords = const [];
     final result = await showMediaPickerDialog<AudioRecord>(

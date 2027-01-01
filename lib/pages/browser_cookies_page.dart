@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:stroom/widgets/island_feedback.dart';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import '../l10n/app_localizations.dart';
 import '../services/browser_cookie_service.dart';
@@ -100,7 +101,7 @@ class _BrowserCookiesPageState extends State<BrowserCookiesPage> {
       final ok = await BrowserCookieService.clearAllCookies();
       await _loadData();
       if (mounted) {
-        IslandFeedback.show(context,
+        StroomFeedback.show(context,
             content: Text(
               ok
                   ? l10n.browserCookiesClearedAll
@@ -155,7 +156,7 @@ class _BrowserCookiesPageState extends State<BrowserCookiesPage> {
     final ok = await BrowserCookieService.clearCookiesForDomain(domain);
     await _loadData();
     if (mounted) {
-      IslandFeedback.show(context,
+      StroomFeedback.show(context,
           content: Text(
             ok
                 ? l10n.browserCookiesClearedDomain(domain)
@@ -463,7 +464,7 @@ class _BrowserCookiesPageState extends State<BrowserCookiesPage> {
     );
     await _loadData();
     if (mounted) {
-      IslandFeedback.show(context,
+      StroomFeedback.show(context,
           content: Text(
             ok
                 ? l10n.browserCookiesDeletedOne

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import '../widgets/island_feedback.dart';
 import 'package:stroom/l10n/app_localizations.dart';
@@ -331,7 +332,7 @@ class _McpServerConfigDialogState
   Future<void> _save() async {
     final name = _nameController.text.trim();
     if (name.isEmpty) {
-      IslandFeedback.show(
+      StroomFeedback.show(
         context,
         content: Text(AppLocalizations.of(context)!.mcpServerNameRequired),
         kind: IslandFeedbackKind.warning,
@@ -342,7 +343,7 @@ class _McpServerConfigDialogState
     // Validate transport-specific fields
     if (_transportType == McpTransportType.stdio &&
         _commandController.text.trim().isEmpty) {
-      IslandFeedback.show(
+      StroomFeedback.show(
         context,
         content: Text(AppLocalizations.of(context)!.mcpStdioCommandRequired),
         kind: IslandFeedbackKind.warning,
@@ -351,7 +352,7 @@ class _McpServerConfigDialogState
     }
     if (_transportType == McpTransportType.sse &&
         _urlController.text.trim().isEmpty) {
-      IslandFeedback.show(
+      StroomFeedback.show(
         context,
         content: Text(AppLocalizations.of(context)!.mcpSseUrlRequired),
         kind: IslandFeedbackKind.warning,
@@ -541,7 +542,7 @@ class _McpServerConfigDialogState
     } catch (error) {
       if (!mounted) return;
       setState(() => _isSaving = false);
-      IslandFeedback.show(
+      StroomFeedback.show(
         context,
         content: Text(AppLocalizations.of(context)!.chatSaveFailed('$error')),
         kind: IslandFeedbackKind.error,

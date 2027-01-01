@@ -1,5 +1,6 @@
 import 'dart:collection';
 import 'dart:math' as math;
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -1723,7 +1724,7 @@ class _FileManagerViewState<T extends FileRecord>
     String currentName,
     String format,
   ) async {
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     final strings = AppLocalizations.of(context)!;
 
     final generation = _selectionGeneration;
@@ -1830,7 +1831,7 @@ class _FileManagerViewState<T extends FileRecord>
   }
 
   Future<void> _moveFile(String fileId) async {
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     final strings = AppLocalizations.of(context)!;
 
     final generation = _selectionGeneration;
@@ -1894,7 +1895,7 @@ class _FileManagerViewState<T extends FileRecord>
   }
 
   Future<void> _copyFile(String fileId) async {
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     final strings = AppLocalizations.of(context)!;
 
     final generation = _selectionGeneration;
@@ -1926,7 +1927,7 @@ class _FileManagerViewState<T extends FileRecord>
   }
 
   Future<void> _deleteFile(String fileId) async {
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     final strings = AppLocalizations.of(context)!;
 
     final confirmed = await showDialog<bool>(
@@ -2034,7 +2035,7 @@ class _FileManagerViewState<T extends FileRecord>
     List<String> folderNames,
     String targetFolder,
     Set<String> liveFolders, {
-    required IslandFeedbackScope feedback,
+    required StroomStatusScope feedback,
     required AppLocalizations strings,
   }) {
     final seen = <String>{};
@@ -2063,7 +2064,7 @@ class _FileManagerViewState<T extends FileRecord>
   }
 
   Future<void> _deleteSelected() async {
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     final strings = AppLocalizations.of(context)!;
 
     if (_selectedIds.isEmpty) return;
@@ -2159,7 +2160,7 @@ class _FileManagerViewState<T extends FileRecord>
   }
 
   Future<void> _exportSelection(Object request) async {
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     final strings = AppLocalizations.of(context)!;
 
     // Separate files and folders
@@ -2274,7 +2275,7 @@ class _FileManagerViewState<T extends FileRecord>
   }
 
   Future<void> _moveSelected() async {
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     final strings = AppLocalizations.of(context)!;
 
     if (_selectedIds.isEmpty) return;
@@ -2394,7 +2395,7 @@ class _FileManagerViewState<T extends FileRecord>
   }
 
   Future<void> _copySelected() async {
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     final strings = AppLocalizations.of(context)!;
 
     if (_selectedIds.isEmpty) return;
@@ -2564,7 +2565,7 @@ class _FileManagerViewState<T extends FileRecord>
   }
 
   Future<void> _applyBatchRenamePlan(BatchRenamePlan? plan) async {
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     final strings = AppLocalizations.of(context)!;
 
     if (_batchRenameActive) return;
@@ -2615,7 +2616,7 @@ class _FileManagerViewState<T extends FileRecord>
   // ====================================================================
 
   Future<void> _createFolder() async {
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     final strings = AppLocalizations.of(context)!;
 
     final result = await showDialog<String>(
@@ -2724,7 +2725,7 @@ class _FileManagerViewState<T extends FileRecord>
   }
 
   Future<void> _renameFolder(String folderName) async {
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     final strings = AppLocalizations.of(context)!;
 
     final generation = _selectionGeneration;
@@ -2838,7 +2839,7 @@ class _FileManagerViewState<T extends FileRecord>
   }
 
   Future<void> _moveFolder(String folderName) async {
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     final strings = AppLocalizations.of(context)!;
 
     final generation = _selectionGeneration;
@@ -2914,7 +2915,7 @@ class _FileManagerViewState<T extends FileRecord>
   }
 
   Future<void> _copyFolder(String folderName) async {
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     final strings = AppLocalizations.of(context)!;
 
     final generation = _selectionGeneration;
@@ -2986,7 +2987,7 @@ class _FileManagerViewState<T extends FileRecord>
   }
 
   Future<void> _deleteFolder(String folderName) async {
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     final strings = AppLocalizations.of(context)!;
 
     final directCount =
@@ -3069,7 +3070,7 @@ class _FileManagerViewState<T extends FileRecord>
   }
 
   Future<void> _refreshFileList() async {
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     final strings = AppLocalizations.of(context)!;
 
     try {

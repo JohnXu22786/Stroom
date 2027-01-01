@@ -511,7 +511,7 @@ class _VisualCanvasState extends State<_VisualCanvas> {
     try {
       _apply(source);
     } catch (_) {
-      IslandFeedback.show(context,
+      StroomFeedback.show(context,
           content: Text(l('Check fields')), kind: IslandFeedbackKind.warning);
     }
   }

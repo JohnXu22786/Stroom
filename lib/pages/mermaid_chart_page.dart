@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'dart:math' as math;
 import 'package:mermaid_core/mermaid_core.dart' as core;
@@ -334,14 +335,14 @@ class _MermaidChartPageState extends State<MermaidChartPage> {
   }
 
   void _showEmptyChartError() {
-    IslandFeedback.show(context,
+    StroomFeedback.show(context,
         content: Text(AppLocalizations.of(context)!.mermaidEditorEmptyChart),
         kind: IslandFeedbackKind.warning);
   }
 
   Future<void> _saveChart() async {
     if (_isSaveFlowActive) return;
-    final feedbackScope = IslandFeedback.capture(context);
+    final feedbackScope = StroomFeedback.capture(context);
 
     if (_codeController.text.trim().isEmpty) {
       _showEmptyChartError();
@@ -384,7 +385,7 @@ class _MermaidChartPageState extends State<MermaidChartPage> {
       if (selectedFolder == null || !mounted) return;
 
       if (userFileName.isEmpty) {
-        IslandFeedback.show(context,
+        StroomFeedback.show(context,
             content: Text(l10n.mermaidEditorEmptyFileName),
             kind: IslandFeedbackKind.warning);
         return;
@@ -394,7 +395,7 @@ class _MermaidChartPageState extends State<MermaidChartPage> {
           ? userFileName.substring(0, userFileName.length - '.mmd'.length)
           : userFileName;
       if (baseName.isEmpty) {
-        IslandFeedback.show(context,
+        StroomFeedback.show(context,
             content: Text(l10n.mermaidEditorEmptyFileName),
             kind: IslandFeedbackKind.warning);
         return;
@@ -551,7 +552,7 @@ class _MermaidChartPageState extends State<MermaidChartPage> {
       }
     } catch (e) {
       if (mounted) {
-        IslandFeedback.show(context,
+        StroomFeedback.show(context,
             content: Text(l10n.mermaidEditorSaveFailed(e.toString())),
             kind: IslandFeedbackKind.error);
       }

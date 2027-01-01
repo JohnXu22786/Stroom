@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/widgets/modal_bottom_sheet_constraints.dart';
 import 'package:stroom/widgets/island_feedback.dart';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import '../pages/assistant_selection_page.dart';
 import '../models/assistant.dart';
@@ -194,7 +195,7 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
       }
     } catch (error) {
       if (mounted) {
-        IslandFeedback.show(context,
+        StroomFeedback.show(context,
             content: Text(
               AppLocalizations.of(context)!
                   .topicAssistantUpdateCheckFailed(error.toString()),
@@ -241,7 +242,7 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
     if (!saved) throw StateError('Could not save assistant update.');
     if (mounted) {
       final isZh = Localizations.localeOf(context).languageCode == 'zh';
-      IslandFeedback.show(context,
+      StroomFeedback.show(context,
           content: Text(isZh ? '助手已更新' : 'Assistant updated'),
           kind: IslandFeedbackKind.success);
     }
@@ -450,7 +451,7 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
           previousActiveConversationId: activeConversationId,
         );
         if (mounted) {
-          IslandFeedback.show(context,
+          StroomFeedback.show(context,
               content: Text(
                 l10n.fileManagerBatchDeleteFailed(failedPaths.join(', ')),
               ),
@@ -538,7 +539,7 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
           previousActiveConversationId: activeConversationId,
         );
         if (mounted) {
-          IslandFeedback.show(context,
+          StroomFeedback.show(context,
               content: Text(
                 l10n.fileManagerDeleteFailed(failedPaths.join(', ')),
               ),

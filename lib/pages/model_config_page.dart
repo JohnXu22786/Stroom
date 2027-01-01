@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:flutter/material.dart';
@@ -437,7 +438,7 @@ class _ModelConfigPageState extends ConsumerState<ModelConfigPage> {
                 final name = nameCtrl.text.trim();
                 final durationText = durationCtrl.text.trim();
                 if (name.isEmpty || durationText.isEmpty) {
-                  IslandFeedback.show(
+                  StroomFeedback.show(
                     context,
                     content: Text(
                       AppLocalizations.of(context)!.trimNameAndDurationRequired,
@@ -448,7 +449,7 @@ class _ModelConfigPageState extends ConsumerState<ModelConfigPage> {
                 }
                 final duration = double.tryParse(durationText);
                 if (duration == null || duration <= 0) {
-                  IslandFeedback.show(
+                  StroomFeedback.show(
                     context,
                     content: Text(
                       AppLocalizations.of(context)!.trimDurationInvalid,
@@ -565,7 +566,7 @@ class _ModelConfigPageState extends ConsumerState<ModelConfigPage> {
                 final name = nameCtrl.text.trim();
                 final durationText = durationCtrl.text.trim();
                 if (name.isEmpty || durationText.isEmpty) {
-                  IslandFeedback.show(
+                  StroomFeedback.show(
                     context,
                     content: Text(
                       AppLocalizations.of(context)!.trimNameAndDurationRequired,
@@ -576,7 +577,7 @@ class _ModelConfigPageState extends ConsumerState<ModelConfigPage> {
                 }
                 final duration = double.tryParse(durationText);
                 if (duration == null || duration <= 0) {
-                  IslandFeedback.show(
+                  StroomFeedback.show(
                     context,
                     content: Text(
                       AppLocalizations.of(context)!.trimDurationInvalid,
@@ -842,7 +843,7 @@ class _ModelConfigPageState extends ConsumerState<ModelConfigPage> {
     // 验证模型ID必填
     final modelId = _modelIdController.text.trim();
     if (modelId.isEmpty) {
-      IslandFeedback.show(
+      StroomFeedback.show(
         context,
         content: Text(AppLocalizations.of(context)!.modelIdRequired),
         kind: IslandFeedbackKind.warning,
@@ -854,7 +855,7 @@ class _ModelConfigPageState extends ConsumerState<ModelConfigPage> {
     final maxWordsText = _maxWordsController.text.trim();
     final maxWords = int.tryParse(maxWordsText);
     if (maxWordsText.isEmpty || maxWords == null || maxWords <= 0) {
-      IslandFeedback.show(
+      StroomFeedback.show(
         context,
         content: Text(
           AppLocalizations.of(context)!.ttsMaxAudioLengthRequired,
@@ -871,7 +872,7 @@ class _ModelConfigPageState extends ConsumerState<ModelConfigPage> {
       final param = _customParams[i];
       final name = param.paramName.trim();
       if (name.isEmpty || param.defaultValue.trim().isEmpty) {
-        IslandFeedback.show(
+        StroomFeedback.show(
           context,
           content: Text(
             AppLocalizations.of(context)!.modelCustomParamRequired,
@@ -881,7 +882,7 @@ class _ModelConfigPageState extends ConsumerState<ModelConfigPage> {
         return;
       }
       if (!seenNames.add(name)) {
-        IslandFeedback.show(
+        StroomFeedback.show(
           context,
           content: Text(
             AppLocalizations.of(context)!.modelParamDuplicate(name),
@@ -895,7 +896,7 @@ class _ModelConfigPageState extends ConsumerState<ModelConfigPage> {
         try {
           jsonDecode(param.defaultValue.trim());
         } catch (_) {
-          IslandFeedback.show(
+          StroomFeedback.show(
             context,
             content: Text(
               AppLocalizations.of(context)!
@@ -912,7 +913,7 @@ class _ModelConfigPageState extends ConsumerState<ModelConfigPage> {
     final volMinText = _volumeMinController.text.trim();
     final volMaxText = _volumeMaxController.text.trim();
     if (volMinText.isNotEmpty != volMaxText.isNotEmpty) {
-      IslandFeedback.show(
+      StroomFeedback.show(
         context,
         content: Text(
           AppLocalizations.of(context)!
@@ -928,7 +929,7 @@ class _ModelConfigPageState extends ConsumerState<ModelConfigPage> {
     final spdMinText = _speedMinController.text.trim();
     final spdMaxText = _speedMaxController.text.trim();
     if (spdMinText.isNotEmpty != spdMaxText.isNotEmpty) {
-      IslandFeedback.show(
+      StroomFeedback.show(
         context,
         content: Text(
           AppLocalizations.of(context)!
@@ -955,7 +956,7 @@ class _ModelConfigPageState extends ConsumerState<ModelConfigPage> {
         (speedMax != null && !speedMax.isFinite) ||
         (speedMin != null && speedMax != null && speedMin > speedMax);
     if (hasInvalidRange) {
-      IslandFeedback.show(
+      StroomFeedback.show(
         context,
         content: Text(AppLocalizations.of(context)!.ttsRangeInvalid),
         kind: IslandFeedbackKind.warning,
@@ -1051,7 +1052,7 @@ class _ModelConfigPageState extends ConsumerState<ModelConfigPage> {
     } catch (_) {
       if (!mounted) return;
       setState(() => _isSaving = false);
-      IslandFeedback.show(
+      StroomFeedback.show(
         context,
         content: Text(AppLocalizations.of(context)!.taskFlowUiSaveFailed),
         kind: IslandFeedbackKind.error,
@@ -1061,7 +1062,7 @@ class _ModelConfigPageState extends ConsumerState<ModelConfigPage> {
 
     if (!mounted) return;
     setState(() => _isSaving = false);
-    IslandFeedback.show(
+    StroomFeedback.show(
       context,
       content: Text(AppLocalizations.of(context)!.modelSaveSuccess),
       kind: IslandFeedbackKind.success,

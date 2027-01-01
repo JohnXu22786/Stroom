@@ -31,6 +31,11 @@ class NoticeAction {
   final NoticeActionKind kind;
 
   const NoticeAction(this.kind);
+
+  const NoticeAction.openTarget() : kind = NoticeActionKind.openTarget;
+  const NoticeAction.openResult() : kind = NoticeActionKind.openResult;
+  const NoticeAction.retry() : kind = NoticeActionKind.retry;
+  const NoticeAction.share() : kind = NoticeActionKind.share;
 }
 
 /// Portable description of a durable event. Body is for in-app presentation;

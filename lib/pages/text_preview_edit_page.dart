@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:flutter/material.dart';
 import '../widgets/island_feedback.dart';
@@ -329,7 +330,7 @@ class _TextPreviewEditPageState extends State<TextPreviewEditPage> {
 
   /// 保存内容到文本文件
   Future<void> _save() async {
-    final feedback = IslandFeedback.capture(context);
+    final feedback = StroomFeedback.capture(context);
     final strings = AppLocalizations.of(context)!;
     setState(() => _isSaving = true);
 

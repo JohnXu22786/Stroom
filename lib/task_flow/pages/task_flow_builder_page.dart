@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
@@ -740,7 +741,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
     if (!mounted || _isSaving || _isRunMode) return;
     final name = _nameController.text.trim();
     if (name.isEmpty) {
-      IslandFeedback.show(context,
+      StroomFeedback.show(context,
           content: Text(AppLocalizations.of(context)!.taskFlowUiNameRequired),
           kind: IslandFeedbackKind.warning);
       return;
@@ -748,7 +749,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
 
     if (_chain.issues.isNotEmpty) {
       final issue = _chain.issues.first;
-      IslandFeedback.show(context,
+      StroomFeedback.show(context,
           content: Text(
             AppLocalizations.of(context)!.taskFlowUiStepNumber(
               issue.blockIndex + 1,
@@ -773,7 +774,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
         if (!p.required) continue;
         final raw = block.params[p.key]?.toString() ?? '';
         if (raw.trim().isEmpty) {
-          IslandFeedback.show(context,
+          StroomFeedback.show(context,
               content: Text(
                 AppLocalizations.of(context)!.taskFlowUiParameterRequired(
                   localizedBlockTypeLabel(def, AppLocalizations.of(context)!),
@@ -803,7 +804,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
     );
     // Keep the id on failure so retry replaces the same in-memory draft.
     _editingFlowId = flow.id;
-    final feedbackScope = IslandFeedback.capture(context);
+    final feedbackScope = StroomFeedback.capture(context);
     final saveRoute = ModalRoute.of(context);
     final strings = AppLocalizations.of(context)!;
     setState(() => _isSaving = true);
@@ -1555,7 +1556,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
                                 _ownedStoragePaths.remove(reference);
                               } catch (error) {
                                 if (mounted) {
-                                  IslandFeedback.show(context,
+                                  StroomFeedback.show(context,
                                       content: Text(
                                         AppLocalizations.of(context)!
                                             .taskFlowUiCleanupError(
@@ -1808,7 +1809,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
         } catch (_) {}
       }
       if (mounted) {
-        IslandFeedback.show(context,
+        StroomFeedback.show(context,
             content: Text(
               AppLocalizations.of(context)!
                   .taskFlowUiFileSelectFailed(error.toString()),
@@ -1969,7 +1970,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
     if (!mounted || _isStarting) return;
     final unavailableCount = unresolvedRecords + paths.length - valid.length;
     if (unavailableCount > 0) {
-      IslandFeedback.show(context,
+      StroomFeedback.show(context,
           content: Text(
             AppLocalizations.of(context)!
                 .taskFlowUiSelectedFilesUnavailable(unavailableCount),
@@ -2199,7 +2200,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
     final displayedMessage = error.blockIndex == null
         ? message
         : strings.taskFlowUiStepNumber(error.blockIndex! + 1, message);
-    IslandFeedback.show(context,
+    StroomFeedback.show(context,
         content: Text(displayedMessage), kind: IslandFeedbackKind.warning);
     if (error.isInputError) return;
     setState(() => _isRunMode = false);
@@ -2233,7 +2234,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
         return path != null && execNotifier.referencesInputStoragePath(path);
       });
       if (mounted) {
-        IslandFeedback.show(context,
+        StroomFeedback.show(context,
             content: Text(
               taskFlowLaunchErrorMessage(error, AppLocalizations.of(context)!),
             ),
@@ -2251,7 +2252,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
     }
 
     if (mounted) {
-      final feedbackScope = IslandFeedback.capture(context);
+      final feedbackScope = StroomFeedback.capture(context);
       final queuedMessage = inputs.length == 1
           ? AppLocalizations.of(context)!.taskFlowUiQueuedOne
           : AppLocalizations.of(context)!.taskFlowUiQueuedMany(inputs.length);
