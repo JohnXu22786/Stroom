@@ -21,6 +21,17 @@ class IslandFeedback {
   static IslandFeedbackScope capture(BuildContext context) =>
       IslandFeedbackScope._(Navigator.maybeOf(context, rootNavigator: true));
 
+  /// Release queued items when a dedicated navigator is being torn down.
+  static void disposeNavigator(NavigatorState navigator) {
+    final host = _hosts[navigator];
+    if (host == null) return;
+    for (final item in host._queue) {
+      host._cancelItemTimers(item);
+    }
+    host._queue.clear();
+    _hosts[navigator] = null;
+  }
+
   /// Connects feedback to the app's existing island overlay.
   static void attach(NavigatorState navigator, void Function(bool) onChanged) {
     final overlay = navigator.overlay;
@@ -113,6 +124,10 @@ class IslandFeedback {
 /// A root-Navigator-bound feedback API safe to retain across async work.
 class IslandFeedbackScope {
   const IslandFeedbackScope._(this._navigator);
+
+  /// Bind to a specific nested navigator without touching the app queue.
+  const IslandFeedbackScope.forNavigator(NavigatorState navigator)
+      : _navigator = navigator;
   final NavigatorState? _navigator;
 
   IslandFeedbackHandle show({

@@ -269,9 +269,27 @@ class NotificationAnnouncement {
 final notificationAnnouncementPayloadProvider =
     StateProvider<NotificationAnnouncement?>((ref) => null);
 
+/// NotificationService's foreground callback, scoped to the receiving inbox.
+/// The debug lab uses the same delivery path in its isolated container.
+final notificationAnnouncerProvider =
+    Provider<void Function(NotificationPayload)>(
+  (ref) => (payload) {
+    ref.read(notificationAnnouncementPayloadProvider.notifier).state =
+        NotificationAnnouncement(
+      payload: payload,
+      receivedAt: DateTime.now(),
+    );
+    final provider = notificationAnnouncementProvider.notifier;
+    ref.read(provider).state++;
+  },
+);
+
 /// Settings preview state is kept outside the inbox so sample data can never
 /// be persisted or accidentally invoke a task action.
 final notificationPreviewProvider = StateProvider<bool>((ref) => false);
+
+/// The debug lab has its own overlay. Keep the app overlay mounted behind it.
+final notificationLabVisibleProvider = StateProvider<bool>((ref) => false);
 
 /// A task-list action can ask the app-shell overlay to open its banner.
 final notificationBannerRequestProvider = StateProvider<int>((ref) => 0);

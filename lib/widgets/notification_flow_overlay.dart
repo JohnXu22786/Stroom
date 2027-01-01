@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:stroom/feedback/stroom_feedback.dart';
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -55,12 +56,46 @@ class NotificationFlowOverlay extends ConsumerStatefulWidget {
   final bool hasActiveTaskProgress;
   final Future<bool> Function(NotificationPayload payload)? onShareNotification;
 
+  /// In-memory developer lab actions. Never resolve real targets or save the
+  /// ball position while demonstrating synthetic notifications.
+  final void Function(NotificationPayload, NotificationActionId)?
+      onSampleAction;
+
   const NotificationFlowOverlay({
     super.key,
     required this.navigatorKey,
     this.hasActiveTaskProgress = false,
     this.onShareNotification,
+    this.onSampleAction,
   });
+
+  static Widget debugPreview({
+    required GlobalKey<NavigatorState> navigatorKey,
+    required void Function(NotificationPayload, NotificationActionId)
+        onSampleAction,
+    required Widget child,
+  }) {
+    if (!kDebugMode) return child;
+    return Builder(
+      builder: (context) => Stack(
+        fit: StackFit.expand,
+        children: [
+          // Keep a toolbar-height lane free for the production island.
+          ColoredBox(
+            color: Theme.of(context).colorScheme.surface,
+            child: Padding(
+              padding: const EdgeInsets.only(top: kToolbarHeight),
+              child: child,
+            ),
+          ),
+          NotificationFlowOverlay(
+            navigatorKey: navigatorKey,
+            onSampleAction: onSampleAction,
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   ConsumerState<NotificationFlowOverlay> createState() =>
@@ -205,6 +240,7 @@ class _NotificationFlowOverlayState
         _feedbackChangeCallback = (showing) {
           if (!mounted) return;
           final shouldShow = showing &&
+              !_coveredByLab &&
               _mode != _OverlayMode.banner &&
               !_morphActive &&
               !_flight.isAnimating &&
@@ -321,6 +357,7 @@ class _NotificationFlowOverlayState
   }
 
   Future<void> _loadBallPosition() async {
+    if (widget.onSampleAction != null) return;
     try {
       final prefs = await SharedPreferences.getInstance();
       if (!mounted) return;
@@ -334,6 +371,7 @@ class _NotificationFlowOverlayState
   }
 
   Future<void> _saveBallPosition({required bool saveVertical}) async {
+    if (widget.onSampleAction != null) return;
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(_sideKey, _ballOnLeft);
@@ -697,11 +735,13 @@ class _NotificationFlowOverlayState
         _bannerMeasureKey.currentContext?.findRenderObject() as RenderBox?;
     final currentHeader = _collapseHeaderMeasureKey.currentContext
         ?.findRenderObject() as RenderBox?;
+    final overlay = context.findRenderObject();
     final headerTitleRect = currentHeader != null && currentHeader.hasSize
         ? Rect.fromPoints(
-            currentHeader.localToGlobal(Offset.zero),
+            currentHeader.localToGlobal(Offset.zero, ancestor: overlay),
             currentHeader.localToGlobal(
               Offset(currentHeader.size.width, currentHeader.size.height),
+              ancestor: overlay,
             ),
           )
         : null;
@@ -945,9 +985,13 @@ class _NotificationFlowOverlayState
     _dwellDeadline = null;
   }
 
+  bool get _coveredByLab =>
+      kDebugMode && ref.read(notificationLabVisibleProvider);
+
   void _resumeDwellTimer() {
     if (!mounted ||
         _paused ||
+        _coveredByLab ||
         _mode != _OverlayMode.island ||
         _feedbackShowing ||
         _islandEntry.isAnimating ||
@@ -1471,6 +1515,16 @@ class _NotificationFlowOverlayState
         _wakeBall();
       }
     });
+    if (kDebugMode) {
+      ref.listen(notificationLabVisibleProvider, (_, covered) {
+        if (covered) {
+          _pauseDwellTimer();
+        } else {
+          _resumeDwellTimer();
+        }
+        _refreshDeferredFeedback();
+      });
+    }
     ref.listen(notificationPreviewProvider, (previous, next) {
       if (next && previous != true) {
         _showPreview();
@@ -1634,8 +1688,10 @@ class _NotificationFlowOverlayState
     final isOrbVisible =
         _mode == _OverlayMode.island || _mode == _OverlayMode.ball;
 
-    return IgnorePointer(
-      ignoring: false,
+    return Visibility(
+      visible: !kDebugMode || !ref.watch(notificationLabVisibleProvider),
+      maintainState: true,
+      maintainAnimation: true,
       child: Stack(
         fit: StackFit.expand,
         children: [
@@ -1901,8 +1957,9 @@ class _NotificationFlowOverlayState
                         final render =
                             _ballPositionKey.currentContext?.findRenderObject();
                         if (render is RenderBox && render.hasSize) {
-                          final displayedTopLeft =
-                              render.localToGlobal(Offset.zero);
+                          final displayedTopLeft = render.localToGlobal(
+                              Offset.zero,
+                              ancestor: this.context.findRenderObject());
                           _dragOffset =
                               displayedTopLeft - Offset(ballLeft, ballTop);
                         }
@@ -2852,7 +2909,14 @@ class _NotificationFlowOverlayState
                               item.identityKey == items.first.identityKey
                           ? _collapseHeaderMeasureKey
                           : null,
-                      onOpenTask: () => _openTask(item),
+                      onSampleRetry: widget.onSampleAction == null
+                          ? null
+                          : () => widget.onSampleAction!(
+                              item, NotificationActionId.retry),
+                      onOpenTask: () => widget.onSampleAction == null
+                          ? _openTask(item)
+                          : widget.onSampleAction!(
+                              item, NotificationActionId.openTarget),
                       onRetry: (page) => _openTask(item, page),
                       onCatCatchRetry: () => _retryCatCatch(item),
                       onOpenResult: () => _openResult(item),
@@ -2994,6 +3058,7 @@ class _NotificationRow extends ConsumerWidget {
   final bool isPreview;
   final VoidCallback onOpenTask;
   final VoidCallback onOpenResult;
+  final VoidCallback? onSampleRetry;
   final ValueChanged<Widget> onRetry;
   final VoidCallback onCatCatchRetry;
   final VoidCallback onRead;
@@ -3009,6 +3074,7 @@ class _NotificationRow extends ConsumerWidget {
     required this.isPreview,
     required this.onOpenTask,
     required this.onOpenResult,
+    this.onSampleRetry,
     required this.onRetry,
     required this.onCatCatchRetry,
     required this.onRead,
@@ -3022,47 +3088,52 @@ class _NotificationRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    final backgroundTask =
-        isPreview || payload.source != NotificationSource.backgroundTask
-            ? null
-            : ref
-                .watch(backgroundTasksProvider)
-                .where((e) => e.id == payload.targetId)
-                .firstOrNull;
+    final sample = onSampleRetry != null;
+    final backgroundTask = sample ||
+            isPreview ||
+            payload.source != NotificationSource.backgroundTask
+        ? null
+        : ref
+            .watch(backgroundTasksProvider)
+            .where((e) => e.id == payload.targetId)
+            .firstOrNull;
     final synthesisTask =
-        isPreview || payload.source != NotificationSource.synthesis
+        sample || isPreview || payload.source != NotificationSource.synthesis
             ? null
             : ref
                 .watch(taskListProvider)
                 .where((e) => e.id == payload.targetId)
                 .firstOrNull;
     final catCatchTask =
-        isPreview || payload.source != NotificationSource.catCatch
+        sample || isPreview || payload.source != NotificationSource.catCatch
             ? null
             : ref
                 .watch(catcatchTasksProvider)
                 .where((e) => e.id == payload.targetId)
                 .firstOrNull;
-    final conversationTitle = payload.source == NotificationSource.conversation
-        ? ref
-            .watch(conversationsProvider)
-            .where((conversation) => conversation.id == payload.targetId)
-            .firstOrNull
-            ?.title
-        : null;
+    final conversationTitle =
+        !sample && payload.source == NotificationSource.conversation
+            ? ref
+                .watch(conversationsProvider)
+                .where((conversation) => conversation.id == payload.targetId)
+                .firstOrNull
+                ?.title
+            : null;
     final safeConversationTitle = conversationTitle?.trim().isNotEmpty == true
         ? conversationTitle!.trim()
         : strings.conversationNew;
-    final taskFlowReady = ref.watch(taskFlowExecutionRestoreStatusProvider) ==
-        FlowExecutionRestoreStatus.ready;
-    final flowExecutions = ref.watch(taskFlowExecutionsProvider);
+    final taskFlowReady = !sample &&
+        ref.watch(taskFlowExecutionRestoreStatusProvider) ==
+            FlowExecutionRestoreStatus.ready;
+    final flowExecutions =
+        sample ? null : ref.watch(taskFlowExecutionsProvider);
     final flowManaged = taskFlowReady &&
-        flowExecutions.any(
+        flowExecutions!.any(
           (flow) =>
               flow.subTasks.any((step) => step.subTaskId == payload.targetId),
         );
     final flowTargetAvailable = taskFlowReady &&
-        flowExecutions.any((flow) => flow.id == payload.targetId);
+        flowExecutions!.any((flow) => flow.id == payload.targetId);
     final result = switch (payload.source) {
       NotificationSource.backgroundTask
           when backgroundTask?.status == TaskStatus.completed &&
@@ -3078,23 +3149,25 @@ class _NotificationRow extends ConsumerWidget {
         catCatchTask?.downloadedFilePath,
       _ => null,
     };
-    final retry = !isPreview &&
-        !payload.success &&
-        (payload.source == NotificationSource.appUpdate ||
-            (taskFlowReady &&
-                !flowManaged &&
-                switch (payload.source) {
-                  NotificationSource.backgroundTask =>
-                    backgroundTask?.status == TaskStatus.failed &&
-                        backgroundTask?.type != BackgroundTaskType.chat,
-                  NotificationSource.synthesis =>
-                    synthesisTask?.status == TaskStatus.failed,
-                  NotificationSource.catCatch =>
-                    catCatchTask?.status == catcatch.TaskStatus.failed &&
-                        catCatchTask?.groupParentId == null,
-                  _ => false,
-                }));
+    final retry = sample ||
+        !isPreview &&
+            !payload.success &&
+            (payload.source == NotificationSource.appUpdate ||
+                (taskFlowReady &&
+                    !flowManaged &&
+                    switch (payload.source) {
+                      NotificationSource.backgroundTask =>
+                        backgroundTask?.status == TaskStatus.failed &&
+                            backgroundTask?.type != BackgroundTaskType.chat,
+                      NotificationSource.synthesis =>
+                        synthesisTask?.status == TaskStatus.failed,
+                      NotificationSource.catCatch =>
+                        catCatchTask?.status == catcatch.TaskStatus.failed &&
+                            catCatchTask?.groupParentId == null,
+                      _ => false,
+                    }));
     void openRetry() {
+      if (sample) return onSampleRetry!();
       switch (payload.source) {
         case NotificationSource.backgroundTask:
           final task = backgroundTask;
@@ -3130,15 +3203,16 @@ class _NotificationRow extends ConsumerWidget {
       }
     }
 
-    final targetAvailable = switch (payload.source) {
-      NotificationSource.backgroundTask => backgroundTask != null,
-      NotificationSource.synthesis => synthesisTask != null,
-      NotificationSource.catCatch => catCatchTask != null,
-      NotificationSource.conversation => conversationTitle != null,
-      NotificationSource.taskFlow => flowTargetAvailable,
-      NotificationSource.appUpdate => true,
-      NotificationSource.unknown => false,
-    };
+    final targetAvailable = sample ||
+        switch (payload.source) {
+          NotificationSource.backgroundTask => backgroundTask != null,
+          NotificationSource.synthesis => synthesisTask != null,
+          NotificationSource.catCatch => catCatchTask != null,
+          NotificationSource.conversation => conversationTitle != null,
+          NotificationSource.taskFlow => flowTargetAvailable,
+          NotificationSource.appUpdate => true,
+          NotificationSource.unknown => false,
+        };
     final defaultAction = payload.actions == null;
     final actionEntries = <NotificationActionMetadata>[];
     final customLabels = <String, String>{};
