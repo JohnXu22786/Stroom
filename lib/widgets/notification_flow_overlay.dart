@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -34,8 +35,13 @@ Color _notificationStatusColor(ColorScheme colorScheme, bool success) => success
 /// and one expandable banner backed by the persisted unread inbox.
 class NotificationFlowOverlay extends ConsumerStatefulWidget {
   final GlobalKey<NavigatorState> navigatorKey;
+  final bool hasActiveTaskProgress;
 
-  const NotificationFlowOverlay({super.key, required this.navigatorKey});
+  const NotificationFlowOverlay({
+    super.key,
+    required this.navigatorKey,
+    this.hasActiveTaskProgress = false,
+  });
 
   @override
   ConsumerState<NotificationFlowOverlay> createState() =>
@@ -50,6 +56,7 @@ class _NotificationFlowOverlayState
   static const _islandHeight = 48.0;
   static const _islandWidth = 224.0;
   static const _islandDwell = Duration(seconds: 3);
+  static const _ballIdleDwell = Duration(seconds: 5);
   static const _flightDuration = Duration(milliseconds: 480);
   static const _sideKey = 'in_app_notification_ball_left';
   static const _verticalKey = 'in_app_notification_ball_y';
@@ -87,6 +94,12 @@ class _NotificationFlowOverlayState
   bool _avoidanceTrackingMotion = false;
   Timer? _avoidanceMotionTimer;
   bool _draggingBall = false;
+  bool _ballHovered = false;
+  bool _ballFocused = false;
+  bool _ballHeld = false;
+  bool _ballIdle = false;
+  Timer? _ballIdleTimer;
+  late final FocusNode _ballFocusNode;
   bool _hasBall = false;
   bool _pendingIsland = false;
   int _storedCount = 0;
@@ -105,6 +118,7 @@ class _NotificationFlowOverlayState
   @override
   void initState() {
     super.initState();
+    _ballFocusNode = FocusNode(debugLabel: 'notification ball');
     WidgetsBinding.instance.addObserver(this);
     NotificationAvoidanceRegistry.instance.addListener(_obstaclesChanged);
     _flight = AnimationController(vsync: this, duration: _flightDuration)
@@ -115,7 +129,11 @@ class _NotificationFlowOverlayState
     _ballStatus = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1250),
-    )..value = 1;
+    )
+      ..value = 1
+      ..addStatusListener((status) {
+        if (status == AnimationStatus.completed) _armBallIdleTimer();
+      });
     _islandEntry = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 662),
@@ -162,6 +180,7 @@ class _NotificationFlowOverlayState
       if (_mode == _OverlayMode.hidden &&
           ref.read(notificationInboxProvider).isNotEmpty) {
         setState(() => _mode = _OverlayMode.ball);
+        _armBallIdleTimer();
       }
     });
   }
@@ -192,6 +211,20 @@ class _NotificationFlowOverlayState
   }
 
   @override
+  void didUpdateWidget(covariant NotificationFlowOverlay oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.hasActiveTaskProgress != widget.hasActiveTaskProgress) {
+      if (widget.hasActiveTaskProgress) {
+        _ballIdleTimer?.cancel();
+        _ballIdleTimer = null;
+        if (_ballIdle) setState(() => _ballIdle = false);
+      } else {
+        _armBallIdleTimer();
+      }
+    }
+  }
+
+  @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _paused = false;
@@ -203,12 +236,15 @@ class _NotificationFlowOverlayState
         _openIsland();
       } else {
         _resumeDwellTimer();
+        _armBallIdleTimer();
       }
     } else {
       _paused = true;
       _burst.stop();
       _flight.stop();
       _pauseDwellTimer();
+      _ballIdleTimer?.cancel();
+      _ballIdleTimer = null;
     }
   }
 
@@ -295,6 +331,7 @@ class _NotificationFlowOverlayState
     _mode = ref.read(notificationInboxProvider).isEmpty
         ? _OverlayMode.hidden
         : _OverlayMode.ball;
+    if (_mode == _OverlayMode.ball) _armBallIdleTimer();
     if (ref.read(notificationPreviewProvider)) {
       ref.read(notificationPreviewProvider.notifier).state = false;
     }
@@ -326,6 +363,7 @@ class _NotificationFlowOverlayState
       _dragOffset = Offset.zero;
       _hasBall = false;
     });
+    _wakeBall();
     _refreshDeferredFeedback();
     if (_pendingIsland) {
       _pendingIsland = false;
@@ -337,6 +375,39 @@ class _NotificationFlowOverlayState
     _ballStatus.stop();
     _ballStatus.value = 1;
     _ballStatusPayload = null;
+  }
+
+  bool get _ballIdleBlocked {
+    if (_previewActive ||
+        widget.hasActiveTaskProgress ||
+        _ballHovered ||
+        _ballFocused ||
+        _ballHeld ||
+        _draggingBall ||
+        _paused ||
+        _mode != _OverlayMode.ball ||
+        _ballStatus.isAnimating) {
+      return true;
+    }
+    return ref.read(notificationInboxProvider).any((item) => !item.success);
+  }
+
+  void _wakeBall() {
+    _ballIdleTimer?.cancel();
+    _ballIdleTimer = null;
+    if (_ballIdle && mounted) setState(() => _ballIdle = false);
+    _armBallIdleTimer();
+  }
+
+  void _armBallIdleTimer() {
+    _ballIdleTimer?.cancel();
+    _ballIdleTimer = null;
+    if (!mounted || _ballIdleBlocked) return;
+    _ballIdleTimer = Timer(_ballIdleDwell, () {
+      _ballIdleTimer = null;
+      if (!mounted || _ballIdleBlocked || _ballIdle) return;
+      setState(() => _ballIdle = true);
+    });
   }
 
   void _fly() {
@@ -366,6 +437,8 @@ class _NotificationFlowOverlayState
           _mode == _OverlayMode.ball && !_previewActive && _storedCount > 0;
     }
     _burst.start();
+    _ballIdleTimer?.cancel();
+    _ballIdleTimer = null;
     _dwellTimer?.cancel();
     final left = const Duration(seconds: 8) - _burst.elapsed;
     _dwellRemaining = left < _islandDwell
@@ -382,6 +455,9 @@ class _NotificationFlowOverlayState
   void _openBanner({bool fromBall = false}) {
     if (_mode == _OverlayMode.banner || _morphActive) return;
     _pendingIsland = false;
+    _ballIdleTimer?.cancel();
+    _ballIdleTimer = null;
+    _ballIdle = false;
     _islandEntry.stop();
     _islandEntry.value = 1;
     _surfaceMorph.stop();
@@ -961,6 +1037,7 @@ class _NotificationFlowOverlayState
           previous?.isEmpty == true &&
           next.isNotEmpty) {
         setState(() => _mode = _OverlayMode.ball);
+        _wakeBall();
       }
     });
 
@@ -1160,150 +1237,216 @@ class _NotificationFlowOverlayState
                   top: top + _dragOffset.dy,
                   width: width,
                   height: height,
-                  child: GestureDetector(
-                    onTap: _openBanner,
-                    onPanStart: (_) {
-                      if (island) {
-                        _startIslandDrag();
-                      } else {
-                        _draggingBall = true;
-                        _ballDragUserDelta = Offset.zero;
-                        final render =
-                            _ballPositionKey.currentContext?.findRenderObject();
-                        if (render is RenderBox && render.hasSize) {
-                          final displayedTopLeft =
-                              render.localToGlobal(Offset.zero);
-                          _dragOffset =
-                              displayedTopLeft - Offset(ballLeft, ballTop);
-                        }
-                        _ballDragStartOffset = _dragOffset;
-                        _feedbackChangeCallback?.call(
-                          IslandFeedback.isShowing(_feedbackNavigator),
-                        );
-                      }
+                  child: MouseRegion(
+                    onEnter: (_) {
+                      _ballHovered = true;
+                      _wakeBall();
                     },
-                    onPanCancel: () {
-                      _draggingIsland = _draggingBall = false;
-                      setState(() => _dragOffset = Offset.zero);
-                      _resumeDwellTimer();
-                      _refreshDeferredFeedback();
+                    onExit: (_) {
+                      _ballHovered = false;
+                      _armBallIdleTimer();
                     },
-                    onPanUpdate: (details) {
-                      setState(() {
-                        if (!island) _ballDragUserDelta += details.delta;
-                        _dragOffset += details.delta;
-                        if (!island) {
-                          _dragOffset = Offset(
-                            _dragOffset.dx
-                                .clamp(
-                                  16 - ballLeft,
-                                  size.width - 72 - ballLeft,
-                                )
-                                .toDouble(),
-                            _clampedBallTop(
-                                  size,
-                                  bottomInset,
-                                  (ballTop + _dragOffset.dy) / size.height,
-                                ) -
-                                ballTop,
-                          );
-                        }
-                      });
-                    },
-                    onPanEnd: (details) {
-                      if (_mode == _OverlayMode.island) {
-                        _endIslandDrag(details, size);
-                      } else {
-                        _draggingBall = false;
-                        final velocity = details.velocity.pixelsPerSecond;
-                        final movedHorizontally =
-                            _ballDragUserDelta.dx.abs() > .5;
-                        final movedVertically =
-                            _ballDragUserDelta.dy.abs() > .5;
-                        if (movedHorizontally) {
-                          final globalX = ballLeft + 28 + _dragOffset.dx;
-                          final projectedX = velocity.dx.abs() > 720
-                              ? globalX + velocity.dx * .18
-                              : globalX;
-                          _ballOnLeft = projectedX < size.width / 2;
-                        }
-                        if (movedVertically) {
-                          final userTop = ballTop +
-                              _ballDragStartOffset.dy +
-                              _ballDragUserDelta.dy;
-                          _ballVerticalFraction = _clampedBallTop(
-                                size,
-                                bottomInset,
-                                userTop / size.height,
-                              ) /
-                              size.height;
-                        }
-                        setState(() => _dragOffset = Offset.zero);
-                        if (!_previewActive &&
-                            (movedHorizontally || movedVertically)) {
-                          unawaited(
-                              _saveBallPosition(saveVertical: movedVertically));
-                        }
-                        _ballDragUserDelta = Offset.zero;
-                        if (_pendingIsland) {
-                          _pendingIsland = false;
-                          _openIsland();
-                        }
-                        _refreshDeferredFeedback();
-                      }
-                    },
-                    child: DecoratedBox(
-                      key: island
-                          ? const ValueKey('notification-island-surface')
-                          : null,
-                      decoration: BoxDecoration(
-                        color: _mode == _OverlayMode.island
-                            ? colorScheme.surfaceContainerHigh.withValues(
-                                alpha: entering ? surfaceSmooth : 1,
-                              )
-                            : colorScheme.primaryContainer,
-                        borderRadius: BorderRadius.circular(island ? 32 : 28),
-                        border: Border.all(
-                          color: colorScheme.outlineVariant.withValues(
-                            alpha: entering ? surfaceSmooth : 1,
+                    child: CallbackShortcuts(
+                      bindings: <ShortcutActivator, VoidCallback>{
+                        const SingleActivator(LogicalKeyboardKey.enter): () =>
+                            _openBanner(fromBall: !island),
+                        const SingleActivator(LogicalKeyboardKey.space): () =>
+                            _openBanner(fromBall: !island),
+                      },
+                      child: Focus(
+                        key: const ValueKey('notification-ball-focus'),
+                        focusNode: _ballFocusNode,
+                        onFocusChange: (focused) {
+                          if (mounted) {
+                            setState(() => _ballFocused = focused);
+                          }
+                          if (focused) {
+                            _wakeBall();
+                          } else {
+                            _armBallIdleTimer();
+                          }
+                        },
+                        child: Listener(
+                          onPointerDown: (_) {
+                            _ballHeld = true;
+                            _wakeBall();
+                          },
+                          onPointerUp: (_) {
+                            _ballHeld = false;
+                            _armBallIdleTimer();
+                          },
+                          onPointerCancel: (_) {
+                            _ballHeld = false;
+                            _armBallIdleTimer();
+                          },
+                          child: GestureDetector(
+                            onTap: () => _openBanner(fromBall: !island),
+                            onPanStart: (_) {
+                              if (island) {
+                                _startIslandDrag();
+                              } else {
+                                _draggingBall = true;
+                                _ballDragUserDelta = Offset.zero;
+                                final render = _ballPositionKey.currentContext
+                                    ?.findRenderObject();
+                                if (render is RenderBox && render.hasSize) {
+                                  final displayedTopLeft =
+                                      render.localToGlobal(Offset.zero);
+                                  _dragOffset = displayedTopLeft -
+                                      Offset(ballLeft, ballTop);
+                                }
+                                _ballDragStartOffset = _dragOffset;
+                                _feedbackChangeCallback?.call(
+                                  IslandFeedback.isShowing(_feedbackNavigator),
+                                );
+                              }
+                            },
+                            onPanCancel: () {
+                              _draggingIsland = _draggingBall = false;
+                              setState(() => _dragOffset = Offset.zero);
+                              _resumeDwellTimer();
+                              _refreshDeferredFeedback();
+                            },
+                            onPanUpdate: (details) {
+                              setState(() {
+                                if (!island)
+                                  _ballDragUserDelta += details.delta;
+                                _dragOffset += details.delta;
+                                if (!island) {
+                                  _dragOffset = Offset(
+                                    _dragOffset.dx
+                                        .clamp(
+                                          16 - ballLeft,
+                                          size.width - 72 - ballLeft,
+                                        )
+                                        .toDouble(),
+                                    _clampedBallTop(
+                                          size,
+                                          bottomInset,
+                                          (ballTop + _dragOffset.dy) /
+                                              size.height,
+                                        ) -
+                                        ballTop,
+                                  );
+                                }
+                              });
+                            },
+                            onPanEnd: (details) {
+                              if (_mode == _OverlayMode.island) {
+                                _endIslandDrag(details, size);
+                              } else {
+                                _draggingBall = false;
+                                final velocity =
+                                    details.velocity.pixelsPerSecond;
+                                final movedHorizontally =
+                                    _ballDragUserDelta.dx.abs() > .5;
+                                final movedVertically =
+                                    _ballDragUserDelta.dy.abs() > .5;
+                                if (movedHorizontally) {
+                                  final globalX =
+                                      ballLeft + 28 + _dragOffset.dx;
+                                  final projectedX = velocity.dx.abs() > 720
+                                      ? globalX + velocity.dx * .18
+                                      : globalX;
+                                  _ballOnLeft = projectedX < size.width / 2;
+                                }
+                                if (movedVertically) {
+                                  final userTop = ballTop +
+                                      _ballDragStartOffset.dy +
+                                      _ballDragUserDelta.dy;
+                                  _ballVerticalFraction = _clampedBallTop(
+                                        size,
+                                        bottomInset,
+                                        userTop / size.height,
+                                      ) /
+                                      size.height;
+                                }
+                                setState(() => _dragOffset = Offset.zero);
+                                if (!_previewActive &&
+                                    (movedHorizontally || movedVertically)) {
+                                  unawaited(_saveBallPosition(
+                                      saveVertical: movedVertically));
+                                }
+                                _ballDragUserDelta = Offset.zero;
+                                if (_pendingIsland) {
+                                  _pendingIsland = false;
+                                  _openIsland();
+                                }
+                                _refreshDeferredFeedback();
+                                _wakeBall();
+                              }
+                            },
+                            child: AnimatedContainer(
+                              key: island
+                                  ? const ValueKey(
+                                      'notification-island-surface')
+                                  : const ValueKey('notification-ball-shell'),
+                              duration: MediaQuery.disableAnimationsOf(context)
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 220),
+                              curve: Curves.easeOutCubic,
+                              decoration: BoxDecoration(
+                                color: _mode == _OverlayMode.island
+                                    ? colorScheme.surfaceContainerHigh
+                                        .withValues(
+                                        alpha: entering ? surfaceSmooth : 1,
+                                      )
+                                    : _ballIdle
+                                        ? colorScheme.surfaceContainerHigh
+                                        : colorScheme.primaryContainer,
+                                borderRadius:
+                                    BorderRadius.circular(island ? 32 : 28),
+                                border: Border.all(
+                                  color: _ballFocused
+                                      ? colorScheme.primary
+                                      : colorScheme.outlineVariant.withValues(
+                                          alpha: entering ? surfaceSmooth : 1,
+                                        ),
+                                  width: _ballFocused ? 2 : 1,
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(
+                                      alpha: entering
+                                          ? .16 * raw
+                                          : (_ballIdle ? .06 : .16),
+                                    ),
+                                    blurRadius: _ballIdle ? 8 : 16,
+                                    offset: const Offset(0, 4),
+                                  ),
+                                ],
+                              ),
+                              child: island
+                                  ? ClipRect(
+                                      child: Opacity(
+                                        opacity: contentOpacity,
+                                        alwaysIncludeSemantics: true,
+                                        child: OverflowBox(
+                                          alignment: Alignment.center,
+                                          minWidth: islandWidth,
+                                          maxWidth: islandWidth,
+                                          minHeight: _islandHeight,
+                                          maxHeight: _islandHeight,
+                                          child: SizedBox(
+                                            width: islandWidth,
+                                            height: _islandHeight,
+                                            child: _buildIsland(
+                                              items,
+                                              colorScheme,
+                                              strings,
+                                              animateStatus: false,
+                                              entryProgress:
+                                                  entering ? raw : null,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    )
+                                  : _buildBall(items.length, colorScheme),
+                            ),
                           ),
                         ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(
-                              alpha: entering ? .16 * raw : .16,
-                            ),
-                            blurRadius: 16,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
                       ),
-                      child: island
-                          ? ClipRect(
-                              child: Opacity(
-                                opacity: contentOpacity,
-                                alwaysIncludeSemantics: true,
-                                child: OverflowBox(
-                                  alignment: Alignment.center,
-                                  minWidth: islandWidth,
-                                  maxWidth: islandWidth,
-                                  minHeight: _islandHeight,
-                                  maxHeight: _islandHeight,
-                                  child: SizedBox(
-                                    width: islandWidth,
-                                    height: _islandHeight,
-                                    child: _buildIsland(
-                                      items,
-                                      colorScheme,
-                                      strings,
-                                      animateStatus: false,
-                                      entryProgress: entering ? raw : null,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            )
-                          : _buildBall(items.length, colorScheme),
                     ),
                   ),
                 );
@@ -1316,7 +1459,9 @@ class _NotificationFlowOverlayState
                 final progress = _surfaceMorph.value;
                 const collapseCurve = Cubic(.32, 0, .22, 1);
                 final t = _morphToBanner
-                    ? Curves.easeInOutCubicEmphasized.transform(progress)
+                    ? (_morphFromBall
+                        ? const Cubic(.36, 0, .22, 1).transform(progress)
+                        : Curves.easeInOutCubicEmphasized.transform(progress))
                     : collapseCurve.transform(progress);
                 final heightT = collapseCurve.transform(
                   (progress / .9).clamp(0.0, 1.0),
@@ -1632,7 +1777,9 @@ class _NotificationFlowOverlayState
                       opacity: statusPayload == null ? 1 : 1 - statusOpacity,
                       child: Icon(
                         Icons.notifications_active,
-                        color: colorScheme.onPrimaryContainer,
+                        color: _ballIdle
+                            ? colorScheme.onSurface
+                            : colorScheme.onPrimaryContainer,
                       ),
                     ),
                     if (statusPayload case final payload?)
@@ -1842,10 +1989,12 @@ class _NotificationFlowOverlayState
     _ballStatus.dispose();
     _islandEntry.dispose();
     _bannerScroll.dispose();
+    _ballFocusNode.dispose();
     WidgetsBinding.instance.removeObserver(this);
     NotificationAvoidanceRegistry.instance.removeListener(_obstaclesChanged);
     _avoidanceMotionTimer?.cancel();
     _dwellTimer?.cancel();
+    _ballIdleTimer?.cancel();
     super.dispose();
   }
 }
