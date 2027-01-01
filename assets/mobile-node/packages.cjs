@@ -417,6 +417,29 @@ function directoryExists(dir) {
   return Boolean(stat);
 }
 
+function recoverInterruptedInstalls(parent, target) {
+  let entries;
+  try {
+    entries = fs.readdirSync(parent, { withFileTypes: true });
+  } catch (_) {
+    return;
+  }
+  for (const entry of entries) {
+    if (!entry.name.startsWith(`.install-${path.basename(target)}~`) ||
+        !entry.isDirectory()) continue;
+    const stage = path.join(parent, entry.name);
+    const previous = path.join(stage, 'previous');
+    try {
+      if (!fs.existsSync(target) && directoryExists(previous)) {
+        fs.renameSync(previous, target);
+      }
+      fs.rmSync(stage, { recursive: true, force: true });
+    } catch (_) {
+      // Leave an unrestorable backup in place for a later recovery attempt.
+    }
+  }
+}
+
 function sizeOf(dir) {
   let bytes = 0;
   for (const file of fs.readdirSync(dir)) {
@@ -433,6 +456,7 @@ async function perform({ action, root, spec }) {
   const parent = path.dirname(dir);
   directoryExists(root);
   directoryExists(parent);
+  recoverInterruptedInstalls(parent, dir);
   const exists = directoryExists(dir);
   const missing = { name, version: null, bytes: 0 };
   if (action === 'status') {
@@ -445,7 +469,9 @@ async function perform({ action, root, spec }) {
   if (action !== 'install' && action !== 'update') throw new Error('Unknown npm action');
 
   fs.mkdirSync(parent, { recursive: true });
-  const stage = fs.mkdtempSync(path.join(parent, '.install-'));
+  const stage = fs.mkdtempSync(
+    path.join(parent, `.install-${path.basename(dir)}~`),
+  );
   const next = path.join(stage, 'next');
   const backup = path.join(stage, 'previous');
   try {
