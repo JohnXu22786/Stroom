@@ -72,11 +72,11 @@ Widget createTestApp({
 }
 
 Widget _localizedAssistantSelectionApp() => MaterialApp(
-  locale: const Locale('zh', 'CN'),
-  localizationsDelegates: AppLocalizations.localizationsDelegates,
-  supportedLocales: AppLocalizations.supportedLocales,
-  home: const AssistantSelectionPage(),
-);
+      locale: const Locale('zh', 'CN'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: const AssistantSelectionPage(),
+    );
 
 BuiltInPrompt _firstLocalizedPrompt(WidgetTester tester) {
   final context = tester.element(find.byType(AssistantSelectionPage));
@@ -87,27 +87,28 @@ Widget _assistantDefaultsTabForLengthTest({
   int maxToolOutputChars = 5000,
   Locale locale = const Locale('zh', 'CN'),
   ValueChanged<int>? onMaxToolOutputCharsChanged,
-}) => ProviderScope(
-  child: MaterialApp(
-    locale: locale,
-    localizationsDelegates: AppLocalizations.localizationsDelegates,
-    supportedLocales: AppLocalizations.supportedLocales,
-    home: Scaffold(
-      body: AssistantDefaultsTab(
-        defaultModelName: null,
-        defaultModelId: null,
-        defaultProviderName: null,
-        defaultToolNames: null,
-        maxToolOutputChars: maxToolOutputChars,
-        enableMaxToolOutputChars: true,
-        onDefaultModelChanged: (_) {},
-        onDefaultToolsChanged: (_) {},
-        onEnableMaxToolOutputCharsChanged: (_) {},
-        onMaxToolOutputCharsChanged: onMaxToolOutputCharsChanged ?? (_) {},
+}) =>
+    ProviderScope(
+      child: MaterialApp(
+        locale: locale,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: AssistantDefaultsTab(
+            defaultModelName: null,
+            defaultModelId: null,
+            defaultProviderName: null,
+            defaultToolNames: null,
+            maxToolOutputChars: maxToolOutputChars,
+            enableMaxToolOutputChars: true,
+            onDefaultModelChanged: (_) {},
+            onDefaultToolsChanged: (_) {},
+            onEnableMaxToolOutputCharsChanged: (_) {},
+            onMaxToolOutputCharsChanged: onMaxToolOutputCharsChanged ?? (_) {},
+          ),
+        ),
       ),
-    ),
-  ),
-);
+    );
 
 void main() {
   testWidgets(
@@ -184,8 +185,8 @@ void main() {
                   color: states.contains(WidgetState.error)
                       ? Colors.orange
                       : states.contains(WidgetState.focused)
-                      ? Colors.red
-                      : Colors.blue,
+                          ? Colors.red
+                          : Colors.blue,
                 );
               }),
             ),
@@ -381,7 +382,8 @@ void main() {
               selectedEmoji: '🤖',
               onEmojiSelected: (_) {},
               nameHint: 'An example assistant name that needs a narrow slot',
-              descriptionHint: 'A much longer assistant description that exceeds its two-line field slot at this text scale.',
+              descriptionHint:
+                  'A much longer assistant description that exceeds its two-line field slot at this text scale.',
             ),
           ),
         ),
@@ -416,7 +418,8 @@ void main() {
     );
     expectHintMeasurement(
       tester,
-      hint: 'A much longer assistant description that exceeds its two-line field slot at this text scale.',
+      hint:
+          'A much longer assistant description that exceeds its two-line field slot at this text scale.',
       clipped: true,
     );
     await tester.tap(nameField);
@@ -512,8 +515,8 @@ void main() {
         await tester.pump(const Duration(milliseconds: 300));
 
         final dialogContext = tester.element(find.byType(AlertDialog));
-        final expectedSeed = AppLocalizations.of(dialogContext)!
-            .assistantDefaultPrompt;
+        final expectedSeed =
+            AppLocalizations.of(dialogContext)!.assistantDefaultPrompt;
         expect(
           find.byWidgetPredicate(
             (widget) =>
@@ -729,7 +732,8 @@ void main() {
       expect(findEmojiGrid(), findsOneWidget);
     });
 
-    testWidgets('assistant forms use phone width and keep focused input '
+    testWidgets(
+        'assistant forms use phone width and keep focused input '
         'reachable above the keyboard on resize', (tester) async {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -907,7 +911,8 @@ void main() {
       },
     );
 
-    testWidgets('edit dialog on a very short window falls back to a scrollable '
+    testWidgets(
+        'edit dialog on a very short window falls back to a scrollable '
         'layout without overflow', (tester) async {
       // Short window: the fixed rows + expanded prompt would overflow, so
       // the form must remain scrollable.
@@ -1233,18 +1238,16 @@ void main() {
         final container = ProviderScope.containerOf(
           tester.element(find.byType(AssistantSelectionPage)),
         );
-        final order = container
-            .read(assistantProvider)
-            .map((a) => a.name)
-            .toList();
+        final order =
+            container.read(assistantProvider).map((a) => a.name).toList();
         expect(order, ['助手乙', '助手甲', '助手丙', '助手丁'], reason: '长按拖动应重排助手列表');
 
         // 顺序持久化：prefs 里保存的是重排后的顺序
         final prefs = await SharedPreferences.getInstance();
         final json = prefs.getString('assistants');
         expect(json, isNotNull);
-        final decoded = (jsonDecode(json!) as List)
-            .cast<Map<String, dynamic>>();
+        final decoded =
+            (jsonDecode(json!) as List).cast<Map<String, dynamic>>();
         expect((decoded.first['name'] as String), '助手乙');
       },
     );
@@ -1393,7 +1396,8 @@ void main() {
 
       final hint = AppLocalizations.of(
         tester.element(find.byType(AssistantSelectionPage)),
-      )!.assistantImportHint;
+      )!
+          .assistantImportHint;
       final hintText = tester.widget<Text>(
         find.byWidgetPredicate(
           (widget) => widget is Text && widget.data == hint,
@@ -1710,7 +1714,8 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('推理开关'), findsWidgets);
         expect(find.text('推理力度'), findsOneWidget);
-        expect(find.text('reasoning_effort · low, high'), findsOneWidget);
+        expect(find.textContaining('reasoning_effort · Low, High'),
+            findsOneWidget);
         await tester.tap(find.text('保存'));
         await tester.pumpAndSettle();
         final saved = tester.element(find.byType(AssistantSelectionPage));
@@ -1814,9 +1819,8 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 500));
         final heading = find.text('Benutzerdefinierte Parameter');
-        final headingRow = find
-            .ancestor(of: heading, matching: find.byType(Row))
-            .first;
+        final headingRow =
+            find.ancestor(of: heading, matching: find.byType(Row)).first;
         expect(
           tester.getSize(heading).width,
           greaterThan(tester.getSize(headingRow).width * 0.6),
@@ -1827,7 +1831,7 @@ void main() {
 
         expect(
           find.textContaining('Wenn aktiviert, haben Assistentenparameter'),
-          findsOneWidget,
+          findsNothing,
         );
         expect(find.text('Benutzerdefinierte Parameter'), findsOneWidget);
         expect(find.text(parameterName), findsOneWidget);
@@ -1996,7 +2000,8 @@ void main() {
         final helperPainter = TextPainter(
           text: TextSpan(
             text: l10n.assistantCharactersNotTokens,
-            style: DefaultTextStyle.of(helperContext).style
+            style: DefaultTextStyle.of(helperContext)
+                .style
                 .merge(helperWidget.style),
           ),
           textDirection: Directionality.of(helperContext),
@@ -2061,7 +2066,8 @@ void main() {
 
           final title = AppLocalizations.of(
             tester.element(find.byType(AssistantDefaultsTab)),
-          )!.assistantNewConversationPreview;
+          )!
+              .assistantNewConversationPreview;
           final heading = find.byWidgetPredicate(
             (widget) => widget is ConstrainedText && widget.data == title,
           );
@@ -2082,7 +2088,8 @@ void main() {
             find.byIcon(Icons.visibility_outlined),
           );
           final headingContext = tester.element(heading);
-          final headingStyle = DefaultTextStyle.of(headingContext).style
+          final headingStyle = DefaultTextStyle.of(headingContext)
+              .style
               .merge(tester.widget<ConstrainedText>(heading).style);
           final headingMeasure = TextPainter(
             text: TextSpan(text: title, style: headingStyle),
@@ -2361,7 +2368,8 @@ void main() {
       expect(settings.maxToolOutputChars, 5000, reason: '非法输入不落库：保存的必是生效值');
     });
 
-    testWidgets('从未配置的助手切换任一工具后保存，新话题严格使用该集合（回归：'
+    testWidgets(
+        '从未配置的助手切换任一工具后保存，新话题严格使用该集合（回归：'
         'tab 显示全关但新话题全开的误导）', (tester) async {
       await tester.pumpWidget(
         createTestApp(
@@ -2446,7 +2454,8 @@ void main() {
       expect(find.textContaining('已启用 0 /'), findsOneWidget);
     });
 
-    testWidgets('默认模型已失效（从供应商配置中删除）时：tab 退化为暂不设置，'
+    testWidgets(
+        '默认模型已失效（从供应商配置中删除）时：tab 退化为暂不设置，'
         '保存后自动清除失效记录', (tester) async {
       SharedPreferences.setMockInitialValues({});
       await tester.pumpWidget(
@@ -2494,7 +2503,8 @@ void main() {
       expect(assistant.defaultModelName, isNull);
     });
 
-    testWidgets('同名模型（不同供应商配置）只显示一个单选选项，不触发 RadioGroup '
+    testWidgets(
+        '同名模型（不同供应商配置）只显示一个单选选项，不触发 RadioGroup '
         '重复 value 崩溃', (tester) async {
       SharedPreferences.setMockInitialValues({
         'provider_entries': jsonEncode([
@@ -2688,7 +2698,8 @@ void main() {
       expect(assistant.defaultToolNames, isNot(contains('todowrite')));
     });
 
-    testWidgets('默认设置 tab 的模型列表按对话页底部模型选择器的保存顺序（model_order）'
+    testWidgets(
+        '默认设置 tab 的模型列表按对话页底部模型选择器的保存顺序（model_order）'
         '排序，而不是按供应商配置的添加顺序', (tester) async {
       SharedPreferences.setMockInitialValues({
         'provider_entries': jsonEncode([
@@ -2740,13 +2751,11 @@ void main() {
 
       // 已保存顺序中的模型按保存顺序排在前，未保存的模型按原顺序追加在末尾：
       // 期望 claude → gpt-4o → gemini（而非配置添加顺序 gpt-4o → claude → gemini）。
-      final claudeY = tester
-          .getCenter(find.text('claude-3.5-sonnet | OpenAI'))
-          .dy;
+      final claudeY =
+          tester.getCenter(find.text('claude-3.5-sonnet | OpenAI')).dy;
       final gptY = tester.getCenter(find.text('gpt-4o | OpenAI')).dy;
-      final geminiY = tester
-          .getCenter(find.text('gemini-2.0-flash | OpenAI'))
-          .dy;
+      final geminiY =
+          tester.getCenter(find.text('gemini-2.0-flash | OpenAI')).dy;
       expect(
         claudeY,
         lessThan(gptY),
@@ -2755,7 +2764,8 @@ void main() {
       expect(gptY, lessThan(geminiY), reason: '未出现在保存顺序中的新模型按原顺序追加在末尾');
     });
 
-    testWidgets('saving the dialog without touching 默认设置 keeps defaults '
+    testWidgets(
+        'saving the dialog without touching 默认设置 keeps defaults '
         'unconfigured', (tester) async {
       SharedPreferences.setMockInitialValues({});
       await tester.pumpWidget(
@@ -2792,8 +2802,7 @@ void main() {
       expect(
         assistant.defaultToolNames,
         isNull,
-        reason:
-            '未触碰默认设置 tab 的保存（如仅改名）不得把助手标记为'
+        reason: '未触碰默认设置 tab 的保存（如仅改名）不得把助手标记为'
             '"已配置默认工具"——否则新话题会从自动启用全部工具变成全部关闭',
       );
     });
@@ -2906,7 +2915,9 @@ void main() {
       expect(find.text('参数设置'), findsOneWidget);
     });
 
-    testWidgets('info box is shown in 参数设置 tab', (tester) async {
+    testWidgets(
+        '参数设置 shows inheritance on each row without a misleading off hint',
+        (tester) async {
       await tester.pumpWidget(
         createTestApp(
           assistants: [Assistant(name: '助手测试', prompt: 'P1', emoji: '🤖')],
@@ -2929,11 +2940,9 @@ void main() {
       await tester.tap(find.text('参数设置'));
       await tester.pumpAndSettle();
 
-      // The info box text should now be visible
-      expect(find.text('启用时助手参数会覆盖模型参数；关闭时使用模型参数。'), findsOneWidget);
-
-      // The info icon should be visible
-      expect(find.byIcon(Icons.info_outline), findsOneWidget);
+      expect(find.text('启用时助手参数会覆盖模型参数；关闭时使用模型参数。'), findsNothing);
+      expect(find.textContaining('top_p · 1.0'), findsOneWidget);
+      expect(find.textContaining('max_tokens · 65536'), findsOneWidget);
     });
 
     testWidgets('combined dialog save button updates assistant', (

@@ -24,6 +24,8 @@ class _EditDialogVars {
     required this.enableSeed,
     required this.customParameters,
     required this.reasoningParams,
+    required this.inheritedReasoningParams,
+    required this.inheritedParameterDefaults,
     required this.llmParamOverrides,
     this.defaultModelName,
     this.defaultModelId,
@@ -52,11 +54,25 @@ class _EditDialogVars {
   bool enablePresencePenalty;
   int? seed;
   bool enableSeed;
+  String get seedText =>
+      (llmParamOverrides['seed']?.containsKey('value') == true
+              ? llmParamOverrides['seed']!['value']
+              : inheritedParameterDefaults['seed']?['value'])
+          ?.toString() ??
+      '';
+  int maxRevision = 0;
+  final Map<String, int> revisions = {};
+  void reset(String name) {
+    llmParamOverrides.remove(name);
+    revisions[name] = (revisions[name] ?? 0) + 1;
+  }
+
   final seedHintStates = WidgetStatesController();
   List<CustomParameter> customParameters;
   List<ReasoningParam> reasoningParams;
+  List<ReasoningParam> inheritedReasoningParams;
+  Map<String, Map<String, dynamic>> inheritedParameterDefaults;
   Map<String, Map<String, dynamic>> llmParamOverrides;
-  final Set<String> touchedParamNames = {};
 
   /// 默认模型显示名（新建话题时应用；null = 暂不设置，新话题回退到
   /// 对话页模型列表的第一个）。
@@ -97,7 +113,6 @@ void _setAssistantParamOverride(
   if (enabled != null) current['enabled'] = enabled;
   if (setValue) current['value'] = value;
   vars.llmParamOverrides[name] = current;
-  vars.touchedParamNames.add(name);
 }
 
 Widget _assistantReasoningSection(
@@ -121,57 +136,81 @@ Widget _assistantReasoningSection(
       optionOrder: const ['low', 'medium', 'high', 'xhigh', 'max'],
     ),
   ];
+  final effective = <String, ReasoningParam>{
+    for (final param in vars.reasoningParams) param.paramName: param.copy(),
+    for (final param in vars.inheritedReasoningParams)
+      if (!vars.reasoningParams.any((p) => p.paramName == param.paramName))
+        param.paramName: param.copy(),
+  };
+  final definitions = effective.values.toList();
   final toggle =
-      vars.reasoningParams.where((p) => p.isReasoningToggle).firstOrNull ??
-      defaults[0];
-  final effort = findEffortParam(vars.reasoningParams) ?? defaults[1];
-  final extras = vars.reasoningParams
+      definitions.where((p) => p.isReasoningToggle).firstOrNull ?? defaults[0];
+  final effort = findEffortParam(definitions) ?? defaults[1];
+  final extras = definitions
       .where((p) => !p.isReasoningToggle && !p.isEffortParam)
       .toList();
 
-  void update(ReasoningParam before, ReasoningParam after) {
-    setDlgState(() {
-      final index = vars.reasoningParams.indexWhere(
-        (p) => p.paramName == before.paramName,
-      );
-      if (index >= 0) {
-        if (before.paramName != after.paramName) {
-          vars.llmParamOverrides.remove(before.paramName);
-          vars.touchedParamNames.remove(before.paramName);
-        }
-        vars.reasoningParams[index] = after;
-      } else {
-        vars.reasoningParams.insert(0, after);
-      }
-      _setAssistantParamOverride(vars, after.paramName, enabled: after.enabled);
-    });
-  }
-
   Widget row(ReasoningParam param, {bool fixed = false}) {
-    final current =
-        vars.reasoningParams
-            .where((p) => p.paramName == param.paramName)
-            .firstOrNull ??
-        param;
+    final name = param.paramName;
+    final owned =
+        !fixed && vars.reasoningParams.any((p) => p.paramName == name);
+    final override = vars.llmParamOverrides[name] ??
+        (param.isReasoningToggle
+            ? vars.llmParamOverrides['reasoning.enabled']
+            : null);
+    final current = param.copy()
+      ..enabled = override?['enabled'] as bool? ?? param.enabled;
+    if (override?['optionOrder'] is List && override?['options'] is List) {
+      current.optionOrder = List<String>.from(override!['optionOrder']);
+      current.options = List<String>.from(override['options']);
+    }
+    if (!fixed && override?.containsKey('value') == true) {
+      current.options = [override!['value'].toString()];
+    }
     return _AssistantReasoningRow(
-      key: ValueKey('assistant-reasoning-${param.paramName}'),
+      key: ValueKey((
+        'assistant-reasoning-$name',
+        vars.revisions[name],
+        vars.defaultModelId,
+        vars.defaultProviderName
+      )),
       param: current,
       fixed: fixed,
-      onChanged: (next) => update(current, next),
-      canReset: vars.llmParamOverrides.containsKey(current.paramName),
-      onReset: () => setDlgState(() {
-        vars.llmParamOverrides.remove(current.paramName);
-        vars.touchedParamNames.remove(current.paramName);
+      editable: !fixed,
+      protectedOptions: {...param.options, ...param.optionOrder},
+      onChanged: (next) => setDlgState(() {
+        if (next.enabled != current.enabled) {
+          _setAssistantParamOverride(vars, name, enabled: next.enabled);
+        } else if (param.isEffortParam) {
+          vars.llmParamOverrides[name] = {
+            ...?override,
+            'options': next.options,
+            'optionOrder': next.optionOrder,
+          };
+        } else if (owned) {
+          final index =
+              vars.reasoningParams.indexWhere((p) => p.paramName == name);
+          if (index >= 0) {
+            vars.reasoningParams[index] = next..enabled = param.enabled;
+          }
+        } else {
+          _setAssistantParamOverride(vars, name,
+              setValue: true, value: next.options.firstOrNull);
+        }
       }),
-      onRemove: fixed
+      canReset: override != null,
+      onReset: () => setDlgState(() {
+        vars.reset(name);
+        if (param.isReasoningToggle) {
+          vars.llmParamOverrides.remove('reasoning.enabled');
+        }
+      }),
+      onRemove: !owned
           ? null
           : () => setDlgState(() {
-              vars.reasoningParams.removeWhere(
-                (p) => p.paramName == current.paramName,
-              );
-              vars.llmParamOverrides.remove(current.paramName);
-              vars.touchedParamNames.remove(current.paramName);
-            }),
+                vars.reasoningParams.removeWhere((p) => p.paramName == name);
+                vars.reset(name);
+              }),
     );
   }
 
@@ -180,7 +219,7 @@ Widget _assistantReasoningSection(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _AssistantParamSectionHeader(title: l10n.reasoningToggle),
+        _AssistantParamSectionHeader(title: l10n.llmReasoningParams),
         Card(
           margin: EdgeInsets.zero,
           elevation: 0,
@@ -213,67 +252,246 @@ Widget _assistantReasoningSection(
   );
 }
 
-Future<void> _addAssistantReasoningParam(
-  BuildContext context,
-  StateSetter setDlgState,
-  _EditDialogVars vars,
-) async {
-  final controller = TextEditingController();
-  final name = await showDialog<String>(
-    context: context,
-    builder: (dialogContext) => AlertDialog(
-      title: Text(AppLocalizations.of(context)!.assistantAddParameter),
-      content: TextField(
-        controller: controller,
-        autofocus: true,
-        decoration: InputDecoration(
-          labelText: AppLocalizations.of(context)!.assistantParameterName,
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(dialogContext),
-          child: Text(AppLocalizations.of(context)!.batchDlgCancel),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
-          child: Text(AppLocalizations.of(context)!.assistantAddParameter),
-        ),
-      ],
-    ),
-  );
-  controller.dispose();
-  if (name == null ||
-      name.isEmpty ||
-      vars.reasoningParams.any((p) => p.paramName == name))
-    return;
-  setDlgState(
-    () => vars.reasoningParams.insert(
-      0,
-      ReasoningParam(paramName: name, enabled: false),
-    ),
-  );
+bool _assistantNameTaken(_EditDialogVars vars, String name) =>
+    const {
+      'reasoning.enabled',
+      'reasoning_effort',
+      'top_p',
+      'temperature',
+      'frequency_penalty',
+      'presence_penalty',
+      'seed',
+      'max_tokens'
+    }.contains(name) ||
+    [...vars.reasoningParams, ...vars.inheritedReasoningParams]
+        .any((p) => p.paramName == name) ||
+    vars.inheritedParameterDefaults.containsKey(name) ||
+    vars.customParameters.any((p) => p.name == name);
+
+void _addAssistantReasoningParam(
+    BuildContext context, StateSetter setDlgState, _EditDialogVars vars) {
+  showAddCustomParameterDialog(context, (name, type, value) {
+    if (_assistantNameTaken(vars, name)) {
+      IslandFeedback.showText(context,
+          AppLocalizations.of(context)!.providerParamAlreadyExists(name),
+          kind: IslandFeedbackKind.warning);
+      return;
+    }
+    final wire = value is String ? value : jsonEncode(value);
+    setDlgState(() {
+      vars.reasoningParams.insert(
+          0,
+          ReasoningParam(
+            paramName: name,
+            type: type,
+            enabled: false,
+            options: [wire],
+          ));
+    });
+  });
 }
 
-class _AssistantParamSectionHeader extends StatelessWidget {
-  const _AssistantParamSectionHeader({required this.title, this.action});
-  final String title;
-  final Widget? action;
+class _AssistantEffortOptions extends StatelessWidget {
+  const _AssistantEffortOptions(
+      {required this.param,
+      required this.onChanged,
+      required this.protectedOptions});
+  final ReasoningParam param;
+  final ValueChanged<ReasoningParam> onChanged;
+  final Set<String> protectedOptions;
   @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Expanded(
-        child: Text(
-          title,
-          style: Theme.of(context).textTheme.titleSmall?.copyWith(
-            color: Theme.of(context).colorScheme.primary,
-            fontWeight: FontWeight.w700,
+  Widget build(BuildContext context) {
+    const builtins = {'low', 'medium', 'high', 'xhigh', 'max'};
+    final order =
+        <String>{...param.optionOrder, ...param.options, ...builtins}.toList();
+    final selected = param.options.toSet();
+    final l = AppLocalizations.of(context)!;
+    void update(List<String> next, Set<String> visible) {
+      onChanged(param.copy()
+        ..optionOrder = next
+        ..options = next.where(visible.contains).toList());
+    }
+
+    return Column(children: [
+      Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+              icon: const Icon(Icons.add),
+              label: Text(l.reasoningAddEffortValue),
+              onPressed: () async {
+                var raw = '';
+                final value = await showDialog<String>(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                            title: Text(l.reasoningAddEffortValue),
+                            content: TextFormField(
+                                autofocus: true, onChanged: (v) => raw = v),
+                            actions: [
+                              TextButton(
+                                  onPressed: () =>
+                                      Navigator.pop(ctx, raw.trim()),
+                                  child: Text(MaterialLocalizations.of(ctx)
+                                      .okButtonLabel))
+                            ]));
+                if (value == null || value.isEmpty || !context.mounted) return;
+                if (order.any((v) => v.toLowerCase() == value.toLowerCase())) {
+                  IslandFeedback.showText(
+                      context, l.providerParamAlreadyExists(value),
+                      kind: IslandFeedbackKind.warning);
+                  return;
+                }
+                update([value, ...order], {value, ...selected});
+              })),
+      DragSortArea(
+          values: order,
+          wrap: false,
+          rowExtent: 56,
+          onReorder: (from, to) {
+            final next = List<String>.of(order);
+            next.insert(to, next.removeAt(from));
+            update(next, selected);
+          },
+          itemBuilder: (ctx, index, value) => Row(children: [
+                DragSortRowHandle(
+                    index: index,
+                    feedback: Material(child: Text(value)),
+                    child: const Padding(
+                        padding: EdgeInsets.all(8),
+                        child: Icon(Icons.drag_handle))),
+                Expanded(
+                    child: Text(_assistantReasoningOptionLabel(value),
+                        overflow: TextOverflow.ellipsis)),
+                if (!protectedOptions.contains(value) &&
+                    !builtins.contains(value))
+                  IconButton(
+                      tooltip:
+                          MaterialLocalizations.of(ctx).deleteButtonTooltip,
+                      icon: Icon(Icons.remove_circle,
+                          color: Theme.of(ctx).colorScheme.error),
+                      onPressed: () =>
+                          update([...order]..remove(value), selected)),
+                Switch(
+                    value: selected.contains(value),
+                    onChanged: (v) => update(
+                        order,
+                        v
+                            ? {...selected, value}
+                            : ({...selected}..remove(value)))),
+              ]))
+    ]);
+  }
+}
+
+class _AssistantParameterSettingRow extends StatefulWidget {
+  const _AssistantParameterSettingRow({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    required this.enabled,
+    required this.onEnabledChanged,
+    required this.details,
+    this.canReset = false,
+    this.onReset,
+  });
+  final String title, subtitle;
+  final bool enabled, canReset;
+  final ValueChanged<bool> onEnabledChanged;
+  final Widget details;
+  final VoidCallback? onReset;
+  @override
+  State<_AssistantParameterSettingRow> createState() =>
+      _AssistantParameterSettingRowState();
+}
+
+class _AssistantParameterSettingRowState
+    extends State<_AssistantParameterSettingRow> {
+  bool expanded = false;
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsetsDirectional.only(start: 4, end: 8),
+          child: Row(
+            children: [
+              IconButton(
+                tooltip: widget.title,
+                onPressed: () => setState(() => expanded = !expanded),
+                icon: Icon(
+                  expanded ? Icons.expand_less : Icons.expand_more,
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+              Expanded(
+                child: InkWell(
+                  onTap: () => setState(() => expanded = !expanded),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(widget.title, style: theme.textTheme.titleMedium),
+                        Text(
+                          widget.subtitle,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              if (widget.canReset)
+                IconButton(
+                  tooltip: MaterialLocalizations.of(context)
+                      .refreshIndicatorSemanticLabel,
+                  onPressed: widget.onReset,
+                  icon: Icon(Icons.refresh, color: colors.primary),
+                ),
+              Switch(value: widget.enabled, onChanged: widget.onEnabledChanged),
+            ],
           ),
         ),
-      ),
-      if (action != null) action!,
-    ],
-  );
+        if (expanded)
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 16),
+            child: widget.details,
+          ),
+      ],
+    );
+  }
+}
+
+String _assistantReasoningOptionLabel(String value) => switch (value) {
+      'low' => 'Low',
+      'medium' => 'Medium',
+      'high' => 'High',
+      'xhigh' => 'X-High',
+      'max' => 'Max',
+      _ => value,
+    };
+
+class _AssistantParamSectionHeader extends StatelessWidget {
+  const _AssistantParamSectionHeader({required this.title});
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => Row(
+        children: [
+          Expanded(
+            child: Text(
+              title,
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    color: Theme.of(context).colorScheme.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
+            ),
+          ),
+        ],
+      );
 }
 
 class _AssistantReasoningRow extends StatefulWidget {
@@ -281,6 +499,8 @@ class _AssistantReasoningRow extends StatefulWidget {
     super.key,
     required this.param,
     required this.fixed,
+    required this.editable,
+    required this.protectedOptions,
     required this.onChanged,
     this.canReset = false,
     this.onReset,
@@ -288,6 +508,8 @@ class _AssistantReasoningRow extends StatefulWidget {
   });
   final ReasoningParam param;
   final bool fixed;
+  final bool editable;
+  final Set<String> protectedOptions;
   final ValueChanged<ReasoningParam> onChanged;
   final bool canReset;
   final VoidCallback? onReset;
@@ -304,11 +526,12 @@ class _AssistantReasoningRowState extends State<_AssistantReasoningRow> {
     final title = p.isReasoningToggle
         ? AppLocalizations.of(context)!.reasoningToggle
         : p.isEffortParam
-        ? AppLocalizations.of(context)!.chatReasoningEffort
-        : p.paramName;
-    final summary = p.options.isEmpty
-        ? p.paramName
-        : '${p.paramName} · ${p.options.join(', ')}';
+            ? AppLocalizations.of(context)!.chatReasoningEffort
+            : p.paramName;
+    final options = p.options.map(_assistantReasoningOptionLabel).join(', ');
+    final summary = widget.canReset || widget.onRemove != null
+        ? '${p.paramName}${options.isEmpty ? '' : ' · $options'}'
+        : '${p.paramName}${options.isEmpty ? '' : ' · $options'} · ${AppLocalizations.of(context)!.reasoningCurrentModel}';
     return Column(
       children: [
         Padding(
@@ -353,8 +576,8 @@ class _AssistantReasoningRowState extends State<_AssistantReasoningRow> {
                 ),
               if (widget.onRemove != null)
                 IconButton(
-                  tooltip: MaterialLocalizations.of(context)
-                      .deleteButtonTooltip,
+                  tooltip:
+                      MaterialLocalizations.of(context).deleteButtonTooltip,
                   onPressed: widget.onRemove,
                   icon: Icon(
                     Icons.remove_circle,
@@ -373,56 +596,29 @@ class _AssistantReasoningRowState extends State<_AssistantReasoningRow> {
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
             child: Column(
               children: [
-                TextFormField(
-                  initialValue: p.paramName,
-                  decoration: InputDecoration(
-                    labelText: AppLocalizations.of(context)!
-                        .assistantParameterName,
-                  ),
-                  onChanged: (value) {
-                    if (value.trim().isNotEmpty)
-                      widget.onChanged(p.copy()..paramName = value.trim());
-                  },
-                ),
-                if (p.isReasoningToggle) ...[
+                if (p.isEffortParam)
+                  _AssistantEffortOptions(
+                      param: p,
+                      onChanged: widget.onChanged,
+                      protectedOptions: widget.protectedOptions)
+                else if (widget.editable)
                   TextFormField(
-                    initialValue: p.onValue ?? '',
-                    decoration: const InputDecoration(labelText: 'On value'),
-                    onChanged: (v) => widget.onChanged(p.copy()..onValue = v),
-                  ),
-                  TextFormField(
-                    initialValue: p.offValue ?? '',
-                    decoration: const InputDecoration(labelText: 'Off value'),
-                    onChanged: (v) => widget.onChanged(p.copy()..offValue = v),
-                  ),
-                ] else if (p.isEffortParam)
-                  Wrap(
-                    spacing: 4,
-                    children: [
-                      for (final option in [
-                        'low',
-                        'medium',
-                        'high',
-                        'xhigh',
-                        'max',
-                        'none',
-                        'minimal',
-                      ])
-                        FilterChip(
-                          label: Text(option),
-                          selected: p.options.contains(option),
-                          onSelected: (selected) {
-                            final next = p.copy();
-                            if (selected) {
-                              next.options.add(option);
-                            } else {
-                              next.options.remove(option);
-                            }
-                            widget.onChanged(next);
-                          },
-                        ),
-                    ],
-                  ),
+                    key: ValueKey(p.paramName),
+                    initialValue: p.options.firstOrNull ?? '',
+                    decoration: InputDecoration(
+                        labelText: AppLocalizations.of(context)!
+                            .modelParamDefaultValue),
+                    onChanged: (v) => widget.onChanged(p.copy()..options = [v]),
+                  )
+                else
+                  SelectableText([
+                    p.paramName,
+                    if (p.isReasoningToggle) ...[
+                      if (p.onValue != null) p.onValue!,
+                      if (p.offValue != null) p.offValue!
+                    ] else
+                      ...p.options
+                  ].join(' · ')),
               ],
             ),
           ),
@@ -440,6 +636,32 @@ Widget _buildEditParamsTab({
   required _EditDialogVars vars,
   required TextEditingController seedController,
 }) {
+  Object? effectiveValue(String key, Object? fallback) {
+    if (vars.llmParamOverrides[key]?.containsKey('value') == true) {
+      return vars.llmParamOverrides[key]!['value'];
+    }
+    return vars.inheritedParameterDefaults[key]?['value'] ??
+        switch (key) {
+          'max_tokens' => 65536,
+          'temperature' => 0.7,
+          'seed' => null,
+          _ => fallback
+        };
+  }
+
+  bool effectiveEnabled(String key, bool fallback) =>
+      vars.llmParamOverrides[key]?['enabled'] as bool? ??
+      vars.inheritedParameterDefaults[key]?['enabled'] as bool? ??
+      false;
+  String summary(String key, Object? value) => vars.llmParamOverrides
+          .containsKey(key)
+      ? '$key · $value'
+      : '$key · $value · ${AppLocalizations.of(context)!.reasoningCurrentModel}';
+
+  final inheritedCustom = vars.inheritedParameterDefaults.entries.where(
+      (entry) =>
+          entry.value.containsKey('type') &&
+          !vars.customParameters.any((p) => p.name == entry.key));
   return SingleChildScrollView(
     child: Column(
       mainAxisSize: MainAxisSize.min,
@@ -447,136 +669,365 @@ Widget _buildEditParamsTab({
       children: [
         const SizedBox(height: 12),
         _assistantReasoningSection(context, setDlgState, vars),
-        // Override rule explanation
+        // Custom Parameters section
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.tertiaryContainer
-                  .withValues(alpha: 0.3),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(
-                  Icons.info_outline,
-                  size: 16,
-                  color: Theme.of(context).colorScheme.tertiary,
+          child: Row(
+            children: [
+              Flexible(
+                child: ConstrainedText(
+                  AppLocalizations.of(context)!.chatCustomParameters,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 15,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    AppLocalizations.of(context)!.assistantParamOverrideHelp,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Theme.of(context).colorScheme.onTertiaryContainer,
+              ),
+              const SizedBox(width: 8),
+              IconButton(
+                icon: const Icon(Icons.add_circle_outline, size: 20),
+                tooltip: AppLocalizations.of(context)!.assistantAddParameter,
+                onPressed: () {
+                  showAddCustomParameterDialog(context, (name, type, value) {
+                    if (_assistantNameTaken(vars, name)) {
+                      IslandFeedback.showText(
+                          context,
+                          AppLocalizations.of(context)!
+                              .providerParamAlreadyExists(name),
+                          kind: IslandFeedbackKind.warning);
+                      return;
+                    }
+                    setDlgState(() {
+                      vars.customParameters.insert(
+                        0,
+                        CustomParameter(name: name, type: type, value: value),
+                      );
+                      vars.llmParamOverrides[name] = {'enabled': false};
+                    });
+                  });
+                },
+              ),
+            ],
+          ),
+        ),
+        Card(
+            margin: const EdgeInsets.symmetric(horizontal: 16),
+            elevation: 0,
+            color: Theme.of(context).colorScheme.surfaceContainerLow,
+            child: Column(children: [
+              ...vars.customParameters.asMap().entries.map((entry) {
+                final i = entry.key;
+                final cp = entry.value;
+                return ListTile(
+                  dense: true,
+                  title: Text(
+                    cp.name,
+                    style: const TextStyle(fontWeight: FontWeight.w500),
+                  ),
+                  subtitle:
+                      Text('${cp.type}: ${cp.value?.toString() ?? 'null'}'),
+                  trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Switch(
+                      value: vars.llmParamOverrides[cp.name]?['enabled']
+                              as bool? ??
+                          true,
+                      onChanged: (enabled) => setDlgState(() =>
+                          _setAssistantParamOverride(vars, cp.name,
+                              enabled: enabled)),
                     ),
+                    IconButton(
+                      tooltip:
+                          MaterialLocalizations.of(context).deleteButtonTooltip,
+                      icon: Icon(Icons.remove_circle,
+                          size: 22, color: Theme.of(context).colorScheme.error),
+                      onPressed: () => setDlgState(() {
+                        vars.customParameters.removeAt(i);
+                        vars.llmParamOverrides.remove(cp.name);
+                      }),
+                    ),
+                  ]),
+                  onTap: () {
+                    showEditCustomParameterDialog(context, cp,
+                        (name, type, value) {
+                      if (name != cp.name && _assistantNameTaken(vars, name)) {
+                        IslandFeedback.showText(
+                            context,
+                            AppLocalizations.of(context)!
+                                .providerParamAlreadyExists(name),
+                            kind: IslandFeedbackKind.warning);
+                        return;
+                      }
+                      setDlgState(() {
+                        vars.customParameters[i] = CustomParameter(
+                          name: name,
+                          type: type,
+                          value: value,
+                        );
+                        if (name != cp.name &&
+                            vars.llmParamOverrides.containsKey(cp.name)) {
+                          vars.llmParamOverrides[name] =
+                              vars.llmParamOverrides.remove(cp.name)!;
+                        }
+                      });
+                    });
+                  },
+                );
+              }),
+              for (final entry in inheritedCustom)
+                _AssistantParameterSettingRow(
+                  key: ValueKey((
+                    entry.key,
+                    vars.defaultModelId,
+                    vars.defaultProviderName
+                  )),
+                  title: entry.key,
+                  subtitle: summary(entry.key, effectiveValue(entry.key, '')),
+                  enabled: effectiveEnabled(entry.key, false),
+                  canReset: vars.llmParamOverrides.containsKey(entry.key),
+                  onReset: () => setDlgState(() => vars.reset(entry.key)),
+                  onEnabledChanged: (v) => setDlgState(() =>
+                      _setAssistantParamOverride(vars, entry.key, enabled: v)),
+                  details: TextFormField(
+                    key: ValueKey(vars.revisions[entry.key]),
+                    initialValue: effectiveValue(entry.key, '').toString(),
+                    decoration: InputDecoration(
+                        labelText: entry.value['type'].toString()),
+                    onChanged: (v) => setDlgState(() =>
+                        _setAssistantParamOverride(vars, entry.key,
+                            value: v, setValue: true)),
                   ),
                 ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 16),
-
-        // Temperature
-        SwitchListTile(
-          title: Text(AppLocalizations.of(context)!.assistantTemperature),
-          subtitle: Text('${vars.temperature}'),
-          value: vars.enableTemperature,
-          onChanged: (v) => setDlgState(() {
-            vars.enableTemperature = v;
-            _setAssistantParamOverride(vars, 'temperature', enabled: v);
-          }),
-        ),
-        if (vars.enableTemperature)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Slider(
-              value: vars.temperature,
-              min: 0,
-              max: 2,
-              divisions: 40,
-              label: vars.temperature.toStringAsFixed(2),
-              onChanged: (v) => setDlgState(() {
-                vars.temperature = v;
-                _setAssistantParamOverride(
-                  vars,
+              if (vars.customParameters.isNotEmpty ||
+                  inheritedCustom.isNotEmpty)
+                const Divider(height: 1),
+              _AssistantParameterSettingRow(
+                title: AppLocalizations.of(context)!.assistantTemperature,
+                subtitle: summary(
                   'temperature',
-                  value: v,
-                  setValue: true,
-                );
-              }),
-            ),
-          ),
-        const Divider(),
-
-        // Top P
-        SwitchListTile(
-          title: const Text('Top P'),
-          subtitle: Text('${vars.topP}'),
-          value: vars.enableTopP,
-          onChanged: (v) => setDlgState(() {
-            vars.enableTopP = v;
-            _setAssistantParamOverride(vars, 'top_p', enabled: v);
-          }),
-        ),
-        if (vars.enableTopP)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Slider(
-              value: vars.topP,
-              min: 0,
-              max: 1,
-              divisions: 20,
-              label: vars.topP.toStringAsFixed(2),
-              onChanged: (v) => setDlgState(() {
-                vars.topP = v;
-                _setAssistantParamOverride(
-                  vars,
-                  'top_p',
-                  value: v,
-                  setValue: true,
-                );
-              }),
-            ),
-          ),
-        const Divider(),
-
-        // Max Tokens
-        SwitchListTile(
-          title: Text(AppLocalizations.of(context)!.assistantMaxTokens),
-          subtitle: Text('${vars.maxTokens}'),
-          value: vars.enableMaxTokens,
-          onChanged: (v) => setDlgState(() {
-            vars.enableMaxTokens = v;
-            _setAssistantParamOverride(vars, 'max_tokens', enabled: v);
-          }),
-        ),
-        if (vars.enableMaxTokens)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Slider(
-              value: vars.maxTokens.toDouble(),
-              min: 256,
-              max: 32768,
-              divisions: 127,
-              label: '${vars.maxTokens}',
-              onChanged: (v) => setDlgState(() {
-                vars.maxTokens = v.round();
-                _setAssistantParamOverride(
-                  vars,
+                  effectiveValue('temperature', vars.temperature),
+                ),
+                enabled:
+                    effectiveEnabled('temperature', vars.enableTemperature),
+                canReset: vars.llmParamOverrides.containsKey('temperature'),
+                onReset: () => setDlgState(
+                    () => vars.llmParamOverrides.remove('temperature')),
+                onEnabledChanged: (v) => setDlgState(() {
+                  vars.enableTemperature = v;
+                  _setAssistantParamOverride(vars, 'temperature', enabled: v);
+                }),
+                details: Slider(
+                  value:
+                      ((effectiveValue('temperature', vars.temperature) as num?)
+                                  ?.toDouble() ??
+                              0.7)
+                          .clamp(0.0, 2.0),
+                  min: 0,
+                  max: 2,
+                  divisions: 40,
+                  onChanged: (v) => setDlgState(() {
+                    vars.temperature = v;
+                    _setAssistantParamOverride(
+                      vars,
+                      'temperature',
+                      value: v,
+                      setValue: true,
+                    );
+                  }),
+                ),
+              ),
+              const Divider(height: 1),
+              _AssistantParameterSettingRow(
+                title: 'Top P',
+                subtitle: summary('top_p', effectiveValue('top_p', vars.topP)),
+                enabled: effectiveEnabled('top_p', vars.enableTopP),
+                canReset: vars.llmParamOverrides.containsKey('top_p'),
+                onReset: () =>
+                    setDlgState(() => vars.llmParamOverrides.remove('top_p')),
+                onEnabledChanged: (v) => setDlgState(() {
+                  vars.enableTopP = v;
+                  _setAssistantParamOverride(vars, 'top_p', enabled: v);
+                }),
+                details: Slider(
+                  value: ((effectiveValue('top_p', vars.topP) as num?)
+                              ?.toDouble() ??
+                          1)
+                      .clamp(0.0, 1.0),
+                  min: 0,
+                  max: 1,
+                  divisions: 20,
+                  onChanged: (v) => setDlgState(() {
+                    vars.topP = v;
+                    _setAssistantParamOverride(
+                      vars,
+                      'top_p',
+                      value: v,
+                      setValue: true,
+                    );
+                  }),
+                ),
+              ),
+              const Divider(height: 1),
+              _AssistantParameterSettingRow(
+                title: AppLocalizations.of(context)!.assistantMaxTokens,
+                subtitle: summary(
                   'max_tokens',
-                  value: v.round(),
-                  setValue: true,
-                );
-              }),
-            ),
-          ),
-        const Divider(),
-
+                  effectiveValue('max_tokens', vars.maxTokens),
+                ),
+                enabled: effectiveEnabled('max_tokens', vars.enableMaxTokens),
+                canReset: vars.llmParamOverrides.containsKey('max_tokens'),
+                onReset: () => setDlgState(() {
+                  vars.llmParamOverrides.remove('max_tokens');
+                  vars.maxRevision++;
+                }),
+                onEnabledChanged: (v) => setDlgState(() {
+                  vars.enableMaxTokens = v;
+                  _setAssistantParamOverride(vars, 'max_tokens', enabled: v);
+                }),
+                details: TextFormField(
+                  key: ValueKey((
+                    vars.maxRevision,
+                    vars.defaultModelId,
+                    vars.defaultProviderName
+                  )),
+                  initialValue:
+                      '${effectiveValue('max_tokens', vars.maxTokens)}',
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(
+                      labelText:
+                          AppLocalizations.of(context)!.assistantMaxTokens),
+                  onChanged: (raw) {
+                    final value = int.tryParse(raw);
+                    if (value != null && value > 0) {
+                      setDlgState(() {
+                        vars.maxTokens = value;
+                        _setAssistantParamOverride(vars, 'max_tokens',
+                            value: value, setValue: true);
+                      });
+                    }
+                  },
+                ),
+              ),
+              const Divider(height: 1),
+              _AssistantParameterSettingRow(
+                title: AppLocalizations.of(context)!.assistantFrequencyPenalty,
+                subtitle: summary(
+                  'frequency_penalty',
+                  effectiveValue('frequency_penalty', vars.frequencyPenalty),
+                ),
+                enabled: effectiveEnabled(
+                  'frequency_penalty',
+                  vars.enableFrequencyPenalty,
+                ),
+                canReset:
+                    vars.llmParamOverrides.containsKey('frequency_penalty'),
+                onReset: () => setDlgState(
+                  () => vars.llmParamOverrides.remove('frequency_penalty'),
+                ),
+                onEnabledChanged: (v) => setDlgState(() {
+                  vars.enableFrequencyPenalty = v;
+                  _setAssistantParamOverride(vars, 'frequency_penalty',
+                      enabled: v);
+                }),
+                details: Slider(
+                  value: ((effectiveValue(
+                            'frequency_penalty',
+                            vars.frequencyPenalty,
+                          ) as num?)
+                              ?.toDouble() ??
+                          0)
+                      .clamp(-2.0, 2.0),
+                  min: -2,
+                  max: 2,
+                  divisions: 40,
+                  onChanged: (v) => setDlgState(() {
+                    vars.frequencyPenalty = v;
+                    _setAssistantParamOverride(
+                      vars,
+                      'frequency_penalty',
+                      value: v,
+                      setValue: true,
+                    );
+                  }),
+                ),
+              ),
+              const Divider(height: 1),
+              _AssistantParameterSettingRow(
+                title: AppLocalizations.of(context)!.assistantPresencePenalty,
+                subtitle: summary(
+                  'presence_penalty',
+                  effectiveValue('presence_penalty', vars.presencePenalty),
+                ),
+                enabled: effectiveEnabled(
+                  'presence_penalty',
+                  vars.enablePresencePenalty,
+                ),
+                canReset:
+                    vars.llmParamOverrides.containsKey('presence_penalty'),
+                onReset: () => setDlgState(
+                  () => vars.llmParamOverrides.remove('presence_penalty'),
+                ),
+                onEnabledChanged: (v) => setDlgState(() {
+                  vars.enablePresencePenalty = v;
+                  _setAssistantParamOverride(vars, 'presence_penalty',
+                      enabled: v);
+                }),
+                details: Slider(
+                  value: ((effectiveValue(
+                            'presence_penalty',
+                            vars.presencePenalty,
+                          ) as num?)
+                              ?.toDouble() ??
+                          0)
+                      .clamp(-2.0, 2.0),
+                  min: -2,
+                  max: 2,
+                  divisions: 40,
+                  onChanged: (v) => setDlgState(() {
+                    vars.presencePenalty = v;
+                    _setAssistantParamOverride(
+                      vars,
+                      'presence_penalty',
+                      value: v,
+                      setValue: true,
+                    );
+                  }),
+                ),
+              ),
+              const Divider(height: 1),
+              _AssistantParameterSettingRow(
+                title: AppLocalizations.of(context)!.assistantRandomSeed,
+                subtitle: summary('seed', effectiveValue('seed', vars.seed)),
+                enabled: effectiveEnabled('seed', vars.enableSeed),
+                canReset: vars.llmParamOverrides.containsKey('seed'),
+                onReset: () => setDlgState(() {
+                  vars.llmParamOverrides.remove('seed');
+                  seedController.text = vars.seedText;
+                }),
+                onEnabledChanged: (v) => setDlgState(() {
+                  vars.enableSeed = v;
+                  _setAssistantParamOverride(vars, 'seed', enabled: v);
+                }),
+                details: TextField(
+                  controller: seedController,
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(
+                    labelText: AppLocalizations.of(context)!.assistantSeedValue,
+                  ),
+                  onChanged: (v) => setDlgState(() {
+                    vars.seed = int.tryParse(v);
+                    _setAssistantParamOverride(
+                      vars,
+                      'seed',
+                      value: vars.seed,
+                      setValue: true,
+                    );
+                  }),
+                ),
+              ),
+            ])),
+        const SizedBox(height: 16),
         // Max Tool Calls
         SwitchListTile(
           title: Text(AppLocalizations.of(context)!.assistantMaxToolCalls),
@@ -619,111 +1070,6 @@ Widget _buildEditParamsTab({
           onChanged: (v) => setDlgState(() => vars.streamOutput = v),
         ),
         const Divider(),
-
-        // Frequency Penalty
-        SwitchListTile(
-          title: Text(AppLocalizations.of(context)!.assistantFrequencyPenalty),
-          subtitle: Text('${vars.frequencyPenalty}'),
-          value: vars.enableFrequencyPenalty,
-          onChanged: (v) => setDlgState(() {
-            vars.enableFrequencyPenalty = v;
-            _setAssistantParamOverride(vars, 'frequency_penalty', enabled: v);
-          }),
-        ),
-        if (vars.enableFrequencyPenalty)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Slider(
-              value: vars.frequencyPenalty,
-              min: -2,
-              max: 2,
-              divisions: 40,
-              label: vars.frequencyPenalty.toStringAsFixed(2),
-              onChanged: (v) => setDlgState(() {
-                vars.frequencyPenalty = v;
-                _setAssistantParamOverride(
-                  vars,
-                  'frequency_penalty',
-                  value: v,
-                  setValue: true,
-                );
-              }),
-            ),
-          ),
-        const Divider(),
-
-        // Presence Penalty
-        SwitchListTile(
-          title: Text(AppLocalizations.of(context)!.assistantPresencePenalty),
-          subtitle: Text('${vars.presencePenalty}'),
-          value: vars.enablePresencePenalty,
-          onChanged: (v) => setDlgState(() {
-            vars.enablePresencePenalty = v;
-            _setAssistantParamOverride(vars, 'presence_penalty', enabled: v);
-          }),
-        ),
-        if (vars.enablePresencePenalty)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Slider(
-              value: vars.presencePenalty,
-              min: -2,
-              max: 2,
-              divisions: 40,
-              label: vars.presencePenalty.toStringAsFixed(2),
-              onChanged: (v) => setDlgState(() {
-                vars.presencePenalty = v;
-                _setAssistantParamOverride(
-                  vars,
-                  'presence_penalty',
-                  value: v,
-                  setValue: true,
-                );
-              }),
-            ),
-          ),
-        const Divider(),
-
-        // Seed
-        SwitchListTile(
-          title: Text(AppLocalizations.of(context)!.assistantRandomSeed),
-          subtitle: Text(
-            vars.seed?.toString() ??
-                AppLocalizations.of(context)!.providerNotConfigured,
-          ),
-          value: vars.enableSeed,
-          onChanged: (v) => setDlgState(() {
-            vars.enableSeed = v;
-            _setAssistantParamOverride(vars, 'seed', enabled: v);
-          }),
-        ),
-        if (vars.enableSeed)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: TextField(
-              decoration: InputDecoration(
-                label: ConstrainedText(
-                  AppLocalizations.of(context)!.assistantSeedValue,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                hint: ConstrainedInputHint(
-                  AppLocalizations.of(context)!.assistantIntegerSeedHint,
-                  statesController: vars.seedHintStates,
-                ),
-                border: OutlineInputBorder(),
-                isDense: true,
-              ),
-              keyboardType: TextInputType.number,
-              statesController: vars.seedHintStates,
-              controller: seedController,
-              onChanged: (v) => setDlgState(() {
-                vars.seed = int.tryParse(v);
-              }),
-            ),
-          ),
-        const Divider(),
-
         // Web Search
         SwitchListTile(
           title: Text(AppLocalizations.of(context)!.assistantWebSearch),
@@ -732,86 +1078,6 @@ Widget _buildEditParamsTab({
         ),
         const Divider(),
 
-        // Custom Parameters section
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(
-            children: [
-              Flexible(
-                child: ConstrainedText(
-                  AppLocalizations.of(context)!.chatCustomParameters,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 15,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              const SizedBox(width: 8),
-              IconButton(
-                icon: const Icon(Icons.add_circle_outline, size: 20),
-                tooltip: AppLocalizations.of(context)!.assistantAddParameter,
-                onPressed: () {
-                  showAddCustomParameterDialog(context, (name, type, value) {
-                    setDlgState(() {
-                      vars.customParameters.add(
-                        CustomParameter(name: name, type: type, value: value),
-                      );
-                    });
-                  });
-                },
-              ),
-            ],
-          ),
-        ),
-        if (vars.customParameters.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Text(
-              AppLocalizations.of(context)!.assistantNoCustomParameters,
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-                fontSize: 13,
-              ),
-            ),
-          )
-        else
-          ...vars.customParameters.asMap().entries.map((entry) {
-            final i = entry.key;
-            final cp = entry.value;
-            return ListTile(
-              dense: true,
-              title: Text(
-                cp.name,
-                style: const TextStyle(fontWeight: FontWeight.w500),
-              ),
-              subtitle: Text('${cp.type}: ${cp.value?.toString() ?? 'null'}'),
-              trailing: IconButton(
-                icon: Icon(
-                  Icons.remove_circle,
-                  size: 22,
-                  color: Theme.of(context).colorScheme.error,
-                ),
-                onPressed: () {
-                  setDlgState(() {
-                    vars.customParameters.removeAt(i);
-                  });
-                },
-              ),
-              onTap: () {
-                showEditCustomParameterDialog(context, cp, (name, type, value) {
-                  setDlgState(() {
-                    vars.customParameters[i] = CustomParameter(
-                      name: name,
-                      type: type,
-                      value: value,
-                    );
-                  });
-                });
-              },
-            );
-          }),
         const SizedBox(height: 16),
       ],
     ),
