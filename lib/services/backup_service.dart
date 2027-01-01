@@ -6121,7 +6121,7 @@ class BackupService {
         if (path.toLowerCase().endsWith('.txt'))
           path.substring(0, path.length - 4): path,
     };
-    final incomingPrimaryPaths = <String>{};
+    final livePrimaryCandidates = <String>{};
     final incomingAudioPaths = <String>{};
     for (final incoming in candidates) {
       final separator = incoming.path.indexOf('/');
@@ -6133,7 +6133,12 @@ class BackupService {
       }
       final path = incoming.path.substring(separator + 1);
       if (path.toLowerCase().endsWith('.txt')) {
-        incomingPrimaryPaths.add(path.substring(0, path.length - 4));
+        livePrimaryCandidates.add(path.substring(0, path.length - 4));
+        continue;
+      }
+      // Cleanup also removes a live companion when only its primary returns.
+      if (existingTextPathsByPrimary.containsKey(path)) {
+        livePrimaryCandidates.add(path);
       }
       if (root == 'tts_audio' ||
           DirectoryFileKindClassifier.matches(path, DirectoryFileKind.audio)) {
@@ -6142,7 +6147,7 @@ class BackupService {
     }
     final audioPaths = await _unifiedAudioPathsFor(
       store,
-      currentFiles.keys.where(incomingPrimaryPaths.contains),
+      currentFiles.keys.where(livePrimaryCandidates.contains),
     );
     final fullLibraryRestoreWillClearCurrentFiles =
         _unifiedSelectionIncludesAllLibraries(selection) &&
@@ -6222,15 +6227,8 @@ class BackupService {
           '恢复文件会与保留的音频配对文本冲突。为避免数据丢失，已取消导入。',
         );
       }
-      final isAudio = DirectoryFileKindClassifier.matches(
-            path,
-            DirectoryFileKind.audio,
-          ) ||
-          root == 'tts_audio' ||
-          incomingAudioOnly.contains(path);
-      if (isAudio &&
-          (remainingCompanionPrimaries.contains(path) ||
-              incomingAudioOnly.contains(path))) {
+      if (remainingCompanionPrimaries.contains(path) ||
+          incomingAudioOnly.contains(path)) {
         throw const DataManagementPreflightException(
           '恢复音频会与保留的配对文本冲突。为避免数据丢失，已取消导入。',
         );
