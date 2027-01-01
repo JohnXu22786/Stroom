@@ -180,6 +180,11 @@ the older event. Actions open the existing update dialog for explicit install
 or retry; they do not install automatically. Keep source-specific copy
 localized while leaving placement, animation, and interaction to the shared
 overlay.
+
+### Portable feedback producers
+
+For new producers, use the public [`StroomFeedback` integration guide](feedback.md) for brief status and durable notice events. Keep brief local status transient; route inbox-worthy results through `NotificationService` and the shared overlay. The facade does not let feature code create notification surfaces or bypass source-specific target/action validation.
+
 ### Formal notification flow
 
 Formal task notifications use a separate in-app flow and local inbox. Grouping
