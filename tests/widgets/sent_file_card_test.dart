@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/gestures.dart' show kSecondaryMouseButton;
+import 'package:flutter/gestures.dart'
+    show PointerDeviceKind, kSecondaryMouseButton;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/models/chat_message.dart';
@@ -102,6 +103,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        theme: ThemeData(platform: TargetPlatform.linux),
         home: Scaffold(
           body: MediaQuery(
             data: const MediaQueryData(
@@ -124,7 +126,16 @@ void main() {
     expect(title.data, contains('…'));
     expect(title.data, startsWith('夏季咖啡'));
     expect(title.data, endsWith('v3.pdf'));
-    expect(find.byTooltip(fullName), findsOneWidget);
+    final tooltip = tester.widget<Tooltip>(find.byType(Tooltip));
+    expect(tooltip.triggerMode, TooltipTriggerMode.manual);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(
+      tester.getCenter(find.byKey(const ValueKey('sent-file-name'))),
+    );
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text(fullName), findsOneWidget);
+    await mouse.removePointer();
   });
 
   testWidgets('keeps the optional More action available to mouse and keyboard',
