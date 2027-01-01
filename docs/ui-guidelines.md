@@ -148,6 +148,27 @@ actions have a clear label and operable touch target. The island is capped at
 440 dp on wide desktop windows and adapts to available safe width on narrow
 screens.
 
+### Formal notification flow
+
+Formal task notifications use a separate in-app flow and local inbox. Grouping
+is presentation-only: distinct successful events remain distinct inbox records
+and can still be read separately. Keep the island visible for its 3-second
+dwell, preserve the remaining dwell when the app is hidden or the surface is
+temporarily covered, and respect reduced-motion settings. Failures interrupt
+routine success feedback so an error is not hidden behind confirmations.
+
+Keep the local formal history bounded to 100 records and let users read one or
+all records. Retain typed event identity when grouping or retrying, and avoid
+creating duplicate records for the same event. A persistent ball becomes idle
+after 5 seconds and softens its shell background and shadow over 220 ms; this
+idle treatment does not change notification dwell or history.
+
+For long-running work, show typed progress only after 2 seconds and only when
+the source surface is no longer active. Limit progress updates to 5 per second
+and update the existing event in place instead of adding a stream of duplicate
+history entries. Reduced motion applies to notification entrance, flight, and
+idle transitions.
+
 #### Floating notification ball avoidance
 
 The persistent notification ball uses measured, currently visible page controls
