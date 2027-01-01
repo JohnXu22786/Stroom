@@ -123,6 +123,35 @@ void main() {
   }
 
   group('provider-level temperature', () {
+    test('sparse assistant disable masks inherited temperature', () async {
+      await sendWith(
+        providerConfig: providerWithToggles(
+          enableTemperature: true,
+          temperature: 0.3,
+        ),
+        assistantSettings: AssistantSettings(
+          llmParamOverrides: {
+            'temperature': {'enabled': false},
+          },
+        ),
+      );
+      expect(provider.lastTemperature, isNull);
+    });
+
+    test('assistant value-only override retains legacy enabled state',
+        () async {
+      await sendWith(
+        assistantSettings: AssistantSettings(
+          enableTemperature: true,
+          temperature: 0.9,
+          llmParamOverrides: {
+            'temperature': {'value': 0.6},
+          },
+        ),
+      );
+      expect(provider.lastTemperature, 0.6);
+    });
+
     test('enabled provider temperature is sent when model has none', () async {
       final body = await sendWith(
         providerConfig: providerWithToggles(

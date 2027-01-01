@@ -1,5 +1,15 @@
 part of 'chat_composer_widget.dart';
 
+Future<void> _reasoningEffortPreferenceWrite = Future<void>.value();
+
+void _persistGlobalReasoningEffort(String value) {
+  _reasoningEffortPreferenceWrite =
+      _reasoningEffortPreferenceWrite.then((_) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('global_reasoning_effort', value);
+  });
+}
+
 extension _ChatComposerPanelsExt on ChatComposerWidgetState {
   // ═══════════════════════════════════════════════════════════════
   // Settings panels
@@ -82,18 +92,8 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
         final current =
             Map<String, String>.from(ref.read(reasoningParamValuesProvider));
         if (value) {
-          // 运行时开关以已选值为准：开启时写入默认选项。布尔类型无选项
-          // 值，开关即值（写入 'true'，与自定义参数面板的布尔约定一致）。
-          if (effortParam != null &&
-              (current[effortParam.paramName]?.isNotEmpty ?? false) != true) {
-            if (effortParam.options.isNotEmpty) {
-              current[effortParam.paramName] = effortParam.options.first;
-              ref.read(reasoningParamValuesProvider.notifier).state = current;
-            } else if (effortParam.type == 'boolean') {
-              current[effortParam.paramName] = 'true';
-              ref.read(reasoningParamValuesProvider.notifier).state = current;
-            }
-          }
+          // Enabling the toggle never chooses a level implicitly. The last
+          // explicitly selected level remains in state when available.
         } else {
           if (effortParam != null &&
               current.remove(effortParam.paramName) != null) {
@@ -107,9 +107,8 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
           final mapValue = current[effortParam.paramName];
           if (mapValue != null && mapValue.isNotEmpty) {
             ref.read(reasoningEffortProvider.notifier).state = mapValue;
-          } else if (effortParam.enabled && effortParam.options.isNotEmpty) {
-            ref.read(reasoningEffortProvider.notifier).state =
-                effortParam.options.first;
+          } else {
+            ref.read(reasoningEffortProvider.notifier).state = '';
           }
         }
         // Effort toggle state is auto-persisted via the ref.listen in
@@ -126,6 +125,7 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
         // it via ChatAdapter.sendStreamWithTools).
         if (effortParam != null && paramName == effortParam.paramName) {
           ref.read(reasoningEffortProvider.notifier).state = value;
+          _persistGlobalReasoningEffort(value);
         }
         SharedPreferences.getInstance().then(
           (prefs) => prefs.setString('reasoning_params', current.toString()),

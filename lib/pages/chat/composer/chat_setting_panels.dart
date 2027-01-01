@@ -656,9 +656,7 @@ void showReasoningPanel({
                               children: effortParam.options.map((option) {
                                 final currentValue =
                                     localSelections[effortParam.paramName] ??
-                                        (effortParam.options.isNotEmpty
-                                            ? effortParam.options.first
-                                            : '');
+                                        '';
                                 final isSelected = currentValue == option;
                                 return _OptionChip(
                                   label: option,

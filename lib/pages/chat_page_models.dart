@@ -478,10 +478,9 @@ extension _ChatPageModelsExt on _ChatPageState {
       final bool ree =
           modelSettings['reasoningEffortEnabled'] as bool? ?? false;
       ref.read(reasoningEffortEnabledProvider.notifier).state = ree;
-      // Validate reasoningEffort against known values
-      const validEfforts = {'low', 'medium', 'high'};
-      ref.read(reasoningEffortProvider.notifier).state =
-          validEfforts.contains(refEff) ? refEff : 'medium';
+      // The selected value is validated against this model's live options
+      // below; arbitrary custom effort names are supported.
+      ref.read(reasoningEffortProvider.notifier).state = refEff;
       // Cast from Map<String, dynamic> (jsonDecode result) to Map<String, String>
       ref.read(reasoningParamValuesProvider.notifier).state = rpv.map(
         (k, v) => MapEntry(k, v.toString()),
@@ -490,9 +489,13 @@ extension _ChatPageModelsExt on _ChatPageState {
       // No saved settings for this model — activate configured defaults so
       // the composer reflects the parameters that the request sends by default.
       final reasoningParams = _adapter.reasoningParams;
+      final effortParam = findEffortParam(reasoningParams);
       final reasoningValues = <String, String>{};
       for (final param in reasoningParams) {
-        if (!param.enabled || param.isReasoningToggle || !param.isUsable) {
+        if (!param.enabled ||
+            param.isReasoningToggle ||
+            param == effortParam ||
+            !param.isUsable) {
           continue;
         }
         if (param.options.isNotEmpty) {
@@ -501,7 +504,6 @@ extension _ChatPageModelsExt on _ChatPageState {
           reasoningValues[param.paramName] = 'true';
         }
       }
-      final effortParam = findEffortParam(reasoningParams);
       final effortEnabled =
           effortParam != null && effortParam.enabled && effortParam.isUsable;
       final reasoningToggle = reasoningParams
@@ -513,7 +515,7 @@ extension _ChatPageModelsExt on _ChatPageState {
       ref.read(reasoningEffortProvider.notifier).state = effortParam != null &&
               (reasoningValues[effortParam.paramName]?.isNotEmpty ?? false)
           ? reasoningValues[effortParam.paramName]!
-          : 'medium';
+          : '';
       ref.read(reasoningParamValuesProvider.notifier).state = reasoningValues;
     }
     final savedCustomValues =
@@ -591,6 +593,28 @@ extension _ChatPageModelsExt on _ChatPageState {
           ref.read(reasoningEffortEnabledProvider)) {
         ref.read(reasoningEffortEnabledProvider.notifier).state = false;
       }
+    }
+
+    final currentEffortParam = findEffortParam(_adapter.reasoningParams);
+    final rememberedEffort = prefs.getString('global_reasoning_effort');
+    final selectedEffort = currentEffortParam == null ||
+            !currentEffortParam.isUsable ||
+            !ref.read(reasoningEffortEnabledProvider)
+        ? null
+        : currentEffortParam.options.contains(rememberedEffort)
+            ? rememberedEffort
+            : null;
+    ref.read(reasoningEffortProvider.notifier).state = selectedEffort ?? '';
+    if (currentEffortParam != null) {
+      final alignedValues = Map<String, String>.from(
+        ref.read(reasoningParamValuesProvider),
+      );
+      if (selectedEffort == null) {
+        alignedValues.remove(currentEffortParam.paramName);
+      } else {
+        alignedValues[currentEffortParam.paramName] = selectedEffort;
+      }
+      ref.read(reasoningParamValuesProvider.notifier).state = alignedValues;
     }
   }
 

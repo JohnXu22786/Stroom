@@ -17,55 +17,70 @@ extension _ChatServiceParamsExt on ChatService {
   /// 发送，属死配置）。Returns null when no temperature toggle is enabled
   /// (assistant, model or provider).
   double? get _effectiveTemperature {
-    // Assistant override takes priority when enabled
-    if (_assistantSettings != null && _assistantSettings!.enableTemperature) {
-      return _assistantSettings!.temperature;
+    final assistant = _assistantSettings;
+    final assistantOverrides = assistant == null
+        ? null
+        : Map<String, Map<String, dynamic>>.from(assistant.llmParamOverrides);
+    if (assistant != null && assistant.enableTemperature) {
+      _mergeLegacyAssistantParameter(
+        assistantOverrides!,
+        'temperature',
+        assistant.temperature,
+      );
     }
-    // Model-level toggle check
-    final typeConfig = _modelConfig?.typeConfig;
-    final enableTemperature =
-        typeConfig?['enableTemperature'] as bool? ?? false;
-    if (enableTemperature) {
-      final temperature = typeConfig?['temperature'];
-      if (temperature is num) return temperature.toDouble();
-    }
-    // Provider-level toggle check (兜底默认值)
-    final providerConfig = _providerConfig?.typeConfig;
-    final providerEnable =
-        providerConfig?['enableTemperature'] as bool? ?? false;
-    if (providerEnable) {
-      final providerTemperature = providerConfig?['temperature'];
-      if (providerTemperature is num) return providerTemperature.toDouble();
-    }
-    // Neither toggle is on — return null so it's NOT sent in the request
-    return null;
+    final assistantLayer = assistantOverrides == null
+        ? null
+        : {'llmParamOverrides': assistantOverrides};
+    final resolved = resolveLlmParameter(
+      parameter: 'temperature',
+      enabledKey: 'enableTemperature',
+      valueKey: 'temperature',
+      layers: [
+        _providerConfig?.typeConfig,
+        _modelConfig?.typeConfig,
+        assistantLayer,
+      ],
+    );
+    final value = resolved.value;
+    return resolved.enabled == true && value is num ? value.toDouble() : null;
   }
 
   /// Returns the effective maxTokens considering assistant overrides.
   /// Priority: assistant > model > provider. Returns null when no
   /// max_tokens toggle is enabled (assistant, model or provider).
   int? get _effectiveMaxTokens {
-    // Assistant override takes priority when enabled
-    if (_assistantSettings != null && _assistantSettings!.enableMaxTokens) {
-      return _assistantSettings!.maxTokens;
+    final assistant = _assistantSettings;
+    final assistantOverrides = assistant == null
+        ? null
+        : Map<String, Map<String, dynamic>>.from(assistant.llmParamOverrides);
+    if (assistant != null && assistant.enableMaxTokens) {
+      _mergeLegacyAssistantParameter(
+        assistantOverrides!,
+        'max_tokens',
+        assistant.maxTokens,
+      );
     }
-    // Model-level toggle check
-    final typeConfig = _modelConfig?.typeConfig;
-    final enableMaxTokens = typeConfig?['enableMaxTokens'] as bool? ?? false;
-    if (enableMaxTokens) {
-      final value = (typeConfig!['maxTokens'] as num?)?.toInt() ??
-          (typeConfig['context'] as num?)?.toInt();
-      if (value != null) return value;
-    }
-    // Provider-level toggle check (兜底默认值；供应商无 context 概念)
-    final providerConfig = _providerConfig?.typeConfig;
-    final providerEnable = providerConfig?['enableMaxTokens'] as bool? ?? false;
-    if (providerEnable) {
-      final providerMaxTokens = providerConfig?['maxTokens'];
-      if (providerMaxTokens is num) return providerMaxTokens.toInt();
-    }
-    // Neither toggle is on — return null so it's NOT sent in the request
-    return null;
+    final assistantLayer = assistantOverrides == null
+        ? null
+        : {'llmParamOverrides': assistantOverrides};
+    final model = _modelConfig?.typeConfig;
+    final resolved = resolveLlmParameter(
+      parameter: 'max_tokens',
+      enabledKey: 'enableMaxTokens',
+      valueKey: 'maxTokens',
+      layers: [
+        _providerConfig?.typeConfig,
+        if (model != null)
+          {
+            ...model,
+            if (!model.containsKey('maxTokens') && model['context'] is num)
+              'maxTokens': model['context'],
+          },
+        assistantLayer,
+      ],
+    );
+    final value = resolved.value;
+    return resolved.enabled == true && value is num ? value.toInt() : null;
   }
 
   /// Build extraParams map from typeConfig and customParams for the API call.
@@ -96,6 +111,93 @@ extension _ChatServiceParamsExt on ChatService {
     final providerFlatJsonMaps = <String>{};
     final providerJsonMaps = <String>{};
     final providerNestedParamNames = <String>{};
+    final assistant = _assistantSettings;
+    final assistantParamOverrides = assistant == null
+        ? null
+        : Map<String, Map<String, dynamic>>.from(assistant.llmParamOverrides);
+    if (assistant != null) {
+      final legacyAssistantParams = <String, (bool, Object?)>{
+        'top_p': (assistant.enableTopP, assistant.topP),
+        'frequency_penalty': (
+          assistant.enableFrequencyPenalty,
+          assistant.frequencyPenalty,
+        ),
+        'presence_penalty': (
+          assistant.enablePresencePenalty,
+          assistant.presencePenalty,
+        ),
+        'seed': (assistant.enableSeed, assistant.seed),
+      };
+      for (final entry in legacyAssistantParams.entries) {
+        if (entry.value.$1) {
+          _mergeLegacyAssistantParameter(
+            assistantParamOverrides!,
+            entry.key,
+            entry.value.$2,
+          );
+        }
+      }
+    }
+    final assistantParamLayer = assistantParamOverrides == null
+        ? null
+        : {'llmParamOverrides': assistantParamOverrides};
+
+    void addResolvedParameter(
+      String parameter,
+      String enabledKey,
+      String valueKey, {
+      bool openAiOnly = false,
+      bool integer = false,
+    }) {
+      if (openAiOnly && !includeOpenAiOnlyParams) return;
+      final resolved = resolveLlmParameter(
+        parameter: parameter,
+        enabledKey: enabledKey,
+        valueKey: valueKey,
+        layers: [
+          _providerConfig?.typeConfig,
+          _modelConfig?.typeConfig,
+          assistantParamLayer,
+        ],
+      );
+      final value = resolved.value;
+      if (resolved.enabled != true || value is! num) return;
+      result[parameter] = integer ? value.toInt() : value.toDouble();
+    }
+
+    String? reasoningSelectionFor(ReasoningParam parameter) {
+      final name = parameter.paramName;
+      final providerOverrides =
+          _providerConfig?.typeConfig['llmParamOverrides'];
+      final modelOverrides = _modelConfig?.typeConfig['llmParamOverrides'];
+      final providerOverride =
+          providerOverrides is Map ? providerOverrides[name] : null;
+      final modelOverride = modelOverrides is Map ? modelOverrides[name] : null;
+      final assistantOverride = assistant?.llmParamOverrides[name];
+      final resolved = resolveLlmParameter(
+        parameter: name,
+        enabledKey: 'enabled',
+        valueKey: 'value',
+        layers: [
+          if (providerOverride is Map)
+            {
+              'llmParamOverrides': {name: providerOverride}
+            },
+          if (modelOverride is Map)
+            {
+              'llmParamOverrides': {name: modelOverride}
+            },
+          if (assistantOverride != null)
+            {
+              'llmParamOverrides': {name: assistantOverride}
+            },
+        ],
+      );
+      if (resolved.enabled == false) return null;
+      if (resolved.value != null) return resolved.value.toString();
+      return reasoningParamValues[name];
+    }
+
     // Discover explicit empty JSON parents across both custom-param layers
     // before applying either layer. Provider and model params are assembled
     // separately below, but an invalid descendant in either layer must not
@@ -123,32 +225,6 @@ extension _ChatServiceParamsExt on ChatService {
     // 配置值可能为 null（UI 保存路径的残留/损坏数据）：as num 强转
     // 会抛 TypeError 让整次请求失败，统一判空跳过。
     if (_providerConfig != null) {
-      final pc = _providerConfig!.typeConfig;
-      // Top P
-      final topP = pc['topP'];
-      if (pc['enableTopP'] == true && topP is num) {
-        result['top_p'] = topP.toDouble();
-      }
-      // Frequency penalty
-      final frequencyPenalty = pc['frequencyPenalty'];
-      if (includeOpenAiOnlyParams &&
-          pc['enableFrequencyPenalty'] == true &&
-          frequencyPenalty is num) {
-        result['frequency_penalty'] = frequencyPenalty.toDouble();
-      }
-      // Presence penalty
-      final presencePenalty = pc['presencePenalty'];
-      if (includeOpenAiOnlyParams &&
-          pc['enablePresencePenalty'] == true &&
-          presencePenalty is num) {
-        result['presence_penalty'] = presencePenalty.toDouble();
-      }
-      // Seed
-      final seed = pc['seed'];
-      if (includeOpenAiOnlyParams && pc['enableSeed'] == true && seed is num) {
-        result['seed'] = seed.toInt();
-      }
-
       // Provider-level custom params
       // 点号参数名（如 `provider.only`）展开为嵌套 JSON，
       // 与推理参数的 setNestedParam 语义一致。
@@ -161,6 +237,7 @@ extension _ChatServiceParamsExt on ChatService {
         jsonMapNames: providerJsonMaps,
         preserveNestedParamNames: providerNestedParamNames,
         customParamValues: customParamValues,
+        llmParamOverrides: _providerConfig!.typeConfig['llmParamOverrides'],
       );
       providerNestedParamNames.addAll(
         _providerConfig!.customParams
@@ -227,7 +304,7 @@ extension _ChatServiceParamsExt on ChatService {
           // 不可用参数（仅参数名、无选项值、非布尔）没有可选值，面板
           // 开关不可用；map 中即使残留旧值也不得发送（UI 无法再选择它）。
           if (!rp.isUsable) continue;
-          final selectedValue = reasoningParamValues[rp.paramName];
+          final selectedValue = reasoningSelectionFor(rp);
           if (selectedValue != null && selectedValue.isNotEmpty) {
             ChatService._setReasoningParam(
               result,
@@ -243,32 +320,6 @@ extension _ChatServiceParamsExt on ChatService {
 
     // 2. Model-level params (override provider params on name collision)
     // 同 provider 层：null/非 num 值判空跳过，避免 TypeError 整请求失败。
-    final tc = _modelConfig!.typeConfig;
-    // Top P
-    final mTopP = tc['topP'];
-    if (tc['enableTopP'] == true && mTopP is num) {
-      result['top_p'] = mTopP.toDouble();
-    }
-    // Frequency penalty
-    final mFrequencyPenalty = tc['frequencyPenalty'];
-    if (includeOpenAiOnlyParams &&
-        tc['enableFrequencyPenalty'] == true &&
-        mFrequencyPenalty is num) {
-      result['frequency_penalty'] = mFrequencyPenalty.toDouble();
-    }
-    // Presence penalty
-    final mPresencePenalty = tc['presencePenalty'];
-    if (includeOpenAiOnlyParams &&
-        tc['enablePresencePenalty'] == true &&
-        mPresencePenalty is num) {
-      result['presence_penalty'] = mPresencePenalty.toDouble();
-    }
-    // Seed
-    final mSeed = tc['seed'];
-    if (includeOpenAiOnlyParams && tc['enableSeed'] == true && mSeed is num) {
-      result['seed'] = mSeed.toInt();
-    }
-
     // Model-level custom params
     // 点号参数名（如 `provider.only`）展开为嵌套 JSON。
     _setCustomParams(
@@ -280,6 +331,7 @@ extension _ChatServiceParamsExt on ChatService {
       jsonMapNames: providerJsonMaps,
       preserveNestedParamNames: providerNestedParamNames,
       customParamValues: customParamValues,
+      llmParamOverrides: _modelConfig!.typeConfig['llmParamOverrides'],
     );
 
     // Model-level reasoning params:
@@ -329,7 +381,7 @@ extension _ChatServiceParamsExt on ChatService {
         // 不可用参数（仅参数名、无选项值、非布尔）没有可选值，面板
         // 开关不可用；map 中即使残留旧值也不得发送（UI 无法再选择它）。
         if (!rp.isUsable) continue;
-        final selectedValue = reasoningParamValues[rp.paramName];
+        final selectedValue = reasoningSelectionFor(rp);
         if (selectedValue != null && selectedValue.isNotEmpty) {
           ChatService._setReasoningParam(
             result,
@@ -346,32 +398,63 @@ extension _ChatServiceParamsExt on ChatService {
     if (_assistantCustomParams != null) {
       for (final cp in _assistantCustomParams!) {
         if (cp.name.trim().isEmpty) continue;
+        final override = assistant?.llmParamOverrides[cp.name];
+        if (override != null && override['enabled'] == false) {
+          setNestedParam(result, cp.name, const _OmittedSentinel());
+          continue;
+        }
+        final overrideValue = override != null && override.containsKey('value')
+            ? override['value']
+            : null;
+        final value = ChatService._coerceAssistantCustomParam(
+          overrideValue == null
+              ? cp
+              : CustomParameter(
+                  name: cp.name,
+                  type: cp.type,
+                  value: overrideValue,
+                ),
+        );
         setNestedParam(
           result,
           cp.name,
-          ChatService._coerceAssistantCustomParam(cp),
+          value,
         );
       }
     }
 
-    // Assistant-level settings override model params when enableXxx is true
-    if (_assistantSettings != null) {
-      final as = _assistantSettings!;
-      if (as.enableTopP) {
-        result['top_p'] = as.topP;
-      }
-      if (includeOpenAiOnlyParams && as.enableFrequencyPenalty) {
-        result['frequency_penalty'] = as.frequencyPenalty;
-      }
-      if (includeOpenAiOnlyParams && as.enablePresencePenalty) {
-        result['presence_penalty'] = as.presencePenalty;
-      }
-      if (includeOpenAiOnlyParams && as.enableSeed && as.seed != null) {
-        result['seed'] = as.seed;
-      }
-    }
+    addResolvedParameter('top_p', 'enableTopP', 'topP');
+    addResolvedParameter(
+      'frequency_penalty',
+      'enableFrequencyPenalty',
+      'frequencyPenalty',
+      openAiOnly: true,
+    );
+    addResolvedParameter(
+      'presence_penalty',
+      'enablePresencePenalty',
+      'presencePenalty',
+      openAiOnly: true,
+    );
+    addResolvedParameter(
+      'seed',
+      'enableSeed',
+      'seed',
+      openAiOnly: true,
+      integer: true,
+    );
 
     return ChatService._stripOmitted(result);
+  }
+
+  void _mergeLegacyAssistantParameter(
+    Map<String, Map<String, dynamic>> overrides,
+    String parameter,
+    Object? legacyValue,
+  ) {
+    final override = overrides.putIfAbsent(parameter, () => {});
+    override.putIfAbsent('enabled', () => true);
+    override.putIfAbsent('value', () => legacyValue);
   }
 
   /// 自定义参数的生效值：
@@ -400,6 +483,7 @@ extension _ChatServiceParamsExt on ChatService {
     Set<String>? jsonMapNames,
     required Set<String> preserveNestedParamNames,
     Map<String, String>? customParamValues,
+    dynamic llmParamOverrides,
   }) {
     if (source == 'model') {
       preserveNestedParamNames.addAll(
@@ -427,6 +511,28 @@ extension _ChatServiceParamsExt on ChatService {
     ];
     for (final cp in orderedParams) {
       if (cp.paramName.trim().isEmpty) continue;
+
+      final sparseOverrides =
+          llmParamOverrides is Map ? llmParamOverrides : null;
+      final hasSparseOverrideMap = llmParamOverrides is Map;
+      final sparseOverride = sparseOverrides?[cp.paramName];
+      if (hasSparseOverrideMap && sparseOverride is! Map) {
+        // A sparse layer without this parameter leaves the lower layer intact.
+        continue;
+      }
+      if (sparseOverride is Map && sparseOverride['enabled'] == false) {
+        setNestedParam(
+          result,
+          cp.paramName,
+          const _OmittedSentinel(),
+          replaceExistingMap: cp.type == 'json' && !cp.paramName.contains('.'),
+        );
+        continue;
+      }
+      if (sparseOverride is Map && !sparseOverride.containsKey('value')) {
+        // Enabled independently at this layer; retain the lower layer value.
+        continue;
+      }
 
       // A null map preserves the historic config-default behavior. Once the
       // user changes a custom parameter in the composer, the map becomes the
@@ -465,10 +571,19 @@ extension _ChatServiceParamsExt on ChatService {
         );
         continue;
       }
+      final sparseValue =
+          sparseOverride is Map && sparseOverride.containsKey('value')
+              ? sparseOverride['value']
+              : null;
+      final defaultValue = sparseValue == null
+          ? _customParamEffectiveValue(cp)
+          : cp.type == 'json'
+              ? jsonEncode(sparseValue)
+              : sparseValue.toString();
       final value = ChatService._coerceCustomParam(
         cp.paramName,
         cp.type,
-        customParamValues?[cp.paramName] ?? _customParamEffectiveValue(cp),
+        customParamValues?[cp.paramName] ?? defaultValue,
         source: source,
       );
       final hasEmptyJsonParent = emptyJsonParents.any(
