@@ -56,109 +56,134 @@ class SentFileCard extends StatelessWidget {
       child: InkWell(
         borderRadius: borderRadius,
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _FileTypeBadge(attachment: attachment, colors: colors),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    LayoutBuilder(
-                      builder: (context, constraints) {
-                        final nameStyle =
-                            Theme.of(context).textTheme.bodyMedium?.copyWith(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final compact = constraints.maxWidth < 68;
+            final inset =
+                constraints.maxWidth < 36 ? 2.0 : (compact ? 4.0 : 8.0);
+            final badgeSize = compact
+                ? (constraints.maxWidth < 36
+                    ? (constraints.maxWidth - inset * 2).clamp(0, 24).toDouble()
+                    : 24.0)
+                : 30.0;
+            final gap = compact
+                ? (constraints.maxWidth - inset * 2 - badgeSize)
+                    .clamp(0, 4)
+                    .toDouble()
+                : 8.0;
+            return Padding(
+              padding: EdgeInsets.symmetric(horizontal: inset, vertical: 6),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (badgeSize >= 16)
+                    _FileTypeBadge(
+                      attachment: attachment,
+                      colors: colors,
+                      size: badgeSize,
+                    ),
+                  SizedBox(width: gap),
+                  Flexible(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        LayoutBuilder(
+                          builder: (context, constraints) {
+                            final nameStyle = Theme.of(context)
+                                    .textTheme
+                                    .bodyMedium
+                                    ?.copyWith(
                                       fontWeight: FontWeight.w500,
                                       color: colors.onSurface,
                                     ) ??
                                 const TextStyle(fontWeight: FontWeight.w500);
-                        final sizeStyle = Theme.of(context)
-                                .textTheme
-                                .bodySmall
-                                ?.copyWith(color: colors.onSurfaceVariant) ??
-                            const TextStyle();
-                        final scaler = MediaQuery.textScalerOf(context);
-                        final direction = Directionality.of(context);
-                        final sizePainter = TextPainter(
-                          text:
-                              TextSpan(text: '· $sizeLabel', style: sizeStyle),
-                          maxLines: 1,
-                          textDirection: direction,
-                          textScaler: scaler,
-                        )..layout();
-                        final inlineTitleWidth =
-                            constraints.maxWidth - sizePainter.width - 6;
-                        final inlineTitle = _middleEllipsis(
-                          attachment.fileName,
-                          inlineTitleWidth,
-                          nameStyle,
-                          scaler,
-                          direction,
-                        );
-                        final inline = inlineTitleWidth >= 0 &&
-                            (attachment.fileName == inlineTitle ||
-                                !inlineTitle.startsWith('…'));
-                        final title = inline
-                            ? inlineTitle
-                            : _middleEllipsis(
-                                attachment.fileName,
-                                constraints.maxWidth,
-                                nameStyle,
-                                scaler,
-                                direction,
-                              );
-                        final titleText = Text(
-                          title,
-                          key: const ValueKey('sent-file-name'),
-                          maxLines: 1,
-                          softWrap: false,
-                          overflow: TextOverflow.clip,
-                          style: nameStyle,
-                        );
-                        return Tooltip(
-                          message: attachment.fileName,
-                          triggerMode: TooltipTriggerMode.manual,
-                          child: Semantics(
-                            label: attachment.fileName,
-                            child: ExcludeSemantics(
-                              child: inline
-                                  ? Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Flexible(
-                                          fit: FlexFit.loose,
-                                          child: titleText,
+                            final sizeStyle = Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.copyWith(
+                                        color: colors.onSurfaceVariant) ??
+                                const TextStyle();
+                            final scaler = MediaQuery.textScalerOf(context);
+                            final direction = Directionality.of(context);
+                            final sizePainter = TextPainter(
+                              text: TextSpan(
+                                  text: '· $sizeLabel', style: sizeStyle),
+                              maxLines: 1,
+                              textDirection: direction,
+                              textScaler: scaler,
+                            )..layout();
+                            final inlineTitleWidth =
+                                constraints.maxWidth - sizePainter.width - 6;
+                            final inlineTitle = _middleEllipsis(
+                              attachment.fileName,
+                              inlineTitleWidth,
+                              nameStyle,
+                              scaler,
+                              direction,
+                            );
+                            final inline = inlineTitleWidth >= 0 &&
+                                (attachment.fileName == inlineTitle ||
+                                    !inlineTitle.startsWith('…'));
+                            final title = inline
+                                ? inlineTitle
+                                : _middleEllipsis(
+                                    attachment.fileName,
+                                    constraints.maxWidth,
+                                    nameStyle,
+                                    scaler,
+                                    direction,
+                                  );
+                            final titleText = Text(
+                              title,
+                              key: const ValueKey('sent-file-name'),
+                              maxLines: 1,
+                              softWrap: false,
+                              overflow: TextOverflow.clip,
+                              style: nameStyle,
+                            );
+                            return Tooltip(
+                              message: attachment.fileName,
+                              triggerMode: TooltipTriggerMode.manual,
+                              child: Semantics(
+                                label: attachment.fileName,
+                                child: ExcludeSemantics(
+                                  child: inline
+                                      ? Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Flexible(
+                                              fit: FlexFit.loose,
+                                              child: titleText,
+                                            ),
+                                            const SizedBox(width: 6),
+                                            Text('· $sizeLabel',
+                                                maxLines: 1,
+                                                softWrap: false,
+                                                style: sizeStyle),
+                                          ],
+                                        )
+                                      : Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            titleText,
+                                            Text(sizeLabel, style: sizeStyle),
+                                          ],
                                         ),
-                                        const SizedBox(width: 6),
-                                        Text('· $sizeLabel',
-                                            maxLines: 1,
-                                            softWrap: false,
-                                            style: sizeStyle),
-                                      ],
-                                    )
-                                  : Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        titleText,
-                                        Text(sizeLabel, style: sizeStyle),
-                                      ],
-                                    ),
-                            ),
-                          ),
-                        );
-                      },
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-            ],
-          ),
+            );
+          },
         ),
       ),
     );
@@ -286,8 +311,13 @@ class _ShowMoreIntent extends Intent {
 class _FileTypeBadge extends StatelessWidget {
   final Attachment attachment;
   final ColorScheme colors;
+  final double size;
 
-  const _FileTypeBadge({required this.attachment, required this.colors});
+  const _FileTypeBadge({
+    required this.attachment,
+    required this.colors,
+    required this.size,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -296,8 +326,8 @@ class _FileTypeBadge extends StatelessWidget {
         extension == 'pdf' || attachment.mimeType == 'application/pdf';
     if (isPdf) {
       return Container(
-        width: 30,
-        height: 30,
+        width: size,
+        height: size,
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: colors.errorContainer,
@@ -307,7 +337,7 @@ class _FileTypeBadge extends StatelessWidget {
           'PDF',
           style: TextStyle(
             color: colors.onErrorContainer,
-            fontSize: 9,
+            fontSize: size < 24 ? 6 : 9,
             fontWeight: FontWeight.w700,
             letterSpacing: 0.2,
           ),
@@ -323,9 +353,10 @@ class _FileTypeBadge extends StatelessWidget {
       _ => Icons.insert_drive_file_outlined,
     };
     return SizedBox(
-      width: 30,
-      height: 30,
-      child: Icon(icon, size: 22, color: colors.onSurfaceVariant),
+      width: size,
+      height: size,
+      child: Icon(icon,
+          size: size < 22 ? size * 0.75 : 22, color: colors.onSurfaceVariant),
     );
   }
 }

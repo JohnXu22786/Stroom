@@ -83,6 +83,15 @@ void main() {
     final sizeText = tester.widget<Text>(find.text('1.0 KB'));
     expect(sizeText.maxLines, isNull);
     expect(sizeText.overflow, isNull);
+
+    await pumpAt(40, fileName: 'very-long-name-v3.pdf');
+    expect(tester.takeException(), isNull);
+    expect(
+      tester
+          .getSize(find.byKey(const ValueKey('sent-file-card-surface')))
+          .width,
+      lessThanOrEqualTo(40),
+    );
   });
 
   testWidgets('middle shortens a long Unicode filename and retains its tail',
