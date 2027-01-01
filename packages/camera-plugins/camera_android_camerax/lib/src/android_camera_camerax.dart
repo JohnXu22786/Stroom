@@ -75,26 +75,26 @@ class AndroidCameraCameraX extends CameraPlatform {
   /// Handles access to system resources.
   late final SystemServicesManager systemServicesManager =
       SystemServicesManager(
-        onCameraError: (_, String errorDescription) {
-          cameraErrorStreamController.add(errorDescription);
-        },
-      );
+    onCameraError: (_, String errorDescription) {
+      cameraErrorStreamController.add(errorDescription);
+    },
+  );
 
   /// Handles retrieving media orientation for a device.
   late final DeviceOrientationManager deviceOrientationManager =
       DeviceOrientationManager(
-        onDeviceOrientationChanged: (_, String orientation) {
-          final DeviceOrientation deviceOrientation =
-              _deserializeDeviceOrientation(orientation);
-          deviceOrientationChangedStreamController.add(
-            DeviceOrientationChangedEvent(deviceOrientation),
-          );
-        },
+    onDeviceOrientationChanged: (_, String orientation) {
+      final DeviceOrientation deviceOrientation =
+          _deserializeDeviceOrientation(orientation);
+      deviceOrientationChangedStreamController.add(
+        DeviceOrientationChangedEvent(deviceOrientation),
       );
+    },
+  );
 
   /// Stream that emits an event when the corresponding video recording is finalized.
   static final StreamController<VideoRecordEvent>
-  videoRecordingEventStreamController =
+      videoRecordingEventStreamController =
       StreamController<VideoRecordEvent>.broadcast();
 
   /// Stream that emits the errors caused by camera usage on the native side.
@@ -106,7 +106,7 @@ class AndroidCameraCameraX extends CameraPlatform {
   /// Values may start being added to the stream once
   /// `startListeningForDeviceOrientationChange(...)` is called.
   static final StreamController<DeviceOrientationChangedEvent>
-  deviceOrientationChangedStreamController =
+      deviceOrientationChangedStreamController =
       StreamController<DeviceOrientationChangedEvent>.broadcast();
 
   /// Stream queue to pick up finalized viceo recording events in
@@ -116,10 +116,10 @@ class AndroidCameraCameraX extends CameraPlatform {
 
   late final VideoRecordEventListener _videoRecordingEventListener =
       VideoRecordEventListener(
-        onEvent: (_, VideoRecordEvent event) {
-          videoRecordingEventStreamController.add(event);
-        },
-      );
+    onEvent: (_, VideoRecordEvent event) {
+      videoRecordingEventStreamController.add(event);
+    },
+  );
 
   /// Whether or not [preview] has been bound to the lifecycle of the camera by
   /// [createCamera].
@@ -163,9 +163,9 @@ class AndroidCameraCameraX extends CameraPlatform {
       StreamController<CameraEvent>.broadcast();
 
   /// The stream of camera events for the camera with ID cameraId.
-  Stream<CameraEvent> _cameraEvents(int cameraId) => cameraEventStreamController
-      .stream
-      .where((CameraEvent event) => event.cameraId == cameraId);
+  Stream<CameraEvent> _cameraEvents(int cameraId) =>
+      cameraEventStreamController.stream
+          .where((CameraEvent event) => event.cameraId == cameraId);
 
   /// The controller we need to stream image data.
   @visibleForTesting
@@ -350,10 +350,12 @@ class AndroidCameraCameraX extends CameraPlatform {
     CameraDescription description,
     ResolutionPreset? resolutionPreset, {
     bool enableAudio = false,
-  }) => createCameraWithSettings(
-    description,
-    MediaSettings(resolutionPreset: resolutionPreset, enableAudio: enableAudio),
-  );
+  }) =>
+      createCameraWithSettings(
+        description,
+        MediaSettings(
+            resolutionPreset: resolutionPreset, enableAudio: enableAudio),
+      );
 
   /// Creates an uninitialized camera instance and returns the camera ID.
   ///
@@ -448,13 +450,13 @@ class AndroidCameraCameraX extends CameraPlatform {
     // Retrieve info required for correcting the rotation of the camera preview
     // if necessary.
     sensorOrientationDegrees = cameraDescription.sensorOrientation.toDouble();
-    _handlesCropAndRotation = await preview!
-        .surfaceProducerHandlesCropAndRotation();
+    _handlesCropAndRotation =
+        await preview!.surfaceProducerHandlesCropAndRotation();
     _initialDeviceOrientation = _deserializeDeviceOrientation(
       await deviceOrientationManager.getUiOrientation(),
     );
-    _initialDefaultDisplayRotation = await deviceOrientationManager
-        .getDefaultDisplayRotation();
+    _initialDefaultDisplayRotation =
+        await deviceOrientationManager.getDefaultDisplayRotation();
 
     return _flutterSurfaceTextureId;
   }
@@ -512,8 +514,8 @@ class AndroidCameraCameraX extends CameraPlatform {
     // configured camera:
 
     // Retrieve preview resolution.
-    final ResolutionInfo previewResolutionInfo = (await preview!
-        .getResolutionInfo())!;
+    final ResolutionInfo previewResolutionInfo =
+        (await preview!.getResolutionInfo())!;
 
     // Mark auto-focus, auto-exposure and setting points for focus & exposure
     // as available operations as CameraX does its best across devices to
@@ -1000,8 +1002,8 @@ class AndroidCameraCameraX extends CameraPlatform {
 
     final Stream<DeviceOrientation> deviceOrientationStream =
         onDeviceOrientationChanged().map(
-          (DeviceOrientationChangedEvent e) => e.orientation,
-        );
+      (DeviceOrientationChangedEvent e) => e.orientation,
+    );
     final Widget preview = Texture(textureId: cameraId);
 
     return RotatedPreviewDelegate(
@@ -1147,9 +1149,8 @@ class AndroidCameraCameraX extends CameraPlatform {
       final camera2CameraInfo = Camera2CameraInfo.from(cameraInfo: cameraInfo!);
       final cameraInfoSupportedHardwareLevel =
           (await camera2CameraInfo.getCameraCharacteristic(
-                CameraCharacteristics.infoSupportedHardwareLevel,
-              ))!
-              as InfoSupportedHardwareLevel;
+        CameraCharacteristics.infoSupportedHardwareLevel,
+      ))! as InfoSupportedHardwareLevel;
 
       // Handle limited level device restrictions:
       final cameraSupportsConcurrentImageCapture =
@@ -1343,15 +1344,14 @@ class AndroidCameraCameraX extends CameraPlatform {
     ImageCapture? renegotiated;
     controller = StreamController<CameraImageData>(
       onListen: () {
-        setup =
-            _configureImageAnalysis(cameraId, analysis, (still) {
-              renegotiated = still;
-            }).catchError((Object error, StackTrace stack) {
-              if (!controller.isClosed) {
-                controller.addError(error, stack);
-                unawaited(controller.close());
-              }
-            });
+        setup = _configureImageAnalysis(cameraId, analysis, (still) {
+          renegotiated = still;
+        }).catchError((Object error, StackTrace stack) {
+          if (!controller.isClosed) {
+            controller.addError(error, stack);
+            unawaited(controller.close());
+          }
+        });
       },
       onCancel: () async {
         // Cancellation can arrive during a bind. Finish it before clearing
@@ -1493,8 +1493,8 @@ class AndroidCameraCameraX extends CameraPlatform {
     // Set target rotation to default CameraX rotation only if capture
     // orientation not locked.
     if (!captureOrientationLocked && shouldSetDefaultRotation) {
-      final rotation = await deviceOrientationManager
-          .getDefaultDisplayRotation();
+      final rotation =
+          await deviceOrientationManager.getDefaultDisplayRotation();
       _checkSession(analysis);
       await analysis.setTargetRotation(rotation);
     }
@@ -1910,17 +1910,17 @@ class AndroidCameraCameraX extends CameraPlatform {
       // Remove metering point with specified meteringMode from current focus
       // and metering action, as only one focus or exposure point may be set
       // at once in this plugin.
-      final List<(MeteringPoint, MeteringMode)>
-      newMeteringPointInfos = originalMeteringPoints
-          .where(
-            ((MeteringPoint, MeteringMode) meteringPointInfo) =>
-                // meteringPointInfo may technically include points without a
-                // mode specified, but this logic is safe because this plugin
-                // only uses points that explicitly have mode
-                // FocusMeteringAction.flagAe or FocusMeteringAction.flagAf.
-                meteringPointInfo.$2 != meteringMode,
-          )
-          .toList();
+      final List<(MeteringPoint, MeteringMode)> newMeteringPointInfos =
+          originalMeteringPoints
+              .where(
+                ((MeteringPoint, MeteringMode) meteringPointInfo) =>
+                    // meteringPointInfo may technically include points without a
+                    // mode specified, but this logic is safe because this plugin
+                    // only uses points that explicitly have mode
+                    // FocusMeteringAction.flagAe or FocusMeteringAction.flagAf.
+                    meteringPointInfo.$2 != meteringMode,
+              )
+              .toList();
 
       if (newMeteringPointInfos.isEmpty) {
         // If no other metering points were specified, cancel any previously

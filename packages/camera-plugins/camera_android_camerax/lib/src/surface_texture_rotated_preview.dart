@@ -57,9 +57,8 @@ final class _SurfaceTextureRotatedPreviewState
   late Future<int> defaultDisplayRotationQuarterTurns;
 
   Future<int> _getCurrentDefaultDisplayRotationQuarterTurns() async {
-    final int currentDefaultDisplayRotationQuarterTurns = await widget
-        .deviceOrientationManager
-        .getDefaultDisplayRotation();
+    final int currentDefaultDisplayRotationQuarterTurns =
+        await widget.deviceOrientationManager.getDefaultDisplayRotation();
     return getQuarterTurnsFromSurfaceRotationConstant(
       currentDefaultDisplayRotationQuarterTurns,
     );
@@ -69,8 +68,8 @@ final class _SurfaceTextureRotatedPreviewState
   void initState() {
     preappliedRotationQuarterTurns =
         getPreAppliedQuarterTurnsRotationFromDeviceOrientation(
-          widget.initialDeviceOrientation,
-        );
+      widget.initialDeviceOrientation,
+    );
     defaultDisplayRotationQuarterTurns = Future<int>.value(
       getQuarterTurnsFromSurfaceRotationConstant(
         widget.initialDefaultDisplayRotation,

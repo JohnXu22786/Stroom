@@ -78,9 +78,8 @@ final class _ImageReaderRotatedPreviewState
   late StreamSubscription<DeviceOrientation> deviceOrientationSubscription;
 
   Future<int> _getCurrentDefaultDisplayRotationDegrees() async {
-    final int currentDefaultDisplayRotationQuarterTurns = await widget
-        .deviceOrientationManager
-        .getDefaultDisplayRotation();
+    final int currentDefaultDisplayRotationQuarterTurns =
+        await widget.deviceOrientationManager.getDefaultDisplayRotation();
     return getQuarterTurnsFromSurfaceRotationConstant(
           currentDefaultDisplayRotationQuarterTurns,
         ) *
@@ -121,8 +120,7 @@ final class _ImageReaderRotatedPreviewState
   }) {
     // Rotate the camera preview according to
     // https://developer.android.com/media/camera/camera2/camera-preview#orientation_calculation.
-    double rotationDegrees =
-        (sensorOrientationDegrees -
+    double rotationDegrees = (sensorOrientationDegrees -
             currentDefaultDisplayRotationDegrees * sign +
             360) %
         360;
@@ -132,7 +130,7 @@ final class _ImageReaderRotatedPreviewState
     // for this plugin.
     final double extraRotationDegrees =
         getPreAppliedQuarterTurnsRotationFromDeviceOrientation(orientation) *
-        90;
+            90;
     rotationDegrees -= extraRotationDegrees;
 
     return rotationDegrees;

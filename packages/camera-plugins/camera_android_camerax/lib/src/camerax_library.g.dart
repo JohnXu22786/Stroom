@@ -46,77 +46,66 @@ List<Object?> wrapResponse({
 class PigeonOverrides {
   /// Overrides [CameraSize.new].
   static CameraSize Function({required int width, required int height})?
-  cameraSize_new;
+      cameraSize_new;
 
   /// Overrides [CameraIntegerRange.new].
   static CameraIntegerRange Function({required int lower, required int upper})?
-  cameraIntegerRange_new;
+      cameraIntegerRange_new;
 
   /// Overrides [Observer.new].
   static Observer Function({
     required void Function(Observer pigeon_instance, Object value) onChanged,
-  })?
-  observer_new;
+  })? observer_new;
 
   /// Overrides [CameraSelector.new].
   static CameraSelector Function({
     LensFacing? requireLensFacing,
     CameraInfo? cameraInfoForFilter,
-  })?
-  cameraSelector_new;
+  })? cameraSelector_new;
 
   /// Overrides [SystemServicesManager.new].
   static SystemServicesManager Function({
     required void Function(
       SystemServicesManager pigeon_instance,
       String errorDescription,
-    )
-    onCameraError,
-  })?
-  systemServicesManager_new;
+    ) onCameraError,
+  })? systemServicesManager_new;
 
   /// Overrides [DeviceOrientationManager.new].
   static DeviceOrientationManager Function({
     required void Function(
       DeviceOrientationManager pigeon_instance,
       String orientation,
-    )
-    onDeviceOrientationChanged,
-  })?
-  deviceOrientationManager_new;
+    ) onDeviceOrientationChanged,
+  })? deviceOrientationManager_new;
 
   /// Overrides [Preview.new].
   static Preview Function({
     ResolutionSelector? resolutionSelector,
     int? targetRotation,
     CameraIntegerRange? targetFpsRange,
-  })?
-  preview_new;
+  })? preview_new;
 
   /// Overrides [VideoCapture.withOutput].
   static VideoCapture Function({
     required VideoOutput videoOutput,
     CameraIntegerRange? targetFpsRange,
-  })?
-  videoCapture_withOutput;
+  })? videoCapture_withOutput;
 
   /// Overrides [Recorder.new].
   static Recorder Function({
     int? aspectRatio,
     int? targetVideoEncodingBitRate,
     QualitySelector? qualitySelector,
-  })?
-  recorder_new;
+  })? recorder_new;
 
   /// Overrides [VideoRecordEventListener.new].
   static VideoRecordEventListener Function({
     required void Function(
       VideoRecordEventListener pigeon_instance,
       VideoRecordEvent event,
-    )
-    onEvent,
-  })?
-  videoRecordEventListener_new;
+    ) onEvent,
+  })? videoRecordEventListener_new;
 
   /// Overrides [ImageCapture.new].
   static ImageCapture Function({
@@ -124,30 +113,26 @@ class PigeonOverrides {
     int? targetRotation,
     CameraXFlashMode? flashMode,
     CameraInfo? cameraInfo,
-  })?
-  imageCapture_new;
+  })? imageCapture_new;
 
   /// Overrides [ResolutionStrategy.new].
   static ResolutionStrategy Function({
     required CameraSize boundSize,
     required ResolutionStrategyFallbackRule fallbackRule,
-  })?
-  resolutionStrategy_new;
+  })? resolutionStrategy_new;
 
   /// Overrides [ResolutionSelector.new].
   static ResolutionSelector Function({
     ResolutionFilter? resolutionFilter,
     ResolutionStrategy? resolutionStrategy,
     AspectRatioStrategy? aspectRatioStrategy,
-  })?
-  resolutionSelector_new;
+  })? resolutionSelector_new;
 
   /// Overrides [AspectRatioStrategy.new].
   static AspectRatioStrategy Function({
     required AspectRatio preferredAspectRatio,
     required AspectRatioStrategyFallbackRule fallbackRule,
-  })?
-  aspectRatioStrategy_new;
+  })? aspectRatioStrategy_new;
 
   /// Overrides [ImageAnalysis.new].
   static ImageAnalysis Function({
@@ -155,81 +140,74 @@ class PigeonOverrides {
     int? targetRotation,
     CameraIntegerRange? targetFpsRange,
     int? outputImageFormat,
-  })?
-  imageAnalysis_new;
+  })? imageAnalysis_new;
 
   /// Overrides [Analyzer.new].
   static Analyzer Function({
     required void Function(Analyzer pigeon_instance, ImageProxy image) analyze,
-  })?
-  analyzer_new;
+  })? analyzer_new;
 
   /// Overrides [QualitySelector.from].
   static QualitySelector Function({
     required VideoQuality quality,
     FallbackStrategy? fallbackStrategy,
-  })?
-  qualitySelector_from;
+  })? qualitySelector_from;
 
   /// Overrides [QualitySelector.fromOrderedList].
   static QualitySelector Function({
     required List<VideoQuality> qualities,
     FallbackStrategy? fallbackStrategy,
-  })?
-  qualitySelector_fromOrderedList;
+  })? qualitySelector_fromOrderedList;
 
   /// Overrides [FallbackStrategy.higherQualityOrLowerThan].
   static FallbackStrategy Function({required VideoQuality quality})?
-  fallbackStrategy_higherQualityOrLowerThan;
+      fallbackStrategy_higherQualityOrLowerThan;
 
   /// Overrides [FallbackStrategy.higherQualityThan].
   static FallbackStrategy Function({required VideoQuality quality})?
-  fallbackStrategy_higherQualityThan;
+      fallbackStrategy_higherQualityThan;
 
   /// Overrides [FallbackStrategy.lowerQualityOrHigherThan].
   static FallbackStrategy Function({required VideoQuality quality})?
-  fallbackStrategy_lowerQualityOrHigherThan;
+      fallbackStrategy_lowerQualityOrHigherThan;
 
   /// Overrides [FallbackStrategy.lowerQualityThan].
   static FallbackStrategy Function({required VideoQuality quality})?
-  fallbackStrategy_lowerQualityThan;
+      fallbackStrategy_lowerQualityThan;
 
   /// Overrides [FocusMeteringActionBuilder.new].
   static FocusMeteringActionBuilder Function({required MeteringPoint point})?
-  focusMeteringActionBuilder_new;
+      focusMeteringActionBuilder_new;
 
   /// Overrides [FocusMeteringActionBuilder.withMode].
   static FocusMeteringActionBuilder Function({
     required MeteringPoint point,
     required MeteringMode mode,
-  })?
-  focusMeteringActionBuilder_withMode;
+  })? focusMeteringActionBuilder_withMode;
 
   /// Overrides [CaptureRequestOptions.new].
   static CaptureRequestOptions Function({
     required Map<CaptureRequestKey, Object?> options,
-  })?
-  captureRequestOptions_new;
+  })? captureRequestOptions_new;
 
   /// Overrides [Camera2CameraControl.from].
   static Camera2CameraControl Function({required CameraControl cameraControl})?
-  camera2CameraControl_from;
+      camera2CameraControl_from;
 
   /// Overrides [ResolutionFilter.createWithOnePreferredSize].
   static ResolutionFilter Function({required CameraSize preferredSize})?
-  resolutionFilter_createWithOnePreferredSize;
+      resolutionFilter_createWithOnePreferredSize;
 
   /// Overrides [Camera2CameraInfo.from].
   static Camera2CameraInfo Function({required CameraInfo cameraInfo})?
-  camera2CameraInfo_from;
+      camera2CameraInfo_from;
 
   /// Overrides [DisplayOrientedMeteringPointFactory.new].
   static DisplayOrientedMeteringPointFactory Function({
     required CameraInfo cameraInfo,
     required double width,
     required double height,
-  })?
-  displayOrientedMeteringPointFactory_new;
+  })? displayOrientedMeteringPointFactory_new;
 
   /// Overrides [CameraSelector.defaultBackCamera].
   static CameraSelector? cameraSelector_defaultBackCamera;
@@ -242,7 +220,7 @@ class PigeonOverrides {
 
   /// Overrides [AspectRatioStrategy.ratio_16_9FallbackAutoStrategy].
   static AspectRatioStrategy?
-  aspectRatioStrategy_ratio_16_9FallbackAutoStrategy;
+      aspectRatioStrategy_ratio_16_9FallbackAutoStrategy;
 
   /// Overrides [AspectRatioStrategy.ratio_4_3FallbackAutoStrategy].
   static AspectRatioStrategy? aspectRatioStrategy_ratio_4_3FallbackAutoStrategy;
@@ -252,22 +230,22 @@ class PigeonOverrides {
 
   /// Overrides [CameraCharacteristics.infoSupportedHardwareLevel].
   static CameraCharacteristicsKey?
-  cameraCharacteristics_infoSupportedHardwareLevel;
+      cameraCharacteristics_infoSupportedHardwareLevel;
 
   /// Overrides [CameraCharacteristics.sensorOrientation].
   static CameraCharacteristicsKey? cameraCharacteristics_sensorOrientation;
 
   /// Overrides [ProcessCameraProvider.getInstance].
   static Future<ProcessCameraProvider> Function()?
-  processCameraProvider_getInstance;
+      processCameraProvider_getInstance;
 
   /// Overrides [ImageProxyUtils.getNv21Buffer].
   static Future<Uint8List> Function(int, int, List<PlaneProxy>)?
-  imageProxyUtils_getNv21Buffer;
+      imageProxyUtils_getNv21Buffer;
 
   /// Overrides [QualitySelector.getResolution].
   static Future<CameraSize?> Function(CameraInfo, VideoQuality)?
-  qualitySelector_getResolution;
+      qualitySelector_getResolution;
 
   /// Sets all overridden ProxyApi class members to null.
   static void pigeon_reset() {
@@ -326,7 +304,7 @@ abstract class PigeonInternalProxyApiBaseClass {
     this.pigeon_binaryMessenger,
     PigeonInstanceManager? pigeon_instanceManager,
   }) : pigeon_instanceManager =
-           pigeon_instanceManager ?? PigeonInstanceManager.instance;
+            pigeon_instanceManager ?? PigeonInstanceManager.instance;
 
   /// Sends and receives binary data across the Flutter platform barrier.
   ///
@@ -397,7 +375,7 @@ class PigeonInstanceManager {
   // HashMap).
   final Expando<int> _identifiers = Expando<int>();
   final Map<int, WeakReference<PigeonInternalProxyApiBaseClass>>
-  _weakInstances = <int, WeakReference<PigeonInternalProxyApiBaseClass>>{};
+      _weakInstances = <int, WeakReference<PigeonInternalProxyApiBaseClass>>{};
   final Map<int, PigeonInternalProxyApiBaseClass> _strongInstances =
       <int, PigeonInternalProxyApiBaseClass>{};
   late final Finalizer<int> _finalizer;
@@ -670,8 +648,8 @@ class PigeonInstanceManager {
       final PigeonInternalProxyApiBaseClass? strongInstance =
           _strongInstances[identifier];
       if (strongInstance != null) {
-        final PigeonInternalProxyApiBaseClass copy = strongInstance
-            .pigeon_copy();
+        final PigeonInternalProxyApiBaseClass copy =
+            strongInstance.pigeon_copy();
         _identifiers[copy] = identifier;
         _weakInstances[identifier] =
             WeakReference<PigeonInternalProxyApiBaseClass>(copy);
@@ -728,7 +706,7 @@ class PigeonInstanceManager {
 class _PigeonInternalInstanceManagerApi {
   /// Constructor for [_PigeonInternalInstanceManagerApi].
   _PigeonInternalInstanceManagerApi({BinaryMessenger? binaryMessenger})
-    : pigeonVar_binaryMessenger = binaryMessenger;
+      : pigeonVar_binaryMessenger = binaryMessenger;
 
   final BinaryMessenger? pigeonVar_binaryMessenger;
 
@@ -1209,8 +1187,8 @@ class CameraSize extends PigeonInternalProxyApiBaseClass {
     required this.width,
     required this.height,
   }) {
-    final int pigeonVar_instanceIdentifier = pigeon_instanceManager
-        .addDartCreatedInstance(this);
+    final int pigeonVar_instanceIdentifier =
+        pigeon_instanceManager.addDartCreatedInstance(this);
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _pigeonVar_codecCameraSize;
     final BinaryMessenger? pigeonVar_binaryMessenger = pigeon_binaryMessenger;
@@ -1269,8 +1247,8 @@ class CameraSize extends PigeonInternalProxyApiBaseClass {
   }) {
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? binaryMessenger = pigeon_binaryMessenger;
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -1305,15 +1283,15 @@ class CameraSize extends PigeonInternalProxyApiBaseClass {
           try {
             (pigeon_instanceManager ?? PigeonInstanceManager.instance)
                 .addHostCreatedInstance(
-                  pigeon_newInstance?.call(arg_width!, arg_height!) ??
-                      CameraSize.pigeon_detached(
-                        pigeon_binaryMessenger: pigeon_binaryMessenger,
-                        pigeon_instanceManager: pigeon_instanceManager,
-                        width: arg_width!,
-                        height: arg_height!,
-                      ),
-                  arg_pigeon_instanceIdentifier!,
-                );
+              pigeon_newInstance?.call(arg_width!, arg_height!) ??
+                  CameraSize.pigeon_detached(
+                    pigeon_binaryMessenger: pigeon_binaryMessenger,
+                    pigeon_instanceManager: pigeon_instanceManager,
+                    width: arg_width!,
+                    height: arg_height!,
+                  ),
+              arg_pigeon_instanceIdentifier!,
+            );
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
@@ -1365,8 +1343,8 @@ class ResolutionInfo extends PigeonInternalProxyApiBaseClass {
   }) {
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? binaryMessenger = pigeon_binaryMessenger;
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -1396,14 +1374,14 @@ class ResolutionInfo extends PigeonInternalProxyApiBaseClass {
           try {
             (pigeon_instanceManager ?? PigeonInstanceManager.instance)
                 .addHostCreatedInstance(
-                  pigeon_newInstance?.call(arg_resolution!) ??
-                      ResolutionInfo.pigeon_detached(
-                        pigeon_binaryMessenger: pigeon_binaryMessenger,
-                        pigeon_instanceManager: pigeon_instanceManager,
-                        resolution: arg_resolution!,
-                      ),
-                  arg_pigeon_instanceIdentifier!,
-                );
+              pigeon_newInstance?.call(arg_resolution!) ??
+                  ResolutionInfo.pigeon_detached(
+                    pigeon_binaryMessenger: pigeon_binaryMessenger,
+                    pigeon_instanceManager: pigeon_instanceManager,
+                    resolution: arg_resolution!,
+                  ),
+              arg_pigeon_instanceIdentifier!,
+            );
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
@@ -1460,8 +1438,8 @@ class CameraIntegerRange extends PigeonInternalProxyApiBaseClass {
     required this.lower,
     required this.upper,
   }) {
-    final int pigeonVar_instanceIdentifier = pigeon_instanceManager
-        .addDartCreatedInstance(this);
+    final int pigeonVar_instanceIdentifier =
+        pigeon_instanceManager.addDartCreatedInstance(this);
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _pigeonVar_codecCameraIntegerRange;
     final BinaryMessenger? pigeonVar_binaryMessenger = pigeon_binaryMessenger;
@@ -1504,7 +1482,7 @@ class CameraIntegerRange extends PigeonInternalProxyApiBaseClass {
   });
 
   late final _PigeonInternalProxyApiBaseCodec
-  _pigeonVar_codecCameraIntegerRange = _PigeonInternalProxyApiBaseCodec(
+      _pigeonVar_codecCameraIntegerRange = _PigeonInternalProxyApiBaseCodec(
     pigeon_instanceManager,
   );
 
@@ -1522,8 +1500,8 @@ class CameraIntegerRange extends PigeonInternalProxyApiBaseClass {
   }) {
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? binaryMessenger = pigeon_binaryMessenger;
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -1558,15 +1536,15 @@ class CameraIntegerRange extends PigeonInternalProxyApiBaseClass {
           try {
             (pigeon_instanceManager ?? PigeonInstanceManager.instance)
                 .addHostCreatedInstance(
-                  pigeon_newInstance?.call(arg_lower!, arg_upper!) ??
-                      CameraIntegerRange.pigeon_detached(
-                        pigeon_binaryMessenger: pigeon_binaryMessenger,
-                        pigeon_instanceManager: pigeon_instanceManager,
-                        lower: arg_lower!,
-                        upper: arg_upper!,
-                      ),
-                  arg_pigeon_instanceIdentifier!,
-                );
+              pigeon_newInstance?.call(arg_lower!, arg_upper!) ??
+                  CameraIntegerRange.pigeon_detached(
+                    pigeon_binaryMessenger: pigeon_binaryMessenger,
+                    pigeon_instanceManager: pigeon_instanceManager,
+                    lower: arg_lower!,
+                    upper: arg_upper!,
+                  ),
+              arg_pigeon_instanceIdentifier!,
+            );
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
@@ -1613,8 +1591,8 @@ class VideoRecordEvent extends PigeonInternalProxyApiBaseClass {
   }) {
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? binaryMessenger = pigeon_binaryMessenger;
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -1639,13 +1617,13 @@ class VideoRecordEvent extends PigeonInternalProxyApiBaseClass {
           try {
             (pigeon_instanceManager ?? PigeonInstanceManager.instance)
                 .addHostCreatedInstance(
-                  pigeon_newInstance?.call() ??
-                      VideoRecordEvent.pigeon_detached(
-                        pigeon_binaryMessenger: pigeon_binaryMessenger,
-                        pigeon_instanceManager: pigeon_instanceManager,
-                      ),
-                  arg_pigeon_instanceIdentifier!,
-                );
+              pigeon_newInstance?.call() ??
+                  VideoRecordEvent.pigeon_detached(
+                    pigeon_binaryMessenger: pigeon_binaryMessenger,
+                    pigeon_instanceManager: pigeon_instanceManager,
+                  ),
+              arg_pigeon_instanceIdentifier!,
+            );
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
@@ -1690,8 +1668,8 @@ class VideoRecordEventStart extends VideoRecordEvent {
   }) {
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? binaryMessenger = pigeon_binaryMessenger;
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -1716,13 +1694,13 @@ class VideoRecordEventStart extends VideoRecordEvent {
           try {
             (pigeon_instanceManager ?? PigeonInstanceManager.instance)
                 .addHostCreatedInstance(
-                  pigeon_newInstance?.call() ??
-                      VideoRecordEventStart.pigeon_detached(
-                        pigeon_binaryMessenger: pigeon_binaryMessenger,
-                        pigeon_instanceManager: pigeon_instanceManager,
-                      ),
-                  arg_pigeon_instanceIdentifier!,
-                );
+              pigeon_newInstance?.call() ??
+                  VideoRecordEventStart.pigeon_detached(
+                    pigeon_binaryMessenger: pigeon_binaryMessenger,
+                    pigeon_instanceManager: pigeon_instanceManager,
+                  ),
+              arg_pigeon_instanceIdentifier!,
+            );
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
@@ -1767,8 +1745,8 @@ class VideoRecordEventFinalize extends VideoRecordEvent {
   }) {
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? binaryMessenger = pigeon_binaryMessenger;
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -1793,13 +1771,13 @@ class VideoRecordEventFinalize extends VideoRecordEvent {
           try {
             (pigeon_instanceManager ?? PigeonInstanceManager.instance)
                 .addHostCreatedInstance(
-                  pigeon_newInstance?.call() ??
-                      VideoRecordEventFinalize.pigeon_detached(
-                        pigeon_binaryMessenger: pigeon_binaryMessenger,
-                        pigeon_instanceManager: pigeon_instanceManager,
-                      ),
-                  arg_pigeon_instanceIdentifier!,
-                );
+              pigeon_newInstance?.call() ??
+                  VideoRecordEventFinalize.pigeon_detached(
+                    pigeon_binaryMessenger: pigeon_binaryMessenger,
+                    pigeon_instanceManager: pigeon_instanceManager,
+                  ),
+              arg_pigeon_instanceIdentifier!,
+            );
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
@@ -1848,8 +1826,8 @@ class MeteringPoint extends PigeonInternalProxyApiBaseClass {
   }) {
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? binaryMessenger = pigeon_binaryMessenger;
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -1874,13 +1852,13 @@ class MeteringPoint extends PigeonInternalProxyApiBaseClass {
           try {
             (pigeon_instanceManager ?? PigeonInstanceManager.instance)
                 .addHostCreatedInstance(
-                  pigeon_newInstance?.call() ??
-                      MeteringPoint.pigeon_detached(
-                        pigeon_binaryMessenger: pigeon_binaryMessenger,
-                        pigeon_instanceManager: pigeon_instanceManager,
-                      ),
-                  arg_pigeon_instanceIdentifier!,
-                );
+              pigeon_newInstance?.call() ??
+                  MeteringPoint.pigeon_detached(
+                    pigeon_binaryMessenger: pigeon_binaryMessenger,
+                    pigeon_instanceManager: pigeon_instanceManager,
+                  ),
+              arg_pigeon_instanceIdentifier!,
+            );
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
@@ -1965,8 +1943,8 @@ class Observer extends PigeonInternalProxyApiBaseClass {
     super.pigeon_instanceManager,
     required this.onChanged,
   }) {
-    final int pigeonVar_instanceIdentifier = pigeon_instanceManager
-        .addDartCreatedInstance(this);
+    final int pigeonVar_instanceIdentifier =
+        pigeon_instanceManager.addDartCreatedInstance(this);
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _pigeonVar_codecObserver;
     final BinaryMessenger? pigeonVar_binaryMessenger = pigeon_binaryMessenger;
@@ -2039,8 +2017,8 @@ class Observer extends PigeonInternalProxyApiBaseClass {
   }) {
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? binaryMessenger = pigeon_binaryMessenger;
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -2133,13 +2111,12 @@ class CameraInfo extends PigeonInternalProxyApiBaseClass {
       int sensorRotationDegrees,
       LensFacing lensFacing,
       ExposureState exposureState,
-    )?
-    pigeon_newInstance,
+    )? pigeon_newInstance,
   }) {
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? binaryMessenger = pigeon_binaryMessenger;
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -2179,20 +2156,20 @@ class CameraInfo extends PigeonInternalProxyApiBaseClass {
           try {
             (pigeon_instanceManager ?? PigeonInstanceManager.instance)
                 .addHostCreatedInstance(
-                  pigeon_newInstance?.call(
-                        arg_sensorRotationDegrees!,
-                        arg_lensFacing!,
-                        arg_exposureState!,
-                      ) ??
-                      CameraInfo.pigeon_detached(
-                        pigeon_binaryMessenger: pigeon_binaryMessenger,
-                        pigeon_instanceManager: pigeon_instanceManager,
-                        sensorRotationDegrees: arg_sensorRotationDegrees!,
-                        lensFacing: arg_lensFacing!,
-                        exposureState: arg_exposureState!,
-                      ),
-                  arg_pigeon_instanceIdentifier!,
-                );
+              pigeon_newInstance?.call(
+                    arg_sensorRotationDegrees!,
+                    arg_lensFacing!,
+                    arg_exposureState!,
+                  ) ??
+                  CameraInfo.pigeon_detached(
+                    pigeon_binaryMessenger: pigeon_binaryMessenger,
+                    pigeon_instanceManager: pigeon_instanceManager,
+                    sensorRotationDegrees: arg_sensorRotationDegrees!,
+                    lensFacing: arg_lensFacing!,
+                    exposureState: arg_exposureState!,
+                  ),
+              arg_pigeon_instanceIdentifier!,
+            );
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
@@ -2318,8 +2295,8 @@ class CameraSelector extends PigeonInternalProxyApiBaseClass {
     LensFacing? requireLensFacing,
     CameraInfo? cameraInfoForFilter,
   }) {
-    final int pigeonVar_instanceIdentifier = pigeon_instanceManager
-        .addDartCreatedInstance(this);
+    final int pigeonVar_instanceIdentifier =
+        pigeon_instanceManager.addDartCreatedInstance(this);
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _pigeonVar_codecCameraSelector;
     final BinaryMessenger? pigeonVar_binaryMessenger = pigeon_binaryMessenger;
@@ -2390,8 +2367,8 @@ class CameraSelector extends PigeonInternalProxyApiBaseClass {
   }) {
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? binaryMessenger = pigeon_binaryMessenger;
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -2416,13 +2393,13 @@ class CameraSelector extends PigeonInternalProxyApiBaseClass {
           try {
             (pigeon_instanceManager ?? PigeonInstanceManager.instance)
                 .addHostCreatedInstance(
-                  pigeon_newInstance?.call() ??
-                      CameraSelector.pigeon_detached(
-                        pigeon_binaryMessenger: pigeon_binaryMessenger,
-                        pigeon_instanceManager: pigeon_instanceManager,
-                      ),
-                  arg_pigeon_instanceIdentifier!,
-                );
+              pigeon_newInstance?.call() ??
+                  CameraSelector.pigeon_detached(
+                    pigeon_binaryMessenger: pigeon_binaryMessenger,
+                    pigeon_instanceManager: pigeon_instanceManager,
+                  ),
+              arg_pigeon_instanceIdentifier!,
+            );
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
@@ -2566,7 +2543,7 @@ class ProcessCameraProvider extends PigeonInternalProxyApiBaseClass {
   });
 
   late final _PigeonInternalProxyApiBaseCodec
-  _pigeonVar_codecProcessCameraProvider = _PigeonInternalProxyApiBaseCodec(
+      _pigeonVar_codecProcessCameraProvider = _PigeonInternalProxyApiBaseCodec(
     pigeon_instanceManager,
   );
 
@@ -2578,8 +2555,8 @@ class ProcessCameraProvider extends PigeonInternalProxyApiBaseClass {
   }) {
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? binaryMessenger = pigeon_binaryMessenger;
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -2604,13 +2581,13 @@ class ProcessCameraProvider extends PigeonInternalProxyApiBaseClass {
           try {
             (pigeon_instanceManager ?? PigeonInstanceManager.instance)
                 .addHostCreatedInstance(
-                  pigeon_newInstance?.call() ??
-                      ProcessCameraProvider.pigeon_detached(
-                        pigeon_binaryMessenger: pigeon_binaryMessenger,
-                        pigeon_instanceManager: pigeon_instanceManager,
-                      ),
-                  arg_pigeon_instanceIdentifier!,
-                );
+              pigeon_newInstance?.call() ??
+                  ProcessCameraProvider.pigeon_detached(
+                    pigeon_binaryMessenger: pigeon_binaryMessenger,
+                    pigeon_instanceManager: pigeon_instanceManager,
+                  ),
+              arg_pigeon_instanceIdentifier!,
+            );
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
@@ -2634,8 +2611,8 @@ class ProcessCameraProvider extends PigeonInternalProxyApiBaseClass {
     }
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? pigeonVar_binaryMessenger = pigeon_binaryMessenger;
     const pigeonVar_channelName =
         'dev.flutter.pigeon.camera_android_camerax.ProcessCameraProvider.getInstance';
@@ -2859,8 +2836,8 @@ class UseCase extends PigeonInternalProxyApiBaseClass {
   }) {
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? binaryMessenger = pigeon_binaryMessenger;
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -2885,13 +2862,13 @@ class UseCase extends PigeonInternalProxyApiBaseClass {
           try {
             (pigeon_instanceManager ?? PigeonInstanceManager.instance)
                 .addHostCreatedInstance(
-                  pigeon_newInstance?.call() ??
-                      UseCase.pigeon_detached(
-                        pigeon_binaryMessenger: pigeon_binaryMessenger,
-                        pigeon_instanceManager: pigeon_instanceManager,
-                      ),
-                  arg_pigeon_instanceIdentifier!,
-                );
+              pigeon_newInstance?.call() ??
+                  UseCase.pigeon_detached(
+                    pigeon_binaryMessenger: pigeon_binaryMessenger,
+                    pigeon_instanceManager: pigeon_instanceManager,
+                  ),
+              arg_pigeon_instanceIdentifier!,
+            );
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
@@ -2945,8 +2922,8 @@ class Camera extends PigeonInternalProxyApiBaseClass {
   }) {
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? binaryMessenger = pigeon_binaryMessenger;
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -2976,14 +2953,14 @@ class Camera extends PigeonInternalProxyApiBaseClass {
           try {
             (pigeon_instanceManager ?? PigeonInstanceManager.instance)
                 .addHostCreatedInstance(
-                  pigeon_newInstance?.call(arg_cameraControl!) ??
-                      Camera.pigeon_detached(
-                        pigeon_binaryMessenger: pigeon_binaryMessenger,
-                        pigeon_instanceManager: pigeon_instanceManager,
-                        cameraControl: arg_cameraControl!,
-                      ),
-                  arg_pigeon_instanceIdentifier!,
-                );
+              pigeon_newInstance?.call(arg_cameraControl!) ??
+                  Camera.pigeon_detached(
+                    pigeon_binaryMessenger: pigeon_binaryMessenger,
+                    pigeon_instanceManager: pigeon_instanceManager,
+                    cameraControl: arg_cameraControl!,
+                  ),
+              arg_pigeon_instanceIdentifier!,
+            );
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
@@ -3049,8 +3026,7 @@ class SystemServicesManager extends PigeonInternalProxyApiBaseClass {
     required void Function(
       SystemServicesManager pigeon_instance,
       String errorDescription,
-    )
-    onCameraError,
+    ) onCameraError,
   }) {
     if (PigeonOverrides.systemServicesManager_new != null) {
       return PigeonOverrides.systemServicesManager_new!(
@@ -3070,8 +3046,8 @@ class SystemServicesManager extends PigeonInternalProxyApiBaseClass {
     super.pigeon_instanceManager,
     required this.onCameraError,
   }) {
-    final int pigeonVar_instanceIdentifier = pigeon_instanceManager
-        .addDartCreatedInstance(this);
+    final int pigeonVar_instanceIdentifier =
+        pigeon_instanceManager.addDartCreatedInstance(this);
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _pigeonVar_codecSystemServicesManager;
     final BinaryMessenger? pigeonVar_binaryMessenger = pigeon_binaryMessenger;
@@ -3113,7 +3089,7 @@ class SystemServicesManager extends PigeonInternalProxyApiBaseClass {
   });
 
   late final _PigeonInternalProxyApiBaseCodec
-  _pigeonVar_codecSystemServicesManager = _PigeonInternalProxyApiBaseCodec(
+      _pigeonVar_codecSystemServicesManager = _PigeonInternalProxyApiBaseCodec(
     pigeon_instanceManager,
   );
 
@@ -3139,8 +3115,7 @@ class SystemServicesManager extends PigeonInternalProxyApiBaseClass {
   final void Function(
     SystemServicesManager pigeon_instance,
     String errorDescription,
-  )
-  onCameraError;
+  ) onCameraError;
 
   static void pigeon_setUpMessageHandlers({
     bool pigeon_clearHandlers = false,
@@ -3149,13 +3124,12 @@ class SystemServicesManager extends PigeonInternalProxyApiBaseClass {
     void Function(
       SystemServicesManager pigeon_instance,
       String errorDescription,
-    )?
-    onCameraError,
+    )? onCameraError,
   }) {
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? binaryMessenger = pigeon_binaryMessenger;
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -3299,12 +3273,12 @@ class CameraPermissionsError extends PigeonInternalProxyApiBaseClass {
     BinaryMessenger? pigeon_binaryMessenger,
     PigeonInstanceManager? pigeon_instanceManager,
     CameraPermissionsError Function(String errorCode, String description)?
-    pigeon_newInstance,
+        pigeon_newInstance,
   }) {
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? binaryMessenger = pigeon_binaryMessenger;
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -3339,15 +3313,15 @@ class CameraPermissionsError extends PigeonInternalProxyApiBaseClass {
           try {
             (pigeon_instanceManager ?? PigeonInstanceManager.instance)
                 .addHostCreatedInstance(
-                  pigeon_newInstance?.call(arg_errorCode!, arg_description!) ??
-                      CameraPermissionsError.pigeon_detached(
-                        pigeon_binaryMessenger: pigeon_binaryMessenger,
-                        pigeon_instanceManager: pigeon_instanceManager,
-                        errorCode: arg_errorCode!,
-                        description: arg_description!,
-                      ),
-                  arg_pigeon_instanceIdentifier!,
-                );
+              pigeon_newInstance?.call(arg_errorCode!, arg_description!) ??
+                  CameraPermissionsError.pigeon_detached(
+                    pigeon_binaryMessenger: pigeon_binaryMessenger,
+                    pigeon_instanceManager: pigeon_instanceManager,
+                    errorCode: arg_errorCode!,
+                    description: arg_description!,
+                  ),
+              arg_pigeon_instanceIdentifier!,
+            );
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
@@ -3381,8 +3355,7 @@ class DeviceOrientationManager extends PigeonInternalProxyApiBaseClass {
     required void Function(
       DeviceOrientationManager pigeon_instance,
       String orientation,
-    )
-    onDeviceOrientationChanged,
+    ) onDeviceOrientationChanged,
   }) {
     if (PigeonOverrides.deviceOrientationManager_new != null) {
       return PigeonOverrides.deviceOrientationManager_new!(
@@ -3402,8 +3375,8 @@ class DeviceOrientationManager extends PigeonInternalProxyApiBaseClass {
     super.pigeon_instanceManager,
     required this.onDeviceOrientationChanged,
   }) {
-    final int pigeonVar_instanceIdentifier = pigeon_instanceManager
-        .addDartCreatedInstance(this);
+    final int pigeonVar_instanceIdentifier =
+        pigeon_instanceManager.addDartCreatedInstance(this);
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _pigeonVar_codecDeviceOrientationManager;
     final BinaryMessenger? pigeonVar_binaryMessenger = pigeon_binaryMessenger;
@@ -3445,7 +3418,8 @@ class DeviceOrientationManager extends PigeonInternalProxyApiBaseClass {
   });
 
   late final _PigeonInternalProxyApiBaseCodec
-  _pigeonVar_codecDeviceOrientationManager = _PigeonInternalProxyApiBaseCodec(
+      _pigeonVar_codecDeviceOrientationManager =
+      _PigeonInternalProxyApiBaseCodec(
     pigeon_instanceManager,
   );
 
@@ -3471,20 +3445,19 @@ class DeviceOrientationManager extends PigeonInternalProxyApiBaseClass {
   final void Function(
     DeviceOrientationManager pigeon_instance,
     String orientation,
-  )
-  onDeviceOrientationChanged;
+  ) onDeviceOrientationChanged;
 
   static void pigeon_setUpMessageHandlers({
     bool pigeon_clearHandlers = false,
     BinaryMessenger? pigeon_binaryMessenger,
     PigeonInstanceManager? pigeon_instanceManager,
     void Function(DeviceOrientationManager pigeon_instance, String orientation)?
-    onDeviceOrientationChanged,
+        onDeviceOrientationChanged,
   }) {
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? binaryMessenger = pigeon_binaryMessenger;
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -3696,8 +3669,8 @@ class Preview extends UseCase {
     int? targetRotation,
     CameraIntegerRange? targetFpsRange,
   }) : super.pigeon_detached() {
-    final int pigeonVar_instanceIdentifier = pigeon_instanceManager
-        .addDartCreatedInstance(this);
+    final int pigeonVar_instanceIdentifier =
+        pigeon_instanceManager.addDartCreatedInstance(this);
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _pigeonVar_codecPreview;
     final BinaryMessenger? pigeonVar_binaryMessenger = pigeon_binaryMessenger;
@@ -3708,13 +3681,13 @@ class Preview extends UseCase {
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel
-        .send(<Object?>[
-          pigeonVar_instanceIdentifier,
-          resolutionSelector,
-          targetRotation,
-          targetFpsRange,
-        ]);
+    final Future<Object?> pigeonVar_sendFuture =
+        pigeonVar_channel.send(<Object?>[
+      pigeonVar_instanceIdentifier,
+      resolutionSelector,
+      targetRotation,
+      targetFpsRange,
+    ]);
     () async {
       final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
       if (pigeonVar_replyList == null) {
@@ -3752,12 +3725,12 @@ class Preview extends UseCase {
     BinaryMessenger? pigeon_binaryMessenger,
     PigeonInstanceManager? pigeon_instanceManager,
     Preview Function(ResolutionSelector? resolutionSelector)?
-    pigeon_newInstance,
+        pigeon_newInstance,
   }) {
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? binaryMessenger = pigeon_binaryMessenger;
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -3784,14 +3757,14 @@ class Preview extends UseCase {
           try {
             (pigeon_instanceManager ?? PigeonInstanceManager.instance)
                 .addHostCreatedInstance(
-                  pigeon_newInstance?.call(arg_resolutionSelector) ??
-                      Preview.pigeon_detached(
-                        pigeon_binaryMessenger: pigeon_binaryMessenger,
-                        pigeon_instanceManager: pigeon_instanceManager,
-                        resolutionSelector: arg_resolutionSelector,
-                      ),
-                  arg_pigeon_instanceIdentifier!,
-                );
+              pigeon_newInstance?.call(arg_resolutionSelector) ??
+                  Preview.pigeon_detached(
+                    pigeon_binaryMessenger: pigeon_binaryMessenger,
+                    pigeon_instanceManager: pigeon_instanceManager,
+                    resolutionSelector: arg_resolutionSelector,
+                  ),
+              arg_pigeon_instanceIdentifier!,
+            );
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
@@ -4014,8 +3987,8 @@ class VideoCapture extends UseCase {
     required VideoOutput videoOutput,
     CameraIntegerRange? targetFpsRange,
   }) : super.pigeon_detached() {
-    final int pigeonVar_instanceIdentifier = pigeon_instanceManager
-        .addDartCreatedInstance(this);
+    final int pigeonVar_instanceIdentifier =
+        pigeon_instanceManager.addDartCreatedInstance(this);
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _pigeonVar_codecVideoCapture;
     final BinaryMessenger? pigeonVar_binaryMessenger = pigeon_binaryMessenger;
@@ -4066,8 +4039,8 @@ class VideoCapture extends UseCase {
   }) {
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? binaryMessenger = pigeon_binaryMessenger;
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -4092,13 +4065,13 @@ class VideoCapture extends UseCase {
           try {
             (pigeon_instanceManager ?? PigeonInstanceManager.instance)
                 .addHostCreatedInstance(
-                  pigeon_newInstance?.call() ??
-                      VideoCapture.pigeon_detached(
-                        pigeon_binaryMessenger: pigeon_binaryMessenger,
-                        pigeon_instanceManager: pigeon_instanceManager,
-                      ),
-                  arg_pigeon_instanceIdentifier!,
-                );
+              pigeon_newInstance?.call() ??
+                  VideoCapture.pigeon_detached(
+                    pigeon_binaryMessenger: pigeon_binaryMessenger,
+                    pigeon_instanceManager: pigeon_instanceManager,
+                  ),
+              arg_pigeon_instanceIdentifier!,
+            );
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
@@ -4206,8 +4179,8 @@ class VideoOutput extends PigeonInternalProxyApiBaseClass {
   }) {
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? binaryMessenger = pigeon_binaryMessenger;
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -4232,13 +4205,13 @@ class VideoOutput extends PigeonInternalProxyApiBaseClass {
           try {
             (pigeon_instanceManager ?? PigeonInstanceManager.instance)
                 .addHostCreatedInstance(
-                  pigeon_newInstance?.call() ??
-                      VideoOutput.pigeon_detached(
-                        pigeon_binaryMessenger: pigeon_binaryMessenger,
-                        pigeon_instanceManager: pigeon_instanceManager,
-                      ),
-                  arg_pigeon_instanceIdentifier!,
-                );
+              pigeon_newInstance?.call() ??
+                  VideoOutput.pigeon_detached(
+                    pigeon_binaryMessenger: pigeon_binaryMessenger,
+                    pigeon_instanceManager: pigeon_instanceManager,
+                  ),
+              arg_pigeon_instanceIdentifier!,
+            );
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
@@ -4297,8 +4270,8 @@ class Recorder extends PigeonInternalProxyApiBaseClass implements VideoOutput {
     int? targetVideoEncodingBitRate,
     QualitySelector? qualitySelector,
   }) {
-    final int pigeonVar_instanceIdentifier = pigeon_instanceManager
-        .addDartCreatedInstance(this);
+    final int pigeonVar_instanceIdentifier =
+        pigeon_instanceManager.addDartCreatedInstance(this);
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _pigeonVar_codecRecorder;
     final BinaryMessenger? pigeonVar_binaryMessenger = pigeon_binaryMessenger;
@@ -4309,13 +4282,13 @@ class Recorder extends PigeonInternalProxyApiBaseClass implements VideoOutput {
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel
-        .send(<Object?>[
-          pigeonVar_instanceIdentifier,
-          aspectRatio,
-          targetVideoEncodingBitRate,
-          qualitySelector,
-        ]);
+    final Future<Object?> pigeonVar_sendFuture =
+        pigeonVar_channel.send(<Object?>[
+      pigeonVar_instanceIdentifier,
+      aspectRatio,
+      targetVideoEncodingBitRate,
+      qualitySelector,
+    ]);
     () async {
       final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
       if (pigeonVar_replyList == null) {
@@ -4353,8 +4326,8 @@ class Recorder extends PigeonInternalProxyApiBaseClass implements VideoOutput {
   }) {
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? binaryMessenger = pigeon_binaryMessenger;
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -4379,13 +4352,13 @@ class Recorder extends PigeonInternalProxyApiBaseClass implements VideoOutput {
           try {
             (pigeon_instanceManager ?? PigeonInstanceManager.instance)
                 .addHostCreatedInstance(
-                  pigeon_newInstance?.call() ??
-                      Recorder.pigeon_detached(
-                        pigeon_binaryMessenger: pigeon_binaryMessenger,
-                        pigeon_instanceManager: pigeon_instanceManager,
-                      ),
-                  arg_pigeon_instanceIdentifier!,
-                );
+              pigeon_newInstance?.call() ??
+                  Recorder.pigeon_detached(
+                    pigeon_binaryMessenger: pigeon_binaryMessenger,
+                    pigeon_instanceManager: pigeon_instanceManager,
+                  ),
+              arg_pigeon_instanceIdentifier!,
+            );
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
@@ -4552,8 +4525,7 @@ class VideoRecordEventListener extends PigeonInternalProxyApiBaseClass {
     required void Function(
       VideoRecordEventListener pigeon_instance,
       VideoRecordEvent event,
-    )
-    onEvent,
+    ) onEvent,
   }) {
     if (PigeonOverrides.videoRecordEventListener_new != null) {
       return PigeonOverrides.videoRecordEventListener_new!(onEvent: onEvent);
@@ -4571,8 +4543,8 @@ class VideoRecordEventListener extends PigeonInternalProxyApiBaseClass {
     super.pigeon_instanceManager,
     required this.onEvent,
   }) {
-    final int pigeonVar_instanceIdentifier = pigeon_instanceManager
-        .addDartCreatedInstance(this);
+    final int pigeonVar_instanceIdentifier =
+        pigeon_instanceManager.addDartCreatedInstance(this);
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _pigeonVar_codecVideoRecordEventListener;
     final BinaryMessenger? pigeonVar_binaryMessenger = pigeon_binaryMessenger;
@@ -4614,7 +4586,8 @@ class VideoRecordEventListener extends PigeonInternalProxyApiBaseClass {
   });
 
   late final _PigeonInternalProxyApiBaseCodec
-  _pigeonVar_codecVideoRecordEventListener = _PigeonInternalProxyApiBaseCodec(
+      _pigeonVar_codecVideoRecordEventListener =
+      _PigeonInternalProxyApiBaseCodec(
     pigeon_instanceManager,
   );
 
@@ -4640,8 +4613,7 @@ class VideoRecordEventListener extends PigeonInternalProxyApiBaseClass {
   final void Function(
     VideoRecordEventListener pigeon_instance,
     VideoRecordEvent event,
-  )
-  onEvent;
+  ) onEvent;
 
   static void pigeon_setUpMessageHandlers({
     bool pigeon_clearHandlers = false,
@@ -4650,13 +4622,12 @@ class VideoRecordEventListener extends PigeonInternalProxyApiBaseClass {
     void Function(
       VideoRecordEventListener pigeon_instance,
       VideoRecordEvent event,
-    )?
-    onEvent,
+    )? onEvent,
   }) {
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? binaryMessenger = pigeon_binaryMessenger;
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -4737,8 +4708,8 @@ class PendingRecording extends PigeonInternalProxyApiBaseClass {
   }) {
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? binaryMessenger = pigeon_binaryMessenger;
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -4763,13 +4734,13 @@ class PendingRecording extends PigeonInternalProxyApiBaseClass {
           try {
             (pigeon_instanceManager ?? PigeonInstanceManager.instance)
                 .addHostCreatedInstance(
-                  pigeon_newInstance?.call() ??
-                      PendingRecording.pigeon_detached(
-                        pigeon_binaryMessenger: pigeon_binaryMessenger,
-                        pigeon_instanceManager: pigeon_instanceManager,
-                      ),
-                  arg_pigeon_instanceIdentifier!,
-                );
+              pigeon_newInstance?.call() ??
+                  PendingRecording.pigeon_detached(
+                    pigeon_binaryMessenger: pigeon_binaryMessenger,
+                    pigeon_instanceManager: pigeon_instanceManager,
+                  ),
+              arg_pigeon_instanceIdentifier!,
+            );
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
@@ -4927,8 +4898,8 @@ class Recording extends PigeonInternalProxyApiBaseClass {
   }) {
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? binaryMessenger = pigeon_binaryMessenger;
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -4953,13 +4924,13 @@ class Recording extends PigeonInternalProxyApiBaseClass {
           try {
             (pigeon_instanceManager ?? PigeonInstanceManager.instance)
                 .addHostCreatedInstance(
-                  pigeon_newInstance?.call() ??
-                      Recording.pigeon_detached(
-                        pigeon_binaryMessenger: pigeon_binaryMessenger,
-                        pigeon_instanceManager: pigeon_instanceManager,
-                      ),
-                  arg_pigeon_instanceIdentifier!,
-                );
+              pigeon_newInstance?.call() ??
+                  Recording.pigeon_detached(
+                    pigeon_binaryMessenger: pigeon_binaryMessenger,
+                    pigeon_instanceManager: pigeon_instanceManager,
+                  ),
+              arg_pigeon_instanceIdentifier!,
+            );
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
@@ -5139,8 +5110,8 @@ class ImageCapture extends UseCase {
     CameraXFlashMode? flashMode,
     CameraInfo? cameraInfo,
   }) : super.pigeon_detached() {
-    final int pigeonVar_instanceIdentifier = pigeon_instanceManager
-        .addDartCreatedInstance(this);
+    final int pigeonVar_instanceIdentifier =
+        pigeon_instanceManager.addDartCreatedInstance(this);
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _pigeonVar_codecImageCapture;
     final BinaryMessenger? pigeonVar_binaryMessenger = pigeon_binaryMessenger;
@@ -5197,12 +5168,12 @@ class ImageCapture extends UseCase {
     BinaryMessenger? pigeon_binaryMessenger,
     PigeonInstanceManager? pigeon_instanceManager,
     ImageCapture Function(ResolutionSelector? resolutionSelector)?
-    pigeon_newInstance,
+        pigeon_newInstance,
   }) {
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? binaryMessenger = pigeon_binaryMessenger;
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -5229,14 +5200,14 @@ class ImageCapture extends UseCase {
           try {
             (pigeon_instanceManager ?? PigeonInstanceManager.instance)
                 .addHostCreatedInstance(
-                  pigeon_newInstance?.call(arg_resolutionSelector) ??
-                      ImageCapture.pigeon_detached(
-                        pigeon_binaryMessenger: pigeon_binaryMessenger,
-                        pigeon_instanceManager: pigeon_instanceManager,
-                        resolutionSelector: arg_resolutionSelector,
-                      ),
-                  arg_pigeon_instanceIdentifier!,
-                );
+              pigeon_newInstance?.call(arg_resolutionSelector) ??
+                  ImageCapture.pigeon_detached(
+                    pigeon_binaryMessenger: pigeon_binaryMessenger,
+                    pigeon_instanceManager: pigeon_instanceManager,
+                    resolutionSelector: arg_resolutionSelector,
+                  ),
+              arg_pigeon_instanceIdentifier!,
+            );
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
@@ -5386,8 +5357,8 @@ class ResolutionStrategy extends PigeonInternalProxyApiBaseClass {
     required CameraSize boundSize,
     required ResolutionStrategyFallbackRule fallbackRule,
   }) {
-    final int pigeonVar_instanceIdentifier = pigeon_instanceManager
-        .addDartCreatedInstance(this);
+    final int pigeonVar_instanceIdentifier =
+        pigeon_instanceManager.addDartCreatedInstance(this);
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _pigeonVar_codecResolutionStrategy;
     final BinaryMessenger? pigeonVar_binaryMessenger = pigeon_binaryMessenger;
@@ -5428,7 +5399,7 @@ class ResolutionStrategy extends PigeonInternalProxyApiBaseClass {
   });
 
   late final _PigeonInternalProxyApiBaseCodec
-  _pigeonVar_codecResolutionStrategy = _PigeonInternalProxyApiBaseCodec(
+      _pigeonVar_codecResolutionStrategy = _PigeonInternalProxyApiBaseCodec(
     pigeon_instanceManager,
   );
 
@@ -5449,8 +5420,8 @@ class ResolutionStrategy extends PigeonInternalProxyApiBaseClass {
   }) {
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? binaryMessenger = pigeon_binaryMessenger;
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -5475,13 +5446,13 @@ class ResolutionStrategy extends PigeonInternalProxyApiBaseClass {
           try {
             (pigeon_instanceManager ?? PigeonInstanceManager.instance)
                 .addHostCreatedInstance(
-                  pigeon_newInstance?.call() ??
-                      ResolutionStrategy.pigeon_detached(
-                        pigeon_binaryMessenger: pigeon_binaryMessenger,
-                        pigeon_instanceManager: pigeon_instanceManager,
-                      ),
-                  arg_pigeon_instanceIdentifier!,
-                );
+              pigeon_newInstance?.call() ??
+                  ResolutionStrategy.pigeon_detached(
+                    pigeon_binaryMessenger: pigeon_binaryMessenger,
+                    pigeon_instanceManager: pigeon_instanceManager,
+                  ),
+              arg_pigeon_instanceIdentifier!,
+            );
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
@@ -5640,8 +5611,8 @@ class ResolutionSelector extends PigeonInternalProxyApiBaseClass {
     this.resolutionStrategy,
     AspectRatioStrategy? aspectRatioStrategy,
   }) {
-    final int pigeonVar_instanceIdentifier = pigeon_instanceManager
-        .addDartCreatedInstance(this);
+    final int pigeonVar_instanceIdentifier =
+        pigeon_instanceManager.addDartCreatedInstance(this);
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _pigeonVar_codecResolutionSelector;
     final BinaryMessenger? pigeonVar_binaryMessenger = pigeon_binaryMessenger;
@@ -5652,13 +5623,13 @@ class ResolutionSelector extends PigeonInternalProxyApiBaseClass {
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel
-        .send(<Object?>[
-          pigeonVar_instanceIdentifier,
-          resolutionFilter,
-          resolutionStrategy,
-          aspectRatioStrategy,
-        ]);
+    final Future<Object?> pigeonVar_sendFuture =
+        pigeonVar_channel.send(<Object?>[
+      pigeonVar_instanceIdentifier,
+      resolutionFilter,
+      resolutionStrategy,
+      aspectRatioStrategy,
+    ]);
     () async {
       final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
       if (pigeonVar_replyList == null) {
@@ -5688,7 +5659,7 @@ class ResolutionSelector extends PigeonInternalProxyApiBaseClass {
   });
 
   late final _PigeonInternalProxyApiBaseCodec
-  _pigeonVar_codecResolutionSelector = _PigeonInternalProxyApiBaseCodec(
+      _pigeonVar_codecResolutionSelector = _PigeonInternalProxyApiBaseCodec(
     pigeon_instanceManager,
   );
 
@@ -5705,13 +5676,12 @@ class ResolutionSelector extends PigeonInternalProxyApiBaseClass {
     ResolutionSelector Function(
       ResolutionFilter? resolutionFilter,
       ResolutionStrategy? resolutionStrategy,
-    )?
-    pigeon_newInstance,
+    )? pigeon_newInstance,
   }) {
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? binaryMessenger = pigeon_binaryMessenger;
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -5740,18 +5710,18 @@ class ResolutionSelector extends PigeonInternalProxyApiBaseClass {
           try {
             (pigeon_instanceManager ?? PigeonInstanceManager.instance)
                 .addHostCreatedInstance(
-                  pigeon_newInstance?.call(
-                        arg_resolutionFilter,
-                        arg_resolutionStrategy,
-                      ) ??
-                      ResolutionSelector.pigeon_detached(
-                        pigeon_binaryMessenger: pigeon_binaryMessenger,
-                        pigeon_instanceManager: pigeon_instanceManager,
-                        resolutionFilter: arg_resolutionFilter,
-                        resolutionStrategy: arg_resolutionStrategy,
-                      ),
-                  arg_pigeon_instanceIdentifier!,
-                );
+              pigeon_newInstance?.call(
+                    arg_resolutionFilter,
+                    arg_resolutionStrategy,
+                  ) ??
+                  ResolutionSelector.pigeon_detached(
+                    pigeon_binaryMessenger: pigeon_binaryMessenger,
+                    pigeon_instanceManager: pigeon_instanceManager,
+                    resolutionFilter: arg_resolutionFilter,
+                    resolutionStrategy: arg_resolutionStrategy,
+                  ),
+              arg_pigeon_instanceIdentifier!,
+            );
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
@@ -5848,8 +5818,8 @@ class AspectRatioStrategy extends PigeonInternalProxyApiBaseClass {
     required AspectRatio preferredAspectRatio,
     required AspectRatioStrategyFallbackRule fallbackRule,
   }) {
-    final int pigeonVar_instanceIdentifier = pigeon_instanceManager
-        .addDartCreatedInstance(this);
+    final int pigeonVar_instanceIdentifier =
+        pigeon_instanceManager.addDartCreatedInstance(this);
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _pigeonVar_codecAspectRatioStrategy;
     final BinaryMessenger? pigeonVar_binaryMessenger = pigeon_binaryMessenger;
@@ -5894,7 +5864,7 @@ class AspectRatioStrategy extends PigeonInternalProxyApiBaseClass {
   });
 
   late final _PigeonInternalProxyApiBaseCodec
-  _pigeonVar_codecAspectRatioStrategy = _PigeonInternalProxyApiBaseCodec(
+      _pigeonVar_codecAspectRatioStrategy = _PigeonInternalProxyApiBaseCodec(
     pigeon_instanceManager,
   );
 
@@ -5928,8 +5898,8 @@ class AspectRatioStrategy extends PigeonInternalProxyApiBaseClass {
   }) {
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? binaryMessenger = pigeon_binaryMessenger;
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -5954,13 +5924,13 @@ class AspectRatioStrategy extends PigeonInternalProxyApiBaseClass {
           try {
             (pigeon_instanceManager ?? PigeonInstanceManager.instance)
                 .addHostCreatedInstance(
-                  pigeon_newInstance?.call() ??
-                      AspectRatioStrategy.pigeon_detached(
-                        pigeon_binaryMessenger: pigeon_binaryMessenger,
-                        pigeon_instanceManager: pigeon_instanceManager,
-                      ),
-                  arg_pigeon_instanceIdentifier!,
-                );
+              pigeon_newInstance?.call() ??
+                  AspectRatioStrategy.pigeon_detached(
+                    pigeon_binaryMessenger: pigeon_binaryMessenger,
+                    pigeon_instanceManager: pigeon_instanceManager,
+                  ),
+              arg_pigeon_instanceIdentifier!,
+            );
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
@@ -6151,12 +6121,12 @@ class CameraState extends PigeonInternalProxyApiBaseClass {
     BinaryMessenger? pigeon_binaryMessenger,
     PigeonInstanceManager? pigeon_instanceManager,
     CameraState Function(CameraStateType type, CameraStateStateError? error)?
-    pigeon_newInstance,
+        pigeon_newInstance,
   }) {
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? binaryMessenger = pigeon_binaryMessenger;
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -6188,15 +6158,15 @@ class CameraState extends PigeonInternalProxyApiBaseClass {
           try {
             (pigeon_instanceManager ?? PigeonInstanceManager.instance)
                 .addHostCreatedInstance(
-                  pigeon_newInstance?.call(arg_type!, arg_error) ??
-                      CameraState.pigeon_detached(
-                        pigeon_binaryMessenger: pigeon_binaryMessenger,
-                        pigeon_instanceManager: pigeon_instanceManager,
-                        type: arg_type!,
-                        error: arg_error,
-                      ),
-                  arg_pigeon_instanceIdentifier!,
-                );
+              pigeon_newInstance?.call(arg_type!, arg_error) ??
+                  CameraState.pigeon_detached(
+                    pigeon_binaryMessenger: pigeon_binaryMessenger,
+                    pigeon_instanceManager: pigeon_instanceManager,
+                    type: arg_type!,
+                    error: arg_error,
+                  ),
+              arg_pigeon_instanceIdentifier!,
+            );
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
@@ -6251,13 +6221,12 @@ class ExposureState extends PigeonInternalProxyApiBaseClass {
     ExposureState Function(
       CameraIntegerRange exposureCompensationRange,
       double exposureCompensationStep,
-    )?
-    pigeon_newInstance,
+    )? pigeon_newInstance,
   }) {
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? binaryMessenger = pigeon_binaryMessenger;
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -6293,19 +6262,18 @@ class ExposureState extends PigeonInternalProxyApiBaseClass {
           try {
             (pigeon_instanceManager ?? PigeonInstanceManager.instance)
                 .addHostCreatedInstance(
-                  pigeon_newInstance?.call(
-                        arg_exposureCompensationRange!,
-                        arg_exposureCompensationStep!,
-                      ) ??
-                      ExposureState.pigeon_detached(
-                        pigeon_binaryMessenger: pigeon_binaryMessenger,
-                        pigeon_instanceManager: pigeon_instanceManager,
-                        exposureCompensationRange:
-                            arg_exposureCompensationRange!,
-                        exposureCompensationStep: arg_exposureCompensationStep!,
-                      ),
-                  arg_pigeon_instanceIdentifier!,
-                );
+              pigeon_newInstance?.call(
+                    arg_exposureCompensationRange!,
+                    arg_exposureCompensationStep!,
+                  ) ??
+                  ExposureState.pigeon_detached(
+                    pigeon_binaryMessenger: pigeon_binaryMessenger,
+                    pigeon_instanceManager: pigeon_instanceManager,
+                    exposureCompensationRange: arg_exposureCompensationRange!,
+                    exposureCompensationStep: arg_exposureCompensationStep!,
+                  ),
+              arg_pigeon_instanceIdentifier!,
+            );
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
@@ -6357,12 +6325,12 @@ class ZoomState extends PigeonInternalProxyApiBaseClass {
     BinaryMessenger? pigeon_binaryMessenger,
     PigeonInstanceManager? pigeon_instanceManager,
     ZoomState Function(double minZoomRatio, double maxZoomRatio)?
-    pigeon_newInstance,
+        pigeon_newInstance,
   }) {
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? binaryMessenger = pigeon_binaryMessenger;
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -6397,18 +6365,18 @@ class ZoomState extends PigeonInternalProxyApiBaseClass {
           try {
             (pigeon_instanceManager ?? PigeonInstanceManager.instance)
                 .addHostCreatedInstance(
-                  pigeon_newInstance?.call(
-                        arg_minZoomRatio!,
-                        arg_maxZoomRatio!,
-                      ) ??
-                      ZoomState.pigeon_detached(
-                        pigeon_binaryMessenger: pigeon_binaryMessenger,
-                        pigeon_instanceManager: pigeon_instanceManager,
-                        minZoomRatio: arg_minZoomRatio!,
-                        maxZoomRatio: arg_maxZoomRatio!,
-                      ),
-                  arg_pigeon_instanceIdentifier!,
-                );
+              pigeon_newInstance?.call(
+                    arg_minZoomRatio!,
+                    arg_maxZoomRatio!,
+                  ) ??
+                  ZoomState.pigeon_detached(
+                    pigeon_binaryMessenger: pigeon_binaryMessenger,
+                    pigeon_instanceManager: pigeon_instanceManager,
+                    minZoomRatio: arg_minZoomRatio!,
+                    maxZoomRatio: arg_maxZoomRatio!,
+                  ),
+              arg_pigeon_instanceIdentifier!,
+            );
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
@@ -6473,8 +6441,8 @@ class ImageAnalysis extends UseCase {
     CameraIntegerRange? targetFpsRange,
     int? outputImageFormat,
   }) : super.pigeon_detached() {
-    final int pigeonVar_instanceIdentifier = pigeon_instanceManager
-        .addDartCreatedInstance(this);
+    final int pigeonVar_instanceIdentifier =
+        pigeon_instanceManager.addDartCreatedInstance(this);
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _pigeonVar_codecImageAnalysis;
     final BinaryMessenger? pigeonVar_binaryMessenger = pigeon_binaryMessenger;
@@ -6485,14 +6453,14 @@ class ImageAnalysis extends UseCase {
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel
-        .send(<Object?>[
-          pigeonVar_instanceIdentifier,
-          resolutionSelector,
-          targetRotation,
-          targetFpsRange,
-          outputImageFormat,
-        ]);
+    final Future<Object?> pigeonVar_sendFuture =
+        pigeonVar_channel.send(<Object?>[
+      pigeonVar_instanceIdentifier,
+      resolutionSelector,
+      targetRotation,
+      targetFpsRange,
+      outputImageFormat,
+    ]);
     () async {
       final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
       if (pigeonVar_replyList == null) {
@@ -6530,12 +6498,12 @@ class ImageAnalysis extends UseCase {
     BinaryMessenger? pigeon_binaryMessenger,
     PigeonInstanceManager? pigeon_instanceManager,
     ImageAnalysis Function(ResolutionSelector? resolutionSelector)?
-    pigeon_newInstance,
+        pigeon_newInstance,
   }) {
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? binaryMessenger = pigeon_binaryMessenger;
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -6562,14 +6530,14 @@ class ImageAnalysis extends UseCase {
           try {
             (pigeon_instanceManager ?? PigeonInstanceManager.instance)
                 .addHostCreatedInstance(
-                  pigeon_newInstance?.call(arg_resolutionSelector) ??
-                      ImageAnalysis.pigeon_detached(
-                        pigeon_binaryMessenger: pigeon_binaryMessenger,
-                        pigeon_instanceManager: pigeon_instanceManager,
-                        resolutionSelector: arg_resolutionSelector,
-                      ),
-                  arg_pigeon_instanceIdentifier!,
-                );
+              pigeon_newInstance?.call(arg_resolutionSelector) ??
+                  ImageAnalysis.pigeon_detached(
+                    pigeon_binaryMessenger: pigeon_binaryMessenger,
+                    pigeon_instanceManager: pigeon_instanceManager,
+                    resolutionSelector: arg_resolutionSelector,
+                  ),
+              arg_pigeon_instanceIdentifier!,
+            );
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
@@ -6705,8 +6673,8 @@ class Analyzer extends PigeonInternalProxyApiBaseClass {
     super.pigeon_instanceManager,
     required this.analyze,
   }) {
-    final int pigeonVar_instanceIdentifier = pigeon_instanceManager
-        .addDartCreatedInstance(this);
+    final int pigeonVar_instanceIdentifier =
+        pigeon_instanceManager.addDartCreatedInstance(this);
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _pigeonVar_codecAnalyzer;
     final BinaryMessenger? pigeonVar_binaryMessenger = pigeon_binaryMessenger;
@@ -6779,8 +6747,8 @@ class Analyzer extends PigeonInternalProxyApiBaseClass {
   }) {
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? binaryMessenger = pigeon_binaryMessenger;
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -6858,12 +6826,12 @@ class CameraStateStateError extends PigeonInternalProxyApiBaseClass {
     BinaryMessenger? pigeon_binaryMessenger,
     PigeonInstanceManager? pigeon_instanceManager,
     CameraStateStateError Function(CameraStateErrorCode code)?
-    pigeon_newInstance,
+        pigeon_newInstance,
   }) {
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? binaryMessenger = pigeon_binaryMessenger;
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -6894,14 +6862,14 @@ class CameraStateStateError extends PigeonInternalProxyApiBaseClass {
           try {
             (pigeon_instanceManager ?? PigeonInstanceManager.instance)
                 .addHostCreatedInstance(
-                  pigeon_newInstance?.call(arg_code!) ??
-                      CameraStateStateError.pigeon_detached(
-                        pigeon_binaryMessenger: pigeon_binaryMessenger,
-                        pigeon_instanceManager: pigeon_instanceManager,
-                        code: arg_code!,
-                      ),
-                  arg_pigeon_instanceIdentifier!,
-                );
+              pigeon_newInstance?.call(arg_code!) ??
+                  CameraStateStateError.pigeon_detached(
+                    pigeon_binaryMessenger: pigeon_binaryMessenger,
+                    pigeon_instanceManager: pigeon_instanceManager,
+                    code: arg_code!,
+                  ),
+              arg_pigeon_instanceIdentifier!,
+            );
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
@@ -6958,8 +6926,8 @@ class LiveData extends PigeonInternalProxyApiBaseClass {
   }) {
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? binaryMessenger = pigeon_binaryMessenger;
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -6990,14 +6958,14 @@ class LiveData extends PigeonInternalProxyApiBaseClass {
           try {
             (pigeon_instanceManager ?? PigeonInstanceManager.instance)
                 .addHostCreatedInstance(
-                  pigeon_newInstance?.call(arg_type!) ??
-                      LiveData.pigeon_detached(
-                        pigeon_binaryMessenger: pigeon_binaryMessenger,
-                        pigeon_instanceManager: pigeon_instanceManager,
-                        type: arg_type!,
-                      ),
-                  arg_pigeon_instanceIdentifier!,
-                );
+              pigeon_newInstance?.call(arg_type!) ??
+                  LiveData.pigeon_detached(
+                    pigeon_binaryMessenger: pigeon_binaryMessenger,
+                    pigeon_instanceManager: pigeon_instanceManager,
+                    type: arg_type!,
+                  ),
+              arg_pigeon_instanceIdentifier!,
+            );
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
@@ -7146,8 +7114,8 @@ class ImageProxy extends PigeonInternalProxyApiBaseClass {
   }) {
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? binaryMessenger = pigeon_binaryMessenger;
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -7187,20 +7155,20 @@ class ImageProxy extends PigeonInternalProxyApiBaseClass {
           try {
             (pigeon_instanceManager ?? PigeonInstanceManager.instance)
                 .addHostCreatedInstance(
-                  pigeon_newInstance?.call(
-                        arg_format!,
-                        arg_width!,
-                        arg_height!,
-                      ) ??
-                      ImageProxy.pigeon_detached(
-                        pigeon_binaryMessenger: pigeon_binaryMessenger,
-                        pigeon_instanceManager: pigeon_instanceManager,
-                        format: arg_format!,
-                        width: arg_width!,
-                        height: arg_height!,
-                      ),
-                  arg_pigeon_instanceIdentifier!,
-                );
+              pigeon_newInstance?.call(
+                    arg_format!,
+                    arg_width!,
+                    arg_height!,
+                  ) ??
+                  ImageProxy.pigeon_detached(
+                    pigeon_binaryMessenger: pigeon_binaryMessenger,
+                    pigeon_instanceManager: pigeon_instanceManager,
+                    format: arg_format!,
+                    width: arg_width!,
+                    height: arg_height!,
+                  ),
+              arg_pigeon_instanceIdentifier!,
+            );
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
@@ -7312,8 +7280,8 @@ class ImageProxyUtils extends PigeonInternalProxyApiBaseClass {
   }) {
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? binaryMessenger = pigeon_binaryMessenger;
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -7338,13 +7306,13 @@ class ImageProxyUtils extends PigeonInternalProxyApiBaseClass {
           try {
             (pigeon_instanceManager ?? PigeonInstanceManager.instance)
                 .addHostCreatedInstance(
-                  pigeon_newInstance?.call() ??
-                      ImageProxyUtils.pigeon_detached(
-                        pigeon_binaryMessenger: pigeon_binaryMessenger,
-                        pigeon_instanceManager: pigeon_instanceManager,
-                      ),
-                  arg_pigeon_instanceIdentifier!,
-                );
+              pigeon_newInstance?.call() ??
+                  ImageProxyUtils.pigeon_detached(
+                    pigeon_binaryMessenger: pigeon_binaryMessenger,
+                    pigeon_instanceManager: pigeon_instanceManager,
+                  ),
+              arg_pigeon_instanceIdentifier!,
+            );
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
@@ -7375,8 +7343,8 @@ class ImageProxyUtils extends PigeonInternalProxyApiBaseClass {
     }
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? pigeonVar_binaryMessenger = pigeon_binaryMessenger;
     const pigeonVar_channelName =
         'dev.flutter.pigeon.camera_android_camerax.ImageProxyUtils.getNv21Buffer';
@@ -7448,12 +7416,12 @@ class PlaneProxy extends PigeonInternalProxyApiBaseClass {
     BinaryMessenger? pigeon_binaryMessenger,
     PigeonInstanceManager? pigeon_instanceManager,
     PlaneProxy Function(Uint8List buffer, int pixelStride, int rowStride)?
-    pigeon_newInstance,
+        pigeon_newInstance,
   }) {
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? binaryMessenger = pigeon_binaryMessenger;
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -7493,20 +7461,20 @@ class PlaneProxy extends PigeonInternalProxyApiBaseClass {
           try {
             (pigeon_instanceManager ?? PigeonInstanceManager.instance)
                 .addHostCreatedInstance(
-                  pigeon_newInstance?.call(
-                        arg_buffer!,
-                        arg_pixelStride!,
-                        arg_rowStride!,
-                      ) ??
-                      PlaneProxy.pigeon_detached(
-                        pigeon_binaryMessenger: pigeon_binaryMessenger,
-                        pigeon_instanceManager: pigeon_instanceManager,
-                        buffer: arg_buffer!,
-                        pixelStride: arg_pixelStride!,
-                        rowStride: arg_rowStride!,
-                      ),
-                  arg_pigeon_instanceIdentifier!,
-                );
+              pigeon_newInstance?.call(
+                    arg_buffer!,
+                    arg_pixelStride!,
+                    arg_rowStride!,
+                  ) ??
+                  PlaneProxy.pigeon_detached(
+                    pigeon_binaryMessenger: pigeon_binaryMessenger,
+                    pigeon_instanceManager: pigeon_instanceManager,
+                    buffer: arg_buffer!,
+                    pixelStride: arg_pixelStride!,
+                    rowStride: arg_rowStride!,
+                  ),
+              arg_pigeon_instanceIdentifier!,
+            );
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
@@ -7566,8 +7534,8 @@ class QualitySelector extends PigeonInternalProxyApiBaseClass {
     required VideoQuality quality,
     FallbackStrategy? fallbackStrategy,
   }) {
-    final int pigeonVar_instanceIdentifier = pigeon_instanceManager
-        .addDartCreatedInstance(this);
+    final int pigeonVar_instanceIdentifier =
+        pigeon_instanceManager.addDartCreatedInstance(this);
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _pigeonVar_codecQualitySelector;
     final BinaryMessenger? pigeonVar_binaryMessenger = pigeon_binaryMessenger;
@@ -7626,8 +7594,8 @@ class QualitySelector extends PigeonInternalProxyApiBaseClass {
     required List<VideoQuality> qualities,
     FallbackStrategy? fallbackStrategy,
   }) {
-    final int pigeonVar_instanceIdentifier = pigeon_instanceManager
-        .addDartCreatedInstance(this);
+    final int pigeonVar_instanceIdentifier =
+        pigeon_instanceManager.addDartCreatedInstance(this);
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _pigeonVar_codecQualitySelector;
     final BinaryMessenger? pigeonVar_binaryMessenger = pigeon_binaryMessenger;
@@ -7678,8 +7646,8 @@ class QualitySelector extends PigeonInternalProxyApiBaseClass {
   }) {
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? binaryMessenger = pigeon_binaryMessenger;
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -7704,13 +7672,13 @@ class QualitySelector extends PigeonInternalProxyApiBaseClass {
           try {
             (pigeon_instanceManager ?? PigeonInstanceManager.instance)
                 .addHostCreatedInstance(
-                  pigeon_newInstance?.call() ??
-                      QualitySelector.pigeon_detached(
-                        pigeon_binaryMessenger: pigeon_binaryMessenger,
-                        pigeon_instanceManager: pigeon_instanceManager,
-                      ),
-                  arg_pigeon_instanceIdentifier!,
-                );
+              pigeon_newInstance?.call() ??
+                  QualitySelector.pigeon_detached(
+                    pigeon_binaryMessenger: pigeon_binaryMessenger,
+                    pigeon_instanceManager: pigeon_instanceManager,
+                  ),
+              arg_pigeon_instanceIdentifier!,
+            );
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
@@ -7739,8 +7707,8 @@ class QualitySelector extends PigeonInternalProxyApiBaseClass {
     }
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? pigeonVar_binaryMessenger = pigeon_binaryMessenger;
     const pigeonVar_channelName =
         'dev.flutter.pigeon.camera_android_camerax.QualitySelector.getResolution';
@@ -7808,8 +7776,8 @@ class FallbackStrategy extends PigeonInternalProxyApiBaseClass {
     super.pigeon_instanceManager,
     required VideoQuality quality,
   }) {
-    final int pigeonVar_instanceIdentifier = pigeon_instanceManager
-        .addDartCreatedInstance(this);
+    final int pigeonVar_instanceIdentifier =
+        pigeon_instanceManager.addDartCreatedInstance(this);
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _pigeonVar_codecFallbackStrategy;
     final BinaryMessenger? pigeonVar_binaryMessenger = pigeon_binaryMessenger;
@@ -7866,8 +7834,8 @@ class FallbackStrategy extends PigeonInternalProxyApiBaseClass {
     super.pigeon_instanceManager,
     required VideoQuality quality,
   }) {
-    final int pigeonVar_instanceIdentifier = pigeon_instanceManager
-        .addDartCreatedInstance(this);
+    final int pigeonVar_instanceIdentifier =
+        pigeon_instanceManager.addDartCreatedInstance(this);
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _pigeonVar_codecFallbackStrategy;
     final BinaryMessenger? pigeonVar_binaryMessenger = pigeon_binaryMessenger;
@@ -7924,8 +7892,8 @@ class FallbackStrategy extends PigeonInternalProxyApiBaseClass {
     super.pigeon_instanceManager,
     required VideoQuality quality,
   }) {
-    final int pigeonVar_instanceIdentifier = pigeon_instanceManager
-        .addDartCreatedInstance(this);
+    final int pigeonVar_instanceIdentifier =
+        pigeon_instanceManager.addDartCreatedInstance(this);
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _pigeonVar_codecFallbackStrategy;
     final BinaryMessenger? pigeonVar_binaryMessenger = pigeon_binaryMessenger;
@@ -7982,8 +7950,8 @@ class FallbackStrategy extends PigeonInternalProxyApiBaseClass {
     super.pigeon_instanceManager,
     required VideoQuality quality,
   }) {
-    final int pigeonVar_instanceIdentifier = pigeon_instanceManager
-        .addDartCreatedInstance(this);
+    final int pigeonVar_instanceIdentifier =
+        pigeon_instanceManager.addDartCreatedInstance(this);
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _pigeonVar_codecFallbackStrategy;
     final BinaryMessenger? pigeonVar_binaryMessenger = pigeon_binaryMessenger;
@@ -8034,8 +8002,8 @@ class FallbackStrategy extends PigeonInternalProxyApiBaseClass {
   }) {
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? binaryMessenger = pigeon_binaryMessenger;
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -8060,13 +8028,13 @@ class FallbackStrategy extends PigeonInternalProxyApiBaseClass {
           try {
             (pigeon_instanceManager ?? PigeonInstanceManager.instance)
                 .addHostCreatedInstance(
-                  pigeon_newInstance?.call() ??
-                      FallbackStrategy.pigeon_detached(
-                        pigeon_binaryMessenger: pigeon_binaryMessenger,
-                        pigeon_instanceManager: pigeon_instanceManager,
-                      ),
-                  arg_pigeon_instanceIdentifier!,
-                );
+              pigeon_newInstance?.call() ??
+                  FallbackStrategy.pigeon_detached(
+                    pigeon_binaryMessenger: pigeon_binaryMessenger,
+                    pigeon_instanceManager: pigeon_instanceManager,
+                  ),
+              arg_pigeon_instanceIdentifier!,
+            );
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
@@ -8116,8 +8084,8 @@ class CameraControl extends PigeonInternalProxyApiBaseClass {
   }) {
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? binaryMessenger = pigeon_binaryMessenger;
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -8142,13 +8110,13 @@ class CameraControl extends PigeonInternalProxyApiBaseClass {
           try {
             (pigeon_instanceManager ?? PigeonInstanceManager.instance)
                 .addHostCreatedInstance(
-                  pigeon_newInstance?.call() ??
-                      CameraControl.pigeon_detached(
-                        pigeon_binaryMessenger: pigeon_binaryMessenger,
-                        pigeon_instanceManager: pigeon_instanceManager,
-                      ),
-                  arg_pigeon_instanceIdentifier!,
-                );
+              pigeon_newInstance?.call() ??
+                  CameraControl.pigeon_detached(
+                    pigeon_binaryMessenger: pigeon_binaryMessenger,
+                    pigeon_instanceManager: pigeon_instanceManager,
+                  ),
+              arg_pigeon_instanceIdentifier!,
+            );
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
@@ -8348,8 +8316,8 @@ class FocusMeteringActionBuilder extends PigeonInternalProxyApiBaseClass {
     super.pigeon_instanceManager,
     required MeteringPoint point,
   }) {
-    final int pigeonVar_instanceIdentifier = pigeon_instanceManager
-        .addDartCreatedInstance(this);
+    final int pigeonVar_instanceIdentifier =
+        pigeon_instanceManager.addDartCreatedInstance(this);
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _pigeonVar_codecFocusMeteringActionBuilder;
     final BinaryMessenger? pigeonVar_binaryMessenger = pigeon_binaryMessenger;
@@ -8408,8 +8376,8 @@ class FocusMeteringActionBuilder extends PigeonInternalProxyApiBaseClass {
     required MeteringPoint point,
     required MeteringMode mode,
   }) {
-    final int pigeonVar_instanceIdentifier = pigeon_instanceManager
-        .addDartCreatedInstance(this);
+    final int pigeonVar_instanceIdentifier =
+        pigeon_instanceManager.addDartCreatedInstance(this);
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _pigeonVar_codecFocusMeteringActionBuilder;
     final BinaryMessenger? pigeonVar_binaryMessenger = pigeon_binaryMessenger;
@@ -8450,7 +8418,8 @@ class FocusMeteringActionBuilder extends PigeonInternalProxyApiBaseClass {
   });
 
   late final _PigeonInternalProxyApiBaseCodec
-  _pigeonVar_codecFocusMeteringActionBuilder = _PigeonInternalProxyApiBaseCodec(
+      _pigeonVar_codecFocusMeteringActionBuilder =
+      _PigeonInternalProxyApiBaseCodec(
     pigeon_instanceManager,
   );
 
@@ -8462,8 +8431,8 @@ class FocusMeteringActionBuilder extends PigeonInternalProxyApiBaseClass {
   }) {
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? binaryMessenger = pigeon_binaryMessenger;
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -8488,13 +8457,13 @@ class FocusMeteringActionBuilder extends PigeonInternalProxyApiBaseClass {
           try {
             (pigeon_instanceManager ?? PigeonInstanceManager.instance)
                 .addHostCreatedInstance(
-                  pigeon_newInstance?.call() ??
-                      FocusMeteringActionBuilder.pigeon_detached(
-                        pigeon_binaryMessenger: pigeon_binaryMessenger,
-                        pigeon_instanceManager: pigeon_instanceManager,
-                      ),
-                  arg_pigeon_instanceIdentifier!,
-                );
+              pigeon_newInstance?.call() ??
+                  FocusMeteringActionBuilder.pigeon_detached(
+                    pigeon_binaryMessenger: pigeon_binaryMessenger,
+                    pigeon_instanceManager: pigeon_instanceManager,
+                  ),
+              arg_pigeon_instanceIdentifier!,
+            );
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
@@ -8677,13 +8646,12 @@ class FocusMeteringAction extends PigeonInternalProxyApiBaseClass {
       List<MeteringPoint> meteringPointsAf,
       List<MeteringPoint> meteringPointsAwb,
       bool isAutoCancelEnabled,
-    )?
-    pigeon_newInstance,
+    )? pigeon_newInstance,
   }) {
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? binaryMessenger = pigeon_binaryMessenger;
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -8731,22 +8699,22 @@ class FocusMeteringAction extends PigeonInternalProxyApiBaseClass {
           try {
             (pigeon_instanceManager ?? PigeonInstanceManager.instance)
                 .addHostCreatedInstance(
-                  pigeon_newInstance?.call(
-                        arg_meteringPointsAe!,
-                        arg_meteringPointsAf!,
-                        arg_meteringPointsAwb!,
-                        arg_isAutoCancelEnabled!,
-                      ) ??
-                      FocusMeteringAction.pigeon_detached(
-                        pigeon_binaryMessenger: pigeon_binaryMessenger,
-                        pigeon_instanceManager: pigeon_instanceManager,
-                        meteringPointsAe: arg_meteringPointsAe!,
-                        meteringPointsAf: arg_meteringPointsAf!,
-                        meteringPointsAwb: arg_meteringPointsAwb!,
-                        isAutoCancelEnabled: arg_isAutoCancelEnabled!,
-                      ),
-                  arg_pigeon_instanceIdentifier!,
-                );
+              pigeon_newInstance?.call(
+                    arg_meteringPointsAe!,
+                    arg_meteringPointsAf!,
+                    arg_meteringPointsAwb!,
+                    arg_isAutoCancelEnabled!,
+                  ) ??
+                  FocusMeteringAction.pigeon_detached(
+                    pigeon_binaryMessenger: pigeon_binaryMessenger,
+                    pigeon_instanceManager: pigeon_instanceManager,
+                    meteringPointsAe: arg_meteringPointsAe!,
+                    meteringPointsAf: arg_meteringPointsAf!,
+                    meteringPointsAwb: arg_meteringPointsAwb!,
+                    isAutoCancelEnabled: arg_isAutoCancelEnabled!,
+                  ),
+              arg_pigeon_instanceIdentifier!,
+            );
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
@@ -8799,8 +8767,8 @@ class FocusMeteringResult extends PigeonInternalProxyApiBaseClass {
   }) {
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? binaryMessenger = pigeon_binaryMessenger;
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -8830,14 +8798,14 @@ class FocusMeteringResult extends PigeonInternalProxyApiBaseClass {
           try {
             (pigeon_instanceManager ?? PigeonInstanceManager.instance)
                 .addHostCreatedInstance(
-                  pigeon_newInstance?.call(arg_isFocusSuccessful!) ??
-                      FocusMeteringResult.pigeon_detached(
-                        pigeon_binaryMessenger: pigeon_binaryMessenger,
-                        pigeon_instanceManager: pigeon_instanceManager,
-                        isFocusSuccessful: arg_isFocusSuccessful!,
-                      ),
-                  arg_pigeon_instanceIdentifier!,
-                );
+              pigeon_newInstance?.call(arg_isFocusSuccessful!) ??
+                  FocusMeteringResult.pigeon_detached(
+                    pigeon_binaryMessenger: pigeon_binaryMessenger,
+                    pigeon_instanceManager: pigeon_instanceManager,
+                    isFocusSuccessful: arg_isFocusSuccessful!,
+                  ),
+              arg_pigeon_instanceIdentifier!,
+            );
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
@@ -8901,8 +8869,8 @@ class CaptureRequest extends PigeonInternalProxyApiBaseClass {
   }) {
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? binaryMessenger = pigeon_binaryMessenger;
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -8927,13 +8895,13 @@ class CaptureRequest extends PigeonInternalProxyApiBaseClass {
           try {
             (pigeon_instanceManager ?? PigeonInstanceManager.instance)
                 .addHostCreatedInstance(
-                  pigeon_newInstance?.call() ??
-                      CaptureRequest.pigeon_detached(
-                        pigeon_binaryMessenger: pigeon_binaryMessenger,
-                        pigeon_instanceManager: pigeon_instanceManager,
-                      ),
-                  arg_pigeon_instanceIdentifier!,
-                );
+              pigeon_newInstance?.call() ??
+                  CaptureRequest.pigeon_detached(
+                    pigeon_binaryMessenger: pigeon_binaryMessenger,
+                    pigeon_instanceManager: pigeon_instanceManager,
+                  ),
+              arg_pigeon_instanceIdentifier!,
+            );
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
@@ -9015,8 +8983,8 @@ class CaptureRequestKey extends PigeonInternalProxyApiBaseClass {
   }) {
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? binaryMessenger = pigeon_binaryMessenger;
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -9041,13 +9009,13 @@ class CaptureRequestKey extends PigeonInternalProxyApiBaseClass {
           try {
             (pigeon_instanceManager ?? PigeonInstanceManager.instance)
                 .addHostCreatedInstance(
-                  pigeon_newInstance?.call() ??
-                      CaptureRequestKey.pigeon_detached(
-                        pigeon_binaryMessenger: pigeon_binaryMessenger,
-                        pigeon_instanceManager: pigeon_instanceManager,
-                      ),
-                  arg_pigeon_instanceIdentifier!,
-                );
+              pigeon_newInstance?.call() ??
+                  CaptureRequestKey.pigeon_detached(
+                    pigeon_binaryMessenger: pigeon_binaryMessenger,
+                    pigeon_instanceManager: pigeon_instanceManager,
+                  ),
+              arg_pigeon_instanceIdentifier!,
+            );
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
@@ -9095,8 +9063,8 @@ class CaptureRequestOptions extends PigeonInternalProxyApiBaseClass {
     super.pigeon_instanceManager,
     required Map<CaptureRequestKey, Object?> options,
   }) {
-    final int pigeonVar_instanceIdentifier = pigeon_instanceManager
-        .addDartCreatedInstance(this);
+    final int pigeonVar_instanceIdentifier =
+        pigeon_instanceManager.addDartCreatedInstance(this);
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _pigeonVar_codecCaptureRequestOptions;
     final BinaryMessenger? pigeonVar_binaryMessenger = pigeon_binaryMessenger;
@@ -9137,7 +9105,7 @@ class CaptureRequestOptions extends PigeonInternalProxyApiBaseClass {
   });
 
   late final _PigeonInternalProxyApiBaseCodec
-  _pigeonVar_codecCaptureRequestOptions = _PigeonInternalProxyApiBaseCodec(
+      _pigeonVar_codecCaptureRequestOptions = _PigeonInternalProxyApiBaseCodec(
     pigeon_instanceManager,
   );
 
@@ -9149,8 +9117,8 @@ class CaptureRequestOptions extends PigeonInternalProxyApiBaseClass {
   }) {
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? binaryMessenger = pigeon_binaryMessenger;
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -9175,13 +9143,13 @@ class CaptureRequestOptions extends PigeonInternalProxyApiBaseClass {
           try {
             (pigeon_instanceManager ?? PigeonInstanceManager.instance)
                 .addHostCreatedInstance(
-                  pigeon_newInstance?.call() ??
-                      CaptureRequestOptions.pigeon_detached(
-                        pigeon_binaryMessenger: pigeon_binaryMessenger,
-                        pigeon_instanceManager: pigeon_instanceManager,
-                      ),
-                  arg_pigeon_instanceIdentifier!,
-                );
+              pigeon_newInstance?.call() ??
+                  CaptureRequestOptions.pigeon_detached(
+                    pigeon_binaryMessenger: pigeon_binaryMessenger,
+                    pigeon_instanceManager: pigeon_instanceManager,
+                  ),
+              arg_pigeon_instanceIdentifier!,
+            );
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
@@ -9264,8 +9232,8 @@ class Camera2CameraControl extends PigeonInternalProxyApiBaseClass {
     super.pigeon_instanceManager,
     required CameraControl cameraControl,
   }) {
-    final int pigeonVar_instanceIdentifier = pigeon_instanceManager
-        .addDartCreatedInstance(this);
+    final int pigeonVar_instanceIdentifier =
+        pigeon_instanceManager.addDartCreatedInstance(this);
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _pigeonVar_codecCamera2CameraControl;
     final BinaryMessenger? pigeonVar_binaryMessenger = pigeon_binaryMessenger;
@@ -9306,7 +9274,7 @@ class Camera2CameraControl extends PigeonInternalProxyApiBaseClass {
   });
 
   late final _PigeonInternalProxyApiBaseCodec
-  _pigeonVar_codecCamera2CameraControl = _PigeonInternalProxyApiBaseCodec(
+      _pigeonVar_codecCamera2CameraControl = _PigeonInternalProxyApiBaseCodec(
     pigeon_instanceManager,
   );
 
@@ -9318,8 +9286,8 @@ class Camera2CameraControl extends PigeonInternalProxyApiBaseClass {
   }) {
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? binaryMessenger = pigeon_binaryMessenger;
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -9344,13 +9312,13 @@ class Camera2CameraControl extends PigeonInternalProxyApiBaseClass {
           try {
             (pigeon_instanceManager ?? PigeonInstanceManager.instance)
                 .addHostCreatedInstance(
-                  pigeon_newInstance?.call() ??
-                      Camera2CameraControl.pigeon_detached(
-                        pigeon_binaryMessenger: pigeon_binaryMessenger,
-                        pigeon_instanceManager: pigeon_instanceManager,
-                      ),
-                  arg_pigeon_instanceIdentifier!,
-                );
+              pigeon_newInstance?.call() ??
+                  Camera2CameraControl.pigeon_detached(
+                    pigeon_binaryMessenger: pigeon_binaryMessenger,
+                    pigeon_instanceManager: pigeon_instanceManager,
+                  ),
+              arg_pigeon_instanceIdentifier!,
+            );
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
@@ -9431,8 +9399,8 @@ class ResolutionFilter extends PigeonInternalProxyApiBaseClass {
     super.pigeon_instanceManager,
     required CameraSize preferredSize,
   }) {
-    final int pigeonVar_instanceIdentifier = pigeon_instanceManager
-        .addDartCreatedInstance(this);
+    final int pigeonVar_instanceIdentifier =
+        pigeon_instanceManager.addDartCreatedInstance(this);
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _pigeonVar_codecResolutionFilter;
     final BinaryMessenger? pigeonVar_binaryMessenger = pigeon_binaryMessenger;
@@ -9483,8 +9451,8 @@ class ResolutionFilter extends PigeonInternalProxyApiBaseClass {
   }) {
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? binaryMessenger = pigeon_binaryMessenger;
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -9509,13 +9477,13 @@ class ResolutionFilter extends PigeonInternalProxyApiBaseClass {
           try {
             (pigeon_instanceManager ?? PigeonInstanceManager.instance)
                 .addHostCreatedInstance(
-                  pigeon_newInstance?.call() ??
-                      ResolutionFilter.pigeon_detached(
-                        pigeon_binaryMessenger: pigeon_binaryMessenger,
-                        pigeon_instanceManager: pigeon_instanceManager,
-                      ),
-                  arg_pigeon_instanceIdentifier!,
-                );
+              pigeon_newInstance?.call() ??
+                  ResolutionFilter.pigeon_detached(
+                    pigeon_binaryMessenger: pigeon_binaryMessenger,
+                    pigeon_instanceManager: pigeon_instanceManager,
+                  ),
+              arg_pigeon_instanceIdentifier!,
+            );
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
@@ -9561,8 +9529,8 @@ class CameraCharacteristicsKey extends PigeonInternalProxyApiBaseClass {
   }) {
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? binaryMessenger = pigeon_binaryMessenger;
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -9587,13 +9555,13 @@ class CameraCharacteristicsKey extends PigeonInternalProxyApiBaseClass {
           try {
             (pigeon_instanceManager ?? PigeonInstanceManager.instance)
                 .addHostCreatedInstance(
-                  pigeon_newInstance?.call() ??
-                      CameraCharacteristicsKey.pigeon_detached(
-                        pigeon_binaryMessenger: pigeon_binaryMessenger,
-                        pigeon_instanceManager: pigeon_instanceManager,
-                      ),
-                  arg_pigeon_instanceIdentifier!,
-                );
+              pigeon_newInstance?.call() ??
+                  CameraCharacteristicsKey.pigeon_detached(
+                    pigeon_binaryMessenger: pigeon_binaryMessenger,
+                    pigeon_instanceManager: pigeon_instanceManager,
+                  ),
+              arg_pigeon_instanceIdentifier!,
+            );
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
@@ -9674,8 +9642,8 @@ class CameraCharacteristics extends PigeonInternalProxyApiBaseClass {
   }) {
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? binaryMessenger = pigeon_binaryMessenger;
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -9700,13 +9668,13 @@ class CameraCharacteristics extends PigeonInternalProxyApiBaseClass {
           try {
             (pigeon_instanceManager ?? PigeonInstanceManager.instance)
                 .addHostCreatedInstance(
-                  pigeon_newInstance?.call() ??
-                      CameraCharacteristics.pigeon_detached(
-                        pigeon_binaryMessenger: pigeon_binaryMessenger,
-                        pigeon_instanceManager: pigeon_instanceManager,
-                      ),
-                  arg_pigeon_instanceIdentifier!,
-                );
+              pigeon_newInstance?.call() ??
+                  CameraCharacteristics.pigeon_detached(
+                    pigeon_binaryMessenger: pigeon_binaryMessenger,
+                    pigeon_instanceManager: pigeon_instanceManager,
+                  ),
+              arg_pigeon_instanceIdentifier!,
+            );
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
@@ -9828,8 +9796,8 @@ class Camera2CameraInfo extends PigeonInternalProxyApiBaseClass {
     super.pigeon_instanceManager,
     required CameraInfo cameraInfo,
   }) {
-    final int pigeonVar_instanceIdentifier = pigeon_instanceManager
-        .addDartCreatedInstance(this);
+    final int pigeonVar_instanceIdentifier =
+        pigeon_instanceManager.addDartCreatedInstance(this);
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _pigeonVar_codecCamera2CameraInfo;
     final BinaryMessenger? pigeonVar_binaryMessenger = pigeon_binaryMessenger;
@@ -9870,7 +9838,7 @@ class Camera2CameraInfo extends PigeonInternalProxyApiBaseClass {
   });
 
   late final _PigeonInternalProxyApiBaseCodec
-  _pigeonVar_codecCamera2CameraInfo = _PigeonInternalProxyApiBaseCodec(
+      _pigeonVar_codecCamera2CameraInfo = _PigeonInternalProxyApiBaseCodec(
     pigeon_instanceManager,
   );
 
@@ -9882,8 +9850,8 @@ class Camera2CameraInfo extends PigeonInternalProxyApiBaseClass {
   }) {
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? binaryMessenger = pigeon_binaryMessenger;
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -9908,13 +9876,13 @@ class Camera2CameraInfo extends PigeonInternalProxyApiBaseClass {
           try {
             (pigeon_instanceManager ?? PigeonInstanceManager.instance)
                 .addHostCreatedInstance(
-                  pigeon_newInstance?.call() ??
-                      Camera2CameraInfo.pigeon_detached(
-                        pigeon_binaryMessenger: pigeon_binaryMessenger,
-                        pigeon_instanceManager: pigeon_instanceManager,
-                      ),
-                  arg_pigeon_instanceIdentifier!,
-                );
+              pigeon_newInstance?.call() ??
+                  Camera2CameraInfo.pigeon_detached(
+                    pigeon_binaryMessenger: pigeon_binaryMessenger,
+                    pigeon_instanceManager: pigeon_instanceManager,
+                  ),
+              arg_pigeon_instanceIdentifier!,
+            );
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
@@ -10015,7 +9983,7 @@ class MeteringPointFactory extends PigeonInternalProxyApiBaseClass {
   });
 
   late final _PigeonInternalProxyApiBaseCodec
-  _pigeonVar_codecMeteringPointFactory = _PigeonInternalProxyApiBaseCodec(
+      _pigeonVar_codecMeteringPointFactory = _PigeonInternalProxyApiBaseCodec(
     pigeon_instanceManager,
   );
 
@@ -10027,8 +9995,8 @@ class MeteringPointFactory extends PigeonInternalProxyApiBaseClass {
   }) {
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? binaryMessenger = pigeon_binaryMessenger;
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -10053,13 +10021,13 @@ class MeteringPointFactory extends PigeonInternalProxyApiBaseClass {
           try {
             (pigeon_instanceManager ?? PigeonInstanceManager.instance)
                 .addHostCreatedInstance(
-                  pigeon_newInstance?.call() ??
-                      MeteringPointFactory.pigeon_detached(
-                        pigeon_binaryMessenger: pigeon_binaryMessenger,
-                        pigeon_instanceManager: pigeon_instanceManager,
-                      ),
-                  arg_pigeon_instanceIdentifier!,
-                );
+              pigeon_newInstance?.call() ??
+                  MeteringPointFactory.pigeon_detached(
+                    pigeon_binaryMessenger: pigeon_binaryMessenger,
+                    pigeon_instanceManager: pigeon_instanceManager,
+                  ),
+              arg_pigeon_instanceIdentifier!,
+            );
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
@@ -10197,8 +10165,8 @@ class DisplayOrientedMeteringPointFactory extends MeteringPointFactory {
     required double width,
     required double height,
   }) : super.pigeon_detached() {
-    final int pigeonVar_instanceIdentifier = pigeon_instanceManager
-        .addDartCreatedInstance(this);
+    final int pigeonVar_instanceIdentifier =
+        pigeon_instanceManager.addDartCreatedInstance(this);
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _pigeonVar_codecDisplayOrientedMeteringPointFactory;
     final BinaryMessenger? pigeonVar_binaryMessenger = pigeon_binaryMessenger;
@@ -10239,7 +10207,7 @@ class DisplayOrientedMeteringPointFactory extends MeteringPointFactory {
   }) : super.pigeon_detached();
 
   late final _PigeonInternalProxyApiBaseCodec
-  _pigeonVar_codecDisplayOrientedMeteringPointFactory =
+      _pigeonVar_codecDisplayOrientedMeteringPointFactory =
       _PigeonInternalProxyApiBaseCodec(pigeon_instanceManager);
 
   static void pigeon_setUpMessageHandlers({
@@ -10250,8 +10218,8 @@ class DisplayOrientedMeteringPointFactory extends MeteringPointFactory {
   }) {
     final _PigeonInternalProxyApiBaseCodec pigeonChannelCodec =
         _PigeonInternalProxyApiBaseCodec(
-          pigeon_instanceManager ?? PigeonInstanceManager.instance,
-        );
+      pigeon_instanceManager ?? PigeonInstanceManager.instance,
+    );
     final BinaryMessenger? binaryMessenger = pigeon_binaryMessenger;
     {
       final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -10276,13 +10244,13 @@ class DisplayOrientedMeteringPointFactory extends MeteringPointFactory {
           try {
             (pigeon_instanceManager ?? PigeonInstanceManager.instance)
                 .addHostCreatedInstance(
-                  pigeon_newInstance?.call() ??
-                      DisplayOrientedMeteringPointFactory.pigeon_detached(
-                        pigeon_binaryMessenger: pigeon_binaryMessenger,
-                        pigeon_instanceManager: pigeon_instanceManager,
-                      ),
-                  arg_pigeon_instanceIdentifier!,
-                );
+              pigeon_newInstance?.call() ??
+                  DisplayOrientedMeteringPointFactory.pigeon_detached(
+                    pigeon_binaryMessenger: pigeon_binaryMessenger,
+                    pigeon_instanceManager: pigeon_instanceManager,
+                  ),
+              arg_pigeon_instanceIdentifier!,
+            );
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
