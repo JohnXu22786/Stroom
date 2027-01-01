@@ -2034,8 +2034,12 @@ rm -- "\$0"
     final installedVersion =
         (debugAppVersionOverride ?? appVersion).replaceFirst(RegExp(r'^v'), '');
     final failedVersion = version.replaceFirst(RegExp(r'^v'), '');
+    final installedVersionValue = _parseInstalledVersion(installedVersion);
+    final failedVersionValue = _parseInstalledVersion(failedVersion);
     if (failedVersion.isEmpty ||
-        failedVersion == installedVersion ||
+        failedVersionValue == null ||
+        (installedVersionValue != null &&
+            !(failedVersionValue > installedVersionValue)) ||
         (state.updateAttemptId != null && state.updateAttemptId != attemptId) ||
         state.isDownloading ||
         state.isVerifying ||

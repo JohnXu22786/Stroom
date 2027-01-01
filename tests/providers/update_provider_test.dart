@@ -905,6 +905,15 @@ void main() {
       );
       expect(notifier.state.updateAttemptId, isNull);
       expect(notifier.state.downloadError, isNull);
+      expect(
+        notifier.restoreFailedUpdateAttempt(
+          attemptId: 'older-attempt',
+          version: '0.2.13',
+          verificationFailed: false,
+        ),
+        false,
+      );
+      expect(notifier.state.updateAttemptId, isNull);
 
       UpdateNotifier.debugAppVersionOverride = '0.2.13';
       final staleUrlNotifier = UpdateNotifier(dio: _createFailingDio())
