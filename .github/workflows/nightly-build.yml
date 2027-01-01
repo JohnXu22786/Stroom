@@ -139,9 +139,9 @@ jobs:
           path: test-reports/
           retention-days: 7
 
-  # ── Linux Build ──────────────────────────────────────────────────────────
-  build-linux:
-    name: Build Linux
+  # ── Linux + Web Builds ───────────────────────────────────────────────────
+  build-linux-web:
+    name: Build Linux and Web
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -157,18 +157,6 @@ jobs:
       - run: flutter create --platforms=linux .
       - run: flutter pub get
       - run: flutter build linux --release
-
-  # ── Web Build ────────────────────────────────────────────────────────────
-  build-web:
-    name: Build Web
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: 3.47.8
-          cache: true
-          pub-cache: true
       - run: flutter pub get
       - name: Test Flutter Web payload filter
         run: python3 -m unittest discover -s tools/ci -p 'test_filter_flutter_web_payload.py' -v

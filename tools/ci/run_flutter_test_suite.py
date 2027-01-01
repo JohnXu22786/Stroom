@@ -361,39 +361,35 @@ FUNCTIONAL_SUITES: dict[str, tuple[str, ...]] = {
     ),
 }
 
-# Several product areas run together to share Flutter setup. UI checks run in
-# their own groups, while functional ownership remains attached to each test.
+# Several product areas run together to share Flutter setup. Functional
+# ownership remains attached to each test while these three CI groups share
+# one Flutter setup per runner.
 FUNCTIONAL_TO_CI_GROUP: dict[str, str] = {
-    "component-integrations": "component-integrations",
-    "chat-ai-core": "chat-ai-core",
-    "chat-ai-ui": "chat-ai-ui",
-    "files-data": "files-data",
-    "media-processing": "built-in-components",
-    "text-math": "built-in-components",
-    "tasks-workflow": "tasks-workflow",
-    "application-shared": "application-shared",
+    "component-integrations": "external-chat-ui",
+    "chat-ai-core": "core-taskflow-feature-ui",
+    "chat-ai-ui": "external-chat-ui",
+    "files-data": "builtin-app-files",
+    "media-processing": "builtin-app-files",
+    "text-math": "builtin-app-files",
+    "tasks-workflow": "core-taskflow-feature-ui",
+    "application-shared": "builtin-app-files",
 }
 
 # These tests require a browser runtime and are executed by dedicated Chrome
 # steps in .github/workflows/ci.yml, not by the native Flutter test runner.
 BROWSER_ONLY_TESTS: dict[str, str] = {
-    "task_flow/task_flow_scheduler_web_test.dart": "tasks-workflow",
-    "services/sse_client_web_connect_test.dart": "chat-ai-core",
-    "services/userscript_http_web_test.dart": "component-integrations",
-    "services/assistant_catalog_transport_web_test.dart": "component-integrations",
-    "utils/tts_storage_service_test.dart": "application-shared",
-    "utils/web_file_store_blob_web_test.dart": "built-in-components",
+    "task_flow/task_flow_scheduler_web_test.dart": "core-taskflow-feature-ui",
+    "services/sse_client_web_connect_test.dart": "core-taskflow-feature-ui",
+    "services/userscript_http_web_test.dart": "external-chat-ui",
+    "services/assistant_catalog_transport_web_test.dart": "external-chat-ui",
+    "utils/tts_storage_service_test.dart": "builtin-app-files",
+    "utils/web_file_store_blob_web_test.dart": "builtin-app-files",
 }
 
 CI_GROUPS: tuple[str, ...] = (
-    "component-integrations",
-    "built-in-components",
-    "chat-ai-core",
-    "tasks-workflow",
-    "files-data",
-    "application-shared",
-    "chat-ai-ui",
-    "feature-ui",
+    "external-chat-ui",
+    "core-taskflow-feature-ui",
+    "builtin-app-files",
 )
 
 
@@ -464,7 +460,7 @@ def discover_and_validate() -> dict[str, list[str]]:
             group = (
                 FUNCTIONAL_TO_CI_GROUP["chat-ai-ui"]
                 if functional_suite == "chat-ai-ui"
-                else "feature-ui"
+                else FUNCTIONAL_TO_CI_GROUP["tasks-workflow"]
             )
         else:
             group = FUNCTIONAL_TO_CI_GROUP[functional_suite]
