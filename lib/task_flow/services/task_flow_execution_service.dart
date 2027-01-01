@@ -22,6 +22,7 @@ import '../../providers/conversation_provider.dart';
 import '../../providers/locale_provider.dart';
 import '../../providers/provider_config.dart';
 import '../../providers/task_provider.dart';
+import '../../services/operation_log.dart';
 import '../../providers/tts_state_provider.dart';
 import '../models/block_type_definition.dart';
 import '../models/io_type.dart';
@@ -199,6 +200,7 @@ class TaskFlowExecutionService {
   final Map<String, Future<void>> _restoredBatchPredecessors = {};
   final Map<String, Completer<void>> _restoredBatchBarriers = {};
   final Map<String, Completer<void>> _pauseGates = {};
+  final Map<String, OperationLog> _operationLogs = {};
   final Map<String, int> _resumePending = {};
   final Map<String, int> _controlRevisions = {};
   final Map<String, String> _manualCatCatchWaits = {};
@@ -427,10 +429,19 @@ class TaskFlowExecutionService {
     String flowId,
     List<FlowRunInput> inputs,
   ) async {
-    return _notifier.withInputStoragePathsLock(
-      _expandedInputs(inputs).map((input) => input.ownedStoragePath),
-      () => _launchFlowMany(flowId, inputs),
-    );
+    try {
+      return await _notifier.withInputStoragePathsLock(
+        _expandedInputs(inputs).map((input) => input.ownedStoragePath),
+        () => _launchFlowMany(flowId, inputs),
+      );
+    } on Object catch (error) {
+      final operationLog = OperationLog.start(
+        OperationLogModule.taskFlow,
+        OperationLogAction.execute,
+      );
+      operationLog.fail(error);
+      rethrow;
+    }
   }
 
   List<FlowRunInput> _expandedInputs(List<FlowRunInput> inputs) => [
@@ -440,8 +451,9 @@ class TaskFlowExecutionService {
 
   Future<List<String>> _launchFlowMany(
     String flowId,
-    List<FlowRunInput> inputs,
-  ) async {
+    List<FlowRunInput> inputs, {
+    OperationLog? lifecycleLog,
+  }) async {
     final flow = await _prepareFlow(flowId);
     final snapshot = FlowLaunchSnapshot.capture(
       flow,
@@ -458,7 +470,7 @@ class TaskFlowExecutionService {
     // The capture can turn an unbound assistant into the selected model.
     // Validate that exact frozen selection before any run record is saved.
     await _validateSnapshot(snapshot, _expandedInputs(inputs));
-    return _submit(snapshot, inputs);
+    return _submit(snapshot, inputs, lifecycleLog: lifecycleLog);
   }
 
   Future<TaskFlowDefinition> _prepareFlow(String flowId) async {
@@ -508,8 +520,9 @@ class TaskFlowExecutionService {
 
   Future<List<String>> _submit(
     FlowLaunchSnapshot snapshot,
-    List<FlowRunInput> inputs,
-  ) async {
+    List<FlowRunInput> inputs, {
+    OperationLog? lifecycleLog,
+  }) async {
     if (_disposed) {
       throw StateError('任务流服务已关闭');
     }
@@ -542,13 +555,32 @@ class TaskFlowExecutionService {
         )
         .toList();
     if (!await _notifier.addExecutions(records)) {
+      const failure = TaskFlowPersistenceException('无法保存执行记录，尚未开始运行');
+      final operationLog = OperationLog.start(
+        OperationLogModule.taskFlow,
+        OperationLogAction.execute,
+      );
+      operationLog.fail(failure);
       for (final record in records) {
         _notifier.interruptExecution(record.id, error: '无法保存执行记录，请检查存储后重试');
       }
-      throw const TaskFlowPersistenceException('无法保存执行记录，尚未开始运行');
+      throw failure;
     }
+    final operationLog = OperationLog.start(
+      OperationLogModule.taskFlow,
+      OperationLogAction.schedule,
+    );
+    operationLog.success();
     if (_disposed) {
+      lifecycleLog?.cancel();
       return records.map((e) => e.id).toList();
+    }
+    for (final record in records) {
+      _operationLogs[record.id] = lifecycleLog ??
+          OperationLog.start(
+            OperationLogModule.taskFlow,
+            OperationLogAction.execute,
+          );
     }
     _startBatch(records.map((e) => e.id).toList());
     return records.map((e) => e.id).toList();
@@ -631,8 +663,21 @@ class TaskFlowExecutionService {
     if (!await _notifier.persist()) {
       throw const TaskFlowPersistenceException('无法保存恢复队列');
     }
+    if (batches.isNotEmpty) {
+      final operationLog = OperationLog.start(
+        OperationLogModule.taskFlow,
+        OperationLogAction.restore,
+      );
+      operationLog.success();
+    }
     for (final batch in batches.values) {
       batch.sort((a, b) => a.batchIndex.compareTo(b.batchIndex));
+      for (final execution in batch) {
+        _operationLogs[execution.id] ??= OperationLog.start(
+          OperationLogModule.taskFlow,
+          OperationLogAction.execute,
+        );
+      }
       _startBatch(batch.map((e) => e.id).toList());
     }
   }
@@ -644,19 +689,29 @@ class TaskFlowExecutionService {
     bool useLatestConfiguration = false,
   }) async {
     final path = _execution(id)?.inputStoragePath;
+    final retryLog = OperationLog.start(
+      OperationLogModule.taskFlow,
+      OperationLogAction.retry,
+    );
     return _notifier.withInputStoragePathLock(path, () async {
       try {
         return await _retryExecution(
           id,
           useLatestConfiguration: useLatestConfiguration,
+          operationLog: retryLog,
         );
       } on TaskFlowValidationException catch (error) {
+        retryLog.warn(OperationLogStage.retry, error: error);
+        retryLog.fail(error);
         final original = _execution(id);
         if ((original?.inputStoragePath != null ||
                 original?.inputManifestStoragePath != null) &&
             error.isStorageError) {
           await _persistRetryInputFailure(original!, error);
         }
+        rethrow;
+      } on Object catch (error) {
+        retryLog.fail(error);
         rethrow;
       }
     });
@@ -692,6 +747,7 @@ class TaskFlowExecutionService {
   Future<List<String>> _retryExecution(
     String id, {
     required bool useLatestConfiguration,
+    required OperationLog operationLog,
   }) async {
     final e = _execution(id);
     if (e == null) {
@@ -716,6 +772,7 @@ class TaskFlowExecutionService {
       if (!await _notifier.persist()) {
         throw const TaskFlowPersistenceException('无法保存 URL 子任务重试状态');
       }
+      _operationLogs[id] = operationLog;
       _startBatch([id]);
       return [id];
     }
@@ -746,7 +803,11 @@ class TaskFlowExecutionService {
           isInputError: true,
         );
       }
-      return _launchFlowMany(e.flowId, inputs);
+      return _launchFlowMany(
+        e.flowId,
+        inputs,
+        lifecycleLog: operationLog,
+      );
     }
     final snapshot = e.snapshot;
     if (snapshot == null) {
@@ -756,7 +817,7 @@ class TaskFlowExecutionService {
       );
     }
     await _validateSnapshot(snapshot, _expandedInputs(inputs));
-    return _submit(snapshot, inputs);
+    return _submit(snapshot, inputs, lifecycleLog: operationLog);
   }
 
   Future<void> _validateSnapshot(
@@ -990,6 +1051,7 @@ class TaskFlowExecutionService {
         }
         if (_currentControl(id, revision) != null) {
           _pauseGates.remove(id)?.complete();
+          _operationLogs[id]?.debug(OperationLogStage.resumed);
         }
       } finally {
         if (_resumePending[id] == revision) _resumePending.remove(id);
@@ -1093,6 +1155,11 @@ class TaskFlowExecutionService {
       _notifier.interruptExecution(id, error: '无法保存恢复状态');
       throw const TaskFlowPersistenceException('无法保存恢复状态');
     }
+    final operationLog = _operationLogs[id] ??= OperationLog.start(
+      OperationLogModule.taskFlow,
+      OperationLogAction.execute,
+    );
+    operationLog.debug(OperationLogStage.resumed);
     _startBatch([id], after: _restoredBatchPredecessors.remove(id));
   }
 
@@ -1137,6 +1204,7 @@ class TaskFlowExecutionService {
       }
       throw const TaskFlowPersistenceException('已暂停，但无法保存暂停状态');
     }
+    _operationLogs[id]?.debug(OperationLogStage.paused);
   }
 
   Map<String, ProviderModel> _synthesisResumeModels(TaskFlowExecution e) {
@@ -1209,6 +1277,7 @@ class TaskFlowExecutionService {
       );
       throw const TaskFlowPersistenceException('已取消，但无法保存取消状态，重新启动后请检查此执行');
     }
+    _operationLogs.remove(id)?.cancel();
     await _cleanupCancelledArtifacts(
       id,
       worker,
@@ -1241,6 +1310,9 @@ class TaskFlowExecutionService {
         );
       }
       throw const TaskFlowPersistenceException('批次已取消，但无法保存取消状态，重新启动后请检查队列');
+    }
+    for (final execution in records) {
+      _operationLogs.remove(execution.id)?.cancel();
     }
     for (final execution in records) {
       final (worker, waitForWorker) = workers[execution.id]!;
@@ -1823,12 +1895,17 @@ class TaskFlowExecutionService {
     if (snapshot == null) {
       return;
     }
+    final operationLog = _operationLogs[id] ??= OperationLog.start(
+      OperationLogModule.taskFlow,
+      OperationLogAction.execute,
+    );
     final TaskFlowDefinition flow;
     try {
       flow = snapshot.flow;
-    } catch (_) {
+    } catch (error) {
       _notifier.interruptExecution(id, error: '运行快照无法读取，请使用最新配置重试');
       await _notifier.persist();
+      operationLog.fail(error);
       return;
     }
     var current = FlowPayload.fromValue(
@@ -2050,8 +2127,14 @@ class TaskFlowExecutionService {
           FlowExecutionStatus.interrupted,
           error: '步骤已完成，但无法保存完成状态，请检查存储后继续',
         );
+        operationLog.fail(
+          const TaskFlowPersistenceException('无法保存完成状态'),
+        );
+      } else {
+        operationLog.success();
       }
     } on FlowSchedulerCancelledException {
+      operationLog.cancel();
       return;
     } catch (error) {
       if (!_live(id)) {
@@ -2066,7 +2149,11 @@ class TaskFlowExecutionService {
         _notifier.failExecution(id, error: error.toString());
       }
       await _notifier.persist();
+      operationLog.fail(error);
     } finally {
+      if (identical(_operationLogs[id], operationLog)) {
+        _operationLogs.remove(id);
+      }
       scheduler.release(id);
     }
   }
@@ -2080,6 +2167,10 @@ class TaskFlowExecutionService {
         : <TaskFlowExecution>[];
     _disposed = true;
     _resumePending.clear();
+    for (final operationLog in _operationLogs.values) {
+      operationLog.cancel();
+    }
+    _operationLogs.clear();
     _restoredBatchPredecessors.clear();
     for (final barrier in _restoredBatchBarriers.values) {
       if (!barrier.isCompleted) barrier.complete();

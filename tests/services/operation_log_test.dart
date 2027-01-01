@@ -64,7 +64,7 @@ void main() {
   });
 
   test(
-    'throttles noisy intermediate events but preserves repeated starts',
+    'throttles repeated events per operation and preserves concurrent events',
     () async {
       final first = OperationLog.start(
         OperationLogModule.backup,
@@ -75,13 +75,14 @@ void main() {
         OperationLogAction.export,
       );
       first.warn(OperationLogStage.retry, error: Exception());
+      first.warn(OperationLogStage.retry, error: Exception());
       second.warn(OperationLogStage.retry, error: Exception());
       await Future<void>.delayed(Duration.zero);
 
       final retryEvents = lines.where((line) => line.contains('stage=retry'));
       expect(lines.where((line) => line.contains('stage=start')), hasLength(2));
-      expect(retryEvents, hasLength(1));
-      expect(retryEvents.single, contains('[WARN]'));
+      expect(retryEvents, hasLength(2));
+      expect(retryEvents.every((line) => line.contains('[WARN]')), isTrue);
     },
   );
 

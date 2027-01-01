@@ -6,12 +6,15 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/models/assistant.dart';
 import 'package:stroom/providers/assistant_provider.dart';
 import 'package:stroom/services/storage_service.dart';
+import 'package:stroom/services/app_log_service.dart';
+import 'package:stroom/services/operation_log.dart';
 import 'package:stroom/task_flow/models/block_type_definition.dart';
 import 'package:stroom/task_flow/models/flow_payload.dart';
 import 'package:stroom/task_flow/models/flow_launch_snapshot.dart';
@@ -153,6 +156,48 @@ void main() {
     PathProviderPlatform.instance = previous;
     AppStorage.resetCache();
     await dir.delete(recursive: true);
+  });
+
+  test('queued flow controls share an execution lifecycle handle', () async {
+    final previousDebugPrint = debugPrint;
+    final lines = <String>[];
+    AppLogService.reset();
+    AppLogService.disableFileLogging();
+    OperationLog.resetForTesting();
+    debugPrint = (message, {wrapWidth}) {
+      if (message != null) lines.add(message);
+    };
+    final service = container.read(taskFlowExecutionServiceProvider);
+    try {
+      final ids = await service.launchFlowMany('flow', [
+        const FlowRunInput(text: 'first private input'),
+        const FlowRunInput(text: 'queued private input'),
+      ]);
+      await waitForDispatchCount(1);
+      await service.pauseExecution(ids[1]);
+      await service.cancelExecution(ids[1]);
+      await service.cancelBatch(
+        container.read(taskFlowExecutionsProvider).first.batchId!,
+      );
+      first.complete(FlowPayload.fromValue('late', IOType.text));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      final operations = lines
+          .where((line) =>
+              line.contains('module=taskFlow operation=execute'))
+          .toList();
+      final paused = operations.singleWhere((line) => line.contains('stage=paused'));
+      final operationId = RegExp(r'id=(op-\d+)').firstMatch(paused)![1];
+      expect(operations.any((line) =>
+          line.contains('stage=start') && line.contains('id=$operationId')), isTrue);
+      expect(operations.any((line) =>
+          line.contains('result=cancelled') && line.contains('id=$operationId')), isTrue);
+      expect(lines.join('\n'), isNot(contains('queued private input')));
+    } finally {
+      debugPrint = previousDebugPrint;
+      AppLogService.reset();
+      OperationLog.resetForTesting();
+    }
   });
 
   test('batch submission saves every waiting input before dispatch', () async {
