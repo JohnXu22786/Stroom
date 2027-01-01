@@ -103,10 +103,12 @@ void main() {
     );
   });
 
-  for (final cancel in [false, true]) {
-  testWidgets(cancel ? 'cancel pending camera preview discards completed export' : 'captured thumbnail stays visible through attachment import', (
-    tester,
-  ) async {
+  Future<void> confirmPhoto(WidgetTester tester, {bool cancel = false, bool back = false}) async {
+    final export = Completer<void>();
+    if (cancel) {
+      InlineCameraCapture.beforeExportForTesting = () => export.future;
+      addTearDown(() => InlineCameraCapture.beforeExportForTesting = null);
+    }
     final thumbnailDiskRead = Completer<Uint8List?>();
     ChatThumbnailLoader.clearMemory();
     ChatThumbnailLoader.diskReadForTesting = (_) => thumbnailDiskRead.future;
@@ -195,6 +197,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('inline-camera-confirm')));
     await tester.pump();
     await tester.pump();
+    await _pumpUntilVisible(tester, cameraPreview);
     expect(cameraPreview, findsOneWidget);
     expect(
       find.descendant(of: cameraPreview, matching: find.byType(Image)),
@@ -202,10 +205,22 @@ void main() {
     );
     if (cancel) {
       final remove = find.byKey(const ValueKey('cancel-camera-preview'));
-      tester.widget<IconButton>(remove).onPressed!();
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(ChatThumbnailPreview), findsNothing);
+      if (back) {
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.byKey(const ValueKey('inline-camera-overlay-surface')), findsOneWidget);
+      } else {
+        await tester.tap(remove);
+      }
+      export.completeError(StateError('late export failure'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
       expect(cameraPreview, findsNothing);
       expect(find.byKey(const ValueKey('inline-camera-overlay-surface')), findsNothing);
       return;
@@ -259,8 +274,14 @@ void main() {
                       ),
             );
     expect(cameraMotionWrappers, hasLength(1));
-  });
   }
+
+  testWidgets('captured thumbnail stays visible through attachment import',
+      (tester) => confirmPhoto(tester));
+  testWidgets('system back holds the camera session until export stops',
+      (tester) => confirmPhoto(tester, cancel: true, back: true));
+  testWidgets('cancel pending camera preview discards completed export',
+      (tester) => confirmPhoto(tester, cancel: true));
 }
 
 class _FakeCameraSession implements InlineCameraSession {

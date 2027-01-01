@@ -408,6 +408,11 @@ class _AnchoredInlineCameraState extends State<_AnchoredInlineCamera> {
       });
       await Future<void>.delayed(widget.duration);
     }
+    if (file == null) {
+      // Keep the composer session reserved while a dismissed export settles.
+      if (mounted) widget.visible.value = false;
+      await _captureKey.currentState?._exportSettled;
+    }
     widget.onComplete(file);
   }
 
@@ -545,6 +550,9 @@ class _AnchoredInlineCameraState extends State<_AnchoredInlineCamera> {
 
 @visibleForTesting
 class InlineCameraCapture extends StatefulWidget {
+  @visibleForTesting
+  static Future<void> Function()? beforeExportForTesting;
+
   @visibleForTesting
   const InlineCameraCapture({
     super.key,
@@ -941,6 +949,7 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
         _rotationQuarterTurns = 0;
         _imageSize = imageSize;
       });
+      unawaited(_sharpenReview());
     } catch (error) {
       _cameraMetric('capture_failed', reason: error.runtimeType.toString());
       await _disposeController();
@@ -977,7 +986,10 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
     });
     try {
       final callback = widget.onCapturedPreview;
-      final thumbnail = callback != null && widget.testCameraSessions == null
+      final thumbnail =
+          callback != null &&
+              (widget.testCameraSessions == null ||
+                  widget.onCapturedPreviewUpdated != null)
           ? await _thumbnail()
           : null;
       if (!mounted || _finished) return;
@@ -987,8 +999,9 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
         transition ?? Future<void>.value(),
       ).wait;
       if (!mounted || _finished) return;
-      if (!widget.inOverlay && ModalRoute.of(context)?.isActive == false)
+      if (!widget.inOverlay && ModalRoute.of(context)?.isActive == false) {
         return;
+      }
       final confirmed = widget.inOverlay && _frame != null
           ? _memoryPhoto(output)
           : _frame == null && identical(output, bytes)
@@ -1009,7 +1022,7 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
       transitionTiming.instant('Return transition preview delivered');
       if (mounted) _finish(confirmed);
     } catch (error) {
-      if (mounted) {
+      if (mounted && !_finished) {
         setState(() {
           _finishing = false;
           _reviewControlsHidden = false;
@@ -1017,8 +1030,9 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
         });
       }
     } finally {
-      if (mounted && !_finished && !_finishing)
+      if (mounted && !_finished && !_finishing) {
         widget.onAdvancedEditorFailure?.call();
+      }
       transitionTiming.finish();
     }
   }
@@ -1070,8 +1084,9 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
 
   Future<Uint8List?> _thumbnail() async {
     final boundary = _capturePreviewKey.currentContext?.findRenderObject();
-    if (boundary is! RenderRepaintBoundary || boundary.size.isEmpty)
+    if (boundary is! RenderRepaintBoundary || boundary.size.isEmpty) {
       return null;
+    }
     final shot = await boundary.toImage(
       pixelRatio: 192 / boundary.size.longestSide,
     );
@@ -1083,10 +1098,32 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
     }
   }
 
-  Future<Uint8List> _reviewBytes(Uint8List bytes) async {
+  Future<void>? _exportSettled;
+
+  Future<T> _trackExport<T>(Future<T> task) {
+    _exportSettled = task.then<void>((_) {}, onError: (Object _) {});
+    return task;
+  }
+
+  Future<Uint8List> _reviewBytes(Uint8List bytes) =>
+      _trackExport(_exportPhoto(bytes));
+
+  Future<Uint8List> _exportPhoto(Uint8List bytes) async {
+    final beforeExport = InlineCameraCapture.beforeExportForTesting;
+    if (beforeExport != null) await beforeExport();
     final frame = _frame;
-    if (frame == null && _selection == null && _rotationQuarterTurns == 0)
-      return bytes;
+    if (_selection == null && _rotationQuarterTurns == 0) {
+      if (frame == null) return bytes;
+      final original = _BoundedCaptureImage.originalSizes[bytes];
+      if (!frame.mirror &&
+          original != null &&
+          original == _imageSize &&
+          widget.imageQuality == null &&
+          (widget.maxWidth == null || original.width <= widget.maxWidth!) &&
+          (widget.maxHeight == null || original.height <= widget.maxHeight!)) {
+        return bytes;
+      }
+    }
     final result = await _applyCaptureOptions(
       bytes,
       maxWidth: frame == null ? null : widget.maxWidth,
@@ -1159,6 +1196,40 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
       _cropTransitionRect = null;
       _cropTransitionImageSize = null;
     });
+    unawaited(_sharpenReview());
+  }
+
+  bool _sharpening = false;
+
+  // Coalesce repeated crop commits while the decoder is busy. Keep the current
+  // provider mounted until its higher-resolution replacement has a frame.
+  Future<void> _sharpenReview() async {
+    if (_sharpening) return;
+    _sharpening = true;
+    try {
+      while (mounted && !_finishing && _capturedBytes != null) {
+        final bytes = _capturedBytes!;
+        final original = _BoundedCaptureImage.originalSizes[bytes]!;
+        final panel = _panelEdge(
+          context,
+          _cameraSurfaceKey.currentContext!.size!,
+        );
+        final edge = cameraDecodeEdge(panel, original, _imageSize!);
+        if (edge <= _decodeEdge) break;
+        await _decodeStill(bytes, edge, context);
+        if (!mounted || _finishing || bytes != _capturedBytes) {
+          unawaited(_BoundedCaptureImage(bytes, edge).evict());
+          continue;
+        }
+        final previous = _BoundedCaptureImage(bytes, _decodeEdge);
+        setState(() => _decodeEdge = edge);
+        unawaited(previous.evict());
+      }
+    } catch (_) {
+      // A failed refinement must not invalidate a usable capture.
+    } finally {
+      _sharpening = false;
+    }
   }
 
   void _resizeCropCorner(
@@ -1202,7 +1273,9 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
     final Uint8List? thumbnail;
     try {
       thumbnail =
-          widget.onCapturedPreview != null && widget.testCameraSessions == null
+          widget.onCapturedPreview != null &&
+              (widget.testCameraSessions == null ||
+                  widget.onCapturedPreviewUpdated != null)
           ? await _thumbnail()
           : null;
       if (!mounted || _finishing) return;
@@ -1257,23 +1330,26 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
       await widget.onCapturedPreview?.call(thumbnail ?? bytes);
     }
 
-    final output = widget.onOpenAdvancedEditor == null
-        ? await _launchAdvancedEditor(
-            context,
-            bytes,
-            fileName: _capturedFile?.name ?? 'camera.jpg',
-            sourceRect: sourceRect,
-            surfaceRect: surfaceRect,
-            imageSize: _imageSize,
-            onSaveStarted: onSaveStarted,
-          )
-        : await widget.onOpenAdvancedEditor!(
-            bytes,
-            _capturedFile?.name ?? 'camera.jpg',
-            sourceRect,
-            _imageSize,
-            onSaveStarted,
-          );
+    final output = await _trackExport(
+      widget.onOpenAdvancedEditor == null
+          ? _launchAdvancedEditor(
+              context,
+              bytes,
+              fileName: _capturedFile?.name ?? 'camera.jpg',
+              sourceRect: sourceRect,
+              surfaceRect: surfaceRect,
+              imageSize: _imageSize,
+              onSaveStarted: onSaveStarted,
+            )
+          : widget.onOpenAdvancedEditor!(
+              bytes,
+              _capturedFile?.name ?? 'camera.jpg',
+              sourceRect,
+              _imageSize,
+              onSaveStarted,
+            ),
+    );
+    if (_finished) return;
     if (output == null && mounted && !saveStarted) {
       setState(() {
         _reviewControlsHidden = false;
@@ -1289,6 +1365,15 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
     }
     if (output != null && mounted) {
       try {
+        if (saveStarted &&
+            widget.inOverlay &&
+            widget.onCapturedPreviewUpdated != null) {
+          final preview = await _editedThumbnail(output);
+          if (!mounted || _finished) return;
+          await widget.onCapturedPreviewUpdated!(preview);
+          if (mounted && !_finished) _finish(_memoryPhoto(output));
+          return;
+        }
         final imageSize = await _decodeStill(output, _decodeEdge, context);
         if (!mounted) return;
         final editedFile = widget.inOverlay
@@ -2817,6 +2902,32 @@ Future<XFile?> _applyPickedFileOptions(
   );
 }
 
+Future<Uint8List> _editedThumbnail(Uint8List bytes) async {
+  final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+  final codec = await ui.instantiateImageCodecWithSize(
+    buffer,
+    getTargetSize: (w, h) {
+      final scale = math.min(1.0, 192 / math.max(w, h));
+      return ui.TargetImageSize(
+        width: math.max(1, (w * scale).round()),
+        height: math.max(1, (h * scale).round()),
+      );
+    },
+  );
+  try {
+    final frame = await codec.getNextFrame();
+    try {
+      final data = await frame.image.toByteData(format: ui.ImageByteFormat.png);
+      if (data == null) throw const FormatException('Empty editor preview');
+      return data.buffer.asUint8List();
+    } finally {
+      frame.image.dispose();
+    }
+  } finally {
+    codec.dispose();
+  }
+}
+
 XFile _memoryPhoto(Uint8List bytes) {
   final png = image.findFormatForData(bytes) == image.ImageFormat.png;
   return XFile.fromData(
@@ -2905,7 +3016,10 @@ Future<(Uint8List, Size, Size)> _applyCaptureOptions(
     throw ArgumentError('Invalid image capture options.');
   }
   // JPEG decoding already bakes EXIF. Only correct a remaining axis mismatch.
-  final upright = image.bakeOrientation(decoded);
+  final orientation = decoded.exif.imageIfd.orientation;
+  final upright = orientation == null || orientation == 1
+      ? decoded
+      : image.bakeOrientation(decoded);
   final sourceSize = Size(decoded.width.toDouble(), decoded.height.toDouble());
   final preview = previewAspectWidth == null || previewAspectHeight == null
       ? null
@@ -3061,6 +3175,13 @@ image.Image _cropCameraFrame(image.Image source, Size? preview, double aspect) {
     height: crop.height.toInt(),
   );
 }
+
+@visibleForTesting
+int cameraDecodeEdge(int panel, Size original, Size visible) =>
+    (panel * original.longestSide / visible.longestSide).ceil().clamp(
+      1,
+      math.min(2048, original.longestSide.toInt()),
+    );
 
 // Allow either sensor orientation. One decoded RGBA image costs at most 16 MiB.
 int _panelEdge(BuildContext context, Size size) =>

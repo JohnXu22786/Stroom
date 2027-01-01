@@ -60,6 +60,14 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
     }
   }
 
+  void _cancelCameraPreview() {
+    setState(() {
+      _cameraCapturePreviewMotionKey = null;
+      _cameraCapturePreview = null;
+      _cameraCapturePreviewSaving = false;
+    });
+  }
+
   Future<void> _pickFromCamera() async {
     final origin = _capturePendingAttachmentOrigin();
     if (_cameraCaptureActive) return;
@@ -84,13 +92,13 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
               isCaptureCurrent: active,
               captureDestinationKey: _cameraPreviewDestinationKey,
               onCapturedPreview: (bytes) async {
-                if (!active()) return;
+                if (!mounted || !active()) return;
                 setState(() {
                   _cameraCapturePreview = bytes;
                   _cameraCapturePreviewSaving = false;
                 });
                 await WidgetsBinding.instance.endOfFrame;
-                if (!active()) return;
+                if (!mounted || !active()) return;
                 final destination = _cameraPreviewDestinationKey.currentContext;
                 if (destination != null && destination.mounted) {
                   await Scrollable.ensureVisible(
@@ -104,11 +112,11 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
                 }
               },
               onCapturedPreviewLanded: () {
-                if (!active()) return;
+                if (!mounted || !active()) return;
                 setState(() => _cameraCapturePreviewSaving = true);
               },
               onCapturedPreviewUpdated: (bytes) async {
-                if (!active()) return;
+                if (!mounted || !active()) return;
                 setState(() {
                   _cameraCapturePreview = bytes;
                   _cameraCapturePreviewSaving = true;
@@ -119,9 +127,9 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
             );
       if (file == null) return;
       try {
-        if (!active()) return;
+        if (!mounted || !active()) return;
         final bytes = await file.readAsBytes();
-        if (!active()) return;
+        if (!mounted || !active()) return;
         await _addPendingAttachment(
           _cameraCaptureFileName(file),
           bytes,
@@ -137,7 +145,7 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
         }
       }
     } catch (e) {
-      if (active()) {
+      if (mounted && active()) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(

@@ -51,11 +51,7 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
                             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             padding: EdgeInsets.zero,
                           ),
-                          onPressed: () => setState(() {
-                            _cameraCapturePreviewMotionKey = null;
-                            _cameraCapturePreview = null;
-                            _cameraCapturePreviewSaving = false;
-                          }),
+                          onPressed: _cancelCameraPreview,
                           icon: const Icon(Icons.close, size: 16),
                         ),
                       ),

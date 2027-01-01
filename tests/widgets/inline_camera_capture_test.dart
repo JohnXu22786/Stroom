@@ -201,6 +201,8 @@ void main() {
         previewAspectHeight: h,
       ),
     )!;
+    final jpeg = image.encodeJpg(photo, quality: 85);
+    expect(applyInlineCameraFrame(jpeg, targetAspectRatio: 4 / 3), same(jpeg));
     final native = frame(1280, 960);
     expect((native.width, native.height), (160, 120));
     for (final x in [0, 159]) {
@@ -394,6 +396,21 @@ void main() {
         }
       }
     }
+  });
+
+  test('review compensates for crop magnification without upscaling', () {
+    expect(
+      cameraDecodeEdge(1000, const Size(4000, 3000), const Size(2000, 1500)),
+      2000,
+    );
+    expect(
+      cameraDecodeEdge(1000, const Size(4000, 3000), const Size(1000, 750)),
+      2048,
+    );
+    expect(
+      cameraDecodeEdge(1000, const Size(400, 300), const Size(100, 75)),
+      400,
+    );
   });
 
   testWidgets('pending still shows the same preview corners', (tester) async {
