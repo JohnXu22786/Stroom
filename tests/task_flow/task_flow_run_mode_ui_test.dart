@@ -114,6 +114,18 @@ bool _startButtonEnabled(WidgetTester tester) {
   return button.onPressed != null;
 }
 
+Future<void> _tapAndPumpUntilVisible(WidgetTester tester, Finder tapTarget,
+    Finder expected, String description) async {
+  await tester.runAsync(() => tester.tap(tapTarget));
+  for (var attempt = 0; attempt < 100; attempt++) {
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)));
+    await tester.pump(const Duration(milliseconds: 10));
+    if (expected.evaluate().isNotEmpty) return;
+  }
+  fail('Timed out waiting for $description');
+}
+
 void main() {
   group('Task flow run-mode input adapts to the FIRST block', () {
     testWidgets('a restored generic file input stays a picked file',
@@ -287,11 +299,12 @@ void main() {
         inputType: IOType.file,
       );
 
-      await tester.runAsync(() async {
-        await tester.tap(find.text('选择文件（可多选）'));
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-      });
-      await tester.pumpAndSettle();
+      await _tapAndPumpUntilVisible(
+        tester,
+        find.text('选择文件（可多选）'),
+        find.textContaining('超过 10 MB'),
+        'oversized document error',
+      );
       expect(find.textContaining('超过 10 MB'), findsOneWidget);
       expect(_startButtonEnabled(tester), isFalse);
       expect(Directory('${directory.path}/attachments').existsSync(), isFalse);
@@ -392,11 +405,12 @@ void main() {
         inputType: IOType.file,
       );
 
-      await tester.runAsync(() async {
-        await tester.tap(find.text('选择文件（可多选）'));
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-      });
-      await tester.pumpAndSettle();
+      await _tapAndPumpUntilVisible(
+        tester,
+        find.text('选择文件（可多选）'),
+        find.textContaining('超过 20 MB'),
+        'oversized PNG error',
+      );
       expect(find.textContaining('超过 20 MB'), findsOneWidget);
       expect(_startButtonEnabled(tester), isFalse);
       expect(Directory('${directory.path}/attachments').existsSync(), isFalse);
@@ -426,11 +440,12 @@ void main() {
         inputType: IOType.file,
       );
 
-      await tester.runAsync(() async {
-        await tester.tap(find.text('选择文件（可多选）'));
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-      });
-      await tester.pumpAndSettle();
+      await _tapAndPumpUntilVisible(
+        tester,
+        find.text('选择文件（可多选）'),
+        find.textContaining('超过 10 MB'),
+        'real file size error',
+      );
       expect(find.textContaining('超过 10 MB'), findsOneWidget);
       expect(_startButtonEnabled(tester), isFalse);
       expect(Directory('${directory.path}/attachments').existsSync(), isFalse);
