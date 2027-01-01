@@ -206,6 +206,18 @@ class AppLocalizationsFr extends AppLocalizations {
   String get assistantImportTab => 'Importer';
 
   @override
+  String get assistantMarketLocalTemplates => 'Modèles locaux';
+
+  @override
+  String get assistantImportCurrentSkills => 'Compétences actuelles';
+
+  @override
+  String get assistantImportNewSkills => 'Nouvelles compétences';
+
+  @override
+  String get assistantImportNoSkills => 'Aucune compétence';
+
+  @override
   String get assistantBuiltInHint =>
       'Parcourez les assistants prêts à l’emploi et prévisualisez-les avant de les ajouter.';
 
@@ -243,6 +255,39 @@ class AppLocalizationsFr extends AppLocalizations {
   String builtInPromptViewerTitle(Object name) {
     return 'Invite · $name';
   }
+
+  @override
+  String get builtInPromptSearch => 'Rechercher des assistants intégrés';
+
+  @override
+  String get builtInPromptCategoryAll => 'Tous';
+
+  @override
+  String get builtInPromptCategoryProgramming => 'Programmation';
+
+  @override
+  String get builtInPromptCategoryLanguages => 'Langues';
+
+  @override
+  String get builtInPromptCategoryWriting => 'Écriture';
+
+  @override
+  String get builtInPromptCategoryLearning => 'Apprentissage';
+
+  @override
+  String get builtInPromptAlreadyAdded => 'Ajouté';
+
+  @override
+  String get builtInPromptCreateCopy => 'Créer une copie';
+
+  @override
+  String builtInPromptAddedSnackbar(Object name) {
+    return '$name ajouté';
+  }
+
+  @override
+  String get builtInPromptAddFailed =>
+      'Impossible d’ajouter l’assistant. Réessayez.';
 
   @override
   String get systemAssistantSettingsIntro =>
@@ -1661,6 +1706,61 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get chatAttachment => 'Pièce jointe';
+
+  @override
+  String get chatAttachmentTrayExpand => 'Développer les pièces jointes';
+
+  @override
+  String get chatAttachmentTrayCollapse => 'Réduire les pièces jointes';
+
+  @override
+  String chatAttachmentTrayImageCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count images',
+      one: '$count image',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatAttachmentTrayVideoCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count vidéos',
+      one: '$count vidéo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatAttachmentTrayAudioCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count fichiers audio',
+      one: '$count fichier audio',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatAttachmentTrayFileCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count fichiers',
+      one: '$count fichier',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatAttachmentTraySelected(Object count) {
+    return 'Pièces jointes sélectionnées · $count';
+  }
 
   @override
   String get chatAttachmentDetails => 'Détails de la pièce jointe';
@@ -13105,7 +13205,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get skillNameLabel => 'Nom';
 
   @override
-  String get skillDescriptionLabel => 'Description (facultative)';
+  String get skillDescriptionLabel => 'Description';
+
+  @override
+  String get skillDescriptionRequired => 'La description est obligatoire.';
 
   @override
   String get skillInstructionsLabel => 'Instructions';
@@ -13428,6 +13531,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get chatJumpFirst => 'Premier message';
 
   @override
+  String get chatJumpMessageStart => 'Début du message';
+
+  @override
   String get chatJumpPrevious => 'Message précédent';
 
   @override
@@ -13524,6 +13630,194 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get cameraCaptureSaveFailed =>
       'Impossible d’enregistrer la préférence de caméra.';
+
+  @override
+  String get assistantRemoteCatalogTitle => 'Connecter des assistants distants';
+
+  @override
+  String get assistantImportDirectFileTitle => 'Importer un fichier assistant';
+
+  @override
+  String get assistantImportDirectFileUrlLabel => 'URL du fichier assistant';
+
+  @override
+  String get assistantImportDirectFileAction => 'Importer le fichier';
+
+  @override
+  String get assistantRemoteCatalogUrlHint => 'https://…/catalog.json';
+
+  @override
+  String get assistantImportDirectFileUrlHint => 'https://…/assistant.json';
+
+  @override
+  String get assistantImportUrlLabel =>
+      'URL du catalogue ou du fichier assistant';
+
+  @override
+  String get assistantImportAutomaticUpdates => 'Mises à jour automatiques';
+
+  @override
+  String get assistantImportAutomaticUpdatesHint =>
+      'Vérifier les mises à jour des assistants importés.';
+
+  @override
+  String get assistantUpdateSubscription =>
+      'S’abonner aux mises à jour de cet assistant';
+
+  @override
+  String get assistantCheckForUpdates => 'Rechercher des mises à jour';
+
+  @override
+  String get assistantRestorePreviousVersion =>
+      'Restaurer la version précédente';
+
+  @override
+  String get assistantUpdatePreferenceSaveFailed =>
+      'Impossible d’enregistrer la préférence de mise à jour';
+
+  @override
+  String get assistantRestoreSaveFailed =>
+      'Impossible d’enregistrer la restauration de la version précédente';
+
+  @override
+  String get assistantPreviousVersionRestored => 'Version précédente restaurée';
+
+  @override
+  String get assistantImportSafetyReview => 'Examen de sécurité';
+
+  @override
+  String get assistantImportSafetyReviewHint =>
+      'Examiner les prompts avec le modèle configuré ; une utilisation de l’API peut être facturée.';
+
+  @override
+  String get assistantImportFileSection => 'URL direct du fichier assistant';
+
+  @override
+  String get assistantImportLoadCatalog => 'Lire le catalogue';
+
+  @override
+  String get assistantImportFileAction => 'Importer le fichier assistant';
+
+  @override
+  String get assistantGoToChat => 'Aller au chat';
+
+  @override
+  String get assistantMarketAdded => 'Assistant added';
+
+  @override
+  String get assistantMarketGoToChat => 'Go to chat';
+
+  @override
+  String get assistantMarketRetry => 'Retry';
+
+  @override
+  String get assistantMarketSearchOfficial => 'Search official assistants';
+
+  @override
+  String get assistantMarketRefreshCatalog => 'Refresh catalog';
+
+  @override
+  String get assistantMarketUnavailable =>
+      'Official assistants are unavailable';
+
+  @override
+  String get assistantMarketNoMatches => 'No matching assistants';
+
+  @override
+  String get assistantMarketPromptPreview => 'Prompt preview';
+
+  @override
+  String get assistantMarketAddAssistant => 'Add assistant';
+
+  @override
+  String get assistantImportPasteLink => 'Paste link';
+
+  @override
+  String get assistantImportPasteHelp =>
+      'Paste one assistant HTTPS link, then preview it before adding.';
+
+  @override
+  String get assistantImportWebLimit =>
+      'The web app supports the official catalog only. Direct links are available on desktop and mobile.';
+
+  @override
+  String get assistantImportPreviewAssistant => 'Preview assistant';
+
+  @override
+  String get assistantImportAlreadyCurrent =>
+      'This assistant is already at this version or newer.';
+
+  @override
+  String get assistantImportReviewUpdate => 'Review assistant update';
+
+  @override
+  String get assistantImportCurrentPrompt => 'Current prompt';
+
+  @override
+  String get assistantImportNewPrompt => 'New prompt';
+
+  @override
+  String get assistantImportUpdateAction => 'Update';
+
+  @override
+  String get assistantImportUpdateFailed =>
+      'Could not update assistant. Try again.';
+
+  @override
+  String get assistantImportAdded => 'Assistant added';
+
+  @override
+  String get assistantImportFormatGuide => 'View file format example';
+
+  @override
+  String get assistantImportFormatTitle => 'Assistant file format';
+
+  @override
+  String get assistantImportStep1Title => 'Create the assistant file';
+
+  @override
+  String get assistantImportStep1Description =>
+      'Create one Markdown file for each assistant.';
+
+  @override
+  String get assistantImportStep2Title => 'Publish the HTTPS link';
+
+  @override
+  String get assistantImportStep2Description =>
+      'Use a public HTTPS URL that opens directly to the file contents.';
+
+  @override
+  String get assistantImportStep3Title => 'Publish an update';
+
+  @override
+  String get assistantImportStep3Description =>
+      'Keep the URL and id stable. Increase version when you publish a change.';
+
+  @override
+  String get assistantImportExampleCopied => 'Example copied';
+
+  @override
+  String get assistantImportCopyExample => 'Copy example';
+
+  @override
+  String get assistantImportFullPrompt => 'Full prompt';
+
+  @override
+  String get assistantImportSeeFullPrompt => 'See full prompt';
+
+  @override
+  String get assistantImportSkillsLabel => 'Skills';
+
+  @override
+  String get assistantImportSubscribeTitle => 'Subscribe to assistant updates';
+
+  @override
+  String get assistantImportSubscribeDescription =>
+      'Notify me when a new version is available; I will confirm updates.';
+
+  @override
+  String get assistantMarketCachedFailure =>
+      'Showing the cached catalog; refresh failed.';
 
   @override
   String get llmCliLogin => 'Se connecter avec le navigateur';
@@ -15965,6 +16259,18 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
   String get assistantImportTab => 'Importer';
 
   @override
+  String get assistantMarketLocalTemplates => 'Modèles locaux';
+
+  @override
+  String get assistantImportCurrentSkills => 'Compétences actuelles';
+
+  @override
+  String get assistantImportNewSkills => 'Nouvelles compétences';
+
+  @override
+  String get assistantImportNoSkills => 'Aucune compétence';
+
+  @override
   String get assistantBuiltInHint =>
       'Parcourez les assistants prêts à l’emploi et prévisualisez-les avant de les ajouter.';
 
@@ -16002,6 +16308,39 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
   String builtInPromptViewerTitle(Object name) {
     return 'Invite · $name';
   }
+
+  @override
+  String get builtInPromptSearch => 'Rechercher des assistants intégrés';
+
+  @override
+  String get builtInPromptCategoryAll => 'Tous';
+
+  @override
+  String get builtInPromptCategoryProgramming => 'Programmation';
+
+  @override
+  String get builtInPromptCategoryLanguages => 'Langues';
+
+  @override
+  String get builtInPromptCategoryWriting => 'Écriture';
+
+  @override
+  String get builtInPromptCategoryLearning => 'Apprentissage';
+
+  @override
+  String get builtInPromptAlreadyAdded => 'Ajouté';
+
+  @override
+  String get builtInPromptCreateCopy => 'Créer une copie';
+
+  @override
+  String builtInPromptAddedSnackbar(Object name) {
+    return '$name ajouté';
+  }
+
+  @override
+  String get builtInPromptAddFailed =>
+      'Impossible d’ajouter l’assistant. Réessayez.';
 
   @override
   String get systemAssistantSettingsIntro =>
@@ -17420,6 +17759,61 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
 
   @override
   String get chatAttachment => 'Pièce jointe';
+
+  @override
+  String get chatAttachmentTrayExpand => 'Développer les pièces jointes';
+
+  @override
+  String get chatAttachmentTrayCollapse => 'Réduire les pièces jointes';
+
+  @override
+  String chatAttachmentTrayImageCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count images',
+      one: '$count image',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatAttachmentTrayVideoCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count vidéos',
+      one: '$count vidéo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatAttachmentTrayAudioCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count fichiers audio',
+      one: '$count fichier audio',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatAttachmentTrayFileCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count fichiers',
+      one: '$count fichier',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatAttachmentTraySelected(Object count) {
+    return 'Pièces jointes sélectionnées · $count';
+  }
 
   @override
   String get chatAttachmentDetails => 'Détails de la pièce jointe';
@@ -28858,7 +29252,10 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
   String get skillNameLabel => 'Nom';
 
   @override
-  String get skillDescriptionLabel => 'Description (facultative)';
+  String get skillDescriptionLabel => 'Description';
+
+  @override
+  String get skillDescriptionRequired => 'La description est obligatoire.';
 
   @override
   String get skillInstructionsLabel => 'Instructions';
@@ -29181,6 +29578,9 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
   String get chatJumpFirst => 'Premier message';
 
   @override
+  String get chatJumpMessageStart => 'Début du message';
+
+  @override
   String get chatJumpPrevious => 'Message précédent';
 
   @override
@@ -29277,6 +29677,76 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
   @override
   String get cameraCaptureSaveFailed =>
       'Impossible d’enregistrer la préférence de caméra.';
+
+  @override
+  String get assistantRemoteCatalogTitle => 'Connecter des assistants distants';
+
+  @override
+  String get assistantImportDirectFileTitle => 'Importer un fichier assistant';
+
+  @override
+  String get assistantImportDirectFileUrlLabel => 'URL du fichier assistant';
+
+  @override
+  String get assistantImportDirectFileAction => 'Importer le fichier';
+
+  @override
+  String get assistantRemoteCatalogUrlHint => 'https://…/catalog.json';
+
+  @override
+  String get assistantImportDirectFileUrlHint => 'https://…/assistant.json';
+
+  @override
+  String get assistantImportUrlLabel =>
+      'URL du catalogue ou du fichier assistant';
+
+  @override
+  String get assistantImportAutomaticUpdates => 'Mises à jour automatiques';
+
+  @override
+  String get assistantImportAutomaticUpdatesHint =>
+      'Vérifier les mises à jour des assistants importés.';
+
+  @override
+  String get assistantUpdateSubscription =>
+      'S’abonner aux mises à jour de cet assistant';
+
+  @override
+  String get assistantCheckForUpdates => 'Rechercher des mises à jour';
+
+  @override
+  String get assistantRestorePreviousVersion =>
+      'Restaurer la version précédente';
+
+  @override
+  String get assistantUpdatePreferenceSaveFailed =>
+      'Impossible d’enregistrer la préférence de mise à jour';
+
+  @override
+  String get assistantRestoreSaveFailed =>
+      'Impossible d’enregistrer la restauration de la version précédente';
+
+  @override
+  String get assistantPreviousVersionRestored => 'Version précédente restaurée';
+
+  @override
+  String get assistantImportSafetyReview => 'Examen de sécurité';
+
+  @override
+  String get assistantImportSafetyReviewHint =>
+      'Examiner les prompts avec le modèle configuré ; une utilisation de l’API peut être facturée.';
+
+  @override
+  String get assistantImportFileSection => 'URL direct du fichier assistant';
+
+  @override
+  String get assistantImportLoadCatalog => 'Lire le catalogue';
+
+  @override
+  String get assistantImportFileAction => 'Importer le fichier assistant';
+
+  @override
+  String get assistantGoToChat => 'Aller au chat';
 
   @override
   String get llmCliLogin => 'Se connecter avec le navigateur';

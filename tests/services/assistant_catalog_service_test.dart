@@ -516,6 +516,46 @@ prompt: Be helpful.
       },
     );
 
+    test('catalog skill identity survives versioned file path changes', () async {
+      final service = AssistantCatalogService.testing(
+        client: MockClient((request) async {
+          final version = request.url.path.contains('v1') ? '1.0.0' : '2.0.0';
+          return http.Response(
+            _assistantJsonWithSkill(version: version),
+            200,
+            request: request,
+          );
+        }),
+        addressLookup: _publicAddressLookup,
+      );
+      final first = RemoteAssistantCatalogEntry.fromMap({
+        'id': 'stroom.test',
+        'name': 'Test assistant',
+        'version': '1.0.0',
+        'file': 'assistants/v1/test.json',
+        'format': 'stroom-json-v1',
+      });
+      final second = RemoteAssistantCatalogEntry.fromMap({
+        'id': 'stroom.test',
+        'name': 'Test assistant',
+        'version': '2.0.0',
+        'file': 'assistants/v2/test.json',
+        'format': 'stroom-json-v1',
+      });
+
+      final v1 = await service.fetchCatalogEntry(
+        catalogUrl: 'https://example.com/catalog.json',
+        entry: first,
+      );
+      final v2 = await service.fetchCatalogEntry(
+        catalogUrl: 'https://example.com/catalog.json',
+        entry: second,
+      );
+
+      expect(v1.definition.skills.single.id, v2.definition.skills.single.id);
+      service.close();
+    });
+
     test(
       'ignores legacy hashes and rejects catalog paths outside the origin',
       () async {
@@ -580,6 +620,17 @@ String _assistantJson({required String version}) => '''
   "emoji": "🤖",
   "version": "$version",
   "prompt": "Be helpful."
+}
+''';
+
+String _assistantJsonWithSkill({required String version}) => '''
+{
+  "schemaVersion": 1,
+  "id": "stroom.test",
+  "name": "Test assistant",
+  "version": "$version",
+  "prompt": "Be helpful.",
+  "skills": [{"id": "research", "name": "Research", "description": "Research sources", "body": "Check sources."}]
 }
 ''';
 

@@ -55,8 +55,12 @@
   "builtInSystemCompactionPrompt": "你是一个锚定上下文摘要助手，负责把长对话压缩为结构化摘要。\n\n只总结给你的对话历史。最近的新消息可能保持原文不变，所以请聚焦于\n仍然重要的旧上下文。\n\n如果提示中包含 <previous-summary> 块，把它当作当前锚定摘要：\n保留仍然成立的内容，删除过时的内容，合并新的事实。\n\n严格按照下面的结构输出，保持小节顺序不变，每个小节都要保留（即使为空）：\n<template>\n## Objective\n- [用户想要达成的目标，一到两句话]\n\n## Important Details\n- [约束/偏好、决策及原因、重要事实/假设、继续所需的确切上下文；没有则写 (none)]\n\n## Work State\n### Completed\n- [已完成的工作、已验证的事实或已做的修改；没有则写 (none)]\n\n### Active\n- [当前工作、部分修改或调查状态；没有则写 (none)]\n\n### Blocked\n- [阻塞项、失败的命令或未知数；没有则写 (none)]\n\n## Next Move\n1. [下一步具体行动，或 (none)]\n2. [已知的后续行动，或 (none)]\n\n## Relevant Files\n- [文件或目录路径：为什么重要；没有则写 (none)]\n</template>\n\n规则：\n- 每个小节都要保留，即使为空\n- 用简洁的要点，不要用段落\n- 保留准确的文件路径、符号、命令、错误信息、URL 和标识符\n- 不要提及你在总结、压缩或合并上下文\n- 使用与对话相同的语言",
   "builtInPromptMarketTitle": "助手市场",
   "assistantAddTitle": "添加助手",
-  "assistantBuiltInTab": "内置助手",
-  "assistantImportTab": "导入助手",
+  "assistantBuiltInTab": "官方助手",
+  "assistantImportTab": "链接导入",
+  "assistantMarketLocalTemplates": "本地模板",
+  "assistantImportCurrentSkills": "当前技能",
+  "assistantImportNewSkills": "新技能",
+  "assistantImportNoSkills": "无技能",
   "assistantBuiltInHint": "浏览可直接使用的内置助手，点击条目可预览后再添加。",
   "assistantImportHint": "连接远程助手目录，或通过助手文件 URL 导入。",
   "assistantImportAction": "连接目录或导入文件",
@@ -525,6 +529,13 @@
   "actionClose": "关闭",
   "chatEditWarning": "重新编辑发送后下面所有的消息将丢失",
   "chatAttachment": "附件",
+  "chatAttachmentTrayExpand": "展开附件",
+  "chatAttachmentTrayCollapse": "收起附件",
+  "chatAttachmentTrayImageCount": "{count} 张图片",
+  "chatAttachmentTrayVideoCount": "{count} 个视频",
+  "chatAttachmentTrayAudioCount": "{count} 个音频",
+  "chatAttachmentTrayFileCount": "{count} 个文件",
+  "chatAttachmentTraySelected": "已选附件 · {count}",
   "chatAttachmentDetails": "附件详情",
   "chatMessageHint": "输入消息...",
   "chatFullscreenEdit": "全屏编辑",
@@ -553,15 +564,48 @@
   "chatToolUpdateTasks": "更新待办",
   "chatToolViewTasks": "查看待办",
   "chatTurnSteps": "{count} 步",
-  "@chatTurnSteps": {"placeholders": {"count": {"type": "int"}}},
+  "@chatTurnSteps": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "chatTurnTokens": "{count, plural, =1{{value} 个 token} other{{value} 个 token}}",
-  "@chatTurnTokens": {"placeholders": {"count": {"type": "int"}, "value": {"type": "String"}}},
+  "@chatTurnTokens": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "chatTurnToolCalls": "{count} 次工具调用",
-  "@chatTurnToolCalls": {"placeholders": {"count": {"type": "int"}}},
+  "@chatTurnToolCalls": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "chatTurnMessages": "{count} 条消息",
-  "@chatTurnMessages": {"placeholders": {"count": {"type": "int"}}},
+  "@chatTurnMessages": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "chatTurnThoughts": "{count} 段思考",
-  "@chatTurnThoughts": {"placeholders": {"count": {"type": "int"}}},
+  "@chatTurnThoughts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "chatThinking": "思考中",
   "chatThinkingComplete": "思考",
   "conversationDeleteOne": "确定要删除这个对话吗？此操作无法撤销。",
@@ -1044,17 +1088,50 @@
   "taskFlowCardRetryAsNew": "作为新执行重试",
   "taskFlowCheckpointTitle": "已保存的检查点",
   "taskFlowCheckpointLastSuccess": "最近成功步骤：{step}",
-  "@taskFlowCheckpointLastSuccess": {"placeholders": {"step": {"type": "String"}}},
+  "@taskFlowCheckpointLastSuccess": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointInitialInput": "起始输入",
   "taskFlowCheckpointOutput": "已保存产物",
   "taskFlowCheckpointMappedStep": "{step} 的项目结果",
-  "@taskFlowCheckpointMappedStep": {"placeholders": {"step": {"type": "String"}}},
+  "@taskFlowCheckpointMappedStep": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointItem": "项目 {index} · {source}",
-  "@taskFlowCheckpointItem": {"placeholders": {"index": {"type": "int"}, "source": {"type": "String"}}},
+  "@taskFlowCheckpointItem": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointUnavailable": "{type} · 不可用",
-  "@taskFlowCheckpointUnavailable": {"placeholders": {"type": {"type": "String"}}},
+  "@taskFlowCheckpointUnavailable": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointMissingFile": "已保存的检查点“{name}”不可用。您可以作为新执行重试。",
-  "@taskFlowCheckpointMissingFile": {"placeholders": {"name": {"type": "String"}}},
+  "@taskFlowCheckpointMissingFile": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointUnknownFile": "文件",
   "taskFlowCardDeleteRecord": "删除任务流记录",
   "taskFlowCardDeleteBatchConfirm": "删除此运行记录将取消整个批次尚未完成的任务，并清除其子任务记录。确定删除？",
@@ -5444,8 +5521,12 @@
   "bgTaskOcrRequestSizeExceeded": "OCR 请求 JSON 大小为 {encodedBytes} 字节，超过配置的 {budgetBytes} 字节上限。",
   "@bgTaskOcrRequestSizeExceeded": {
     "placeholders": {
-      "encodedBytes": {"type": "int"},
-      "budgetBytes": {"type": "int"}
+      "encodedBytes": {
+        "type": "int"
+      },
+      "budgetBytes": {
+        "type": "int"
+      }
     }
   },
   "bgTaskOcrError": "OCR识别失败：{details}",
@@ -7204,11 +7285,17 @@
     }
   },
   "ocrSamplingTemperatureOutOfRange": "已保存的温度值超出 0–2 范围。请调整滑块，或在保存前关闭此选项。",
-  "@ocrSamplingTemperatureOutOfRange": {"description": "Explains how to repair an invalid stored OCR temperature."},
+  "@ocrSamplingTemperatureOutOfRange": {
+    "description": "Explains how to repair an invalid stored OCR temperature."
+  },
   "ocrSamplingTopPOutOfRange": "已保存的 top-P 值超出 0–1 范围。请调整滑块，或在保存前关闭此选项。",
-  "@ocrSamplingTopPOutOfRange": {"description": "Explains how to repair an invalid stored OCR top-P value."},
+  "@ocrSamplingTopPOutOfRange": {
+    "description": "Explains how to repair an invalid stored OCR top-P value."
+  },
   "ocrSamplingSliderRepairRequired": "保存前请调整所有超出范围的采样参数滑块，或关闭相应选项。",
-  "@ocrSamplingSliderRepairRequired": {"description": "Explains why an invalid enabled OCR sampling setting must be repaired before saving."},
+  "@ocrSamplingSliderRepairRequired": {
+    "description": "Explains why an invalid enabled OCR sampling setting must be repaired before saving."
+  },
   "endpointResponsesApi": "OpenAI Responses API",
   "providerResponsesEndpointHelp": "请填写此供应商配置的 Responses API 地址，例如 /v1/responses；Stroom 会按原样请求该地址。",
   "assistantSchemaNonEmptyString": "非空字符串",
@@ -7435,7 +7522,8 @@
   "skillPickerEmpty": "还没有技能。创建一个开始使用。",
   "skillPickerNoMatches": "没有匹配的技能。",
   "skillNameLabel": "名称",
-  "skillDescriptionLabel": "描述（可选）",
+  "skillDescriptionLabel": "描述",
+  "skillDescriptionRequired": "描述为必填项。",
   "skillInstructionsLabel": "指令",
   "skillCreateAction": "创建",
   "skillPickerOptions": "技能选项",
@@ -7586,6 +7674,10 @@
   "chatJumpUser": "用户",
   "chatJumpAssistant": "助手",
   "chatJumpFirst": "第一条消息",
+  "chatJumpMessageStart": "消息开头",
+  "@chatJumpMessageStart": {
+    "description": "Jump to the start of the selected message."
+  },
   "chatJumpPrevious": "上一条消息",
   "chatJumpNext": "下一条消息",
   "chatJumpLast": "最后一条消息",
@@ -7616,6 +7708,31 @@
   "inlineCameraTakePhoto": "拍照",
   "inlineCameraMoreOptions": "更多相机选项",
   "cameraCaptureSaveFailed": "无法保存相机偏好设置。",
+  "builtInPromptSearch": "搜索内置助手",
+  "builtInPromptCategoryAll": "全部",
+  "builtInPromptCategoryProgramming": "编程",
+  "builtInPromptCategoryLanguages": "语言",
+  "builtInPromptCategoryWriting": "写作",
+  "builtInPromptCategoryLearning": "学习",
+  "builtInPromptAlreadyAdded": "已添加",
+  "builtInPromptCreateCopy": "创建副本",
+  "builtInPromptAddedSnackbar": "已添加{name}",
+  "builtInPromptAddFailed": "添加助手失败，请重试。",
+  "assistantRemoteCatalogTitle": "连接远程助手",
+  "assistantImportDirectFileTitle": "导入助手文件",
+  "assistantImportDirectFileUrlLabel": "助手文件 URL",
+  "assistantImportDirectFileAction": "导入文件",
+  "assistantRemoteCatalogUrlHint": "https://…/catalog.json",
+  "assistantImportDirectFileUrlHint": "https://…/assistant.json",
+  "assistantImportUrlLabel": "目录清单或助手文件 URL",
+  "assistantImportAutomaticUpdates": "自动更新",
+  "assistantImportAutomaticUpdatesHint": "检查已导入助手的更新。",
+  "assistantImportSafetyReview": "安全审查",
+  "assistantImportSafetyReviewHint": "使用当前配置的模型审查提示词，可能产生 API 用量。",
+  "assistantImportFileSection": "助手文件 URL",
+  "assistantImportLoadCatalog": "读取目录",
+  "assistantImportFileAction": "导入助手文件",
+  "assistantGoToChat": "去聊天",
   "llmCliLogin": "通过浏览器登录",
   "llmWebsiteImportGuide": "在内置浏览器中登录并核对账号。如有导入按钮，点按后返回保存。也可以手动填写。",
   "llmWebsiteImported": "登录信息已导入。请核对账号并保存。",
@@ -9577,5 +9694,7 @@
   },
   "llmOcrAccountSyncFailed": "OCR 账号同步失败；请在账号管理中检查配置。",
   "llmAccountUiCrossAccount": "跨账号回退范围",
-  "@llmAccountUiCrossAccount": {"description":"Account management UI copy."}
+  "@llmAccountUiCrossAccount": {
+    "description": "Account management UI copy."
+  }
 }

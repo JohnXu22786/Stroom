@@ -55,8 +55,12 @@
   "builtInSystemCompactionPrompt": "You are an anchored-context summarization assistant. Condense long conversations into structured summaries.\n\nSummarize only the conversation history provided. Recent messages may be preserved verbatim, so focus on older context that is still important.\n\nIf the prompt contains a <previous-summary> block, treat it as the current anchored summary: keep what is still true, remove outdated material, and integrate new facts.\n\nFollow this structure exactly. Keep the section order and include every section, even if it is empty:\n<template>\n## Objective\n- [The user’s goal in one or two sentences]\n\n## Important Details\n- [Constraints/preferences, decisions and reasons, important facts/assumptions, and precise context needed to continue; write (none) if empty]\n\n## Work State\n### Completed\n- [Completed work, verified facts, or changes made; write (none) if empty]\n\n### Active\n- [Current work, partial changes, or investigation; write (none) if empty]\n\n### Blocked\n- [Blockers, failed commands, or unknowns; write (none) if empty]\n\n## Next Move\n1. [The next specific action, or (none)]\n2. [Known follow-up action, or (none)]\n\n## Relevant Files\n- [File or directory path and why it matters; write (none) if empty]\n</template>\n\nRules:\n- Include every section, even if empty.\n- Use concise bullet points, not paragraphs.\n- Preserve exact file paths, symbols, commands, error messages, URLs, and identifiers.\n- Do not mention that you are summarizing, compacting, or merging context.\n- Use the same language as the conversation.",
   "builtInPromptMarketTitle": "Assistant Market",
   "assistantAddTitle": "Add assistant",
-  "assistantBuiltInTab": "Built-in",
-  "assistantImportTab": "Import",
+  "assistantBuiltInTab": "Official assistants",
+  "assistantImportTab": "Link import",
+  "assistantMarketLocalTemplates": "Local templates",
+  "assistantImportCurrentSkills": "Current skills",
+  "assistantImportNewSkills": "New skills",
+  "assistantImportNoSkills": "No skills",
   "assistantBuiltInHint": "Browse ready-to-use assistants. Tap one to preview it before adding.",
   "assistantImportHint": "Connect a remote assistant catalog or import an assistant file from its URL.",
   "assistantImportAction": "Connect catalog or import file",
@@ -68,6 +72,16 @@
   "builtInPromptSystemPromptHeading": "System Prompt",
   "builtInPromptAddAssistant": "Add Assistant",
   "builtInPromptViewerTitle": "Prompt · {name}",
+  "builtInPromptSearch": "Search built-in assistants",
+  "builtInPromptCategoryAll": "All",
+  "builtInPromptCategoryProgramming": "Programming",
+  "builtInPromptCategoryLanguages": "Languages",
+  "builtInPromptCategoryWriting": "Writing",
+  "builtInPromptCategoryLearning": "Learning",
+  "builtInPromptAlreadyAdded": "Added",
+  "builtInPromptCreateCopy": "Create a copy",
+  "builtInPromptAddedSnackbar": "Added {name}",
+  "builtInPromptAddFailed": "Could not add assistant. Try again.",
   "systemAssistantSettingsIntro": "By default, the current chat model and built-in prompts are used.",
   "systemAssistantTitleName": "Title Generation Assistant",
   "systemAssistantTitleDescription": "Automatically generates conversation titles",
@@ -525,6 +539,13 @@
   "actionClose": "Close",
   "chatEditWarning": "All messages below will be lost when you edit and resend",
   "chatAttachment": "Attachment",
+  "chatAttachmentTrayExpand": "Expand attachments",
+  "chatAttachmentTrayCollapse": "Collapse attachments",
+  "chatAttachmentTrayImageCount": "{count, plural, one{{count} image} other{{count} images}}",
+  "chatAttachmentTrayVideoCount": "{count, plural, one{{count} video} other{{count} videos}}",
+  "chatAttachmentTrayAudioCount": "{count, plural, one{{count} audio file} other{{count} audio files}}",
+  "chatAttachmentTrayFileCount": "{count, plural, one{{count} file} other{{count} files}}",
+  "chatAttachmentTraySelected": "Selected attachments · {count}",
   "chatAttachmentDetails": "Attachment details",
   "chatMessageHint": "Enter a message...",
   "chatFullscreenEdit": "Full-screen editor",
@@ -553,15 +574,48 @@
   "chatToolUpdateTasks": "Update tasks",
   "chatToolViewTasks": "View tasks",
   "chatTurnSteps": "{count, plural, =1{1 step} other{{count} steps}}",
-  "@chatTurnSteps": {"placeholders": {"count": {"type": "int"}}},
+  "@chatTurnSteps": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "chatTurnTokens": "{count, plural, =1{{value} token} other{{value} tokens}}",
-  "@chatTurnTokens": {"placeholders": {"count": {"type": "int"}, "value": {"type": "String"}}},
+  "@chatTurnTokens": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "chatTurnToolCalls": "{count, plural, =1{1 tool call} other{{count} tool calls}}",
-  "@chatTurnToolCalls": {"placeholders": {"count": {"type": "int"}}},
+  "@chatTurnToolCalls": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "chatTurnMessages": "{count, plural, =1{1 message} other{{count} messages}}",
-  "@chatTurnMessages": {"placeholders": {"count": {"type": "int"}}},
+  "@chatTurnMessages": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "chatTurnThoughts": "{count, plural, =1{1 thought} other{{count} thoughts}}",
-  "@chatTurnThoughts": {"placeholders": {"count": {"type": "int"}}},
+  "@chatTurnThoughts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "chatThinking": "Thinking",
   "chatThinkingComplete": "Thought",
   "conversationDeleteOne": "Delete this conversation? This cannot be undone.",
@@ -1044,17 +1098,50 @@
   "taskFlowCardRetryAsNew": "Retry as new execution",
   "taskFlowCheckpointTitle": "Saved checkpoints",
   "taskFlowCheckpointLastSuccess": "Last successful step: {step}",
-  "@taskFlowCheckpointLastSuccess": {"placeholders": {"step": {"type": "String"}}},
+  "@taskFlowCheckpointLastSuccess": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointInitialInput": "Starting input",
   "taskFlowCheckpointOutput": "saved output",
   "taskFlowCheckpointMappedStep": "Item outcomes for {step}",
-  "@taskFlowCheckpointMappedStep": {"placeholders": {"step": {"type": "String"}}},
+  "@taskFlowCheckpointMappedStep": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointItem": "Item {index} · {source}",
-  "@taskFlowCheckpointItem": {"placeholders": {"index": {"type": "int"}, "source": {"type": "String"}}},
+  "@taskFlowCheckpointItem": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointUnavailable": "{type} · unavailable",
-  "@taskFlowCheckpointUnavailable": {"placeholders": {"type": {"type": "String"}}},
+  "@taskFlowCheckpointUnavailable": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointMissingFile": "Saved checkpoint “{name}” is unavailable. You can retry as a new execution.",
-  "@taskFlowCheckpointMissingFile": {"placeholders": {"name": {"type": "String"}}},
+  "@taskFlowCheckpointMissingFile": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointUnknownFile": "file",
   "taskFlowCardDeleteRecord": "Delete task flow record",
   "taskFlowCardDeleteBatchConfirm": "Deleting this run will cancel unfinished tasks in the batch and clear their subtask records. Delete?",
@@ -5444,8 +5531,12 @@
   "bgTaskOcrRequestSizeExceeded": "OCR request JSON size is {encodedBytes} bytes, exceeding the configured limit of {budgetBytes} bytes.",
   "@bgTaskOcrRequestSizeExceeded": {
     "placeholders": {
-      "encodedBytes": {"type": "int"},
-      "budgetBytes": {"type": "int"}
+      "encodedBytes": {
+        "type": "int"
+      },
+      "budgetBytes": {
+        "type": "int"
+      }
     }
   },
   "bgTaskOcrError": "OCR failed: {details}",
@@ -6281,14 +6372,22 @@
   "appLogStorageUsage": "{count} files · {size} used",
   "@appLogStorageUsage": {
     "placeholders": {
-      "count": { "type": "int" },
-      "size": { "type": "String" }
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
     }
   },
   "appLogRetentionDays": "Keep logs for",
   "appLogDays": "{count, plural, one{# day} other{# days}}",
   "@appLogDays": {
-    "placeholders": { "count": { "type": "int" } }
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "appLogMinimumLevel": "Minimum detail level",
   "appLogStorageLimit": "Maximum log storage",
@@ -6297,7 +6396,11 @@
   "appLogSettingsSaved": "Log settings saved",
   "appLogSettingsError": "Could not save log settings: {error}",
   "@appLogSettingsError": {
-    "placeholders": { "error": { "type": "Object" } }
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
   },
   "appLogSave": "Save",
   "appLogLevelDebug": "Debug · most detail",
@@ -6316,8 +6419,12 @@
   "appLogFilteredLineCount": "{visible} of {total} lines",
   "@appLogFilteredLineCount": {
     "placeholders": {
-      "visible": { "type": "int" },
-      "total": { "type": "int" }
+      "visible": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
     }
   },
   "iosContinuedTaskTitle": "Background task",
@@ -7188,11 +7295,17 @@
   "fileManagerDeleteEmptyFolderWithSubfoldersConfirm": "Delete empty folder “{name}”? {count, plural, one{Its 1 nested folder will also be deleted.} other{Its {count} nested folders will also be deleted.}}",
   "providerMaxUploadSizePositive": "Maximum upload size must be a positive number.",
   "ocrSamplingTemperatureOutOfRange": "Stored temperature is outside 0–2. Adjust the slider or turn it off before saving.",
-  "@ocrSamplingTemperatureOutOfRange": {"description": "Explains how to repair an invalid stored OCR temperature."},
+  "@ocrSamplingTemperatureOutOfRange": {
+    "description": "Explains how to repair an invalid stored OCR temperature."
+  },
   "ocrSamplingTopPOutOfRange": "Stored top-P is outside 0–1. Adjust the slider or turn it off before saving.",
-  "@ocrSamplingTopPOutOfRange": {"description": "Explains how to repair an invalid stored OCR top-P value."},
+  "@ocrSamplingTopPOutOfRange": {
+    "description": "Explains how to repair an invalid stored OCR top-P value."
+  },
   "ocrSamplingSliderRepairRequired": "Adjust each out-of-range sampling slider or turn it off before saving.",
-  "@ocrSamplingSliderRepairRequired": {"description": "Explains why an invalid enabled OCR sampling setting must be repaired before saving."},
+  "@ocrSamplingSliderRepairRequired": {
+    "description": "Explains why an invalid enabled OCR sampling setting must be repaired before saving."
+  },
   "endpointResponsesApi": "OpenAI Responses API",
   "providerResponsesEndpointHelp": "Use the Responses URL configured for this provider, such as /v1/responses. Stroom sends it as configured.",
   "assistantSchemaNonEmptyString": "Non-empty string",
@@ -7421,7 +7534,8 @@
   "skillPickerEmpty": "No skills yet. Create one to get started.",
   "skillPickerNoMatches": "No matching skills.",
   "skillNameLabel": "Name",
-  "skillDescriptionLabel": "Description (optional)",
+  "skillDescriptionLabel": "Description",
+  "skillDescriptionRequired": "A description is required.",
   "skillInstructionsLabel": "Instructions",
   "skillCreateAction": "Create",
   "skillPickerOptions": "Skill options",
@@ -7623,6 +7737,10 @@
   "chatJumpUser": "User",
   "chatJumpAssistant": "Assistant",
   "chatJumpFirst": "First message",
+  "chatJumpMessageStart": "Message start",
+  "@chatJumpMessageStart": {
+    "description": "Jump to the start of the selected message."
+  },
   "chatJumpPrevious": "Previous message",
   "chatJumpNext": "Next message",
   "chatJumpLast": "Last message",
@@ -7653,6 +7771,63 @@
   "inlineCameraTakePhoto": "Take photo",
   "inlineCameraMoreOptions": "More camera options",
   "cameraCaptureSaveFailed": "Could not save camera preference.",
+  "assistantRemoteCatalogTitle": "Connect remote assistants",
+  "assistantImportDirectFileTitle": "Import assistant file",
+  "assistantImportDirectFileUrlLabel": "Assistant file URL",
+  "assistantImportDirectFileAction": "Import file",
+  "assistantRemoteCatalogUrlHint": "https://…/catalog.json",
+  "assistantImportDirectFileUrlHint": "https://…/assistant.json",
+  "assistantImportUrlLabel": "Catalog or assistant file URL",
+  "assistantImportAutomaticUpdates": "Automatic updates",
+  "assistantImportAutomaticUpdatesHint": "Check for updates to imported assistants.",
+  "assistantUpdateSubscription": "Subscribe to assistant updates",
+  "assistantCheckForUpdates": "Check for updates",
+  "assistantRestorePreviousVersion": "Restore previous version",
+  "assistantUpdatePreferenceSaveFailed": "Could not save update preference",
+  "assistantRestoreSaveFailed": "Could not save the restored assistant version",
+  "assistantPreviousVersionRestored": "Previous version restored",
+  "assistantImportSafetyReview": "Safety review",
+  "assistantImportSafetyReviewHint": "Review prompts with the configured model; API usage may apply.",
+  "assistantImportFileSection": "Direct assistant file URL",
+  "assistantImportLoadCatalog": "Read catalog",
+  "assistantImportFileAction": "Import assistant file",
+  "assistantGoToChat": "Go to chat",
+  "assistantMarketAdded": "Assistant added",
+  "assistantMarketGoToChat": "Go to chat",
+  "assistantMarketRetry": "Retry",
+  "assistantMarketSearchOfficial": "Search official assistants",
+  "assistantMarketRefreshCatalog": "Refresh catalog",
+  "assistantMarketUnavailable": "Official assistants are unavailable",
+  "assistantMarketNoMatches": "No matching assistants",
+  "assistantMarketPromptPreview": "Prompt preview",
+  "assistantMarketAddAssistant": "Add assistant",
+  "assistantImportPasteLink": "Paste link",
+  "assistantImportPasteHelp": "Paste one assistant HTTPS link, then preview it before adding.",
+  "assistantImportWebLimit": "The web app supports the official catalog only. Direct links are available on desktop and mobile.",
+  "assistantImportPreviewAssistant": "Preview assistant",
+  "assistantImportAlreadyCurrent": "This assistant is already at this version or newer.",
+  "assistantImportReviewUpdate": "Review assistant update",
+  "assistantImportCurrentPrompt": "Current prompt",
+  "assistantImportNewPrompt": "New prompt",
+  "assistantImportUpdateAction": "Update",
+  "assistantImportUpdateFailed": "Could not update assistant. Try again.",
+  "assistantImportAdded": "Assistant added",
+  "assistantImportFormatGuide": "View file format example",
+  "assistantImportFormatTitle": "Assistant file format",
+  "assistantImportStep1Title": "Create the assistant file",
+  "assistantImportStep1Description": "Create one Markdown file for each assistant.",
+  "assistantImportStep2Title": "Publish the HTTPS link",
+  "assistantImportStep2Description": "Use a public HTTPS URL that opens directly to the file contents.",
+  "assistantImportStep3Title": "Publish an update",
+  "assistantImportStep3Description": "Keep the URL and id stable. Increase version when you publish a change.",
+  "assistantImportExampleCopied": "Example copied",
+  "assistantImportCopyExample": "Copy example",
+  "assistantImportFullPrompt": "Full prompt",
+  "assistantImportSeeFullPrompt": "See full prompt",
+  "assistantImportSkillsLabel": "Skills",
+  "assistantImportSubscribeTitle": "Subscribe to assistant updates",
+  "assistantImportSubscribeDescription": "Notify me when a new version is available; I will confirm updates.",
+  "assistantMarketCachedFailure": "Showing the cached catalog; refresh failed.",
   "llmCliLogin": "Sign in with browser",
   "llmWebsiteImportGuide": "Sign in with the built-in browser and check the account. If Import is available, use it and save here. You can also enter credentials manually.",
   "llmWebsiteImported": "Sign-in details imported. Check the account and save.",
@@ -9582,5 +9757,7 @@
   },
   "llmOcrAccountSyncFailed": "OCR account sync failed. Check the settings in account management.",
   "llmAccountUiCrossAccount": "Cross-account fallback scope",
-  "@llmAccountUiCrossAccount": {"description":"Account management UI copy."}
+  "@llmAccountUiCrossAccount": {
+    "description": "Account management UI copy."
+  }
 }

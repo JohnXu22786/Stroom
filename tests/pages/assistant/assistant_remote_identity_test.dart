@@ -67,6 +67,7 @@ void main() {
                 onPressed: () => showAssistantRemoteSourceDialog(
                   context,
                   ref,
+                  mode: AssistantRemoteImportMode.directFile,
                   serviceFactory: () => AssistantCatalogService.testing(
                     client: MockClient(
                       (request) async => http.Response(assistantJson, 200),
@@ -169,7 +170,7 @@ void main() {
       await tester.enterText(find.byType(TextField).first, urlB);
       await tester.pump();
       expect(find.text('Source A assistant'), findsNothing);
-      await tester.tap(find.text('Load catalog'));
+      await tester.tap(find.text('Read catalog'));
       await tester.pumpAndSettle();
 
       expect(find.text('Source A assistant'), findsNothing);

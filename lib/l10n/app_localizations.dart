@@ -454,14 +454,38 @@ abstract class AppLocalizations {
   /// No description provided for @assistantBuiltInTab.
   ///
   /// In en, this message translates to:
-  /// **'Built-in'**
+  /// **'Official assistants'**
   String get assistantBuiltInTab;
 
   /// No description provided for @assistantImportTab.
   ///
   /// In en, this message translates to:
-  /// **'Import'**
+  /// **'Link import'**
   String get assistantImportTab;
+
+  /// No description provided for @assistantMarketLocalTemplates.
+  ///
+  /// In en, this message translates to:
+  /// **'Local templates'**
+  String get assistantMarketLocalTemplates;
+
+  /// No description provided for @assistantImportCurrentSkills.
+  ///
+  /// In en, this message translates to:
+  /// **'Current skills'**
+  String get assistantImportCurrentSkills;
+
+  /// No description provided for @assistantImportNewSkills.
+  ///
+  /// In en, this message translates to:
+  /// **'New skills'**
+  String get assistantImportNewSkills;
+
+  /// No description provided for @assistantImportNoSkills.
+  ///
+  /// In en, this message translates to:
+  /// **'No skills'**
+  String get assistantImportNoSkills;
 
   /// No description provided for @assistantBuiltInHint.
   ///
@@ -528,6 +552,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Prompt · {name}'**
   String builtInPromptViewerTitle(Object name);
+
+  /// No description provided for @builtInPromptSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search built-in assistants'**
+  String get builtInPromptSearch;
+
+  /// No description provided for @builtInPromptCategoryAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get builtInPromptCategoryAll;
+
+  /// No description provided for @builtInPromptCategoryProgramming.
+  ///
+  /// In en, this message translates to:
+  /// **'Programming'**
+  String get builtInPromptCategoryProgramming;
+
+  /// No description provided for @builtInPromptCategoryLanguages.
+  ///
+  /// In en, this message translates to:
+  /// **'Languages'**
+  String get builtInPromptCategoryLanguages;
+
+  /// No description provided for @builtInPromptCategoryWriting.
+  ///
+  /// In en, this message translates to:
+  /// **'Writing'**
+  String get builtInPromptCategoryWriting;
+
+  /// No description provided for @builtInPromptCategoryLearning.
+  ///
+  /// In en, this message translates to:
+  /// **'Learning'**
+  String get builtInPromptCategoryLearning;
+
+  /// No description provided for @builtInPromptAlreadyAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Added'**
+  String get builtInPromptAlreadyAdded;
+
+  /// No description provided for @builtInPromptCreateCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a copy'**
+  String get builtInPromptCreateCopy;
+
+  /// No description provided for @builtInPromptAddedSnackbar.
+  ///
+  /// In en, this message translates to:
+  /// **'Added {name}'**
+  String builtInPromptAddedSnackbar(Object name);
+
+  /// No description provided for @builtInPromptAddFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not add assistant. Try again.'**
+  String get builtInPromptAddFailed;
 
   /// No description provided for @systemAssistantSettingsIntro.
   ///
@@ -2826,6 +2910,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Attachment'**
   String get chatAttachment;
+
+  /// No description provided for @chatAttachmentTrayExpand.
+  ///
+  /// In en, this message translates to:
+  /// **'Expand attachments'**
+  String get chatAttachmentTrayExpand;
+
+  /// No description provided for @chatAttachmentTrayCollapse.
+  ///
+  /// In en, this message translates to:
+  /// **'Collapse attachments'**
+  String get chatAttachmentTrayCollapse;
+
+  /// No description provided for @chatAttachmentTrayImageCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} image} other{{count} images}}'**
+  String chatAttachmentTrayImageCount(num count);
+
+  /// No description provided for @chatAttachmentTrayVideoCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} video} other{{count} videos}}'**
+  String chatAttachmentTrayVideoCount(num count);
+
+  /// No description provided for @chatAttachmentTrayAudioCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} audio file} other{{count} audio files}}'**
+  String chatAttachmentTrayAudioCount(num count);
+
+  /// No description provided for @chatAttachmentTrayFileCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} file} other{{count} files}}'**
+  String chatAttachmentTrayFileCount(num count);
+
+  /// No description provided for @chatAttachmentTraySelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected attachments · {count}'**
+  String chatAttachmentTraySelected(Object count);
 
   /// No description provided for @chatAttachmentDetails.
   ///
@@ -21339,8 +21465,14 @@ abstract class AppLocalizations {
   /// No description provided for @skillDescriptionLabel.
   ///
   /// In en, this message translates to:
-  /// **'Description (optional)'**
+  /// **'Description'**
   String get skillDescriptionLabel;
+
+  /// No description provided for @skillDescriptionRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'A description is required.'**
+  String get skillDescriptionRequired;
 
   /// No description provided for @skillInstructionsLabel.
   ///
@@ -21888,6 +22020,12 @@ abstract class AppLocalizations {
   /// **'First message'**
   String get chatJumpFirst;
 
+  /// Jump to the start of the selected message.
+  ///
+  /// In en, this message translates to:
+  /// **'Message start'**
+  String get chatJumpMessageStart;
+
   /// No description provided for @chatJumpPrevious.
   ///
   /// In en, this message translates to:
@@ -22067,6 +22205,348 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not save camera preference.'**
   String get cameraCaptureSaveFailed;
+
+  /// No description provided for @assistantRemoteCatalogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect remote assistants'**
+  String get assistantRemoteCatalogTitle;
+
+  /// No description provided for @assistantImportDirectFileTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Import assistant file'**
+  String get assistantImportDirectFileTitle;
+
+  /// No description provided for @assistantImportDirectFileUrlLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Assistant file URL'**
+  String get assistantImportDirectFileUrlLabel;
+
+  /// No description provided for @assistantImportDirectFileAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Import file'**
+  String get assistantImportDirectFileAction;
+
+  /// No description provided for @assistantRemoteCatalogUrlHint.
+  ///
+  /// In en, this message translates to:
+  /// **'https://…/catalog.json'**
+  String get assistantRemoteCatalogUrlHint;
+
+  /// No description provided for @assistantImportDirectFileUrlHint.
+  ///
+  /// In en, this message translates to:
+  /// **'https://…/assistant.json'**
+  String get assistantImportDirectFileUrlHint;
+
+  /// No description provided for @assistantImportUrlLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Catalog or assistant file URL'**
+  String get assistantImportUrlLabel;
+
+  /// No description provided for @assistantImportAutomaticUpdates.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic updates'**
+  String get assistantImportAutomaticUpdates;
+
+  /// No description provided for @assistantImportAutomaticUpdatesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Check for updates to imported assistants.'**
+  String get assistantImportAutomaticUpdatesHint;
+
+  /// No description provided for @assistantUpdateSubscription.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscribe to assistant updates'**
+  String get assistantUpdateSubscription;
+
+  /// No description provided for @assistantCheckForUpdates.
+  ///
+  /// In en, this message translates to:
+  /// **'Check for updates'**
+  String get assistantCheckForUpdates;
+
+  /// No description provided for @assistantRestorePreviousVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore previous version'**
+  String get assistantRestorePreviousVersion;
+
+  /// No description provided for @assistantUpdatePreferenceSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save update preference'**
+  String get assistantUpdatePreferenceSaveFailed;
+
+  /// No description provided for @assistantRestoreSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the restored assistant version'**
+  String get assistantRestoreSaveFailed;
+
+  /// No description provided for @assistantPreviousVersionRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous version restored'**
+  String get assistantPreviousVersionRestored;
+
+  /// No description provided for @assistantImportSafetyReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Safety review'**
+  String get assistantImportSafetyReview;
+
+  /// No description provided for @assistantImportSafetyReviewHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Review prompts with the configured model; API usage may apply.'**
+  String get assistantImportSafetyReviewHint;
+
+  /// No description provided for @assistantImportFileSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct assistant file URL'**
+  String get assistantImportFileSection;
+
+  /// No description provided for @assistantImportLoadCatalog.
+  ///
+  /// In en, this message translates to:
+  /// **'Read catalog'**
+  String get assistantImportLoadCatalog;
+
+  /// No description provided for @assistantImportFileAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Import assistant file'**
+  String get assistantImportFileAction;
+
+  /// No description provided for @assistantGoToChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to chat'**
+  String get assistantGoToChat;
+
+  /// No description provided for @assistantMarketAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Assistant added'**
+  String get assistantMarketAdded;
+
+  /// No description provided for @assistantMarketGoToChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to chat'**
+  String get assistantMarketGoToChat;
+
+  /// No description provided for @assistantMarketRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get assistantMarketRetry;
+
+  /// No description provided for @assistantMarketSearchOfficial.
+  ///
+  /// In en, this message translates to:
+  /// **'Search official assistants'**
+  String get assistantMarketSearchOfficial;
+
+  /// No description provided for @assistantMarketRefreshCatalog.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh catalog'**
+  String get assistantMarketRefreshCatalog;
+
+  /// No description provided for @assistantMarketUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Official assistants are unavailable'**
+  String get assistantMarketUnavailable;
+
+  /// No description provided for @assistantMarketNoMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching assistants'**
+  String get assistantMarketNoMatches;
+
+  /// No description provided for @assistantMarketPromptPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Prompt preview'**
+  String get assistantMarketPromptPreview;
+
+  /// No description provided for @assistantMarketAddAssistant.
+  ///
+  /// In en, this message translates to:
+  /// **'Add assistant'**
+  String get assistantMarketAddAssistant;
+
+  /// No description provided for @assistantImportPasteLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste link'**
+  String get assistantImportPasteLink;
+
+  /// No description provided for @assistantImportPasteHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste one assistant HTTPS link, then preview it before adding.'**
+  String get assistantImportPasteHelp;
+
+  /// No description provided for @assistantImportWebLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'The web app supports the official catalog only. Direct links are available on desktop and mobile.'**
+  String get assistantImportWebLimit;
+
+  /// No description provided for @assistantImportPreviewAssistant.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview assistant'**
+  String get assistantImportPreviewAssistant;
+
+  /// No description provided for @assistantImportAlreadyCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'This assistant is already at this version or newer.'**
+  String get assistantImportAlreadyCurrent;
+
+  /// No description provided for @assistantImportReviewUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Review assistant update'**
+  String get assistantImportReviewUpdate;
+
+  /// No description provided for @assistantImportCurrentPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Current prompt'**
+  String get assistantImportCurrentPrompt;
+
+  /// No description provided for @assistantImportNewPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'New prompt'**
+  String get assistantImportNewPrompt;
+
+  /// No description provided for @assistantImportUpdateAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Update'**
+  String get assistantImportUpdateAction;
+
+  /// No description provided for @assistantImportUpdateFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not update assistant. Try again.'**
+  String get assistantImportUpdateFailed;
+
+  /// No description provided for @assistantImportAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Assistant added'**
+  String get assistantImportAdded;
+
+  /// No description provided for @assistantImportFormatGuide.
+  ///
+  /// In en, this message translates to:
+  /// **'View file format example'**
+  String get assistantImportFormatGuide;
+
+  /// No description provided for @assistantImportFormatTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Assistant file format'**
+  String get assistantImportFormatTitle;
+
+  /// No description provided for @assistantImportStep1Title.
+  ///
+  /// In en, this message translates to:
+  /// **'Create the assistant file'**
+  String get assistantImportStep1Title;
+
+  /// No description provided for @assistantImportStep1Description.
+  ///
+  /// In en, this message translates to:
+  /// **'Create one Markdown file for each assistant.'**
+  String get assistantImportStep1Description;
+
+  /// No description provided for @assistantImportStep2Title.
+  ///
+  /// In en, this message translates to:
+  /// **'Publish the HTTPS link'**
+  String get assistantImportStep2Title;
+
+  /// No description provided for @assistantImportStep2Description.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a public HTTPS URL that opens directly to the file contents.'**
+  String get assistantImportStep2Description;
+
+  /// No description provided for @assistantImportStep3Title.
+  ///
+  /// In en, this message translates to:
+  /// **'Publish an update'**
+  String get assistantImportStep3Title;
+
+  /// No description provided for @assistantImportStep3Description.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the URL and id stable. Increase version when you publish a change.'**
+  String get assistantImportStep3Description;
+
+  /// No description provided for @assistantImportExampleCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Example copied'**
+  String get assistantImportExampleCopied;
+
+  /// No description provided for @assistantImportCopyExample.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy example'**
+  String get assistantImportCopyExample;
+
+  /// No description provided for @assistantImportFullPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Full prompt'**
+  String get assistantImportFullPrompt;
+
+  /// No description provided for @assistantImportSeeFullPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'See full prompt'**
+  String get assistantImportSeeFullPrompt;
+
+  /// No description provided for @assistantImportSkillsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Skills'**
+  String get assistantImportSkillsLabel;
+
+  /// No description provided for @assistantImportSubscribeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscribe to assistant updates'**
+  String get assistantImportSubscribeTitle;
+
+  /// No description provided for @assistantImportSubscribeDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Notify me when a new version is available; I will confirm updates.'**
+  String get assistantImportSubscribeDescription;
+
+  /// No description provided for @assistantMarketCachedFailure.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing the cached catalog; refresh failed.'**
+  String get assistantMarketCachedFailure;
 
   /// No description provided for @llmCliLogin.
   ///

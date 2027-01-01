@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/models/assistant.dart';
+import 'package:stroom/models/local_skill.dart';
 import 'package:stroom/models/chat_message.dart';
 import 'package:stroom/pages/topic_selection_page.dart';
 import 'package:stroom/providers/assistant_provider.dart';
@@ -163,9 +164,25 @@ void main() {
           official: true,
           officialCatalogId: 'official-reviewed',
           remoteSecurityReview: true,
+          skills: [
+            const LocalSkill(
+              id: 'assistant-review',
+              name: 'Research',
+              description: 'Current research',
+              body: 'Use current sources.',
+            ),
+          ],
           pendingOfficialPrompt: 'Updated prompt',
           pendingOfficialVersion: '2.0.0',
           pendingOfficialSha256: 'catalog-metadata-only',
+          pendingOfficialSkills: [
+            const LocalSkill(
+              id: 'assistant-review',
+              name: 'Research',
+              description: 'Updated research',
+              body: 'Use primary sources.',
+            ),
+          ],
         ),
       ],
       selectedAssistantId: 'reviewed-official',
@@ -176,6 +193,31 @@ void main() {
     expect(find.textContaining('requires a safety review'), findsOneWidget);
     expect(find.textContaining('Current prompt'), findsOneWidget);
     expect(find.textContaining('Updated prompt'), findsOneWidget);
+    expect(find.textContaining('Assistant skills changed'), findsOneWidget);
+    expect(find.textContaining('Use primary sources.'), findsOneWidget);
+  });
+
+  testWidgets('unsubscribed official assistant hides pending update on entry', (
+    tester,
+  ) async {
+    await tester.pumpWidget(createTestApp(
+      locale: const Locale('en', 'US'),
+      assistants: [
+        Assistant(
+          id: 'unsubscribed-official',
+          name: 'Official assistant',
+          prompt: 'Current prompt',
+          official: true,
+          remoteUpdatePolicy: 'off',
+          pendingOfficialPrompt: 'Updated prompt',
+          pendingOfficialVersion: '2.0.0',
+        ),
+      ],
+      selectedAssistantId: 'unsubscribed-official',
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Official assistant update'), findsNothing);
   });
 
   testWidgets('a pending update cannot overwrite an edit made during review',
@@ -187,6 +229,7 @@ void main() {
             id: 'edited',
             name: 'Assistant',
             prompt: 'Original',
+            official: true,
             pendingOfficialPrompt: 'Replacement',
             pendingOfficialVersion: '2.0.0')
       ],

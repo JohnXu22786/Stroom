@@ -204,6 +204,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get assistantImportTab => '가져오기';
 
   @override
+  String get assistantMarketLocalTemplates => '로컬 템플릿';
+
+  @override
+  String get assistantImportCurrentSkills => '현재 기술';
+
+  @override
+  String get assistantImportNewSkills => '새 기술';
+
+  @override
+  String get assistantImportNoSkills => '기술 없음';
+
+  @override
   String get assistantBuiltInHint =>
       '바로 사용할 수 있는 어시스턴트를 둘러보고 추가하기 전에 미리 볼 수 있습니다.';
 
@@ -239,6 +251,38 @@ class AppLocalizationsKo extends AppLocalizations {
   String builtInPromptViewerTitle(Object name) {
     return '프롬프트 · $name';
   }
+
+  @override
+  String get builtInPromptSearch => '기본 어시스턴트 검색';
+
+  @override
+  String get builtInPromptCategoryAll => '전체';
+
+  @override
+  String get builtInPromptCategoryProgramming => '프로그래밍';
+
+  @override
+  String get builtInPromptCategoryLanguages => '언어';
+
+  @override
+  String get builtInPromptCategoryWriting => '글쓰기';
+
+  @override
+  String get builtInPromptCategoryLearning => '학습';
+
+  @override
+  String get builtInPromptAlreadyAdded => '추가됨';
+
+  @override
+  String get builtInPromptCreateCopy => '복사본 만들기';
+
+  @override
+  String builtInPromptAddedSnackbar(Object name) {
+    return '$name 추가됨';
+  }
+
+  @override
+  String get builtInPromptAddFailed => '어시스턴트를 추가하지 못했습니다. 다시 시도하세요.';
 
   @override
   String get systemAssistantSettingsIntro => '기본적으로 현재 채팅 모델과 내장 프롬프트를 사용합니다.';
@@ -1591,6 +1635,37 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get chatAttachment => '첨부 파일';
+
+  @override
+  String get chatAttachmentTrayExpand => '첨부 파일 펼치기';
+
+  @override
+  String get chatAttachmentTrayCollapse => '첨부 파일 접기';
+
+  @override
+  String chatAttachmentTrayImageCount(num count) {
+    return '이미지 $count개';
+  }
+
+  @override
+  String chatAttachmentTrayVideoCount(num count) {
+    return '동영상 $count개';
+  }
+
+  @override
+  String chatAttachmentTrayAudioCount(num count) {
+    return '오디오 파일 $count개';
+  }
+
+  @override
+  String chatAttachmentTrayFileCount(num count) {
+    return '파일 $count개';
+  }
+
+  @override
+  String chatAttachmentTraySelected(Object count) {
+    return '선택한 첨부 파일 · $count';
+  }
 
   @override
   String get chatAttachmentDetails => '첨부 파일 세부정보';
@@ -12521,7 +12596,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get skillNameLabel => '이름';
 
   @override
-  String get skillDescriptionLabel => '설명(선택)';
+  String get skillDescriptionLabel => '설명';
+
+  @override
+  String get skillDescriptionRequired => '설명은 필수입니다.';
 
   @override
   String get skillInstructionsLabel => '지침';
@@ -12828,6 +12906,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get chatJumpFirst => '첫 메시지';
 
   @override
+  String get chatJumpMessageStart => '메시지 시작';
+
+  @override
   String get chatJumpPrevious => '이전 메시지';
 
   @override
@@ -12916,6 +12997,188 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get cameraCaptureSaveFailed => '카메라 설정을 저장하지 못했습니다.';
+
+  @override
+  String get assistantRemoteCatalogTitle => '원격 어시스턴트 연결';
+
+  @override
+  String get assistantImportDirectFileTitle => '어시스턴트 파일 가져오기';
+
+  @override
+  String get assistantImportDirectFileUrlLabel => '어시스턴트 파일 URL';
+
+  @override
+  String get assistantImportDirectFileAction => '파일 가져오기';
+
+  @override
+  String get assistantRemoteCatalogUrlHint => 'https://…/catalog.json';
+
+  @override
+  String get assistantImportDirectFileUrlHint => 'https://…/assistant.json';
+
+  @override
+  String get assistantImportUrlLabel => '카탈로그 또는 어시스턴트 파일 URL';
+
+  @override
+  String get assistantImportAutomaticUpdates => '자동 업데이트';
+
+  @override
+  String get assistantImportAutomaticUpdatesHint => '가져온 어시스턴트의 업데이트를 확인합니다.';
+
+  @override
+  String get assistantUpdateSubscription => '이 어시스턴트 업데이트 구독';
+
+  @override
+  String get assistantCheckForUpdates => '업데이트 확인';
+
+  @override
+  String get assistantRestorePreviousVersion => '이전 버전 복원';
+
+  @override
+  String get assistantUpdatePreferenceSaveFailed => '업데이트 설정을 저장할 수 없습니다';
+
+  @override
+  String get assistantRestoreSaveFailed => '이전 버전 복원을 저장할 수 없습니다';
+
+  @override
+  String get assistantPreviousVersionRestored => '이전 버전을 복원했습니다';
+
+  @override
+  String get assistantImportSafetyReview => '안전성 검토';
+
+  @override
+  String get assistantImportSafetyReviewHint =>
+      '설정된 모델로 프롬프트를 검토합니다. API 사용량이 발생할 수 있습니다.';
+
+  @override
+  String get assistantImportFileSection => '어시스턴트 파일 직접 URL';
+
+  @override
+  String get assistantImportLoadCatalog => '카탈로그 읽기';
+
+  @override
+  String get assistantImportFileAction => '어시스턴트 파일 가져오기';
+
+  @override
+  String get assistantGoToChat => '채팅으로 이동';
+
+  @override
+  String get assistantMarketAdded => 'Assistant added';
+
+  @override
+  String get assistantMarketGoToChat => 'Go to chat';
+
+  @override
+  String get assistantMarketRetry => 'Retry';
+
+  @override
+  String get assistantMarketSearchOfficial => 'Search official assistants';
+
+  @override
+  String get assistantMarketRefreshCatalog => 'Refresh catalog';
+
+  @override
+  String get assistantMarketUnavailable =>
+      'Official assistants are unavailable';
+
+  @override
+  String get assistantMarketNoMatches => 'No matching assistants';
+
+  @override
+  String get assistantMarketPromptPreview => 'Prompt preview';
+
+  @override
+  String get assistantMarketAddAssistant => 'Add assistant';
+
+  @override
+  String get assistantImportPasteLink => 'Paste link';
+
+  @override
+  String get assistantImportPasteHelp =>
+      'Paste one assistant HTTPS link, then preview it before adding.';
+
+  @override
+  String get assistantImportWebLimit =>
+      'The web app supports the official catalog only. Direct links are available on desktop and mobile.';
+
+  @override
+  String get assistantImportPreviewAssistant => 'Preview assistant';
+
+  @override
+  String get assistantImportAlreadyCurrent =>
+      'This assistant is already at this version or newer.';
+
+  @override
+  String get assistantImportReviewUpdate => 'Review assistant update';
+
+  @override
+  String get assistantImportCurrentPrompt => 'Current prompt';
+
+  @override
+  String get assistantImportNewPrompt => 'New prompt';
+
+  @override
+  String get assistantImportUpdateAction => 'Update';
+
+  @override
+  String get assistantImportUpdateFailed =>
+      'Could not update assistant. Try again.';
+
+  @override
+  String get assistantImportAdded => 'Assistant added';
+
+  @override
+  String get assistantImportFormatGuide => 'View file format example';
+
+  @override
+  String get assistantImportFormatTitle => 'Assistant file format';
+
+  @override
+  String get assistantImportStep1Title => 'Create the assistant file';
+
+  @override
+  String get assistantImportStep1Description =>
+      'Create one Markdown file for each assistant.';
+
+  @override
+  String get assistantImportStep2Title => 'Publish the HTTPS link';
+
+  @override
+  String get assistantImportStep2Description =>
+      'Use a public HTTPS URL that opens directly to the file contents.';
+
+  @override
+  String get assistantImportStep3Title => 'Publish an update';
+
+  @override
+  String get assistantImportStep3Description =>
+      'Keep the URL and id stable. Increase version when you publish a change.';
+
+  @override
+  String get assistantImportExampleCopied => 'Example copied';
+
+  @override
+  String get assistantImportCopyExample => 'Copy example';
+
+  @override
+  String get assistantImportFullPrompt => 'Full prompt';
+
+  @override
+  String get assistantImportSeeFullPrompt => 'See full prompt';
+
+  @override
+  String get assistantImportSkillsLabel => 'Skills';
+
+  @override
+  String get assistantImportSubscribeTitle => 'Subscribe to assistant updates';
+
+  @override
+  String get assistantImportSubscribeDescription =>
+      'Notify me when a new version is available; I will confirm updates.';
+
+  @override
+  String get assistantMarketCachedFailure =>
+      'Showing the cached catalog; refresh failed.';
 
   @override
   String get llmCliLogin => '브라우저로 로그인';
@@ -15240,6 +15503,18 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String get assistantImportTab => '가져오기';
 
   @override
+  String get assistantMarketLocalTemplates => '로컬 템플릿';
+
+  @override
+  String get assistantImportCurrentSkills => '현재 기술';
+
+  @override
+  String get assistantImportNewSkills => '새 기술';
+
+  @override
+  String get assistantImportNoSkills => '기술 없음';
+
+  @override
   String get assistantBuiltInHint =>
       '바로 사용할 수 있는 어시스턴트를 둘러보고 추가하기 전에 미리 볼 수 있습니다.';
 
@@ -15275,6 +15550,38 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String builtInPromptViewerTitle(Object name) {
     return '프롬프트 · $name';
   }
+
+  @override
+  String get builtInPromptSearch => '기본 어시스턴트 검색';
+
+  @override
+  String get builtInPromptCategoryAll => '전체';
+
+  @override
+  String get builtInPromptCategoryProgramming => '프로그래밍';
+
+  @override
+  String get builtInPromptCategoryLanguages => '언어';
+
+  @override
+  String get builtInPromptCategoryWriting => '글쓰기';
+
+  @override
+  String get builtInPromptCategoryLearning => '학습';
+
+  @override
+  String get builtInPromptAlreadyAdded => '추가됨';
+
+  @override
+  String get builtInPromptCreateCopy => '복사본 만들기';
+
+  @override
+  String builtInPromptAddedSnackbar(Object name) {
+    return '$name 추가됨';
+  }
+
+  @override
+  String get builtInPromptAddFailed => '어시스턴트를 추가하지 못했습니다. 다시 시도하세요.';
 
   @override
   String get systemAssistantSettingsIntro => '기본적으로 현재 채팅 모델과 내장 프롬프트를 사용합니다.';
@@ -16627,6 +16934,37 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get chatAttachment => '첨부 파일';
+
+  @override
+  String get chatAttachmentTrayExpand => '첨부 파일 펼치기';
+
+  @override
+  String get chatAttachmentTrayCollapse => '첨부 파일 접기';
+
+  @override
+  String chatAttachmentTrayImageCount(num count) {
+    return '이미지 $count개';
+  }
+
+  @override
+  String chatAttachmentTrayVideoCount(num count) {
+    return '동영상 $count개';
+  }
+
+  @override
+  String chatAttachmentTrayAudioCount(num count) {
+    return '오디오 파일 $count개';
+  }
+
+  @override
+  String chatAttachmentTrayFileCount(num count) {
+    return '파일 $count개';
+  }
+
+  @override
+  String chatAttachmentTraySelected(Object count) {
+    return '선택한 첨부 파일 · $count';
+  }
 
   @override
   String get chatAttachmentDetails => '첨부 파일 세부정보';
@@ -27551,7 +27889,10 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String get skillNameLabel => '이름';
 
   @override
-  String get skillDescriptionLabel => '설명(선택)';
+  String get skillDescriptionLabel => '설명';
+
+  @override
+  String get skillDescriptionRequired => '설명은 필수입니다.';
 
   @override
   String get skillInstructionsLabel => '지침';
@@ -27858,6 +28199,9 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String get chatJumpFirst => '첫 메시지';
 
   @override
+  String get chatJumpMessageStart => '메시지 시작';
+
+  @override
   String get chatJumpPrevious => '이전 메시지';
 
   @override
@@ -27946,6 +28290,70 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get cameraCaptureSaveFailed => '카메라 설정을 저장하지 못했습니다.';
+
+  @override
+  String get assistantRemoteCatalogTitle => '원격 어시스턴트 연결';
+
+  @override
+  String get assistantImportDirectFileTitle => '어시스턴트 파일 가져오기';
+
+  @override
+  String get assistantImportDirectFileUrlLabel => '어시스턴트 파일 URL';
+
+  @override
+  String get assistantImportDirectFileAction => '파일 가져오기';
+
+  @override
+  String get assistantRemoteCatalogUrlHint => 'https://…/catalog.json';
+
+  @override
+  String get assistantImportDirectFileUrlHint => 'https://…/assistant.json';
+
+  @override
+  String get assistantImportUrlLabel => '카탈로그 또는 어시스턴트 파일 URL';
+
+  @override
+  String get assistantImportAutomaticUpdates => '자동 업데이트';
+
+  @override
+  String get assistantImportAutomaticUpdatesHint => '가져온 어시스턴트의 업데이트를 확인합니다.';
+
+  @override
+  String get assistantUpdateSubscription => '이 어시스턴트 업데이트 구독';
+
+  @override
+  String get assistantCheckForUpdates => '업데이트 확인';
+
+  @override
+  String get assistantRestorePreviousVersion => '이전 버전 복원';
+
+  @override
+  String get assistantUpdatePreferenceSaveFailed => '업데이트 설정을 저장할 수 없습니다';
+
+  @override
+  String get assistantRestoreSaveFailed => '이전 버전 복원을 저장할 수 없습니다';
+
+  @override
+  String get assistantPreviousVersionRestored => '이전 버전을 복원했습니다';
+
+  @override
+  String get assistantImportSafetyReview => '안전성 검토';
+
+  @override
+  String get assistantImportSafetyReviewHint =>
+      '설정된 모델로 프롬프트를 검토합니다. API 사용량이 발생할 수 있습니다.';
+
+  @override
+  String get assistantImportFileSection => '어시스턴트 파일 직접 URL';
+
+  @override
+  String get assistantImportLoadCatalog => '카탈로그 읽기';
+
+  @override
+  String get assistantImportFileAction => '어시스턴트 파일 가져오기';
+
+  @override
+  String get assistantGoToChat => '채팅으로 이동';
 
   @override
   String get llmCliLogin => '브라우저로 로그인';

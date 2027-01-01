@@ -187,10 +187,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get assistantAddTitle => '添加助手';
 
   @override
-  String get assistantBuiltInTab => '内置助手';
+  String get assistantBuiltInTab => '官方助手';
 
   @override
-  String get assistantImportTab => '导入助手';
+  String get assistantImportTab => '链接导入';
+
+  @override
+  String get assistantMarketLocalTemplates => '本地模板';
+
+  @override
+  String get assistantImportCurrentSkills => '当前技能';
+
+  @override
+  String get assistantImportNewSkills => '新技能';
+
+  @override
+  String get assistantImportNoSkills => '无技能';
 
   @override
   String get assistantBuiltInHint => '浏览可直接使用的内置助手，点击条目可预览后再添加。';
@@ -226,6 +238,38 @@ class AppLocalizationsZh extends AppLocalizations {
   String builtInPromptViewerTitle(Object name) {
     return '提示词 · $name';
   }
+
+  @override
+  String get builtInPromptSearch => '搜索内置助手';
+
+  @override
+  String get builtInPromptCategoryAll => '全部';
+
+  @override
+  String get builtInPromptCategoryProgramming => '编程';
+
+  @override
+  String get builtInPromptCategoryLanguages => '语言';
+
+  @override
+  String get builtInPromptCategoryWriting => '写作';
+
+  @override
+  String get builtInPromptCategoryLearning => '学习';
+
+  @override
+  String get builtInPromptAlreadyAdded => '已添加';
+
+  @override
+  String get builtInPromptCreateCopy => '创建副本';
+
+  @override
+  String builtInPromptAddedSnackbar(Object name) {
+    return '已添加$name';
+  }
+
+  @override
+  String get builtInPromptAddFailed => '添加助手失败，请重试。';
 
   @override
   String get systemAssistantSettingsIntro => '默认使用对话页当前模型和内置提示词。';
@@ -1537,6 +1581,37 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get chatAttachment => '附件';
+
+  @override
+  String get chatAttachmentTrayExpand => '展开附件';
+
+  @override
+  String get chatAttachmentTrayCollapse => '收起附件';
+
+  @override
+  String chatAttachmentTrayImageCount(num count) {
+    return '$count 张图片';
+  }
+
+  @override
+  String chatAttachmentTrayVideoCount(num count) {
+    return '$count 个视频';
+  }
+
+  @override
+  String chatAttachmentTrayAudioCount(num count) {
+    return '$count 个音频';
+  }
+
+  @override
+  String chatAttachmentTrayFileCount(num count) {
+    return '$count 个文件';
+  }
+
+  @override
+  String chatAttachmentTraySelected(Object count) {
+    return '已选附件 · $count';
+  }
 
   @override
   String get chatAttachmentDetails => '附件详情';
@@ -12202,7 +12277,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get skillNameLabel => '名称';
 
   @override
-  String get skillDescriptionLabel => '描述（可选）';
+  String get skillDescriptionLabel => '描述';
+
+  @override
+  String get skillDescriptionRequired => '描述为必填项。';
 
   @override
   String get skillInstructionsLabel => '指令';
@@ -12508,6 +12586,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatJumpFirst => '第一条消息';
 
   @override
+  String get chatJumpMessageStart => '消息开头';
+
+  @override
   String get chatJumpPrevious => '上一条消息';
 
   @override
@@ -12596,6 +12677,178 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get cameraCaptureSaveFailed => '无法保存相机偏好设置。';
+
+  @override
+  String get assistantRemoteCatalogTitle => '连接远程助手';
+
+  @override
+  String get assistantImportDirectFileTitle => '导入助手文件';
+
+  @override
+  String get assistantImportDirectFileUrlLabel => '助手文件 URL';
+
+  @override
+  String get assistantImportDirectFileAction => '导入文件';
+
+  @override
+  String get assistantRemoteCatalogUrlHint => 'https://…/catalog.json';
+
+  @override
+  String get assistantImportDirectFileUrlHint => 'https://…/assistant.json';
+
+  @override
+  String get assistantImportUrlLabel => '目录清单或助手文件 URL';
+
+  @override
+  String get assistantImportAutomaticUpdates => '自动更新';
+
+  @override
+  String get assistantImportAutomaticUpdatesHint => '检查已导入助手的更新。';
+
+  @override
+  String get assistantUpdateSubscription => '订阅此助手的更新';
+
+  @override
+  String get assistantCheckForUpdates => '检查更新';
+
+  @override
+  String get assistantRestorePreviousVersion => '恢复上一版本';
+
+  @override
+  String get assistantUpdatePreferenceSaveFailed => '无法保存更新订阅设置';
+
+  @override
+  String get assistantRestoreSaveFailed => '无法保存已恢复的助手版本';
+
+  @override
+  String get assistantPreviousVersionRestored => '已恢复上一版本';
+
+  @override
+  String get assistantImportSafetyReview => '安全审查';
+
+  @override
+  String get assistantImportSafetyReviewHint => '使用当前配置的模型审查提示词，可能产生 API 用量。';
+
+  @override
+  String get assistantImportFileSection => '助手文件 URL';
+
+  @override
+  String get assistantImportLoadCatalog => '读取目录';
+
+  @override
+  String get assistantImportFileAction => '导入助手文件';
+
+  @override
+  String get assistantGoToChat => '去聊天';
+
+  @override
+  String get assistantMarketAdded => '助手已添加';
+
+  @override
+  String get assistantMarketGoToChat => '去聊天';
+
+  @override
+  String get assistantMarketRetry => '重试';
+
+  @override
+  String get assistantMarketSearchOfficial => '搜索官方助手';
+
+  @override
+  String get assistantMarketRefreshCatalog => '刷新目录';
+
+  @override
+  String get assistantMarketUnavailable => '暂时无法加载官方助手';
+
+  @override
+  String get assistantMarketNoMatches => '没有匹配的助手';
+
+  @override
+  String get assistantMarketPromptPreview => '提示词预览';
+
+  @override
+  String get assistantMarketAddAssistant => '添加助手';
+
+  @override
+  String get assistantImportPasteLink => '粘贴链接';
+
+  @override
+  String get assistantImportPasteHelp => '粘贴单个助手的 HTTPS 链接，预览后即可添加。';
+
+  @override
+  String get assistantImportWebLimit => '网页版仅支持官方助手目录；直接链接导入仅在桌面和移动端可用。';
+
+  @override
+  String get assistantImportPreviewAssistant => '预览助手';
+
+  @override
+  String get assistantImportAlreadyCurrent => '此助手已是最新版本。';
+
+  @override
+  String get assistantImportReviewUpdate => '确认更新助手';
+
+  @override
+  String get assistantImportCurrentPrompt => '当前提示词';
+
+  @override
+  String get assistantImportNewPrompt => '新提示词';
+
+  @override
+  String get assistantImportUpdateAction => '更新';
+
+  @override
+  String get assistantImportUpdateFailed => '更新助手失败，请重试。';
+
+  @override
+  String get assistantImportAdded => '助手已添加';
+
+  @override
+  String get assistantImportFormatGuide => '查看文件格式示例';
+
+  @override
+  String get assistantImportFormatTitle => '助手文件格式';
+
+  @override
+  String get assistantImportStep1Title => '创建助手文件';
+
+  @override
+  String get assistantImportStep1Description => '创建 Markdown 文件，每个文件只包含一个助手。';
+
+  @override
+  String get assistantImportStep2Title => '发布 HTTPS 链接';
+
+  @override
+  String get assistantImportStep2Description => '使用公开的 HTTPS 地址；打开链接应直接显示文件内容。';
+
+  @override
+  String get assistantImportStep3Title => '发布更新';
+
+  @override
+  String get assistantImportStep3Description =>
+      '保持 URL 和 id 不变，修改文件后递增 version。';
+
+  @override
+  String get assistantImportExampleCopied => '示例已复制';
+
+  @override
+  String get assistantImportCopyExample => '复制示例';
+
+  @override
+  String get assistantImportFullPrompt => '完整提示词';
+
+  @override
+  String get assistantImportSeeFullPrompt => '查看全文';
+
+  @override
+  String get assistantImportSkillsLabel => '专属技能';
+
+  @override
+  String get assistantImportSubscribeTitle => '订阅此助手的更新';
+
+  @override
+  String get assistantImportSubscribeDescription => '有新版本时提醒我，由我确认更新。';
+
+  @override
+  String get assistantMarketCachedFailure => '离线显示缓存目录，刷新失败。';
 
   @override
   String get llmCliLogin => '通过浏览器登录';
@@ -14810,10 +15063,22 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get assistantAddTitle => '添加助手';
 
   @override
-  String get assistantBuiltInTab => '内置助手';
+  String get assistantBuiltInTab => '官方助手';
 
   @override
-  String get assistantImportTab => '导入助手';
+  String get assistantImportTab => '链接导入';
+
+  @override
+  String get assistantMarketLocalTemplates => '本地模板';
+
+  @override
+  String get assistantImportCurrentSkills => '当前技能';
+
+  @override
+  String get assistantImportNewSkills => '新技能';
+
+  @override
+  String get assistantImportNoSkills => '无技能';
 
   @override
   String get assistantBuiltInHint => '浏览可直接使用的内置助手，点击条目可预览后再添加。';
@@ -14849,6 +15114,38 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String builtInPromptViewerTitle(Object name) {
     return '提示词 · $name';
   }
+
+  @override
+  String get builtInPromptSearch => '搜索内置助手';
+
+  @override
+  String get builtInPromptCategoryAll => '全部';
+
+  @override
+  String get builtInPromptCategoryProgramming => '编程';
+
+  @override
+  String get builtInPromptCategoryLanguages => '语言';
+
+  @override
+  String get builtInPromptCategoryWriting => '写作';
+
+  @override
+  String get builtInPromptCategoryLearning => '学习';
+
+  @override
+  String get builtInPromptAlreadyAdded => '已添加';
+
+  @override
+  String get builtInPromptCreateCopy => '创建副本';
+
+  @override
+  String builtInPromptAddedSnackbar(Object name) {
+    return '已添加$name';
+  }
+
+  @override
+  String get builtInPromptAddFailed => '添加助手失败，请重试。';
 
   @override
   String get systemAssistantSettingsIntro => '默认使用对话页当前模型和内置提示词。';
@@ -16160,6 +16457,37 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get chatAttachment => '附件';
+
+  @override
+  String get chatAttachmentTrayExpand => '展开附件';
+
+  @override
+  String get chatAttachmentTrayCollapse => '收起附件';
+
+  @override
+  String chatAttachmentTrayImageCount(num count) {
+    return '$count 张图片';
+  }
+
+  @override
+  String chatAttachmentTrayVideoCount(num count) {
+    return '$count 个视频';
+  }
+
+  @override
+  String chatAttachmentTrayAudioCount(num count) {
+    return '$count 个音频';
+  }
+
+  @override
+  String chatAttachmentTrayFileCount(num count) {
+    return '$count 个文件';
+  }
+
+  @override
+  String chatAttachmentTraySelected(Object count) {
+    return '已选附件 · $count';
+  }
 
   @override
   String get chatAttachmentDetails => '附件详情';
@@ -26819,7 +27147,10 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get skillNameLabel => '名称';
 
   @override
-  String get skillDescriptionLabel => '描述（可选）';
+  String get skillDescriptionLabel => '描述';
+
+  @override
+  String get skillDescriptionRequired => '描述为必填项。';
 
   @override
   String get skillInstructionsLabel => '指令';
@@ -27110,6 +27441,9 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get chatJumpFirst => '第一条消息';
 
   @override
+  String get chatJumpMessageStart => '消息开头';
+
+  @override
   String get chatJumpPrevious => '上一条消息';
 
   @override
@@ -27198,6 +27532,51 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get cameraCaptureSaveFailed => '无法保存相机偏好设置。';
+
+  @override
+  String get assistantRemoteCatalogTitle => '连接远程助手';
+
+  @override
+  String get assistantImportDirectFileTitle => '导入助手文件';
+
+  @override
+  String get assistantImportDirectFileUrlLabel => '助手文件 URL';
+
+  @override
+  String get assistantImportDirectFileAction => '导入文件';
+
+  @override
+  String get assistantRemoteCatalogUrlHint => 'https://…/catalog.json';
+
+  @override
+  String get assistantImportDirectFileUrlHint => 'https://…/assistant.json';
+
+  @override
+  String get assistantImportUrlLabel => '目录清单或助手文件 URL';
+
+  @override
+  String get assistantImportAutomaticUpdates => '自动更新';
+
+  @override
+  String get assistantImportAutomaticUpdatesHint => '检查已导入助手的更新。';
+
+  @override
+  String get assistantImportSafetyReview => '安全审查';
+
+  @override
+  String get assistantImportSafetyReviewHint => '使用当前配置的模型审查提示词，可能产生 API 用量。';
+
+  @override
+  String get assistantImportFileSection => '助手文件 URL';
+
+  @override
+  String get assistantImportLoadCatalog => '读取目录';
+
+  @override
+  String get assistantImportFileAction => '导入助手文件';
+
+  @override
+  String get assistantGoToChat => '去聊天';
 
   @override
   String get llmCliLogin => '通过浏览器登录';

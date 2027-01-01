@@ -10,7 +10,6 @@ import 'package:stroom/widgets/stroom_menu_style.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/assistant.dart';
-import '../models/local_skill.dart';
 import '../providers/assistant_provider.dart';
 import '../providers/chat_manager_provider.dart';
 import '../providers/provider_config.dart';
@@ -20,6 +19,7 @@ import '../services/skill_library.dart';
 import '../widgets/code_editor_field.dart';
 import 'assistant/assistant_defaults_tab.dart';
 import 'assistant/assistant_shared.dart';
+import 'capabilities_page.dart';
 import '../widgets/constrained_text.dart';
 
 export 'assistant/assistant_shared.dart';
@@ -175,19 +175,25 @@ Future<void> showCreateAssistantDialog(
   WidgetRef ref, {
   ValueChanged<Assistant>? onCreated,
 }) async {
-  final permissions = await CapabilityPermissionStore.instance.read();
-  final skills = permissions.skillsEnabled
-      ? const <LocalSkill>[]
-      : await SkillLibrary.instance.list();
+  var permissions = await CapabilityPermissionStore.instance.read();
+  var localSkills = await SkillLibrary.instance.list();
+  var skills = [...BuiltinSkills.listings, ...localSkills];
   if (!context.mounted) return;
-  final lockedSkillIds = permissions.skillsEnabled
+  var lockedSkillIds = permissions.skillsEnabled
       ? Set<String>.from(permissions.disabledSkillIds)
       : skills.map((skill) => skill.id).toSet();
   final nameController = TextEditingController();
   final initialPrompt = AppLocalizations.of(context)!.assistantDefaultPrompt;
   final promptController = TextEditingController(text: initialPrompt);
   String selectedEmoji = '🤖';
-  List<String> selectedSkillIds = const [];
+  final initialDefaultSkillIds = <String>{
+    ...BuiltinSkills.listings.map((skill) => skill.id),
+    ...localSkills
+        .where((skill) => skill.defaultAllAssistants)
+        .map((skill) => skill.id),
+  };
+  final initialSkillInventoryIds = skills.map((skill) => skill.id).toSet();
+  List<String> selectedSkillIds = initialDefaultSkillIds.toList();
   final descriptionController = TextEditingController();
   bool isSaving = false;
   bool allowPop = false;
@@ -261,6 +267,20 @@ Future<void> showCreateAssistantDialog(
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setDlgState) {
+        Future<Set<String>> openGlobalSkillSettings() async {
+          await Navigator.of(ctx).push<void>(
+            MaterialPageRoute(builder: (_) => const CapabilitiesPage()),
+          );
+          permissions = await CapabilityPermissionStore.instance.read();
+          localSkills = await SkillLibrary.instance.list();
+          skills = [...BuiltinSkills.listings, ...localSkills];
+          lockedSkillIds = permissions.skillsEnabled
+              ? Set<String>.from(permissions.disabledSkillIds)
+              : skills.map((skill) => skill.id).toSet();
+          if (ctx.mounted) setDlgState(() {});
+          return lockedSkillIds;
+        }
+
         Future<void> openDefaults() {
           var draftModelName = defaultModelName;
           var draftModelId = defaultModelId;
@@ -361,8 +381,36 @@ Future<void> showCreateAssistantDialog(
             onEmojiSelected: (e) => setDlgState(() => selectedEmoji = e),
             skillIds: selectedSkillIds,
             lockedSkillIds: lockedSkillIds,
-            onSkillIdsChanged: (ids) =>
-                setDlgState(() => selectedSkillIds = ids),
+            effectiveSkillCount: selectedSkillIds
+                .where(
+                  (id) =>
+                      !lockedSkillIds.contains(id) &&
+                      skills.any((skill) => skill.id == id),
+                )
+                .length,
+            onOpenGlobalSkillSettings: openGlobalSkillSettings,
+            assistantName: nameController.text.trim(),
+            onSkillIdsChanged: (ids) async {
+              localSkills = await SkillLibrary.instance.list();
+              skills = [...BuiltinSkills.listings, ...localSkills];
+              initialDefaultSkillIds.addAll(
+                localSkills
+                    .where((skill) =>
+                        skill.defaultAllAssistants &&
+                        ids.contains(skill.id) &&
+                        !initialSkillInventoryIds.contains(skill.id))
+                    .map((skill) => skill.id),
+              );
+              initialSkillInventoryIds.addAll(
+                localSkills.map((skill) => skill.id),
+              );
+              permissions = await CapabilityPermissionStore.instance.read();
+              if (!ctx.mounted) return;
+              lockedSkillIds = permissions.skillsEnabled
+                  ? Set<String>.from(permissions.disabledSkillIds)
+                  : skills.map((skill) => skill.id).toSet();
+              setDlgState(() => selectedSkillIds = ids);
+            },
             nameError: nameError,
             onNameChanged: (_) {
               if (nameError != null) setDlgState(() => nameError = null);
@@ -397,7 +445,7 @@ Future<void> showCreateAssistantDialog(
                 promptController.text != initialPrompt ||
                 descriptionController.text.trim().isNotEmpty ||
                 selectedEmoji != '🤖' ||
-                selectedSkillIds.isNotEmpty ||
+                !setEquals(selectedSkillIds.toSet(), initialDefaultSkillIds) ||
                 defaultsModelEngaged ||
                 defaultsToolsEngaged ||
                 jsonEncode(makeSettings().toMap()) !=
@@ -418,12 +466,25 @@ Future<void> showCreateAssistantDialog(
               return;
             }
             setDlgState(() => isSaving = true);
+            localSkills = await SkillLibrary.instance.list();
+            skills = [...BuiltinSkills.listings, ...localSkills];
+            permissions = await CapabilityPermissionStore.instance.read();
+            lockedSkillIds = permissions.skillsEnabled
+                ? Set<String>.from(permissions.disabledSkillIds)
+                : skills.map((skill) => skill.id).toSet();
+            final skillSelection = reconcileAssistantSkillSelection(
+              assistant: Assistant(name: name, prompt: promptController.text.trim()),
+              skills: skills,
+              selectedSkillIds: selectedSkillIds,
+              lockedSkillIds: lockedSkillIds,
+            );
             final created = Assistant(
               name: name,
               prompt: promptController.text.trim(),
               emoji: selectedEmoji,
               description: descriptionController.text.trim(),
-              skillIds: selectedSkillIds,
+              skillIds: skillSelection.skillIds,
+              deniedSkillIds: skillSelection.deniedSkillIds,
               defaultModelName:
                   defaultsModelEngaged ? defaultModelName : null,
               defaultModelId:

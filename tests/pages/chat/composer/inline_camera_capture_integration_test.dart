@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -11,7 +12,19 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/pages/chat/composer/chat_composer_widget.dart';
+import 'package:stroom/utils/chat_thumbnail_loader.dart';
 import 'package:stroom/widgets/inline_camera_capture.dart';
+
+Future<void> _pumpUntilVisible(WidgetTester tester, Finder finder) async {
+  for (var i = 0; i < 150; i++) {
+    if (tester.any(finder)) return;
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pump(const Duration(milliseconds: 20));
+  }
+  fail('Timed out waiting for $finder');
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -61,9 +74,8 @@ void main() {
     await tester.tap(input);
     await tester.enterText(input, 'draft text');
     await tester.pump();
-    final focusNode = tester
-        .widget<EditableText>(find.byType(EditableText).first)
-        .focusNode;
+    final focusNode =
+        tester.widget<EditableText>(find.byType(EditableText).first).focusNode;
     expect(focusNode.hasFocus, isTrue);
 
     await tester.tap(find.byKey(const ValueKey('chat-add')));
@@ -94,6 +106,16 @@ void main() {
   testWidgets('captured thumbnail stays visible through attachment import', (
     tester,
   ) async {
+    final thumbnailDiskRead = Completer<Uint8List?>();
+    ChatThumbnailLoader.clearMemory();
+    ChatThumbnailLoader.diskReadForTesting = (_) => thumbnailDiskRead.future;
+    ChatThumbnailLoader.diskWriteForTesting = (_, _) async {};
+    addTearDown(() {
+      if (!thumbnailDiskRead.isCompleted) thumbnailDiskRead.complete(null);
+      ChatThumbnailLoader.diskReadForTesting = null;
+      ChatThumbnailLoader.diskWriteForTesting = null;
+      ChatThumbnailLoader.clearMemory();
+    });
     final tempRoot = Directory.systemTemp.createTempSync('stroom_camera_');
     final previousPathProvider = PathProviderPlatform.instance;
     PathProviderPlatform.instance = _FakePathProviderPlatform(tempRoot.path);
@@ -109,7 +131,14 @@ void main() {
       image.encodePng(image.Image(width: 3, height: 4)),
     );
     final camera = _FakeCameraSession(
-      picture: Future.value(XFile.fromData(photo, name: 'camera.png')),
+      picture: Future.value(
+        XFile.fromData(
+          photo,
+          path: '/tmp/camera.png',
+          name: 'camera.png',
+          mimeType: 'image/png',
+        ),
+      ),
     );
 
     await tester.pumpWidget(
@@ -149,20 +178,38 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.byKey(const ValueKey('inline-camera-shutter')));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
-    await tester.pump();
+    expect(camera.captureCalls, 1);
+    await _pumpUntilVisible(
+      tester,
+      find.byKey(const ValueKey('inline-camera-confirm')),
+    );
     final cameraPreview = find.byWidgetPredicate(
       (widget) =>
           widget.key is ValueKey<String> &&
           (widget.key! as ValueKey<String>).value.startsWith(
-            'camera_capture_preview_item',
-          ),
+                'camera_capture_preview_item',
+              ),
     );
+    expect(cameraPreview, findsNothing);
+    await tester.tap(find.byKey(const ValueKey('inline-camera-confirm')));
+    await tester.pump();
+    await tester.pump();
     expect(cameraPreview, findsOneWidget);
     expect(
       find.descendant(of: cameraPreview, matching: find.byType(Image)),
       findsOneWidget,
     );
+    final handoffBytes = (tester
+            .widget<Image>(
+              find
+                  .descendant(
+                    of: cameraPreview,
+                    matching: find.byType(Image),
+                  )
+                  .first,
+            )
+            .image as MemoryImage)
+        .bytes;
 
     await tester.pump(const Duration(milliseconds: 175));
     expect(
@@ -175,6 +222,32 @@ void main() {
       find.descendant(of: cameraPreview, matching: find.byType(Image)),
       findsOneWidget,
     );
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 75)),
+    );
+    await tester.pump();
+    await _pumpUntilVisible(tester, find.byType(ChatThumbnailPreview));
+    await tester.pump(const Duration(milliseconds: 100));
+    final finalChipImage = tester.widget<Image>(
+      find
+          .descendant(
+            of: cameraPreview,
+            matching: find.byType(Image),
+          )
+          .first,
+    );
+    expect((finalChipImage.image as MemoryImage).bytes, handoffBytes);
+    expect(thumbnailDiskRead.isCompleted, isFalse);
+    final cameraMotionWrappers =
+        tester.widgetList<Padding>(find.byType(Padding)).where(
+              (padding) =>
+                  padding.key?.runtimeType ==
+                      const ValueKey<String>('').runtimeType &&
+                  (padding.key as ValueKey<String>).value.startsWith(
+                        'camera_capture_preview_item_',
+                      ),
+            );
+    expect(cameraMotionWrappers, hasLength(1));
   });
 }
 
@@ -183,6 +256,7 @@ class _FakeCameraSession implements InlineCameraSession {
 
   final Future<XFile>? picture;
   bool initialized = false;
+  int captureCalls = 0;
 
   @override
   bool get isBackCamera => true;
@@ -211,8 +285,10 @@ class _FakeCameraSession implements InlineCameraSession {
   }
 
   @override
-  Future<XFile> takePicture() =>
-      picture ?? Future.error(StateError('Capture was not requested'));
+  Future<XFile> takePicture() {
+    captureCalls++;
+    return picture ?? Future.error(StateError('Capture was not requested'));
+  }
 
   @override
   Future<void> setFlashMode(FlashMode mode) async {}

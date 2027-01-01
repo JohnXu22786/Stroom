@@ -6,7 +6,12 @@ import '../models/local_skill.dart';
 const String kIntelligentUiSkillId = 'builtin:intelligent_ui';
 const String kIntelligentUiSkillName = 'Intelligent UI';
 const String kIntelligentUiSkillDescription =
-    'Create interactive, native Flutter UI blocks inside an assistant reply.';
+    'Draw diagrams, visualize data, illustrate concepts, and build '
+    'interactive experiences and tools directly in the conversation. Combine '
+    'text, graphics, and controls to let users explore ideas, experiment with '
+    'inputs, and see results in real time. Load this skill when the user '
+    'requests visual or interactive content, or when it would help them '
+    'understand or accomplish something more effectively than text alone.';
 
 /// Read-only built-in skill. Its full registry-derived instructions are built
 /// only when the skill is actually activated for a request.
@@ -16,6 +21,7 @@ class IntelligentUiSkill {
     name: kIntelligentUiSkillName,
     description: kIntelligentUiSkillDescription,
     body: '',
+    defaultAllAssistants: true,
   );
 
   static String loadInstructions() => _prompt;

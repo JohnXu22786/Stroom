@@ -823,6 +823,7 @@ extension _ChatPageModelsExt on _ChatPageState {
       conversationId: activeId,
       assistantId: composerAssistant?.id,
       skillIds: composerSkillIds,
+      assistantSkills: composerAssistant?.skills ?? const [],
       initialDraftText: currentDraftText,
       initialDraftAttachments: currentDraftAttachments,
       initialDraftInlineReferences: activeId == null
@@ -834,6 +835,7 @@ extension _ChatPageModelsExt on _ChatPageState {
                   ?.draftInlineReferences ??
               const [],
       onSend: _onMessageSend,
+      onPreviewAttachment: _showAttachmentPreview,
       canSubmit: () =>
           mounted &&
           !_isModifyingHistory &&

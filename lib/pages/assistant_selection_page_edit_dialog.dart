@@ -134,23 +134,35 @@ Future<void> showAssistantFullEditDialog(
   WidgetRef ref,
   Assistant assistant,
 ) async {
-  final permissions = await CapabilityPermissionStore.instance.read();
-  final skills = await SkillLibrary.instance.list();
+  var permissions = await CapabilityPermissionStore.instance.read();
+  var skills = [
+    ...await SkillLibrary.instance.list(),
+    ...BuiltinSkills.listings,
+    ...assistant.skills,
+  ];
   final effectiveSkillIds = await CapabilityPermissionStore.instance
       .allowedSkillIdsFor(assistant);
   if (!context.mounted) return;
-  final lockedSkillIds = permissions.skillsEnabled
+  var lockedSkillIds = permissions.skillsEnabled
       ? Set<String>.from(permissions.disabledSkillIds)
       : skills.map((skill) => skill.id).toSet();
-  final skillIdsById = {for (final skill in skills) skill.id: skill};
+  var skillIdsById = {for (final skill in skills) skill.id: skill};
+  final initialSkillInventoryIds =
+      skills.map((skill) => skill.id).toSet();
   final preservedMissingIds = assistant.skillIds.where(
     (id) => !skillIdsById.containsKey(id),
   );
   final initialSkillIds = <String>{
     ...effectiveSkillIds,
+    for (final skill in BuiltinSkills.listings)
+      if (!assistant.deniedSkillIds.contains(skill.id)) skill.id,
+    for (final skill in skills)
+      if (skill.defaultAllAssistants &&
+          !assistant.deniedSkillIds.contains(skill.id))
+        skill.id,
     ...assistant.skillIds.where(lockedSkillIds.contains),
     ...preservedMissingIds,
-  }.where((id) => !BuiltinSkills.contains(id)).toList();
+  }.toList();
   final nameController = TextEditingController(text: assistant.name);
   final promptController = TextEditingController(text: assistant.prompt);
   String selectedEmoji = assistant.emoji;
@@ -237,6 +249,21 @@ Future<void> showAssistantFullEditDialog(
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setDlgState) {
+        Future<Set<String>> openGlobalSkillSettings() async {
+          await Navigator.of(ctx).push<void>(
+            MaterialPageRoute(builder: (_) => const CapabilitiesPage()),
+          );
+          permissions = await CapabilityPermissionStore.instance.read();
+          final currentSkills = await SkillLibrary.instance.list();
+          skills = [...currentSkills, ...BuiltinSkills.listings, ...assistant.skills];
+          skillIdsById = {for (final skill in skills) skill.id: skill};
+          lockedSkillIds = permissions.skillsEnabled
+              ? Set<String>.from(permissions.disabledSkillIds)
+              : skills.map((skill) => skill.id).toSet();
+          if (ctx.mounted) setDlgState(() {});
+          return lockedSkillIds;
+        }
+
         Future<void> openDefaults() {
           var draftModelName = vars.defaultModelName;
           var draftModelId = vars.defaultModelId;
@@ -337,9 +364,36 @@ Future<void> showAssistantFullEditDialog(
                 selectedEmoji: selectedEmoji,
                 onEmojiSelected: (e) => setDlgState(() => selectedEmoji = e),
                 skillIds: selectedSkillIds,
+                assistantSkills: assistant.skills,
                 lockedSkillIds: lockedSkillIds,
-                onSkillIdsChanged: (ids) =>
-                    setDlgState(() => selectedSkillIds = ids),
+                effectiveSkillCount: selectedSkillIds
+                    .where((id) =>
+                        !lockedSkillIds.contains(id) && skillIdsById.containsKey(id))
+                    .length,
+                onOpenGlobalSkillSettings: openGlobalSkillSettings,
+                assistantName: nameController.text.trim(),
+                onSkillIdsChanged: (ids) async {
+                  final currentSkills = await SkillLibrary.instance.list();
+                  skills = [...currentSkills, ...BuiltinSkills.listings, ...assistant.skills];
+                  skillIdsById = {for (final skill in skills) skill.id: skill};
+                  permissions = await CapabilityPermissionStore.instance.read();
+                  if (!ctx.mounted) return;
+                  lockedSkillIds = permissions.skillsEnabled
+                      ? Set<String>.from(permissions.disabledSkillIds)
+                      : skills.map((skill) => skill.id).toSet();
+                  initialSkillIds.addAll(
+                    currentSkills
+                        .where((skill) =>
+                            skill.defaultAllAssistants &&
+                            ids.contains(skill.id) &&
+                            !initialSkillInventoryIds.contains(skill.id))
+                        .map((skill) => skill.id),
+                  );
+                  initialSkillInventoryIds.addAll(
+                    currentSkills.map((skill) => skill.id),
+                  );
+                  setDlgState(() => selectedSkillIds = ids);
+                },
                 nameError: nameError,
                 onNameChanged: (_) {
                   if (nameError != null) setDlgState(() => nameError = null);
@@ -418,6 +472,16 @@ Future<void> showAssistantFullEditDialog(
             final modelStale = (assistant.defaultModelName != null ||
                     assistant.defaultModelId != null) &&
                 defaultRef == null;
+            skills = [
+              ...await SkillLibrary.instance.list(),
+              ...BuiltinSkills.listings,
+              ...assistant.skills,
+            ];
+            permissions = await CapabilityPermissionStore.instance.read();
+            skillIdsById = {for (final skill in skills) skill.id: skill};
+            lockedSkillIds = permissions.skillsEnabled
+                ? Set<String>.from(permissions.disabledSkillIds)
+                : skills.map((skill) => skill.id).toSet();
             final skillSelection = reconcileAssistantSkillSelection(
               assistant: assistant,
               skills: skills,

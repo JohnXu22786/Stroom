@@ -47,7 +47,12 @@ class SkillLibrary {
     final ids = <String>{};
     final names = <String>{};
     for (final skill in skills) {
-      _validate(skill.name, skill.description, skill.body);
+      _validate(
+        skill.name,
+        skill.description,
+        skill.body,
+        requireDescription: false,
+      );
       if (BuiltinSkills.contains(skill.id) ||
           !ids.add(skill.id) ||
           !names.add(skill.name.toLowerCase())) {
@@ -120,7 +125,12 @@ class SkillLibrary {
     for (final row in decoded['skills'] as List) {
       if (row is! Map || row['id'] != id) continue;
       final skill = LocalSkill.fromMap(Map<String, Object?>.from(row));
-      _validate(skill.name, skill.description, skill.body);
+      _validate(
+        skill.name,
+        skill.description,
+        skill.body,
+        requireDescription: false,
+      );
       return skill;
     }
     return null;
@@ -128,7 +138,7 @@ class SkillLibrary {
 
   Future<LocalSkill> create({
     required String name,
-    String description = '',
+    required String description,
     required String body,
     bool defaultAllAssistants = true,
   }) async {
@@ -151,7 +161,7 @@ class SkillLibrary {
   Future<LocalSkill> update(
     String id, {
     required String name,
-    String description = '',
+    required String description,
     required String body,
   }) async {
     _validate(name, description, body);
@@ -267,10 +277,10 @@ class SkillLibrary {
       );
     }
     final name = metadata['name'];
-    final description = metadata['description'] ?? '';
+    final description = metadata['description'];
     if (name is! String || description is! String) {
       throw const FormatException(
-        'SKILL.md name and description must be text.',
+        'SKILL.md must include text name and description fields.',
       );
     }
     final body = lines.skip(end + 1).join('\n').trim();
@@ -383,7 +393,12 @@ class SkillLibrary {
     final ids = <String>{};
     final names = <String>{};
     for (final skill in skills) {
-      _validate(skill.name, skill.description, skill.body);
+      _validate(
+        skill.name,
+        skill.description,
+        skill.body,
+        requireDescription: false,
+      );
       if (BuiltinSkills.contains(skill.id) ||
           !ids.add(skill.id) ||
           !names.add(skill.name.toLowerCase())) {
@@ -396,7 +411,12 @@ class SkillLibrary {
   static String _normalizeLines(String value) =>
       value.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
 
-  static void _validate(String name, String description, String body) {
+  static void _validate(
+    String name,
+    String description,
+    String body, {
+    bool requireDescription = true,
+  }) {
     final cleanName = name.trim();
     if (cleanName.isEmpty ||
         cleanName.length > 120 ||
@@ -407,8 +427,9 @@ class SkillLibrary {
         'Skill name must contain 1–120 characters and no path separators.',
       );
     }
-    if (description.trim().length > 500) {
-      throw ArgumentError('Skill description must be at most 500 characters.');
+    if ((requireDescription && description.trim().isEmpty) ||
+        description.trim().length > 500) {
+      throw ArgumentError('Skill description must contain 1–500 characters.');
     }
     if (body.trim().isEmpty || body.length > 100000) {
       throw ArgumentError('Skill body must contain 1–100000 characters.');

@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:image/image.dart' as image;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/l10n/app_localizations.dart';
@@ -33,12 +34,21 @@ Uint8List _createValidPng() {
   return Uint8List.fromList(png);
 }
 
+Uint8List _createLargePng() {
+  final picture = image.fill(
+    image.Image(width: 1200, height: 800),
+    color: image.ColorRgb8(220, 40, 70),
+  );
+  return Uint8List.fromList(image.encodePng(picture));
+}
+
 void main() {
   group('ImagePreviewDialog', () {
     final validPng = _createValidPng();
 
     Widget buildDialog({
       Uint8List? imageData,
+      Uint8List? sourceImage,
       String fileName = 'test.jpg',
     }) {
       return MaterialApp(
@@ -48,6 +58,7 @@ void main() {
         home: Scaffold(
           body: ImagePreviewDialog(
             imageData: imageData,
+            sourceImage: sourceImage,
             fileName: fileName,
           ),
         ),
@@ -58,12 +69,16 @@ void main() {
     Future<void> pumpDialog(
       WidgetTester tester, {
       Uint8List? imageData,
+      Uint8List? sourceImage,
       String fileName = 'test.jpg',
     }) async {
-      await tester.pumpWidget(buildDialog(
-        imageData: imageData,
-        fileName: fileName,
-      ));
+      await tester.pumpWidget(
+        buildDialog(
+          imageData: imageData,
+          sourceImage: sourceImage,
+          fileName: fileName,
+        ),
+      );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
     }
@@ -75,10 +90,16 @@ void main() {
     testWidgets('shows error state when imageData is null', (tester) async {
       await pumpDialog(tester, imageData: null);
 
-      expect(find.byIcon(Icons.broken_image), findsOneWidget,
-          reason: 'broken_image icon when imageData is null');
-      expect(find.text('无法加载图片'), findsOneWidget,
-          reason: 'Error text when imageData is null');
+      expect(
+        find.byIcon(Icons.broken_image),
+        findsOneWidget,
+        reason: 'broken_image icon when imageData is null',
+      );
+      expect(
+        find.text('无法加载图片'),
+        findsOneWidget,
+        reason: 'Error text when imageData is null',
+      );
     });
 
     // ================================================================
@@ -87,25 +108,27 @@ void main() {
 
     testWidgets('close button pops dialog with null', (tester) async {
       ImageEditAction? result;
-      await tester.pumpWidget(MaterialApp(
-        locale: const Locale('zh', 'CN'),
-        supportedLocales: AppLocalizations.supportedLocales,
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        home: Builder(
-          builder: (context) => ElevatedButton(
-            onPressed: () async {
-              result = await showDialog<ImageEditAction>(
-                context: context,
-                builder: (_) => ImagePreviewDialog(
-                  imageData: validPng,
-                  fileName: 'test.jpg',
-                ),
-              );
-            },
-            child: const Text('Open'),
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('zh', 'CN'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () async {
+                result = await showDialog<ImageEditAction>(
+                  context: context,
+                  builder: (_) => ImagePreviewDialog(
+                    imageData: validPng,
+                    fileName: 'test.jpg',
+                  ),
+                );
+              },
+              child: const Text('Open'),
+            ),
           ),
         ),
-      ));
+      );
 
       await tester.tap(find.text('Open'));
       await tester.pump();
@@ -117,27 +140,104 @@ void main() {
       expect(result, isNull);
     });
 
+    testWidgets(
+      'double tap switches the decoded image to original resolution',
+      (tester) async {
+        await pumpDialog(
+          tester,
+          imageData: _createLargePng(),
+          sourceImage: validPng,
+        );
+        final viewport = find.byType(InteractiveViewer);
+        expect(viewport, findsOneWidget);
+        final imageFinder = find.descendant(
+          of: viewport,
+          matching: find.byType(Image),
+        );
+        await tester.tap(viewport);
+        await tester.pump(const Duration(milliseconds: 40));
+        await tester.tap(viewport);
+        await tester.pump(const Duration(milliseconds: 400));
+
+        expect(
+          tester
+              .widgetList<Image>(imageFinder)
+              .any((image) => image.image is MemoryImage),
+          isTrue,
+        );
+      },
+    );
+
+    testWidgets('keeps the source image after original decode failure', (
+      tester,
+    ) async {
+      final brokenBytes = Uint8List.fromList(<int>[1, 2, 3, 4]);
+      await pumpDialog(tester, imageData: brokenBytes, sourceImage: validPng);
+
+      final viewport = find.byType(InteractiveViewer);
+      expect(viewport, findsOneWidget);
+      final image = tester.widget<Image>(
+        find.descendant(of: viewport, matching: find.byType(Image)).first,
+      );
+      expect((image.image as MemoryImage).bytes, validPng);
+
+      await tester.tap(viewport);
+      await tester.pump(const Duration(milliseconds: 40));
+      await tester.tap(viewport);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(InteractiveViewer), findsOneWidget);
+      expect(
+        (tester
+                    .widget<Image>(
+                      find
+                          .descendant(
+                            of: viewport,
+                            matching: find.byType(Image),
+                          )
+                          .first,
+                    )
+                    .image
+                as MemoryImage)
+            .bytes,
+        validPng,
+      );
+    });
+
+    testWidgets('uses a bounded provider while original decode warms', (
+      tester,
+    ) async {
+      await pumpDialog(tester, imageData: _createLargePng());
+      final viewport = find.byType(InteractiveViewer);
+      expect(viewport, findsOneWidget);
+      final image = tester.widget<Image>(
+        find.descendant(of: viewport, matching: find.byType(Image)).first,
+      );
+      expect(image.image, isA<ResizeImage>());
+    });
+
     testWidgets('crop button returns its action', (tester) async {
       ImageEditAction? result;
-      await tester.pumpWidget(MaterialApp(
-        locale: const Locale('zh', 'CN'),
-        supportedLocales: AppLocalizations.supportedLocales,
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        home: Builder(
-          builder: (context) => ElevatedButton(
-            onPressed: () async {
-              result = await showDialog<ImageEditAction>(
-                context: context,
-                builder: (_) => ImagePreviewDialog(
-                  imageData: validPng,
-                  fileName: 'test.jpg',
-                ),
-              );
-            },
-            child: const Text('Open'),
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('zh', 'CN'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () async {
+                result = await showDialog<ImageEditAction>(
+                  context: context,
+                  builder: (_) => ImagePreviewDialog(
+                    imageData: validPng,
+                    fileName: 'test.jpg',
+                  ),
+                );
+              },
+              child: const Text('Open'),
+            ),
           ),
         ),
-      ));
+      );
 
       await tester.tap(find.text('Open'));
       await tester.pump();
@@ -154,26 +254,28 @@ void main() {
       tester.view.physicalSize = const Size(320, 640);
       addTearDown(tester.view.reset);
       ImageEditAction? result;
-      await tester.pumpWidget(MaterialApp(
-        theme: ThemeData.dark(),
-        locale: const Locale('zh', 'CN'),
-        supportedLocales: AppLocalizations.supportedLocales,
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        home: Builder(
-          builder: (context) => ElevatedButton(
-            onPressed: () async {
-              result = await showDialog<ImageEditAction>(
-                context: context,
-                builder: (_) => ImagePreviewDialog(
-                  imageData: validPng,
-                  fileName: 'test.jpg',
-                ),
-              );
-            },
-            child: const Text('Open'),
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark(),
+          locale: const Locale('zh', 'CN'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () async {
+                result = await showDialog<ImageEditAction>(
+                  context: context,
+                  builder: (_) => ImagePreviewDialog(
+                    imageData: validPng,
+                    fileName: 'test.jpg',
+                  ),
+                );
+              },
+              child: const Text('Open'),
+            ),
           ),
         ),
-      ));
+      );
 
       await tester.tap(find.text('Open'));
       await tester.pump();
@@ -189,26 +291,28 @@ void main() {
       ImageEditAction? result;
       bool? dialogClosed;
 
-      await tester.pumpWidget(MaterialApp(
-        locale: const Locale('zh', 'CN'),
-        supportedLocales: AppLocalizations.supportedLocales,
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        home: Builder(
-          builder: (context) => ElevatedButton(
-            onPressed: () async {
-              result = await showDialog<ImageEditAction>(
-                context: context,
-                builder: (_) => ImagePreviewDialog(
-                  imageData: validPng,
-                  fileName: 'test.jpg',
-                ),
-              );
-              dialogClosed = true;
-            },
-            child: const Text('Open'),
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('zh', 'CN'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () async {
+                result = await showDialog<ImageEditAction>(
+                  context: context,
+                  builder: (_) => ImagePreviewDialog(
+                    imageData: validPng,
+                    fileName: 'test.jpg',
+                  ),
+                );
+                dialogClosed = true;
+              },
+              child: const Text('Open'),
+            ),
           ),
         ),
-      ));
+      );
 
       await tester.tap(find.text('Open'));
       await tester.pump();
@@ -219,14 +323,20 @@ void main() {
       final cropButton = tester.widget<IconButton>(
         find.ancestor(of: cropIcon, matching: find.byType(IconButton)),
       );
-      expect(cropButton.onPressed, isNotNull,
-          reason: 'Crop button should be enabled');
+      expect(
+        cropButton.onPressed,
+        isNotNull,
+        reason: 'Crop button should be enabled',
+      );
 
       // Tapping crop button immediately returns its action
       await tester.tap(cropIcon);
       await tester.pump();
-      expect(dialogClosed, isTrue,
-          reason: 'Dialog should close immediately after tapping crop button');
+      expect(
+        dialogClosed,
+        isTrue,
+        reason: 'Dialog should close immediately after tapping crop button',
+      );
       expect(result, ImageEditAction.crop);
     });
 
@@ -250,25 +360,27 @@ void main() {
 
     testWidgets('rapid open/close does not crash', (tester) async {
       for (int i = 0; i < 3; i++) {
-        await tester.pumpWidget(MaterialApp(
-          locale: const Locale('zh', 'CN'),
-          supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          home: Builder(
-            builder: (context) => ElevatedButton(
-              onPressed: () async {
-                await showDialog<ImageEditAction>(
-                  context: context,
-                  builder: (_) => ImagePreviewDialog(
-                    imageData: validPng,
-                    fileName: 'test.jpg',
-                  ),
-                );
-              },
-              child: const Text('Open'),
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: const Locale('zh', 'CN'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () async {
+                  await showDialog<ImageEditAction>(
+                    context: context,
+                    builder: (_) => ImagePreviewDialog(
+                      imageData: validPng,
+                      fileName: 'test.jpg',
+                    ),
+                  );
+                },
+                child: const Text('Open'),
+              ),
             ),
           ),
-        ));
+        );
 
         await tester.tap(find.text('Open'));
         await tester.pump();

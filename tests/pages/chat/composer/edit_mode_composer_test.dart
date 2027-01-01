@@ -153,7 +153,9 @@ void main() {
     expect(
       tester
           .widget<Container>(
-            find.descendant(of: surface, matching: find.byType(Container)).first,
+            find
+                .descendant(of: surface, matching: find.byType(Container))
+                .first,
           )
           .clipBehavior,
       Clip.antiAlias,
@@ -566,6 +568,7 @@ void main() {
             )
             .first;
         await tester.showKeyboard(input);
+        await tester.pump();
         await tester.pump(const Duration(milliseconds: 250));
       }
       await tester.ensureVisible(find.byIcon(Icons.fullscreen));
@@ -704,6 +707,7 @@ void main() {
         selection: TextSelection.collapsed(offset: 5),
       );
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
 
       final fullscreenButton = find.ancestor(
         of: find.byIcon(Icons.fullscreen),

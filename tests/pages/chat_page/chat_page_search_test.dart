@@ -123,6 +123,13 @@ Future<void> _pumpChat(
   }
 }
 
+Future<void> _openSearch(WidgetTester tester) async {
+  await tester.tap(find.byKey(const ValueKey('chat-more')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byIcon(Icons.search));
+  await tester.pumpAndSettle();
+}
+
 List<ChatMessage> _messages() {
   return [
     ChatMessage(
@@ -422,7 +429,7 @@ void main() {
           locale: const Locale('fr', 'FR'),
           textScale: 2,
         );
-        await tester.tap(find.byTooltip('Rechercher dans les messages'));
+        await _openSearch(tester);
         await tester.pump();
 
         final fieldFinder = find.byType(TextField).first;
@@ -459,7 +466,7 @@ void main() {
         locale: const Locale('en', 'US'),
         theme: ThemeData.light(useMaterial3: true),
       );
-      await tester.tap(find.byIcon(Icons.search).first);
+      await _openSearch(tester);
       await tester.pump();
 
       final searchField = find.byType(TextField).first;
@@ -481,7 +488,7 @@ void main() {
         textScale: 2,
         theme: ThemeData.light(useMaterial3: true),
       );
-      await tester.tap(find.byIcon(Icons.search).first);
+      await _openSearch(tester);
       await tester.pump();
 
       final scaledField = find.byType(TextField).first;
@@ -510,7 +517,7 @@ void main() {
         textScale: 2,
         theme: ThemeData.dark(useMaterial3: true),
       );
-      await tester.tap(find.byIcon(Icons.search).first);
+      await _openSearch(tester);
       await tester.pump();
 
       final darkScaledField = find.byType(TextField).first;
@@ -553,7 +560,7 @@ void main() {
         ),
       );
       await _pumpChat(tester, messages: _messages(), theme: theme);
-      await tester.tap(find.byIcon(Icons.search).first);
+      await _openSearch(tester);
       await tester.pump();
       await tester.pump();
 
@@ -567,7 +574,7 @@ void main() {
       tester,
     ) async {
       await _pumpChat(tester, messages: _messages());
-      await tester.tap(find.byIcon(Icons.search).first);
+      await _openSearch(tester);
       await tester.pump();
       await tester.pump();
 
@@ -608,7 +615,7 @@ void main() {
         textScale: 2,
         chatTabVisibility: chatTabVisibility,
       );
-      await tester.tap(find.byTooltip('Rechercher dans les messages'));
+      await _openSearch(tester);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 1500));
 
@@ -632,7 +639,7 @@ void main() {
         messages: _messages(),
         locale: const Locale('de', 'DE'),
       );
-      await tester.tap(find.byIcon(Icons.search).first);
+      await _openSearch(tester);
       await tester.pump();
 
       final hint = find.byWidgetPredicate(
@@ -655,7 +662,7 @@ void main() {
         messages: _messages(),
         locale: const Locale('fr', 'FR'),
       );
-      await tester.tap(find.byIcon(Icons.search).first);
+      await _openSearch(tester);
       await tester.pump();
       await tester.tap(find.text('Toutes les conversations'));
       await tester.pump();

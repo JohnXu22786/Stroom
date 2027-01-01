@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:stroom/models/assistant.dart';
+import 'package:stroom/models/local_skill.dart';
 import 'package:stroom/services/assistant_catalog_service.dart';
 import 'package:stroom/services/assistant_update_service.dart';
 
@@ -78,6 +79,145 @@ void main() {
           Assistant(name: 'Legacy', prompt: prompt),
         ),
         isTrue,
+      );
+    });
+
+    test('automatic checks follow the assistant subscription preference', () {
+      expect(
+        AssistantUpdateService.shouldCheckOnOpen(
+          Assistant(name: 'Off', prompt: 'Prompt', remoteUpdatePolicy: 'off'),
+        ),
+        isFalse,
+      );
+      expect(
+        AssistantUpdateService.shouldCheckOnOpen(
+          Assistant(
+            name: 'Subscribed',
+            prompt: 'Prompt',
+            remoteUpdatePolicy: 'notify',
+          ),
+        ),
+        isTrue,
+      );
+      expect(
+        AssistantUpdateService.shouldCheckOnOpen(
+          Assistant(
+            name: 'Legacy subscription',
+            prompt: 'Prompt',
+            remoteUpdatePolicy: 'automatic',
+          ),
+        ),
+        isTrue,
+      );
+      expect(
+        AssistantUpdateService.shouldCheckOnOpen(
+          Assistant(name: 'Legacy', prompt: 'Prompt'),
+        ),
+        isFalse,
+      );
+      expect(
+        AssistantUpdateService.shouldCheckOnOpen(
+          Assistant(name: 'Legacy official', prompt: 'Prompt', official: true),
+        ),
+        isTrue,
+      );
+      expect(
+        AssistantUpdateService.shouldCheckOnOpen(
+          Assistant(
+            name: 'Unsubscribed official',
+            prompt: 'Prompt',
+            official: true,
+            remoteUpdatePolicy: 'off',
+          ),
+        ),
+        isFalse,
+      );
+      expect(
+        AssistantUpdateService.shouldCheckOnOpen(
+          Assistant(name: 'Manual', prompt: 'Prompt', remoteUpdatePolicy: 'off'),
+          manual: true,
+        ),
+        isTrue,
+      );
+    });
+
+    test('auto-apply is limited to opted-in unchanged updates', () {
+      final legacyAutomatic = Assistant(
+        name: 'Legacy remote',
+        prompt: 'Prompt',
+        remoteUpdatePolicy: 'automatic',
+      );
+      expect(
+        AssistantUpdateService.shouldAutoApply(
+          assistant: legacyAutomatic,
+          officialVersionIsHigher: false,
+          promptEdited: false,
+          promptChanged: false,
+          skillsChanged: false,
+        ),
+        isTrue,
+      );
+      expect(
+        AssistantUpdateService.shouldAutoApply(
+          assistant: legacyAutomatic,
+          officialVersionIsHigher: false,
+          promptEdited: false,
+          promptChanged: false,
+          skillsChanged: true,
+        ),
+        isFalse,
+      );
+      expect(
+        AssistantUpdateService.shouldAutoApply(
+          assistant: Assistant(name: 'New preference', prompt: 'Prompt', remoteUpdatePolicy: 'notify'),
+          officialVersionIsHigher: false,
+          promptEdited: false,
+          promptChanged: false,
+          skillsChanged: false,
+        ),
+        isFalse,
+      );
+      expect(
+        AssistantUpdateService.shouldAutoApply(
+          assistant: Assistant(name: 'Official', prompt: 'Prompt', official: true),
+          officialVersionIsHigher: true,
+          promptEdited: false,
+          promptChanged: false,
+          skillsChanged: false,
+        ),
+        isTrue,
+      );
+      expect(
+        AssistantUpdateService.shouldAutoApply(
+          assistant: Assistant(name: 'Official', prompt: 'Prompt', official: true),
+          officialVersionIsHigher: true,
+          promptEdited: false,
+          promptChanged: true,
+          skillsChanged: false,
+        ),
+        isFalse,
+      );
+    });
+
+    test('safety review content includes changed remote skills', () {
+      final content = AssistantUpdateService.safetyReviewContent(
+        'Updated prompt',
+        const [
+          LocalSkill(
+            id: 'assistant-safety',
+            name: 'Research',
+            description: 'Source research rules',
+            body: 'Check primary sources.',
+          ),
+        ],
+      );
+
+      expect(content, contains('Updated prompt'));
+      expect(content, contains('Research'));
+      expect(content, contains('Check primary sources.'));
+      expect(
+        AssistantUpdateService.safetyReviewContent('Prompt', null),
+        'Prompt',
       );
     });
 
@@ -169,6 +309,210 @@ void main() {
 
       expect(update, isNotNull);
       expect(update!.definition.prompt, 'Updated prompt.');
+    });
+
+    test('detects same-version source skill changes', () async {
+      final oldBody = jsonEncode({
+        'schemaVersion': 1,
+        'id': 'stroom.test',
+        'name': 'Test assistant',
+        'version': '1.0.0',
+        'prompt': 'Be helpful.',
+        'skills': [
+          {
+            'id': 'research',
+            'name': 'Research',
+            'description': 'Research sources',
+            'body': 'Check secondary sources.',
+          },
+        ],
+      });
+      final body = jsonEncode({
+        'schemaVersion': 1,
+        'id': 'stroom.test',
+        'name': 'Test assistant',
+        'version': '1.0.0',
+        'prompt': 'Be helpful.',
+        'skills': [
+          {
+            'id': 'research',
+            'name': 'Research',
+            'description': 'Research sources',
+            'body': 'Check primary sources.',
+          },
+        ],
+      });
+      final service = AssistantCatalogService.testing(
+        client: MockClient(
+          (request) async => http.Response(body, 200, request: request),
+        ),
+        addressLookup: _publicAddressLookup,
+      );
+      final assistant = Assistant(
+        id: 'local-id',
+        name: 'Test assistant',
+        prompt: 'Be helpful.',
+        remoteFileUrl: 'https://example.com/test.json',
+        remoteAssistantId: 'stroom.test',
+        remoteVersion: '1.0.0',
+        remoteSha256: sha256.convert(utf8.encode(oldBody)).toString(),
+        skills: [
+          const LocalSkill(
+            id: 'legacy-id',
+            name: 'Research',
+            description: 'Research sources',
+            body: 'Check secondary sources.',
+          ),
+        ],
+      );
+
+      final update = await AssistantUpdateService.checkForUpdate(
+        assistant,
+        catalogService: service,
+      );
+      service.close();
+
+      expect(update, isNotNull);
+      expect(update!.definition.skills.single.body, 'Check primary sources.');
+    });
+
+    test('does not repeat skill prompts without a legacy source baseline', () async {
+      final body = jsonEncode({
+        'schemaVersion': 1,
+        'id': 'stroom.test',
+        'name': 'Test assistant',
+        'version': '1.0.0',
+        'prompt': 'Be helpful.',
+        'skills': [
+          {
+            'id': 'research',
+            'name': 'Research',
+            'description': 'Research sources',
+            'body': 'Check primary sources.',
+          },
+        ],
+      });
+      final service = AssistantCatalogService.testing(
+        client: MockClient(
+          (request) async => http.Response(body, 200, request: request),
+        ),
+        addressLookup: _publicAddressLookup,
+      );
+      final assistant = Assistant(
+        id: 'local-id',
+        name: 'Test assistant',
+        prompt: 'Be helpful.',
+        remoteFileUrl: 'https://example.com/test.json',
+        remoteAssistantId: 'stroom.test',
+        remoteVersion: '1.0.0',
+        skills: [
+          const LocalSkill(
+            id: 'local-edit',
+            name: 'Research notes',
+            description: 'Local skill',
+            body: 'Added locally.',
+          ),
+        ],
+      );
+
+      expect(
+        await AssistantUpdateService.checkForUpdate(
+          assistant,
+          catalogService: service,
+        ),
+        isNull,
+      );
+      service.close();
+    });
+
+    test('detects legacy remote skill changes without a file digest', () async {
+      final body = jsonEncode({
+        'schemaVersion': 1,
+        'id': 'stroom.test',
+        'name': 'Test assistant',
+        'version': '1.0.0',
+        'prompt': 'Be helpful.',
+        'skills': [
+          {
+            'id': 'research',
+            'name': 'Research',
+            'description': 'Research sources',
+            'body': 'Check primary sources.',
+          },
+        ],
+      });
+      final service = AssistantCatalogService.testing(
+        client: MockClient(
+          (request) async => http.Response(body, 200, request: request),
+        ),
+        addressLookup: _publicAddressLookup,
+      );
+      final assistant = Assistant(
+        id: 'local-id',
+        name: 'Test assistant',
+        prompt: 'Be helpful.',
+        remoteFileUrl: 'https://example.com/test.json',
+        remoteAssistantId: 'stroom.test',
+        remoteVersion: '1.0.0',
+        skills: [
+          const LocalSkill(
+            id: 'assistant-legacy-source-id',
+            name: 'Research',
+            description: 'Research sources',
+            body: 'Check secondary sources.',
+          ),
+        ],
+      );
+
+      final update = await AssistantUpdateService.checkForUpdate(
+        assistant,
+        catalogService: service,
+      );
+      service.close();
+
+      expect(update, isNotNull);
+      expect(update!.definition.skills.single.body, 'Check primary sources.');
+    });
+
+    test('detects the first remote skill on a legacy assistant without digest', () async {
+      final body = jsonEncode({
+        'schemaVersion': 1,
+        'id': 'stroom.test',
+        'name': 'Test assistant',
+        'version': '1.0.0',
+        'prompt': 'Be helpful.',
+        'skills': [
+          {
+            'id': 'research',
+            'name': 'Research',
+            'description': 'Research sources',
+            'body': 'Check primary sources.',
+          },
+        ],
+      });
+      final service = AssistantCatalogService.testing(
+        client: MockClient(
+          (request) async => http.Response(body, 200, request: request),
+        ),
+        addressLookup: _publicAddressLookup,
+      );
+      final assistant = Assistant(
+        id: 'local-id',
+        name: 'Test assistant',
+        prompt: 'Be helpful.',
+        remoteFileUrl: 'https://example.com/test.json',
+        remoteAssistantId: 'stroom.test',
+        remoteVersion: '1.0.0',
+      );
+
+      final update = await AssistantUpdateService.checkForUpdate(
+        assistant,
+        catalogService: service,
+      );
+      service.close();
+
+      expect(update, isNotNull);
+      expect(update!.definition.skills.single.name, 'Research');
     });
 
     test('detects catalog prompt changes without a catalog digest', () async {

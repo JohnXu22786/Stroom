@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:stroom/l10n/app_localizations.dart';
+import '../../models/local_skill.dart';
 
 import 'skill_picker.dart';
 import '../../utils/emojis.dart';
@@ -167,8 +168,12 @@ class AssistantEditorFields extends StatelessWidget {
   final String? nameError;
   final ValueChanged<String>? onNameChanged;
   final List<String> skillIds;
+  final List<LocalSkill> assistantSkills;
   final Set<String> lockedSkillIds;
+  final String? assistantName;
   final ValueChanged<List<String>>? onSkillIdsChanged;
+  final Future<Set<String>?> Function()? onOpenGlobalSkillSettings;
+  final int? effectiveSkillCount;
   final String? defaultModelSummary;
   final String? toolsSummary;
   final VoidCallback? onDefaultsTap;
@@ -187,8 +192,12 @@ class AssistantEditorFields extends StatelessWidget {
     this.nameError,
     this.onNameChanged,
     this.skillIds = const [],
+    this.assistantSkills = const [],
     this.lockedSkillIds = const {},
+    this.assistantName,
     this.onSkillIdsChanged,
+    this.onOpenGlobalSkillSettings,
+    this.effectiveSkillCount,
     this.defaultModelSummary,
     this.toolsSummary,
     this.onDefaultsTap,
@@ -337,12 +346,12 @@ class AssistantEditorFields extends StatelessWidget {
                               title: Text(AppLocalizations.of(context)!
                                   .assistantSkillsTitle),
                               subtitle: Text(
-                                skillIds.isEmpty
+                                (effectiveSkillCount ?? skillIds.length) == 0
                                     ? AppLocalizations.of(context)!
                                         .assistantNoDefault
                                     : AppLocalizations.of(context)!
                                         .assistantSelectedSkillCount(
-                                        '${skillIds.length}',
+                                        '${effectiveSkillCount ?? skillIds.length}',
                                       ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -353,6 +362,14 @@ class AssistantEditorFields extends StatelessWidget {
                                   context,
                                   skillIds,
                                   lockedIds: lockedSkillIds,
+                                  assistantName:
+                                      assistantName?.trim().isNotEmpty == true
+                                          ? assistantName!.trim()
+                                          : nameController.text.trim(),
+                                  assistantEmoji: selectedEmoji,
+                                  assistantSkills: assistantSkills,
+                                  onOpenGlobalSettings:
+                                      onOpenGlobalSkillSettings,
                                 );
                                 if (selected != null) {
                                   onSkillIdsChanged!(selected);

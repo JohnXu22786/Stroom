@@ -57,6 +57,10 @@
   "assistantAddTitle": "إضافة مساعد",
   "assistantBuiltInTab": "المساعدون المدمجون",
   "assistantImportTab": "استيراد",
+  "assistantMarketLocalTemplates": "قوالب محلية",
+  "assistantImportCurrentSkills": "المهارات الحالية",
+  "assistantImportNewSkills": "المهارات الجديدة",
+  "assistantImportNoSkills": "لا توجد مهارات",
   "assistantBuiltInHint": "تصفح المساعدين الجاهزين للاستخدام وعاينهم قبل إضافتهم.",
   "assistantImportHint": "اتصل بكتالوج مساعدين عن بُعد أو استورد ملف مساعد عبر رابطه.",
   "assistantImportAction": "الاتصال بالكتالوج أو استيراد ملف",
@@ -525,6 +529,13 @@
   "actionClose": "إغلاق",
   "chatEditWarning": "ستُحذف جميع الرسائل التالية عند تعديل الرسالة وإعادة إرسالها",
   "chatAttachment": "مرفق",
+  "chatAttachmentTrayExpand": "توسيع المرفقات",
+  "chatAttachmentTrayCollapse": "طي المرفقات",
+  "chatAttachmentTrayImageCount": "{count, plural, zero{لا صور} one{صورة واحدة} two{صورتان} few{{count} صور} many{{count} صورة} other{{count} صورة}}",
+  "chatAttachmentTrayVideoCount": "{count, plural, zero{لا فيديوهات} one{فيديو واحد} two{فيديوهان} few{{count} فيديوهات} many{{count} فيديو} other{{count} فيديو}}",
+  "chatAttachmentTrayAudioCount": "{count, plural, zero{لا ملفات صوتية} one{ملف صوتي واحد} two{ملفان صوتيان} few{{count} ملفات صوتية} many{{count} ملف صوتي} other{{count} ملف صوتي}}",
+  "chatAttachmentTrayFileCount": "{count, plural, zero{لا ملفات} one{ملف واحد} two{ملفان} few{{count} ملفات} many{{count} ملف} other{{count} ملف}}",
+  "chatAttachmentTraySelected": "المرفقات المحددة · {count}",
   "chatAttachmentDetails": "تفاصيل المرفق",
   "chatMessageHint": "اكتب رسالة...",
   "chatFullscreenEdit": "محرر بملء الشاشة",
@@ -553,15 +564,48 @@
   "chatToolUpdateTasks": "تحديث المهام",
   "chatToolViewTasks": "عرض المهام",
   "chatTurnSteps": "الخطوات {count}",
-  "@chatTurnSteps": {"placeholders": {"count": {"type": "int"}}},
+  "@chatTurnSteps": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "chatTurnTokens": "{count, plural, =1{{value} رمز} other{{value} رموز}}",
-  "@chatTurnTokens": {"placeholders": {"count": {"type": "int"}, "value": {"type": "String"}}},
+  "@chatTurnTokens": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "chatTurnToolCalls": "استدعاءات الأدوات {count}",
-  "@chatTurnToolCalls": {"placeholders": {"count": {"type": "int"}}},
+  "@chatTurnToolCalls": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "chatTurnMessages": "الرسائل {count}",
-  "@chatTurnMessages": {"placeholders": {"count": {"type": "int"}}},
+  "@chatTurnMessages": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "chatTurnThoughts": "الأفكار {count}",
-  "@chatTurnThoughts": {"placeholders": {"count": {"type": "int"}}},
+  "@chatTurnThoughts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "chatThinking": "جارٍ التفكير",
   "chatThinkingComplete": "اكتمل التفكير",
   "conversationDeleteOne": "هل تريد حذف هذه المحادثة؟ لا يمكن التراجع عن هذا الإجراء.",
@@ -1044,17 +1088,50 @@
   "taskFlowCardRetryAsNew": "إعادة المحاولة كتنفيذ جديد",
   "taskFlowCheckpointTitle": "نقاط الحفظ",
   "taskFlowCheckpointLastSuccess": "آخر خطوة ناجحة: {step}",
-  "@taskFlowCheckpointLastSuccess": {"placeholders": {"step": {"type": "String"}}},
+  "@taskFlowCheckpointLastSuccess": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointInitialInput": "الإدخال الأولي",
   "taskFlowCheckpointOutput": "مخرج محفوظ",
   "taskFlowCheckpointMappedStep": "نتائج العناصر في {step}",
-  "@taskFlowCheckpointMappedStep": {"placeholders": {"step": {"type": "String"}}},
+  "@taskFlowCheckpointMappedStep": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointItem": "العنصر {index} · {source}",
-  "@taskFlowCheckpointItem": {"placeholders": {"index": {"type": "int"}, "source": {"type": "String"}}},
+  "@taskFlowCheckpointItem": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointUnavailable": "{type} · غير متاح",
-  "@taskFlowCheckpointUnavailable": {"placeholders": {"type": {"type": "String"}}},
+  "@taskFlowCheckpointUnavailable": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointMissingFile": "نقطة الحفظ «{name}» غير متاحة. يمكنك إعادة المحاولة كتنفيذ جديد.",
-  "@taskFlowCheckpointMissingFile": {"placeholders": {"name": {"type": "String"}}},
+  "@taskFlowCheckpointMissingFile": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointUnknownFile": "ملف",
   "taskFlowCardDeleteRecord": "حذف سجل مسار المهام",
   "taskFlowCardDeleteBatchConfirm": "سيؤدي حذف هذا التشغيل إلى إلغاء المهام غير المكتملة في الدفعة ومسح سجلات المهام الفرعية. هل تريد الحذف؟",
@@ -5444,8 +5521,12 @@
   "bgTaskOcrRequestSizeExceeded": "حجم JSON لطلب OCR هو {encodedBytes} بايت، ويتجاوز الحد المُعدّ البالغ {budgetBytes} بايت.",
   "@bgTaskOcrRequestSizeExceeded": {
     "placeholders": {
-      "encodedBytes": {"type": "int"},
-      "budgetBytes": {"type": "int"}
+      "encodedBytes": {
+        "type": "int"
+      },
+      "budgetBytes": {
+        "type": "int"
+      }
     }
   },
   "bgTaskOcrError": "فشل OCR: {details}",
@@ -7204,11 +7285,17 @@
     }
   },
   "ocrSamplingTemperatureOutOfRange": "قيمة درجة الحرارة المحفوظة خارج النطاق 0–2. حرّك شريط التمرير أو عطّل الخيار قبل الحفظ.",
-  "@ocrSamplingTemperatureOutOfRange": {"description": "Explains how to repair an invalid stored OCR temperature."},
+  "@ocrSamplingTemperatureOutOfRange": {
+    "description": "Explains how to repair an invalid stored OCR temperature."
+  },
   "ocrSamplingTopPOutOfRange": "قيمة top-P المحفوظة خارج النطاق 0–1. حرّك شريط التمرير أو عطّل الخيار قبل الحفظ.",
-  "@ocrSamplingTopPOutOfRange": {"description": "Explains how to repair an invalid stored OCR top-P value."},
+  "@ocrSamplingTopPOutOfRange": {
+    "description": "Explains how to repair an invalid stored OCR top-P value."
+  },
   "ocrSamplingSliderRepairRequired": "اضبط كل شريط تمرير لقيمة أخذ عينات خارج النطاق أو عطّل الخيار قبل الحفظ.",
-  "@ocrSamplingSliderRepairRequired": {"description": "Explains why an invalid enabled OCR sampling setting must be repaired before saving."},
+  "@ocrSamplingSliderRepairRequired": {
+    "description": "Explains why an invalid enabled OCR sampling setting must be repaired before saving."
+  },
   "endpointResponsesApi": "OpenAI Responses API",
   "providerResponsesEndpointHelp": "استخدم عنوان Responses المُعدّ لهذا المزوّد، مثل /v1/responses. يرسل Stroom العنوان كما هو.",
   "assistantSchemaNonEmptyString": "Non-empty string",
@@ -7428,7 +7515,8 @@
   "skillPickerEmpty": "لا توجد مهارات بعد. أنشئ مهارة للبدء.",
   "skillPickerNoMatches": "لا توجد مهارات مطابقة.",
   "skillNameLabel": "الاسم",
-  "skillDescriptionLabel": "الوصف (اختياري)",
+  "skillDescriptionLabel": "الوصف",
+  "skillDescriptionRequired": "الوصف مطلوب.",
   "skillInstructionsLabel": "التعليمات",
   "skillCreateAction": "إنشاء",
   "skillPickerOptions": "خيارات المهارات",
@@ -7637,6 +7725,10 @@
   "chatJumpUser": "المستخدم",
   "chatJumpAssistant": "المساعد",
   "chatJumpFirst": "الأول",
+  "chatJumpMessageStart": "بداية الرسالة",
+  "@chatJumpMessageStart": {
+    "description": "Jump to the start of the selected message."
+  },
   "chatJumpPrevious": "السابق",
   "chatJumpNext": "التالي",
   "chatJumpLast": "الأخير",
@@ -7667,6 +7759,37 @@
   "inlineCameraTakePhoto": "التقاط صورة",
   "inlineCameraMoreOptions": "المزيد من خيارات الكاميرا",
   "cameraCaptureSaveFailed": "تعذّر حفظ تفضيل الكاميرا.",
+  "builtInPromptSearch": "البحث عن المساعدين المضمنين",
+  "builtInPromptCategoryAll": "الكل",
+  "builtInPromptCategoryProgramming": "البرمجة",
+  "builtInPromptCategoryLanguages": "اللغات",
+  "builtInPromptCategoryWriting": "الكتابة",
+  "builtInPromptCategoryLearning": "التعلم",
+  "builtInPromptAlreadyAdded": "تمت الإضافة",
+  "builtInPromptCreateCopy": "إنشاء نسخة",
+  "builtInPromptAddedSnackbar": "تمت إضافة {name}",
+  "builtInPromptAddFailed": "تعذرت إضافة المساعد. حاول مرة أخرى.",
+  "assistantRemoteCatalogTitle": "الاتصال بمساعدين عن بُعد",
+  "assistantImportDirectFileTitle": "استيراد ملف مساعد",
+  "assistantImportDirectFileUrlLabel": "عنوان URL لملف المساعد",
+  "assistantImportDirectFileAction": "استيراد الملف",
+  "assistantRemoteCatalogUrlHint": "https://…/catalog.json",
+  "assistantImportDirectFileUrlHint": "https://…/assistant.json",
+  "assistantImportUrlLabel": "عنوان الكتالوج أو ملف المساعد",
+  "assistantImportAutomaticUpdates": "التحديثات التلقائية",
+  "assistantImportAutomaticUpdatesHint": "التحقق من تحديثات المساعدين المستوردين.",
+  "assistantUpdateSubscription": "الاشتراك في تحديثات المساعد",
+  "assistantCheckForUpdates": "التحقق من التحديثات",
+  "assistantRestorePreviousVersion": "استعادة الإصدار السابق",
+  "assistantUpdatePreferenceSaveFailed": "تعذر حفظ تفضيل التحديث",
+  "assistantRestoreSaveFailed": "تعذر حفظ استعادة الإصدار السابق",
+  "assistantPreviousVersionRestored": "تمت استعادة الإصدار السابق",
+  "assistantImportSafetyReview": "مراجعة السلامة",
+  "assistantImportSafetyReviewHint": "مراجعة المطالبات باستخدام النموذج المُعد؛ قد يؤدي ذلك إلى استخدام واجهة API.",
+  "assistantImportFileSection": "عنوان مباشر لملف المساعد",
+  "assistantImportLoadCatalog": "قراءة الكتالوج",
+  "assistantImportFileAction": "استيراد ملف المساعد",
+  "assistantGoToChat": "الانتقال إلى الدردشة",
   "llmCliLogin": "تسجيل الدخول عبر المتصفح",
   "llmWebsiteImportGuide": "سجّل الدخول في المتصفح المدمج وتحقق من الحساب. إذا توفر الاستيراد، استورد البيانات واحفظها هنا. يمكنك أيضًا إدخالها يدويًا.",
   "llmWebsiteImported": "تم استيراد بيانات الدخول. تحقق من الحساب واحفظه.",
@@ -9596,5 +9719,7 @@
   },
   "llmOcrAccountSyncFailed": "تعذرت مزامنة حسابات OCR. تحقق من الإعدادات في إدارة الحسابات.",
   "llmAccountUiCrossAccount": "نطاق التراجع عبر الحسابات",
-  "@llmAccountUiCrossAccount": {"description":"Account management UI copy."}
+  "@llmAccountUiCrossAccount": {
+    "description": "Account management UI copy."
+  }
 }

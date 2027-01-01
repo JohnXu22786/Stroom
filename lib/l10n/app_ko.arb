@@ -60,6 +60,10 @@
   "assistantAddTitle": "어시스턴트 추가",
   "assistantBuiltInTab": "내장",
   "assistantImportTab": "가져오기",
+  "assistantMarketLocalTemplates": "로컬 템플릿",
+  "assistantImportCurrentSkills": "현재 기술",
+  "assistantImportNewSkills": "새 기술",
+  "assistantImportNoSkills": "기술 없음",
   "assistantBuiltInHint": "바로 사용할 수 있는 어시스턴트를 둘러보고 추가하기 전에 미리 볼 수 있습니다.",
   "assistantImportHint": "원격 카탈로그에 연결하거나 어시스턴트 파일 URL에서 가져옵니다.",
   "assistantImportAction": "카탈로그 연결 또는 파일 가져오기",
@@ -528,6 +532,13 @@
   "actionClose": "닫기",
   "chatEditWarning": "편집 후 다시 보내면 아래에 있는 모든 메시지가 삭제됩니다",
   "chatAttachment": "첨부 파일",
+  "chatAttachmentTrayExpand": "첨부 파일 펼치기",
+  "chatAttachmentTrayCollapse": "첨부 파일 접기",
+  "chatAttachmentTrayImageCount": "이미지 {count}개",
+  "chatAttachmentTrayVideoCount": "동영상 {count}개",
+  "chatAttachmentTrayAudioCount": "오디오 파일 {count}개",
+  "chatAttachmentTrayFileCount": "파일 {count}개",
+  "chatAttachmentTraySelected": "선택한 첨부 파일 · {count}",
   "chatAttachmentDetails": "첨부 파일 세부정보",
   "chatMessageHint": "메시지를 입력하세요...",
   "chatFullscreenEdit": "전체 화면 편집기",
@@ -556,15 +567,48 @@
   "chatToolUpdateTasks": "작업 업데이트",
   "chatToolViewTasks": "작업 보기",
   "chatTurnSteps": "{count}단계",
-  "@chatTurnSteps": {"placeholders": {"count": {"type": "int"}}},
+  "@chatTurnSteps": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "chatTurnTokens": "{count, plural, =1{{value} 토큰} other{{value} 토큰}}",
-  "@chatTurnTokens": {"placeholders": {"count": {"type": "int"}, "value": {"type": "String"}}},
+  "@chatTurnTokens": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "chatTurnToolCalls": "도구 호출 {count}회",
-  "@chatTurnToolCalls": {"placeholders": {"count": {"type": "int"}}},
+  "@chatTurnToolCalls": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "chatTurnMessages": "메시지 {count}개",
-  "@chatTurnMessages": {"placeholders": {"count": {"type": "int"}}},
+  "@chatTurnMessages": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "chatTurnThoughts": "생각 {count}개",
-  "@chatTurnThoughts": {"placeholders": {"count": {"type": "int"}}},
+  "@chatTurnThoughts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "chatThinking": "생각 중",
   "chatThinkingComplete": "생각 완료",
   "conversationDeleteOne": "이 대화를 삭제할까요? 이 작업은 되돌릴 수 없습니다.",
@@ -1047,17 +1091,50 @@
   "taskFlowCardRetryAsNew": "새 실행으로 다시 시도",
   "taskFlowCheckpointTitle": "저장된 체크포인트",
   "taskFlowCheckpointLastSuccess": "마지막으로 성공한 단계: {step}",
-  "@taskFlowCheckpointLastSuccess": {"placeholders": {"step": {"type": "String"}}},
+  "@taskFlowCheckpointLastSuccess": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointInitialInput": "시작 입력",
   "taskFlowCheckpointOutput": "저장된 출력",
   "taskFlowCheckpointMappedStep": "{step}의 항목 결과",
-  "@taskFlowCheckpointMappedStep": {"placeholders": {"step": {"type": "String"}}},
+  "@taskFlowCheckpointMappedStep": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointItem": "항목 {index} · {source}",
-  "@taskFlowCheckpointItem": {"placeholders": {"index": {"type": "int"}, "source": {"type": "String"}}},
+  "@taskFlowCheckpointItem": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointUnavailable": "{type} · 사용할 수 없음",
-  "@taskFlowCheckpointUnavailable": {"placeholders": {"type": {"type": "String"}}},
+  "@taskFlowCheckpointUnavailable": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointMissingFile": "저장된 체크포인트 “{name}”을(를) 사용할 수 없습니다. 새 실행으로 다시 시도할 수 있습니다.",
-  "@taskFlowCheckpointMissingFile": {"placeholders": {"name": {"type": "String"}}},
+  "@taskFlowCheckpointMissingFile": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointUnknownFile": "파일",
   "taskFlowCardDeleteRecord": "작업 흐름 기록 삭제",
   "taskFlowCardDeleteBatchConfirm": "이 실행을 삭제하면 일괄 작업의 미완료 작업이 취소되고 하위 작업 기록이 지워집니다. 삭제할까요?",
@@ -5447,8 +5524,12 @@
   "bgTaskOcrRequestSizeExceeded": "OCR 요청 JSON 크기 {encodedBytes}바이트가 설정된 제한 {budgetBytes}바이트를 초과했습니다.",
   "@bgTaskOcrRequestSizeExceeded": {
     "placeholders": {
-      "encodedBytes": {"type": "int"},
-      "budgetBytes": {"type": "int"}
+      "encodedBytes": {
+        "type": "int"
+      },
+      "budgetBytes": {
+        "type": "int"
+      }
     }
   },
   "bgTaskOcrError": "OCR 실패: {details}",
@@ -7204,11 +7285,17 @@
     }
   },
   "ocrSamplingTemperatureOutOfRange": "저장된 온도 값이 0–2 범위를 벗어났습니다. 저장하기 전에 슬라이더를 조정하거나 이 옵션을 끄세요.",
-  "@ocrSamplingTemperatureOutOfRange": {"description": "Explains how to repair an invalid stored OCR temperature."},
+  "@ocrSamplingTemperatureOutOfRange": {
+    "description": "Explains how to repair an invalid stored OCR temperature."
+  },
   "ocrSamplingTopPOutOfRange": "저장된 top-P 값이 0–1 범위를 벗어났습니다. 저장하기 전에 슬라이더를 조정하거나 이 옵션을 끄세요.",
-  "@ocrSamplingTopPOutOfRange": {"description": "Explains how to repair an invalid stored OCR top-P value."},
+  "@ocrSamplingTopPOutOfRange": {
+    "description": "Explains how to repair an invalid stored OCR top-P value."
+  },
   "ocrSamplingSliderRepairRequired": "범위를 벗어난 샘플링 슬라이더를 조정하거나 저장하기 전에 해당 옵션을 끄세요.",
-  "@ocrSamplingSliderRepairRequired": {"description": "Explains why an invalid enabled OCR sampling setting must be repaired before saving."},
+  "@ocrSamplingSliderRepairRequired": {
+    "description": "Explains why an invalid enabled OCR sampling setting must be repaired before saving."
+  },
   "endpointResponsesApi": "OpenAI Responses API",
   "providerResponsesEndpointHelp": "이 공급자에 설정된 Responses URL(예: /v1/responses)을 사용합니다. Stroom은 URL을 설정된 그대로 전송합니다.",
   "assistantSchemaNonEmptyString": "Non-empty string",
@@ -7428,7 +7515,8 @@
   "skillPickerEmpty": "아직 스킬이 없습니다. 새 스킬을 만들어 시작하세요.",
   "skillPickerNoMatches": "일치하는 스킬이 없습니다.",
   "skillNameLabel": "이름",
-  "skillDescriptionLabel": "설명(선택)",
+  "skillDescriptionLabel": "설명",
+  "skillDescriptionRequired": "설명은 필수입니다.",
   "skillInstructionsLabel": "지침",
   "skillCreateAction": "만들기",
   "skillPickerOptions": "스킬 옵션",
@@ -7637,6 +7725,10 @@
   "chatJumpUser": "사용자",
   "chatJumpAssistant": "어시스턴트",
   "chatJumpFirst": "첫 메시지",
+  "chatJumpMessageStart": "메시지 시작",
+  "@chatJumpMessageStart": {
+    "description": "Jump to the start of the selected message."
+  },
   "chatJumpPrevious": "이전 메시지",
   "chatJumpNext": "다음 메시지",
   "chatJumpLast": "마지막 메시지",
@@ -7667,6 +7759,37 @@
   "inlineCameraTakePhoto": "사진 촬영",
   "inlineCameraMoreOptions": "추가 카메라 옵션",
   "cameraCaptureSaveFailed": "카메라 설정을 저장하지 못했습니다.",
+  "builtInPromptSearch": "기본 어시스턴트 검색",
+  "builtInPromptCategoryAll": "전체",
+  "builtInPromptCategoryProgramming": "프로그래밍",
+  "builtInPromptCategoryLanguages": "언어",
+  "builtInPromptCategoryWriting": "글쓰기",
+  "builtInPromptCategoryLearning": "학습",
+  "builtInPromptAlreadyAdded": "추가됨",
+  "builtInPromptCreateCopy": "복사본 만들기",
+  "builtInPromptAddedSnackbar": "{name} 추가됨",
+  "builtInPromptAddFailed": "어시스턴트를 추가하지 못했습니다. 다시 시도하세요.",
+  "assistantRemoteCatalogTitle": "원격 어시스턴트 연결",
+  "assistantImportDirectFileTitle": "어시스턴트 파일 가져오기",
+  "assistantImportDirectFileUrlLabel": "어시스턴트 파일 URL",
+  "assistantImportDirectFileAction": "파일 가져오기",
+  "assistantRemoteCatalogUrlHint": "https://…/catalog.json",
+  "assistantImportDirectFileUrlHint": "https://…/assistant.json",
+  "assistantImportUrlLabel": "카탈로그 또는 어시스턴트 파일 URL",
+  "assistantImportAutomaticUpdates": "자동 업데이트",
+  "assistantImportAutomaticUpdatesHint": "가져온 어시스턴트의 업데이트를 확인합니다.",
+  "assistantUpdateSubscription": "이 어시스턴트 업데이트 구독",
+  "assistantCheckForUpdates": "업데이트 확인",
+  "assistantRestorePreviousVersion": "이전 버전 복원",
+  "assistantUpdatePreferenceSaveFailed": "업데이트 설정을 저장할 수 없습니다",
+  "assistantRestoreSaveFailed": "이전 버전 복원을 저장할 수 없습니다",
+  "assistantPreviousVersionRestored": "이전 버전을 복원했습니다",
+  "assistantImportSafetyReview": "안전성 검토",
+  "assistantImportSafetyReviewHint": "설정된 모델로 프롬프트를 검토합니다. API 사용량이 발생할 수 있습니다.",
+  "assistantImportFileSection": "어시스턴트 파일 직접 URL",
+  "assistantImportLoadCatalog": "카탈로그 읽기",
+  "assistantImportFileAction": "어시스턴트 파일 가져오기",
+  "assistantGoToChat": "채팅으로 이동",
   "llmCliLogin": "브라우저로 로그인",
   "llmWebsiteImportGuide": "내장 브라우저에서 로그인하고 계정을 확인하세요. 가져오기가 가능하면 가져온 후 여기에서 저장하세요. 직접 입력할 수도 있습니다.",
   "llmWebsiteImported": "로그인 정보를 가져왔습니다. 계정을 확인하고 저장하세요.",
@@ -9596,5 +9719,7 @@
   },
   "llmOcrAccountSyncFailed": "OCR 계정을 동기화하지 못했습니다. 계정 관리에서 설정을 확인하세요.",
   "llmAccountUiCrossAccount": "교차 계정 롤백 범위",
-  "@llmAccountUiCrossAccount": {"description":"Account management UI copy."}
+  "@llmAccountUiCrossAccount": {
+    "description": "Account management UI copy."
+  }
 }

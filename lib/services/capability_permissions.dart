@@ -4,6 +4,7 @@ import 'package:flutter/services.dart' show MissingPluginException;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/assistant.dart';
+import '../models/local_skill.dart';
 import '../providers/provider_config.dart';
 import 'builtin_skills.dart';
 import 'skill_library.dart';
@@ -92,6 +93,14 @@ class CapabilityPermissionStore {
     if (!permissions.skillsEnabled) return const {};
     final skills = await SkillLibrary.instance.list();
     return {
+      ...assistant.skills
+          .where(
+            (skill) =>
+                assistant.skillIds.contains(skill.id) &&
+                !permissions.disabledSkillIds.contains(skill.id) &&
+                !assistant.deniedSkillIds.contains(skill.id),
+          )
+          .map((skill) => skill.id),
       ...skills
           .where(
             (skill) =>
@@ -114,6 +123,14 @@ class CapabilityPermissionStore {
   /// Re-reads the persisted assistant and global gates at tool execution time,
   /// so a long-lived stream cannot rely on stale permission snapshots.
   Future<bool> allowsSkillForAssistantId(String assistantId, String id) async {
+    final assistant = await _readAssistant(assistantId);
+    if (assistant?.skills.any((skill) => skill.id == id) == true) {
+      final permissions = await read();
+      return permissions.skillsEnabled &&
+          !permissions.disabledSkillIds.contains(id) &&
+          assistant!.skillIds.contains(id) &&
+          !assistant.deniedSkillIds.contains(id);
+    }
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString('assistants');
     if (raw == null || raw.isEmpty) return false;
@@ -133,6 +150,9 @@ class CapabilityPermissionStore {
       return false;
     }
   }
+
+  Future<List<LocalSkill>> skillsForAssistantId(String assistantId) async =>
+      (await _readAssistant(assistantId))?.skills ?? const [];
 
   Future<bool> allowsToolForAssistantId(
     String assistantId,

@@ -22,11 +22,13 @@ import 'package:stroom/providers/chat_stream_provider.dart';
 import 'package:stroom/services/attachment_storage.dart';
 import 'package:stroom/utils/edited_image_metadata.dart';
 import 'package:stroom/utils/system_pick_utils.dart';
-import 'package:stroom/widgets/file_preview.dart';
 import 'package:stroom/pages/chat/chat_types.dart';
 import 'package:stroom/widgets/chat_attachment_panel.dart';
 import 'package:stroom/widgets/drag_sort_area.dart' show kDragSortDelay;
 import 'package:stroom/widgets/image_preview_dialog.dart';
+import 'package:stroom/utils/chat_thumbnail_loader.dart';
+import 'package:stroom/utils/format_file_size.dart';
+import 'package:stroom/widgets/pending_video_thumbnail.dart';
 import 'package:stroom/widgets/inline_camera_capture.dart';
 import 'package:stroom/models/tool_call.dart';
 import 'package:stroom/providers/conversation_provider.dart';
@@ -155,17 +157,16 @@ class _InlineMentionController extends TextEditingController {
   }) {
     const objectReplacement = '\uFFFC';
     final value = text;
-    final refs =
-        references()
-            .where(
-              (ref) =>
-                  ref.start >= 0 &&
-                  ref.end == ref.start + 1 &&
-                  ref.end <= value.length &&
-                  value.substring(ref.start, ref.end) == objectReplacement,
-            )
-            .toList()
-          ..sort((a, b) => a.start.compareTo(b.start));
+    final refs = references()
+        .where(
+          (ref) =>
+              ref.start >= 0 &&
+              ref.end == ref.start + 1 &&
+              ref.end <= value.length &&
+              value.substring(ref.start, ref.end) == objectReplacement,
+        )
+        .toList()
+      ..sort((a, b) => a.start.compareTo(b.start));
     final hiddenRange = hiddenTextRange();
     if (refs.isEmpty && hiddenRange == null) {
       return super.buildTextSpan(
@@ -177,12 +178,10 @@ class _InlineMentionController extends TextEditingController {
     final spans = <InlineSpan>[];
     void addText(int start, int end) {
       if (end <= start) return;
-      final hiddenStart = hiddenRange == null
-          ? end
-          : hiddenRange.$1.clamp(start, end);
-      final hiddenEnd = hiddenRange == null
-          ? end
-          : hiddenRange.$2.clamp(start, end);
+      final hiddenStart =
+          hiddenRange == null ? end : hiddenRange.$1.clamp(start, end);
+      final hiddenEnd =
+          hiddenRange == null ? end : hiddenRange.$2.clamp(start, end);
       if (start < hiddenStart) {
         spans.add(TextSpan(text: value.substring(start, hiddenStart)));
       }
@@ -271,16 +270,14 @@ class ChatComposerWidget extends ConsumerStatefulWidget {
     String text,
     List<Attachment> attachments,
     List<String> skillIds,
-  )?
-  onSendWithSkillIds;
+  )? onSendWithSkillIds;
   final Future<bool> Function(
     String text,
     List<Attachment> attachments,
     List<String> skillIds,
     List<String> toolNames,
     List<InlineMessageReference> inlineReferences,
-  )?
-  onSendWithReferences;
+  )? onSendWithReferences;
 
   /// Check the live topic and history lock before clearing a submitted draft.
   final bool Function()? canSubmit;
@@ -300,6 +297,7 @@ class ChatComposerWidget extends ConsumerStatefulWidget {
   final String? conversationId;
   final String? assistantId;
   final List<String> skillIds;
+  final List<LocalSkill> assistantSkills;
   final String initialDraftText;
   @visibleForTesting
   final Future<XFile?> Function()? testCameraPicker;
@@ -338,8 +336,7 @@ class ChatComposerWidget extends ConsumerStatefulWidget {
     String messageId,
     String text,
     List<Attachment> attachments,
-  )?
-  onEditSend;
+  )? onEditSend;
   final void Function(
     String messageId,
     String text,
@@ -349,8 +346,7 @@ class ChatComposerWidget extends ConsumerStatefulWidget {
     List<String> toolNames,
     Map<String, String> skillContentSnapshots,
     List<InlineMessageReference> inlineReferences,
-  )?
-  onEditSendWithReferences;
+  )? onEditSendWithReferences;
 
   /// Called when user taps X on the edit capsule to cancel editing.
   final VoidCallback? onEditCancel;
@@ -391,6 +387,7 @@ class ChatComposerWidget extends ConsumerStatefulWidget {
     this.conversationId,
     this.assistantId,
     this.skillIds = const [],
+    this.assistantSkills = const [],
     this.initialDraftText = '',
     this.testCameraPicker,
     this.testCameraSessions,
@@ -439,17 +436,29 @@ class _PendingAttachmentImport {
   Object? error;
 }
 
+class _CameraPreviewHandoff {
+  const _CameraPreviewHandoff({
+    required this.motionKey,
+    required this.finalHash,
+    required this.previewBytes,
+  });
+
+  final String motionKey;
+  final String finalHash;
+  final Uint8List? previewBytes;
+}
+
 class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     with WidgetsBindingObserver, TickerProviderStateMixin {
   late final ConversationsNotifier _conversationsNotifier;
   final _savingImages = <String, ({Completer<void> token, Uint8List bytes})>{};
   late final _InlineMentionController _textController =
       _InlineMentionController(
-        () => _inlineReferences,
-        () => _inlineTrailingTextShift == null
-            ? null
-            : (_inlineTrailingTextShift!.start, _inlineTrailingTextShift!.end),
-      );
+    () => _inlineReferences,
+    () => _inlineTrailingTextShift == null
+        ? null
+        : (_inlineTrailingTextShift!.start, _inlineTrailingTextShift!.end),
+  );
   final List<_InlineEditorSnapshot> _undoStack = [];
   final List<_InlineEditorSnapshot> _redoStack = [];
   TextSelection _previousInlineSelection = const TextSelection.collapsed(
@@ -466,8 +475,9 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     debugLabel: 'chat camera preview destination',
   );
   Uint8List? _cameraCapturePreview;
+  bool _cameraCapturePreviewSaving = false;
   String? _cameraCapturePreviewMotionKey;
-  final Map<String, String> _cameraPreviewAttachmentKeys = {};
+  final Map<String, _CameraPreviewHandoff> _cameraPreviewAttachmentKeys = {};
 
   /// A UI action can only prepare a draft. The user still reviews and sends it.
   void insertUiDraft(String text) {
@@ -578,9 +588,8 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
   }
 
   int _serializedEditorOffset(int editorOffset) {
-    final safeOffset = editorOffset
-        .clamp(0, _textController.text.length)
-        .toInt();
+    final safeOffset =
+        editorOffset.clamp(0, _textController.text.length).toInt();
     return _serializeEditorRange(0, safeOffset).length;
   }
 
@@ -751,8 +760,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     EditableTextState editableTextState,
   ) {
     final selection = _textController.selection;
-    final intersectsReference =
-        selection.isValid &&
+    final intersectsReference = selection.isValid &&
         !selection.isCollapsed &&
         _inlineReferences.any(
           (reference) =>
@@ -805,9 +813,8 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
       if (start < 0 || end > _textController.text.length || end <= start)
         continue;
       final token = _textController.text.substring(start, end);
-      final legacyToken = reference.skill
-          ? '✧ ${reference.name}'
-          : '⚒ ${reference.name}';
+      final legacyToken =
+          reference.skill ? '✧ ${reference.name}' : '⚒ ${reference.name}';
       if (token != reference.displayText && token != legacyToken) continue;
       final internalStart = start - delta;
       converted.add((
@@ -876,14 +883,14 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
   }
 
   _InlineEditorSnapshot _captureInlineEditorSnapshot() => (
-    text: _textController.text,
-    selection: _textController.selection,
-    references: List.of(_inlineReferences),
-    skillIds: List.of(_selectedSkillIds),
-    toolNames: List.of(_selectedToolNames),
-    skillNames: Map.of(_skillNames),
-    skillSnapshots: Map.of(_selectedSkillContentSnapshots),
-  );
+        text: _textController.text,
+        selection: _textController.selection,
+        references: List.of(_inlineReferences),
+        skillIds: List.of(_selectedSkillIds),
+        toolNames: List.of(_selectedToolNames),
+        skillNames: Map.of(_skillNames),
+        skillSnapshots: Map.of(_selectedSkillContentSnapshots),
+      );
 
   void _restoreInlineEditorSnapshot(
     _InlineEditorSnapshot snapshot, {
@@ -918,9 +925,8 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
   _InlineEditorSnapshot _animateRestoredReferenceInsertions(
     _InlineEditorSnapshot snapshot,
   ) {
-    final currentMotionKeys = _inlineReferences
-        .map((reference) => reference.motionKey)
-        .toSet();
+    final currentMotionKeys =
+        _inlineReferences.map((reference) => reference.motionKey).toSet();
     final references = snapshot.references.map((reference) {
       if (currentMotionKeys.contains(reference.motionKey)) return reference;
       return (
@@ -1009,9 +1015,8 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     final oldText = _previousInlineText;
     final nextText = snapshot.text;
     var prefix = 0;
-    final limit = oldText.length < nextText.length
-        ? oldText.length
-        : nextText.length;
+    final limit =
+        oldText.length < nextText.length ? oldText.length : nextText.length;
     while (prefix < limit &&
         oldText.codeUnitAt(prefix) == nextText.codeUnitAt(prefix)) {
       prefix++;
@@ -1101,9 +1106,8 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     List<InlineMessageReference> references,
   ) {
     var prefix = 0;
-    final limit = oldText.length < newText.length
-        ? oldText.length
-        : newText.length;
+    final limit =
+        oldText.length < newText.length ? oldText.length : newText.length;
     while (prefix < limit &&
         oldText.codeUnitAt(prefix) == newText.codeUnitAt(prefix)) {
       prefix++;
@@ -1296,11 +1300,12 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     String fileName,
     Uint8List bytes, {
     bool scheduleDraftSave = true,
-  }) => _addPendingAttachment(
-    fileName,
-    bytes,
-    scheduleDraftSave: scheduleDraftSave,
-  );
+  }) =>
+      _addPendingAttachment(
+        fileName,
+        bytes,
+        scheduleDraftSave: scheduleDraftSave,
+      );
 
   @visibleForTesting
   Future<void> removePendingAttachmentForTesting(int index) =>
@@ -1324,7 +1329,8 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
   Future<void> updatePendingAttachmentAfterEditForTesting(
     int index,
     Uint8List bytes,
-  ) => _updatePendingAttachmentAfterEdit(index, bytes);
+  ) =>
+      _updatePendingAttachmentAfterEdit(index, bytes);
 
   @visibleForTesting
   void reorderPendingAttachmentsForTesting(int oldIndex, int newIndex) =>
@@ -1402,7 +1408,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
   int _draftSaveGeneration = 0;
   final Set<String> _draftPersistInFlightConversations = {};
   final Map<String, ({int generation, String conversationId})>
-  _draftPersistPending = {};
+      _draftPersistPending = {};
   int _draftRetryCount = 0;
   bool _wasDraftComposing = false;
   bool _flushedDraftForBackground = false;
@@ -1467,6 +1473,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
       _lastDurableDraftRevision = _lastDraftMemoryRevision;
     }
     _focusNode.addListener(_onComposerFocusChanged);
+    _addButtonFocusNode.addListener(_onComposerFocusChanged);
     _composerFocusScopeNode.addListener(_onComposerFocusChanged);
     _textController.addListener(_syncInlineReferenceRanges);
     _textController.addListener(_syncMentionPanelFromController);
@@ -1476,8 +1483,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     }
 
     if (widget.editingMessageId != null) {
-      _editSessionConversationId =
-          widget.conversationId ??
+      _editSessionConversationId = widget.conversationId ??
           (widget.editingMessageAttachments?.isNotEmpty == true
               ? widget.editingMessageAttachments!.first.conversationId
               : null);
@@ -1802,8 +1808,8 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     final safeFontSize = fontSize > 0 ? fontSize : 14.0;
     // Use a narrow average glyph width and two extra rows so all text that can
     // be visible in this viewport is covered without walking an unbounded tail.
-    final maxCharsPerLine = (renderEditable.size.width / (safeFontSize * 0.15))
-        .ceil();
+    final maxCharsPerLine =
+        (renderEditable.size.width / (safeFontSize * 0.15)).ceil();
     final visibleLineBudget =
         (renderEditable.size.height / (safeFontSize * 1.3)).ceil() + 2;
     final visibleCodeUnitBudget = maxCharsPerLine * visibleLineBudget + 32;
@@ -1846,8 +1852,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
       while (index < shiftedText.length) {
         final start = index;
         final codeUnit = shiftedText.codeUnitAt(index);
-        final isPair =
-            codeUnit >= 0xD800 &&
+        final isPair = codeUnit >= 0xD800 &&
             codeUnit <= 0xDBFF &&
             index + 1 < shiftedText.length &&
             shiftedText.codeUnitAt(index + 1) >= 0xDC00 &&
@@ -1912,8 +1917,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
         }
         final previousOldPosition = priorOld;
         final previousNewPosition = priorNew;
-        final lineChanged =
-            previousOldPosition != null &&
+        final lineChanged = previousOldPosition != null &&
             previousNewPosition != null &&
             ((oldGlyph.position.dy - previousOldPosition.dy).abs() > 0.5 ||
                 (newGlyph.position.dy - previousNewPosition.dy).abs() > 0.5);
@@ -1982,12 +1986,13 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
             Offset position,
             Key key, {
             double opacity = 1,
-          }) => Positioned(
-            left: rtl ? null : position.dx - fieldRect.left,
-            right: rtl ? fieldRect.right - position.dx : null,
-            top: position.dy - fieldRect.top,
-            child: Opacity(opacity: opacity, child: textFor(fragment, key)),
-          );
+          }) =>
+              Positioned(
+                left: rtl ? null : position.dx - fieldRect.left,
+                right: rtl ? fieldRect.right - position.dx : null,
+                top: position.dy - fieldRect.top,
+                child: Opacity(opacity: opacity, child: textFor(fragment, key)),
+              );
           return Positioned.fromRect(
             rect: fieldRect,
             child: ClipRect(
@@ -2343,9 +2348,8 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
       _selectedSkillContentSnapshots.clear();
       _dismissReferenceChooser();
     } else if (!listEquals(oldWidget.skillIds, widget.skillIds)) {
-      _selectedSkillIds = _selectedSkillIds
-          .where(widget.skillIds.contains)
-          .toList();
+      _selectedSkillIds =
+          _selectedSkillIds.where(widget.skillIds.contains).toList();
       _replaceReferencesWithPlainText(
         _inlineReferences
             .where(
@@ -2365,8 +2369,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     }
     // A drag changes both the order and selected index. Keep the sorting
     // dialog alive for that exact update, but dismiss on external changes.
-    final ownReorder =
-        _pendingModelOrder != null &&
+    final ownReorder = _pendingModelOrder != null &&
         listEquals(_pendingModelOrder, widget.modelIdentities);
     _pendingModelOrder = null;
     if (oldWidget.conversationId != widget.conversationId ||
@@ -2397,8 +2400,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
             conversationId: _editSessionConversationId,
           );
         }
-        _editSessionConversationId =
-            widget.conversationId ??
+        _editSessionConversationId = widget.conversationId ??
             (widget.editingMessageAttachments?.isNotEmpty == true
                 ? widget.editingMessageAttachments!.first.conversationId
                 : null);
@@ -2517,9 +2519,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (oldConvId == null) return;
           try {
-            ref
-                .read(conversationsProvider.notifier)
-                .saveDraftIfRevision(
+            ref.read(conversationsProvider.notifier).saveDraftIfRevision(
                   oldConvId,
                   oldDraftRevision,
                   oldTextSnapshot,
@@ -2661,6 +2661,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     }
     _focusNode.onKeyEvent = null;
     _focusNode.removeListener(_onComposerFocusChanged);
+    _addButtonFocusNode.removeListener(_onComposerFocusChanged);
     _composerFocusScopeNode.removeListener(_onComposerFocusChanged);
     _textController.removeListener(_syncInlineReferenceRanges);
     _textController.removeListener(_syncMentionPanelFromController);
@@ -2693,17 +2694,15 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
       // Flush the provider's own 500ms timer too. The composer may already
       // regard this exact snapshot as saved even though it is not durable yet.
       unawaited(
-        _flushDraftForLifecycle(widget)
-            .then((saved) {
-              if (!saved) {
-                _flushedDraftForBackground = false;
-                debugPrint('[ChatComposer] lifecycle draft save failed');
-              }
-            })
-            .catchError((Object e) {
-              _flushedDraftForBackground = false;
-              debugPrint('[ChatComposer] lifecycle draft save failed: $e');
-            }),
+        _flushDraftForLifecycle(widget).then((saved) {
+          if (!saved) {
+            _flushedDraftForBackground = false;
+            debugPrint('[ChatComposer] lifecycle draft save failed');
+          }
+        }).catchError((Object e) {
+          _flushedDraftForBackground = false;
+          debugPrint('[ChatComposer] lifecycle draft save failed: $e');
+        }),
       );
     }
   }
@@ -2718,8 +2717,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     ref.listen(attachmentRelinkProvider, (_, event) {
       if (event == null ||
           event.conversationId != widget.conversationId ||
-          widget.editingMessageId != event.messageId)
-        return;
+          widget.editingMessageId != event.messageId) return;
       final index = _pendingAttachments.indexWhere(
         (a) =>
             a.id == event.before.id &&
@@ -2764,16 +2762,15 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
       }
     });
     final streamingConvs = ref.watch(streamingConversationsProvider);
-    final isStreaming =
-        widget.conversationId != null &&
+    final isStreaming = widget.conversationId != null &&
         streamingConvs.contains(widget.conversationId);
     final hasText = _textController.text.trim().isNotEmpty;
     final hasAttachments = _pendingAttachments.isNotEmpty;
-    final composerDescendantHasFocus =
-        _composerFocusScopeNode.hasFocus &&
+    // Keep the animated composer open when keyboard focus moves between any
+    // of its controls, including the model and reasoning chips.
+    final composerDescendantHasFocus = _composerFocusScopeNode.hasFocus &&
         !_composerFocusScopeNode.hasPrimaryFocus;
-    final expanded =
-        composerDescendantHasFocus ||
+    final expanded = composerDescendantHasFocus ||
         hasText ||
         hasAttachments ||
         _pendingAttachmentImports.isNotEmpty ||
@@ -2787,8 +2784,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
       builder: (context, constraints) {
         final shortHeightViewport =
             constraints.hasBoundedHeight && constraints.maxHeight < 700;
-        final pinEditWarning =
-            shortHeightViewport &&
+        final pinEditWarning = shortHeightViewport &&
             widget.editingMessageId != null &&
             _editWarningVisible;
         final warningTextMaxHeight = pinEditWarning
@@ -2797,14 +2793,6 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
         if (!pinEditWarning && _editWarningTimerPausedForScrollableText) {
           _updateEditWarningScrollableText(false);
         }
-        // The add menu uses the same current model and tool state as the
-        // expanded toolbar, even when its compact plus button is visible.
-        final chipsSettingsRow = _buildChipsSettingsRow(
-          cs: cs,
-          isStreaming: isStreaming,
-          hasText: hasText,
-          hasAttachments: hasAttachments,
-        );
         final reducedMotion = MediaQuery.disableAnimationsOf(context);
         final composerContents = Column(
           mainAxisSize: MainAxisSize.min,
@@ -2823,20 +2811,15 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
             // ── Input row ──
             _buildInputRow(
               cs: cs,
-              compact: !expanded,
+              expanded: expanded,
               isStreaming: isStreaming,
+              hasText: hasText,
+              hasAttachments: hasAttachments,
+              reducedMotion: reducedMotion,
             ),
-            if (expanded) chipsSettingsRow,
           ],
         );
-        final composerContent = reducedMotion
-            ? composerContents
-            : AnimatedSize(
-                duration: const Duration(milliseconds: 180),
-                curve: Curves.easeOutCubic,
-                alignment: Alignment.bottomCenter,
-                child: composerContents,
-              );
+        final composerContent = composerContents;
 
         final composerContentViewport = shortHeightViewport
             ? SingleChildScrollView(

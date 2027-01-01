@@ -26,6 +26,7 @@ import 'mcp_client.dart';
 import 'app_log_service.dart';
 import 'skill_tool_service.dart';
 import 'capability_permissions.dart';
+import 'skill_library.dart';
 
 part 'chat_service_tools.dart';
 part 'chat_service_streaming.dart';
@@ -511,6 +512,13 @@ class ChatService {
           ? null
           : (id) => CapabilityPermissionStore.instance
               .allowsSkillForAssistantId(assistantId, id),
+      listSkills: assistantId == null
+          ? null
+          : () async => [
+              ...await SkillLibrary.instance.list(),
+              ...await CapabilityPermissionStore.instance
+                  .skillsForAssistantId(assistantId),
+            ],
     );
   }
 

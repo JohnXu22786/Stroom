@@ -10,10 +10,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/app_localizations.dart';
 import '../models/assistant.dart';
+import '../models/local_skill.dart';
 import 'locale_provider.dart';
-import '../services/assistant_catalog_service.dart';
-import '../services/assistant_update_service.dart';
-import '../services/bundled_official_assistant_catalog.dart';
 
 // ============================================================================
 // Provider: selected assistant ID for the current session
@@ -65,6 +63,31 @@ Assistant? resolveAssistantForSend({
   return assistants.isEmpty ? null : assistants.first;
 }
 
+List<String> _mergeAssistantSkillIds(Assistant current, Assistant next) {
+  final currentOwned = current.skills.map((skill) => skill.id).toSet();
+  final nextEnabledIds = <String>{};
+  for (final nextSkill in next.skills) {
+    final previousSkill = current.skills
+            .where((skill) => skill.id == nextSkill.id)
+            .firstOrNull ??
+        current.skills
+            .where(
+              (skill) =>
+                  skill.name.toLowerCase() == nextSkill.name.toLowerCase(),
+            )
+            .firstOrNull;
+    if (previousSkill == null || current.skillIds.contains(previousSkill.id)) {
+      nextEnabledIds.add(nextSkill.id);
+    }
+  }
+  return {
+    ...current.skillIds.where(
+      (id) => !currentOwned.contains(id),
+    ),
+    ...nextEnabledIds,
+  }.toList();
+}
+
 // ============================================================================
 // Provider: list of all assistants
 // ============================================================================
@@ -82,7 +105,9 @@ final assistantInitialLoadProvider = FutureProvider<void>((ref) async {
 });
 
 class AssistantsNotifier extends StateNotifier<List<Assistant>> {
-  AssistantsNotifier() : super([]);
+  AssistantsNotifier({this.persistOverride}) : super([]);
+
+  final Future<bool> Function(String json)? persistOverride;
 
   Future<void> _editorSaveQueue = Future<void>.value();
   Future<void> _persistQueue = Future<void>.value();
@@ -149,116 +174,11 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         ),
       );
     }
-    await syncBundledOfficialAssistants();
     // NOTE: Old conversation migration (null assistantId → default assistant)
     // is handled inside ConversationsNotifier._load() to avoid race conditions
     // between the two providers. See conversation_provider.dart.
   }
 
-  Future<void> syncBundledOfficialAssistants({
-    Future<List<BundledOfficialAssistant>> Function()? catalogLoader,
-  }) async {
-    try {
-      final bundled =
-          await (catalogLoader ?? loadBundledOfficialAssistantCatalog)();
-      final next = List<Assistant>.of(state);
-      for (final item in bundled) {
-        final index = next.indexWhere(
-          (assistant) =>
-              (assistant.official &&
-                  assistant.officialCatalogId == item.catalogId) ||
-              (assistant.remoteCatalogUrl == kDefaultAssistantCatalogUrl &&
-                  assistant.remoteAssistantId == item.catalogId),
-        );
-        if (index < 0) {
-          next.add(item.assistant);
-          continue;
-        }
-        final existing = next[index];
-        final newer = existing.remoteVersion != null &&
-            item.assistant.remoteVersion != null &&
-            AssistantUpdateService.compareVersions(
-                  existing.remoteVersion!,
-                  item.assistant.remoteVersion!,
-                ) ==
-                -1;
-        final trustedBaseline = existing.remotePromptFingerprint != null;
-        final edited = trustedBaseline &&
-            existing.remotePromptFingerprint !=
-                sha256.convert(utf8.encode(existing.prompt)).toString();
-        final suppressesCandidate =
-            AssistantUpdateService.isOfficialVersionSuppressed(
-          existing.suppressedOfficialVersion,
-          item.assistant.remoteVersion!,
-        );
-        final requiresSecurityReview =
-            newer && existing.remoteSecurityReview && !suppressesCandidate;
-        final changed = newer &&
-            trustedBaseline &&
-            !edited &&
-            !suppressesCandidate &&
-            !requiresSecurityReview;
-        final pendingConfirmation = !suppressesCandidate &&
-            (requiresSecurityReview ||
-                AssistantUpdateService.requiresOfficialUpdateConfirmation(
-                  currentVersion: existing.remoteVersion,
-                  candidateVersion: item.assistant.remoteVersion!,
-                  promptChanged: existing.prompt != item.assistant.prompt,
-                  hasTrustedBaseline: trustedBaseline,
-                  promptEdited: edited,
-                ));
-        next[index] = existing.copyWith(
-          name: changed ? item.assistant.name : existing.name,
-          prompt: changed ? item.assistant.prompt : existing.prompt,
-          description:
-              changed ? item.assistant.description : existing.description,
-          emoji: changed ? item.assistant.emoji : existing.emoji,
-          official: true,
-          officialCatalogId: item.catalogId,
-          remoteVersion:
-              changed ? item.assistant.remoteVersion : existing.remoteVersion,
-          remoteSha256:
-              changed ? item.assistant.remoteSha256 : existing.remoteSha256,
-          remotePromptFingerprint: changed
-              ? item.assistant.remotePromptFingerprint
-              : existing.remotePromptFingerprint,
-          previousPrompt: changed ? existing.prompt : existing.previousPrompt,
-          previousRemoteVersion:
-              changed ? existing.remoteVersion : existing.previousRemoteVersion,
-          previousRemotePromptFingerprint: changed
-              ? existing.remotePromptFingerprint
-              : existing.previousRemotePromptFingerprint,
-          previousRemoteSha256:
-              changed ? existing.remoteSha256 : existing.previousRemoteSha256,
-          previousRemoteName:
-              changed ? existing.name : existing.previousRemoteName,
-          previousRemoteDescription: changed
-              ? existing.description
-              : existing.previousRemoteDescription,
-          previousRemoteEmoji:
-              changed ? existing.emoji : existing.previousRemoteEmoji,
-          pendingOfficialPrompt:
-              pendingConfirmation ? item.assistant.prompt : null,
-          pendingOfficialVersion:
-              pendingConfirmation ? item.assistant.remoteVersion : null,
-          pendingOfficialName: pendingConfirmation ? item.assistant.name : null,
-          pendingOfficialDescription:
-              pendingConfirmation ? item.assistant.description : null,
-          pendingOfficialEmoji:
-              pendingConfirmation ? item.assistant.emoji : null,
-          pendingOfficialSha256:
-              pendingConfirmation ? item.assistant.remoteSha256 : null,
-          clearOfficialRollbackSuppression: changed || pendingConfirmation,
-          clearPendingOfficialUpdate: !pendingConfirmation,
-        );
-      }
-      final priorState = state;
-      state = next;
-      if (!await _persist()) state = priorState;
-    } catch (e) {
-      debugPrint('Bundled official assistant catalog unavailable: $e');
-    }
-  }
 
   Future<bool> _backupCorruptAssistantData(
     SharedPreferences prefs,
@@ -282,7 +202,12 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
     _persistQueue = _persistQueue.then((_) async {
       try {
         final prefs = await SharedPreferences.getInstance();
-        result.complete(await prefs.setString('assistants', toJson()));
+        final persistOverride = this.persistOverride;
+        result.complete(
+          persistOverride == null
+              ? await prefs.setString('assistants', toJson())
+              : await persistOverride(toJson()),
+        );
       } catch (e) {
         debugPrint('Failed to persist assistants: $e');
         result.complete(false);
@@ -381,6 +306,9 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
     String? defaultModelId,
     String? defaultProviderName,
     Set<String>? defaultToolNames,
+    List<LocalSkill> skills = const [],
+    List<String> skillIds = const [],
+    Map<String, String> remoteMetadata = const {},
     String? modelId,
     String? remoteCatalogUrl,
     String? remoteFileUrl,
@@ -394,6 +322,8 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
     Map<String, dynamic>? remoteExtensions,
     bool official = false,
     String? officialCatalogId,
+    String? builtInPromptId,
+    bool persist = true,
   }) {
     final assistant = Assistant(
       name: name,
@@ -405,6 +335,9 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
       defaultModelId: defaultModelId,
       defaultProviderName: defaultProviderName,
       defaultToolNames: defaultToolNames,
+      skills: skills,
+      skillIds: skillIds,
+      remoteMetadata: remoteMetadata,
       modelId: modelId,
       remoteCatalogUrl: remoteCatalogUrl,
       remoteFileUrl: remoteFileUrl,
@@ -421,10 +354,34 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
       remoteExtensions: remoteExtensions,
       official: official,
       officialCatalogId: officialCatalogId,
+      builtInPromptId: builtInPromptId,
     );
     state = [...state, assistant];
-    _persist();
+    if (persist) _persist();
     return assistant;
+  }
+
+  /// Creates a built-in assistant and reports success only after preferences
+  /// confirm the new assistant was saved. A failed write removes the draft so
+  /// the caller can offer a genuine retry without leaving a ghost entry.
+  Future<Assistant?> createBuiltInAssistant({
+    required String name,
+    required String prompt,
+    required String emoji,
+    required String description,
+    String? builtInPromptId,
+  }) async {
+    final assistant = createAssistant(
+      name: name,
+      prompt: prompt,
+      emoji: emoji,
+      description: description,
+      builtInPromptId: builtInPromptId,
+      persist: false,
+    );
+    if (await _persist()) return assistant;
+    state = state.where((item) => item.id != assistant.id).toList();
+    return null;
   }
 
   /// Applies a validated remote definition while preserving the local UUID
@@ -443,6 +400,9 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
       if (assistant.id != localId) return assistant;
       return assistant.copyWith(
         prompt: replacement.prompt,
+        skills: replacement.skills,
+        skillIds: _mergeAssistantSkillIds(assistant, replacement),
+        remoteMetadata: replacement.remoteMetadata,
         remoteVersion: remoteVersion,
         remoteFileUrl: remoteFileUrl,
         remoteFormat: remoteFormat,
@@ -456,6 +416,9 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         previousRemoteName: assistant.name,
         previousRemoteDescription: assistant.description,
         previousRemoteEmoji: assistant.emoji,
+        previousRemoteSkills: assistant.skills,
+        previousRemoteSkillIds: assistant.skillIds,
+        previousRemoteMetadata: assistant.remoteMetadata,
         previousRemoteExtensions: assistant.remoteExtensions,
         clearPreviousRemoteExtensions: assistant.remoteExtensions == null,
         remotePromptFingerprint:
@@ -477,6 +440,15 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
       }
       return assistant.copyWith(
         prompt: assistant.previousPrompt,
+        skills: assistant.previousRemoteSkills ?? assistant.skills,
+        skillIds: assistant.previousRemoteSkillIds ??
+            _mergeAssistantSkillIds(
+              assistant,
+              assistant.copyWith(
+                skills: assistant.previousRemoteSkills ?? assistant.skills,
+              ),
+            ),
+        remoteMetadata: assistant.previousRemoteMetadata ?? const {},
         name: assistant.previousRemoteName,
         description: assistant.previousRemoteDescription,
         emoji: assistant.previousRemoteEmoji,
@@ -500,6 +472,9 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         previousRemoteName: assistant.name,
         previousRemoteDescription: assistant.description,
         previousRemoteEmoji: assistant.emoji,
+        previousRemoteSkills: assistant.skills,
+        previousRemoteSkillIds: assistant.skillIds,
+        previousRemoteMetadata: assistant.remoteMetadata,
         previousRemoteExtensions: assistant.remoteExtensions,
         clearPreviousRemoteExtensions: assistant.remoteExtensions == null,
         remoteExtensions: assistant.previousRemoteExtensions,
@@ -514,12 +489,33 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
     return saved;
   }
 
+  /// Persists whether this installed remote assistant is checked on open.
+  Future<bool> setRemoteUpdatePolicy(String localId, String policy) async {
+    if (policy != 'off' && policy != 'notify') {
+      throw ArgumentError.value(policy, 'policy', 'Expected off or notify.');
+    }
+    final priorState = state;
+    if (priorState.every((assistant) => assistant.id != localId)) return false;
+    state = [
+      for (final assistant in state)
+        if (assistant.id == localId)
+          assistant.copyWith(remoteUpdatePolicy: policy)
+        else
+          assistant,
+    ];
+    final saved = await _persist();
+    if (!saved) state = priorState;
+    return saved;
+  }
+
   Future<bool> applyPendingOfficialUpdate(String localId) async {
     final priorState = state;
     state = state.map((assistant) {
       final prompt = assistant.pendingOfficialPrompt;
       final version = assistant.pendingOfficialVersion;
       final digest = assistant.pendingOfficialSha256;
+      final skills = assistant.pendingOfficialSkills;
+      final metadata = assistant.pendingOfficialMetadata;
       if (assistant.id != localId || prompt == null || version == null) {
         return assistant;
       }
@@ -528,7 +524,15 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         description: assistant.pendingOfficialDescription,
         emoji: assistant.pendingOfficialEmoji,
         prompt: prompt,
+        skills: skills ?? assistant.skills,
+        skillIds: skills == null
+            ? assistant.skillIds
+            : _mergeAssistantSkillIds(assistant, assistant.copyWith(skills: skills)),
+        remoteMetadata: metadata,
         previousPrompt: assistant.prompt,
+        previousRemoteSkills: assistant.skills,
+        previousRemoteSkillIds: assistant.skillIds,
+        previousRemoteMetadata: assistant.remoteMetadata,
         previousRemoteVersion: assistant.remoteVersion,
         previousRemotePromptFingerprint: assistant.remotePromptFingerprint,
         previousRemoteSha256: assistant.remoteSha256,
@@ -569,6 +573,9 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
       return assistant.copyWith(
         name: replacement.name,
         prompt: replacement.prompt,
+        skills: replacement.skills,
+        skillIds: _mergeAssistantSkillIds(assistant, replacement),
+        remoteMetadata: replacement.remoteMetadata,
         emoji: replacement.emoji,
         description: replacement.description,
         remoteVersion: remoteVersion,
@@ -576,6 +583,9 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         remoteFormat: remoteFormat,
         remoteSha256: remoteSha256,
         previousPrompt: assistant.prompt,
+        previousRemoteSkills: assistant.skills,
+        previousRemoteSkillIds: assistant.skillIds,
+        previousRemoteMetadata: assistant.remoteMetadata,
         previousRemoteVersion: assistant.remoteVersion,
         previousRemotePromptFingerprint: assistant.remotePromptFingerprint,
         previousRemoteSha256: assistant.remoteSha256,
@@ -730,6 +740,10 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
                 ? Set<String>.from(defaultToolNames)
                 : a.defaultToolNames,
         skillIds: a.skillIds,
+        skills: a.skills,
+        previousRemoteSkills: a.previousRemoteSkills,
+        previousRemoteSkillIds: a.previousRemoteSkillIds,
+        previousRemoteMetadata: a.previousRemoteMetadata,
         deniedSkillIds: a.deniedSkillIds,
         deniedToolNames: a.deniedToolNames,
         deniedMcpServiceIds: a.deniedMcpServiceIds,
@@ -742,6 +756,7 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         remoteFormat: a.remoteFormat,
         remoteSha256: a.remoteSha256,
         remotePromptFingerprint: a.remotePromptFingerprint,
+        remoteMetadata: a.remoteMetadata,
         previousPrompt: a.previousPrompt,
         previousRemoteVersion: a.previousRemoteVersion,
         previousRemotePromptFingerprint: a.previousRemotePromptFingerprint,
@@ -758,6 +773,8 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         pendingOfficialDescription: a.pendingOfficialDescription,
         pendingOfficialEmoji: a.pendingOfficialEmoji,
         pendingOfficialSha256: a.pendingOfficialSha256,
+        pendingOfficialSkills: a.pendingOfficialSkills,
+        pendingOfficialMetadata: a.pendingOfficialMetadata,
         suppressedOfficialVersion: a.suppressedOfficialVersion,
         remoteUpdatePolicy: a.remoteUpdatePolicy,
         remoteSecurityReview: a.remoteSecurityReview,
@@ -798,12 +815,9 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
   }
 
   /// Deletes an assistant by [id].
-  void deleteAssistant(String id) {
-    if (state.any((assistant) => assistant.id == id && assistant.official)) {
-      return;
-    }
+  Future<bool> deleteAssistant(String id) {
     state = state.where((a) => a.id != id).toList();
-    _persist();
+    return _persist();
   }
 
   /// Moves the assistant at [from] to the [to] position.

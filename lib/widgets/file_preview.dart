@@ -1,9 +1,9 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:extended_image/extended_image.dart';
 
 import '../models/chat_message.dart';
+import '../utils/chat_thumbnail_loader.dart';
 import '../utils/format_file_size.dart';
 
 import 'constrained_text.dart';
@@ -12,6 +12,9 @@ class FilePreviewChip extends StatelessWidget {
   final Attachment attachment;
   final Uint8List? imageBytes;
   final bool immediateImage;
+  final Uint8List? transitionImageBytes;
+  final VoidCallback? onTransitionImageConsumed;
+  final Object? previewHeroTag;
   final VoidCallback? onRemove;
   final VoidCallback? onTap;
 
@@ -20,6 +23,9 @@ class FilePreviewChip extends StatelessWidget {
     required this.attachment,
     this.imageBytes,
     this.immediateImage = false,
+    this.transitionImageBytes,
+    this.onTransitionImageConsumed,
+    this.previewHeroTag,
     this.onRemove,
     this.onTap,
   });
@@ -64,25 +70,7 @@ class FilePreviewChip extends StatelessWidget {
                     width: isImage ? 64 : 48,
                     height: 48,
                     child: isImage
-                        ? immediateImage
-                              ? Image.memory(
-                                  imageBytes!,
-                                  fit: BoxFit.cover,
-                                  gaplessPlayback: true,
-                                  errorBuilder: (_, __, ___) =>
-                                      const Icon(Icons.image_outlined),
-                                )
-                              : ExtendedImage.memory(
-                                  imageBytes!,
-                                  fit: BoxFit.cover,
-                                  loadStateChanged: (state) {
-                                    if (state.extendedImageLoadState ==
-                                        LoadState.failed) {
-                                      return const Icon(Icons.image_outlined);
-                                    }
-                                    return null;
-                                  },
-                                )
+                        ? _imagePreview()
                         : ColoredBox(
                             color: cs.surfaceContainerHighest,
                             child: Icon(
@@ -133,5 +121,21 @@ class FilePreviewChip extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Widget _imagePreview() {
+    final preview = ChatThumbnailPreview(
+      identity: attachment.hash.isNotEmpty
+          ? attachment.hash
+          : attachment.storagePath,
+      bytes: imageBytes,
+      size: 256,
+      immediate: immediateImage,
+      fallbackImageBytes: transitionImageBytes,
+      onFallbackImageConsumed: onTransitionImageConsumed,
+      fit: BoxFit.cover,
+    );
+    final heroTag = previewHeroTag;
+    return heroTag == null ? preview : Hero(tag: heroTag, child: preview);
   }
 }

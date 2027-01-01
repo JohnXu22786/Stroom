@@ -242,6 +242,12 @@ extension _ChatPageMessagesExt on _ChatPageState {
   void _clearConversationView() {
     _jumpTargetMessageId = null;
     _jumpTargetBlockRect = null;
+    _jumpTargetBlockVisible = false;
+    _jumpBlockClearTimer?.cancel();
+    _jumpBlockClearTimer = null;
+    _jumpViewportSnapshot?.dispose();
+    _jumpViewportSnapshot = null;
+    _jumpViewportSnapshotVisible = true;
     _initialMessageLoadFailed = false;
     // The edit mode and its data-loss warning refer to the previous
     // conversation's messages — stale state would be misleading after the

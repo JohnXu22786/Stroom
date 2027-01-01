@@ -61,4 +61,12 @@ void main() {
     final thumb = await generateThumbnailFromBytes(garbage);
     expect(thumb, isNull);
   });
+
+  test('web frame extraction reads poster and duration from one video element',
+      () async {
+    final result = await generateVideoFrameData(base64Decode(_tinyMp4Base64));
+
+    expect(result.bytes, isNotNull);
+    expect(result.duration, const Duration(seconds: 2));
+  });
 }

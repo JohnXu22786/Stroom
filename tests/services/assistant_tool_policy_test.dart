@@ -3,6 +3,8 @@ import 'package:stroom/models/local_skill.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/services/assistant_tool_policy.dart';
+import 'package:stroom/services/builtin_skills.dart';
+import 'package:stroom/services/intelligent_ui_skill.dart';
 
 void main() {
   test('includes built-in Stroom tools in the accepted tool-name set', () {
@@ -43,6 +45,33 @@ void main() {
     expect(rechecked.deniedSkillIds, isEmpty);
   });
 
+  test('built-in selections persist as assistant denies without explicit ids', () {
+    final assistant = Assistant(
+      name: 'Helper',
+      prompt: '',
+      deniedSkillIds: {kChemicalStructureSkillId},
+    );
+    final skills = BuiltinSkills.listings.toList();
+    final selected = reconcileAssistantSkillSelection(
+      assistant: assistant,
+      skills: skills,
+      selectedSkillIds: [kIntelligentUiSkillId],
+      lockedSkillIds: const {},
+    );
+
+    expect(selected.skillIds, isEmpty);
+    expect(selected.deniedSkillIds, {kChemicalStructureSkillId});
+
+    final lockedOff = reconcileAssistantSkillSelection(
+      assistant: assistant,
+      skills: skills,
+      selectedSkillIds: [kIntelligentUiSkillId, kChemicalStructureSkillId],
+      lockedSkillIds: {kChemicalStructureSkillId},
+    );
+    expect(lockedOff.skillIds, isEmpty);
+    expect(lockedOff.deniedSkillIds, {kChemicalStructureSkillId});
+  });
+
   test('legacy selections bind explicitly and locked bindings are preserved', () {
     final legacy = LocalSkill(
       id: 'legacy-bound',
@@ -66,7 +95,7 @@ void main() {
     final assistant = Assistant(
       name: 'Helper',
       prompt: '',
-      skillIds: [legacy.id],
+      skillIds: [legacy.id, inherited.id],
       deniedSkillIds: {inherited.id},
     );
 

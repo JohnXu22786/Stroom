@@ -1226,6 +1226,9 @@ void main() {
           ],
         ),
       );
+      await tester.showKeyboard(find.byType(TextField).first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
       await tester.tap(find.byIcon(Icons.fullscreen));
       await tester.pumpAndSettle();
       final dialogInput = find.byType(TextField).last;

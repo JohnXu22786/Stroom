@@ -95,7 +95,7 @@ void main() {
         createComposerTestApp(reasoningParams: [
           effortParam(), ReasoningParam(paramName: 'budget_tokens', options: [])
         ]));
-    await tester.tap(find.text('effort'));
+    await tester.tap(find.byKey(const ValueKey('chat-reasoning-chip')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
     expect(tester.takeException(), isNull);
@@ -117,7 +117,7 @@ void main() {
       );
 
       // Open the custom params panel
-      await tester.tap(find.text('effort'));
+      await tester.tap(find.byKey(const ValueKey('chat-reasoning-chip')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 
@@ -141,7 +141,7 @@ void main() {
         createComposerTestApp(reasoningParams: [effortParam(), customParam()]),
       );
 
-      await tester.tap(find.text('effort'));
+      await tester.tap(find.byKey(const ValueKey('chat-reasoning-chip')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 
@@ -206,7 +206,7 @@ void main() {
       );
       await pumpComposer(tester, staleApp);
 
-      await tester.tap(find.text('effort'));
+      await tester.tap(find.byKey(const ValueKey('chat-reasoning-chip')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 
@@ -249,7 +249,7 @@ void main() {
         ),
       );
 
-      await tester.tap(find.text('effort'));
+      await tester.tap(find.byKey(const ValueKey('chat-reasoning-chip')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 
@@ -285,7 +285,7 @@ void main() {
         ),
       );
 
-      await tester.tap(find.text('effort'));
+      await tester.tap(find.byKey(const ValueKey('chat-reasoning-chip')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 
@@ -358,7 +358,7 @@ void main() {
       );
       await pumpComposer(tester, seededApp);
 
-      await tester.tap(find.text('effort'));
+      await tester.tap(find.byKey(const ValueKey('chat-reasoning-chip')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 

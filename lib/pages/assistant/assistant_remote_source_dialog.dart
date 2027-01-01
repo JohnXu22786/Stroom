@@ -1,23 +1,29 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../models/assistant.dart';
+import '../../l10n/app_localizations.dart';
 import '../../models/remote_assistant_catalog.dart';
 import '../../providers/assistant_provider.dart';
 import '../../providers/chat_manager_provider.dart';
+import '../../providers/locale_provider.dart' show appLocalizationsForLocale;
 import '../../providers/provider_config.dart';
 import '../../services/assistant_catalog_service.dart';
 import '../../services/assistant_prompt_safety_review.dart';
-import '../../services/chat_adapter.dart' show resolveModelRef;
 import '../../services/assistant_tool_policy.dart';
 import 'assistant_schema_info_dialog.dart';
 
 import '../../widgets/constrained_text.dart';
 
+enum AssistantRemoteImportMode { catalog, directFile }
+
 void showAssistantRemoteSourceDialog(
   BuildContext context,
   WidgetRef ref, {
   String initialUrl = '',
+  bool initialAutoUpdate = false,
+  bool initialReviewSafety = false,
+  bool autoLoadCatalog = true,
+  AssistantRemoteImportMode mode = AssistantRemoteImportMode.catalog,
   AssistantCatalogService Function()? serviceFactory,
 }) {
   showDialog<void>(
@@ -25,6 +31,10 @@ void showAssistantRemoteSourceDialog(
     builder: (context) => _AssistantRemoteSourceDialog(
       ref: ref,
       initialUrl: initialUrl,
+      initialAutoUpdate: initialAutoUpdate,
+      initialReviewSafety: initialReviewSafety,
+      autoLoadCatalog: autoLoadCatalog,
+      mode: mode,
       serviceFactory: serviceFactory,
     ),
   );
@@ -33,11 +43,19 @@ void showAssistantRemoteSourceDialog(
 class _AssistantRemoteSourceDialog extends StatefulWidget {
   final WidgetRef ref;
   final String initialUrl;
+  final bool initialAutoUpdate;
+  final bool initialReviewSafety;
+  final bool autoLoadCatalog;
+  final AssistantRemoteImportMode mode;
   final AssistantCatalogService Function()? serviceFactory;
 
   const _AssistantRemoteSourceDialog({
     required this.ref,
     required this.initialUrl,
+    required this.initialAutoUpdate,
+    required this.initialReviewSafety,
+    required this.autoLoadCatalog,
+    required this.mode,
     required this.serviceFactory,
   });
 
@@ -55,8 +73,8 @@ class _AssistantRemoteSourceDialogState
   int _catalogRequestGeneration = 0;
   bool _loadingCatalog = false;
   bool _busy = false;
-  bool _autoUpdate = false;
-  bool _reviewSafety = false;
+  late bool _autoUpdate;
+  late bool _reviewSafety;
   bool _dismissed = false;
   String? _error;
 
@@ -64,7 +82,11 @@ class _AssistantRemoteSourceDialogState
   void initState() {
     super.initState();
     _urlController = TextEditingController(text: widget.initialUrl);
-    if (widget.initialUrl.isNotEmpty) {
+    _autoUpdate = widget.initialAutoUpdate;
+    _reviewSafety = widget.initialReviewSafety;
+    if (widget.initialUrl.isNotEmpty &&
+        widget.autoLoadCatalog &&
+        widget.mode == AssistantRemoteImportMode.catalog) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _loadCatalog();
       });
@@ -170,30 +192,16 @@ class _AssistantRemoteSourceDialogState
       if (!_canContinueImport) return;
       final definition = remote.definition;
 
-      final refs = widget.ref.read(providerEntriesProvider);
       final adapter = widget.ref.read(chatStreamManagerProvider).adapter;
-      final models = adapter.availableModels(refs);
-      final defaultModel = resolveModelRef(
-        models: models,
-        modelId: definition.defaultModelId,
-        providerName: definition.defaultProviderName,
-        displayName: definition.defaultModelName,
-      );
-      final defaultTools = supportedAssistantToolNames(refs);
-      final requestedTools = definition.defaultToolNames;
-      if (requestedTools != null && !defaultTools.containsAll(requestedTools)) {
-        final unknown = requestedTools.difference(defaultTools).join(', ');
-        throw FormatException('Unsupported Stroom tool name(s): $unknown');
-      }
-      final validRequestedTools = requestedTools;
 
       if (_reviewSafety) {
+        final refs = widget.ref.read(providerEntriesProvider);
         final review = await AssistantPromptSafetyReview.review(
           adapter: adapter,
           entriesState: refs,
           assistantId: definition.id,
           prompt: definition.prompt,
-          settings: definition.settings.toMap(),
+          settings: definition.toAssistant().settings.toMap(),
         );
         if (!_canContinueImport) return;
         if (!review.approved) {
@@ -203,17 +211,7 @@ class _AssistantRemoteSourceDialogState
         }
       }
 
-      final replacement = Assistant(
-        name: definition.name,
-        description: definition.description,
-        emoji: definition.emoji,
-        prompt: definition.prompt,
-        settings: definition.settings,
-        defaultModelName: defaultModel?.displayName,
-        defaultModelId: defaultModel?.modelId,
-        defaultProviderName: defaultModel?.providerName,
-        defaultToolNames: validRequestedTools,
-      );
+      final replacement = definition.toAssistant();
       final existing = widget.ref.read(assistantProvider).where((assistant) {
         return isSameRemoteAssistantSource(
           assistant,
@@ -223,16 +221,17 @@ class _AssistantRemoteSourceDialogState
         );
       }).firstOrNull;
       if (existing == null) {
-        widget.ref.read(assistantProvider.notifier).createAssistant(
+        widget.ref
+            .read(assistantProvider.notifier)
+            .createAssistant(
               name: replacement.name,
               description: replacement.description,
               emoji: replacement.emoji,
               prompt: replacement.prompt,
               settings: replacement.settings,
-              defaultModelName: replacement.defaultModelName,
-              defaultModelId: replacement.defaultModelId,
-              defaultProviderName: replacement.defaultProviderName,
-              defaultToolNames: replacement.defaultToolNames,
+              skills: replacement.skills,
+              skillIds: replacement.skillIds,
+              remoteMetadata: replacement.remoteMetadata,
               remoteCatalogUrl: catalogUrl,
               remoteFileUrl: remote.fileUrl,
               remoteAssistantId: definition.id,
@@ -275,13 +274,21 @@ class _AssistantRemoteSourceDialogState
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final strings =
+        AppLocalizations.of(context) ??
+        appLocalizationsForLocale(Localizations.maybeLocaleOf(context));
+    final urlHint = widget.mode == AssistantRemoteImportMode.directFile
+        ? strings.assistantImportDirectFileUrlHint
+        : strings.assistantRemoteCatalogUrlHint;
     return AlertDialog(
       title: PopScope<void>(
         onPopInvokedWithResult: (didPop, _) {
           if (didPop) _dismissed = true;
         },
         child: ConstrainedText(
-          _isZh ? '接入远程助手' : 'Connect remote assistants',
+          widget.mode == AssistantRemoteImportMode.directFile
+              ? strings.assistantImportDirectFileTitle
+              : strings.assistantRemoteCatalogTitle,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
@@ -294,20 +301,22 @@ class _AssistantRemoteSourceDialogState
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Semantics(
-                hint: 'https://…/catalog.json',
+                hint: urlHint,
                 child: TextField(
                   controller: _urlController,
                   statesController: _urlHintStates,
                   keyboardType: TextInputType.url,
                   decoration: InputDecoration(
                     label: ConstrainedText(
-                      _isZh ? '目录清单或助手文件 URL' : 'Catalog or assistant file URL',
+                      widget.mode == AssistantRemoteImportMode.directFile
+                          ? strings.assistantImportDirectFileUrlLabel
+                          : strings.assistantImportUrlLabel,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                     hint: ExcludeSemantics(
                       child: ConstrainedInputHint(
-                        'https://…/catalog.json',
+                        urlHint,
                         statesController: _urlHintStates,
                       ),
                     ),
@@ -340,12 +349,8 @@ class _AssistantRemoteSourceDialogState
               const SizedBox(height: 10),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: Text(_isZh ? '自动更新' : 'Automatic updates'),
-                subtitle: Text(
-                  _isZh
-                      ? '关闭时进入该助手的对话选择页再提醒更新。'
-                      : 'When off, check and notify on the assistant topic page.',
-                ),
+                title: Text(strings.assistantImportAutomaticUpdates),
+                subtitle: Text(strings.assistantImportAutomaticUpdatesHint),
                 value: _autoUpdate,
                 onChanged: _busy
                     ? null
@@ -353,16 +358,8 @@ class _AssistantRemoteSourceDialogState
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: Text(
-                  _isZh
-                      ? '使用内置安全审查 agent'
-                      : 'Review with the built-in safety agent',
-                ),
-                subtitle: Text(
-                  _isZh
-                      ? '首次接入及每次更新前审查提示词；会发送给当前配置的首个 LLM，可能产生 API 用量。'
-                      : 'Reviews imports and updates using the first configured LLM; this may incur API usage.',
-                ),
+                title: Text(strings.assistantImportSafetyReview),
+                subtitle: Text(strings.assistantImportSafetyReviewHint),
                 value: _reviewSafety,
                 onChanged: _busy
                     ? null
@@ -372,7 +369,8 @@ class _AssistantRemoteSourceDialogState
                 const SizedBox(height: 8),
                 Text(_error!, style: TextStyle(color: colorScheme.error)),
               ],
-              if (_catalog != null) ...[
+              if (_catalog != null &&
+                  widget.mode == AssistantRemoteImportMode.catalog) ...[
                 const Divider(height: 24),
                 Text(
                   '${_isZh ? '目录' : 'Catalog'}: ${_catalog!.catalogId}',
@@ -408,32 +406,35 @@ class _AssistantRemoteSourceDialogState
             overflow: TextOverflow.ellipsis,
           ),
         ),
-        TextButton(
-          onPressed: _busy || _urlController.text.trim().isEmpty
-              ? null
-              : _importDirectFile,
-          child: ConstrainedText(
-            _isZh ? '直接导入文件' : 'Import file',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+        if (widget.mode == AssistantRemoteImportMode.directFile)
+          FilledButton.icon(
+            onPressed: _busy || _urlController.text.trim().isEmpty
+                ? null
+                : _importDirectFile,
+            icon: const Icon(Icons.download),
+            label: ConstrainedText(
+              strings.assistantImportDirectFileAction,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          )
+        else
+          FilledButton.icon(
+            onPressed: _loadingCatalog || _urlController.text.trim().isEmpty
+                ? null
+                : _loadCatalog,
+            icon: _loadingCatalog
+                ? const SizedBox.square(
+                    dimension: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.download),
+            label: ConstrainedText(
+              strings.assistantImportLoadCatalog,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
-        ),
-        FilledButton.icon(
-          onPressed: _loadingCatalog || _urlController.text.trim().isEmpty
-              ? null
-              : _loadCatalog,
-          icon: _loadingCatalog
-              ? const SizedBox.square(
-                  dimension: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.download),
-          label: ConstrainedText(
-            _isZh ? '读取目录' : 'Load catalog',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
       ],
     );
   }

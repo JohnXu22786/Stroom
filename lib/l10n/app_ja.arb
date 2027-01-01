@@ -57,6 +57,10 @@
   "assistantAddTitle": "アシスタントを追加",
   "assistantBuiltInTab": "内蔵",
   "assistantImportTab": "インポート",
+  "assistantMarketLocalTemplates": "ローカルテンプレート",
+  "assistantImportCurrentSkills": "現在のスキル",
+  "assistantImportNewSkills": "新しいスキル",
+  "assistantImportNoSkills": "スキルなし",
   "assistantBuiltInHint": "すぐに使えるアシスタントを閲覧し、追加する前にプレビューできます。",
   "assistantImportHint": "リモートカタログに接続するか、アシスタントファイルの URL から読み込みます。",
   "assistantImportAction": "カタログに接続またはファイルを読み込む",
@@ -482,6 +486,13 @@
   "actionClose": "閉じる",
   "chatEditWarning": "編集して再送信すると、以下のメッセージはすべて失われます",
   "chatAttachment": "アタッチメント",
+  "chatAttachmentTrayExpand": "添付ファイルを展開",
+  "chatAttachmentTrayCollapse": "添付ファイルを折りたたむ",
+  "chatAttachmentTrayImageCount": "{count} 枚の画像",
+  "chatAttachmentTrayVideoCount": "{count} 本の動画",
+  "chatAttachmentTrayAudioCount": "{count} 個の音声ファイル",
+  "chatAttachmentTrayFileCount": "{count} 個のファイル",
+  "chatAttachmentTraySelected": "選択した添付ファイル · {count}",
   "chatAttachmentDetails": "添付ファイルの詳細",
   "chatMessageHint": "メッセージを入力してください...",
   "chatFullscreenEdit": "全画面エディター",
@@ -510,15 +521,48 @@
   "chatToolUpdateTasks": "タスクを更新",
   "chatToolViewTasks": "タスクを表示",
   "chatTurnSteps": "{count} ステップ",
-  "@chatTurnSteps": {"placeholders": {"count": {"type": "int"}}},
+  "@chatTurnSteps": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "chatTurnTokens": "{count, plural, =1{{value} トークン} other{{value} トークン}}",
-  "@chatTurnTokens": {"placeholders": {"count": {"type": "int"}, "value": {"type": "String"}}},
+  "@chatTurnTokens": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "chatTurnToolCalls": "ツール呼び出し {count} 回",
-  "@chatTurnToolCalls": {"placeholders": {"count": {"type": "int"}}},
+  "@chatTurnToolCalls": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "chatTurnMessages": "メッセージ {count} 件",
-  "@chatTurnMessages": {"placeholders": {"count": {"type": "int"}}},
+  "@chatTurnMessages": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "chatTurnThoughts": "思考 {count} 件",
-  "@chatTurnThoughts": {"placeholders": {"count": {"type": "int"}}},
+  "@chatTurnThoughts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "chatThinking": "考え",
   "chatThinkingComplete": "考え",
   "conversationDeleteOne": "この会話を削除しますか?これを元に戻すことはできません。",
@@ -826,17 +870,50 @@
   "taskFlowCardRetryAsNew": "新しい実行として再試行",
   "taskFlowCheckpointTitle": "保存済みチェックポイント",
   "taskFlowCheckpointLastSuccess": "最後に成功したステップ：{step}",
-  "@taskFlowCheckpointLastSuccess": {"placeholders": {"step": {"type": "String"}}},
+  "@taskFlowCheckpointLastSuccess": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointInitialInput": "開始時の入力",
   "taskFlowCheckpointOutput": "保存済みの出力",
   "taskFlowCheckpointMappedStep": "{step} の項目結果",
-  "@taskFlowCheckpointMappedStep": {"placeholders": {"step": {"type": "String"}}},
+  "@taskFlowCheckpointMappedStep": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointItem": "項目 {index} · {source}",
-  "@taskFlowCheckpointItem": {"placeholders": {"index": {"type": "int"}, "source": {"type": "String"}}},
+  "@taskFlowCheckpointItem": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointUnavailable": "{type} · 利用不可",
-  "@taskFlowCheckpointUnavailable": {"placeholders": {"type": {"type": "String"}}},
+  "@taskFlowCheckpointUnavailable": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointMissingFile": "保存済みチェックポイント「{name}」を利用できません。新しい実行として再試行できます。",
-  "@taskFlowCheckpointMissingFile": {"placeholders": {"name": {"type": "String"}}},
+  "@taskFlowCheckpointMissingFile": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointUnknownFile": "ファイル",
   "taskFlowCardDeleteRecord": "タスクフローレコードの削除",
   "taskFlowCardDeleteBatchConfirm": "この実行を削除すると、バッチ内の未完了のタスクがキャンセルされ、サブタスク レコードがクリアされます。消去？",
@@ -2824,8 +2901,12 @@
   "bgTaskOcrRequestSizeExceeded": "OCRリクエストのJSONサイズは{encodedBytes}バイトで、設定された上限{budgetBytes}バイトを超えています。",
   "@bgTaskOcrRequestSizeExceeded": {
     "placeholders": {
-      "encodedBytes": {"type": "int"},
-      "budgetBytes": {"type": "int"}
+      "encodedBytes": {
+        "type": "int"
+      },
+      "budgetBytes": {
+        "type": "int"
+      }
     }
   },
   "bgTaskOcrError": "OCR が失敗しました: {details}",
@@ -7204,11 +7285,17 @@
     }
   },
   "ocrSamplingTemperatureOutOfRange": "保存された温度が 0～2 の範囲外です。保存する前にスライダーを調整するか、この設定をオフにしてください。",
-  "@ocrSamplingTemperatureOutOfRange": {"description": "Explains how to repair an invalid stored OCR temperature."},
+  "@ocrSamplingTemperatureOutOfRange": {
+    "description": "Explains how to repair an invalid stored OCR temperature."
+  },
   "ocrSamplingTopPOutOfRange": "保存された top-P が 0～1 の範囲外です。保存する前にスライダーを調整するか、この設定をオフにしてください。",
-  "@ocrSamplingTopPOutOfRange": {"description": "Explains how to repair an invalid stored OCR top-P value."},
+  "@ocrSamplingTopPOutOfRange": {
+    "description": "Explains how to repair an invalid stored OCR top-P value."
+  },
   "ocrSamplingSliderRepairRequired": "範囲外のサンプリングスライダーを調整するか、保存する前に設定をオフにしてください。",
-  "@ocrSamplingSliderRepairRequired": {"description": "Explains why an invalid enabled OCR sampling setting must be repaired before saving."},
+  "@ocrSamplingSliderRepairRequired": {
+    "description": "Explains why an invalid enabled OCR sampling setting must be repaired before saving."
+  },
   "endpointResponsesApi": "OpenAI Responses API",
   "providerResponsesEndpointHelp": "このプロバイダーに設定した Responses API の URL（例: /v1/responses）を使用します。Stroom は URL を変更せずに送信します。",
   "assistantSchemaNonEmptyString": "Non-empty string",
@@ -7428,7 +7515,8 @@
   "skillPickerEmpty": "スキルはまだありません。作成して始めましょう。",
   "skillPickerNoMatches": "一致するスキルはありません。",
   "skillNameLabel": "名前",
-  "skillDescriptionLabel": "説明（任意）",
+  "skillDescriptionLabel": "説明",
+  "skillDescriptionRequired": "説明は必須です。",
   "skillInstructionsLabel": "指示",
   "skillCreateAction": "作成",
   "skillPickerOptions": "スキルのオプション",
@@ -7590,6 +7678,10 @@
   "chatJumpUser": "ユーザー",
   "chatJumpAssistant": "アシスタント",
   "chatJumpFirst": "最初のメッセージ",
+  "chatJumpMessageStart": "メッセージの先頭",
+  "@chatJumpMessageStart": {
+    "description": "Jump to the start of the selected message."
+  },
   "chatJumpPrevious": "前のメッセージ",
   "chatJumpNext": "次のメッセージ",
   "chatJumpLast": "最後のメッセージ",
@@ -7620,6 +7712,37 @@
   "inlineCameraTakePhoto": "写真を撮影",
   "inlineCameraMoreOptions": "その他のカメラ設定",
   "cameraCaptureSaveFailed": "カメラ設定を保存できませんでした。",
+  "builtInPromptSearch": "組み込みアシスタントを検索",
+  "builtInPromptCategoryAll": "すべて",
+  "builtInPromptCategoryProgramming": "プログラミング",
+  "builtInPromptCategoryLanguages": "言語",
+  "builtInPromptCategoryWriting": "文章作成",
+  "builtInPromptCategoryLearning": "学習",
+  "builtInPromptAlreadyAdded": "追加済み",
+  "builtInPromptCreateCopy": "コピーを作成",
+  "builtInPromptAddedSnackbar": "{name}を追加しました",
+  "builtInPromptAddFailed": "アシスタントを追加できませんでした。もう一度お試しください。",
+  "assistantRemoteCatalogTitle": "リモートアシスタントに接続",
+  "assistantImportDirectFileTitle": "アシスタントファイルをインポート",
+  "assistantImportDirectFileUrlLabel": "アシスタントファイルの URL",
+  "assistantImportDirectFileAction": "ファイルをインポート",
+  "assistantRemoteCatalogUrlHint": "https://…/catalog.json",
+  "assistantImportDirectFileUrlHint": "https://…/assistant.json",
+  "assistantImportUrlLabel": "カタログまたはアシスタントファイルの URL",
+  "assistantImportAutomaticUpdates": "自動更新",
+  "assistantImportAutomaticUpdatesHint": "インポートしたアシスタントの更新を確認します。",
+  "assistantUpdateSubscription": "このアシスタントの更新を購読",
+  "assistantCheckForUpdates": "更新を確認",
+  "assistantRestorePreviousVersion": "前のバージョンに戻す",
+  "assistantUpdatePreferenceSaveFailed": "更新設定を保存できませんでした",
+  "assistantRestoreSaveFailed": "前のバージョンへの復元を保存できませんでした",
+  "assistantPreviousVersionRestored": "前のバージョンに戻しました",
+  "assistantImportSafetyReview": "安全性の確認",
+  "assistantImportSafetyReviewHint": "設定済みモデルでプロンプトを確認します。API 使用料が発生する場合があります。",
+  "assistantImportFileSection": "アシスタントファイルの直接 URL",
+  "assistantImportLoadCatalog": "カタログを読み込む",
+  "assistantImportFileAction": "アシスタントファイルをインポート",
+  "assistantGoToChat": "チャットへ移動",
   "llmCliLogin": "ブラウザでログイン",
   "llmWebsiteImportGuide": "内蔵ブラウザでログインし、アカウントを確認してください。インポートできる場合は取り込んでここで保存します。手入力も可能です。",
   "llmWebsiteImported": "ログイン情報を取り込みました。アカウントを確認して保存してください。",
@@ -9575,5 +9698,7 @@
   },
   "llmOcrAccountSyncFailed": "OCR アカウントを同期できませんでした。アカウント管理の設定を確認してください。",
   "llmAccountUiCrossAccount": "クロスアカウントロールバック範囲",
-  "@llmAccountUiCrossAccount": {"description":"Account management UI copy."}
+  "@llmAccountUiCrossAccount": {
+    "description": "Account management UI copy."
+  }
 }

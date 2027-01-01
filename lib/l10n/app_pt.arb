@@ -57,6 +57,10 @@
   "assistantAddTitle": "Adicionar assistente",
   "assistantBuiltInTab": "Integrados",
   "assistantImportTab": "Importar",
+  "assistantMarketLocalTemplates": "Modelos locais",
+  "assistantImportCurrentSkills": "Competências atuais",
+  "assistantImportNewSkills": "Novas competências",
+  "assistantImportNoSkills": "Sem competências",
   "assistantBuiltInHint": "Explore assistentes prontos para usar e visualize-os antes de adicioná-los.",
   "assistantImportHint": "Conecte um catálogo remoto ou importe um arquivo de assistente pelo URL.",
   "assistantImportAction": "Conectar catálogo ou importar arquivo",
@@ -525,6 +529,13 @@
   "actionClose": "Fechar",
   "chatEditWarning": "Todas as mensagens abaixo serão perdidas quando você editar e reenviar",
   "chatAttachment": "Anexo",
+  "chatAttachmentTrayExpand": "Expandir anexos",
+  "chatAttachmentTrayCollapse": "Recolher anexos",
+  "chatAttachmentTrayImageCount": "{count, plural, one{{count} imagem} other{{count} imagens}}",
+  "chatAttachmentTrayVideoCount": "{count, plural, one{{count} vídeo} other{{count} vídeos}}",
+  "chatAttachmentTrayAudioCount": "{count, plural, one{{count} arquivo de áudio} other{{count} arquivos de áudio}}",
+  "chatAttachmentTrayFileCount": "{count, plural, one{{count} arquivo} other{{count} arquivos}}",
+  "chatAttachmentTraySelected": "Anexos selecionados · {count}",
   "chatAttachmentDetails": "Detalhes do anexo",
   "chatMessageHint": "Digite uma mensagem...",
   "chatFullscreenEdit": "Editor em tela cheia",
@@ -553,15 +564,48 @@
   "chatToolUpdateTasks": "Atualizar tarefas",
   "chatToolViewTasks": "Ver tarefas",
   "chatTurnSteps": "{count, plural, =1{1 passo} other{{count} passos}}",
-  "@chatTurnSteps": {"placeholders": {"count": {"type": "int"}}},
+  "@chatTurnSteps": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "chatTurnTokens": "{count, plural, =1{{value} token} other{{value} tokens}}",
-  "@chatTurnTokens": {"placeholders": {"count": {"type": "int"}, "value": {"type": "String"}}},
+  "@chatTurnTokens": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "chatTurnToolCalls": "{count, plural, =1{1 chamada de ferramenta} other{{count} chamadas de ferramentas}}",
-  "@chatTurnToolCalls": {"placeholders": {"count": {"type": "int"}}},
+  "@chatTurnToolCalls": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "chatTurnMessages": "{count, plural, =1{1 mensagem} other{{count} mensagens}}",
-  "@chatTurnMessages": {"placeholders": {"count": {"type": "int"}}},
+  "@chatTurnMessages": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "chatTurnThoughts": "{count, plural, =1{1 reflexão} other{{count} reflexões}}",
-  "@chatTurnThoughts": {"placeholders": {"count": {"type": "int"}}},
+  "@chatTurnThoughts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "chatThinking": "Pensando",
   "chatThinkingComplete": "Pensou",
   "conversationDeleteOne": "Excluir esta conversa? Esta ação não pode ser desfeita.",
@@ -1044,17 +1088,50 @@
   "taskFlowCardRetryAsNew": "Tentar novamente como nova execução",
   "taskFlowCheckpointTitle": "Pontos de verificação salvos",
   "taskFlowCheckpointLastSuccess": "Última etapa concluída: {step}",
-  "@taskFlowCheckpointLastSuccess": {"placeholders": {"step": {"type": "String"}}},
+  "@taskFlowCheckpointLastSuccess": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointInitialInput": "Entrada inicial",
   "taskFlowCheckpointOutput": "resultado salvo",
   "taskFlowCheckpointMappedStep": "Resultados dos itens de {step}",
-  "@taskFlowCheckpointMappedStep": {"placeholders": {"step": {"type": "String"}}},
+  "@taskFlowCheckpointMappedStep": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointItem": "Item {index} · {source}",
-  "@taskFlowCheckpointItem": {"placeholders": {"index": {"type": "int"}, "source": {"type": "String"}}},
+  "@taskFlowCheckpointItem": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointUnavailable": "{type} · indisponível",
-  "@taskFlowCheckpointUnavailable": {"placeholders": {"type": {"type": "String"}}},
+  "@taskFlowCheckpointUnavailable": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointMissingFile": "O ponto de verificação salvo “{name}” está indisponível. Você pode tentar novamente como uma nova execução.",
-  "@taskFlowCheckpointMissingFile": {"placeholders": {"name": {"type": "String"}}},
+  "@taskFlowCheckpointMissingFile": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointUnknownFile": "arquivo",
   "taskFlowCardDeleteRecord": "Excluir registro do fluxo de tarefas",
   "taskFlowCardDeleteBatchConfirm": "Ao excluir esta execução, as tarefas não concluídas do lote serão canceladas e os registros das subtarefas serão limpos. Excluir?",
@@ -5444,8 +5521,12 @@
   "bgTaskOcrRequestSizeExceeded": "O JSON da solicitação de OCR tem {encodedBytes} bytes e excede o limite configurado de {budgetBytes} bytes.",
   "@bgTaskOcrRequestSizeExceeded": {
     "placeholders": {
-      "encodedBytes": {"type": "int"},
-      "budgetBytes": {"type": "int"}
+      "encodedBytes": {
+        "type": "int"
+      },
+      "budgetBytes": {
+        "type": "int"
+      }
     }
   },
   "bgTaskOcrError": "Falha no OCR: {details}",
@@ -7204,11 +7285,17 @@
     }
   },
   "ocrSamplingTemperatureOutOfRange": "A temperatura salva está fora do intervalo de 0–2. Ajuste o controle deslizante ou desative a opção antes de salvar.",
-  "@ocrSamplingTemperatureOutOfRange": {"description": "Explains how to repair an invalid stored OCR temperature."},
+  "@ocrSamplingTemperatureOutOfRange": {
+    "description": "Explains how to repair an invalid stored OCR temperature."
+  },
   "ocrSamplingTopPOutOfRange": "O valor top-P salvo está fora do intervalo de 0–1. Ajuste o controle deslizante ou desative a opção antes de salvar.",
-  "@ocrSamplingTopPOutOfRange": {"description": "Explains how to repair an invalid stored OCR top-P value."},
+  "@ocrSamplingTopPOutOfRange": {
+    "description": "Explains how to repair an invalid stored OCR top-P value."
+  },
   "ocrSamplingSliderRepairRequired": "Ajuste cada controle de amostragem fora do intervalo ou desative a opção antes de salvar.",
-  "@ocrSamplingSliderRepairRequired": {"description": "Explains why an invalid enabled OCR sampling setting must be repaired before saving."},
+  "@ocrSamplingSliderRepairRequired": {
+    "description": "Explains why an invalid enabled OCR sampling setting must be repaired before saving."
+  },
   "endpointResponsesApi": "OpenAI Responses API",
   "providerResponsesEndpointHelp": "Use a URL de Responses configurada para este provedor, como /v1/responses. O Stroom a envia sem alterações.",
   "assistantSchemaNonEmptyString": "Non-empty string",
@@ -7428,7 +7515,8 @@
   "skillPickerEmpty": "Ainda não há habilidades. Crie uma para começar.",
   "skillPickerNoMatches": "Nenhuma habilidade correspondente.",
   "skillNameLabel": "Nome",
-  "skillDescriptionLabel": "Descrição (opcional)",
+  "skillDescriptionLabel": "Descrição",
+  "skillDescriptionRequired": "A descrição é obrigatória.",
   "skillInstructionsLabel": "Instruções",
   "skillCreateAction": "Criar",
   "skillPickerOptions": "Opções de habilidades",
@@ -7590,6 +7678,10 @@
   "chatJumpUser": "Usuário",
   "chatJumpAssistant": "Assistente",
   "chatJumpFirst": "Primeira mensagem",
+  "chatJumpMessageStart": "Início da mensagem",
+  "@chatJumpMessageStart": {
+    "description": "Jump to the start of the selected message."
+  },
   "chatJumpPrevious": "Mensagem anterior",
   "chatJumpNext": "Próxima mensagem",
   "chatJumpLast": "Última mensagem",
@@ -7620,6 +7712,37 @@
   "inlineCameraTakePhoto": "Tirar foto",
   "inlineCameraMoreOptions": "Mais opções da câmera",
   "cameraCaptureSaveFailed": "Não foi possível salvar a preferência da câmera.",
+  "builtInPromptSearch": "Pesquisar assistentes integrados",
+  "builtInPromptCategoryAll": "Todos",
+  "builtInPromptCategoryProgramming": "Programação",
+  "builtInPromptCategoryLanguages": "Idiomas",
+  "builtInPromptCategoryWriting": "Escrita",
+  "builtInPromptCategoryLearning": "Aprendizagem",
+  "builtInPromptAlreadyAdded": "Adicionado",
+  "builtInPromptCreateCopy": "Criar uma cópia",
+  "builtInPromptAddedSnackbar": "{name} adicionado",
+  "builtInPromptAddFailed": "Não foi possível adicionar o assistente. Tente novamente.",
+  "assistantRemoteCatalogTitle": "Conectar assistentes remotos",
+  "assistantImportDirectFileTitle": "Importar arquivo do assistente",
+  "assistantImportDirectFileUrlLabel": "URL do arquivo do assistente",
+  "assistantImportDirectFileAction": "Importar arquivo",
+  "assistantRemoteCatalogUrlHint": "https://…/catalog.json",
+  "assistantImportDirectFileUrlHint": "https://…/assistant.json",
+  "assistantImportUrlLabel": "URL do catálogo ou do arquivo do assistente",
+  "assistantImportAutomaticUpdates": "Atualizações automáticas",
+  "assistantImportAutomaticUpdatesHint": "Verificar atualizações dos assistentes importados.",
+  "assistantUpdateSubscription": "Receber atualizações deste assistente",
+  "assistantCheckForUpdates": "Verificar atualizações",
+  "assistantRestorePreviousVersion": "Restaurar versão anterior",
+  "assistantUpdatePreferenceSaveFailed": "Não foi possível salvar a preferência de atualização",
+  "assistantRestoreSaveFailed": "Não foi possível salvar a restauração da versão anterior",
+  "assistantPreviousVersionRestored": "Versão anterior restaurada",
+  "assistantImportSafetyReview": "Revisão de segurança",
+  "assistantImportSafetyReviewHint": "Revisar prompts com o modelo configurado; pode haver uso de API.",
+  "assistantImportFileSection": "URL direto do arquivo do assistente",
+  "assistantImportLoadCatalog": "Ler catálogo",
+  "assistantImportFileAction": "Importar arquivo do assistente",
+  "assistantGoToChat": "Ir para o chat",
   "llmCliLogin": "Entrar pelo navegador",
   "llmWebsiteImportGuide": "Entre pelo navegador integrado e confira a conta. Se disponível, importe os dados e salve aqui. Você também pode inserir os dados manualmente.",
   "llmWebsiteImported": "Dados importados. Confira a conta e salve.",
@@ -9575,5 +9698,7 @@
   },
   "llmOcrAccountSyncFailed": "Falha ao sincronizar as contas de OCR. Verifique as configurações no gerenciamento de contas.",
   "llmAccountUiCrossAccount": "Intervalo de reversão entre contas",
-  "@llmAccountUiCrossAccount": {"description":"Account management UI copy."}
+  "@llmAccountUiCrossAccount": {
+    "description": "Account management UI copy."
+  }
 }
