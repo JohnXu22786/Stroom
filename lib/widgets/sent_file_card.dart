@@ -60,16 +60,20 @@ class SentFileCard extends StatelessWidget {
           builder: (context, constraints) {
             final compact = constraints.maxWidth < 68;
             final inset =
-                constraints.maxWidth < 36 ? 2.0 : (compact ? 4.0 : 8.0);
-            final badgeSize = compact
-                ? (constraints.maxWidth < 36
-                    ? (constraints.maxWidth - inset * 2).clamp(0, 24).toDouble()
-                    : 24.0)
-                : 30.0;
+                constraints.maxWidth < 48 ? 2.0 : (compact ? 4.0 : 8.0);
+            final badgeSize = !compact
+                ? 30.0
+                : constraints.maxWidth < 28
+                    ? 0.0
+                    : constraints.maxWidth < 48
+                        ? 16.0
+                        : 24.0;
             final gap = compact
-                ? (constraints.maxWidth - inset * 2 - badgeSize)
-                    .clamp(0, 4)
-                    .toDouble()
+                ? (constraints.maxWidth < 48
+                    ? 0.0
+                    : (constraints.maxWidth - inset * 2 - badgeSize)
+                        .clamp(0, 4)
+                        .toDouble())
                 : 8.0;
             return Padding(
               padding: EdgeInsets.symmetric(horizontal: inset, vertical: 6),
@@ -113,8 +117,10 @@ class SentFileCard extends StatelessWidget {
                               textDirection: direction,
                               textScaler: scaler,
                             )..layout();
+                            final sizeWidth = sizePainter.width;
+                            sizePainter.dispose();
                             final inlineTitleWidth =
-                                constraints.maxWidth - sizePainter.width - 6;
+                                constraints.maxWidth - sizeWidth - 6;
                             final inlineTitle = _middleEllipsis(
                               attachment.fileName,
                               inlineTitleWidth,
@@ -169,7 +175,12 @@ class SentFileCard extends StatelessWidget {
                                               CrossAxisAlignment.start,
                                           children: [
                                             titleText,
-                                            Text(sizeLabel, style: sizeStyle),
+                                            _fileSizeLabel(
+                                              context,
+                                              sizeLabel,
+                                              sizeStyle,
+                                              constraints.maxWidth,
+                                            ),
                                           ],
                                         ),
                                 ),
@@ -301,6 +312,33 @@ class SentFileCard extends StatelessWidget {
     }
     return '${clusters.take(startCount).join()}…'
         '${clusters.skip(clusters.length - endCount).join()}';
+  }
+
+  Widget _fileSizeLabel(
+    BuildContext context,
+    String value,
+    TextStyle style,
+    double availableWidth,
+  ) {
+    final painter = TextPainter(
+      text: TextSpan(text: value, style: style),
+      maxLines: 1,
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final fits = painter.width <= availableWidth;
+    painter.dispose();
+    if (fits) return Text(value, style: style);
+    return Semantics(
+      label: value,
+      child: ExcludeSemantics(
+        child: Wrap(
+          children: value.characters
+              .map((cluster) => Text(cluster, style: style))
+              .toList(),
+        ),
+      ),
+    );
   }
 }
 

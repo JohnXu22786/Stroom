@@ -82,9 +82,11 @@ void main() {
           .width,
       lessThanOrEqualTo(150),
     );
-    final sizeText = tester.widget<Text>(find.text('1.0 KB'));
-    expect(sizeText.maxLines, isNull);
-    expect(sizeText.overflow, isNull);
+    final scaledSize = tester.widget<Wrap>(find.byType(Wrap));
+    expect(
+      scaledSize.children.map((child) => (child as Text).data).join(),
+      '1.0 KB',
+    );
 
     await pumpAt(40, fileName: 'very-long-name-v3.pdf');
     expect(tester.takeException(), isNull);
@@ -93,6 +95,18 @@ void main() {
           .getSize(find.byKey(const ValueKey('sent-file-card-surface')))
           .width,
       lessThanOrEqualTo(40),
+    );
+
+    await pumpAt(
+      40,
+      fileName: 'very-long-name-v3.pdf',
+      textScaler: TextScaler.linear(3),
+    );
+    expect(tester.takeException(), isNull);
+    final wrappedSize = tester.widget<Wrap>(find.byType(Wrap));
+    expect(
+      wrappedSize.children.map((child) => (child as Text).data).join(),
+      '1.0 KB',
     );
   });
 
