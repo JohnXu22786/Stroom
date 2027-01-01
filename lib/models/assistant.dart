@@ -1,6 +1,5 @@
 import 'package:uuid/uuid.dart';
 import 'local_skill.dart';
-import 'tts_models.dart' show ReasoningParam;
 
 // ============================================================================
 // Custom parameter — user-defined model parameters
@@ -54,12 +53,6 @@ class AssistantSettings {
   final int? seed;
   final bool enableSeed;
   final List<CustomParameter> customParameters;
-  final List<ReasoningParam> reasoningParams;
-
-  /// Sparse per-parameter overrides. Missing fields inherit from the model.
-  /// The map is intentionally kept opaque here so older assistant files can
-  /// round-trip future parameter types without losing data.
-  final Map<String, Map<String, dynamic>> llmParamOverrides;
 
   AssistantSettings({
     this.temperature = 1.0,
@@ -81,8 +74,6 @@ class AssistantSettings {
     this.seed,
     this.enableSeed = false,
     this.customParameters = const [],
-    this.reasoningParams = const [],
-    this.llmParamOverrides = const {},
   });
 
   factory AssistantSettings.defaults() => AssistantSettings();
@@ -107,10 +98,6 @@ class AssistantSettings {
         if (seed != null) 'seed': seed,
         'enableSeed': enableSeed,
         'customParameters': customParameters.map((p) => p.toMap()).toList(),
-        if (reasoningParams.isNotEmpty)
-          'reasoningParams': reasoningParams.map((p) => p.toMap()).toList(),
-        if (llmParamOverrides.isNotEmpty)
-          'llmParamOverrides': llmParamOverrides,
       };
 
   factory AssistantSettings.fromMap(
@@ -143,19 +130,6 @@ class AssistantSettings {
                     CustomParameter.fromMap(Map<String, dynamic>.from(e)))
                 .toList() ??
             [],
-        reasoningParams: (map['reasoningParams'] as List?)
-                ?.whereType<Map>()
-                .map(
-                    (p) => ReasoningParam.fromMap(Map<String, dynamic>.from(p)))
-                .toList() ??
-            const [],
-        llmParamOverrides: (map['llmParamOverrides'] as Map?)?.map(
-              (key, value) => MapEntry(
-                key.toString(),
-                Map<String, dynamic>.from(value as Map),
-              ),
-            ) ??
-            const {},
       );
 
   AssistantSettings copyWith({
@@ -179,8 +153,6 @@ class AssistantSettings {
     bool clearSeed = false,
     bool? enableSeed,
     List<CustomParameter>? customParameters,
-    List<ReasoningParam>? reasoningParams,
-    Map<String, Map<String, dynamic>>? llmParamOverrides,
   }) =>
       AssistantSettings(
         temperature: temperature ?? this.temperature,
@@ -205,8 +177,6 @@ class AssistantSettings {
         seed: clearSeed ? null : seed ?? this.seed,
         enableSeed: enableSeed ?? this.enableSeed,
         customParameters: customParameters ?? this.customParameters,
-        reasoningParams: reasoningParams ?? this.reasoningParams,
-        llmParamOverrides: llmParamOverrides ?? this.llmParamOverrides,
       );
 }
 

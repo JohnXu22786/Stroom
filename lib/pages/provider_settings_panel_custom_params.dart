@@ -117,7 +117,7 @@ extension _ProviderSettingsPanelCustomParamsExt on _ProviderSettingsPanelState {
           ),
           onPressed: () {
             setState(() {
-              param.options.insert(0, '');
+              param.options.add('');
             });
           },
         ),
@@ -127,9 +127,7 @@ extension _ProviderSettingsPanelCustomParamsExt on _ProviderSettingsPanelState {
 
   void _addCustomParam() {
     setState(() {
-      final param = CustomParam(paramName: '', defaultValue: '');
-      _customParams.insert(0, param);
-      _customParamEnabled[param] = false;
+      _customParams.insert(0, CustomParam(paramName: '', defaultValue: ''));
       // Shift existing error keys by +1 since a new param was inserted at 0
       final newErrors = <int, String?>{};
       for (final entry in _jsonErrors.entries) {
@@ -170,17 +168,15 @@ extension _ProviderSettingsPanelCustomParamsExt on _ProviderSettingsPanelState {
 
   List<Widget> _buildCustomParamsSection(ColorScheme cs) {
     return [
-      Wrap(
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 8,
-        children: [
-          ConstrainedText(
+      LayoutBuilder(
+        builder: (context, constraints) {
+          final header = ConstrainedText(
             AppLocalizations.of(context)!.chatCustomParameters,
             style: const TextStyle(fontWeight: FontWeight.w600),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-          ),
-          TextButton.icon(
+          );
+          final addButton = TextButton.icon(
             icon: const Icon(Icons.add, size: 18),
             label: ConstrainedText(
               AppLocalizations.of(context)!.providerAddCustomParam,
@@ -188,8 +184,34 @@ extension _ProviderSettingsPanelCustomParamsExt on _ProviderSettingsPanelState {
               overflow: TextOverflow.ellipsis,
             ),
             onPressed: _addCustomParam,
-          ),
-        ],
+          );
+          if (MediaQuery.sizeOf(context).width < 800) {
+            final availableWidth = MediaQuery.sizeOf(context).width - 80;
+            final maxWidth = constraints.hasBoundedWidth
+                ? constraints.maxWidth.clamp(0.0, availableWidth)
+                : availableWidth;
+            return SizedBox(
+              width: maxWidth,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(width: maxWidth, child: header),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: addButton,
+                  ),
+                ],
+              ),
+            );
+          }
+          return Row(
+            children: [
+              Expanded(child: header),
+              const SizedBox(width: 8),
+              addButton,
+            ],
+          );
+        },
       ),
       const SizedBox(height: 8),
       if (_customParams.isEmpty)
@@ -210,210 +232,201 @@ extension _ProviderSettingsPanelCustomParamsExt on _ProviderSettingsPanelState {
               (_customParams.indexWhere((p) => p.paramName.trim() == name) !=
                   i);
           final hasInvalidName = name.isNotEmpty && !isValidParamName(name);
-          return LlmParamSettingRow(
-            flat: true,
+          return Card(
             key: ObjectKey(param),
-            title: name.isEmpty
-                ? AppLocalizations.of(context)!.providerParamNameLabel
-                : name,
-            subtitle:
-                '${param.paramName} · ${localizedParamTypeLabel(AppLocalizations.of(context)!, param.paramType)}',
-            enabled: _customParamEnabled[param] ?? false,
-            initiallyExpanded:
-                !_initialCustomParamNames.contains(param.paramName),
-            onEnabledChanged: (value) => setState(() {
-              _customParamEnabled[param] = value;
-              _editedCustomParamEnabled.add(param);
-            }),
-            details: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextFormField(
-                        initialValue: param.paramName,
-                        decoration: InputDecoration(
-                          label: ConstrainedText(
-                            AppLocalizations.of(context)!
-                                .providerParamNameLabel,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          border: const OutlineInputBorder(),
-                          isDense: true,
-                          error: hasInvalidName
-                              ? Text(
-                                  AppLocalizations.of(context)!
-                                      .providerParamNameInvalid(name),
-                                )
-                              : isDuplicate
-                                  ? Text(
-                                      AppLocalizations.of(context)!
-                                          .providerParamAlreadyExists(name),
-                                    )
-                                  : null,
-                          errorStyle: const TextStyle(fontSize: 11),
-                        ),
-                        onChanged: (v) {
-                          param.paramName = v;
-                          setState(() {});
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Container(
-                      width: 110,
-                      decoration: BoxDecoration(
-                        border: Border.all(color: Colors.grey.shade400),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      child: DropdownButtonHideUnderline(
-                        child: DropdownButton<String>(
-                          dropdownColor: StroomMenuStyle.surface(context),
-                          borderRadius: StroomMenuStyle.borderRadius,
-                          value: param.paramType.value,
-                          isDense: true,
-                          isExpanded: true,
-                          items: ParamType.values
-                              .map(
-                                (t) => DropdownMenuItem(
-                                  value: t.value,
-                                  child: ConstrainedText(
-                                    localizedParamTypeLabel(
-                                      AppLocalizations.of(context)!,
-                                      t,
-                                    ),
-                                    style: const TextStyle(fontSize: 13),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              )
-                              .toList(),
-                          onChanged: (v) {
-                            if (v != null) {
-                              setState(() {
-                                param.type = v;
-                                // 切换到 string/number：清空 defaultValue
-                                // （json 的旧值不应在 options 模式下继续发送）
-                                if (v == 'string' || v == 'number') {
-                                  param.defaultValue = '';
-                                }
-                                if (v == 'boolean') {
-                                  param.defaultValue = '';
-                                  param.options.clear();
-                                }
-                                _validateJsonField(i, param);
-                              });
-                            }
-                          },
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    IconButton(
-                      icon: Icon(
-                        Icons.remove_circle,
-                        color: Theme.of(context).colorScheme.error,
-                        size: 20,
-                      ),
-                      onPressed: () => _removeCustomParam(i),
-                      tooltip: AppLocalizations.of(context)!
-                          .providerDeleteCustomParam,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                // 点号参数名（如 provider.only）自动分行展示嵌套结构
-                ParamNamePathPreview(name: name),
-                // 值区按类型区分（照搬本面板推理力度的处理）：
-                // string/number → 选项值文本行（多值、可编辑、把手排序）；
-                // json → 默认参数值输入框；boolean → 无参数值。
-                if (param.type == 'json')
+            margin: const EdgeInsets.only(bottom: 8),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(
                         child: TextFormField(
-                          initialValue: param.defaultValue,
-                          minLines: 4,
-                          maxLines: 8,
-                          style: const TextStyle(
-                            fontFamily: 'monospace',
-                            fontSize: 13,
-                          ),
-                          inputFormatters: const [CodeSmartInputFormatter()],
+                          initialValue: param.paramName,
                           decoration: InputDecoration(
                             label: ConstrainedText(
                               AppLocalizations.of(context)!
-                                  .providerParamDefaultValueLabel,
+                                  .providerParamNameLabel,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
-                            hintText: localizedParamTypeDefaultValueHint(
-                              AppLocalizations.of(context)!,
-                              param.paramType,
-                            ),
                             border: const OutlineInputBorder(),
-                            errorBorder: OutlineInputBorder(
-                              borderSide: BorderSide(
-                                color: _jsonParamHasError(i)
-                                    ? Colors.red
-                                    : Colors.grey.shade400,
-                              ),
-                            ),
-                            focusedErrorBorder: OutlineInputBorder(
-                              borderSide: const BorderSide(color: Colors.red),
-                            ),
-                            error: _jsonErrors[i] == null
-                                ? null
-                                : Text(_jsonErrors[i]!),
-                            alignLabelWithHint: true,
+                            isDense: true,
+                            error: hasInvalidName
+                                ? Text(
+                                    AppLocalizations.of(context)!
+                                        .providerParamNameInvalid(name),
+                                  )
+                                : isDuplicate
+                                    ? Text(
+                                        AppLocalizations.of(context)!
+                                            .providerParamAlreadyExists(name),
+                                      )
+                                    : null,
+                            errorStyle: const TextStyle(fontSize: 11),
                           ),
                           onChanged: (v) {
-                            param.defaultValue = v;
-                            _validateJsonField(i, param);
+                            param.paramName = v;
                             setState(() {});
                           },
                         ),
                       ),
+                      const SizedBox(width: 8),
+                      Container(
+                        width: 110,
+                        decoration: BoxDecoration(
+                          border: Border.all(color: Colors.grey.shade400),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        child: DropdownButtonHideUnderline(
+                          child: DropdownButton<String>(
+                            dropdownColor: StroomMenuStyle.surface(context),
+                            borderRadius: StroomMenuStyle.borderRadius,
+                            value: param.paramType.value,
+                            isDense: true,
+                            isExpanded: true,
+                            items: ParamType.values
+                                .map(
+                                  (t) => DropdownMenuItem(
+                                    value: t.value,
+                                    child: ConstrainedText(
+                                      localizedParamTypeLabel(
+                                        AppLocalizations.of(context)!,
+                                        t,
+                                      ),
+                                      style: const TextStyle(fontSize: 13),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                )
+                                .toList(),
+                            onChanged: (v) {
+                              if (v != null) {
+                                setState(() {
+                                  param.type = v;
+                                  // 切换到 string/number：清空 defaultValue
+                                  // （json 的旧值不应在 options 模式下继续发送）
+                                  if (v == 'string' || v == 'number') {
+                                    param.defaultValue = '';
+                                  }
+                                  if (v == 'boolean') {
+                                    param.defaultValue = '';
+                                    param.options.clear();
+                                  }
+                                  _validateJsonField(i, param);
+                                });
+                              }
+                            },
+                          ),
+                        ),
+                      ),
                       const SizedBox(width: 4),
                       IconButton(
-                        icon: const Icon(Icons.fullscreen, size: 20),
-                        tooltip:
-                            AppLocalizations.of(context)!.chatFullscreenEdit,
-                        onPressed: () {
-                          showJsonValueEditorDialog(
-                            context,
+                        icon: const Icon(
+                          Icons.delete,
+                          color: Colors.red,
+                          size: 20,
+                        ),
+                        onPressed: () => _removeCustomParam(i),
+                        tooltip: AppLocalizations.of(context)!
+                            .providerDeleteCustomParam,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  // 点号参数名（如 provider.only）自动分行展示嵌套结构
+                  ParamNamePathPreview(name: name),
+                  // 值区按类型区分（照搬本面板推理力度的处理）：
+                  // string/number → 选项值文本行（多值、可编辑、把手排序）；
+                  // json → 默认参数值输入框；boolean → 无参数值。
+                  if (param.type == 'json')
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: TextFormField(
                             initialValue: param.defaultValue,
-                            hintText: localizedParamTypeDefaultValueHint(
-                              AppLocalizations.of(context)!,
-                              param.paramType,
+                            minLines: 4,
+                            maxLines: 8,
+                            style: const TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 13,
                             ),
-                            type: param.type,
-                            onSave: (result) {
-                              param.defaultValue = result;
+                            inputFormatters: const [CodeSmartInputFormatter()],
+                            decoration: InputDecoration(
+                              label: ConstrainedText(
+                                AppLocalizations.of(context)!
+                                    .providerParamDefaultValueLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              hintText: localizedParamTypeDefaultValueHint(
+                                AppLocalizations.of(context)!,
+                                param.paramType,
+                              ),
+                              border: const OutlineInputBorder(),
+                              errorBorder: OutlineInputBorder(
+                                borderSide: BorderSide(
+                                  color: _jsonParamHasError(i)
+                                      ? Colors.red
+                                      : Colors.grey.shade400,
+                                ),
+                              ),
+                              focusedErrorBorder: OutlineInputBorder(
+                                borderSide: const BorderSide(color: Colors.red),
+                              ),
+                              error: _jsonErrors[i] == null
+                                  ? null
+                                  : Text(_jsonErrors[i]!),
+                              alignLabelWithHint: true,
+                            ),
+                            onChanged: (v) {
+                              param.defaultValue = v;
                               _validateJsonField(i, param);
                               setState(() {});
                             },
-                          );
-                        },
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        IconButton(
+                          icon: const Icon(Icons.fullscreen, size: 20),
+                          tooltip:
+                              AppLocalizations.of(context)!.chatFullscreenEdit,
+                          onPressed: () {
+                            showJsonValueEditorDialog(
+                              context,
+                              initialValue: param.defaultValue,
+                              hintText: localizedParamTypeDefaultValueHint(
+                                AppLocalizations.of(context)!,
+                                param.paramType,
+                              ),
+                              type: param.type,
+                              onSave: (result) {
+                                param.defaultValue = result;
+                                _validateJsonField(i, param);
+                                setState(() {});
+                              },
+                            );
+                          },
+                        ),
+                      ],
+                    )
+                  else if (param.type == 'boolean')
+                    Text(
+                      AppLocalizations.of(context)!.providerBooleanParamNoValue,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: cs.onSurfaceVariant.withValues(alpha: 0.7),
                       ),
-                    ],
-                  )
-                else if (param.type == 'boolean')
-                  Text(
-                    AppLocalizations.of(context)!.providerBooleanParamNoValue,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: cs.onSurfaceVariant.withValues(alpha: 0.7),
-                    ),
-                  )
-                else
-                  _buildProviderCustomParamOptionRows(param, cs),
-              ],
+                    )
+                  else
+                    _buildProviderCustomParamOptionRows(param, cs),
+                ],
+              ),
             ),
           );
         }),

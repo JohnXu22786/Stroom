@@ -47,12 +47,15 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
       }
     } catch (e) {
       if (mounted) {
-        StroomFeedback.show(context,
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
             content: Text(
               AppLocalizations.of(context)!
                   .chatAttachmentImportFailed(e.toString()),
             ),
-            kind: IslandFeedbackKind.error);
+            duration: const Duration(seconds: 2),
+          ),
+        );
       }
     }
   }
@@ -144,13 +147,16 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
         }
       }
     } catch (e) {
-      if (mounted) {
-        StroomFeedback.show(context,
+      if (mounted && active()) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
             content: Text(
               AppLocalizations.of(context)!
                   .chatAttachmentCameraFailed(e.toString()),
             ),
-            kind: IslandFeedbackKind.error);
+            duration: const Duration(seconds: 2),
+          ),
+        );
       }
     } finally {
       _cameraCaptureActive = false;
@@ -194,14 +200,17 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
         final platform = kIsWeb
             ? l10n.chatAttachmentWebPlatform
             : l10n.chatAttachmentCurrentPlatform;
-        StroomFeedback.show(context,
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
             content: Text(
               l10n.chatAttachmentGalleryUnsupportedPlatform(
                 platform,
                 e.toString(),
               ),
             ),
-            kind: IslandFeedbackKind.warning);
+            duration: const Duration(seconds: 3),
+          ),
+        );
       }
     } catch (e) {
       if (mounted) {
@@ -223,11 +232,14 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
         } else {
           userHint = l10n.chatAttachmentGalleryFallbackHint;
         }
-        StroomFeedback.show(context,
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
             content: Text(
               l10n.chatAttachmentImageImportFailed(e.toString(), userHint),
             ),
-            kind: IslandFeedbackKind.error);
+            duration: const Duration(seconds: 3),
+          ),
+        );
       }
     }
   }
@@ -255,14 +267,17 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
         final platform = kIsWeb
             ? l10n.chatAttachmentWebPlatform
             : l10n.chatAttachmentCurrentPlatform;
-        StroomFeedback.show(context,
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
             content: Text(
               l10n.chatAttachmentFileUnsupportedPlatform(
                 platform,
                 e.toString(),
               ),
             ),
-            kind: IslandFeedbackKind.warning);
+            duration: const Duration(seconds: 3),
+          ),
+        );
       }
     } catch (e) {
       if (mounted) {
@@ -283,11 +298,14 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
         } else {
           userHint = l10n.chatAttachmentFileFallbackHint;
         }
-        StroomFeedback.show(context,
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
             content: Text(
               l10n.chatAttachmentFileImportFailed(e.toString(), userHint),
             ),
-            kind: IslandFeedbackKind.error);
+            duration: const Duration(seconds: 3),
+          ),
+        );
       }
     }
   }
@@ -467,11 +485,24 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
     // 附件变化触发草稿保存（文字未变时原有 skip 逻辑靠签名识别）
     if (scheduleDraftSave) _scheduleDraftSave();
     if (mounted) {
-      StroomFeedback.show(context,
-          content: Text(
-            AppLocalizations.of(context)!.chatAttachmentImported(fileName),
+      if (showImportedSnackBar) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              AppLocalizations.of(context)!.chatAttachmentImported(fileName),
+            ),
+            behavior: SnackBarBehavior.floating,
+            margin: EdgeInsets.only(
+              top: 8,
+              left: 16,
+              right: 16,
+              bottom: MediaQuery.of(context).padding.top + 48,
+            ),
+            duration: const Duration(seconds: 2),
+            dismissDirection: DismissDirection.up,
           ),
-          kind: IslandFeedbackKind.success);
+        );
+      }
     }
   }
 
@@ -1012,12 +1043,15 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
     } catch (e) {
       debugPrint('[ChatComposer] _updatePendingAttachmentAfterEdit error: $e');
       if (mounted) {
-        StroomFeedback.show(context,
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
             content: Text(
               AppLocalizations.of(context)!
                   .chatAttachmentEditedImageSaveFailed(e.toString()),
             ),
-            kind: IslandFeedbackKind.error);
+            duration: Duration(seconds: 2),
+          ),
+        );
       }
     }
   }

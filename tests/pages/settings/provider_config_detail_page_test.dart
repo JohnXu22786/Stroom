@@ -471,7 +471,7 @@ void main() {
   });
 
   group('New config creation', () {
-    testWidgets('new ASR config starts with automatic compression', (
+    testWidgets('new ASR config starts with recommended lossless compression', (
       tester,
     ) async {
       await tester.pumpDetailPage(configIndex: -1, entryType: 'asr');
@@ -484,11 +484,11 @@ void main() {
           .widgetList<DropdownButton<String>>(
             find.byType(DropdownButton<String>),
           )
-          .where((dropdown) => dropdown.value == 'auto');
+          .where((dropdown) => dropdown.value == 'flac');
       expect(
         compressionDropdown,
         isNotEmpty,
-        reason: 'new ASR providers should default to automatic compression',
+        reason: 'new ASR providers should default to lossless compression',
       );
 
       final fallbackDropdown = tester
@@ -531,7 +531,7 @@ void main() {
           .single
           .configs
           .firstWhere((config) => config.providerName == 'NewASRProvider');
-      expect(savedConfig.typeConfig['compression'], 'auto');
+      expect(savedConfig.typeConfig['compression'], 'flac');
       expect(savedConfig.typeConfig['fallbackMethod'], 'all');
       expect(savedConfig.typeConfig['chunking'], 'silence');
     });
@@ -564,7 +564,7 @@ void main() {
             .configs
             .single;
         expect(savedConfig.typeConfig['chunking'], 'silence');
-        expect(savedConfig.typeConfig['compression'], 'auto');
+        expect(savedConfig.typeConfig['compression'], 'flac');
         expect(savedConfig.typeConfig['fallbackMethod'], 'all');
       },
     );

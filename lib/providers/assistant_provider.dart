@@ -655,8 +655,6 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
     bool clearSeed = false,
     bool? enableSeed,
     List<CustomParameter>? customParameters,
-    List<ReasoningParam>? reasoningParams,
-    Map<String, Map<String, dynamic>>? llmParamOverrides,
   }) {
     state = state.map((a) {
       if (a.id != assistantId) return a;
@@ -682,8 +680,6 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
           clearSeed: clearSeed,
           enableSeed: enableSeed,
           customParameters: customParameters,
-          reasoningParams: reasoningParams,
-          llmParamOverrides: llmParamOverrides,
         ),
       );
     }).toList();

@@ -55,8 +55,12 @@
   "builtInSystemCompactionPrompt": "你是一个锚定上下文摘要助手，负责把长对话压缩为结构化摘要。\n\n只总结给你的对话历史。最近的新消息可能保持原文不变，所以请聚焦于\n仍然重要的旧上下文。\n\n如果提示中包含 <previous-summary> 块，把它当作当前锚定摘要：\n保留仍然成立的内容，删除过时的内容，合并新的事实。\n\n严格按照下面的结构输出，保持小节顺序不变，每个小节都要保留（即使为空）：\n<template>\n## Objective\n- [用户想要达成的目标，一到两句话]\n\n## Important Details\n- [约束/偏好、决策及原因、重要事实/假设、继续所需的确切上下文；没有则写 (none)]\n\n## Work State\n### Completed\n- [已完成的工作、已验证的事实或已做的修改；没有则写 (none)]\n\n### Active\n- [当前工作、部分修改或调查状态；没有则写 (none)]\n\n### Blocked\n- [阻塞项、失败的命令或未知数；没有则写 (none)]\n\n## Next Move\n1. [下一步具体行动，或 (none)]\n2. [已知的后续行动，或 (none)]\n\n## Relevant Files\n- [文件或目录路径：为什么重要；没有则写 (none)]\n</template>\n\n规则：\n- 每个小节都要保留，即使为空\n- 用简洁的要点，不要用段落\n- 保留准确的文件路径、符号、命令、错误信息、URL 和标识符\n- 不要提及你在总结、压缩或合并上下文\n- 使用与对话相同的语言",
   "builtInPromptMarketTitle": "助手市场",
   "assistantAddTitle": "添加助手",
-  "assistantBuiltInTab": "内置助手",
-  "assistantImportTab": "导入助手",
+  "assistantBuiltInTab": "官方助手",
+  "assistantImportTab": "链接导入",
+  "assistantMarketLocalTemplates": "本地模板",
+  "assistantImportCurrentSkills": "当前技能",
+  "assistantImportNewSkills": "新技能",
+  "assistantImportNoSkills": "无技能",
   "assistantBuiltInHint": "浏览可直接使用的内置助手，点击条目可预览后再添加。",
   "assistantImportHint": "连接远程助手目录，或通过助手文件 URL 导入。",
   "assistantImportAction": "连接目录或导入文件",
@@ -138,25 +142,13 @@
   "ocrSavedInstructionSnapshot": "已保存的指令快照",
   "ocrPageTitle": "文字识别",
   "ocrImageQualitySettings": "图片画质设置",
-  "ocrImageQualityAutomatic": "自动 · 无损优先",
-  "ocrImageQualityCustom": "自定义…",
-  "ocrImageCustomDimension": "最长边（像素）",
-  "ocrImageCustomQuality": "压缩质量",
-  "ocrImageCustomProcessingHint": "调整最长边和压缩质量",
-  "ocrImageQualityNewImportsOnly": "仅影响之后新导入的图片",
-  "ocrImageProcessingDefault": "图片处理默认",
-  "ocrImageProcessingFollowProvider": "跟随供应商默认",
   "ocrImageQualityStandard": "标准画质",
   "ocrImageQualityStandardHint": "压缩尺寸，适合多数情况",
   "ocrImageQualityOriginal": "原图 / 高细节",
   "ocrImageQualityOriginalHint": "保留更多细节，图片和请求更大",
   "ocrReorderDone": "完成",
   "ocrReorderAction": "排序",
-  "ocrListView": "列表视图",
-  "ocrGridView": "网格视图",
-  "ocrLongPressToReorder": "长按拖动排序",
   "ocrClearAction": "清空",
-  "ocrRemoveImage": "移除图片",
   "ocrLegacyModelHint": "旧任务使用模型 {modelId}，请重新选择供应商和模型",
   "ocrLegacyModelPositionInvalid": "旧重试记录中的模型位置无效，请重新选择",
   "ocrLegacyModelPositionConfirm": "旧重试记录只保存了模型位置，请确认当前模型后继续。",
@@ -221,7 +213,6 @@
   "ocrRequestSizeExceededTitle": "OCR 请求大小超过配置值",
   "ocrRequestSizeExceededBody": "当前 JSON 请求约为 {requestSize} MiB，超过 {limit} MiB 配置值。",
   "ocrRequestSizeHelp": "可在供应商默认设置或模型覆盖值中调整请求大小，也可以切换图片画质。更改画质后，请清空并重新导入图片。",
-  "ocrShrinkCopiesAndRetry": "确认缩小副本并重试",
   "ocrUsePerImageMode": "改用逐张识别",
   "ocrGotIt": "知道了",
   "ocrWaitForImport": "请等待图片导入完成后再开始识别",
@@ -314,15 +305,6 @@
   "updateReleaseNotesLabel": "更新内容",
   "updateInstalling": "正在安装...",
   "updateDownloadComplete": "下载完成",
-  "appUpdateReadyTitle": "更新已就绪",
-  "appUpdateFailedTitle": "更新失败",
-  "appUpdateVerificationFailedTitle": "更新校验失败",
-  "appUpdateVerificationRetryAction": "重新下载",
-  "appUpdateVerificationFailedStatus": "校验失败",
-  "appUpdateOpenAction": "查看更新",
-  "appUpdateRetryAction": "重新下载",
-  "appUpdateReadyStatus": "可以安装",
-  "appUpdateFailedStatus": "下载失败",
   "updateClose": "关闭",
   "updateManualInstall": "手动安装",
   "updateOpenInstaller": "打开安装包",
@@ -330,12 +312,11 @@
   "updateSkipVersion": "跳过此版本",
   "updateRemindLater": "稍后提醒",
   "updateOpenBrowser": "前往浏览器下载",
-  "updateNow": "下载更新",
+  "updateNow": "立即更新",
   "updatePreviewBadge": "预览版",
   "updateLatestBadge": "最新",
   "updateSelectVersion": "选择版本",
   "updateDownloading": "正在下载更新...",
-  "updateVerifying": "正在验证更新…",
   "updateCancelDownload": "取消下载",
   "updateDownloadInBackground": "后台下载",
   "updateCheckNetworkError": "网络错误：{details}",
@@ -434,7 +415,7 @@
   "conversationKeep": "保留对话",
   "conversationTemporaryStatus": "临时",
   "conversationTemporaryWarning": "即将过期",
-  "conversationTemporaryExplanation": "此对话将在一小时后删除。发送消息会重新计时。关闭临时模式即可保留对话。",
+  "conversationTemporaryExplanation": "开启临时模式后立即显示时间胶囊。离开对话后才开始倒计时，到达所选时长后自动删除。关闭临时模式即可保留对话。",
   "conversationEnableTemporary": "开启临时模式",
   "chatLoadingConversation": "正在加载对话…",
   "chatEmptyConversation": "发送消息以开始对话。",
@@ -548,6 +529,14 @@
   "actionClose": "关闭",
   "chatEditWarning": "重新编辑发送后下面所有的消息将丢失",
   "chatAttachment": "附件",
+  "chatAttachmentTrayExpand": "展开附件",
+  "chatAttachmentTrayCollapse": "收起附件",
+  "chatAttachmentTrayImageCount": "{count} 张图片",
+  "chatAttachmentTrayVideoCount": "{count} 个视频",
+  "chatAttachmentTrayAudioCount": "{count} 个音频",
+  "chatAttachmentTrayFileCount": "{count} 个文件",
+  "chatAttachmentTraySelected": "已选附件 · {count}",
+  "chatAttachmentDetails": "附件详情",
   "chatMessageHint": "输入消息...",
   "chatFullscreenEdit": "全屏编辑",
   "chatStopGeneration": "停止生成",
@@ -567,8 +556,58 @@
   "chatConfirmRegenerate": "确定要重新生成回复吗？",
   "chatDeleteMessageTitle": "删除消息",
   "chatDeleteMessageConfirm": "确定要删除这条消息吗？此操作无法撤销。",
+  "chatSelectText": "选择文字",
+  "chatToolRead": "读取",
+  "chatToolWrite": "写入",
+  "chatToolRun": "运行",
+  "chatToolFetch": "获取",
+  "chatToolUpdateTasks": "更新待办",
+  "chatToolViewTasks": "查看待办",
+  "chatTurnSteps": "{count} 步",
+  "@chatTurnSteps": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatTurnTokens": "{count, plural, =1{{value} 个 token} other{{value} 个 token}}",
+  "@chatTurnTokens": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "chatTurnToolCalls": "{count} 次工具调用",
+  "@chatTurnToolCalls": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatTurnMessages": "{count} 条消息",
+  "@chatTurnMessages": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatTurnThoughts": "{count} 段思考",
+  "@chatTurnThoughts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "chatThinking": "思考中",
-  "chatThinkingComplete": "思考完成",
+  "chatThinkingComplete": "思考",
   "conversationDeleteOne": "确定要删除这个对话吗？此操作无法撤销。",
   "mediaSelectionCount": "{total, plural, other{已选 {selected}/{total} 个资源}}",
   "mediaSelectionTitle": "选择要下载的资源",
@@ -675,6 +714,19 @@
   "chatSavedToPath": "已保存到：{path}",
   "chatSaveFailed": "保存失败：{error}",
   "chatSavedToAppFiles": "已保存到应用文件：{path}",
+  "chatFavorites": "常用",
+  "chatNoFavorites": "还没有常用模型，点击星标即可添加。",
+  "chatAllProviders": "全部供应商",
+  "chatAssistants": "我的助手",
+  "chatTopics": "话题",
+  "chatManageTopics": "管理话题",
+  "chatAddMenu": "附件与设置",
+  "chatTopicsPinned": "置顶",
+  "chatTopicsToday": "今天",
+  "chatTopicsYesterday": "昨天",
+  "chatAssistantRail": "助手侧栏",
+  "chatAssistantNames": "助手名称列表",
+  "chatDraftUnavailable": "对话已不可用，请在关闭前复制文本。",
   "chatSelectModel": "选择模型",
   "chatModelFallback": "模型",
   "chatNoModelsAvailable": "暂无可用模型",
@@ -858,15 +910,6 @@
   "chatPreviewClose": "关闭预览",
   "actionBack": "返回",
   "chatCannotLoadFile": "无法加载文件",
-  "chatThinkingNumbered": "思考 {index}",
-  "@chatThinkingNumbered": {
-    "description": "Label for a numbered reasoning section",
-    "placeholders": {
-      "index": {
-        "type": "int"
-      }
-    }
-  },
   "taskFlowUiDiscardTitle": "放弃未保存的更改？",
   "taskFlowUiDiscardBody": "返回后，所有未保存的更改将会丢失。",
   "taskFlowUiContinueEditing": "继续编辑",
@@ -888,7 +931,6 @@
   "taskFlowUiEdit": "编辑",
   "taskFlowUiInput": "输入（{label}）",
   "taskFlowUiInputHint": "输入文本或链接",
-  "taskFlowUiProcessingSteps": "处理步骤",
   "taskFlowUiStart": "开始任务流",
   "taskFlowUiNoInput": "暂无输入，点击下方按钮添加网页资源 URL",
   "taskFlowUiAddResource": "添加网页资源",
@@ -1043,9 +1085,9 @@
   "taskFlowCardRunLatest": "按最新配置运行",
   "taskFlowCardRetryOriginal": "按原配置重试",
   "taskFlowCardContinueExecution": "继续此执行",
-  "taskFlowCardRetryAsNew": "重新运行",
-  "taskFlowCheckpointTitle": "文件和已保存的结果",
-  "taskFlowCheckpointLastSuccess": "步骤结果：{step}",
+  "taskFlowCardRetryAsNew": "作为新执行重试",
+  "taskFlowCheckpointTitle": "已保存的检查点",
+  "taskFlowCheckpointLastSuccess": "最近成功步骤：{step}",
   "@taskFlowCheckpointLastSuccess": {
     "placeholders": {
       "step": {
@@ -1054,7 +1096,7 @@
     }
   },
   "taskFlowCheckpointInitialInput": "起始输入",
-  "taskFlowCheckpointOutput": "已保存的结果",
+  "taskFlowCheckpointOutput": "已保存产物",
   "taskFlowCheckpointMappedStep": "{step} 的项目结果",
   "@taskFlowCheckpointMappedStep": {
     "placeholders": {
@@ -1082,7 +1124,7 @@
       }
     }
   },
-  "taskFlowCheckpointMissingFile": "已保存的文件“{name}”不可用。您可以作为新执行重试。",
+  "taskFlowCheckpointMissingFile": "已保存的检查点“{name}”不可用。您可以作为新执行重试。",
   "@taskFlowCheckpointMissingFile": {
     "placeholders": {
       "name": {
@@ -1090,32 +1132,6 @@
       }
     }
   },
-  "taskFlowDetails": "详情",
-  "taskFlowDetailsUnavailable": "此任务记录已不可用。",
-  "taskFlowDetailsProgress": "步骤和项目结果",
-  "taskFlowDetailsFiles": "输入和已保存文件",
-  "taskFlowTechnicalDetails": "技术信息",
-  "taskFlowTechnicalIds": "执行 ID：{executionId}\n流程 ID：{flowId}",
-  "@taskFlowTechnicalIds": {
-    "placeholders": {
-      "executionId": {
-        "type": "String"
-      },
-      "flowId": {
-        "type": "String"
-      }
-    }
-  },
-  "taskFlowTechnicalStatus": "状态：{status}",
-  "@taskFlowTechnicalStatus": {
-    "placeholders": {
-      "status": {
-        "type": "String"
-      }
-    }
-  },
-  "taskFlowDetailsCopied": "已复制安全信息",
-  "taskFlowDetailsCopySafe": "复制安全信息",
   "taskFlowCheckpointUnknownFile": "文件",
   "taskFlowCardDeleteRecord": "删除任务流记录",
   "taskFlowCardDeleteBatchConfirm": "删除此运行记录将取消整个批次尚未完成的任务，并清除其子任务记录。确定删除？",
@@ -1292,7 +1308,7 @@
   "catcatchSelectMultiple": "（点击选择，可多选）",
   "catcatchWaitingForResources": "正在等待任务流资源",
   "catcatchDownloadSelected": "下载选中的 {count} 个资源",
-  "catcatchSelectResources": "选择资源",
+  "catcatchSelectResources": "请选择要下载的资源",
   "catcatchPossibleSplit": "⚠ 疑似音视频分离",
   "catcatchSplitExplanation": "检测到此组资源可能是同一个视频的音频和视频分离的流，您可以选择合并音视频，或仅下载其中一种。",
   "catcatchAudioStream": "🎵 音频流",
@@ -2510,10 +2526,8 @@
   "providerChunkSmart": "智能切块（推荐）",
   "providerChunkFixedDuration": "固定时长切块",
   "providerChunkFixedSize": "固定大小切块",
-  "providerCompressionAuto": "自动 · 无损优先",
-  "providerCompressionAutoDescription": "优先保留原音频，超出限制时尝试无损 FLAC。",
   "providerCompressionTitle": "压缩编码",
-  "providerCompressionHint": "启用后，通用兜底会先压缩完整 WAV；若编码文件或请求体仍超限，再切分源 PCM 并逐块编码。为限制内存占用，分片会在发送时重新编码。",
+  "providerCompressionHint": "启用后，通用兜底会先压缩完整 WAV；若编码文件或请求体仍超限，再切分源 PCM 并逐块编码。",
   "providerCompressionMode": "压缩方式",
   "providerCompressionNone": "无（原样发送）",
   "providerCompressionAdpcm": "ADPCM（约 4 倍压缩）",
@@ -4070,13 +4084,6 @@
       }
     }
   },
-  "asrSettingsTooltip": "设置",
-  "asrClearTooltip": "清空所选音频",
-  "asrClearTitle": "清空已选音频？",
-  "asrClearDescription": "将从本次任务中移除已选音频，原始音频仍会保留。",
-  "asrLongPressToReorder": "长按拖动排序",
-  "asrCompressionFollowProvider": "跟随供应商",
-  "asrCompressionTooltip": "本次压缩设置",
   "asrPageTitle": "音频转写",
   "clear": "清空",
   "configure": "去配置",
@@ -4246,34 +4253,6 @@
       }
     }
   },
-  "ttsImportText": "导入文本",
-  "ttsPaste": "粘贴文本",
-  "ttsImportTextFiles": "导入 TXT 或 Markdown 文件",
-  "ttsClipboardEmpty": "剪贴板中没有文本。",
-  "ttsTextImportFailed": "文本导入失败：{details}",
-  "@ttsTextImportFailed": {
-    "placeholders": {
-      "details": {
-        "type": "String"
-      }
-    }
-  },
-  "ttsLongPressToSort": "长按拖动排序",
-  "ttsReplaceText": "替换正文",
-  "ttsAppendText": "追加到末尾",
-  "ttsReplaceTextConfirm": "要用导入的文件替换当前转换文本吗？",
-  "ttsClearDraft": "清空草稿",
-  "ttsClearDraftConfirm": "将清空标题、转换文本、语气指令和自定义参数值，不会删除已保存的音频文件。",
-  "ttsRemoveImportedFile": "移除文件",
-  "ttsKeepCurrentText": "保留当前正文",
-  "ttsReplaceAfterPicking": "选择文件后确认替换",
-  "ttsImportTextDescription": "选择一个或多个文本文件",
-  "ttsPasteTextDescription": "将剪贴板文本追加到末尾",
-  "ttsTextImportUnsupportedFile": "不支持此文件类型，请选择 TXT 或 Markdown 文件。",
-  "ttsTextImportEmpty": "文本文件为空。",
-  "ttsTextImportInvalidEncoding": "文件不是有效的 UTF-8 编码。",
-  "ttsTextImportTooLarge": "文件或所选文件总大小超过 10 MB 上限。",
-  "ttsTextImportReadError": "无法读取文件，请重新选择。",
   "ttsSynthesisConfig": "合成配置",
   "ttsVoiceAndSoundHelp": "调整音色与声音表现",
   "ttsProviderSettingsLead": "在",
@@ -5237,8 +5216,6 @@
   "browserRecoveryContinue": "继续流程",
   "browserRecoveryOpenPage": "打开恢复页面",
   "galleryUnsupportedPreview": "不支持预览 .{format} 格式",
-  "errorOperationFailed": "操作未能完成。",
-  "errorOperationFailedTryAgain": "操作未能完成，请重试。",
   "galleryCameraFailed": "拍照失败：{error}",
   "galleryPhotoSaved": "照片已保存",
   "galleryUnsupportedImportFormat": "已跳过不支持的格式：{format}",
@@ -7528,150 +7505,6 @@
   "mermaidWorkspaceCommand": "命令",
   "mermaidWorkspaceProcessor": "处理器",
   "mermaidWorkspaceReadmodel": "读取模型",
-  "systemNotificationsTitle": "系统通知",
-  "systemNotificationsDescription": "Stroom 在后台运行或应用内通知关闭时，通过系统发送提醒。",
-  "notificationInboxHeading": "未读通知",
-  "notificationInboxRead": "已读",
-  "notificationInboxReadAll": "全部已读",
-  "notificationInboxOpenTask": "打开任务",
-  "notificationConversationReplySuccess": "助手已回复",
-  "notificationConversationReplyFailed": "回复失败",
-  "notificationInboxOpenConversation": "打开对话",
-  "notificationInboxOpenResult": "打开结果",
-  "notificationInboxPreview": "预览通知流程",
-  "notificationInboxNewItems": "有新通知",
-  "notificationSettingsInAppSection": "应用内通知",
-  "notificationSettingsInAppTitle": "在 Stroom 中显示任务更新",
-  "notificationSettingsInAppDescription": "在应用内以灵动岛、悬浮球和未读列表显示任务更新。",
-  "notificationGroupSummary": "{typeLabel}：完成 {completedCount} 项，失败 {failedCount} 项",
-  "@notificationGroupSummary": {
-    "placeholders": {
-      "typeLabel": {
-        "type": "String"
-      },
-      "completedCount": {
-        "type": "int"
-      },
-      "failedCount": {
-        "type": "int"
-      }
-    }
-  },
-  "notificationSystemTypeTask": "任务",
-  "notificationSystemTypeSynthesis": "语音合成",
-  "notificationSystemTypeDownload": "下载",
-  "notificationSystemTypeFlow": "工作流",
-  "notificationSystemTypeConversation": "对话",
-  "notificationSystemTypeUnknown": "任务",
-  "notificationTaskFlowInterrupted": "此流程已中断，需要手动恢复。",
-  "notificationReadArchiveTitle": "已读记录",
-  "notificationReadArchiveEmpty": "暂无已读通知。",
-  "notificationReadArchiveClear": "清除记录",
-  "notificationReadArchiveClearTitle": "清除已读记录？",
-  "notificationReadArchiveClearMessage": "这将删除所有已保存的已读通知记录。",
-  "notificationReadArchiveCancel": "取消",
-  "notificationReadArchiveTask": "任务",
-  "notificationReadArchiveSynthesis": "语音合成",
-  "notificationReadArchiveCatCatch": "CatCatch",
-  "notificationReadArchiveTaskFlow": "任务流",
-  "notificationReadArchiveConversation": "对话",
-  "notificationReadArchiveUnknown": "通知",
-  "notificationReadArchiveSucceeded": "成功",
-  "notificationReadArchiveFailed": "失败",
-  "notificationReadArchiveOpen": "打开",
-  "notificationReadArchiveOpenUnavailable": "此通知已不再可用。",
-  "notificationReadArchiveSavedCount": "已保存 {count} 条通知",
-  "@notificationReadArchiveSavedCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "notificationReadArchiveClearFailed": "无法清除已读记录，请重试。",
-  "notificationActiveTaskCount": "正在运行的任务：{count}",
-  "@notificationActiveTaskCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "assistantMarketLocalTemplates": "本地模板",
-  "assistantImportCurrentSkills": "当前技能",
-  "assistantImportNewSkills": "新技能",
-  "assistantImportNoSkills": "无技能",
-  "chatAttachmentTrayExpand": "展开附件",
-  "chatAttachmentTrayCollapse": "收起附件",
-  "chatAttachmentTrayImageCount": "{count} 张图片",
-  "chatAttachmentTrayVideoCount": "{count} 个视频",
-  "chatAttachmentTrayAudioCount": "{count} 个音频",
-  "chatAttachmentTrayFileCount": "{count} 个文件",
-  "chatAttachmentTraySelected": "已选附件 · {count}",
-  "chatAttachmentDetails": "附件详情",
-  "chatSelectText": "选择文字",
-  "chatToolRead": "读取",
-  "chatToolWrite": "写入",
-  "chatToolRun": "运行",
-  "chatToolFetch": "获取",
-  "chatToolUpdateTasks": "更新待办",
-  "chatToolViewTasks": "查看待办",
-  "chatTurnSteps": "{count} 步",
-  "@chatTurnSteps": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "chatTurnTokens": "{count, plural, =1{{value} 个 token} other{{value} 个 token}}",
-  "@chatTurnTokens": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "value": {
-        "type": "String"
-      }
-    }
-  },
-  "chatTurnToolCalls": "{count} 次工具调用",
-  "@chatTurnToolCalls": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "chatTurnMessages": "{count} 条消息",
-  "@chatTurnMessages": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "chatTurnThoughts": "{count} 段思考",
-  "@chatTurnThoughts": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "chatFavorites": "常用",
-  "chatNoFavorites": "还没有常用模型，点击星标即可添加。",
-  "chatAllProviders": "全部供应商",
-  "chatAssistants": "我的助手",
-  "chatTopics": "话题",
-  "chatManageTopics": "管理话题",
-  "chatAddMenu": "附件与设置",
-  "chatTopicsPinned": "置顶",
-  "chatTopicsToday": "今天",
-  "chatTopicsYesterday": "昨天",
-  "chatAssistantRail": "助手侧栏",
-  "chatAssistantNames": "助手名称列表",
-  "chatDraftUnavailable": "对话已不可用，请在关闭前复制文本。",
   "chatSkills": "技能",
   "chatSkillsClear": "清除已选技能",
   "skillPickerTitle": "选择技能",

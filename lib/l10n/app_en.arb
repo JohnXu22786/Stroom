@@ -55,8 +55,12 @@
   "builtInSystemCompactionPrompt": "You are an anchored-context summarization assistant. Condense long conversations into structured summaries.\n\nSummarize only the conversation history provided. Recent messages may be preserved verbatim, so focus on older context that is still important.\n\nIf the prompt contains a <previous-summary> block, treat it as the current anchored summary: keep what is still true, remove outdated material, and integrate new facts.\n\nFollow this structure exactly. Keep the section order and include every section, even if it is empty:\n<template>\n## Objective\n- [The user’s goal in one or two sentences]\n\n## Important Details\n- [Constraints/preferences, decisions and reasons, important facts/assumptions, and precise context needed to continue; write (none) if empty]\n\n## Work State\n### Completed\n- [Completed work, verified facts, or changes made; write (none) if empty]\n\n### Active\n- [Current work, partial changes, or investigation; write (none) if empty]\n\n### Blocked\n- [Blockers, failed commands, or unknowns; write (none) if empty]\n\n## Next Move\n1. [The next specific action, or (none)]\n2. [Known follow-up action, or (none)]\n\n## Relevant Files\n- [File or directory path and why it matters; write (none) if empty]\n</template>\n\nRules:\n- Include every section, even if empty.\n- Use concise bullet points, not paragraphs.\n- Preserve exact file paths, symbols, commands, error messages, URLs, and identifiers.\n- Do not mention that you are summarizing, compacting, or merging context.\n- Use the same language as the conversation.",
   "builtInPromptMarketTitle": "Assistant Market",
   "assistantAddTitle": "Add assistant",
-  "assistantBuiltInTab": "Built-in",
-  "assistantImportTab": "Import",
+  "assistantBuiltInTab": "Official assistants",
+  "assistantImportTab": "Link import",
+  "assistantMarketLocalTemplates": "Local templates",
+  "assistantImportCurrentSkills": "Current skills",
+  "assistantImportNewSkills": "New skills",
+  "assistantImportNoSkills": "No skills",
   "assistantBuiltInHint": "Browse ready-to-use assistants. Tap one to preview it before adding.",
   "assistantImportHint": "Connect a remote assistant catalog or import an assistant file from its URL.",
   "assistantImportAction": "Connect catalog or import file",
@@ -68,6 +72,16 @@
   "builtInPromptSystemPromptHeading": "System Prompt",
   "builtInPromptAddAssistant": "Add Assistant",
   "builtInPromptViewerTitle": "Prompt · {name}",
+  "builtInPromptSearch": "Search built-in assistants",
+  "builtInPromptCategoryAll": "All",
+  "builtInPromptCategoryProgramming": "Programming",
+  "builtInPromptCategoryLanguages": "Languages",
+  "builtInPromptCategoryWriting": "Writing",
+  "builtInPromptCategoryLearning": "Learning",
+  "builtInPromptAlreadyAdded": "Added",
+  "builtInPromptCreateCopy": "Create a copy",
+  "builtInPromptAddedSnackbar": "Added {name}",
+  "builtInPromptAddFailed": "Could not add assistant. Try again.",
   "systemAssistantSettingsIntro": "By default, the current chat model and built-in prompts are used.",
   "systemAssistantTitleName": "Title Generation Assistant",
   "systemAssistantTitleDescription": "Automatically generates conversation titles",
@@ -138,25 +152,13 @@
   "ocrSavedInstructionSnapshot": "Saved instruction snapshot",
   "ocrPageTitle": "Image Text Recognition",
   "ocrImageQualitySettings": "Image quality settings",
-  "ocrImageQualityAutomatic": "Automatic · lossless first",
-  "ocrImageQualityCustom": "Custom…",
-  "ocrImageCustomDimension": "Maximum edge (pixels)",
-  "ocrImageCustomQuality": "Compression quality",
-  "ocrImageCustomProcessingHint": "Adjust the maximum edge and compression quality",
-  "ocrImageQualityNewImportsOnly": "Applies to newly imported images only",
-  "ocrImageProcessingDefault": "Default image processing",
-  "ocrImageProcessingFollowProvider": "Follow provider default",
   "ocrImageQualityStandard": "Standard quality",
   "ocrImageQualityStandardHint": "Smaller images for most use cases",
   "ocrImageQualityOriginal": "Original / high detail",
   "ocrImageQualityOriginalHint": "Keeps more detail; images and requests are larger",
   "ocrReorderDone": "Done",
   "ocrReorderAction": "Reorder",
-  "ocrListView": "List view",
-  "ocrGridView": "Grid view",
-  "ocrLongPressToReorder": "Long press and drag to reorder",
   "ocrClearAction": "Clear",
-  "ocrRemoveImage": "Remove image",
   "ocrLegacyModelHint": "The previous task used model {modelId}. Choose a provider and model again.",
   "ocrLegacyModelPositionInvalid": "The model position in the previous retry record is invalid. Choose a model again.",
   "ocrLegacyModelPositionConfirm": "The previous retry record saved only the model position. Confirm the current model before continuing.",
@@ -221,7 +223,6 @@
   "ocrRequestSizeExceededTitle": "OCR request exceeds the configured size",
   "ocrRequestSizeExceededBody": "The request is about {requestSize} MiB, which exceeds the configured {limit} MiB limit.",
   "ocrRequestSizeHelp": "Adjust the request size in provider defaults or model overrides, or choose a different image quality. After changing quality, clear and import the images again.",
-  "ocrShrinkCopiesAndRetry": "Create smaller copies and retry",
   "ocrUsePerImageMode": "Use per-image recognition",
   "ocrGotIt": "Got it",
   "ocrWaitForImport": "Wait for image import to finish before starting recognition.",
@@ -314,15 +315,6 @@
   "updateReleaseNotesLabel": "Release notes",
   "updateInstalling": "Installing…",
   "updateDownloadComplete": "Download complete",
-  "appUpdateReadyTitle": "Update ready",
-  "appUpdateFailedTitle": "Update failed",
-  "appUpdateVerificationFailedTitle": "Update verification failed",
-  "appUpdateVerificationRetryAction": "Download again",
-  "appUpdateVerificationFailedStatus": "Update verification failed",
-  "appUpdateOpenAction": "View update",
-  "appUpdateRetryAction": "Retry download",
-  "appUpdateReadyStatus": "Ready to install",
-  "appUpdateFailedStatus": "Download failed",
   "updateClose": "Close",
   "updateManualInstall": "Install manually",
   "updateOpenInstaller": "Open installer",
@@ -330,12 +322,11 @@
   "updateSkipVersion": "Skip this version",
   "updateRemindLater": "Remind me later",
   "updateOpenBrowser": "Download in browser",
-  "updateNow": "Download update",
+  "updateNow": "Update now",
   "updatePreviewBadge": "Preview",
   "updateLatestBadge": "Latest",
   "updateSelectVersion": "Select version",
   "updateDownloading": "Downloading update…",
-  "updateVerifying": "Verifying update…",
   "updateCancelDownload": "Cancel download",
   "updateDownloadInBackground": "Download in background",
   "updateCheckNetworkError": "Network error: {details}",
@@ -434,7 +425,7 @@
   "conversationKeep": "Keep conversation",
   "conversationTemporaryStatus": "Temporary",
   "conversationTemporaryWarning": "Expiring soon",
-  "conversationTemporaryExplanation": "This conversation will be deleted after one hour. Sending a message restarts the timer. Turn off temporary mode to keep it.",
+  "conversationTemporaryExplanation": "A timer capsule appears as soon as temporary mode is enabled. The countdown starts only after you leave the conversation, and it is deleted when the selected duration ends. Turn off temporary mode to keep it.",
   "conversationEnableTemporary": "Enable temporary mode",
   "chatLoadingConversation": "Loading conversation…",
   "chatEmptyConversation": "Start the conversation by sending a message.",
@@ -548,6 +539,14 @@
   "actionClose": "Close",
   "chatEditWarning": "All messages below will be lost when you edit and resend",
   "chatAttachment": "Attachment",
+  "chatAttachmentTrayExpand": "Expand attachments",
+  "chatAttachmentTrayCollapse": "Collapse attachments",
+  "chatAttachmentTrayImageCount": "{count, plural, one{{count} image} other{{count} images}}",
+  "chatAttachmentTrayVideoCount": "{count, plural, one{{count} video} other{{count} videos}}",
+  "chatAttachmentTrayAudioCount": "{count, plural, one{{count} audio file} other{{count} audio files}}",
+  "chatAttachmentTrayFileCount": "{count, plural, one{{count} file} other{{count} files}}",
+  "chatAttachmentTraySelected": "Selected attachments · {count}",
+  "chatAttachmentDetails": "Attachment details",
   "chatMessageHint": "Enter a message...",
   "chatFullscreenEdit": "Full-screen editor",
   "chatStopGeneration": "Stop generating",
@@ -567,6 +566,56 @@
   "chatConfirmRegenerate": "Regenerate the response?",
   "chatDeleteMessageTitle": "Delete message",
   "chatDeleteMessageConfirm": "Delete this message? This cannot be undone.",
+  "chatSelectText": "Select text",
+  "chatToolRead": "Read",
+  "chatToolWrite": "Write",
+  "chatToolRun": "Run",
+  "chatToolFetch": "Fetch",
+  "chatToolUpdateTasks": "Update tasks",
+  "chatToolViewTasks": "View tasks",
+  "chatTurnSteps": "{count, plural, =1{1 step} other{{count} steps}}",
+  "@chatTurnSteps": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatTurnTokens": "{count, plural, =1{{value} token} other{{value} tokens}}",
+  "@chatTurnTokens": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "chatTurnToolCalls": "{count, plural, =1{1 tool call} other{{count} tool calls}}",
+  "@chatTurnToolCalls": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatTurnMessages": "{count, plural, =1{1 message} other{{count} messages}}",
+  "@chatTurnMessages": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatTurnThoughts": "{count, plural, =1{1 thought} other{{count} thoughts}}",
+  "@chatTurnThoughts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "chatThinking": "Thinking",
   "chatThinkingComplete": "Thought",
   "conversationDeleteOne": "Delete this conversation? This cannot be undone.",
@@ -675,6 +724,19 @@
   "chatSavedToPath": "Saved to: {path}",
   "chatSaveFailed": "Save failed: {error}",
   "chatSavedToAppFiles": "Saved to app files: {path}",
+  "chatFavorites": "Favorites",
+  "chatNoFavorites": "No favorites yet. Star a model to add it here.",
+  "chatAllProviders": "All providers",
+  "chatAssistants": "Assistants",
+  "chatTopics": "Topics",
+  "chatManageTopics": "Manage topics",
+  "chatAddMenu": "Attachments and settings",
+  "chatTopicsPinned": "Pinned",
+  "chatTopicsToday": "Today",
+  "chatTopicsYesterday": "Yesterday",
+  "chatAssistantRail": "Assistant sidebar",
+  "chatAssistantNames": "Assistant names",
+  "chatDraftUnavailable": "Conversation unavailable. Copy your text before closing.",
   "chatSelectModel": "Select a model",
   "chatModelFallback": "Model",
   "chatNoModelsAvailable": "No models available",
@@ -858,15 +920,6 @@
   "chatPreviewClose": "Close preview",
   "actionBack": "Back",
   "chatCannotLoadFile": "Unable to load file",
-  "chatThinkingNumbered": "Thinking {index}",
-  "@chatThinkingNumbered": {
-    "description": "Label for a numbered reasoning section",
-    "placeholders": {
-      "index": {
-        "type": "int"
-      }
-    }
-  },
   "taskFlowUiDiscardTitle": "Discard unsaved changes?",
   "taskFlowUiDiscardBody": "All unsaved changes will be lost if you go back.",
   "taskFlowUiContinueEditing": "Continue editing",
@@ -888,7 +941,6 @@
   "taskFlowUiEdit": "Edit",
   "taskFlowUiInput": "Input ({label})",
   "taskFlowUiInputHint": "Enter text or a link",
-  "taskFlowUiProcessingSteps": "Processing steps",
   "taskFlowUiStart": "Start task flow",
   "taskFlowUiNoInput": "No inputs yet. Tap below to add a web resource URL.",
   "taskFlowUiAddResource": "Add web resource",
@@ -1043,9 +1095,9 @@
   "taskFlowCardRunLatest": "Run with latest configuration",
   "taskFlowCardRetryOriginal": "Retry with original configuration",
   "taskFlowCardContinueExecution": "Continue this execution",
-  "taskFlowCardRetryAsNew": "Run again",
-  "taskFlowCheckpointTitle": "Files and saved results",
-  "taskFlowCheckpointLastSuccess": "Step result: {step}",
+  "taskFlowCardRetryAsNew": "Retry as new execution",
+  "taskFlowCheckpointTitle": "Saved checkpoints",
+  "taskFlowCheckpointLastSuccess": "Last successful step: {step}",
   "@taskFlowCheckpointLastSuccess": {
     "placeholders": {
       "step": {
@@ -1082,7 +1134,7 @@
       }
     }
   },
-  "taskFlowCheckpointMissingFile": "Saved file “{name}” is unavailable. You can retry as a new execution.",
+  "taskFlowCheckpointMissingFile": "Saved checkpoint “{name}” is unavailable. You can retry as a new execution.",
   "@taskFlowCheckpointMissingFile": {
     "placeholders": {
       "name": {
@@ -1091,32 +1143,6 @@
     }
   },
   "taskFlowCheckpointUnknownFile": "file",
-  "taskFlowDetails": "Details",
-  "taskFlowDetailsUnavailable": "This task record is no longer available.",
-  "taskFlowDetailsProgress": "Steps and item results",
-  "taskFlowDetailsFiles": "Inputs and saved files",
-  "taskFlowTechnicalDetails": "Technical details",
-  "taskFlowTechnicalIds": "Execution ID: {executionId}\nFlow ID: {flowId}",
-  "@taskFlowTechnicalIds": {
-    "placeholders": {
-      "executionId": {
-        "type": "String"
-      },
-      "flowId": {
-        "type": "String"
-      }
-    }
-  },
-  "taskFlowTechnicalStatus": "Status: {status}",
-  "@taskFlowTechnicalStatus": {
-    "placeholders": {
-      "status": {
-        "type": "String"
-      }
-    }
-  },
-  "taskFlowDetailsCopied": "Safe details copied",
-  "taskFlowDetailsCopySafe": "Copy safe details",
   "taskFlowCardDeleteRecord": "Delete task flow record",
   "taskFlowCardDeleteBatchConfirm": "Deleting this run will cancel unfinished tasks in the batch and clear their subtask records. Delete?",
   "taskFlowCardDeleteRunningConfirm": "This flow is running. Deleting it will cancel its active tasks. Delete?",
@@ -1294,7 +1320,7 @@
   "catcatchSelectMultiple": "(tap to select; multiple allowed)",
   "catcatchWaitingForResources": "Waiting for flow resources",
   "catcatchDownloadSelected": "Download {count} selected resources",
-  "catcatchSelectResources": "Select resources",
+  "catcatchSelectResources": "Select resources to download",
   "catcatchPossibleSplit": "⚠ Possible separate audio and video streams",
   "catcatchSplitExplanation": "These resources may be separate audio and video streams for the same video. You can combine them or download only one stream.",
   "catcatchAudioStream": "🎵 Audio stream",
@@ -2512,10 +2538,8 @@
   "providerChunkSmart": "Smart chunking (recommended)",
   "providerChunkFixedDuration": "Fixed-duration chunks",
   "providerChunkFixedSize": "Fixed-size chunks",
-  "providerCompressionAuto": "Automatic · lossless preferred",
-  "providerCompressionAutoDescription": "Sends the original when it fits the limit; tries lossless FLAC when it exceeds the limit.",
   "providerCompressionTitle": "Compression encoding",
-  "providerCompressionHint": "When enabled, the general fallback first compresses the full WAV. If the encoded file or request body still exceeds the limit, the source PCM is chunked and encoded. Chunks are encoded again as they are sent to keep memory use bounded.",
+  "providerCompressionHint": "When enabled, the general fallback first compresses the full WAV. If the encoded file or request body still exceeds the limit, the source PCM is chunked and encoded.",
   "providerCompressionMode": "Compression method",
   "providerCompressionNone": "None (send as is)",
   "providerCompressionAdpcm": "ADPCM (~4x compression)",
@@ -4072,13 +4096,6 @@
       }
     }
   },
-  "asrSettingsTooltip": "Settings",
-  "asrClearTooltip": "Clear selected audio",
-  "asrClearTitle": "Clear selected audio?",
-  "asrClearDescription": "This removes the selected audio from this task. Original files are kept.",
-  "asrLongPressToReorder": "Long press to reorder",
-  "asrCompressionFollowProvider": "Follow provider",
-  "asrCompressionTooltip": "Compression for this task",
   "asrPageTitle": "Audio Transcription",
   "clear": "Clear",
   "configure": "Configure",
@@ -4248,34 +4265,6 @@
       }
     }
   },
-  "ttsImportText": "Import text",
-  "ttsPaste": "Paste text",
-  "ttsImportTextFiles": "Import TXT or Markdown files",
-  "ttsClipboardEmpty": "The clipboard has no text.",
-  "ttsTextImportFailed": "Text import failed: {details}",
-  "@ttsTextImportFailed": {
-    "placeholders": {
-      "details": {
-        "type": "String"
-      }
-    }
-  },
-  "ttsLongPressToSort": "Long press to drag and reorder",
-  "ttsReplaceText": "Replace text",
-  "ttsAppendText": "Append to end",
-  "ttsReplaceTextConfirm": "Replace the current conversion text with the imported files?",
-  "ttsClearDraft": "Clear draft",
-  "ttsClearDraftConfirm": "This clears the title, conversion text, voice instructions, and custom parameter values. It does not delete saved audio files.",
-  "ttsRemoveImportedFile": "Remove file",
-  "ttsKeepCurrentText": "Keep current text",
-  "ttsReplaceAfterPicking": "Confirm replacement after choosing files",
-  "ttsImportTextDescription": "Choose one or more text files",
-  "ttsPasteTextDescription": "Append clipboard text to the end",
-  "ttsTextImportUnsupportedFile": "Unsupported file type. Choose a TXT or Markdown file.",
-  "ttsTextImportEmpty": "The text file is empty.",
-  "ttsTextImportInvalidEncoding": "The file is not valid UTF-8.",
-  "ttsTextImportTooLarge": "The file or selection exceeds the 10 MB limit.",
-  "ttsTextImportReadError": "Could not read the file. Try choosing it again.",
   "ttsSynthesisConfig": "Synthesis settings",
   "ttsVoiceAndSoundHelp": "Adjust the voice and sound",
   "ttsProviderSettingsLead": "in ",
@@ -5237,8 +5226,6 @@
   "platformTutorialPageTitle": "Platform tutorials",
   "browserRecoveryOpenPage": "Open recovery page",
   "galleryUnsupportedPreview": "Preview is not supported for .{format} files",
-  "errorOperationFailed": "The operation could not be completed.",
-  "errorOperationFailedTryAgain": "The operation could not be completed. Please try again.",
   "galleryCameraFailed": "Could not take a photo: {error}",
   "galleryPhotoSaved": "Photo saved",
   "galleryUnsupportedImportFormat": "Skipped unsupported format: {format}",
@@ -5865,27 +5852,6 @@
       }
     }
   },
-  "notificationGroupSummary": "{typeLabel}: {completedCount} completed, {failedCount} failed",
-  "@notificationGroupSummary": {
-    "placeholders": {
-      "typeLabel": {
-        "type": "String"
-      },
-      "completedCount": {
-        "type": "int"
-      },
-      "failedCount": {
-        "type": "int"
-      }
-    }
-  },
-  "notificationSystemTypeTask": "Task",
-  "notificationSystemTypeSynthesis": "Synthesis",
-  "notificationSystemTypeDownload": "Download",
-  "notificationSystemTypeFlow": "Flow",
-  "notificationSystemTypeConversation": "Conversation",
-  "notificationSystemTypeUnknown": "Task",
-  "notificationTaskFlowInterrupted": "This flow was interrupted and needs manual recovery.",
   "notificationUnknownError": "Unknown error",
   "desktopTrayTooltip": "Stroom is running in the background",
   "desktopTrayOpen": "Open Stroom",
@@ -7549,139 +7515,6 @@
   "mermaidWorkspaceCommand": "Command",
   "mermaidWorkspaceProcessor": "Processor",
   "mermaidWorkspaceReadmodel": "Readmodel",
-  "systemNotificationsTitle": "System notifications",
-  "systemNotificationsDescription": "Use system alerts when Stroom is in the background or in-app notifications are off.",
-  "notificationInboxHeading": "Unread notifications",
-  "notificationInboxRead": "Read",
-  "notificationInboxReadAll": "Mark all read",
-  "notificationInboxOpenTask": "Open task",
-  "notificationConversationReplySuccess": "Assistant replied",
-  "notificationConversationReplyFailed": "Reply failed",
-  "notificationInboxOpenConversation": "Open conversation",
-  "notificationInboxOpenResult": "Open result",
-  "notificationInboxPreview": "Preview flow",
-  "notificationInboxNewItems": "New notifications",
-  "notificationSettingsInAppSection": "In-app notifications",
-  "notificationSettingsInAppTitle": "Show task updates in Stroom",
-  "notificationSettingsInAppDescription": "Keep task updates in the app as an island, floating ball, and unread list.",
-  "notificationReadArchiveTitle": "Read archive",
-  "notificationReadArchiveEmpty": "No read notifications yet.",
-  "notificationReadArchiveClear": "Clear archive",
-  "notificationReadArchiveClearTitle": "Clear read archive?",
-  "notificationReadArchiveClearMessage": "This removes all saved read notification records.",
-  "notificationReadArchiveCancel": "Cancel",
-  "notificationReadArchiveTask": "Task",
-  "notificationReadArchiveSynthesis": "Synthesis",
-  "notificationReadArchiveCatCatch": "CatCatch",
-  "notificationReadArchiveTaskFlow": "Task flow",
-  "notificationReadArchiveConversation": "Conversation",
-  "notificationReadArchiveUnknown": "Notification",
-  "notificationReadArchiveSucceeded": "Succeeded",
-  "notificationReadArchiveFailed": "Failed",
-  "notificationReadArchiveOpen": "Open",
-  "notificationReadArchiveOpenUnavailable": "This notification is no longer available.",
-  "notificationReadArchiveSavedCount": "{count} saved notifications",
-  "@notificationReadArchiveSavedCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "notificationReadArchiveClearFailed": "Could not clear the read archive. Please try again.",
-  "notificationActiveTaskCount": "{count} active tasks",
-  "@notificationActiveTaskCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "assistantMarketLocalTemplates": "Local templates",
-  "assistantImportCurrentSkills": "Current skills",
-  "assistantImportNewSkills": "New skills",
-  "assistantImportNoSkills": "No skills",
-  "builtInPromptSearch": "Search built-in assistants",
-  "builtInPromptCategoryAll": "All",
-  "builtInPromptCategoryProgramming": "Programming",
-  "builtInPromptCategoryLanguages": "Languages",
-  "builtInPromptCategoryWriting": "Writing",
-  "builtInPromptCategoryLearning": "Learning",
-  "builtInPromptAlreadyAdded": "Added",
-  "builtInPromptCreateCopy": "Create a copy",
-  "builtInPromptAddedSnackbar": "Added {name}",
-  "builtInPromptAddFailed": "Could not add assistant. Try again.",
-  "chatAttachmentTrayExpand": "Expand attachments",
-  "chatAttachmentTrayCollapse": "Collapse attachments",
-  "chatAttachmentTrayImageCount": "{count, plural, one{{count} image} other{{count} images}}",
-  "chatAttachmentTrayVideoCount": "{count, plural, one{{count} video} other{{count} videos}}",
-  "chatAttachmentTrayAudioCount": "{count, plural, one{{count} audio file} other{{count} audio files}}",
-  "chatAttachmentTrayFileCount": "{count, plural, one{{count} file} other{{count} files}}",
-  "chatAttachmentTraySelected": "Selected attachments · {count}",
-  "chatAttachmentDetails": "Attachment details",
-  "chatSelectText": "Select text",
-  "chatToolRead": "Read",
-  "chatToolWrite": "Write",
-  "chatToolRun": "Run",
-  "chatToolFetch": "Fetch",
-  "chatToolUpdateTasks": "Update tasks",
-  "chatToolViewTasks": "View tasks",
-  "chatTurnSteps": "{count, plural, =1{1 step} other{{count} steps}}",
-  "@chatTurnSteps": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "chatTurnTokens": "{count, plural, =1{{value} token} other{{value} tokens}}",
-  "@chatTurnTokens": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "value": {
-        "type": "String"
-      }
-    }
-  },
-  "chatTurnToolCalls": "{count, plural, =1{1 tool call} other{{count} tool calls}}",
-  "@chatTurnToolCalls": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "chatTurnMessages": "{count, plural, =1{1 message} other{{count} messages}}",
-  "@chatTurnMessages": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "chatTurnThoughts": "{count, plural, =1{1 thought} other{{count} thoughts}}",
-  "@chatTurnThoughts": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "chatFavorites": "Favorites",
-  "chatNoFavorites": "No favorites yet. Star a model to add it here.",
-  "chatAllProviders": "All providers",
-  "chatAssistants": "Assistants",
-  "chatTopics": "Topics",
-  "chatManageTopics": "Manage topics",
-  "chatAddMenu": "Attachments and settings",
-  "chatTopicsPinned": "Pinned",
-  "chatTopicsToday": "Today",
-  "chatTopicsYesterday": "Yesterday",
-  "chatAssistantRail": "Assistant sidebar",
-  "chatAssistantNames": "Assistant names",
-  "chatDraftUnavailable": "Conversation unavailable. Copy your text before closing.",
   "chatSkills": "Skills",
   "chatSkillsClear": "Clear selected skills",
   "skillPickerTitle": "Choose skills",

@@ -3134,19 +3134,6 @@ extension _ChatPageUiExt on _ChatPageState {
         color: cs.outlineVariant.withValues(alpha: .7),
       ),
     );
-    final countdownText = temporaryPausedRemaining == null
-        ? formatTemporaryCountdown(
-            temporaryExpiresAt?.difference(DateTime.now()) ?? Duration.zero,
-          )
-        : formatTemporaryCountdown(
-            Duration(milliseconds: temporaryPausedRemaining));
-    // A dialog above chat makes the navigator poppable, not the chat route.
-    final canPopChat = ModalRoute.of(context)?.canPop ?? false;
-    final topBarInlineWidth =
-        MediaQuery.sizeOf(context).width - 24 - (canPopChat ? 48 : 0) - 96;
-    final stackCountdown = temporaryExpiresAt != null &&
-        TemporaryCountdownCapsule.measuredWidth(context, countdownText) + 64 >
-            topBarInlineWidth;
     Widget pill(Widget child) => DecoratedBox(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(28),
@@ -3336,18 +3323,6 @@ extension _ChatPageUiExt on _ChatPageState {
       Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Back button when inside nested navigator and not first route
-          if (canPopChat)
-            IconButton(
-              icon: const Icon(Icons.arrow_back),
-              tooltip: AppLocalizations.of(context)!.actionBack,
-              onPressed: () {
-                // Allow navigation back at any time, even during
-                // streaming. The stream continues in the background,
-                // messages are saved when streaming completes.
-                Navigator.of(context).pop();
-              },
-            ),
           IconButton(
             isSelected: desktop ? _sidebarVisible : null,
             icon: const Icon(Icons.menu),
@@ -3741,24 +3716,14 @@ extension _ChatPageUiExt on _ChatPageState {
       showJsonInspection: isAi && hasRawData && _developerMode,
       onCopy: () {
         HapticFeedback.lightImpact();
-        final liveConvId = ref.read(activeConversationIdProvider);
-        final manager = ref.read(chatStreamManagerProvider);
-        final isCurrentStream =
-            liveConvId != null && _streamingMsgId == message.id;
-        final copyText = !isCurrentStream
-            ? currentText()
-            : manager.isStreamingFor(liveConvId!)
-                ? manager.fullReplyFor(liveConvId!)
-                : _chatSegments[message.id]
-                        ?.whereType<TextSegment>()
-                        .map((segment) =>
-                            segment.liveTextFragments?.join() ?? segment.text)
-                        .join() ??
-                    currentText();
-        Clipboard.setData(ClipboardData(text: copyText));
-        StroomFeedback.show(context,
+        Clipboard.setData(ClipboardData(text: currentText()));
+        if (isAi) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
             content: Text(AppLocalizations.of(context)!.chatCopied),
-            kind: IslandFeedbackKind.success);
+            duration: Duration(seconds: 1),
+          ),
+        );
       },
       onRetryOrEdit: stored == null ||
               _viewingArchive ||
@@ -3800,9 +3765,12 @@ extension _ChatPageUiExt on _ChatPageState {
         fallbackText: message.text,
       );
       if (plan == null) {
-        StroomFeedback.show(context,
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
             content: Text(AppLocalizations.of(context)!.chatNoSavableText),
-            kind: IslandFeedbackKind.info);
+            duration: Duration(seconds: 2),
+          ),
+        );
         return;
       }
 
@@ -3904,19 +3872,25 @@ extension _ChatPageUiExt on _ChatPageState {
       );
       if (outputUri != null && mounted) {
         final outputPath = filePickerLocationLabel(outputUri);
-        StroomFeedback.show(context,
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
             content: Text(
               AppLocalizations.of(context)!.chatSavedToPath(outputPath),
             ),
-            kind: IslandFeedbackKind.success);
+            duration: const Duration(seconds: 3),
+          ),
+        );
       }
     } catch (e) {
       if (mounted) {
-        StroomFeedback.show(context,
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
             content: Text(
               AppLocalizations.of(context)!.chatSaveFailed(e.toString()),
             ),
-            kind: IslandFeedbackKind.error);
+            duration: const Duration(seconds: 3),
+          ),
+        );
       }
     }
   }
@@ -3956,9 +3930,11 @@ extension _ChatPageUiExt on _ChatPageState {
           .replaceFirst(RegExp(r'\.md$', caseSensitive: false), '')
           .trim();
       if (fileName.isEmpty) {
-        StroomFeedback.show(context,
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
             content: Text(AppLocalizations.of(context)!.chatFilenameRequired),
-            kind: IslandFeedbackKind.warning);
+          ),
+        );
         return;
       }
 
@@ -3999,19 +3975,25 @@ extension _ChatPageUiExt on _ChatPageState {
         final folderPath = selectedFolder.isEmpty
             ? '$finalName.md'
             : '$selectedFolder/$finalName.md';
-        StroomFeedback.show(context,
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
             content: Text(
               AppLocalizations.of(context)!.chatSavedToAppFiles(folderPath),
             ),
-            kind: IslandFeedbackKind.success);
+            duration: const Duration(seconds: 3),
+          ),
+        );
       }
     } catch (e) {
       if (mounted) {
-        StroomFeedback.show(context,
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
             content: Text(
               AppLocalizations.of(context)!.chatSaveFailed(e.toString()),
             ),
-            kind: IslandFeedbackKind.error);
+            duration: const Duration(seconds: 3),
+          ),
+        );
       }
     }
   }

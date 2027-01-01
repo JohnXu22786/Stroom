@@ -55,6 +55,10 @@
   "assistantAddTitle": "Assistent hinzufügen",
   "assistantBuiltInTab": "Integriert",
   "assistantImportTab": "Importieren",
+  "assistantMarketLocalTemplates": "Lokale Vorlagen",
+  "assistantImportCurrentSkills": "Aktuelle Skills",
+  "assistantImportNewSkills": "Neue Skills",
+  "assistantImportNoSkills": "Keine Skills",
   "assistantBuiltInHint": "Durchsuche fertige Assistenten und sieh sie dir vor dem Hinzufügen an.",
   "assistantImportHint": "Verbinde einen Assistentenkatalog oder importiere eine Datei über ihre URL.",
   "assistantImportAction": "Katalog verbinden oder Datei importieren",
@@ -136,25 +140,13 @@
   "ocrSavedInstructionSnapshot": "Gespeicherte Anweisungskopie",
   "ocrPageTitle": "Texterkennung im Bild",
   "ocrImageQualitySettings": "Bildqualität",
-  "ocrImageQualityAutomatic": "Automatisch · verlustfrei zuerst",
-  "ocrImageQualityCustom": "Benutzerdefiniert…",
-  "ocrImageCustomDimension": "Längste Seite (Pixel)",
-  "ocrImageCustomQuality": "Komprimierungsqualität",
-  "ocrImageCustomProcessingHint": "Maximale Kantenlänge und Komprimierungsqualität anpassen",
-  "ocrImageQualityNewImportsOnly": "Gilt nur für neu importierte Bilder",
-  "ocrImageProcessingDefault": "Bildverarbeitung als Standard",
-  "ocrImageProcessingFollowProvider": "Anbietervorgabe verwenden",
   "ocrImageQualityStandard": "Standardqualität",
   "ocrImageQualityStandardHint": "Kleinere Bilder für die meisten Anwendungsfälle",
   "ocrImageQualityOriginal": "Original / hohe Detailgenauigkeit",
   "ocrImageQualityOriginalHint": "Bewahrt mehr Details; Bilder und Anfragen sind größer",
   "ocrReorderDone": "Fertig",
   "ocrReorderAction": "Neu anordnen",
-  "ocrListView": "Listenansicht",
-  "ocrGridView": "Rasteransicht",
-  "ocrLongPressToReorder": "Zum Sortieren lange drücken und ziehen",
   "ocrClearAction": "Leeren",
-  "ocrRemoveImage": "Bild entfernen",
   "ocrLegacyModelHint": "Die vorherige Aufgabe verwendete das Modell {modelId}. Wähle erneut einen Anbieter und ein Modell aus.",
   "ocrLegacyModelPositionInvalid": "Die Modellposition im vorherigen Wiederholungsdatensatz ist ungültig. Wähle erneut ein Modell aus.",
   "ocrLegacyModelPositionConfirm": "Im vorherigen Wiederholungsdatensatz wurde nur die Modellposition gespeichert. Bestätige das aktuelle Modell, bevor du fortfährst.",
@@ -219,7 +211,6 @@
   "ocrRequestSizeExceededTitle": "OCR-Anfrage überschreitet die konfigurierte Größe",
   "ocrRequestSizeExceededBody": "Die Anfrage ist etwa {requestSize} MiB groß und überschreitet damit das konfigurierte Limit von {limit} MiB.",
   "ocrRequestSizeHelp": "Passe die Anforderungsgröße in den Anbieter-Standardeinstellungen oder Modellüberschreibungen an oder wähle eine andere Bildqualität. Nach einer Qualitätsänderung musst du die Bilder leeren und erneut importieren.",
-  "ocrShrinkCopiesAndRetry": "Kleinere Kopien erstellen und erneut versuchen",
   "ocrUsePerImageMode": "Erkennung pro Bild verwenden",
   "ocrGotIt": "Verstanden",
   "ocrWaitForImport": "Warte, bis der Bildimport abgeschlossen ist, bevor du die Erkennung startest.",
@@ -312,15 +303,6 @@
   "updateReleaseNotesLabel": "Versionshinweise",
   "updateInstalling": "Wird installiert…",
   "updateDownloadComplete": "Download abgeschlossen",
-  "appUpdateReadyTitle": "Update bereit",
-  "appUpdateFailedTitle": "Update fehlgeschlagen",
-  "appUpdateVerificationFailedTitle": "Updateprüfung fehlgeschlagen",
-  "appUpdateVerificationRetryAction": "Erneut herunterladen",
-  "appUpdateVerificationFailedStatus": "Prüfung fehlgeschlagen",
-  "appUpdateOpenAction": "Update ansehen",
-  "appUpdateRetryAction": "Download erneut versuchen",
-  "appUpdateReadyStatus": "Installationsbereit",
-  "appUpdateFailedStatus": "Download fehlgeschlagen",
   "updateClose": "Schließen",
   "updateManualInstall": "Manuell installieren",
   "updateOpenInstaller": "Installationsprogramm öffnen",
@@ -328,12 +310,11 @@
   "updateSkipVersion": "Diese Version überspringen",
   "updateRemindLater": "Später erinnern",
   "updateOpenBrowser": "Im Browser herunterladen",
-  "updateNow": "Update herunterladen",
+  "updateNow": "Jetzt aktualisieren",
   "updatePreviewBadge": "Vorabversion",
   "updateLatestBadge": "Neueste",
   "updateSelectVersion": "Version auswählen",
   "updateDownloading": "Update wird heruntergeladen…",
-  "updateVerifying": "Update wird überprüft…",
   "updateCancelDownload": "Download abbrechen",
   "updateDownloadInBackground": "Im Hintergrund herunterladen",
   "updateCheckNetworkError": "Netzwerkfehler: {details}",
@@ -432,7 +413,7 @@
   "conversationKeep": "Gespräch behalten",
   "conversationTemporaryStatus": "Temporär",
   "conversationTemporaryWarning": "Läuft bald ab",
-  "conversationTemporaryExplanation": "Dieses Gespräch wird nach einer Stunde gelöscht. Jede Nachricht startet den Timer neu. Schalte den temporären Modus aus, um das Gespräch zu behalten.",
+  "conversationTemporaryExplanation": "Beim Aktivieren erscheint sofort eine Timer-Kapsel. Der Countdown beginnt erst, wenn du das Gespräch verlässt, und es wird nach Ablauf der gewählten Dauer gelöscht. Schalte den temporären Modus aus, um es zu behalten.",
   "conversationEnableTemporary": "Temporären Modus aktivieren",
   "chatLoadingConversation": "Gespräch wird geladen…",
   "chatEmptyConversation": "Sende eine Nachricht, um das Gespräch zu beginnen.",
@@ -546,6 +527,14 @@
   "actionClose": "Schließen",
   "chatEditWarning": "Beim Bearbeiten und erneuten Senden gehen alle folgenden Nachrichten verloren",
   "chatAttachment": "Anhang",
+  "chatAttachmentTrayExpand": "Anhänge erweitern",
+  "chatAttachmentTrayCollapse": "Anhänge einklappen",
+  "chatAttachmentTrayImageCount": "{count, plural, one{{count} Bild} other{{count} Bilder}}",
+  "chatAttachmentTrayVideoCount": "{count, plural, one{{count} Video} other{{count} Videos}}",
+  "chatAttachmentTrayAudioCount": "{count, plural, one{{count} Audiodatei} other{{count} Audiodateien}}",
+  "chatAttachmentTrayFileCount": "{count, plural, one{{count} Datei} other{{count} Dateien}}",
+  "chatAttachmentTraySelected": "Ausgewählte Anhänge · {count}",
+  "chatAttachmentDetails": "Anhangdetails",
   "chatMessageHint": "Nachricht eingeben …",
   "chatFullscreenEdit": "Vollbildeditor",
   "chatStopGeneration": "Generierung anhalten",
@@ -565,6 +554,56 @@
   "chatConfirmRegenerate": "Antwort neu erstellen?",
   "chatDeleteMessageTitle": "Nachricht löschen",
   "chatDeleteMessageConfirm": "Diese Nachricht löschen? Dies kann nicht rückgängig gemacht werden.",
+  "chatSelectText": "Text auswählen",
+  "chatToolRead": "Lesen",
+  "chatToolWrite": "Schreiben",
+  "chatToolRun": "Ausführen",
+  "chatToolFetch": "Abrufen",
+  "chatToolUpdateTasks": "Aufgaben aktualisieren",
+  "chatToolViewTasks": "Aufgaben anzeigen",
+  "chatTurnSteps": "{count, plural, =1{1 Schritt} other{{count} Schritte}}",
+  "@chatTurnSteps": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatTurnTokens": "{count, plural, =1{{value} Token} other{{value} Token}}",
+  "@chatTurnTokens": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "chatTurnToolCalls": "{count, plural, =1{1 Werkzeugaufruf} other{{count} Werkzeugaufrufe}}",
+  "@chatTurnToolCalls": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatTurnMessages": "{count, plural, =1{1 Nachricht} other{{count} Nachrichten}}",
+  "@chatTurnMessages": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatTurnThoughts": "{count, plural, =1{1 Gedankengang} other{{count} Gedankengänge}}",
+  "@chatTurnThoughts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "chatThinking": "Denkt nach",
   "chatThinkingComplete": "Gedanke",
   "conversationDeleteOne": "Dieses Gespräch löschen? Dies kann nicht rückgängig gemacht werden.",
@@ -673,6 +712,19 @@
   "chatSavedToPath": "Gespeichert unter: {path}",
   "chatSaveFailed": "Speichern fehlgeschlagen: {error}",
   "chatSavedToAppFiles": "In App-Dateien gespeichert: {path}",
+  "chatFavorites": "Favoriten",
+  "chatNoFavorites": "Noch keine Favoriten. Markiere ein Modell mit einem Stern.",
+  "chatAllProviders": "Alle Anbieter",
+  "chatAssistants": "Assistenten",
+  "chatTopics": "Themen",
+  "chatManageTopics": "Themen verwalten",
+  "chatAddMenu": "Anhänge und Einstellungen",
+  "chatTopicsPinned": "Angeheftet",
+  "chatTopicsToday": "Heute",
+  "chatTopicsYesterday": "Gestern",
+  "chatAssistantRail": "Assistenten-Seitenleiste",
+  "chatAssistantNames": "Assistentennamen",
+  "chatDraftUnavailable": "Unterhaltung nicht verfügbar. Kopiere den Text vor dem Schließen.",
   "chatSelectModel": "Modell auswählen",
   "chatModelFallback": "Modell",
   "chatNoModelsAvailable": "Keine Modelle verfügbar",
@@ -856,15 +908,6 @@
   "chatPreviewClose": "Vorschau schließen",
   "actionBack": "Zurück",
   "chatCannotLoadFile": "Datei kann nicht geladen werden",
-  "chatThinkingNumbered": "Gedanke {index}",
-  "@chatThinkingNumbered": {
-    "description": "Label for a numbered reasoning section",
-    "placeholders": {
-      "index": {
-        "type": "int"
-      }
-    }
-  },
   "taskFlowUiDiscardTitle": "Nicht gespeicherte Änderungen verwerfen?",
   "taskFlowUiDiscardBody": "Wenn du zurückgehst, gehen alle nicht gespeicherten Änderungen verloren.",
   "taskFlowUiContinueEditing": "Weiter bearbeiten",
@@ -886,7 +929,6 @@
   "taskFlowUiEdit": "Bearbeiten",
   "taskFlowUiInput": "Eingabe ({label})",
   "taskFlowUiInputHint": "Text oder Link eingeben",
-  "taskFlowUiProcessingSteps": "Verarbeitungsschritte",
   "taskFlowUiStart": "Aufgabenablauf starten",
   "taskFlowUiNoInput": "Noch keine Eingaben. Tippe unten, um eine URL zu einer Webressource hinzuzufügen.",
   "taskFlowUiAddResource": "Webressource hinzufügen",
@@ -1041,9 +1083,9 @@
   "taskFlowCardRunLatest": "Mit der neuesten Konfiguration ausführen",
   "taskFlowCardRetryOriginal": "Mit der ursprünglichen Konfiguration erneut versuchen",
   "taskFlowCardContinueExecution": "Diese Ausführung fortsetzen",
-  "taskFlowCardRetryAsNew": "Erneut ausführen",
-  "taskFlowCheckpointTitle": "Dateien und gespeicherte Ergebnisse",
-  "taskFlowCheckpointLastSuccess": "Schrittergebnis: {step}",
+  "taskFlowCardRetryAsNew": "Als neue Ausführung wiederholen",
+  "taskFlowCheckpointTitle": "Gespeicherte Prüfpunkte",
+  "taskFlowCheckpointLastSuccess": "Letzter erfolgreicher Schritt: {step}",
   "@taskFlowCheckpointLastSuccess": {
     "placeholders": {
       "step": {
@@ -1080,7 +1122,7 @@
       }
     }
   },
-  "taskFlowCheckpointMissingFile": "Die gespeicherte Datei „{name}“ ist nicht verfügbar. Du kannst die Ausführung neu starten.",
+  "taskFlowCheckpointMissingFile": "Der gespeicherte Prüfpunkt „{name}“ ist nicht verfügbar. Du kannst die Ausführung neu starten.",
   "@taskFlowCheckpointMissingFile": {
     "placeholders": {
       "name": {
@@ -1089,32 +1131,6 @@
     }
   },
   "taskFlowCheckpointUnknownFile": "Datei",
-  "taskFlowDetails": "Details",
-  "taskFlowDetailsUnavailable": "Dieser Aufgabeneintrag ist nicht mehr verfügbar.",
-  "taskFlowDetailsProgress": "Schritte und Elementergebnisse",
-  "taskFlowDetailsFiles": "Eingaben und gespeicherte Dateien",
-  "taskFlowTechnicalDetails": "Technische Details",
-  "taskFlowTechnicalIds": "Ausführungs-ID: {executionId}\nAblauf-ID: {flowId}",
-  "@taskFlowTechnicalIds": {
-    "placeholders": {
-      "executionId": {
-        "type": "String"
-      },
-      "flowId": {
-        "type": "String"
-      }
-    }
-  },
-  "taskFlowTechnicalStatus": "Status: {status}",
-  "@taskFlowTechnicalStatus": {
-    "placeholders": {
-      "status": {
-        "type": "String"
-      }
-    }
-  },
-  "taskFlowDetailsCopied": "Sichere Details kopiert",
-  "taskFlowDetailsCopySafe": "Sichere Details kopieren",
   "taskFlowCardDeleteRecord": "Aufgabenablauf-Datensatz löschen",
   "taskFlowCardDeleteBatchConfirm": "Wenn du diesen Durchlauf löschst, werden nicht abgeschlossene Aufgaben im Stapel abgebrochen und ihre Unteraufgaben-Datensätze entfernt. Löschen?",
   "taskFlowCardDeleteRunningConfirm": "Dieser Ablauf wird ausgeführt. Wenn du ihn löschst, werden seine aktiven Aufgaben abgebrochen. Löschen?",
@@ -1292,7 +1308,7 @@
   "catcatchSelectMultiple": "(zum Auswählen tippen; Mehrfachauswahl möglich)",
   "catcatchWaitingForResources": "Wartet auf Ablaufressourcen",
   "catcatchDownloadSelected": "{count} ausgewählte Ressourcen herunterladen",
-  "catcatchSelectResources": "Ressourcen wählen",
+  "catcatchSelectResources": "Ressourcen zum Herunterladen auswählen",
   "catcatchPossibleSplit": "⚠ Möglicherweise getrennte Audio- und Videostreams",
   "catcatchSplitExplanation": "Diese Ressourcen könnten getrennte Audio- und Videostreams desselben Videos sein. Du kannst sie zusammenführen oder nur einen Stream herunterladen.",
   "catcatchAudioStream": "🎵 Audiostream",
@@ -2510,10 +2526,8 @@
   "providerChunkSmart": "Intelligente Segmentierung (empfohlen)",
   "providerChunkFixedDuration": "Segmente mit fester Dauer",
   "providerChunkFixedSize": "Segmente mit fester Größe",
-  "providerCompressionAuto": "Automatisch · verlustfrei bevorzugt",
-  "providerCompressionAutoDescription": "Sendet die Originaldatei, wenn sie ins Limit passt; bei Überschreitung wird verlustfreies FLAC versucht.",
   "providerCompressionTitle": "Komprimierungskodierung",
-  "providerCompressionHint": "Wenn aktiviert, komprimiert der allgemeine Rückfallmodus zuerst die gesamte WAV-Datei. Überschreitet die kodierte Datei oder der Anfrageinhalt weiterhin das Limit, wird das Quell-PCM segmentiert und kodiert. Chunks werden beim Senden erneut codiert, damit der Speicherbedarf begrenzt bleibt.",
+  "providerCompressionHint": "Wenn aktiviert, komprimiert der allgemeine Rückfallmodus zuerst die gesamte WAV-Datei. Überschreitet die kodierte Datei oder der Anfrageinhalt weiterhin das Limit, wird das Quell-PCM segmentiert und kodiert.",
   "providerCompressionMode": "Komprimierungsmethode",
   "providerCompressionNone": "Keine (unverändert senden)",
   "providerCompressionAdpcm": "ADPCM (~4-fache Komprimierung)",
@@ -4070,13 +4084,6 @@
       }
     }
   },
-  "asrSettingsTooltip": "Einstellungen",
-  "asrClearTooltip": "Ausgewählte Audiodateien löschen",
-  "asrClearTitle": "Ausgewählte Audiodateien löschen?",
-  "asrClearDescription": "Die Auswahl wird aus dieser Aufgabe entfernt. Originaldateien bleiben erhalten.",
-  "asrLongPressToReorder": "Zum Sortieren lange drücken",
-  "asrCompressionFollowProvider": "Anbietereinstellung verwenden",
-  "asrCompressionTooltip": "Komprimierung für diesen Vorgang",
   "asrPageTitle": "Audiotranskription",
   "clear": "Leeren",
   "configure": "Konfigurieren",
@@ -4246,34 +4253,6 @@
       }
     }
   },
-  "ttsImportText": "Text importieren",
-  "ttsPaste": "Text einfügen",
-  "ttsImportTextFiles": "TXT- oder Markdown-Dateien importieren",
-  "ttsClipboardEmpty": "Die Zwischenablage enthält keinen Text.",
-  "ttsTextImportFailed": "Textimport fehlgeschlagen: {details}",
-  "@ttsTextImportFailed": {
-    "placeholders": {
-      "details": {
-        "type": "String"
-      }
-    }
-  },
-  "ttsLongPressToSort": "Zum Ziehen und Sortieren lange drücken",
-  "ttsReplaceText": "Text ersetzen",
-  "ttsAppendText": "Am Ende anfügen",
-  "ttsReplaceTextConfirm": "Den aktuellen Umwandlungstext durch die importierten Dateien ersetzen?",
-  "ttsClearDraft": "Entwurf leeren",
-  "ttsClearDraftConfirm": "Titel, Umwandlungstext, Sprachanweisungen und eigene Parameterwerte werden gelöscht. Gespeicherte Audiodateien bleiben erhalten.",
-  "ttsRemoveImportedFile": "Datei entfernen",
-  "ttsKeepCurrentText": "Der aktuelle Text bleibt erhalten",
-  "ttsReplaceAfterPicking": "Die Bestätigung erfolgt nach der Dateiauswahl",
-  "ttsImportTextDescription": "Eine oder mehrere Textdateien auswählen",
-  "ttsPasteTextDescription": "Text aus der Zwischenablage am Ende anfügen",
-  "ttsTextImportUnsupportedFile": "Nicht unterstützter Dateityp. Wähle eine TXT- oder Markdown-Datei.",
-  "ttsTextImportEmpty": "Die Textdatei ist leer.",
-  "ttsTextImportInvalidEncoding": "Die Datei enthält kein gültiges UTF-8.",
-  "ttsTextImportTooLarge": "Die Datei oder Dateiauswahl überschreitet das Limit von 10 MB.",
-  "ttsTextImportReadError": "Die Datei konnte nicht gelesen werden. Wähle eine andere Datei.",
   "ttsSynthesisConfig": "Synthese-Einstellungen",
   "ttsVoiceAndSoundHelp": "Stimme und Klang anpassen",
   "ttsProviderSettingsLead": " in den ",
@@ -5235,8 +5214,6 @@
   "platformTutorialPageTitle": "Plattformanleitungen",
   "browserRecoveryOpenPage": "Wiederherstellungsseite öffnen",
   "galleryUnsupportedPreview": "Vorschau für .{format}-Dateien nicht verfügbar",
-  "errorOperationFailed": "Der Vorgang konnte nicht abgeschlossen werden.",
-  "errorOperationFailedTryAgain": "Der Vorgang konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut.",
   "galleryCameraFailed": "Foto konnte nicht aufgenommen werden: {error}",
   "galleryPhotoSaved": "Foto gespeichert",
   "galleryUnsupportedImportFormat": "Nicht unterstütztes Format übersprungen: {format}",
@@ -7528,150 +7505,6 @@
   "mermaidWorkspaceCommand": "Befehl",
   "mermaidWorkspaceProcessor": "Prozessor",
   "mermaidWorkspaceReadmodel": "Lesemodell",
-  "systemNotificationsTitle": "Systembenachrichtigungen",
-  "systemNotificationsDescription": "Systembenachrichtigungen anzeigen, wenn Stroom im Hintergrund läuft oder In-App-Benachrichtigungen deaktiviert sind.",
-  "notificationInboxHeading": "Ungelesene Benachrichtigungen",
-  "notificationInboxRead": "Gelesen",
-  "notificationInboxReadAll": "Alle als gelesen markieren",
-  "notificationInboxOpenTask": "Aufgabe öffnen",
-  "notificationConversationReplySuccess": "Assistent hat geantwortet",
-  "notificationConversationReplyFailed": "Antwort fehlgeschlagen",
-  "notificationInboxOpenConversation": "Unterhaltung öffnen",
-  "notificationInboxOpenResult": "Ergebnis öffnen",
-  "notificationInboxPreview": "Ablauf ansehen",
-  "notificationInboxNewItems": "Neue Benachrichtigungen",
-  "notificationSettingsInAppSection": "App-interne Benachrichtigungen",
-  "notificationSettingsInAppTitle": "Aufgabenupdates in Stroom anzeigen",
-  "notificationSettingsInAppDescription": "Aufgabenupdates als Insel, schwebende Kugel und ungelesene Liste in der App anzeigen.",
-  "notificationGroupSummary": "{typeLabel}: {completedCount} abgeschlossen, {failedCount} fehlgeschlagen",
-  "@notificationGroupSummary": {
-    "placeholders": {
-      "typeLabel": {
-        "type": "String"
-      },
-      "completedCount": {
-        "type": "int"
-      },
-      "failedCount": {
-        "type": "int"
-      }
-    }
-  },
-  "notificationSystemTypeTask": "Aufgabe",
-  "notificationSystemTypeSynthesis": "Sprachausgabe",
-  "notificationSystemTypeDownload": "Download",
-  "notificationSystemTypeFlow": "Ablauf",
-  "notificationSystemTypeConversation": "Unterhaltung",
-  "notificationSystemTypeUnknown": "Aufgabe",
-  "notificationTaskFlowInterrupted": "Dieser Ablauf wurde unterbrochen und muss manuell wiederhergestellt werden.",
-  "notificationReadArchiveTitle": "Gelesene Benachrichtigungen",
-  "notificationReadArchiveEmpty": "Noch keine gelesenen Benachrichtigungen.",
-  "notificationReadArchiveClear": "Verlauf löschen",
-  "notificationReadArchiveClearTitle": "Gelesenen Verlauf löschen?",
-  "notificationReadArchiveClearMessage": "Alle gespeicherten Einträge gelesener Benachrichtigungen werden entfernt.",
-  "notificationReadArchiveCancel": "Abbrechen",
-  "notificationReadArchiveTask": "Aufgabe",
-  "notificationReadArchiveSynthesis": "Synthese",
-  "notificationReadArchiveCatCatch": "CatCatch",
-  "notificationReadArchiveTaskFlow": "Aufgabenablauf",
-  "notificationReadArchiveConversation": "Unterhaltung",
-  "notificationReadArchiveUnknown": "Benachrichtigung",
-  "notificationReadArchiveSucceeded": "Erfolgreich",
-  "notificationReadArchiveFailed": "Fehlgeschlagen",
-  "notificationReadArchiveOpen": "Öffnen",
-  "notificationReadArchiveOpenUnavailable": "Diese Benachrichtigung ist nicht mehr verfügbar.",
-  "notificationReadArchiveSavedCount": "{count} gespeicherte Benachrichtigungen",
-  "@notificationReadArchiveSavedCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "notificationReadArchiveClearFailed": "Der gelesene Verlauf konnte nicht gelöscht werden. Bitte versuche es erneut.",
-  "notificationActiveTaskCount": "{count} aktive Aufgaben",
-  "@notificationActiveTaskCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "assistantMarketLocalTemplates": "Lokale Vorlagen",
-  "assistantImportCurrentSkills": "Aktuelle Skills",
-  "assistantImportNewSkills": "Neue Skills",
-  "assistantImportNoSkills": "Keine Skills",
-  "chatAttachmentTrayExpand": "Anhänge erweitern",
-  "chatAttachmentTrayCollapse": "Anhänge einklappen",
-  "chatAttachmentTrayImageCount": "{count, plural, one{{count} Bild} other{{count} Bilder}}",
-  "chatAttachmentTrayVideoCount": "{count, plural, one{{count} Video} other{{count} Videos}}",
-  "chatAttachmentTrayAudioCount": "{count, plural, one{{count} Audiodatei} other{{count} Audiodateien}}",
-  "chatAttachmentTrayFileCount": "{count, plural, one{{count} Datei} other{{count} Dateien}}",
-  "chatAttachmentTraySelected": "Ausgewählte Anhänge · {count}",
-  "chatAttachmentDetails": "Anhangdetails",
-  "chatSelectText": "Text auswählen",
-  "chatToolRead": "Lesen",
-  "chatToolWrite": "Schreiben",
-  "chatToolRun": "Ausführen",
-  "chatToolFetch": "Abrufen",
-  "chatToolUpdateTasks": "Aufgaben aktualisieren",
-  "chatToolViewTasks": "Aufgaben anzeigen",
-  "chatTurnSteps": "{count, plural, =1{1 Schritt} other{{count} Schritte}}",
-  "@chatTurnSteps": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "chatTurnTokens": "{count, plural, =1{{value} Token} other{{value} Token}}",
-  "@chatTurnTokens": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "value": {
-        "type": "String"
-      }
-    }
-  },
-  "chatTurnToolCalls": "{count, plural, =1{1 Werkzeugaufruf} other{{count} Werkzeugaufrufe}}",
-  "@chatTurnToolCalls": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "chatTurnMessages": "{count, plural, =1{1 Nachricht} other{{count} Nachrichten}}",
-  "@chatTurnMessages": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "chatTurnThoughts": "{count, plural, =1{1 Gedankengang} other{{count} Gedankengänge}}",
-  "@chatTurnThoughts": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "chatFavorites": "Favoriten",
-  "chatNoFavorites": "Noch keine Favoriten. Markiere ein Modell mit einem Stern.",
-  "chatAllProviders": "Alle Anbieter",
-  "chatAssistants": "Assistenten",
-  "chatTopics": "Themen",
-  "chatManageTopics": "Themen verwalten",
-  "chatAddMenu": "Anhänge und Einstellungen",
-  "chatTopicsPinned": "Angeheftet",
-  "chatTopicsToday": "Heute",
-  "chatTopicsYesterday": "Gestern",
-  "chatAssistantRail": "Assistenten-Seitenleiste",
-  "chatAssistantNames": "Assistentennamen",
-  "chatDraftUnavailable": "Unterhaltung nicht verfügbar. Kopiere den Text vor dem Schließen.",
   "chatSkills": "Fähigkeiten",
   "chatSkillsClear": "Ausgewählte Fähigkeiten löschen",
   "skillPickerTitle": "Skills auswählen",

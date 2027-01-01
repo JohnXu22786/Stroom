@@ -202,6 +202,18 @@ class AppLocalizationsJa extends AppLocalizations {
   String get assistantImportTab => 'インポート';
 
   @override
+  String get assistantMarketLocalTemplates => 'ローカルテンプレート';
+
+  @override
+  String get assistantImportCurrentSkills => '現在のスキル';
+
+  @override
+  String get assistantImportNewSkills => '新しいスキル';
+
+  @override
+  String get assistantImportNoSkills => 'スキルなし';
+
+  @override
   String get assistantBuiltInHint => 'すぐに使えるアシスタントを閲覧し、追加する前にプレビューできます。';
 
   @override
@@ -236,6 +248,38 @@ class AppLocalizationsJa extends AppLocalizations {
   String builtInPromptViewerTitle(Object name) {
     return 'プロンプト · $name';
   }
+
+  @override
+  String get builtInPromptSearch => '組み込みアシスタントを検索';
+
+  @override
+  String get builtInPromptCategoryAll => 'すべて';
+
+  @override
+  String get builtInPromptCategoryProgramming => 'プログラミング';
+
+  @override
+  String get builtInPromptCategoryLanguages => '言語';
+
+  @override
+  String get builtInPromptCategoryWriting => '文章作成';
+
+  @override
+  String get builtInPromptCategoryLearning => '学習';
+
+  @override
+  String get builtInPromptAlreadyAdded => '追加済み';
+
+  @override
+  String get builtInPromptCreateCopy => 'コピーを作成';
+
+  @override
+  String builtInPromptAddedSnackbar(Object name) {
+    return '$nameを追加しました';
+  }
+
+  @override
+  String get builtInPromptAddFailed => 'アシスタントを追加できませんでした。もう一度お試しください。';
 
   @override
   String get systemAssistantSettingsIntro =>
@@ -486,30 +530,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get ocrImageQualitySettings => '画質設定';
 
   @override
-  String get ocrImageQualityAutomatic => '自動 · ロスレス優先';
-
-  @override
-  String get ocrImageQualityCustom => 'カスタム…';
-
-  @override
-  String get ocrImageCustomDimension => '長辺の上限（ピクセル）';
-
-  @override
-  String get ocrImageCustomQuality => '圧縮品質';
-
-  @override
-  String get ocrImageCustomProcessingHint => '長辺と圧縮品質を調整';
-
-  @override
-  String get ocrImageQualityNewImportsOnly => '今後新しく読み込む画像にのみ適用';
-
-  @override
-  String get ocrImageProcessingDefault => '画像処理の既定値';
-
-  @override
-  String get ocrImageProcessingFollowProvider => 'プロバイダーの既定値に従う';
-
-  @override
   String get ocrImageQualityStandard => '標準品質';
 
   @override
@@ -528,19 +548,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get ocrReorderAction => '再注文';
 
   @override
-  String get ocrListView => 'リスト表示';
-
-  @override
-  String get ocrGridView => 'グリッド表示';
-
-  @override
-  String get ocrLongPressToReorder => '長押ししてドラッグで並べ替え';
-
-  @override
   String get ocrClearAction => 'クリア';
-
-  @override
-  String get ocrRemoveImage => '画像を削除';
 
   @override
   String ocrLegacyModelHint(Object modelId) {
@@ -788,9 +796,6 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get ocrRequestSizeHelp =>
       'プロバイダーのデフォルトまたはモデルのオーバーライドでリクエスト サイズを調整するか、別の画質を選択します。画質を変更した後、画像をクリアして再度インポートしてください。';
-
-  @override
-  String get ocrShrinkCopiesAndRetry => '縮小コピーを作成して再試行';
 
   @override
   String get ocrUsePerImageMode => '画像ごとの認識を使用する';
@@ -1087,33 +1092,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get updateDownloadComplete => 'ダウンロード完了';
 
   @override
-  String get appUpdateReadyTitle => '更新の準備ができました';
-
-  @override
-  String get appUpdateFailedTitle => 'アップデートに失敗しました';
-
-  @override
-  String get appUpdateVerificationFailedTitle => 'アップデートの検証に失敗しました';
-
-  @override
-  String get appUpdateVerificationRetryAction => '再ダウンロード';
-
-  @override
-  String get appUpdateVerificationFailedStatus => '検証に失敗しました';
-
-  @override
-  String get appUpdateOpenAction => '更新を表示';
-
-  @override
-  String get appUpdateRetryAction => 'ダウンロードを再試行';
-
-  @override
-  String get appUpdateReadyStatus => 'インストールできます';
-
-  @override
-  String get appUpdateFailedStatus => 'ダウンロードに失敗しました';
-
-  @override
   String get updateClose => '閉じる';
 
   @override
@@ -1135,7 +1113,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get updateOpenBrowser => 'ブラウザでダウンロード';
 
   @override
-  String get updateNow => '更新をダウンロード';
+  String get updateNow => '今すぐアップデートしてください';
 
   @override
   String get updatePreviewBadge => 'プレビュー';
@@ -1148,9 +1126,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get updateDownloading => 'アップデートをダウンロード中…';
-
-  @override
-  String get updateVerifying => 'アップデートを検証中…';
 
   @override
   String get updateCancelDownload => 'ダウンロードをキャンセル';
@@ -1476,7 +1451,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get conversationTemporaryExplanation =>
-      'この会話は1時間後に削除されます。メッセージを送信するとタイマーがリセットされます。一時モードをオフにすると会話を保持できます。';
+      '一時モードを有効にすると、すぐにタイマーが表示されます。会話を離れるとカウントダウンが始まり、選択した時間が経過すると削除されます。一時モードをオフにすると会話を保持できます。';
 
   @override
   String get conversationEnableTemporary => '一時モードを有効にする';
@@ -1648,6 +1623,40 @@ class AppLocalizationsJa extends AppLocalizations {
   String get chatAttachment => 'アタッチメント';
 
   @override
+  String get chatAttachmentTrayExpand => '添付ファイルを展開';
+
+  @override
+  String get chatAttachmentTrayCollapse => '添付ファイルを折りたたむ';
+
+  @override
+  String chatAttachmentTrayImageCount(num count) {
+    return '$count 枚の画像';
+  }
+
+  @override
+  String chatAttachmentTrayVideoCount(num count) {
+    return '$count 本の動画';
+  }
+
+  @override
+  String chatAttachmentTrayAudioCount(num count) {
+    return '$count 個の音声ファイル';
+  }
+
+  @override
+  String chatAttachmentTrayFileCount(num count) {
+    return '$count 個のファイル';
+  }
+
+  @override
+  String chatAttachmentTraySelected(Object count) {
+    return '選択した添付ファイル · $count';
+  }
+
+  @override
+  String get chatAttachmentDetails => '添付ファイルの詳細';
+
+  @override
   String get chatMessageHint => 'メッセージを入力してください...';
 
   @override
@@ -1705,6 +1714,58 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get chatDeleteMessageConfirm => 'このメッセージを削除しますか?これを元に戻すことはできません。';
+
+  @override
+  String get chatSelectText => 'テキストを選択';
+
+  @override
+  String get chatToolRead => '読み込み';
+
+  @override
+  String get chatToolWrite => '書き込み';
+
+  @override
+  String get chatToolRun => '実行';
+
+  @override
+  String get chatToolFetch => '取得';
+
+  @override
+  String get chatToolUpdateTasks => 'タスクを更新';
+
+  @override
+  String get chatToolViewTasks => 'タスクを表示';
+
+  @override
+  String chatTurnSteps(int count) {
+    return '$count ステップ';
+  }
+
+  @override
+  String chatTurnTokens(int count, String value) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$value トークン',
+      one: '$value トークン',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatTurnToolCalls(int count) {
+    return 'ツール呼び出し $count 回';
+  }
+
+  @override
+  String chatTurnMessages(int count) {
+    return 'メッセージ $count 件';
+  }
+
+  @override
+  String chatTurnThoughts(int count) {
+    return '思考 $count 件';
+  }
 
   @override
   String get chatThinking => '考え';
@@ -1876,6 +1937,45 @@ class AppLocalizationsJa extends AppLocalizations {
   String chatSavedToAppFiles(String path) {
     return 'アプリファイルに保存: $path';
   }
+
+  @override
+  String get chatFavorites => 'お気に入り';
+
+  @override
+  String get chatNoFavorites => 'お気に入りはありません。モデルにスターを付けるとここに追加されます。';
+
+  @override
+  String get chatAllProviders => 'すべてのプロバイダー';
+
+  @override
+  String get chatAssistants => 'アシスタント';
+
+  @override
+  String get chatTopics => 'トピック';
+
+  @override
+  String get chatManageTopics => 'トピックを管理';
+
+  @override
+  String get chatAddMenu => '添付と設定';
+
+  @override
+  String get chatTopicsPinned => 'ピン留め';
+
+  @override
+  String get chatTopicsToday => '今日';
+
+  @override
+  String get chatTopicsYesterday => '昨日';
+
+  @override
+  String get chatAssistantRail => 'アシスタントのサイドバー';
+
+  @override
+  String get chatAssistantNames => 'アシスタント名一覧';
+
+  @override
+  String get chatDraftUnavailable => '会話を利用できません。閉じる前にテキストをコピーしてください。';
 
   @override
   String get chatSelectModel => 'モデルを選択してください';
@@ -2134,11 +2234,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get chatCannotLoadFile => 'ファイルをロードできません';
 
   @override
-  String chatThinkingNumbered(int index) {
-    return '思考 $index';
-  }
-
-  @override
   String get taskFlowUiDiscardTitle => '保存されていない変更を破棄しますか?';
 
   @override
@@ -2206,9 +2301,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get taskFlowUiInputHint => 'テキストまたはリンクを入力してください';
-
-  @override
-  String get taskFlowUiProcessingSteps => '処理手順';
 
   @override
   String get taskFlowUiStart => 'タスクフローの開始';
@@ -2737,14 +2829,14 @@ class AppLocalizationsJa extends AppLocalizations {
   String get taskFlowCardContinueExecution => 'この実行を続行';
 
   @override
-  String get taskFlowCardRetryAsNew => '再実行';
+  String get taskFlowCardRetryAsNew => '新しい実行として再試行';
 
   @override
-  String get taskFlowCheckpointTitle => 'ファイルと保存済みの結果';
+  String get taskFlowCheckpointTitle => '保存済みチェックポイント';
 
   @override
   String taskFlowCheckpointLastSuccess(String step) {
-    return 'ステップの結果: $step';
+    return '最後に成功したステップ：$step';
   }
 
   @override
@@ -2770,42 +2862,11 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String taskFlowCheckpointMissingFile(String name) {
-    return '保存済みファイル「$name」を利用できません。新しい実行として再試行できます。';
+    return '保存済みチェックポイント「$name」を利用できません。新しい実行として再試行できます。';
   }
 
   @override
   String get taskFlowCheckpointUnknownFile => 'ファイル';
-
-  @override
-  String get taskFlowDetails => '詳細';
-
-  @override
-  String get taskFlowDetailsUnavailable => 'このタスク記録は利用できなくなりました。';
-
-  @override
-  String get taskFlowDetailsProgress => 'ステップと項目の結果';
-
-  @override
-  String get taskFlowDetailsFiles => '入力と保存済みファイル';
-
-  @override
-  String get taskFlowTechnicalDetails => '技術情報';
-
-  @override
-  String taskFlowTechnicalIds(String executionId, String flowId) {
-    return '実行 ID: $executionId\nフロー ID: $flowId';
-  }
-
-  @override
-  String taskFlowTechnicalStatus(String status) {
-    return '状態: $status';
-  }
-
-  @override
-  String get taskFlowDetailsCopied => '安全な詳細をコピーしました';
-
-  @override
-  String get taskFlowDetailsCopySafe => '安全な詳細をコピー';
 
   @override
   String get taskFlowCardDeleteRecord => 'タスクフローレコードの削除';
@@ -3199,7 +3260,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get catcatchSelectResources => 'リソースを選択';
+  String get catcatchSelectResources => 'ダウンロードするリソースを選択してください';
 
   @override
   String get catcatchPossibleSplit => '⚠ オーディオとビデオの別々のストリームが可能';
@@ -5122,18 +5183,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get providerChunkFixedSize => '固定サイズのチャンク';
 
   @override
-  String get providerCompressionAuto => '自動 · 可逆圧縮を優先';
-
-  @override
-  String get providerCompressionAutoDescription =>
-      '上限内なら元の音声を送信し、超過時は可逆のFLACを試します。';
-
-  @override
   String get providerCompressionTitle => '圧縮符号化';
 
   @override
   String get providerCompressionHint =>
-      '有効にすると、一般的なフォールバックは最初に完全な WAV を圧縮します。エンコードされたファイルまたはリクエスト本文が依然として制限を超える場合、ソース PCM はチャンク化されてエンコードされます。メモリ使用量を抑えるため、分割音声は送信時に再度エンコードします。';
+      '有効にすると、一般的なフォールバックは最初に完全な WAV を圧縮します。エンコードされたファイルまたはリクエスト本文が依然として制限を超える場合、ソース PCM はチャンク化されてエンコードされます。';
 
   @override
   String get providerCompressionMode => '圧縮方式';
@@ -7152,27 +7206,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get asrSettingsTooltip => '設定';
-
-  @override
-  String get asrClearTooltip => '選択した音声を消去';
-
-  @override
-  String get asrClearTitle => '選択した音声を消去しますか？';
-
-  @override
-  String get asrClearDescription => 'このタスクから選択した音声を削除します。元のファイルは保持されます。';
-
-  @override
-  String get asrLongPressToReorder => '長押しして並べ替え';
-
-  @override
-  String get asrCompressionFollowProvider => 'プロバイダー設定に従う';
-
-  @override
-  String get asrCompressionTooltip => 'このタスクの圧縮';
-
-  @override
   String get asrPageTitle => '音声文字起こし';
 
   @override
@@ -7466,73 +7499,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String ttsTextLimitWarning(int limit) {
     return 'テキストが制限を超えています (最大 $limit 文字)';
   }
-
-  @override
-  String get ttsImportText => 'テキストを読み込む';
-
-  @override
-  String get ttsPaste => 'テキストを貼り付け';
-
-  @override
-  String get ttsImportTextFiles => 'TXT または Markdown ファイルを読み込む';
-
-  @override
-  String get ttsClipboardEmpty => 'クリップボードにテキストがありません。';
-
-  @override
-  String ttsTextImportFailed(String details) {
-    return 'テキストの読み込みに失敗しました：$details';
-  }
-
-  @override
-  String get ttsLongPressToSort => '長押ししてドラッグで並べ替え';
-
-  @override
-  String get ttsReplaceText => '本文を置き換え';
-
-  @override
-  String get ttsAppendText => '末尾に追加';
-
-  @override
-  String get ttsReplaceTextConfirm => '読み込んだファイルで現在の変換テキストを置き換えますか？';
-
-  @override
-  String get ttsClearDraft => '下書きをクリア';
-
-  @override
-  String get ttsClearDraftConfirm =>
-      'タイトル、変換テキスト、音声指示、カスタムパラメーターをクリアします。保存済みの音声ファイルは削除されません。';
-
-  @override
-  String get ttsRemoveImportedFile => 'ファイルを削除';
-
-  @override
-  String get ttsKeepCurrentText => '現在の本文を保持します';
-
-  @override
-  String get ttsReplaceAfterPicking => 'ファイル選択後に置き換えを確認します';
-
-  @override
-  String get ttsImportTextDescription => 'テキストファイルを選択';
-
-  @override
-  String get ttsPasteTextDescription => 'クリップボードのテキストを末尾に追加';
-
-  @override
-  String get ttsTextImportUnsupportedFile =>
-      '対応していないファイル形式です。TXT または Markdown を選択してください。';
-
-  @override
-  String get ttsTextImportEmpty => 'テキストファイルが空です。';
-
-  @override
-  String get ttsTextImportInvalidEncoding => '有効な UTF-8 として読み取れません。';
-
-  @override
-  String get ttsTextImportTooLarge => 'ファイルまたは選択内容が 10 MB の上限を超えています。';
-
-  @override
-  String get ttsTextImportReadError => 'ファイルを読み込めませんでした。もう一度お試しください。';
 
   @override
   String get ttsSynthesisConfig => '合成設定';
@@ -9453,12 +9419,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get errorOperationFailed => '操作を完了できませんでした。';
-
-  @override
-  String get errorOperationFailedTryAgain => '操作を完了できませんでした。もう一度お試しください。';
-
-  @override
   String galleryCameraFailed(String error) {
     return '写真を撮影できませんでした: $error';
   }
@@ -10070,36 +10030,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String notificationTaskFailedBody(String title, String error) {
     return '$title が失敗しました: $error';
   }
-
-  @override
-  String notificationGroupSummary(
-    String typeLabel,
-    int completedCount,
-    int failedCount,
-  ) {
-    return '$typeLabel: 完了 $completedCount 件、失敗 $failedCount 件';
-  }
-
-  @override
-  String get notificationSystemTypeTask => 'タスク';
-
-  @override
-  String get notificationSystemTypeSynthesis => '音声合成';
-
-  @override
-  String get notificationSystemTypeDownload => 'ダウンロード';
-
-  @override
-  String get notificationSystemTypeFlow => 'フロー';
-
-  @override
-  String get notificationSystemTypeConversation => '会話';
-
-  @override
-  String get notificationSystemTypeUnknown => 'タスク';
-
-  @override
-  String get notificationTaskFlowInterrupted => 'このフローは中断されました。手動で復旧してください。';
 
   @override
   String get notificationUnknownError => '不明なエラー';
@@ -12635,284 +12565,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get mermaidWorkspaceReadmodel => '読み取りモデル';
-
-  @override
-  String get systemNotificationsTitle => 'システム通知';
-
-  @override
-  String get systemNotificationsDescription =>
-      'Stroom がバックグラウンドにあるとき、またはアプリ内通知がオフのときにシステム通知を使用します。';
-
-  @override
-  String get notificationInboxHeading => '未読の通知';
-
-  @override
-  String get notificationInboxRead => '既読にする';
-
-  @override
-  String get notificationInboxReadAll => 'すべて既読にする';
-
-  @override
-  String get notificationInboxOpenTask => 'タスクを開く';
-
-  @override
-  String get notificationConversationReplySuccess => 'アシスタントから返信がありました';
-
-  @override
-  String get notificationConversationReplyFailed => '返信に失敗しました';
-
-  @override
-  String get notificationInboxOpenConversation => '会話を開く';
-
-  @override
-  String get notificationInboxOpenResult => '結果を開く';
-
-  @override
-  String get notificationInboxPreview => '通知をプレビュー';
-
-  @override
-  String get notificationInboxNewItems => '新しい通知';
-
-  @override
-  String get notificationSettingsInAppSection => 'アプリ内通知';
-
-  @override
-  String get notificationSettingsInAppTitle => 'Stroom 内でタスクの更新を表示';
-
-  @override
-  String get notificationSettingsInAppDescription =>
-      'タスクの更新をアプリ内の島、フローティングボール、未読リストに表示します。';
-
-  @override
-  String get notificationReadArchiveTitle => '既読履歴';
-
-  @override
-  String get notificationReadArchiveEmpty => '既読の通知はありません。';
-
-  @override
-  String get notificationReadArchiveClear => '履歴を消去';
-
-  @override
-  String get notificationReadArchiveClearTitle => '既読履歴を消去しますか？';
-
-  @override
-  String get notificationReadArchiveClearMessage => '保存された既読通知の記録をすべて削除します。';
-
-  @override
-  String get notificationReadArchiveCancel => 'キャンセル';
-
-  @override
-  String get notificationReadArchiveTask => 'タスク';
-
-  @override
-  String get notificationReadArchiveSynthesis => '音声合成';
-
-  @override
-  String get notificationReadArchiveCatCatch => 'CatCatch';
-
-  @override
-  String get notificationReadArchiveTaskFlow => 'タスクフロー';
-
-  @override
-  String get notificationReadArchiveConversation => '会話';
-
-  @override
-  String get notificationReadArchiveUnknown => '通知';
-
-  @override
-  String get notificationReadArchiveSucceeded => '成功';
-
-  @override
-  String get notificationReadArchiveFailed => '失敗';
-
-  @override
-  String get notificationReadArchiveOpen => '開く';
-
-  @override
-  String get notificationReadArchiveOpenUnavailable => 'この通知は利用できなくなりました。';
-
-  @override
-  String notificationReadArchiveSavedCount(int count) {
-    return '保存済み通知 $count 件';
-  }
-
-  @override
-  String get notificationReadArchiveClearFailed =>
-      '既読履歴を消去できませんでした。もう一度お試しください。';
-
-  @override
-  String notificationActiveTaskCount(int count) {
-    return '実行中のタスク: $count';
-  }
-
-  @override
-  String get assistantMarketLocalTemplates => 'ローカルテンプレート';
-
-  @override
-  String get assistantImportCurrentSkills => '現在のスキル';
-
-  @override
-  String get assistantImportNewSkills => '新しいスキル';
-
-  @override
-  String get assistantImportNoSkills => 'スキルなし';
-
-  @override
-  String get builtInPromptSearch => '組み込みアシスタントを検索';
-
-  @override
-  String get builtInPromptCategoryAll => 'すべて';
-
-  @override
-  String get builtInPromptCategoryProgramming => 'プログラミング';
-
-  @override
-  String get builtInPromptCategoryLanguages => '言語';
-
-  @override
-  String get builtInPromptCategoryWriting => '文章作成';
-
-  @override
-  String get builtInPromptCategoryLearning => '学習';
-
-  @override
-  String get builtInPromptAlreadyAdded => '追加済み';
-
-  @override
-  String get builtInPromptCreateCopy => 'コピーを作成';
-
-  @override
-  String builtInPromptAddedSnackbar(Object name) {
-    return '$nameを追加しました';
-  }
-
-  @override
-  String get builtInPromptAddFailed => 'アシスタントを追加できませんでした。もう一度お試しください。';
-
-  @override
-  String get chatAttachmentTrayExpand => '添付ファイルを展開';
-
-  @override
-  String get chatAttachmentTrayCollapse => '添付ファイルを折りたたむ';
-
-  @override
-  String chatAttachmentTrayImageCount(num count) {
-    return '$count 枚の画像';
-  }
-
-  @override
-  String chatAttachmentTrayVideoCount(num count) {
-    return '$count 本の動画';
-  }
-
-  @override
-  String chatAttachmentTrayAudioCount(num count) {
-    return '$count 個の音声ファイル';
-  }
-
-  @override
-  String chatAttachmentTrayFileCount(num count) {
-    return '$count 個のファイル';
-  }
-
-  @override
-  String chatAttachmentTraySelected(Object count) {
-    return '選択した添付ファイル · $count';
-  }
-
-  @override
-  String get chatAttachmentDetails => '添付ファイルの詳細';
-
-  @override
-  String get chatSelectText => 'テキストを選択';
-
-  @override
-  String get chatToolRead => '読み込み';
-
-  @override
-  String get chatToolWrite => '書き込み';
-
-  @override
-  String get chatToolRun => '実行';
-
-  @override
-  String get chatToolFetch => '取得';
-
-  @override
-  String get chatToolUpdateTasks => 'タスクを更新';
-
-  @override
-  String get chatToolViewTasks => 'タスクを表示';
-
-  @override
-  String chatTurnSteps(int count) {
-    return '$count ステップ';
-  }
-
-  @override
-  String chatTurnTokens(int count, String value) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$value トークン',
-      one: '$value トークン',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String chatTurnToolCalls(int count) {
-    return 'ツール呼び出し $count 回';
-  }
-
-  @override
-  String chatTurnMessages(int count) {
-    return 'メッセージ $count 件';
-  }
-
-  @override
-  String chatTurnThoughts(int count) {
-    return '思考 $count 件';
-  }
-
-  @override
-  String get chatFavorites => 'お気に入り';
-
-  @override
-  String get chatNoFavorites => 'お気に入りはありません。モデルにスターを付けるとここに追加されます。';
-
-  @override
-  String get chatAllProviders => 'すべてのプロバイダー';
-
-  @override
-  String get chatAssistants => 'アシスタント';
-
-  @override
-  String get chatTopics => 'トピック';
-
-  @override
-  String get chatManageTopics => 'トピックを管理';
-
-  @override
-  String get chatAddMenu => '添付と設定';
-
-  @override
-  String get chatTopicsPinned => 'ピン留め';
-
-  @override
-  String get chatTopicsToday => '今日';
-
-  @override
-  String get chatTopicsYesterday => '昨日';
-
-  @override
-  String get chatAssistantRail => 'アシスタントのサイドバー';
-
-  @override
-  String get chatAssistantNames => 'アシスタント名一覧';
-
-  @override
-  String get chatDraftUnavailable => '会話を利用できません。閉じる前にテキストをコピーしてください。';
 
   @override
   String get chatSkills => 'スキル';
@@ -15870,6 +15522,18 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get assistantImportTab => 'インポート';
 
   @override
+  String get assistantMarketLocalTemplates => 'ローカルテンプレート';
+
+  @override
+  String get assistantImportCurrentSkills => '現在のスキル';
+
+  @override
+  String get assistantImportNewSkills => '新しいスキル';
+
+  @override
+  String get assistantImportNoSkills => 'スキルなし';
+
+  @override
   String get assistantBuiltInHint => 'すぐに使えるアシスタントを閲覧し、追加する前にプレビューできます。';
 
   @override
@@ -15904,6 +15568,38 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String builtInPromptViewerTitle(Object name) {
     return 'プロンプト · $name';
   }
+
+  @override
+  String get builtInPromptSearch => '組み込みアシスタントを検索';
+
+  @override
+  String get builtInPromptCategoryAll => 'すべて';
+
+  @override
+  String get builtInPromptCategoryProgramming => 'プログラミング';
+
+  @override
+  String get builtInPromptCategoryLanguages => '言語';
+
+  @override
+  String get builtInPromptCategoryWriting => '文章作成';
+
+  @override
+  String get builtInPromptCategoryLearning => '学習';
+
+  @override
+  String get builtInPromptAlreadyAdded => '追加済み';
+
+  @override
+  String get builtInPromptCreateCopy => 'コピーを作成';
+
+  @override
+  String builtInPromptAddedSnackbar(Object name) {
+    return '$nameを追加しました';
+  }
+
+  @override
+  String get builtInPromptAddFailed => 'アシスタントを追加できませんでした。もう一度お試しください。';
 
   @override
   String get systemAssistantSettingsIntro =>
@@ -16154,30 +15850,6 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get ocrImageQualitySettings => '画質設定';
 
   @override
-  String get ocrImageQualityAutomatic => '自動 · ロスレス優先';
-
-  @override
-  String get ocrImageQualityCustom => 'カスタム…';
-
-  @override
-  String get ocrImageCustomDimension => '長辺の上限（ピクセル）';
-
-  @override
-  String get ocrImageCustomQuality => '圧縮品質';
-
-  @override
-  String get ocrImageCustomProcessingHint => '長辺と圧縮品質を調整';
-
-  @override
-  String get ocrImageQualityNewImportsOnly => '今後新しく読み込む画像にのみ適用';
-
-  @override
-  String get ocrImageProcessingDefault => '画像処理の既定値';
-
-  @override
-  String get ocrImageProcessingFollowProvider => 'プロバイダーの既定値に従う';
-
-  @override
   String get ocrImageQualityStandard => '標準品質';
 
   @override
@@ -16196,19 +15868,7 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get ocrReorderAction => '再注文';
 
   @override
-  String get ocrListView => 'リスト表示';
-
-  @override
-  String get ocrGridView => 'グリッド表示';
-
-  @override
-  String get ocrLongPressToReorder => '長押ししてドラッグで並べ替え';
-
-  @override
   String get ocrClearAction => 'クリア';
-
-  @override
-  String get ocrRemoveImage => '画像を削除';
 
   @override
   String ocrLegacyModelHint(Object modelId) {
@@ -16456,9 +16116,6 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   @override
   String get ocrRequestSizeHelp =>
       'プロバイダーのデフォルトまたはモデルのオーバーライドでリクエスト サイズを調整するか、別の画質を選択します。画質を変更した後、画像をクリアして再度インポートしてください。';
-
-  @override
-  String get ocrShrinkCopiesAndRetry => '縮小コピーを作成して再試行';
 
   @override
   String get ocrUsePerImageMode => '画像ごとの認識を使用する';
@@ -16755,33 +16412,6 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get updateDownloadComplete => 'ダウンロード完了';
 
   @override
-  String get appUpdateReadyTitle => '更新の準備ができました';
-
-  @override
-  String get appUpdateFailedTitle => 'アップデートに失敗しました';
-
-  @override
-  String get appUpdateVerificationFailedTitle => 'アップデートの検証に失敗しました';
-
-  @override
-  String get appUpdateVerificationRetryAction => '再ダウンロード';
-
-  @override
-  String get appUpdateVerificationFailedStatus => '検証に失敗しました';
-
-  @override
-  String get appUpdateOpenAction => '更新を表示';
-
-  @override
-  String get appUpdateRetryAction => 'ダウンロードを再試行';
-
-  @override
-  String get appUpdateReadyStatus => 'インストールできます';
-
-  @override
-  String get appUpdateFailedStatus => 'ダウンロードに失敗しました';
-
-  @override
   String get updateClose => '閉じる';
 
   @override
@@ -16803,7 +16433,7 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get updateOpenBrowser => 'ブラウザでダウンロード';
 
   @override
-  String get updateNow => '更新をダウンロード';
+  String get updateNow => '今すぐアップデートしてください';
 
   @override
   String get updatePreviewBadge => 'プレビュー';
@@ -16816,9 +16446,6 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get updateDownloading => 'アップデートをダウンロード中…';
-
-  @override
-  String get updateVerifying => 'アップデートを検証中…';
 
   @override
   String get updateCancelDownload => 'ダウンロードをキャンセル';
@@ -17144,7 +16771,7 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get conversationTemporaryExplanation =>
-      'この会話は1時間後に削除されます。メッセージを送信するとタイマーがリセットされます。一時モードをオフにすると会話を保持できます。';
+      '一時モードを有効にすると、すぐにタイマーが表示されます。会話を離れるとカウントダウンが始まり、選択した時間が経過すると削除されます。一時モードをオフにすると会話を保持できます。';
 
   @override
   String get conversationEnableTemporary => '一時モードを有効にする';
@@ -17316,6 +16943,40 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get chatAttachment => 'アタッチメント';
 
   @override
+  String get chatAttachmentTrayExpand => '添付ファイルを展開';
+
+  @override
+  String get chatAttachmentTrayCollapse => '添付ファイルを折りたたむ';
+
+  @override
+  String chatAttachmentTrayImageCount(num count) {
+    return '$count 枚の画像';
+  }
+
+  @override
+  String chatAttachmentTrayVideoCount(num count) {
+    return '$count 本の動画';
+  }
+
+  @override
+  String chatAttachmentTrayAudioCount(num count) {
+    return '$count 個の音声ファイル';
+  }
+
+  @override
+  String chatAttachmentTrayFileCount(num count) {
+    return '$count 個のファイル';
+  }
+
+  @override
+  String chatAttachmentTraySelected(Object count) {
+    return '選択した添付ファイル · $count';
+  }
+
+  @override
+  String get chatAttachmentDetails => '添付ファイルの詳細';
+
+  @override
   String get chatMessageHint => 'メッセージを入力してください...';
 
   @override
@@ -17373,6 +17034,58 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get chatDeleteMessageConfirm => 'このメッセージを削除しますか?これを元に戻すことはできません。';
+
+  @override
+  String get chatSelectText => 'テキストを選択';
+
+  @override
+  String get chatToolRead => '読み込み';
+
+  @override
+  String get chatToolWrite => '書き込み';
+
+  @override
+  String get chatToolRun => '実行';
+
+  @override
+  String get chatToolFetch => '取得';
+
+  @override
+  String get chatToolUpdateTasks => 'タスクを更新';
+
+  @override
+  String get chatToolViewTasks => 'タスクを表示';
+
+  @override
+  String chatTurnSteps(int count) {
+    return '$count ステップ';
+  }
+
+  @override
+  String chatTurnTokens(int count, String value) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$value トークン',
+      one: '$value トークン',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatTurnToolCalls(int count) {
+    return 'ツール呼び出し $count 回';
+  }
+
+  @override
+  String chatTurnMessages(int count) {
+    return 'メッセージ $count 件';
+  }
+
+  @override
+  String chatTurnThoughts(int count) {
+    return '思考 $count 件';
+  }
 
   @override
   String get chatThinking => '考え';
@@ -17544,6 +17257,45 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String chatSavedToAppFiles(String path) {
     return 'アプリファイルに保存: $path';
   }
+
+  @override
+  String get chatFavorites => 'お気に入り';
+
+  @override
+  String get chatNoFavorites => 'お気に入りはありません。モデルにスターを付けるとここに追加されます。';
+
+  @override
+  String get chatAllProviders => 'すべてのプロバイダー';
+
+  @override
+  String get chatAssistants => 'アシスタント';
+
+  @override
+  String get chatTopics => 'トピック';
+
+  @override
+  String get chatManageTopics => 'トピックを管理';
+
+  @override
+  String get chatAddMenu => '添付と設定';
+
+  @override
+  String get chatTopicsPinned => 'ピン留め';
+
+  @override
+  String get chatTopicsToday => '今日';
+
+  @override
+  String get chatTopicsYesterday => '昨日';
+
+  @override
+  String get chatAssistantRail => 'アシスタントのサイドバー';
+
+  @override
+  String get chatAssistantNames => 'アシスタント名一覧';
+
+  @override
+  String get chatDraftUnavailable => '会話を利用できません。閉じる前にテキストをコピーしてください。';
 
   @override
   String get chatSelectModel => 'モデルを選択してください';
@@ -17802,11 +17554,6 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get chatCannotLoadFile => 'ファイルをロードできません';
 
   @override
-  String chatThinkingNumbered(int index) {
-    return '思考 $index';
-  }
-
-  @override
   String get taskFlowUiDiscardTitle => '保存されていない変更を破棄しますか?';
 
   @override
@@ -17874,9 +17621,6 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get taskFlowUiInputHint => 'テキストまたはリンクを入力してください';
-
-  @override
-  String get taskFlowUiProcessingSteps => '処理手順';
 
   @override
   String get taskFlowUiStart => 'タスクフローの開始';
@@ -18405,14 +18149,14 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get taskFlowCardContinueExecution => 'この実行を続行';
 
   @override
-  String get taskFlowCardRetryAsNew => '再実行';
+  String get taskFlowCardRetryAsNew => '新しい実行として再試行';
 
   @override
-  String get taskFlowCheckpointTitle => 'ファイルと保存済みの結果';
+  String get taskFlowCheckpointTitle => '保存済みチェックポイント';
 
   @override
   String taskFlowCheckpointLastSuccess(String step) {
-    return 'ステップの結果: $step';
+    return '最後に成功したステップ：$step';
   }
 
   @override
@@ -18438,42 +18182,11 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String taskFlowCheckpointMissingFile(String name) {
-    return '保存済みファイル「$name」を利用できません。新しい実行として再試行できます。';
+    return '保存済みチェックポイント「$name」を利用できません。新しい実行として再試行できます。';
   }
 
   @override
   String get taskFlowCheckpointUnknownFile => 'ファイル';
-
-  @override
-  String get taskFlowDetails => '詳細';
-
-  @override
-  String get taskFlowDetailsUnavailable => 'このタスク記録は利用できなくなりました。';
-
-  @override
-  String get taskFlowDetailsProgress => 'ステップと項目の結果';
-
-  @override
-  String get taskFlowDetailsFiles => '入力と保存済みファイル';
-
-  @override
-  String get taskFlowTechnicalDetails => '技術情報';
-
-  @override
-  String taskFlowTechnicalIds(String executionId, String flowId) {
-    return '実行 ID: $executionId\nフロー ID: $flowId';
-  }
-
-  @override
-  String taskFlowTechnicalStatus(String status) {
-    return '状態: $status';
-  }
-
-  @override
-  String get taskFlowDetailsCopied => '安全な詳細をコピーしました';
-
-  @override
-  String get taskFlowDetailsCopySafe => '安全な詳細をコピー';
 
   @override
   String get taskFlowCardDeleteRecord => 'タスクフローレコードの削除';
@@ -18867,7 +18580,7 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   }
 
   @override
-  String get catcatchSelectResources => 'リソースを選択';
+  String get catcatchSelectResources => 'ダウンロードするリソースを選択してください';
 
   @override
   String get catcatchPossibleSplit => '⚠ オーディオとビデオの別々のストリームが可能';
@@ -20790,18 +20503,11 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get providerChunkFixedSize => '固定サイズのチャンク';
 
   @override
-  String get providerCompressionAuto => '自動 · 可逆圧縮を優先';
-
-  @override
-  String get providerCompressionAutoDescription =>
-      '上限内なら元の音声を送信し、超過時は可逆のFLACを試します。';
-
-  @override
   String get providerCompressionTitle => '圧縮符号化';
 
   @override
   String get providerCompressionHint =>
-      '有効にすると、一般的なフォールバックは最初に完全な WAV を圧縮します。エンコードされたファイルまたはリクエスト本文が依然として制限を超える場合、ソース PCM はチャンク化されてエンコードされます。メモリ使用量を抑えるため、分割音声は送信時に再度エンコードします。';
+      '有効にすると、一般的なフォールバックは最初に完全な WAV を圧縮します。エンコードされたファイルまたはリクエスト本文が依然として制限を超える場合、ソース PCM はチャンク化されてエンコードされます。';
 
   @override
   String get providerCompressionMode => '圧縮方式';
@@ -22820,27 +22526,6 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   }
 
   @override
-  String get asrSettingsTooltip => '設定';
-
-  @override
-  String get asrClearTooltip => '選択した音声を消去';
-
-  @override
-  String get asrClearTitle => '選択した音声を消去しますか？';
-
-  @override
-  String get asrClearDescription => 'このタスクから選択した音声を削除します。元のファイルは保持されます。';
-
-  @override
-  String get asrLongPressToReorder => '長押しして並べ替え';
-
-  @override
-  String get asrCompressionFollowProvider => 'プロバイダー設定に従う';
-
-  @override
-  String get asrCompressionTooltip => 'このタスクの圧縮';
-
-  @override
   String get asrPageTitle => '音声文字起こし';
 
   @override
@@ -23134,73 +22819,6 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String ttsTextLimitWarning(int limit) {
     return 'テキストが制限を超えています (最大 $limit 文字)';
   }
-
-  @override
-  String get ttsImportText => 'テキストを読み込む';
-
-  @override
-  String get ttsPaste => 'テキストを貼り付け';
-
-  @override
-  String get ttsImportTextFiles => 'TXT または Markdown ファイルを読み込む';
-
-  @override
-  String get ttsClipboardEmpty => 'クリップボードにテキストがありません。';
-
-  @override
-  String ttsTextImportFailed(String details) {
-    return 'テキストの読み込みに失敗しました：$details';
-  }
-
-  @override
-  String get ttsLongPressToSort => '長押ししてドラッグで並べ替え';
-
-  @override
-  String get ttsReplaceText => '本文を置き換え';
-
-  @override
-  String get ttsAppendText => '末尾に追加';
-
-  @override
-  String get ttsReplaceTextConfirm => '読み込んだファイルで現在の変換テキストを置き換えますか？';
-
-  @override
-  String get ttsClearDraft => '下書きをクリア';
-
-  @override
-  String get ttsClearDraftConfirm =>
-      'タイトル、変換テキスト、音声指示、カスタムパラメーターをクリアします。保存済みの音声ファイルは削除されません。';
-
-  @override
-  String get ttsRemoveImportedFile => 'ファイルを削除';
-
-  @override
-  String get ttsKeepCurrentText => '現在の本文を保持します';
-
-  @override
-  String get ttsReplaceAfterPicking => 'ファイル選択後に置き換えを確認します';
-
-  @override
-  String get ttsImportTextDescription => 'テキストファイルを選択';
-
-  @override
-  String get ttsPasteTextDescription => 'クリップボードのテキストを末尾に追加';
-
-  @override
-  String get ttsTextImportUnsupportedFile =>
-      '対応していないファイル形式です。TXT または Markdown を選択してください。';
-
-  @override
-  String get ttsTextImportEmpty => 'テキストファイルが空です。';
-
-  @override
-  String get ttsTextImportInvalidEncoding => '有効な UTF-8 として読み取れません。';
-
-  @override
-  String get ttsTextImportTooLarge => 'ファイルまたは選択内容が 10 MB の上限を超えています。';
-
-  @override
-  String get ttsTextImportReadError => 'ファイルを読み込めませんでした。もう一度お試しください。';
 
   @override
   String get ttsSynthesisConfig => '合成設定';
@@ -25121,12 +24739,6 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   }
 
   @override
-  String get errorOperationFailed => '操作を完了できませんでした。';
-
-  @override
-  String get errorOperationFailedTryAgain => '操作を完了できませんでした。もう一度お試しください。';
-
-  @override
   String galleryCameraFailed(String error) {
     return '写真を撮影できませんでした: $error';
   }
@@ -25738,36 +25350,6 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String notificationTaskFailedBody(String title, String error) {
     return '$title が失敗しました: $error';
   }
-
-  @override
-  String notificationGroupSummary(
-    String typeLabel,
-    int completedCount,
-    int failedCount,
-  ) {
-    return '$typeLabel: 完了 $completedCount 件、失敗 $failedCount 件';
-  }
-
-  @override
-  String get notificationSystemTypeTask => 'タスク';
-
-  @override
-  String get notificationSystemTypeSynthesis => '音声合成';
-
-  @override
-  String get notificationSystemTypeDownload => 'ダウンロード';
-
-  @override
-  String get notificationSystemTypeFlow => 'フロー';
-
-  @override
-  String get notificationSystemTypeConversation => '会話';
-
-  @override
-  String get notificationSystemTypeUnknown => 'タスク';
-
-  @override
-  String get notificationTaskFlowInterrupted => 'このフローは中断されました。手動で復旧してください。';
 
   @override
   String get notificationUnknownError => '不明なエラー';
@@ -28303,284 +27885,6 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get mermaidWorkspaceReadmodel => '読み取りモデル';
-
-  @override
-  String get systemNotificationsTitle => 'システム通知';
-
-  @override
-  String get systemNotificationsDescription =>
-      'Stroom がバックグラウンドにあるとき、またはアプリ内通知がオフのときにシステム通知を使用します。';
-
-  @override
-  String get notificationInboxHeading => '未読の通知';
-
-  @override
-  String get notificationInboxRead => '既読にする';
-
-  @override
-  String get notificationInboxReadAll => 'すべて既読にする';
-
-  @override
-  String get notificationInboxOpenTask => 'タスクを開く';
-
-  @override
-  String get notificationConversationReplySuccess => 'アシスタントから返信がありました';
-
-  @override
-  String get notificationConversationReplyFailed => '返信に失敗しました';
-
-  @override
-  String get notificationInboxOpenConversation => '会話を開く';
-
-  @override
-  String get notificationInboxOpenResult => '結果を開く';
-
-  @override
-  String get notificationInboxPreview => '通知をプレビュー';
-
-  @override
-  String get notificationInboxNewItems => '新しい通知';
-
-  @override
-  String get notificationSettingsInAppSection => 'アプリ内通知';
-
-  @override
-  String get notificationSettingsInAppTitle => 'Stroom 内でタスクの更新を表示';
-
-  @override
-  String get notificationSettingsInAppDescription =>
-      'タスクの更新をアプリ内の島、フローティングボール、未読リストに表示します。';
-
-  @override
-  String get notificationReadArchiveTitle => '既読履歴';
-
-  @override
-  String get notificationReadArchiveEmpty => '既読の通知はありません。';
-
-  @override
-  String get notificationReadArchiveClear => '履歴を消去';
-
-  @override
-  String get notificationReadArchiveClearTitle => '既読履歴を消去しますか？';
-
-  @override
-  String get notificationReadArchiveClearMessage => '保存された既読通知の記録をすべて削除します。';
-
-  @override
-  String get notificationReadArchiveCancel => 'キャンセル';
-
-  @override
-  String get notificationReadArchiveTask => 'タスク';
-
-  @override
-  String get notificationReadArchiveSynthesis => '音声合成';
-
-  @override
-  String get notificationReadArchiveCatCatch => 'CatCatch';
-
-  @override
-  String get notificationReadArchiveTaskFlow => 'タスクフロー';
-
-  @override
-  String get notificationReadArchiveConversation => '会話';
-
-  @override
-  String get notificationReadArchiveUnknown => '通知';
-
-  @override
-  String get notificationReadArchiveSucceeded => '成功';
-
-  @override
-  String get notificationReadArchiveFailed => '失敗';
-
-  @override
-  String get notificationReadArchiveOpen => '開く';
-
-  @override
-  String get notificationReadArchiveOpenUnavailable => 'この通知は利用できなくなりました。';
-
-  @override
-  String notificationReadArchiveSavedCount(int count) {
-    return '保存済み通知 $count 件';
-  }
-
-  @override
-  String get notificationReadArchiveClearFailed =>
-      '既読履歴を消去できませんでした。もう一度お試しください。';
-
-  @override
-  String notificationActiveTaskCount(int count) {
-    return '実行中のタスク: $count';
-  }
-
-  @override
-  String get assistantMarketLocalTemplates => 'ローカルテンプレート';
-
-  @override
-  String get assistantImportCurrentSkills => '現在のスキル';
-
-  @override
-  String get assistantImportNewSkills => '新しいスキル';
-
-  @override
-  String get assistantImportNoSkills => 'スキルなし';
-
-  @override
-  String get builtInPromptSearch => '組み込みアシスタントを検索';
-
-  @override
-  String get builtInPromptCategoryAll => 'すべて';
-
-  @override
-  String get builtInPromptCategoryProgramming => 'プログラミング';
-
-  @override
-  String get builtInPromptCategoryLanguages => '言語';
-
-  @override
-  String get builtInPromptCategoryWriting => '文章作成';
-
-  @override
-  String get builtInPromptCategoryLearning => '学習';
-
-  @override
-  String get builtInPromptAlreadyAdded => '追加済み';
-
-  @override
-  String get builtInPromptCreateCopy => 'コピーを作成';
-
-  @override
-  String builtInPromptAddedSnackbar(Object name) {
-    return '$nameを追加しました';
-  }
-
-  @override
-  String get builtInPromptAddFailed => 'アシスタントを追加できませんでした。もう一度お試しください。';
-
-  @override
-  String get chatAttachmentTrayExpand => '添付ファイルを展開';
-
-  @override
-  String get chatAttachmentTrayCollapse => '添付ファイルを折りたたむ';
-
-  @override
-  String chatAttachmentTrayImageCount(num count) {
-    return '$count 枚の画像';
-  }
-
-  @override
-  String chatAttachmentTrayVideoCount(num count) {
-    return '$count 本の動画';
-  }
-
-  @override
-  String chatAttachmentTrayAudioCount(num count) {
-    return '$count 個の音声ファイル';
-  }
-
-  @override
-  String chatAttachmentTrayFileCount(num count) {
-    return '$count 個のファイル';
-  }
-
-  @override
-  String chatAttachmentTraySelected(Object count) {
-    return '選択した添付ファイル · $count';
-  }
-
-  @override
-  String get chatAttachmentDetails => '添付ファイルの詳細';
-
-  @override
-  String get chatSelectText => 'テキストを選択';
-
-  @override
-  String get chatToolRead => '読み込み';
-
-  @override
-  String get chatToolWrite => '書き込み';
-
-  @override
-  String get chatToolRun => '実行';
-
-  @override
-  String get chatToolFetch => '取得';
-
-  @override
-  String get chatToolUpdateTasks => 'タスクを更新';
-
-  @override
-  String get chatToolViewTasks => 'タスクを表示';
-
-  @override
-  String chatTurnSteps(int count) {
-    return '$count ステップ';
-  }
-
-  @override
-  String chatTurnTokens(int count, String value) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$value トークン',
-      one: '$value トークン',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String chatTurnToolCalls(int count) {
-    return 'ツール呼び出し $count 回';
-  }
-
-  @override
-  String chatTurnMessages(int count) {
-    return 'メッセージ $count 件';
-  }
-
-  @override
-  String chatTurnThoughts(int count) {
-    return '思考 $count 件';
-  }
-
-  @override
-  String get chatFavorites => 'お気に入り';
-
-  @override
-  String get chatNoFavorites => 'お気に入りはありません。モデルにスターを付けるとここに追加されます。';
-
-  @override
-  String get chatAllProviders => 'すべてのプロバイダー';
-
-  @override
-  String get chatAssistants => 'アシスタント';
-
-  @override
-  String get chatTopics => 'トピック';
-
-  @override
-  String get chatManageTopics => 'トピックを管理';
-
-  @override
-  String get chatAddMenu => '添付と設定';
-
-  @override
-  String get chatTopicsPinned => 'ピン留め';
-
-  @override
-  String get chatTopicsToday => '今日';
-
-  @override
-  String get chatTopicsYesterday => '昨日';
-
-  @override
-  String get chatAssistantRail => 'アシスタントのサイドバー';
-
-  @override
-  String get chatAssistantNames => 'アシスタント名一覧';
-
-  @override
-  String get chatDraftUnavailable => '会話を利用できません。閉じる前にテキストをコピーしてください。';
 
   @override
   String get chatSkills => 'スキル';

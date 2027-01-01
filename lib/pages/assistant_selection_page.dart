@@ -3,14 +3,12 @@ import '../services/assistant_tool_policy.dart'
     show reconcileAssistantSkillSelection;
 import 'dart:convert';
 import 'dart:math' as math;
-import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show listEquals, setEquals;
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/widgets/stroom_menu_style.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:stroom/widgets/island_feedback.dart';
 
 import '../models/assistant.dart';
 import '../providers/assistant_provider.dart';

@@ -83,8 +83,7 @@ class _FixedErrorUpdateNotifier extends UpdateNotifier {
   }
 
   @override
-  Future<void> checkForUpdate(
-      {bool silent = false, bool manual = true}) async {}
+  Future<void> checkForUpdate({bool silent = false}) async {}
 }
 
 class _BlockingInitialPrefsReadStore extends InMemorySharedPreferencesStore {
@@ -448,9 +447,8 @@ void main() {
     await tester.tap(find.text(strings.notificationSettingsRequestPermission));
     await tester.pumpAndSettle();
 
-    const systemToggle = ValueKey('system-notification-toggle');
-    expect(find.byKey(systemToggle), findsOneWidget);
-    expect(tester.widget<Switch>(find.byKey(systemToggle)).value, isFalse);
+    expect(find.byType(Switch), findsOneWidget);
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getBool('notifications_enabled'), isFalse);
     final notificationService = NotificationService();
@@ -564,16 +562,15 @@ void main() {
     await prefsStore.initialReadStarted.future;
     await tester.pump();
 
-    const systemToggle = ValueKey('system-notification-toggle');
-    final toggle = tester.widget<Switch>(find.byKey(systemToggle));
+    final toggle = tester.widget<Switch>(find.byType(Switch));
     expect(toggle.value, isFalse);
     expect(toggle.onChanged, isNotNull);
 
-    await tester.tap(find.byKey(systemToggle));
+    await tester.tap(find.byType(Switch));
     prefsStore.releaseInitialRead.complete();
     await tester.pumpAndSettle();
 
-    expect(tester.widget<Switch>(find.byKey(systemToggle)).value, isTrue);
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getBool('notifications_enabled'), isTrue);
     final notificationService = NotificationService();
@@ -701,8 +698,7 @@ void main() {
     await prefsStore.initialReadStarted.future;
     await tester.pump();
 
-    const systemToggle = ValueKey('system-notification-toggle');
-    final toggle = tester.widget<Switch>(find.byKey(systemToggle));
+    final toggle = tester.widget<Switch>(find.byType(Switch));
     expect(toggle.onChanged, isNotNull);
     // Hold the save while the initial read completes with the old value.
     toggle.onChanged!(false);
@@ -710,14 +706,14 @@ void main() {
     await prefsStore.notificationWriteStarted.future;
     await tester.pump();
 
-    expect(tester.widget<Switch>(find.byKey(systemToggle)).value, isFalse);
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
 
     prefsStore.releaseNotificationWrite.complete();
     // ignore: invalid_use_of_visible_for_testing_member
     await NotificationService().notificationSettingQueueForTesting;
     await tester.pump();
 
-    expect(tester.widget<Switch>(find.byKey(systemToggle)).value, isFalse);
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getBool('notifications_enabled'), isFalse);
     // ignore: invalid_use_of_visible_for_testing_member
@@ -759,19 +755,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final strings = AppLocalizations.of(
-      tester.element(find.byType(NotificationSettingsPage)),
-    )!;
-    expect(find.text(strings.notificationSettingsPageTitle), findsOneWidget);
-    expect(find.text(strings.notificationSettingsEnvironment), findsOneWidget);
-    final platformGuides =
-        find.text(strings.notificationSettingsPlatformGuides);
-    await tester.scrollUntilVisible(
-      platformGuides,
-      240,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(platformGuides, findsOneWidget);
+    expect(find.text('Notification Permission Settings'), findsOneWidget);
+    expect(find.text('System Environment'), findsOneWidget);
+    expect(find.text('Platform Guide'), findsOneWidget);
   });
 
   testWidgets('notification action labels stay readable in narrow slots', (
@@ -877,15 +863,15 @@ void main() {
       await tester.pump();
       await tester.tap(checkForUpdates);
       await tester.pumpAndSettle();
-      expect(find.text(expectedText), findsAtLeastNWidgets(1));
+      expect(find.text(expectedText), findsOneWidget);
     }
 
     await verifyError(
       const Locale('en', 'US'),
-      'The update check failed. Please try again.',
+      'Network error: connection failed',
     );
     await tester.pumpWidget(const SizedBox.shrink());
-    await verifyError(const Locale('zh', 'CN'), '检查更新失败，请重试。');
+    await verifyError(const Locale('zh', 'CN'), '网络错误：connection failed');
   });
 
   testWidgets('About update entry shows and reopens a background download', (
@@ -960,7 +946,8 @@ void main() {
 
     expect(find.text('Download failed: no network'), findsOneWidget);
     await tester.tap(find.text('Check for Updates'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('Retry download'), findsOneWidget);
   });
 

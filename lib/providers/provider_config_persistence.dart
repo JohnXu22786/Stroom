@@ -810,10 +810,6 @@ extension _ProviderEntriesNotifierPersistenceExt on ProviderEntriesNotifier {
     bool persistMcpGroups = true,
     ProviderEntriesState? stateToPersist,
   }) async {
-    final operation = OperationLog.start(
-      OperationLogModule.storage,
-      OperationLogAction.providerPersist,
-    );
     SharedPreferences? prefs;
     String? previousEntries;
     String? previousGroups;
@@ -948,10 +944,6 @@ extension _ProviderEntriesNotifierPersistenceExt on ProviderEntriesNotifier {
             persistedState.mcpGroups.map((group) => group.toMap()).toList(),
           ),
         );
-        if (!groupsSaved) {
-          partialWrite = true;
-          operation.warn(OperationLogStage.writing);
-        }
         if (rethrowOnFailure && !groupsSaved) {
           throw StateError('Failed to persist provider configuration.');
         }
@@ -965,8 +957,6 @@ extension _ProviderEntriesNotifierPersistenceExt on ProviderEntriesNotifier {
         throw StateError('Failed to persist provider configuration.');
       }
     } catch (e) {
-      if (rethrowOnFailure) operation.warn(OperationLogStage.rollback);
-      operation.fail(e);
       debugPrint('Failed to persist provider entries: $e');
       if (rethrowOnFailure) {
         var rollbackFailed = false;

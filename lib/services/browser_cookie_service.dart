@@ -11,7 +11,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'browser_profile_service.dart';
 import 'storage_service.dart';
-import 'operation_log.dart';
 import '../utils/web_file_store.dart';
 
 /// Service for managing browser cookie retention mode and persistence.
@@ -127,8 +126,7 @@ class BrowserCookieService {
       final prefs = await SharedPreferences.getInstance();
       return prefs.getBool(_retentionKey) ?? false;
     } catch (e) {
-      _discardUnsafeCookieDebugLog(
-          'BrowserCookieService.getRetentionMode error: $e');
+      debugPrint('BrowserCookieService.getRetentionMode error: $e');
       return false;
     }
   }
@@ -143,8 +141,7 @@ class BrowserCookieService {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(_retentionKey, enabled);
     } catch (e) {
-      _discardUnsafeCookieDebugLog(
-          'BrowserCookieService.setRetentionMode error: $e');
+      debugPrint('BrowserCookieService.setRetentionMode error: $e');
     }
   }
 
@@ -278,8 +275,7 @@ class BrowserCookieService {
       final prefs = await SharedPreferences.getInstance();
       return prefs.getBool(_backupRestorePendingKey) ?? false;
     } catch (e) {
-      _discardUnsafeCookieDebugLog(
-          'BrowserCookieService.hasBackupRestorePending error: $e');
+      debugPrint('BrowserCookieService.hasBackupRestorePending error: $e');
       return false;
     }
   }
@@ -292,8 +288,7 @@ class BrowserCookieService {
       if (pending) await prefs.remove(_backupRestorePendingKey);
       return pending;
     } catch (e) {
-      _discardUnsafeCookieDebugLog(
-          'BrowserCookieService.consumeBackupRestorePending error: $e');
+      debugPrint('BrowserCookieService.consumeBackupRestorePending error: $e');
       return false;
     }
   }
@@ -303,8 +298,7 @@ class BrowserCookieService {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_backupRestorePendingKey);
     } catch (e) {
-      _discardUnsafeCookieDebugLog(
-          'BrowserCookieService.clearBackupRestorePending error: $e');
+      debugPrint('BrowserCookieService.clearBackupRestorePending error: $e');
     }
   }
 
@@ -322,8 +316,7 @@ class BrowserCookieService {
       final dir = await AppStorage.directory;
       return p.join(dir, _cookiesFileName);
     } catch (e) {
-      _discardUnsafeCookieDebugLog(
-          'BrowserCookieService._cookiesFilePath error: $e');
+      debugPrint('BrowserCookieService._cookiesFilePath error: $e');
       // Never fall back to a relative path: file operations resolve relative
       // paths against the process CWD (e.g. "/" on Android) and would throw.
       return p.join(Directory.systemTemp.path, _cookiesFileName);
@@ -353,15 +346,8 @@ class BrowserCookieService {
   }
 
   static Future<void> _persistCookiesToFile() async {
-    final operation = OperationLog.start(
-      OperationLogModule.browser,
-      OperationLogAction.save,
-    );
+    if (!await getRetentionMode()) return;
     try {
-      if (!await getRetentionMode()) {
-        operation.cancel();
-        return;
-      }
       final result = await _collectPlatformCookies();
       // If enumeration was impossible (e.g. no visited domains recorded on
       // a platform without getAllCookies), don't overwrite the existing file.
@@ -384,10 +370,8 @@ class BrowserCookieService {
         );
         await _writeCookiesFile(_mergeCookies(fileCookies, collected));
       }
-      if (!result.complete) operation.warn(OperationLogStage.fallback);
-      operation.success();
     } catch (e) {
-      operation.fail(e);
+      debugPrint('BrowserCookieService.persistCookiesToFile error: $e');
     }
   }
 
@@ -431,8 +415,7 @@ class BrowserCookieService {
         );
         return _mergeCookies(persistedCookies, currentCookies);
       } catch (e) {
-        _discardUnsafeCookieDebugLog(
-            'BrowserCookieService.snapshotCookiesForBackup error: $e');
+        debugPrint('BrowserCookieService.snapshotCookiesForBackup error: $e');
         return null;
       }
     });
@@ -470,28 +453,17 @@ class BrowserCookieService {
     bool force = false,
     bool rollbackOnFailure = false,
   }) async {
-    final operation = OperationLog.start(
-      OperationLogModule.browser,
-      OperationLogAction.restore,
-    );
+    if (!force && !await getRetentionMode()) return true;
     try {
-      if (!force && !await getRetentionMode()) {
-        operation.cancel();
-        return true;
-      }
-      final restored = await restoreCookiesFromSnapshot(
+      return await restoreCookiesFromSnapshot(
         await _readCookiesFile(),
         force: true,
         rollbackOnFailure: rollbackOnFailure,
       );
-      if (restored) {
-        operation.success();
-      } else {
-        operation.fail(StateError('cookie restore incomplete'));
-      }
-      return restored;
     } catch (e) {
-      operation.fail(e);
+      debugPrint(
+        'BrowserCookieService.restoreCookiesFromFileChecked error: $e',
+      );
       return false;
     }
   }
@@ -511,7 +483,7 @@ class BrowserCookieService {
       try {
         validateCookieSnapshotForRestore(safeCookies);
       } catch (e) {
-        _discardUnsafeCookieDebugLog(
+        debugPrint(
           'BrowserCookieService.restoreCookiesFromSnapshot invalid snapshot: $e',
         );
         return false;
@@ -579,7 +551,7 @@ class BrowserCookieService {
         }
       } catch (e) {
         allCookiesRestored = false;
-        _discardUnsafeCookieDebugLog(
+        debugPrint(
           'BrowserCookieService.restoreCookiesFromSnapshot: skipping cookie: $e',
         );
         if (rollbackOnFailure) {
@@ -624,7 +596,7 @@ class BrowserCookieService {
       }
       return snapshots;
     } catch (e) {
-      _discardUnsafeCookieDebugLog(
+      debugPrint(
         'BrowserCookieService._captureCookieRestoreRollbackState error: $e',
       );
       return null;
@@ -667,13 +639,13 @@ class BrowserCookieService {
                 ),
               );
         if (!restored) {
-          _discardUnsafeCookieDebugLog(
+          debugPrint(
             'BrowserCookieService._rollbackCookieRestore could not restore '
             'cookie ${target['name']}',
           );
         }
       } catch (e) {
-        _discardUnsafeCookieDebugLog(
+        debugPrint(
           'BrowserCookieService._rollbackCookieRestore error: $e',
         );
       }
@@ -737,16 +709,11 @@ class BrowserCookieService {
   /// Returns empty map if the file doesn't exist or is empty.
   static Future<Map<String, List<Map<String, dynamic>>>>
       getCookiesFromFile() async {
-    final operation = OperationLog.start(
-      OperationLogModule.browser,
-      OperationLogAction.load,
-    );
     try {
       final list = await _readCookiesFile();
-      operation.success();
       return _groupAndSort(list);
     } catch (e) {
-      operation.fail(e);
+      debugPrint('BrowserCookieService.getCookiesFromFile error: $e');
       return {};
     }
   }
@@ -772,38 +739,26 @@ class BrowserCookieService {
   /// are still shown).
   static Future<Map<String, List<Map<String, dynamic>>>>
       getCookiesGrouped() async {
-    final operation = OperationLog.start(
-      OperationLogModule.browser,
-      OperationLogAction.load,
-    );
     final platformCookies = <Map<String, dynamic>>[];
     var platformComplete = false;
-    var platformReadSucceeded = false;
     try {
       final all = await cookiePlatform.getAllCookies();
       platformCookies.addAll(all.map(_cookieToMap));
       platformComplete = true;
-      platformReadSucceeded = true;
     } on UnimplementedError {
       // Android/Windows: no getAllCookies — enumerate per visited domain.
-      try {
-        final successfulHosts = await _collectPerDomainCookies(platformCookies);
-        platformReadSucceeded = successfulHosts.isNotEmpty;
-        operation.warn(OperationLogStage.fallback);
-      } catch (error) {
-        operation.fail(error);
-      }
+      await _collectPerDomainCookies(platformCookies);
     } catch (e) {
-      operation.warn(OperationLogStage.fallback, error: e);
+      debugPrint(
+        'BrowserCookieService.getCookiesGrouped error (CookieManager): $e',
+      );
     }
 
     List<Map<String, dynamic>> fileCookies;
-    var fileReadSucceeded = false;
     try {
       fileCookies = await _readCookiesFile();
-      fileReadSucceeded = true;
     } catch (e) {
-      operation.warn(OperationLogStage.fallback, error: e);
+      debugPrint('BrowserCookieService.getCookiesGrouped read error: $e');
       fileCookies = [];
     }
 
@@ -813,10 +768,6 @@ class BrowserCookieService {
       // session cookies stay in the platform WebView store and are hidden
       // from the browser data settings page.
       return _groupAndSort(_withoutGoogleSessionCookies(platformCookies));
-    }
-    if (!platformReadSucceeded && !fileReadSucceeded) {
-      operation.fail(StateError('cookie sources unavailable'));
-      return {};
     }
     // Partial or failed platform data: merge file + platform (platform wins
     // on conflicts).
@@ -869,7 +820,7 @@ class BrowserCookieService {
                 hostCookies.add(map);
               }
             } catch (e) {
-              _discardUnsafeCookieDebugLog(
+              debugPrint(
                 'BrowserCookieService._collectPerDomainCookies: $url error: $e',
               );
             }
@@ -890,8 +841,7 @@ class BrowserCookieService {
     try {
       await _writeCookiesFile([]);
     } catch (e) {
-      _discardUnsafeCookieDebugLog(
-          'BrowserCookieService.clearPersistedCookies error: $e');
+      debugPrint('BrowserCookieService.clearPersistedCookies error: $e');
     }
   }
 
@@ -911,8 +861,7 @@ class BrowserCookieService {
       await clearPersistedCookies();
       return await clearPlatformCookies();
     } catch (e) {
-      _discardUnsafeCookieDebugLog(
-          'BrowserCookieService.clearAllCookies error: $e');
+      debugPrint('BrowserCookieService.clearAllCookies error: $e');
       return false;
     }
   }
@@ -928,8 +877,7 @@ class BrowserCookieService {
       await clearBackupRestorePending();
       return true;
     } catch (e) {
-      _discardUnsafeCookieDebugLog(
-          'BrowserCookieService.clearPlatformCookies error: $e');
+      debugPrint('BrowserCookieService.clearPlatformCookies error: $e');
       return false;
     }
   }
@@ -962,7 +910,7 @@ class BrowserCookieService {
       try {
         _addCookiePathsForDomain(await _readCookiesFile(), cleanDomain, paths);
       } catch (e) {
-        _discardUnsafeCookieDebugLog(
+        debugPrint(
           'BrowserCookieService.clearCookiesForDomain path read error: $e',
         );
       }
@@ -978,7 +926,7 @@ class BrowserCookieService {
         // Android/Windows do not expose a complete cookie snapshot.
         await _addPathsFromVisitedUrls(cleanDomain, paths);
       } catch (e) {
-        _discardUnsafeCookieDebugLog(
+        debugPrint(
           'BrowserCookieService.clearCookiesForDomain platform read error: $e',
         );
         await _addPathsFromVisitedUrls(cleanDomain, paths);
@@ -1016,8 +964,7 @@ class BrowserCookieService {
 
       return completePlatformSnapshot && results.every((r) => r);
     } catch (e) {
-      _discardUnsafeCookieDebugLog(
-          'BrowserCookieService.clearCookiesForDomain error: $e');
+      debugPrint('BrowserCookieService.clearCookiesForDomain error: $e');
       return false;
     }
   }
@@ -1065,8 +1012,7 @@ class BrowserCookieService {
 
         return results.every((r) => r);
       } catch (e) {
-        _discardUnsafeCookieDebugLog(
-            'BrowserCookieService.deleteCookie error: $e');
+        debugPrint('BrowserCookieService.deleteCookie error: $e');
         return false;
       }
     });
@@ -1194,7 +1140,7 @@ class BrowserCookieService {
             hostForNullDomain: uri.host,
           );
         } catch (e) {
-          _discardUnsafeCookieDebugLog(
+          debugPrint(
             'BrowserCookieService._addPathsFromVisitedUrls: $url error: $e',
           );
         }
@@ -1374,8 +1320,7 @@ class BrowserCookieService {
       });
       await _writeCookiesFile(list);
     } catch (e) {
-      _discardUnsafeCookieDebugLog(
-          'BrowserCookieService._removeDomainFromFile error: $e');
+      debugPrint('BrowserCookieService._removeDomainFromFile error: $e');
     }
   }
 
@@ -1399,8 +1344,7 @@ class BrowserCookieService {
       });
       await _writeCookiesFile(list);
     } catch (e) {
-      _discardUnsafeCookieDebugLog(
-          'BrowserCookieService._removeCookieFromFile error: $e');
+      debugPrint('BrowserCookieService._removeCookieFromFile error: $e');
     }
   }
 
@@ -1594,5 +1538,3 @@ class _AndroidLikeCookiePlatform implements CookiePlatform {
   @override
   Future<bool> deleteAllCookies() async => true;
 }
-
-void _discardUnsafeCookieDebugLog(String _) {}

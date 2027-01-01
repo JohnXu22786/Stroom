@@ -1,7 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:stroom/feedback/stroom_feedback.dart';
-
-import '../widgets/island_feedback.dart';
 import 'package:flutter/foundation.dart' show kIsWeb, debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -78,8 +75,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 
   @override
   void dispose() {
-    _updateCheckFeedback?.dismiss();
-    _updateCheckFeedback = null;
     _scrollController.dispose();
     _searchController.dispose();
     super.dispose();
