@@ -222,16 +222,13 @@ extension _ProviderSettingsPanelTabAsrExt on _ProviderSettingsPanelState {
       ),
       const SizedBox(height: 8),
       Text(
-        _compression == 'auto'
-            ? AppLocalizations.of(context)!.providerCompressionAutoDescription
-            : _compression == 'adpcm'
+        _compression == 'adpcm'
+            ? AppLocalizations.of(context)!.providerCompressionAdpcmDescription
+            : _compression == 'flac'
                 ? AppLocalizations.of(context)!
-                    .providerCompressionAdpcmDescription
-                : _compression == 'flac'
-                    ? AppLocalizations.of(context)!
-                        .providerCompressionFlacDescription
-                    : AppLocalizations.of(context)!
-                        .providerCompressionWavDescription,
+                    .providerCompressionFlacDescription
+                : AppLocalizations.of(context)!
+                    .providerCompressionWavDescription,
         style: TextStyle(
           fontSize: 12,
           color: cs.onSurfaceVariant.withAlpha(180),

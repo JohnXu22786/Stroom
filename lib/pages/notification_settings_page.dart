@@ -21,7 +21,13 @@ import '../widgets/constrained_text.dart';
 /// notifications. The switch is only enabled when the system permission is
 /// granted or provisionally granted.
 class NotificationSettingsPage extends ConsumerStatefulWidget {
-  const NotificationSettingsPage({super.key});
+  const NotificationSettingsPage({
+    super.key,
+    this.footer,
+    this.embedded = false,
+  });
+  final Widget? footer;
+  final bool embedded;
 
   @override
   ConsumerState<NotificationSettingsPage> createState() =>
@@ -325,6 +331,33 @@ class _NotificationSettingsPageState
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final list = ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        _buildSectionHeader(_strings.notificationSettingsEnvironment, theme),
+        const SizedBox(height: 8),
+        _buildPlatformDetectionCard(theme),
+        const SizedBox(height: 24),
+        _buildSectionHeader(
+          _strings.notificationSettingsPermissionSection,
+          theme,
+        ),
+        const SizedBox(height: 8),
+        _buildPermissionStatusCard(theme),
+        if (widget.footer != null) ...[
+          const SizedBox(height: 24),
+          widget.footer!,
+        ],
+        const SizedBox(height: 24),
+        _buildSectionHeader(_strings.notificationSettingsPlatformGuides, theme),
+        const SizedBox(height: 8),
+        _buildDescription(_strings.notificationSettingsGuideIntro, theme),
+        const SizedBox(height: 12),
+        _buildPlatformGuideCard(theme),
+        const SizedBox(height: 24),
+      ],
+    );
+    if (widget.embedded) return list;
     return Scaffold(
       appBar: AppBar(
         title: ConstrainedText(
@@ -334,68 +367,7 @@ class _NotificationSettingsPageState
         ),
         centerTitle: true,
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          _buildSectionHeader(_strings.notificationSettingsEnvironment, theme),
-          const SizedBox(height: 8),
-          _buildPlatformDetectionCard(theme),
-          const SizedBox(height: 24),
-          _buildSectionHeader(
-            _strings.notificationSettingsPermissionSection,
-            theme,
-          ),
-          const SizedBox(height: 8),
-          _buildPermissionStatusCard(theme),
-          const SizedBox(height: 24),
-          _buildSectionHeader(_strings.notificationSettingsInAppSection, theme),
-          const SizedBox(height: 8),
-          _buildInAppNotificationCard(theme),
-          const SizedBox(height: 24),
-          _buildReadArchiveEntry(theme),
-          const SizedBox(height: 24),
-          _buildSectionHeader(
-            _strings.notificationSettingsPlatformGuides,
-            theme,
-          ),
-          const SizedBox(height: 8),
-          _buildDescription(_strings.notificationSettingsGuideIntro, theme),
-          const SizedBox(height: 12),
-          _buildPlatformGuideCard(theme),
-          if (kDebugMode) ...[
-            const SizedBox(height: 12),
-            Card(
-              child: ListTile(
-                key: const ValueKey('notification-feedback-lab-entry'),
-                leading: Icon(Icons.science_outlined,
-                    color: theme.colorScheme.primary),
-                title: ConstrainedText(
-                    Localizations.localeOf(context).languageCode == 'zh'
-                        ? '开发者通知演示'
-                        : 'Developer feedback lab',
-                    maxLines: 1),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () async {
-                  final visible =
-                      ref.read(notificationLabVisibleProvider.notifier);
-                  if (visible.state) return;
-                  final route = MaterialPageRoute<void>(
-                    builder: (_) => const NotificationFeedbackLabPage(),
-                  );
-                  visible.state = true;
-                  try {
-                    await Navigator.of(context).push<void>(route);
-                    await route.completed;
-                  } finally {
-                    if (visible.mounted) visible.state = false;
-                  }
-                },
-              ),
-            ),
-          ],
-          const SizedBox(height: 24),
-        ],
-      ),
+      body: list,
     );
   }
 

@@ -7,6 +7,91 @@ part of 'chat_page.dart';
 // ignore_for_file: invalid_use_of_protected_member
 
 extension _ChatPageModelsExt on _ChatPageState {
+  Assistant? _assistantForNextRequest() {
+    final conversationId = ref.read(activeConversationIdProvider);
+    final conversation = conversationId == null
+        ? null
+        : ref
+            .read(conversationsProvider)
+            .where((item) => item.id == conversationId)
+            .firstOrNull;
+    return resolveAssistantForSend(
+      conversationAssistantId: conversation?.assistantId,
+      sessionAssistant: ref.read(selectedAssistantProvider),
+      assistants: ref.read(assistantProvider),
+    );
+  }
+
+  (String, String, String)? _effectiveRoutedModelIdentity() =>
+      _adapter.routedModelIdentityForAssistant(
+        _assistantForNextRequest(),
+        ref.read(providerEntriesProvider),
+      );
+
+  String? get _effectiveNextRequestAccountName {
+    final conversationId = ref.read(activeConversationIdProvider);
+    if (conversationId == null ||
+        _nextRequestAccountConversationId != conversationId ||
+        _nextRequestAccountModelIdentity != _effectiveRoutedModelIdentity()) {
+      return null;
+    }
+    return _nextRequestAccountName;
+  }
+
+  Future<void> _chooseAccountOverride() async {
+    final conversationId = ref.read(activeConversationIdProvider);
+    final entriesState = ref.read(providerEntriesProvider);
+    final assistant = _assistantForNextRequest();
+    final modelIdentity = _effectiveRoutedModelIdentity();
+    if (modelIdentity == null) return;
+    final accounts = await _adapter.routedAccountChoicesForAssistant(
+      assistant,
+      entriesState,
+    );
+    if (!mounted ||
+        accounts.isEmpty ||
+        ref.read(activeConversationIdProvider) != conversationId ||
+        _effectiveRoutedModelIdentity() != modelIdentity) {
+      return;
+    }
+    final currentAccountId =
+        _nextRequestAccountConversationId == conversationId &&
+                _nextRequestAccountModelIdentity == modelIdentity
+            ? _nextRequestAccountId
+            : null;
+    final selectedAccountId = await showDialog<String>(
+      context: context,
+      builder: (_) => ChatAccountOverrideDialog(
+        accounts: [
+          for (final account in accounts)
+            ChatAccountOverrideChoice(
+              id: account.id,
+              name: account.displayName,
+              connectorType: account.connectorType,
+            ),
+        ],
+        selectedAccountId: currentAccountId,
+      ),
+    );
+    if (selectedAccountId == null ||
+        !mounted ||
+        ref.read(activeConversationIdProvider) != conversationId ||
+        _effectiveRoutedModelIdentity() != modelIdentity) {
+      return;
+    }
+    final selectedAccount = accounts
+        .where((account) => account.id == selectedAccountId)
+        .firstOrNull;
+    setState(() {
+      _nextRequestAccountId = selectedAccount?.id;
+      _nextRequestAccountName = selectedAccount?.displayName;
+      _nextRequestAccountConversationId =
+          selectedAccount == null ? null : conversationId;
+      _nextRequestAccountModelIdentity =
+          selectedAccount == null ? null : modelIdentity;
+    });
+  }
+
   void _configureAdapter() {
     final entriesState = ref.read(providerEntriesProvider);
     _adapter.configure(entriesState);
@@ -30,6 +115,24 @@ extension _ChatPageModelsExt on _ChatPageState {
     _selectedModelIndex = idx >= 0 ? idx : 0;
   }
 
+  Future<void> _reloadModelOrder() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (!mounted) return;
+      final names = prefs.getStringList('model_order');
+      final identities = prefs.getStringList('model_order_identities');
+      if (listEquals(names, _savedModelOrder) &&
+          listEquals(identities, _savedModelIdentityOrder)) return;
+      setState(() {
+        _savedModelOrder = names;
+        _savedModelIdentityOrder = identities;
+        _recalculateSelectedModelIndex();
+      });
+    } catch (e) {
+      debugPrint('Failed to reload model order: $e');
+    }
+  }
+
   void _navigateToProviderConfig() {
     final entriesState = ref.read(providerEntriesProvider);
     final llmEntry =
@@ -43,22 +146,7 @@ extension _ChatPageModelsExt on _ChatPageState {
       )
           .then((_) async {
         if (!mounted) return;
-        // 供应商页面的模型列表可能与这里共享拖动排序（model_order），
-        // 返回时必须先重新加载保存的顺序，再按新顺序重算选中索引。
-        try {
-          final prefs = await SharedPreferences.getInstance();
-          if (!mounted) return;
-          final savedIdentityOrder = prefs.getStringList(
-            'model_order_identities',
-          );
-          final savedOrder = prefs.getStringList('model_order');
-          setState(() {
-            _savedModelOrder = savedOrder;
-            _savedModelIdentityOrder = savedIdentityOrder;
-          });
-        } catch (e) {
-          debugPrint('_navigateToProviderConfig reload order failed: $e');
-        }
+        await _reloadModelOrder();
         if (mounted) _configureAdapter();
       });
     }
@@ -138,6 +226,7 @@ extension _ChatPageModelsExt on _ChatPageState {
 
     final model = models[idx];
     final selectedName = model.displayName;
+    final previousRoutedModelIdentity = _effectiveRoutedModelIdentity();
     _adapter.selectModel(entriesState, model.configIndex, model.modelIndex);
     setState(() => _selectedModelIndex = idx);
     _applyRememberedEffortForCurrentModel();
@@ -326,9 +415,10 @@ extension _ChatPageModelsExt on _ChatPageState {
     final availableModels = _adapter.availableModels(entriesState);
     List<String>? normalizedIdentityOrder = savedIdentityOrder;
     if (savedIdentityOrder != null && savedIdentityOrder.isNotEmpty) {
-      final legacyNamesByConfig = legacyProviderNamesByConfig(
-        [...savedIdentityAliases, ...savedIdentityOrder],
-      );
+      final legacyNamesByConfig = legacyProviderNamesByConfig([
+        ...savedIdentityAliases,
+        ...savedIdentityOrder,
+      ]);
       final hasMatchingIdentity = availableModels.any((model) {
         return savedIdentityOrder.any(
           (identity) => providerModelIdentityMatchesInModels(
@@ -518,12 +608,10 @@ extension _ChatPageModelsExt on _ChatPageState {
     }
 
     final models = _adapter.availableModels(ref.read(providerEntriesProvider));
-    final legacyNamesByConfig = legacyProviderNamesByConfig(
-      [
-        ...?prefs.getStringList(providerModelIdentityAliasesPreferenceKey),
-        ...?prefs.getStringList('model_order_identities'),
-      ],
-    );
+    final legacyNamesByConfig = legacyProviderNamesByConfig([
+      ...?prefs.getStringList(providerModelIdentityAliasesPreferenceKey),
+      ...?prefs.getStringList('model_order_identities'),
+    ]);
     final migratedKeys = <String>{};
     var changed = false;
     for (final model in models) {
@@ -579,20 +667,69 @@ extension _ChatPageModelsExt on _ChatPageState {
     return ChatComposerWidget(
       onParameterEdit: _editParameter,
       conversationId: activeId,
+      assistantId: composerAssistant?.id,
+      skillIds: composerSkillIds,
+      assistantSkills: composerAssistant?.skills ?? const [],
       initialDraftText: currentDraftText,
       initialDraftAttachments: currentDraftAttachments,
+      initialDraftInlineReferences: activeId == null
+          ? const []
+          : ref
+                  .read(conversationsProvider)
+                  .where((c) => c.id == activeId)
+                  .firstOrNull
+                  ?.draftInlineReferences ??
+              const [],
       onSend: _onMessageSend,
-      onStop: _stopStreaming,
       onPreviewAttachment: _showAttachmentPreview,
-      mcpTools: _adapter.getAllToolDefinitions(),
-      enabledTools: ref.watch(enabledToolNamesProvider),
-      onEnabledToolsChanged: (tools) {
-        ref.read(enabledToolNamesProvider.notifier).state = tools;
-        _saveEnabledToolsToConversation();
+      canSubmit: () =>
+          mounted &&
+          !_isModifyingHistory &&
+          activeId == ref.read(activeConversationIdProvider) &&
+          (activeId == null || !_pendingSendConvIds.contains(activeId)),
+      onStop: _stopStreaming,
+      onSendWithSkillIds: (text, attachments, skillIds) async {
+        final result = await _onMessageSend(
+          text,
+          attachments,
+          manualSkillIds: skillIds,
+        );
+        return result != null &&
+            !result.cancelled &&
+            !result.failed &&
+            result.assistantMessage?.isError != true;
       },
+      onSendWithReferences:
+          (text, attachments, skillIds, toolNames, inlineReferences) async {
+        final result = await _onMessageSend(
+          text,
+          attachments,
+          manualSkillIds: skillIds,
+          referencedToolNames: toolNames,
+          inlineReferences: inlineReferences,
+        );
+        return result != null &&
+            !result.cancelled &&
+            !result.failed &&
+            result.assistantMessage?.isError != true;
+      },
+      mcpTools: composerTools.where((tool) {
+        final configId = _adapter.mcpConfigIdForToolName(tool.name) ??
+            mcpConfigIdForToolName(tool.name, entriesState);
+        return configId != null && tool.name != kLoadSkillToolName;
+      }).toList(growable: false),
+      enabledTools: const {},
+      onEnabledToolsChanged: (_) {},
+      availableModels: _orderedAvailableModels(
+        ref.watch(providerEntriesProvider),
+      ),
       modelNames: _getModelNames(),
       modelIdentities: _getModelIdentities(),
       selectedModelIndex: _selectedModelIndex,
+      onAccountOverrideTap: _effectiveRoutedModelIdentity() != null
+          ? _chooseAccountOverride
+          : null,
+      accountOverrideName: _effectiveNextRequestAccountName,
       onModelSelected: _onModelSelected,
       onModelIdentitySelected: _onModelIdentitySelected,
       onModelsReordered: _onModelsReordered,
@@ -603,7 +740,12 @@ extension _ChatPageModelsExt on _ChatPageState {
       editingMessageId: _editingMessageId,
       editingMessageText: _editingMessageText,
       editingMessageAttachments: _editingMessageAttachments,
-      onEditSend: _handleEditSend,
+      editingReferencedSkillIds: _editingReferencedSkillIds,
+      editingInlineReferences: _editingInlineReferences,
+      editingReferencedSkillNames: _editingReferencedSkillNames,
+      editingManualSkillContentSnapshots: _editingManualSkillContentSnapshots,
+      editingReferencedToolNames: _editingReferencedToolNames,
+      onEditSendWithReferences: _handleEditSend,
       onEditCancel: _handleEditCancel,
       showEditWarningOnEntry: _showEditWarningOnEntry,
       editWarningArmCount: _editWarningArmCount,

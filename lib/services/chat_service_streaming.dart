@@ -26,7 +26,9 @@ extension ChatServiceStreamingExt on ChatService {
       'sendStream 开始: ${userMessage.length} 字符',
     );
     cancel();
+    _lastMediaAttachments.clear();
     _isCancelledByUser = false;
+    _loadedSkillIds.clear();
     _reasoningBuffer.clear();
 
     final cancelToken = CancelToken();
@@ -146,6 +148,10 @@ extension ChatServiceStreamingExt on ChatService {
           isCancelled: () => cancelToken.isCancelled,
         ).listen(
           (event) {
+            _recordInputTranscript(history, event.inputTranscript);
+            if (event.mediaAttachments?.isNotEmpty == true) {
+              _lastMediaAttachments.addAll(event.mediaAttachments!);
+            }
             if (event.isReasoning) {
               _reasoningBuffer.write(event.text);
             } else if (event.usage != null) {
@@ -209,6 +215,8 @@ extension ChatServiceStreamingExt on ChatService {
     Map<String, String> reasoningParamValues = const {},
     Map<String, String>? customParamValues,
     List<ToolDefinition> tools = const [],
+    List<String> manualSkillIds = const [],
+    String skillPrompt = '',
     void Function()? onToolCallIntent,
     void Function(String text)? onTextDelta,
     void Function(Map<String, dynamic> body)? onRequestBody,
@@ -219,10 +227,30 @@ extension ChatServiceStreamingExt on ChatService {
       'ChatService',
       'sendStreamWithTools 开始: ${userMessage.length} 字符',
     );
+    _lastMediaAttachments.clear();
     _isCancelledByUser = false;
+    _loadedSkillIds.clear();
+    _manualSkillIds = Set<String>.unmodifiable(manualSkillIds);
+    _skillContentsForRedaction
+      ..clear()
+      ..addAll(skillPrompt.trim().isEmpty ? const [] : [skillPrompt.trim()]);
+    final requestHistory = appendSkillSnapshotsToRequestHistory(
+      history,
+      allowedSkillIds: _authorizedSkillIds,
+      availableToolNames: tools.map((tool) => tool.name).toSet(),
+    );
+    for (final message in requestHistory) {
+      _skillContentsForRedaction
+        ..addAll(message.manualSkillContentSnapshots.values)
+        ..addAll(
+          message.toolCalls
+                  ?.map((call) => call.skillContentSnapshot)
+                  .whereType<String>() ??
+              const <String>[],
+        );
+    }
     _reasoningBuffer.clear();
     _contentBuffer.clear();
-    _lastReasoningLength = 0;
     _thinkingSignature = '';
 
     Completer<void>? pendingRoundBoundary;
@@ -277,7 +305,7 @@ extension ChatServiceStreamingExt on ChatService {
         late final ProtocolRequest req;
         try {
           req = await _protocol.buildRequest(
-            history: history,
+            history: requestHistory,
             assistantPrompt: _assistantPrompt,
             contextSummary: _contextSummary,
             toolOutputMaxChars: toolOutputMaxChars,
@@ -347,7 +375,12 @@ extension ChatServiceStreamingExt on ChatService {
           requestLimit,
           _protocol.name == 'anthropic' ? 'Anthropic' : 'OpenAI',
         );
-        onRequestBody?.call(_lastRequestBody!);
+        onRequestBody?.call(
+          SkillToolService.redactRequestBody(
+            _lastRequestBody!,
+            _skillContentsForRedaction,
+          ),
+        );
         int loopProtection = 0;
         // ── 工具循环上限 ──
         // maxToolCalls = 单条用户消息内模型 API 请求（步骤）的最大次数。
@@ -439,6 +472,21 @@ extension ChatServiceStreamingExt on ChatService {
               if (event.thinkingSignature != null &&
                   event.thinkingSignature!.isNotEmpty) {
                 _thinkingSignature = event.thinkingSignature!;
+              }
+              final transcript = event.inputTranscript?.trim();
+              if (transcript != null && transcript.isNotEmpty) {
+                _recordInputTranscript(history, transcript);
+                controller.add(InputTranscriptEvent(transcript));
+              }
+              final mediaAttachments = event.mediaAttachments;
+              if (mediaAttachments != null && mediaAttachments.isNotEmpty) {
+                _lastMediaAttachments.addAll(mediaAttachments);
+                controller.add(
+                  MediaAttachmentsEvent(
+                    mediaAttachments,
+                    contentOrder: event.contentOrder,
+                  ),
+                );
               }
               if (event.images != null) {
                 for (final image in event.images!) {
@@ -558,6 +606,8 @@ extension ChatServiceStreamingExt on ChatService {
           // 注意：并行后取消只能丢弃结果，不能取消已启动的工具——
           // 已启动的工具副作用（文件写入/外部调用）会执行完毕。
           final pendingResults = <Future<String>>[];
+          final loadedSkillIdsByCallId = <String, String>{};
+          final loadedSkillNamesByCallId = <String, String>{};
 
           for (final tc in toolCallRefs) {
             if (_isCancelledByUser) break;
@@ -584,7 +634,16 @@ extension ChatServiceStreamingExt on ChatService {
 
             controller.add(ToolCallStartEvent(toolCallData));
             neutralCalls.add(neutral);
-            pendingResults.add(_runTool(name, parsedArgs));
+            pendingResults.add(
+              _runTool(
+                name,
+                parsedArgs,
+                onSkillLoaded: (id, skillName) {
+                  loadedSkillIdsByCallId[neutral.id] = id;
+                  loadedSkillNamesByCallId[neutral.id] = skillName;
+                },
+              ),
+            );
           }
 
           // 执行期间被取消：跳过 complete 事件（controller 已关闭，
@@ -596,8 +655,20 @@ extension ChatServiceStreamingExt on ChatService {
             final executed = await Future.wait(pendingResults);
             for (var i = 0; i < neutralCalls.length; i++) {
               if (_isCancelledByUser || controller.isClosed) break;
+              final storedResult = neutralCalls[i].name == kLoadSkillToolName
+                  ? SkillToolService.historySafeResult(executed[i])
+                  : executed[i];
+              final skillId = loadedSkillIdsByCallId[neutralCalls[i].id];
               controller.add(
-                ToolCallCompleteEvent(neutralCalls[i].id, executed[i]),
+                ToolCallCompleteEvent(
+                  neutralCalls[i].id,
+                  storedResult,
+                  loadedSkillId: skillId,
+                  loadedSkillName: loadedSkillNamesByCallId[neutralCalls[i].id],
+                  skillContentSnapshot: skillId == null ? null : executed[i],
+                  isError: neutralCalls[i].name == kLoadSkillToolName &&
+                      skillId == null,
+                ),
               );
               results.add(
                 ToolCallResult(
@@ -643,7 +714,6 @@ extension ChatServiceStreamingExt on ChatService {
           // Reset per-round buffers for the next iteration
           _contentBuffer.clear();
           roundReasoningBuffer?.clear();
-          _lastReasoningLength = _reasoningBuffer.length;
           _thinkingSignature = '';
           // 本轮完整执行且未提前退出（工具已执行、消息已追加）。
           lastRoundHadToolCalls = true;
@@ -684,8 +754,15 @@ extension ChatServiceStreamingExt on ChatService {
   void _releaseResponseBuffers() {
     _contentBuffer.clear();
     _reasoningBuffer.clear();
-    _lastReasoningLength = 0;
     _thinkingSignature = '';
+  }
+
+  void _recordInputTranscript(List<ChatMessage> history, String? input) {
+    final transcript = input?.trim();
+    if (transcript == null || transcript.isEmpty) return;
+    final index = history.lastIndexWhere((message) => message.role == 'user');
+    if (index < 0) return;
+    history[index] = history[index].withInputTranscript(transcript);
   }
 
   String get reasoningContent => _reasoningBuffer.toString();
@@ -699,10 +776,14 @@ extension ChatServiceStreamingExt on ChatService {
   /// Never throws: the returned future always completes with a result
   /// string, so [Future.wait] on the batch can't fail as a whole and one
   /// failing tool doesn't abort its siblings.
-  Future<String> _runTool(String name, Map<String, dynamic> args) async {
+  Future<String> _runTool(
+    String name,
+    Map<String, dynamic> args, {
+    void Function(String id, String name)? onSkillLoaded,
+  }) async {
     String result;
     try {
-      result = await _executeTool(name, args);
+      result = await _executeTool(name, args, onSkillLoaded: onSkillLoaded);
     } catch (e) {
       result = 'Error: $e';
     }

@@ -187,7 +187,9 @@ extension _ProviderEntriesNotifierPersistenceExt on ProviderEntriesNotifier {
           'id': 'migrated_llm',
           'type': 'llm',
           'name': 'LLM供应商',
-          'configs': migratedConfigs.map((c) => c.toMap()).toList(),
+          'configs': migratedConfigs
+              .map((config) => config.toCredentialMigrationMap())
+              .toList(),
         });
 
         legacyConfigsPersisted = await prefs.setString(
@@ -227,11 +229,12 @@ extension _ProviderEntriesNotifierPersistenceExt on ProviderEntriesNotifier {
               ? rawConfigs
               : parsedEntry.configs
                   .map((config) =>
-                      _legacyProviderEntryConfig(existingEntry, config).toMap())
+                      _legacyProviderEntryConfig(existingEntry, config)
+                          .toCredentialMigrationMap())
                   .toList();
           configs.addAll(
             unrepresentedConfigs.map<Map<String, dynamic>>(
-              (config) => config.toMap(),
+              (config) => config.toCredentialMigrationMap(),
             ),
           );
           existingEntry['configs'] = configs;
@@ -653,9 +656,31 @@ extension _ProviderEntriesNotifierPersistenceExt on ProviderEntriesNotifier {
           final idx = mcpEntry.configs.indexOf(existing);
           if (idx >= 0) {
             // Preserve user's API key if they had one
-            final updatedConfig = builtinConfig.copy();
-            updatedConfig.groupId = existing.groupId ?? updatedConfig.groupId;
-            final oldApiKey = _extractApiKeyFromConfig(existing);
+            // A protocol upgrade must not invalidate assistant exclusions
+            // or reactivate a service the user explicitly disabled.
+            final updatedConfig = ProviderConfigItem.fromMap({
+              ...builtinConfig.toMap(),
+              'id': existing.id,
+              'enabled': existing.enabled,
+            });
+            // Secure migration may already have moved this service's key out
+            // of typeConfig and hydrated it into the in-memory config. Keep
+            // its reference and key while upgrading the public preset row.
+            updatedConfig.credentialRef = existing.credentialRef;
+            updatedConfig.key = existing.key;
+            updatedConfig.groupId =
+                existing.groupId == builtinMcpServicesGroupId &&
+                        oldTypeConfig['isVendor'] == true &&
+                        builtinConfig.groupId == builtinSearchMcpGroupId
+                    ? builtinSearchMcpGroupId
+                    : existing.groupId ?? updatedConfig.groupId;
+            if (oldTypeConfig['headers'] is Map) {
+              updatedConfig.models[0].typeConfig['headers'] =
+                  Map<String, dynamic>.from(oldTypeConfig['headers'] as Map);
+            }
+            final extractedApiKey = _extractApiKeyFromConfig(existing);
+            final oldApiKey =
+                extractedApiKey.isNotEmpty ? extractedApiKey : existing.key;
             if (oldApiKey.isNotEmpty) {
               updatedConfig.models[0].typeConfig['apiKey'] = oldApiKey;
               // Also update headers/env with the old key
@@ -671,6 +696,13 @@ extension _ProviderEntriesNotifierPersistenceExt on ProviderEntriesNotifier {
             changed = true;
           }
         } else {
+          // Keep the same row for the description backfill below.
+          if (existing.groupId == builtinMcpServicesGroupId &&
+              oldTypeConfig['isVendor'] == true &&
+              builtinConfig.groupId == builtinSearchMcpGroupId) {
+            existing.groupId = builtinSearchMcpGroupId;
+            changed = true;
+          }
           // 补充缺失的描述信息（新添加字段）
           final oldDesc = oldTypeConfig['description'] as String?;
           final newDesc = newTypeConfig['description'] as String?;
@@ -785,9 +817,10 @@ extension _ProviderEntriesNotifierPersistenceExt on ProviderEntriesNotifier {
     SharedPreferences? prefs;
     String? previousEntries;
     String? previousGroups;
+    List<String>? previousDisabledBuiltinTools;
     var attemptedEntriesWrite = false;
     var attemptedGroupsWrite = false;
-    var partialWrite = false;
+    var attemptedDisabledBuiltinToolsWrite = false;
     try {
       prefs = await SharedPreferences.getInstance();
       final pendingCorruptEntries = _corruptProviderEntriesAwaitingBackup;
@@ -808,18 +841,104 @@ extension _ProviderEntriesNotifierPersistenceExt on ProviderEntriesNotifier {
         if (persistMcpGroups) {
           previousGroups = prefs.getString('mcp_provider_groups');
         }
+        previousDisabledBuiltinTools =
+            prefs.getStringList('disabled_builtin_tool_names');
       }
-      final persistedState = stateToPersist ?? state;
-      final json =
-          jsonEncode(persistedState.entries.map((e) => e.toMap()).toList());
-      attemptedEntriesWrite = true;
-      final entriesSaved = await prefs.setString('provider_entries', json);
-      if (!entriesSaved) {
-        partialWrite = true;
-        operation.warn(OperationLogStage.writing);
+      final currentEntries = prefs.getString('provider_entries');
+      if (_providerEntriesSourceUnreadable) {
+        _reloadBeforeNextMutation = true;
+        throw StateError('Stored provider entries require recovery.');
       }
-      if (rethrowOnFailure && !entriesSaved) {
-        throw StateError('Failed to persist provider configuration.');
+      if (currentEntries != _loadedProviderEntriesSourceJson) {
+        _reloadBeforeNextMutation = true;
+        _providerEntriesSourceConflictGeneration++;
+        throw StateError('Provider settings changed since they were loaded.');
+      }
+
+      final targetState = stateToPersist ?? state;
+      final persistedSourceEntries = targetState.entries.map((entry) {
+        if (entry.type != 'llm') return entry;
+        return ProviderEntry(
+          id: entry.id,
+          type: entry.type,
+          name: entry.name,
+          enabled: entry.enabled,
+          legacyFields: entry.legacyFields,
+          configs: entry.configs
+              .where((config) => !isLlmModelGroupProviderConfig(config))
+              .toList(),
+        );
+      }).toList(growable: false);
+      final migrationInput = jsonEncode(
+        persistedSourceEntries.map((entry) {
+          final serialized = entry.type == 'llm'
+              ? entry.toCredentialMigrationMap()
+              : entry.toMap();
+          if (entry.type == 'llm') {
+            final configs = serialized['configs'];
+            if (configs is List) {
+              for (var index = 0; index < configs.length; index++) {
+                if (configs[index] is Map &&
+                    index < entry.configs.length &&
+                    entry.configs[index].key.isNotEmpty) {
+                  (configs[index] as Map)['key'] = entry.configs[index].key;
+                }
+              }
+            }
+          }
+          return serialized;
+        }).toList(),
+      );
+      try {
+        await LlmAccountMigrationService(
+          preferences: _SharedPreferencesLlmAccountPreferences(prefs),
+          credentialStore: _credentialStore,
+        ).migrate(
+          sourceProviderEntriesJson: migrationInput,
+          expectedStoredProviderEntriesJson: currentEntries,
+          checkExpectedStoredProviderEntriesJson: true,
+        );
+      } on LlmAccountMigrationException {
+        _reloadBeforeNextMutation = true;
+        if (prefs.getString('provider_entries') != currentEntries) {
+          _providerEntriesSourceConflictGeneration++;
+        }
+        throw StateError('Secure credential migration is unavailable.');
+      }
+      final entriesAfterMigration = prefs.getString('provider_entries');
+      _applyCredentialReferencesFromSavedEntries(
+        persistedSourceEntries,
+        entriesAfterMigration,
+      );
+      final persistedState = ProviderEntriesState(
+        entries: persistedSourceEntries,
+        mcpGroups: targetState.mcpGroups,
+        disabledBuiltinToolNames: targetState.disabledBuiltinToolNames,
+      );
+      final json = jsonEncode(
+        persistedState.entries.map((entry) {
+          final map = entry.toMap();
+          if (entry.type == 'llm') {
+            map['configs'] = entry.configs
+                .where((config) => !isLlmModelGroupProviderConfig(config))
+                .map((config) => config.toMap())
+                .toList();
+          }
+          return map;
+        }).toList(),
+      );
+      if (prefs.getString('provider_entries') != entriesAfterMigration) {
+        _reloadBeforeNextMutation = true;
+        _providerEntriesSourceConflictGeneration++;
+        throw StateError('Provider settings changed during persistence.');
+      }
+      attemptedEntriesWrite = entriesAfterMigration != previousEntries;
+      if (entriesAfterMigration != json) {
+        attemptedEntriesWrite = true;
+        final entriesSaved = await prefs.setString('provider_entries', json);
+        if (rethrowOnFailure && !entriesSaved) {
+          throw StateError('Failed to persist provider configuration.');
+        }
       }
       if (persistMcpGroups) {
         attemptedGroupsWrite = true;
@@ -837,11 +956,13 @@ extension _ProviderEntriesNotifierPersistenceExt on ProviderEntriesNotifier {
           throw StateError('Failed to persist provider configuration.');
         }
       }
-      if (partialWrite) {
-        operation
-            .fail(StateError('provider configuration persistence incomplete'));
-      } else {
-        operation.success();
+      attemptedDisabledBuiltinToolsWrite = true;
+      final builtinToolsSaved = await prefs.setStringList(
+        'disabled_builtin_tool_names',
+        persistedState.disabledBuiltinToolNames.toList()..sort(),
+      );
+      if (rethrowOnFailure && !builtinToolsSaved) {
+        throw StateError('Failed to persist provider configuration.');
       }
     } catch (e) {
       if (rethrowOnFailure) operation.warn(OperationLogStage.rollback);
@@ -880,10 +1001,64 @@ extension _ProviderEntriesNotifierPersistenceExt on ProviderEntriesNotifier {
               debugPrint('Failed to roll back MCP groups: $rollbackError');
             }
           }
+          if (attemptedDisabledBuiltinToolsWrite) {
+            try {
+              final restored = previousDisabledBuiltinTools == null
+                  ? await prefs.remove('disabled_builtin_tool_names')
+                  : await prefs.setStringList(
+                      'disabled_builtin_tool_names',
+                      previousDisabledBuiltinTools,
+                    );
+              if (!restored) {
+                rollbackFailed = true;
+                debugPrint('Failed to roll back built-in tool settings.');
+              }
+            } catch (rollbackError) {
+              rollbackFailed = true;
+              debugPrint(
+                  'Failed to roll back built-in tool settings: $rollbackError');
+            }
+          }
         }
         if (rollbackFailed) throw const ProviderEntriesRollbackException();
         rethrow;
       }
+    }
+    _loadedProviderEntriesSourceJson = prefs?.getString('provider_entries');
+    _reloadBeforeNextMutation = false;
+  }
+
+  void _applyCredentialReferencesFromSavedEntries(
+    List<ProviderEntry> entries,
+    String? savedJson,
+  ) {
+    if (savedJson == null) return;
+    try {
+      final decoded = jsonDecode(savedJson);
+      if (decoded is! List) return;
+      final referencesByConfigIdentity = <String, String>{};
+      for (final entry in decoded.whereType<Map>()) {
+        final entryId = entry['id'];
+        if (entryId is! String || entry['configs'] is! List) continue;
+        for (final config in (entry['configs'] as List).whereType<Map>()) {
+          final id = config['id'];
+          final reference = config['credentialRef'];
+          if (id is String && reference is String) {
+            referencesByConfigIdentity['$entryId\u0000$id'] = reference;
+          }
+        }
+      }
+      for (final entry in entries) {
+        for (final config in entry.configs) {
+          final reference =
+              referencesByConfigIdentity['${entry.id}\u0000${config.id}'];
+          if (reference != null && config.credentialRef == null) {
+            config.credentialRef = reference;
+          }
+        }
+      }
+    } catch (_) {
+      // A failed parse leaves the legacy state untouched for the next reload.
     }
   }
 }

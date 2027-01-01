@@ -19,7 +19,7 @@ import 'llm_model_config_shared.dart';
 import 'model_config_shared.dart';
 
 import '../widgets/constrained_text.dart';
-import 'llm_param_settings_widgets.dart';
+import '../widgets/provider_surfaces/provider_surfaces.dart';
 
 part 'provider_settings_panel_custom_params.dart';
 part 'provider_settings_panel_reasoning.dart';
@@ -85,7 +85,9 @@ Widget _buildResponsiveSettingsRow(
         maxLines: 1,
       )..layout();
       const rowGap = 16.0;
-      final fitsSideBySide = constraints.hasBoundedWidth &&
+      final useDesktopRow = MediaQuery.sizeOf(context).width >= 800;
+      final fitsSideBySide = useDesktopRow &&
+          constraints.hasBoundedWidth &&
           constraints.maxWidth >=
               labelPainter.width + rowGap + minimumControlWidth;
       if (!fitsSideBySide) {
@@ -117,23 +119,48 @@ Future<ProviderConfigItem?> showProviderSettingsPanel({
   required BuildContext context,
   required ProviderConfigItem config,
   required String providerType,
+  Future<({String accountName, String host})?> Function()? onReuseCredential,
+  int reusableAccountCount = 0,
 }) {
   return showDialog<ProviderConfigItem>(
     context: context,
     builder: (ctx) => _ProviderSettingsPanel(
       config: config.copy(),
       providerType: providerType,
+      onReuseCredential: onReuseCredential,
+      reusableAccountCount: reusableAccountCount,
     ),
   );
 }
 
+Future<ProviderConfigItem?> showProviderAdvancedSettingsPanel({
+  required BuildContext context,
+  required ProviderConfigItem config,
+  required String providerType,
+}) =>
+    showDialog<ProviderConfigItem>(
+      context: context,
+      builder: (ctx) => _ProviderSettingsPanel(
+        config: config.copy(),
+        providerType: providerType,
+        advancedOnly: true,
+      ),
+    );
+
 class _ProviderSettingsPanel extends StatefulWidget {
   final ProviderConfigItem config;
   final String providerType;
+  final Future<({String accountName, String host})?> Function()?
+      onReuseCredential;
+  final int reusableAccountCount;
+  final bool advancedOnly;
 
   const _ProviderSettingsPanel({
     required this.config,
     required this.providerType,
+    this.onReuseCredential,
+    this.reusableAccountCount = 0,
+    this.advancedOnly = false,
   });
 
   @override
@@ -145,6 +172,8 @@ class _ProviderSettingsPanelState extends State<_ProviderSettingsPanel>
   late final TextEditingController _nameController;
   late final TextEditingController _hostController;
   late final TextEditingController _keyController;
+  String? _reusedAccountName;
+  bool _replaceSavedCredential = false;
   bool _obscureKey = true;
   late String _endpointType;
 
@@ -206,6 +235,8 @@ class _ProviderSettingsPanelState extends State<_ProviderSettingsPanel>
   bool get _isLlmType => widget.providerType == 'llm';
   bool get _isAsrType => widget.providerType == 'asr';
   bool get _isOcrType => widget.providerType == 'ocr';
+  bool get _isMediaProvider =>
+      const {'ocr', 'asr', 'tts'}.contains(widget.providerType);
 
   void _showMaxFileSizeError() {
     setState(() {
@@ -461,16 +492,18 @@ class _ProviderSettingsPanelState extends State<_ProviderSettingsPanel>
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final title = widget.config.providerName.isNotEmpty
-        ? widget.config.providerName
-        : AppLocalizations.of(context)!.providerSettingsTitle;
+    final title = widget.advancedOnly
+        ? AppLocalizations.of(context)!.mediaProviderAdvancedSettings
+        : widget.config.providerName.isNotEmpty
+            ? widget.config.providerName
+            : AppLocalizations.of(context)!.providerSettingsTitle;
 
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
       child: SizedBox(
         width: double.maxFinite,
         child: DefaultTabController(
-          length: 2,
+          length: widget.advancedOnly ? 1 : 2,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -494,35 +527,38 @@ class _ProviderSettingsPanelState extends State<_ProviderSettingsPanel>
                   ],
                 ),
               ),
-              TabBar(
-                labelPadding: EdgeInsets.symmetric(
-                  horizontal: MediaQuery.sizeOf(context).width < 800 ? 8 : 24,
-                ),
-                tabs: [
-                  Tab(
-                    child: ConstrainedText(
-                      AppLocalizations.of(context)!.providerBasicInfoTab,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+              if (!widget.advancedOnly)
+                TabBar(
+                  labelPadding: EdgeInsets.symmetric(
+                    horizontal: MediaQuery.sizeOf(context).width < 800 ? 8 : 24,
                   ),
-                  Tab(
-                    child: ConstrainedText(
-                      AppLocalizations.of(context)!
-                          .providerParameterSettingsTab,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                  tabs: [
+                    Tab(
+                      child: ConstrainedText(
+                        AppLocalizations.of(context)!.providerBasicInfoTab,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              Expanded(
-                child: TabBarView(
-                  children: [
-                    _buildBasicInfoTab(cs),
-                    _buildParameterSettingsTab(cs),
+                    Tab(
+                      child: ConstrainedText(
+                        AppLocalizations.of(context)!
+                            .providerParameterSettingsTab,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
                   ],
                 ),
+              Expanded(
+                child: widget.advancedOnly
+                    ? _buildParameterSettingsTab(cs)
+                    : TabBarView(
+                        children: [
+                          _buildBasicInfoTab(cs),
+                          _buildParameterSettingsTab(cs),
+                        ],
+                      ),
               ),
               Padding(
                 padding: const EdgeInsets.all(16),

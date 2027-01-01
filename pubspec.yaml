@@ -169,7 +169,9 @@ flutter:
 
   assets:
     - assets/images/
+    - assets/images/providers/
     - assets/icons/phosphor/
+    - assets/icons/mingcute/
     # Official prompts are versioned and loaded through this explicit
     # integration point; filenames are declared by catalog.json.
     - assets/official_assistants/
@@ -179,6 +181,7 @@ flutter:
     - assets/official_assistants/shige/1.1.1/assistant.md
     - assets/vendor/flutter_math_fork-katex-fonts-LICENSE.txt
     - assets/vendor/native/
+    - assets/vendor/science/
     - path: web/data_integrity_json_worker.js
       platforms: [web]
 

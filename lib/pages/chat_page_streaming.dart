@@ -1,4 +1,5 @@
 part of 'chat_page.dart';
+
 // Extension methods on the State class cannot use @protected members
 // (setState / state) without analyzer warnings, but the receiver IS the
 // State/StateNotifier, so runtime behavior is identical to the original
@@ -6,8 +7,32 @@ part of 'chat_page.dart';
 // ignore_for_file: invalid_use_of_protected_member
 
 extension _ChatPageStreamingExt on _ChatPageState {
+  void _resetNextRequestAccount() {
+    _nextRequestAccountId = null;
+    _nextRequestAccountName = null;
+    _nextRequestAccountConversationId = null;
+    _nextRequestAccountModelIdentity = null;
+  }
+
+  void _clearNextRequestAccountId() {
+    if (_nextRequestAccountId == null &&
+        _nextRequestAccountName == null &&
+        _nextRequestAccountConversationId == null &&
+        _nextRequestAccountModelIdentity == null) {
+      return;
+    }
+    if (mounted) {
+      setState(_resetNextRequestAccount);
+    } else {
+      _resetNextRequestAccount();
+    }
+  }
+
   void _attachStreamPage(
-      ChatStreamManager manager, String convId, String msgId) {
+    ChatStreamManager manager,
+    String convId,
+    String msgId,
+  ) {
     _detachStreamPage();
     manager.attachStreamPage(convId, msgId, _streamPageOwner);
     _attachedStreamManager = manager;
@@ -18,7 +43,10 @@ extension _ChatPageStreamingExt on _ChatPageState {
   }
 
   void _registerContinuationHandler(
-      ChatStreamManager manager, String convId, String msgId) {
+    ChatStreamManager manager,
+    String convId,
+    String msgId,
+  ) {
     manager.setContinuationHandler(convId, (continuation) async {
       if (!mounted || ref.read(activeConversationIdProvider) != convId) {
         return false;
@@ -31,16 +59,17 @@ extension _ChatPageStreamingExt on _ChatPageState {
 
       final streamController = _controller;
       if (streamController == null) return false;
-      final continuationAlreadyVisible = streamController.messages
-          .any((message) => message.id == continuation.id);
-      final assistantPlaceholder = streamController?.messages
+      final continuationAlreadyVisible = streamController.messages.any(
+        (message) => message.id == continuation.id,
+      );
+      final assistantPlaceholder = streamController.messages
           .where((message) => message.id == msgId)
           .firstOrNull;
       if (assistantPlaceholder != null) {
-        await streamController?.removeMessage(assistantPlaceholder);
+        await streamController.removeMessage(assistantPlaceholder);
       }
       if (!continuationAlreadyVisible) {
-        await streamController?.insertMessage(
+        await streamController.insertMessage(
           Message.text(
             id: continuation.id,
             authorId: _currentUser.id,
@@ -49,7 +78,7 @@ extension _ChatPageStreamingExt on _ChatPageState {
           ),
         );
       }
-      await streamController?.insertMessage(
+      await streamController.insertMessage(
         assistantPlaceholder ??
             Message.text(
               id: msgId,
@@ -73,18 +102,21 @@ extension _ChatPageStreamingExt on _ChatPageState {
     final convId = _attachedStreamConvId;
     final msgId = _attachedStreamMsgId;
     if (manager != null && convId != null && msgId != null) {
-      _streamingMarkdownCache
-          .removeWhere((key, _) => key.startsWith('$msgId:'));
-      _streamingFenceInfoCaches
-          .removeWhere((key, _) => key.startsWith('$msgId:'));
-      _streamingSearchOccurrenceCache
-          .removeWhere((key, _) => key.startsWith('$msgId:'));
-      _livePlainTextFragments
-          .removeWhere((key, _) => key.startsWith('$msgId:'));
-      _liveMarkdownSearchPreviews
-          .removeWhere((key, _) => key.startsWith('$msgId:'));
-      _liveMarkdownAppendCounts
-          .removeWhere((key, _) => key.startsWith('$msgId:'));
+      _streamingMarkdownCache.removeWhere(
+        (key, _) => key.startsWith('$msgId:'),
+      );
+      _streamingSearchOccurrenceCache.removeWhere(
+        (key, _) => key.startsWith('$msgId:'),
+      );
+      _livePlainTextFragments.removeWhere(
+        (key, _) => key.startsWith('$msgId:'),
+      );
+      _liveMarkdownSearchPreviews.removeWhere(
+        (key, _) => key.startsWith('$msgId:'),
+      );
+      _liveMarkdownAppendCounts.removeWhere(
+        (key, _) => key.startsWith('$msgId:'),
+      );
       _legacyFullReplySnapshots.remove('$convId:$msgId');
       _legacyFullReplySequences.remove('$convId:$msgId');
       _legacyFullReplyGenerations.remove('$convId:$msgId');
@@ -120,9 +152,10 @@ extension _ChatPageStreamingExt on _ChatPageState {
     final reasoningSections = manager.reasoningSectionsFor(activeConvId);
 
     AppLogService.info(
-        'ChatPage',
-        '[STREAM-RESTORE] _restoreStreamingState: conv=$activeConvId msgId=$msgId '
-            'fullReplyLen=${fullReply.length} reasoningSectionsLen=${reasoningSections.length}');
+      'ChatPage',
+      '[STREAM-RESTORE] _restoreStreamingState: conv=$activeConvId msgId=$msgId '
+          'fullReplyLen=${fullReply.length} reasoningSectionsLen=${reasoningSections.length}',
+    );
 
     // ── SYNCHRONOUS: immediately set streaming state so that any
     // provider listeners firing during pending async work (e.g. MCP
@@ -143,7 +176,9 @@ extension _ChatPageStreamingExt on _ChatPageState {
       ref.read(streamingMsgIdProvider(activeConvId).notifier).state = msgId;
       ref
           .read(streamingReasoningSectionsProvider(activeConvId).notifier)
-          .state = List<String>.from(reasoningSections);
+          .state = List<String>.from(
+        reasoningSections,
+      );
       // Also restore the remaining segment providers to prevent
       // cross-contamination with stale data from another conversation.
       // roundStarts is set BEFORE toolCalls so that the toolCalls listener's
@@ -151,14 +186,16 @@ extension _ChatPageStreamingExt on _ChatPageState {
       ref.read(streamingTextSectionsProvider(activeConvId).notifier).state =
           List<String>.from(restoredTextChunks);
       ref
-              .read(streamingToolCallRoundStartsProvider(activeConvId).notifier)
-              .state =
-          List<int>.from(ref
-              .read(chatStreamManagerProvider)
-              .toolCallRoundStartsFor(activeConvId));
+          .read(streamingToolCallRoundStartsProvider(activeConvId).notifier)
+          .state = List<int>.from(
+        ref
+            .read(chatStreamManagerProvider)
+            .toolCallRoundStartsFor(activeConvId),
+      );
       ref.read(streamingToolCallsProvider(activeConvId).notifier).state =
           List<ToolCallData>.from(
-              ref.read(chatStreamManagerProvider).toolCallsFor(activeConvId));
+        ref.read(chatStreamManagerProvider).toolCallsFor(activeConvId),
+      );
       ref.read(streamingHasFirstTokenProvider(activeConvId).notifier).state =
           ref.read(chatStreamManagerProvider).hasFirstTokenFor(activeConvId);
       ref.read(streamingReasoningProvider(activeConvId).notifier).state =
@@ -171,16 +208,11 @@ extension _ChatPageStreamingExt on _ChatPageState {
     if (reasoningSections.isNotEmpty) {
       _reasoningContents[msgId] = List.of(reasoningSections);
     }
-    // Restore reasoning completion state. During normal streaming, the
-    // streamingTextSectionsProvider listener in build() sets this flag.
-    // But during re-entry (_restoreStreamingState runs before build()),
-    // the listener hasn't fired yet, so we set it here synchronously.
-    // Without this, the reasoning button shows "思考中" (animated chevrons)
-    // instead of "思考完成" when returning to a conversation where
-    // reasoning is done and text is already flowing.
-    if (reasoningSections.isNotEmpty &&
-        ref.read(chatStreamManagerProvider).hasFirstTokenFor(activeConvId)) {
-      _isReasoningCompletedForMsg[msgId] = true;
+    if (reasoningSections.isNotEmpty) {
+      _isReasoningCompletedForMsg[msgId] = _restoredThoughtComplete(
+        activeConvId,
+        reasoningSections,
+      );
     }
 
     // ── POST-FRAME: deferred controller + UI work
@@ -248,8 +280,10 @@ extension _ChatPageStreamingExt on _ChatPageState {
           setState(() {});
         });
       } else {
-        AppLogService.info('ChatPage',
-            '[STREAM-RESTORE] msgId=$msgId already in controller (loaded from DB by _loadConversationMessages), skipping duplicate insert');
+        AppLogService.info(
+          'ChatPage',
+          '[STREAM-RESTORE] msgId=$msgId already in controller (loaded from DB by _loadConversationMessages), skipping duplicate insert',
+        );
         _rebuildLiveSegments(msgId);
         setState(() {});
       }
@@ -278,10 +312,13 @@ extension _ChatPageStreamingExt on _ChatPageState {
     if (!_isStreamingActive) return;
     final msgId = _streamingMsgId;
     final convId = ref.read(activeConversationIdProvider);
-    AppLogService.info('ChatPage',
-        '[STREAM-COMPLETION] _handleStreamCompletion: detected background stream completion for msgId=$msgId');
+    AppLogService.info(
+      'ChatPage',
+      '[STREAM-COMPLETION] _handleStreamCompletion: detected background stream completion for msgId=$msgId',
+    );
 
     _isStreamingActive = false;
+    _settlingTurnId = msgId;
     _streamingMsgId = null;
     if (msgId != null) _convertedStreamingPlaceholderIds.remove(msgId);
     _detachStreamPage();
@@ -310,10 +347,12 @@ extension _ChatPageStreamingExt on _ChatPageState {
     // carries toolCallRoundStarts, so multi-tool grouping is correct).
     if (msgId != null) _finalizedMessages.add(msgId);
     if (msgId != null) {
-      _liveMarkdownSearchPreviews
-          .removeWhere((key, _) => key.startsWith('$msgId:'));
-      _liveMarkdownAppendCounts
-          .removeWhere((key, _) => key.startsWith('$msgId:'));
+      _liveMarkdownSearchPreviews.removeWhere(
+        (key, _) => key.startsWith('$msgId:'),
+      );
+      _liveMarkdownAppendCounts.removeWhere(
+        (key, _) => key.startsWith('$msgId:'),
+      );
       if (convId != null) {
         _legacyFullReplySnapshots.remove('$convId:$msgId');
         _legacyFullReplySequences.remove('$convId:$msgId');
@@ -329,11 +368,16 @@ extension _ChatPageStreamingExt on _ChatPageState {
 
   Future<StreamResult?> _startStreaming(
     String text, {
+    VoidCallback? onRegistered,
     String? capturedConvId,
     List<ChatMessage>? historyOverride,
     List<ChatMessage>? requestHistoryOverride,
     List<ChatMessage>? historyOnSuccess,
     bool replaceHistoryOnError = false,
+    List<String> manualSkillIds = const [],
+    Map<String, String> manualSkillContentSnapshots = const {},
+    String manualSkillPrompt = '',
+    Map<String, String> manualSkillNames = const {},
   }) async {
     final effectiveConvId =
         capturedConvId ?? ref.read(activeConversationIdProvider) ?? '';
@@ -353,27 +397,113 @@ extension _ChatPageStreamingExt on _ChatPageState {
       sessionAssistant: ref.read(selectedAssistantProvider),
       assistants: assistants,
     );
-    final view = _parameters(effectiveConvId);
-    final settings = selectedAssistant?.settings ?? AssistantSettings();
-    _adapter.setAssistantPrompt(selectedAssistant?.prompt,
-        convId: effectiveConvId);
-    _adapter.setAssistantSettings(
-        settings.copyWith(
-          llmParamOverrides: {...settings.llmParamOverrides, ...view.effective},
-        ),
-        convId: effectiveConvId);
-    _adapter.setAssistantCustomParams(settings.customParameters,
-        convId: effectiveConvId);
+    if (selectedAssistant != null) {
+      _adapter.setAssistantPrompt(
+        selectedAssistant.prompt,
+        convId: effectiveConvId,
+      );
+      _adapter.setAssistantSettings(
+        selectedAssistant.settings,
+        convId: effectiveConvId,
+      );
+      _adapter.setAssistantCustomParams(
+        selectedAssistant.settings.customParameters,
+        convId: effectiveConvId,
+      );
+    } else {
+      _adapter.setAssistantPrompt(null, convId: effectiveConvId);
+      _adapter.setAssistantSettings(null, convId: effectiveConvId);
+      _adapter.setAssistantCustomParams(null, convId: effectiveConvId);
+    }
+    final entriesState = ref.read(providerEntriesProvider);
     final allTools = _adapter.getAllToolDefinitions();
-    final enabledTools = ref.read(enabledToolNamesProvider);
-    final filteredTools =
-        allTools.where((tool) => enabledTools.contains(tool.name)).toList();
-    final reasoning = view.thinking;
-    final effortKey = findEffortParam(view.reasoning)?.paramName;
-    final reasoningEffort =
-        standardEffortKeys.contains(effortKey) ? view.effort : '';
-    final reasoningParamValues = view.reasoningValues;
-    final customParamValues = view.selected;
+    var availableTools = allTools.where((tool) {
+      final configId = _adapter.mcpConfigIdForToolName(tool.name) ??
+          mcpConfigIdForToolName(tool.name, entriesState);
+      return assistantAllowsTool(
+            selectedAssistant,
+            tool.name,
+            mcpConfigId: configId,
+          ) &&
+          toolIsGloballyAvailable(
+            tool.name,
+            entriesState,
+            mcpConfigId: configId,
+          );
+    }).toList(growable: false);
+    final authorizedSkillIds = selectedAssistant == null
+        ? const <String>{}
+        : await CapabilityPermissionStore.instance.allowedSkillIdsFor(
+            selectedAssistant,
+          );
+    final canOfferSkillTool = selectedAssistant != null &&
+        authorizedSkillIds.isNotEmpty &&
+        assistantAllowsTool(selectedAssistant, kLoadSkillToolName) &&
+        toolIsGloballyAvailable(kLoadSkillToolName, entriesState) &&
+        availableTools.every((tool) => tool.name != kLoadSkillToolName);
+    if (canOfferSkillTool) {
+      try {
+        final allowedIds = authorizedSkillIds;
+        final skills = (await SkillToolService.availableSkillCatalog(
+          assistantSkills: selectedAssistant.skills,
+        ))
+            .where((skill) => allowedIds.contains(skill.id))
+            .toList(growable: false);
+        if (skills.isNotEmpty) {
+          final skillTool = SkillToolService.definitionForCatalog(skills);
+          if (manualSkillPrompt.length + skillTool.description.length <=
+              SkillToolService.maxManualPromptChars) {
+            availableTools = [...availableTools, skillTool];
+          }
+        }
+      } catch (_) {
+        // Keep manual selection available when the library cannot be read.
+      }
+    }
+    final filteredTools = availableTools.where((tool) {
+      final configId = _adapter.mcpConfigIdForToolName(tool.name) ??
+          mcpConfigIdForToolName(tool.name, entriesState);
+      return assistantAllowsTool(
+            selectedAssistant,
+            tool.name,
+            mcpConfigId: configId,
+          ) &&
+          toolIsGloballyAvailable(
+            tool.name,
+            entriesState,
+            mcpConfigId: configId,
+          );
+    }).toList();
+    final manualSkillIdsAllowed =
+        manualSkillIds.where(authorizedSkillIds.contains).toSet();
+    // Treat the manual prompt and its receipts atomically if access changed.
+    if (manualSkillIdsAllowed.length != manualSkillIds.toSet().length ||
+        manualSkillIdsAllowed.any(
+          (id) => manualSkillContentSnapshots[id]?.isNotEmpty != true,
+        )) {
+      manualSkillIdsAllowed.clear();
+    }
+    final scopedManualSkillPrompt =
+        manualSkillIdsAllowed.isEmpty ? '' : manualSkillPrompt;
+    final reasoning = ref.read(reasoningEnabledProvider);
+    final reasoningEffort = ref.read(reasoningEffortProvider);
+    final reasoningParamValues = ref.read(reasoningParamValuesProvider);
+    final storedCustomParamValues = ref.read(customParamValuesProvider);
+    final customParamValues = storedCustomParamValues == null
+        ? null
+        : Map<String, String>.from(storedCustomParamValues);
+    if (customParamValues != null) {
+      for (final param in _adapter.customParams.where(
+        (p) => p.type == 'json',
+      )) {
+        if (!customParamValues.containsKey(param.paramName)) continue;
+        if (param.defaultValue.trim().isEmpty) {
+          customParamValues.remove(param.paramName);
+        } else {
+          customParamValues[param.paramName] = param.defaultValue;
+        }
+      }
+    }
     final histBefore = historyOverride ?? List<ChatMessage>.from(_history);
     // Guard: only block if THIS conversation is streaming, not another.
     if (ref.read(streamingConversationsProvider).contains(effectiveConvId)) {
@@ -381,11 +511,15 @@ extension _ChatPageStreamingExt on _ChatPageState {
     }
 
     await AppLogService.info(
-        'ChatPage', '开始流式请求, capturedConvId=$capturedConvId');
+      'ChatPage',
+      '开始流式请求, capturedConvId=$capturedConvId',
+    );
     if (mounted && ref.read(activeConversationIdProvider) != effectiveConvId) {
       return null;
     }
     final aiMsgId = 'a${DateTime.now().microsecondsSinceEpoch}';
+    _keptOpenTurnId = null;
+    _settlingTurnId = null;
     _streamingMsgId = aiMsgId;
     _chatSegments[aiMsgId] = [];
     _reasoningContents[aiMsgId] = [];
@@ -413,8 +547,10 @@ extension _ChatPageStreamingExt on _ChatPageState {
 
     // Delegate streaming to ChatStreamManager (runs background loop).
     // Uses effectiveConvId (declared above) for the guard + manager call.
-    await AppLogService.info('ChatPage',
-        '[STREAM-SEND] _startStreaming: sending to manager, historyLen=${histBefore.length}, convId=$effectiveConvId');
+    await AppLogService.info(
+      'ChatPage',
+      '[STREAM-SEND] _startStreaming: sending to manager, historyLen=${histBefore.length}, convId=$effectiveConvId',
+    );
     if (mounted && ref.read(activeConversationIdProvider) != effectiveConvId) {
       await streamController?.removeMessage(placeholder);
       if (_streamingMsgId == aiMsgId) {
@@ -432,6 +568,17 @@ extension _ChatPageStreamingExt on _ChatPageState {
     if (mounted) setState(() {});
     _registerContinuationHandler(manager, effectiveConvId, aiMsgId);
 
+    final requestModelIdentity = _adapter.routedModelIdentityForAssistant(
+      selectedAssistant,
+      entriesState,
+    );
+    final selectedAccountId =
+        _nextRequestAccountConversationId == effectiveConvId &&
+                _nextRequestAccountModelIdentity == requestModelIdentity
+            ? _nextRequestAccountId
+            : null;
+    _clearNextRequestAccountId();
+
     late final StreamResult result;
     try {
       final streamFuture = manager.startStreaming(
@@ -442,6 +589,12 @@ extension _ChatPageStreamingExt on _ChatPageState {
         historyOnSuccess: historyOnSuccess,
         replaceHistoryOnError: replaceHistoryOnError,
         tools: filteredTools,
+        manualSkillIds: manualSkillIdsAllowed.toList(),
+        manualSkillNames: manualSkillNames,
+        authorizedSkillIds: authorizedSkillIds,
+        skillPrompt: scopedManualSkillPrompt,
+        assistant: selectedAssistant,
+        selectedAccountId: selectedAccountId,
         reasoning: reasoning,
         reasoningEffort: reasoningEffort,
         reasoningParamValues: reasoningParamValues,
@@ -450,6 +603,7 @@ extension _ChatPageStreamingExt on _ChatPageState {
         userInitiated: true,
       );
       _attachStreamPage(manager, effectiveConvId, aiMsgId);
+      onRegistered?.call();
       result = await streamFuture;
     } catch (_) {
       _detachStreamPageFor(effectiveConvId, aiMsgId);
@@ -509,6 +663,7 @@ extension _ChatPageStreamingExt on _ChatPageState {
     // sees false and skips — avoiding a wasteful DB reload + visual flicker
     // in the normal (non-re-entry) completion path.
     if (shouldApplyStreamResult) {
+      _settlingTurnId = _streamingMsgId;
       _streamingMsgId = null;
       _isStreamingActive = false;
       _convertedStreamingPlaceholderIds.remove(aiMsgId);
@@ -531,19 +686,26 @@ extension _ChatPageStreamingExt on _ChatPageState {
         ref.read(streamingReasoningProvider(effectiveConvId).notifier).state =
             '';
         ref
-            .read(streamingReasoningAppendProvider(effectiveConvId).notifier)
+            .read(
+              streamingReasoningAppendProvider(effectiveConvId).notifier,
+            )
             .state = null;
         ref
-            .read(streamingReasoningSectionsProvider(effectiveConvId).notifier)
+            .read(
+              streamingReasoningSectionsProvider(effectiveConvId).notifier,
+            )
             .state = [];
         ref.read(streamingToolCallsProvider(effectiveConvId).notifier).state =
             [];
         ref
             .read(streamingTextSectionsProvider(effectiveConvId).notifier)
-            .state = [''];
+            .state = [
+          '',
+        ];
         ref
             .read(
-                streamingToolCallRoundStartsProvider(effectiveConvId).notifier)
+              streamingToolCallRoundStartsProvider(effectiveConvId).notifier,
+            )
             .state = [];
       } catch (e) {
         debugPrint('[ChatPage] post-stream provider cleanup failed: $e');
@@ -553,9 +715,10 @@ extension _ChatPageStreamingExt on _ChatPageState {
     // Log stream completion for diagnostics
     try {
       await AppLogService.info(
-          'ChatPage',
-          '[STREAM-END] _startStreaming completed: result.history.length=${result.history.length}, '
-              'toolCalls=${result.toolCalls.length}, roundStarts=${result.toolCallRoundStarts}');
+        'ChatPage',
+        '[STREAM-END] _startStreaming completed: result.history.length=${result.history.length}, '
+            'toolCalls=${result.toolCalls.length}, roundStarts=${result.toolCallRoundStarts}',
+      );
     } catch (_) {}
 
     // Update the controller: replace streaming placeholder with final message
@@ -582,27 +745,21 @@ extension _ChatPageStreamingExt on _ChatPageState {
         // Reasoning → ToolCall → Reasoning → ... → Text (answer)
         // This preserves reasoning visibility alongside tool calls and text.
         _buildFinalSegments(finalMsg);
-
-        // Also store in _reasoningContents for backward compatibility
-        // with any code paths that read that map directly.
-        if (finalMsg.reasoningSections != null &&
-            finalMsg.reasoningSections!.isNotEmpty) {
-          _reasoningContents[finalMsg.id] = finalMsg.reasoningSections!;
-        }
       } else {
         // 无任何内容产出（如纯思考期取消、空回复）：移除流式占位符，
         // 否则 spinner 气泡会残留到下次重新加载；同时清理本次会话
         // 内的分段/推理缓存条目（切换对话时会统一清除）。
         await _controller?.removeMessage(placeholder);
         _chatSegments.remove(aiMsgId);
-        _streamingMarkdownCache
-            .removeWhere((key, _) => key.startsWith('$aiMsgId:'));
-        _streamingFenceInfoCaches
-            .removeWhere((key, _) => key.startsWith('$aiMsgId:'));
-        _streamingSearchOccurrenceCache
-            .removeWhere((key, _) => key.startsWith('$aiMsgId:'));
-        _livePlainTextFragments
-            .removeWhere((key, _) => key.startsWith('$aiMsgId:'));
+        _streamingMarkdownCache.removeWhere(
+          (key, _) => key.startsWith('$aiMsgId:'),
+        );
+        _streamingSearchOccurrenceCache.removeWhere(
+          (key, _) => key.startsWith('$aiMsgId:'),
+        );
+        _livePlainTextFragments.removeWhere(
+          (key, _) => key.startsWith('$aiMsgId:'),
+        );
         _reasoningContents.remove(aiMsgId);
         _isReasoningCompletedForMsg.remove(aiMsgId);
       }
@@ -613,47 +770,46 @@ extension _ChatPageStreamingExt on _ChatPageState {
 
   /// Builds the final [_chatSegments] entry for a completed assistant message.
   void _buildFinalSegments(ChatMessage msg) {
-    _streamingMarkdownCache
-        .removeWhere((key, _) => key.startsWith('${msg.id}:'));
-    _streamingFenceInfoCaches
-        .removeWhere((key, _) => key.startsWith('${msg.id}:'));
-    _streamingSearchOccurrenceCache
-        .removeWhere((key, _) => key.startsWith('${msg.id}:'));
-    _livePlainTextFragments
-        .removeWhere((key, _) => key.startsWith('${msg.id}:'));
-    _liveMarkdownSearchPreviews
-        .removeWhere((key, _) => key.startsWith('${msg.id}:'));
-    _liveMarkdownAppendCounts
-        .removeWhere((key, _) => key.startsWith('${msg.id}:'));
-    _legacyFullReplySnapshots
-        .removeWhere((key, _) => key.endsWith(':${msg.id}'));
-    _legacyFullReplySequences
-        .removeWhere((key, _) => key.endsWith(':${msg.id}'));
-    _legacyFullReplyGenerations
-        .removeWhere((key, _) => key.endsWith(':${msg.id}'));
-    final rebuiltBlocks = legacyToBlocks(
-      reasoningSections: msg.reasoningSections ?? [],
-      textChunks: msg.textSections ?? [],
-      toolCalls: msg.toolCalls ?? [],
-      toolCallRoundStarts: msg.toolCallRoundStarts ?? [],
+    _streamingMarkdownCache.removeWhere(
+      (key, _) => key.startsWith('${msg.id}:'),
     );
-    rebuiltBlocks.addAll(msg.blocks?.whereType<ErrorBlock>() ?? const []);
-    final hasCanonicalFields = msg.toolCallRoundStarts != null ||
-        ((msg.toolCalls == null || msg.toolCalls!.isEmpty) &&
-            !(msg.blocks?.any((block) => block is ToolCallBlock) ?? false) &&
-            (msg.reasoningSections != null || msg.textSections != null));
-    final blocks =
-        hasCanonicalFields ? rebuiltBlocks : (msg.blocks ?? rebuiltBlocks);
-    final segments = blocksToSegments(blocks);
-
-    // Fallback: no blocks produced anything, use content as single block
-    if (segments.isEmpty && msg.content.isNotEmpty) {
-      segments.add(TextSegment(msg.content));
-    }
-
-    _chatSegments[msg.id] = segments;
+    _streamingSearchOccurrenceCache.removeWhere(
+      (key, _) => key.startsWith('${msg.id}:'),
+    );
+    _livePlainTextFragments.removeWhere(
+      (key, _) => key.startsWith('${msg.id}:'),
+    );
+    _liveMarkdownSearchPreviews.removeWhere(
+      (key, _) => key.startsWith('${msg.id}:'),
+    );
+    _liveMarkdownAppendCounts.removeWhere(
+      (key, _) => key.startsWith('${msg.id}:'),
+    );
+    _legacyFullReplySnapshots.removeWhere(
+      (key, _) => key.endsWith(':${msg.id}'),
+    );
+    _legacyFullReplySequences.removeWhere(
+      (key, _) => key.endsWith(':${msg.id}'),
+    );
+    _legacyFullReplyGenerations.removeWhere(
+      (key, _) => key.endsWith(':${msg.id}'),
+    );
+    _chatSegments[msg.id] = _restoreSegments(msg, _reasoningContents);
     _finalizedMessages.add(msg.id);
     _isReasoningCompletedForMsg[msg.id] = true;
+  }
+
+  // An earlier tool round may already have published intermediate text.
+  // Only the active round's own text seals its thought on re-entry.
+  bool _restoredThoughtComplete(String convId, List<String> sections) {
+    if (sections.isEmpty || sections.last.isEmpty) return true;
+    final index = sections.length - 1;
+    if (index == 0 && ref.read(streamingHasFirstTokenProvider(convId)))
+      return true;
+    final chunks = ref.read(streamingTextSectionsProvider(convId));
+    final delta = ref.read(streamingTextAppendProvider(convId));
+    return (index < chunks.length && chunks[index].isNotEmpty) ||
+        (delta != null && delta.chunkIndex >= index && delta.text.isNotEmpty);
   }
 
   /// Rebuilds the live [_chatSegments] for [msgId] by reading current
@@ -671,8 +827,9 @@ extension _ChatPageStreamingExt on _ChatPageState {
       textChunks: ref.read(streamingTextSectionsProvider(convId)),
       toolCalls: ref.read(streamingToolCallsProvider(convId)),
       isLastReasoningStreaming: !(_isReasoningCompletedForMsg[msgId] ?? false),
-      toolCallRoundStarts:
-          ref.read(streamingToolCallRoundStartsProvider(convId)),
+      toolCallRoundStarts: ref.read(
+        streamingToolCallRoundStartsProvider(convId),
+      ),
     );
 
     // Markdown updates arrive as deltas without publishing a full text-section
@@ -722,6 +879,11 @@ extension _ChatPageStreamingExt on _ChatPageState {
   void _stopStreaming() {
     final stoppedMsgId = _streamingMsgId;
     final convId = ref.read(activeConversationIdProvider);
+    // Stop can be the only transition out of a restored live thought.
+    // Capture the manager's pending deltas before cancel detaches it.
+    if (stoppedMsgId != null && convId != null) {
+      _sealReasoning(stoppedMsgId, convId);
+    }
     _isStreamingActive = false;
     _streamingMsgId = null;
     if (stoppedMsgId != null) {
@@ -738,19 +900,27 @@ extension _ChatPageStreamingExt on _ChatPageState {
             ref.read(chatStreamManagerProvider).fullReplyFor(convId);
         final textChunks =
             ref.read(chatStreamManagerProvider).textChunksFor(convId);
-        final segments =
-            List<MessageSegment>.from(_chatSegments[stoppedMsgId] ?? const []);
+        final segments = List<MessageSegment>.from(
+          _chatSegments[stoppedMsgId] ?? const [],
+        );
+        // Stop can precede the next throttled delta, including the first
+        // one after a tool. Keep the rendered reply and its actions in sync.
         for (var i = 0; i < segments.length; i++) {
           final segment = segments[i];
-          if (segment is TextSegment &&
-              segment.liveMarkdownAppend != null &&
-              segment.chunkIndex != null &&
-              segment.chunkIndex! < textChunks.length) {
-            segments[i] = TextSegment(
-              textChunks[segment.chunkIndex!],
-              chunkIndex: segment.chunkIndex,
-            );
+          if (segment is! TextSegment) continue;
+          final index = segment.chunkIndex;
+          if (index != null && index < textChunks.length) {
+            segments[i] = TextSegment(textChunks[index], chunkIndex: index);
           }
+        }
+        if (textChunks.isNotEmpty &&
+            textChunks.last.isNotEmpty &&
+            !segments.whereType<TextSegment>().any(
+                  (s) => s.chunkIndex == textChunks.length - 1,
+                )) {
+          segments.add(
+            TextSegment(textChunks.last, chunkIndex: textChunks.length - 1),
+          );
         }
         final legacyKey = '$convId:$stoppedMsgId';
         final legacySnapshot = _legacyFullReplySnapshots[legacyKey];
@@ -769,10 +939,12 @@ extension _ChatPageStreamingExt on _ChatPageState {
           _legacyFullReplyGenerations.remove(legacyKey);
         }
         _chatSegments[stoppedMsgId] = segments;
-        _liveMarkdownSearchPreviews
-            .removeWhere((key, _) => key.startsWith('$stoppedMsgId:'));
-        _liveMarkdownAppendCounts
-            .removeWhere((key, _) => key.startsWith('$stoppedMsgId:'));
+        _liveMarkdownSearchPreviews.removeWhere(
+          (key, _) => key.startsWith('$stoppedMsgId:'),
+        );
+        _liveMarkdownAppendCounts.removeWhere(
+          (key, _) => key.startsWith('$stoppedMsgId:'),
+        );
         if (!segments.any((segment) => segment is ErrorSegment)) {
           segments.add(
             ErrorSegment(AppLocalizations.of(context)!.chatErrorCancelled),
@@ -781,12 +953,11 @@ extension _ChatPageStreamingExt on _ChatPageState {
         _chatSegments[stoppedMsgId] = segments;
         _controller?.updateMessage(
           Message.textStream(
-              id: stoppedMsgId, authorId: _aiUser.id, streamId: stoppedMsgId),
-          Message.text(
             id: stoppedMsgId,
             authorId: _aiUser.id,
-            text: partial,
+            streamId: stoppedMsgId,
           ),
+          Message.text(id: stoppedMsgId, authorId: _aiUser.id, text: partial),
         );
         if (mounted) setState(() {});
       }
