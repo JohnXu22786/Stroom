@@ -273,6 +273,9 @@ final notificationAnnouncementPayloadProvider =
 /// be persisted or accidentally invoke a task action.
 final notificationPreviewProvider = StateProvider<bool>((ref) => false);
 
+/// The debug lab has its own overlay. Keep the app overlay mounted behind it.
+final notificationLabVisibleProvider = StateProvider<bool>((ref) => false);
+
 /// A task-list action can ask the app-shell overlay to open its banner.
 final notificationBannerRequestProvider = StateProvider<int>((ref) => 0);
 
