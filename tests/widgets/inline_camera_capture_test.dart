@@ -88,7 +88,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  test('camera initialization uses veryHigh', () async {
+  test('camera initialization uses high for the viewfinder', () async {
     final attemptedPresets = <ResolutionPreset>[];
     final disposedPresets = <ResolutionPreset>[];
     final activeControllers = <ResolutionPreset>[];
@@ -102,14 +102,14 @@ void main() {
       onController: activeControllers.add,
     );
 
-    expect(controller, ResolutionPreset.veryHigh);
-    expect(attemptedPresets, [ResolutionPreset.veryHigh]);
-    expect(activeControllers, [ResolutionPreset.veryHigh]);
+    expect(controller, ResolutionPreset.high);
+    expect(attemptedPresets, [ResolutionPreset.high]);
+    expect(activeControllers, [ResolutionPreset.high]);
     expect(disposedPresets, isEmpty);
   });
 
   test(
-    'camera initialization falls back to high only after veryHigh fails',
+    'camera initialization falls back to medium only after high fails',
     () async {
       final attemptedPresets = <ResolutionPreset>[];
       final disposedPresets = <ResolutionPreset>[];
@@ -120,7 +120,7 @@ void main() {
           return preset;
         },
         initialize: (preset) async {
-          if (preset == ResolutionPreset.veryHigh) {
+          if (preset == ResolutionPreset.high) {
             throw StateError('unsupported');
           }
         },
@@ -128,16 +128,16 @@ void main() {
         onController: activeControllers.add,
       );
 
-      expect(controller, ResolutionPreset.high);
+      expect(controller, ResolutionPreset.medium);
       expect(attemptedPresets, [
-        ResolutionPreset.veryHigh,
         ResolutionPreset.high,
+        ResolutionPreset.medium,
       ]);
       expect(activeControllers, [
-        ResolutionPreset.veryHigh,
         ResolutionPreset.high,
+        ResolutionPreset.medium,
       ]);
-      expect(disposedPresets, [ResolutionPreset.veryHigh]);
+      expect(disposedPresets, [ResolutionPreset.high]);
     },
   );
 
@@ -362,6 +362,11 @@ void main() {
           ),
         ),
       );
+      final pendingImage = tester.widget<Image>(find.byType(Image));
+      final resizedImage = pendingImage.image as ResizeImage;
+      expect(resizedImage.width, 720);
+      expect(resizedImage.height, 1280);
+      expect(resizedImage.policy, ResizeImagePolicy.fit);
       await tester.runAsync(() async {
         await precacheImage(
           tester.widget<Image>(find.byType(Image)).image,

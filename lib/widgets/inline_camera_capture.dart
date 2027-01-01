@@ -64,15 +64,16 @@ Future<T> initializeCameraWithHighFallback<T>({
   required Future<void> Function(T controller) dispose,
   required void Function(T controller) onController,
 }) async {
-  // Limit preview bandwidth while retaining more detail than the beta high preset.
-  var controller = create(ResolutionPreset.veryHigh);
+  // Keep the live viewfinder responsive; the native camera plugin requests the
+  // highest supported still resolution independently.
+  var controller = create(ResolutionPreset.high);
   onController(controller);
   try {
     await initialize(controller);
     return controller;
   } catch (_) {
     await dispose(controller);
-    controller = create(ResolutionPreset.high);
+    controller = create(ResolutionPreset.medium);
     onController(controller);
     await initialize(controller);
     return controller;
@@ -867,7 +868,7 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
         await _cleanupOwnedCaptureFiles();
         return;
       }
-      await precacheImage(MemoryImage(bytes), context);
+      await precacheImage(_boundedCaptureImage(bytes), context);
       if (!mounted || _finishing || _finished) {
         await _cleanupOwnedCaptureFiles();
         return;
@@ -1020,7 +1021,7 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
         fileExtension(_capturedFile?.name ?? ''),
       ]);
       if (!mounted || generation != _editGeneration) return;
-      await precacheImage(MemoryImage(output), context);
+      await precacheImage(_boundedCaptureImage(output), context);
       final dimensions = await compute(_imageDimensions, output);
       final imageSize = Size(dimensions[0], dimensions[1]);
       if (!mounted || generation != _editGeneration) return;
@@ -1182,7 +1183,7 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
     }
     if (output != null && mounted) {
       try {
-        await precacheImage(MemoryImage(output), context);
+        await precacheImage(_boundedCaptureImage(output), context);
         final dimensions = await compute(_imageDimensions, output);
         final imageSize = Size(dimensions[0], dimensions[1]);
         if (!mounted) return;
@@ -1497,8 +1498,8 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
                       child: RotatedBox(
                         key: _capturePreviewKey,
                         quarterTurns: _rotationQuarterTurns,
-                        child: Image.memory(
-                          _capturedBytes!,
+                        child: Image(
+                          image: _boundedCaptureImage(_capturedBytes!),
                           fit: BoxFit.contain,
                           gaplessPlayback: true,
                         ),
@@ -2578,8 +2579,8 @@ class _CropCommitTransitionState extends State<_CropCommitTransition>
                           rect: imageRect.shift(-frame.topLeft),
                           child: RotatedBox(
                             quarterTurns: widget.quarterTurns,
-                            child: Image.memory(
-                              widget.bytes,
+                            child: Image(
+                              image: _boundedCaptureImage(widget.bytes),
                               fit: BoxFit.fill,
                               gaplessPlayback: true,
                             ),
@@ -2951,6 +2952,13 @@ image.Image _centerCropToAspect(
   );
 }
 
+ImageProvider<Object> _boundedCaptureImage(Uint8List bytes) => ResizeImage(
+  MemoryImage(bytes),
+  width: 720,
+  height: 1280,
+  policy: ResizeImagePolicy.fit,
+);
+
 @visibleForTesting
 class InlineCameraPendingStill extends StatelessWidget {
   const InlineCameraPendingStill({
@@ -2977,9 +2985,8 @@ class InlineCameraPendingStill extends StatelessWidget {
         child: Flow(
           delegate: _PendingStillFit(previewSize, mirror, sensorTurns),
           children: [
-            Image.memory(
-              bytes,
-              cacheWidth: 720,
+            Image(
+              image: _boundedCaptureImage(bytes),
               errorBuilder: (_, _, _) => const SizedBox.shrink(),
             ),
           ],
@@ -3085,7 +3092,7 @@ class _CameraControllerSession implements InlineCameraSession {
       );
 
   CameraController get _activeController =>
-      _controller ??= _createController(ResolutionPreset.veryHigh);
+      _controller ??= _createController(ResolutionPreset.high);
 
   @override
   bool get isBackCamera =>

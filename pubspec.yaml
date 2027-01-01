@@ -141,6 +141,11 @@ hooks:
         windows: winsqlite3
 
 dependency_overrides:
+  # Local camera plugin patches separate viewfinder from full resolution stills.
+  camera_android_camerax:
+    path: packages/camera-plugins/camera_android_camerax
+  camera_avfoundation:
+    path: packages/camera-plugins/camera_avfoundation
   # Project-maintained 6.3.1 Android plugin patch: do not hold a CPU wake lock
   # for the lifetime of Stroom's idle foreground service. See package README.
   flutter_background_service_android:
