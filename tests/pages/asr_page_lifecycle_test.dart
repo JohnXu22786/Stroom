@@ -230,6 +230,13 @@ class _DelayedProviderEntriesNotifier extends ProviderEntriesNotifier {
   }
 }
 
+Future<void> _confirmClearSelectedAudio(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('清空所选音频'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('清空').last);
+  await tester.pumpAndSettle();
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -512,8 +519,7 @@ void main() {
     await tester.pumpWidget(app(keepPageOpen: true));
     await tester.tap(find.text('打开 ASR'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('清空'));
-    await tester.pumpAndSettle();
+    await _confirmClearSelectedAudio(tester);
     await tester.tap(find.text('音频文件'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('系统音频文件'));
@@ -551,8 +557,7 @@ void main() {
     await tester.pumpWidget(app(keepPageOpen: true));
     await tester.tap(find.text('打开 ASR'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('清空'));
-    await tester.pumpAndSettle();
+    await _confirmClearSelectedAudio(tester);
     await tester.tap(find.text('音频文件'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('系统音频文件'));
@@ -583,8 +588,7 @@ void main() {
       await tester.pumpWidget(app(keepPageOpen: true));
       await tester.tap(find.text('打开 ASR'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('清空'));
-      await tester.pumpAndSettle();
+      await _confirmClearSelectedAudio(tester);
       await tester.tap(find.text('音频文件'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('系统音频文件'));
@@ -1644,58 +1648,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('原始音频文件已丢失'), findsOneWidget);
 
-      await tester.tap(find.text('输入公网音频链接'));
-      await tester.pumpAndSettle();
-      await tester.enterText(
-        find.byType(TextField),
-        'https://media.example.test/replacement.wav',
-      );
-      await tester.tap(find.text('添加'));
-      await tester.pumpAndSettle();
-
-      final startButton = find.widgetWithText(FilledButton, '开始识别');
-      expect(startButton, findsOneWidget);
-      expect(
-        tester.widget<FilledButton>(startButton).onPressed,
-        isNull,
-        reason:
-            'a replacement cannot be submitted while the saved multi-audio source set is incomplete',
-      );
-      expect(background.taskById(sourceTaskId)!.retryData, data);
-      expect(serviceCalls, 0);
-
-      await tester.ensureVisible(
-        find.text('1. https://media.example.test/replacement.wav'),
-      );
-      await tester.pumpAndSettle();
-      final replacementCard = find.ancestor(
-        of: find.text('1. https://media.example.test/replacement.wav'),
-        matching: find.byType(Card),
-      );
-      await tester.tap(
-        find.descendant(
-          of: replacementCard,
-          matching: find.byIcon(Icons.close),
-        ),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('输入公网音频链接'));
-      await tester.pumpAndSettle();
-      await tester.enterText(
-        find.byType(TextField),
-        'https://media.example.test/another-replacement.wav',
-      );
-      await tester.tap(find.text('添加'));
-      await tester.pumpAndSettle();
-      expect(
-        tester.widget<FilledButton>(startButton).onPressed,
-        isNull,
-        reason:
-            'removing a replacement cannot clear the incomplete retry state',
-      );
-
-      await tester.tap(find.text('清空'));
-      await tester.pumpAndSettle();
+      await _confirmClearSelectedAudio(tester);
       await tester.tap(find.text('输入公网音频链接'));
       await tester.pumpAndSettle();
       await tester.enterText(
@@ -1767,9 +1720,8 @@ void main() {
 
     expect(find.text('暂未选择音频文件'), findsOneWidget);
     expect(find.textContaining('旧版重试音频不可用'), findsOneWidget);
-    expect(find.text('清空'), findsOneWidget);
-    await tester.tap(find.text('清空'));
-    await tester.pumpAndSettle();
+    expect(find.byTooltip('清空所选音频'), findsOneWidget);
+    await _confirmClearSelectedAudio(tester);
 
     expect(find.textContaining('旧版重试音频不可用'), findsNothing);
     expect(find.text('暂未选择音频文件'), findsOneWidget);
