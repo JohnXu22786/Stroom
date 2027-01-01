@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/widgets.dart';
 import 'package:path/path.dart' as p;
 
+import '../services/directory_mode.dart';
 import '../services/unified_file_operations.dart';
 import '../utils/directory_file_kind.dart';
 import '../utils/directory_store.dart';
@@ -28,7 +30,9 @@ Future<UnifiedTransferResult> showUnifiedTransfer(
   String? destinationFolder,
   Set<String> audioPaths = const {},
   Map<String, (bool, String?)>? expectedSources,
+  DirectorySnapshot? expectedFolderSnapshot,
   bool Function()? canContinue,
+  ValueChanged<String>? onMoved,
 }) async {
   final completed = <String, String>{};
   final skipped = <String>[];
@@ -148,10 +152,30 @@ Future<UnifiedTransferResult> showUnifiedTransfer(
       pending.add((plan, policy));
     }
 
+    // Folder plans have no sourceVersion. Check the original clipboard tree
+    // after planning, then rely on each plan's subtree guard through commit.
+    if (expectedFolderSnapshot != null && folders.isNotEmpty) {
+      final snapshot =
+          await (await DirectoryMode.store('files')).scanSnapshot();
+      for (final source in folders) {
+        current = source;
+        Map<String, DirectoryFileStat?> tree(DirectorySnapshot view) => {
+              for (final path in view.folders)
+                if (path == source || path.startsWith('$source/')) path: null,
+              for (final entry in view.files.entries)
+                if (entry.key.startsWith('$source/')) entry.key: entry.value,
+            };
+        if (!mapEquals(tree(expectedFolderSnapshot), tree(snapshot))) {
+          throw DirectoryEntryUnavailable(source);
+        }
+      }
+    }
+
     for (final (plan, policy) in pending) {
       if (!active()) return result(cancelled: true);
       current = plan.source;
       completed[plan.source] = (await plan.commit(policy: policy))!;
+      if (move) onMoved?.call(plan.source);
     }
     return result();
   } catch (error) {
