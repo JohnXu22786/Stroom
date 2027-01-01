@@ -12838,6 +12838,65 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get notificationSettingsInAppDescription =>
       'Keep task updates in the app as an island, floating ball, and unread list.';
+
+  @override
+  String get notificationReadArchiveTitle => 'Read archive';
+
+  @override
+  String get notificationReadArchiveEmpty => 'No read notifications yet.';
+
+  @override
+  String get notificationReadArchiveClear => 'Clear archive';
+
+  @override
+  String get notificationReadArchiveClearTitle => 'Clear read archive?';
+
+  @override
+  String get notificationReadArchiveClearMessage =>
+      'This removes all saved read notification records.';
+
+  @override
+  String get notificationReadArchiveCancel => 'Cancel';
+
+  @override
+  String get notificationReadArchiveTask => 'Task';
+
+  @override
+  String get notificationReadArchiveSynthesis => 'Synthesis';
+
+  @override
+  String get notificationReadArchiveCatCatch => 'CatCatch';
+
+  @override
+  String get notificationReadArchiveTaskFlow => 'Task flow';
+
+  @override
+  String get notificationReadArchiveConversation => 'Conversation';
+
+  @override
+  String get notificationReadArchiveUnknown => 'Notification';
+
+  @override
+  String get notificationReadArchiveSucceeded => 'Succeeded';
+
+  @override
+  String get notificationReadArchiveFailed => 'Failed';
+
+  @override
+  String get notificationReadArchiveOpen => 'Open';
+
+  @override
+  String get notificationReadArchiveOpenUnavailable =>
+      'This notification is no longer available.';
+
+  @override
+  String notificationReadArchiveSavedCount(int count) {
+    return '$count saved notifications';
+  }
+
+  @override
+  String get notificationReadArchiveClearFailed =>
+      'Could not clear the read archive. Please try again.';
 }
 
 /// The translations for English, as used in the United States (`en_US`).
@@ -25673,4 +25732,63 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   @override
   String get notificationSettingsInAppDescription =>
       'Keep task updates in the app as an island, floating ball, and unread list.';
+
+  @override
+  String get notificationReadArchiveTitle => 'Read archive';
+
+  @override
+  String get notificationReadArchiveEmpty => 'No read notifications yet.';
+
+  @override
+  String get notificationReadArchiveClear => 'Clear archive';
+
+  @override
+  String get notificationReadArchiveClearTitle => 'Clear read archive?';
+
+  @override
+  String get notificationReadArchiveClearMessage =>
+      'This removes all saved read notification records.';
+
+  @override
+  String get notificationReadArchiveCancel => 'Cancel';
+
+  @override
+  String get notificationReadArchiveTask => 'Task';
+
+  @override
+  String get notificationReadArchiveSynthesis => 'Synthesis';
+
+  @override
+  String get notificationReadArchiveCatCatch => 'CatCatch';
+
+  @override
+  String get notificationReadArchiveTaskFlow => 'Task flow';
+
+  @override
+  String get notificationReadArchiveConversation => 'Conversation';
+
+  @override
+  String get notificationReadArchiveUnknown => 'Notification';
+
+  @override
+  String get notificationReadArchiveSucceeded => 'Succeeded';
+
+  @override
+  String get notificationReadArchiveFailed => 'Failed';
+
+  @override
+  String get notificationReadArchiveOpen => 'Open';
+
+  @override
+  String get notificationReadArchiveOpenUnavailable =>
+      'This notification is no longer available.';
+
+  @override
+  String notificationReadArchiveSavedCount(int count) {
+    return '$count saved notifications';
+  }
+
+  @override
+  String get notificationReadArchiveClearFailed =>
+      'Could not clear the read archive. Please try again.';
 }
