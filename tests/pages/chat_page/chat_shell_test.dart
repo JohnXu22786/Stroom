@@ -3428,7 +3428,12 @@ void main() {
       }
       expect(faded, isTrue);
       expect(cover, findsNothing);
-      final heading = tester.getRect(find.text('Destination'));
+      final heading = tester.getRect(
+        find.descendant(
+          of: find.byType(Scaffold).first,
+          matching: find.text('Destination'),
+        ),
+      );
       expect(heading.top, closeTo(68, 3));
       expect(
         tester.getRect(by('chat-jump-target-highlight')).overlaps(heading),
