@@ -67,6 +67,25 @@ void main() {
   setUp(() {
     PigeonOverrides.pigeon_reset();
     GenericsPigeonOverrides.reset();
+    // ImageCapture now always requests an independent highest-size selector.
+    PigeonOverrides.resolutionStrategy_highestAvailableStrategy =
+        MockResolutionStrategy();
+    PigeonOverrides.resolutionSelector_new =
+        ({
+          AspectRatioStrategy? aspectRatioStrategy,
+          ResolutionStrategy? resolutionStrategy,
+          ResolutionFilter? resolutionFilter,
+        }) {
+          final selector = MockResolutionSelector();
+          when(selector.getAspectRatioStrategy()).thenAnswer(
+            (_) async =>
+                aspectRatioStrategy ??
+                AspectRatioStrategy.ratio_4_3FallbackAutoStrategy,
+          );
+          when(selector.resolutionStrategy).thenReturn(resolutionStrategy);
+          when(selector.resolutionFilter).thenReturn(resolutionFilter);
+          return selector;
+        };
   });
 
   /// Helper method for testing sending/receiving CameraErrorEvents.
@@ -936,6 +955,61 @@ void main() {
         equals(ResolutionStrategy.highestAvailableStrategy),
       );
       expect(camera.imageAnalysis!.resolutionSelector, isNull);
+
+      // Retry only a CameraX unsupported-combination error. The session's
+      // preview and analysis use cases remain at their requested preset.
+      var bindAttempts = 0;
+      when(mockProcessCameraProvider.bindToLifecycle(any, any)).thenAnswer((
+        _,
+      ) async {
+        bindAttempts++;
+        if (bindAttempts == 1) {
+          throw PlatformException(
+            code: 'IllegalArgumentException',
+            message: 'No supported resolution combination.',
+          );
+        }
+        return mockCamera;
+      });
+      when(mockProcessCameraProvider.unbind(any)).thenAnswer((_) async {});
+      final retryCameraId = await camera.createCamera(
+        testCameraDescription,
+        ResolutionPreset.high,
+        enableAudio: enableAudio,
+      );
+      await camera.initializeCamera(retryCameraId);
+      expect(bindAttempts, 2);
+      expect(
+        camera.imageCapture!.resolutionSelector,
+        same(camera.preview!.resolutionSelector),
+      );
+      verify(mockProcessCameraProvider.unbind(any)).called(1);
+
+      // Transport/lifecycle failures must surface unchanged and must not
+      // release or recreate the session.
+      clearInteractions(mockProcessCameraProvider);
+      final channelError = PlatformException(
+        code: 'channel-error',
+        message: 'CameraX channel unavailable.',
+      );
+      bindAttempts = 0;
+      when(mockProcessCameraProvider.bindToLifecycle(any, any)).thenAnswer((
+        _,
+      ) async {
+        bindAttempts++;
+        throw channelError;
+      });
+      final failingCameraId = await camera.createCamera(
+        testCameraDescription,
+        ResolutionPreset.high,
+        enableAudio: enableAudio,
+      );
+      await expectLater(
+        camera.initializeCamera(failingCameraId),
+        throwsA(same(channelError)),
+      );
+      expect(bindAttempts, 1);
+      verifyNever(mockProcessCameraProvider.unbind(any));
     },
   );
 
@@ -1023,8 +1097,8 @@ void main() {
         if (expectedPreferredResolution == null) {
           expect(camera.preview!.resolutionSelector!.resolutionFilter, isNull);
           expect(
-            camera.imageCapture!.resolutionSelector!.resolutionFilter,
-            isNull,
+            camera.imageCapture!.resolutionSelector!.resolutionStrategy,
+            equals(ResolutionStrategy.highestAvailableStrategy),
           );
           expect(
             camera.imageAnalysis!.resolutionSelector!.resolutionFilter,
@@ -1039,20 +1113,6 @@ void main() {
         );
         expect(
           lastSetPreferredSize?.height,
-          equals(expectedPreferredResolution.height),
-        );
-
-        final CameraSize? imageCaptureSize = await camera
-            .imageCapture!
-            .resolutionSelector!
-            .resolutionStrategy!
-            .getBoundSize();
-        expect(
-          imageCaptureSize?.width,
-          equals(expectedPreferredResolution.width),
-        );
-        expect(
-          imageCaptureSize?.height,
           equals(expectedPreferredResolution.height),
         );
 
@@ -1079,7 +1139,10 @@ void main() {
       await camera.initializeCamera(flutterSurfaceTextureId);
 
       expect(camera.preview!.resolutionSelector, isNull);
-      expect(camera.imageCapture!.resolutionSelector, isNull);
+      expect(
+        camera.imageCapture!.resolutionSelector!.resolutionStrategy,
+        equals(ResolutionStrategy.highestAvailableStrategy),
+      );
       expect(camera.imageAnalysis!.resolutionSelector, isNull);
     },
   );
@@ -1148,11 +1211,6 @@ void main() {
             equals(AspectRatioStrategy.ratio_4_3FallbackAutoStrategy),
           );
           expect(
-            await camera.imageCapture!.resolutionSelector!
-                .getAspectRatioStrategy(),
-            equals(AspectRatioStrategy.ratio_4_3FallbackAutoStrategy),
-          );
-          expect(
             await camera.imageAnalysis!.resolutionSelector!
                 .getAspectRatioStrategy(),
             equals(AspectRatioStrategy.ratio_4_3FallbackAutoStrategy),
@@ -1164,22 +1222,14 @@ void main() {
             .preview!
             .resolutionSelector!
             .getAspectRatioStrategy();
-        final AspectRatioStrategy imageCaptureStrategy = await camera
-            .imageCapture!
-            .resolutionSelector!
-            .getAspectRatioStrategy();
         final AspectRatioStrategy imageAnalysisStrategy = await camera
-            .imageCapture!
+            .imageAnalysis!
             .resolutionSelector!
             .getAspectRatioStrategy();
 
         // Check aspect ratio.
         expect(
           await previewStrategy.getPreferredAspectRatio(),
-          equals(expectedAspectRatio),
-        );
-        expect(
-          await imageCaptureStrategy.getPreferredAspectRatio(),
           equals(expectedAspectRatio),
         );
         expect(
@@ -1193,10 +1243,6 @@ void main() {
           equals(expectedFallbackRule),
         );
         expect(
-          await imageCaptureStrategy.getFallbackRule(),
-          equals(expectedFallbackRule),
-        );
-        expect(
           await imageAnalysisStrategy.getFallbackRule(),
           equals(expectedFallbackRule),
         );
@@ -1207,7 +1253,10 @@ void main() {
       await camera.initializeCamera(testCameraId);
 
       expect(camera.preview!.resolutionSelector, isNull);
-      expect(camera.imageCapture!.resolutionSelector, isNull);
+      expect(
+        camera.imageCapture!.resolutionSelector!.resolutionStrategy,
+        equals(ResolutionStrategy.highestAvailableStrategy),
+      );
       expect(camera.imageAnalysis!.resolutionSelector, isNull);
     },
   );

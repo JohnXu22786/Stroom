@@ -520,6 +520,79 @@ void main() {
     },
   );
 
+  testWidgets(
+    'large still keeps full output dimensions after bounded review decode',
+    (tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final originKey = GlobalKey();
+      final destinationKey = GlobalKey();
+      final sourceBytes = Uint8List.fromList(
+        image.encodePng(image.Image(width: 2048, height: 1536)),
+      );
+      final session = _FakeCameraSession(
+        pictureFuture: Future.value(
+          XFile.fromData(sourceBytes, name: 'large-capture.png'),
+        ),
+      );
+      Future<XFile?>? capture;
+
+      await tester.pumpWidget(
+        _cameraHarness(
+          originKey: originKey,
+          destinationKey: destinationKey,
+          onOpen: (context) {
+            capture = pickPhotoWithStroomCamera(
+              context,
+              systemPicker: () async => null,
+              originKey: originKey,
+              captureDestinationKey: destinationKey,
+              testCameraSessions: () async => [session],
+              testPlatform: TargetPlatform.android,
+            );
+          },
+        ),
+      );
+      await tester.tap(find.byKey(const ValueKey('open-camera')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      tester
+          .widget<InkWell>(find.byKey(const ValueKey('inline-camera-shutter')))
+          .onTap!();
+      await tester.pump();
+      await _pumpUntilFound(
+        tester,
+        find.byKey(const ValueKey('inline-camera-confirm')),
+      );
+
+      expect(session.initializeCalls, 1);
+      expect(session.captureCalls, 1);
+      final reviewImage = tester.widget<Image>(
+        find.byType(Image).hitTestable().first,
+      );
+      final resizedProvider = reviewImage.image as ResizeImage;
+      expect(resizedProvider.width, 720);
+      expect(resizedProvider.height, 1280);
+      expect(resizedProvider.policy, ResizeImagePolicy.fit);
+
+      tester
+          .widget<IconButton>(
+            find.byKey(const ValueKey('inline-camera-confirm')),
+          )
+          .onPressed!();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      final result = await capture;
+      expect(result, isNotNull);
+      final finalImage = image.decodeImage(await result!.readAsBytes());
+      expect(finalImage?.width, 1536);
+      expect(finalImage?.height, 2048);
+      expect(session.initializeCalls, 1);
+      expect(session.captureCalls, 1);
+    },
+  );
+
   testWidgets('rapid turns reach editor and attachment after editor cancel', (
     tester,
   ) async {
@@ -572,7 +645,8 @@ void main() {
     await _pumpUntilFound(tester, confirm);
     await tester.tap(find.byKey(const ValueKey('inline-camera-quick-edit')));
     await tester.pumpAndSettle();
-    final original = tester.widget<Image>(find.byType(Image)).image;
+    final original =
+        tester.widget<Image>(find.byType(Image)).image as ResizeImage;
     for (var i = 0; i < 3; i++) {
       await tester.tap(find.byIcon(Icons.rotate_right).hitTestable());
       await tester.pump();
@@ -585,7 +659,7 @@ void main() {
     await _pumpUntilEnabled(tester, confirm);
     expect(editorSize, const Size(160, 120));
     final expected = image.copyRotate(
-      image.decodeImage((original as MemoryImage).bytes)!,
+      image.decodeImage((original.imageProvider as MemoryImage).bytes)!,
       angle: 270,
     );
     expect(image.decodeImage(editorBytes!)!.getBytes(), expected.getBytes());

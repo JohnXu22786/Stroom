@@ -183,7 +183,9 @@ final class DefaultCamera: NSObject, Camera {
     flashMode = captureDevice.hasFlash ? .auto : .off
 
     capturePhotoOutput = AVCapturePhotoOutput()
-    capturePhotoOutput.isHighResolutionCaptureEnabled = true
+    if #unavailable(iOS 16.0) {
+      capturePhotoOutput.isHighResolutionCaptureEnabled = true
+    }
 
     videoCaptureSession.automaticallyConfiguresApplicationAudioSession = false
     audioCaptureSession.automaticallyConfiguresApplicationAudioSession = false
@@ -264,9 +266,11 @@ final class DefaultCamera: NSObject, Camera {
   private func configureMaximumPhotoDimensions() {
     guard #available(iOS 16.0, *) else { return }
     let supportedDimensions = captureDevice.avDevice.activeFormat.supportedMaxPhotoDimensions
-    guard let maximumDimensions = supportedDimensions.max(by: {
-      Int64($0.width) * Int64($0.height) < Int64($1.width) * Int64($1.height)
-    }) else {
+    guard let maximumDimensions = supportedDimensions
+      .filter({ $0.width > 0 && $0.height > 0 })
+      .max(by: {
+        Int64($0.width) * Int64($0.height) < Int64($1.width) * Int64($1.height)
+      }) else {
       return
     }
     capturePhotoOutput.avOutput.maxPhotoDimensions = maximumDimensions
@@ -703,27 +707,20 @@ final class DefaultCamera: NSObject, Camera {
   }
 
   func captureToFile(completion: @escaping (String?, FlutterError?) -> Void) {
-    var settings = AVCapturePhotoSettings()
+    let isHEVCCodecAvailable = capturePhotoOutput.availablePhotoCodecTypes.contains(.hevc)
+    let isHEIF = fileFormat == .heif && isHEVCCodecAvailable
+    let settings = isHEIF
+      ? AVCapturePhotoSettings(format: [AVVideoCodecKey: AVVideoCodecType.hevc])
+      : AVCapturePhotoSettings()
+    let fileExtension = isHEIF ? "heif" : "jpg"
 
-    settings.isHighResolutionPhotoEnabled = true
     if #available(iOS 16.0, *) {
-      settings.maxPhotoDimensions = capturePhotoOutput.avOutput.maxPhotoDimensions
-    }
-
-    let fileExtension: String
-
-    let isHEVCCodecAvailable = capturePhotoOutput.availablePhotoCodecTypes.contains(
-      .hevc)
-
-    if fileFormat == .heif, isHEVCCodecAvailable {
-      settings = AVCapturePhotoSettings(format: [AVVideoCodecKey: AVVideoCodecType.hevc])
-      settings.isHighResolutionPhotoEnabled = true
-      if #available(iOS 16.0, *) {
-        settings.maxPhotoDimensions = capturePhotoOutput.avOutput.maxPhotoDimensions
+      let maximumDimensions = capturePhotoOutput.avOutput.maxPhotoDimensions
+      if maximumDimensions.width > 0 && maximumDimensions.height > 0 {
+        settings.maxPhotoDimensions = maximumDimensions
       }
-      fileExtension = "heif"
     } else {
-      fileExtension = "jpg"
+      settings.isHighResolutionPhotoEnabled = true
     }
 
     if flashMode != .torch {

@@ -492,16 +492,21 @@ class AndroidCameraCameraX extends CameraPlatform {
     // Bind configured UseCases to ProcessCameraProvider instance & mark Preview
     // instance as bound but not paused. Video capture is bound at first use
     // instead of here.
+    final useCases = <UseCase>[preview!, imageCapture!, imageAnalysis!];
     try {
       camera = await processCameraProvider!.bindToLifecycle(
         cameraSelector!,
-        <UseCase>[preview!, imageCapture!, imageAnalysis!],
+        useCases,
       );
-    } catch (_) {
-      // Some devices cannot bind the highest still size alongside the selected
-      // preview stream. Keep the live camera usable and retry capture at the
-      // same supported resolution as the preview.
-      await processCameraProvider!.unbindAll();
+    } on PlatformException catch (error) {
+      // CameraX reports an unsupported UseCase/size combination as an
+      // IllegalArgumentException. Other failures (including lifecycle and
+      // channel errors) must keep their original error and skip the retry.
+      if (error.code != 'IllegalArgumentException') rethrow;
+
+      // Release only this session's use cases before retrying with a still size
+      // that matches the already configured preview and analysis streams.
+      await processCameraProvider!.unbind(useCases);
       imageCapture = ImageCapture(
         resolutionSelector: _presetResolutionSelector,
         /* use CameraX default target rotation */ targetRotation:
