@@ -363,7 +363,8 @@ void main() {
       );
     });
 
-    test('requests automatic reasoning summaries when reasoning is enabled', () {
+    test('requests automatic reasoning summaries when reasoning is enabled',
+        () {
       final provider = OpenAICompatibleChatProvider(
         baseUrl: 'https://api.example.test/v1/responses',
         apiKey: 'key',
@@ -395,7 +396,8 @@ void main() {
       );
     });
 
-    test('emits completed reasoning summaries once across mixed stream events', () {
+    test('emits completed reasoning summaries once across mixed stream events',
+        () {
       final acc = ResponsesStreamAccumulator();
       final events = <AIStreamEvent>[];
       void add(Map<String, dynamic> event) =>
@@ -584,6 +586,299 @@ void main() {
           'abc',
         ],
       );
+    });
+
+    test('reconciles missing summary indices with the final output', () {
+      final acc = ResponsesStreamAccumulator();
+      final events = <AIStreamEvent>[];
+      void add(Map<String, dynamic> event) =>
+          events.addAll(processResponsesStreamData(event, acc));
+
+      add({
+        'type': 'response.reasoning_summary_text.delta',
+        'output_index': 0,
+        'summary_index': 0,
+        'delta': 'early',
+      });
+      add({
+        'type': 'response.reasoning_summary_text.delta',
+        'output_index': 0,
+        'delta': ' rea',
+      });
+      add({'type': 'response.output_text.delta', 'delta': 'answer'});
+      add({
+        'type': 'response.reasoning_summary_text.done',
+        'text': 'early reasoning',
+      });
+      add({
+        'type': 'response.reasoning_summary_text.done',
+        'summary_index': 0,
+        'item_id': 'second',
+        'text': 'late',
+      });
+      add({
+        'type': 'response.completed',
+        'response': {
+          'output': [
+            for (final id in ['first', 'second', 'third'])
+              {
+                'type': 'reasoning',
+                'id': id,
+                'summary': [
+                  {
+                    'type': 'summary_text',
+                    'text': id == 'first' ? 'early reasoning' : 'late',
+                  },
+                ],
+              },
+          ],
+        },
+      });
+
+      add({
+        'type': 'response.reasoning_summary_text.delta',
+        'output_index': 0,
+        'summary_index': 0,
+        'delta': 'early reasoning',
+      });
+
+      add({
+        'type': 'response.reasoning_text.delta',
+        'output_index': 3,
+        'delta': 'raw',
+      });
+      add({
+        'type': 'response.reasoning_summary_text.delta',
+        'output_index': 3,
+        'summary_index': 0,
+        'delta': 'bec',
+      });
+      for (final type in ['reasoning_summary_part', 'reasoning_summary_text']) {
+        add({
+          'type': 'response.$type.done',
+          'output_index': 3,
+          'summary_index': 0,
+          if (type == 'reasoning_summary_part')
+            'part': {'type': 'summary_text', 'text': 'because'}
+          else
+            'text': 'because',
+        });
+        expect(events.last.text, 'ause');
+      }
+
+      for (final text in ['AB', 'A']) {
+        add({
+          'type': 'response.reasoning_summary_part.added',
+          'output_index': 4,
+          'part': {'type': 'summary_text', 'text': ''},
+        });
+        add({
+          'type': 'response.reasoning_summary_text.delta',
+          'output_index': 4,
+          'delta': text,
+        });
+      }
+      add({
+        'type': 'response.output_item.done',
+        'output_index': 4,
+        'item': {
+          'type': 'reasoning',
+          'summary': [
+            {'type': 'summary_text', 'text': 'AB'},
+            {'type': 'summary_text', 'text': 'A'},
+          ],
+        },
+      });
+
+      for (final output in [5, 6]) {
+        for (var index = 0; index < 2; index++) {
+          add({
+            'type': 'response.reasoning_summary_part.added',
+            'output_index': output,
+            if (output == 5) 'summary_index': index,
+            'part': {'type': 'summary_text', 'text': ''},
+          });
+          add({
+            'type': 'response.reasoning_summary_text.delta',
+            'output_index': output,
+            'delta': index == 0 ? 'A' : 'AB',
+          });
+        }
+        add({
+          'type': 'response.output_item.done',
+          'output_index': output,
+          'item': {
+            'type': 'reasoning',
+            'summary': [
+              {'type': 'summary_text', 'text': 'ABC'},
+              {'type': 'summary_text', 'text': 'AB'},
+            ],
+          },
+        });
+      }
+      for (var index = 0; index < 2; index++) {
+        add({
+          'type': 'response.reasoning_summary_part.added',
+          'output_index': 7,
+          'summary_index': index,
+        });
+        add({
+          'type': 'response.reasoning_summary_text.done',
+          'output_index': 7,
+          'text': 'repeat',
+        });
+      }
+
+      add({
+        'type': 'response.reasoning_summary_part.added',
+        'output_index': 8,
+      });
+      add({
+        'type': 'response.reasoning_summary_text.delta',
+        'output_index': 8,
+        'delta': 'abc',
+      });
+      add({
+        'type': 'response.reasoning_summary_text.done',
+        'output_index': 8,
+        'text': 'axc',
+      });
+      add({
+        'type': 'response.output_item.done',
+        'output_index': 8,
+        'item': {
+          'type': 'reasoning',
+          'summary': [
+            {'type': 'summary_text', 'text': 'axc'},
+          ],
+        },
+      });
+
+      add({
+        'type': 'response.reasoning_summary_text.done',
+        'output_index': 9,
+        'text': 'one',
+      });
+      add({
+        'type': 'response.reasoning_summary_part.added',
+        'output_index': 9,
+      });
+      add({
+        'type': 'response.reasoning_summary_text.delta',
+        'output_index': 9,
+        'delta': 'two',
+      });
+      add({
+        'type': 'response.output_item.done',
+        'output_index': 9,
+        'item': {
+          'type': 'reasoning',
+          'summary': [
+            {'type': 'summary_text', 'text': 'one'},
+            {'type': 'summary_text', 'text': 'two'},
+          ],
+        },
+      });
+
+      add({
+        'type': 'response.reasoning_summary_text.done',
+        'output_index': 10,
+        'summary_index': 0,
+        'text': 'ABC',
+      });
+      add({
+        'type': 'response.reasoning_summary_text.delta',
+        'output_index': 10,
+        'summary_index': 1,
+        'delta': 'A',
+      });
+      add({
+        'type': 'response.reasoning_summary_text.done',
+        'output_index': 10,
+        'text': 'ABC',
+      });
+
+      add({
+        'type': 'response.reasoning_summary_part.added',
+        'output_index': 11,
+      });
+      add({
+        'type': 'response.reasoning_summary_text.delta',
+        'output_index': 11,
+        'delta': 'B',
+      });
+      add({
+        'type': 'response.output_item.done',
+        'output_index': 11,
+        'item': {
+          'type': 'reasoning',
+          'summary': [
+            {'type': 'summary_text', 'text': 'A'},
+            {'type': 'summary_text', 'text': 'B'},
+          ],
+        },
+      });
+
+      for (final index in [12, 13]) {
+        add({
+          'type': 'response.output_item.added',
+          'output_index': index,
+          'item': {'type': 'reasoning', 'id': 'item-$index'},
+        });
+      }
+      for (final index in [12, 13]) {
+        add({
+          'type': 'response.reasoning_summary_text.delta',
+          if (index == 12) 'item_id': 'item-12' else 'output_index': index,
+          'summary_index': 0,
+          'delta': 'part-$index',
+        });
+      }
+      for (final index in [12, 13]) {
+        add({
+          'type': 'response.output_item.done',
+          'output_index': index,
+          'item': {
+            'type': 'reasoning',
+            'id': 'item-$index',
+            'summary': [
+              {'type': 'summary_text', 'text': 'part-$index'},
+            ],
+          },
+        });
+      }
+
+      expect(events.map((e) => (e.text, e.isReasoning)), [
+        ('early', true),
+        (' rea', true),
+        ('answer', false),
+        ('soning', true),
+        ('late', true),
+        ('late', true),
+        ('raw', true),
+        ('bec', true),
+        ('ause', true),
+        ('AB', true),
+        ('A', true),
+        ('A', true),
+        ('AB', true),
+        ('BC', true),
+        ('A', true),
+        ('AB', true),
+        ('BC', true),
+        ('repeat', true),
+        ('repeat', true),
+        ('abc', true),
+        ('one', true),
+        ('two', true),
+        ('ABC', true),
+        ('A', true),
+        ('BC', true),
+        ('B', true),
+        ('A', true),
+        ('part-12', true),
+        ('part-13', true),
+      ]);
     });
 
     test('stream parser keeps a generated image with sibling tool calls', () {

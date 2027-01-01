@@ -40,22 +40,46 @@ bool _isImagePayloadField(dynamic type, dynamic key, dynamic value) {
 class ResponsesStreamAccumulator {
   final Map<int, Map<String, dynamic>> functionCalls = {};
   final Map<int, StringBuffer> argumentBuffers = {};
-  final Map<String, StringBuffer> reasoningSummaryDeltas = {};
-  final List<_CompletedReasoningSummary> _completedReasoningSummaries = [];
+  final List<_ReasoningSummary> _summaries = [];
+  final Map<String, int> _reasoningOutputs = {};
+
+  int? _outputFor(int? index, String? id) {
+    if (id == null) return index;
+    if (index != null) _reasoningOutputs[id] = index;
+    return index ?? _reasoningOutputs[id];
+  }
+
   final Set<String> emittedImageItems = {};
   final Set<String> emittedUnsupportedItems = {};
 }
 
-class _CompletedReasoningSummary {
-  const _CompletedReasoningSummary({
-    required this.text,
-    required this.outputIndex,
-    required this.summaryIndex,
-  });
+class _ReasoningSummary {
+  _ReasoningSummary(this.outputIndex, this.summaryIndex, this.itemId);
 
-  final String text;
-  final int? outputIndex;
-  final int? summaryIndex;
+  int? outputIndex;
+  int? summaryIndex;
+  String? itemId;
+  final deltas = StringBuffer();
+  String? completed;
+  bool acceptsDeltas = true;
+  int? announcedIndex;
+
+  bool identifies(int? output, int? summary, String? id) =>
+      summary != null &&
+      summaryIndex == summary &&
+      ((output != null && outputIndex == output) ||
+          (id != null && itemId == id));
+
+  void bind(int? output, int? summary, String? id) {
+    outputIndex ??= output;
+    summaryIndex ??= summary;
+    itemId ??= id;
+  }
+
+  bool compatible(int? output, int? summary, String? id) =>
+      (output == null || outputIndex == null || outputIndex == output) &&
+      (summary == null || summaryIndex == null || summaryIndex == summary) &&
+      (id == null || itemId == null || itemId == id);
 }
 
 /// Parses one Responses SSE event. The returned events are safe to consume
@@ -80,28 +104,76 @@ List<AIStreamEvent> processResponsesStreamData(
         events.add(AIStreamEvent(text, isReasoning: true));
       }
 
+    case 'response.reasoning_summary_part.added':
+      // A new part delimits adjacent deltas even without a summary index.
+      final id = data['item_id'] as String?;
+      final output = acc._outputFor(data['output_index'] as int?, id);
+      final summary = data['summary_index'] as int?;
+      _ReasoningSummary? announced;
+      var nextIndex = 0;
+      for (final part in acc._summaries) {
+        if (!part.compatible(output, null, id)) continue;
+        part.acceptsDeltas = false;
+        final previous = part.summaryIndex ?? part.announcedIndex;
+        if (previous == null) {
+          nextIndex++;
+        } else if (previous >= nextIndex) {
+          nextIndex = previous + 1;
+        }
+        if (part.identifies(output, summary, id)) announced = part;
+      }
+      if (announced != null) {
+        announced.acceptsDeltas = true;
+        announced.bind(output, summary, id);
+      } else {
+        acc._summaries.add(_ReasoningSummary(output, summary, id)
+          ..announcedIndex = summary ?? nextIndex);
+      }
+
     case 'response.reasoning_summary_text.delta':
       final text = data['delta'] as String?;
       if (text != null && text.isNotEmpty) {
-        final key = _reasoningSummaryDeltaKey(
-          data['output_index'] as int?,
-          data['summary_index'] as int?,
+        final id = data['item_id'] as String?;
+        final output = acc._outputFor(data['output_index'] as int?, id);
+        final summary = data['summary_index'] as int?;
+        final compatible = acc._summaries.where(
+          (part) => part.compatible(output, summary, id),
         );
-        acc.reasoningSummaryDeltas
-            .putIfAbsent(key, StringBuffer.new)
-            .write(text);
+        if (compatible.any((part) =>
+            part.completed != null && part.identifies(output, summary, id))) {
+          break;
+        }
+        final active = compatible.where((part) =>
+            part.completed == null &&
+            (part.acceptsDeltas || part.identifies(output, summary, id)));
+        final match = active
+                .where((part) => part.identifies(output, summary, id))
+                .firstOrNull ??
+            active.singleOrNull;
+        final current = match ?? _ReasoningSummary(output, summary, id);
+        if (match == null) acc._summaries.add(current);
+        current.bind(output, summary, id);
+        current.deltas.write(text);
         events.add(AIStreamEvent(text, isReasoning: true));
       }
 
     case 'response.reasoning_summary_text.done':
-      final text = data['text'] as String?;
-      if (text != null && text.isNotEmpty) {
+    case 'response.reasoning_summary_part.done':
+      final part = data['part'];
+      final text = type == 'response.reasoning_summary_text.done'
+          ? data['text']
+          : part is Map && part['type'] == 'summary_text'
+              ? part['text']
+              : null;
+      if (text is String && text.isNotEmpty) {
         _emitCompletedReasoningSummary(
           text,
-          data['output_index'] as int?,
+          acc._outputFor(
+              data['output_index'] as int?, data['item_id'] as String?),
           data['summary_index'] as int?,
           acc,
           events,
+          itemId: data['item_id'] as String?,
         );
       }
 
@@ -128,7 +200,9 @@ List<AIStreamEvent> processResponsesStreamData(
           data['output_index'] as int? ?? 0,
           acc,
           events,
+          includeReasoning: type == 'response.output_item.done',
           streamingReasoning: true,
+          reasoningOutputIndex: data['output_index'] as int?,
         );
       }
 
@@ -150,6 +224,7 @@ List<AIStreamEvent> processResponsesStreamData(
                 acc,
                 events,
                 streamingReasoning: true,
+                reasoningOutputIndex: i,
               );
             }
           }
@@ -222,7 +297,9 @@ void _recordOutputItem(
   List<AIStreamEvent> events, {
   bool includeReasoning = true,
   bool streamingReasoning = false,
+  int? reasoningOutputIndex,
 }) {
+  final itemId = item['id'] as String?;
   final type = item['type'] as String?;
   if (type == 'function_call') {
     acc.functionCalls[index] = Map<String, dynamic>.from(item);
@@ -259,10 +336,13 @@ void _recordOutputItem(
       );
     }
   } else if (type == 'reasoning') {
+    final output = acc._outputFor(reasoningOutputIndex, itemId);
     if (includeReasoning) {
       final summary = item['summary'];
       if (summary is List) {
-        for (var summaryIndex = 0; summaryIndex < summary.length; summaryIndex++) {
+        for (var summaryIndex = 0;
+            summaryIndex < summary.length;
+            summaryIndex++) {
           final part = summary[summaryIndex];
           if (part is! Map || part['type'] != 'summary_text') continue;
           final text = part['text'];
@@ -270,10 +350,12 @@ void _recordOutputItem(
           if (streamingReasoning) {
             _emitCompletedReasoningSummary(
               text,
-              index,
+              output,
               part['index'] as int? ?? summaryIndex,
               acc,
               events,
+              itemId: itemId,
+              hasSiblingParts: summary.length > 1,
             );
           } else {
             events.add(AIStreamEvent(text, isReasoning: true));
@@ -330,69 +412,64 @@ void _recordOutputItem(
   }
 }
 
-String _reasoningSummaryDeltaKey(int? outputIndex, int? summaryIndex) =>
-    '${outputIndex ?? '?'}:${summaryIndex ?? '?'}';
-
 void _emitCompletedReasoningSummary(
   String text,
-  int? outputIndex,
-  int? summaryIndex,
+  int? output,
+  int? summary,
   ResponsesStreamAccumulator acc,
-  List<AIStreamEvent> events,
-) {
-  for (final completed in acc._completedReasoningSummaries) {
-    final sameIndexedSummary = outputIndex != null &&
-        summaryIndex != null &&
-        completed.outputIndex == outputIndex &&
-        completed.summaryIndex == summaryIndex;
-    final compatibleDuplicate = completed.text == text &&
-        (completed.outputIndex == null ||
-            outputIndex == null ||
-            completed.outputIndex == outputIndex) &&
-        (completed.summaryIndex == null ||
-            summaryIndex == null ||
-            completed.summaryIndex == summaryIndex);
-    if (sameIndexedSummary || compatibleDuplicate) return;
-  }
-  acc._completedReasoningSummaries.add(
-    _CompletedReasoningSummary(
-      text: text,
-      outputIndex: outputIndex,
-      summaryIndex: summaryIndex,
-    ),
-  );
-
-  final indexedDeltas = acc.reasoningSummaryDeltas[
-    _reasoningSummaryDeltaKey(outputIndex, summaryIndex)
-  ]?.toString();
-  final fallbackKeys = [
-    if (outputIndex != null) _reasoningSummaryDeltaKey(outputIndex, null),
-    if (summaryIndex != null) _reasoningSummaryDeltaKey(null, summaryIndex),
-    _reasoningSummaryDeltaKey(null, null),
-  ];
-  var streamed = indexedDeltas;
-  if (streamed != null &&
-      (outputIndex == null || summaryIndex == null) &&
-      !text.startsWith(streamed)) {
-    streamed = null;
-  }
-  if (streamed == null) {
-    for (final fallbackKey in fallbackKeys) {
-      final candidate = acc.reasoningSummaryDeltas[fallbackKey]?.toString();
-      if (candidate != null && text.startsWith(candidate)) {
-        streamed = candidate;
-        break;
-      }
+  List<AIStreamEvent> events, {
+  String? itemId,
+  bool hasSiblingParts = false,
+}) {
+  // Prefer a known item and part. Some compatible servers omit indices on
+  // either deltas or snapshots, so use matching text only as a fallback.
+  _ReasoningSummary? match;
+  _ReasoningSummary? ordered;
+  var longestPrefix = -1;
+  for (final part in acc._summaries.reversed) {
+    if (!part.compatible(output, summary, itemId)) continue;
+    if (part.identifies(output, summary, itemId)) {
+      match = part;
+      ordered = null;
+      break;
+    }
+    final sameItem = (output != null && output == part.outputIndex) ||
+        (itemId != null && itemId == part.itemId);
+    final announced = part.announcedIndex != null &&
+        (summary == null
+            ? part.acceptsDeltas && part.completed == null
+            : part.announcedIndex == summary);
+    // In a multi-part snapshot an unannounced earlier part can shift
+    // inferred indices. Require a matching prefix before consuming one.
+    if (sameItem && announced && !hasSiblingParts) ordered ??= part;
+    final prefix = part.completed ?? part.deltas.toString();
+    if (prefix != text &&
+        (part.completed != null || !text.startsWith(prefix))) {
+      continue;
+    }
+    if (announced ||
+        (sameItem &&
+            summary == null &&
+            part.completed == null &&
+            part.acceptsDeltas)) {
+      ordered ??= part;
+    }
+    if (prefix.length > longestPrefix) {
+      match = part;
+      longestPrefix = prefix.length;
     }
   }
-  streamed ??= '';
-  if (text.startsWith(streamed)) {
-    final remainder = text.substring(streamed.length);
-    if (remainder.isNotEmpty) {
-      events.add(AIStreamEvent(remainder, isReasoning: true));
-    }
-  } else if (streamed.isEmpty) {
-    events.add(AIStreamEvent(text, isReasoning: true));
+  match = ordered ?? match;
+  final part = match ?? _ReasoningSummary(output, summary, itemId);
+  if (match == null) acc._summaries.add(part);
+  // Bind missing indices so a second output with identical text stays distinct.
+  part.bind(output, summary, itemId);
+  if (part.completed != null) return;
+  part.completed = text;
+  final streamed = part.deltas.toString();
+  if (text.startsWith(streamed) && text.length > streamed.length) {
+    events
+        .add(AIStreamEvent(text.substring(streamed.length), isReasoning: true));
   }
 }
 
