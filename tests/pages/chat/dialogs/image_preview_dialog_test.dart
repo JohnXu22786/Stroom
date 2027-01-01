@@ -146,6 +146,58 @@ void main() {
       expect((image.image as MemoryImage).bytes, validPng);
     });
 
+    testWidgets('keeps warm raster source and retry for invalid SVG', (
+      tester,
+    ) async {
+      var attempts = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('zh', 'CN'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          home: Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () => showImagePreviewDialog(
+                context: context,
+                fileName: 'broken.svg',
+                sourceImage: validPng,
+                dataLoader: () async {
+                  attempts++;
+                  return Uint8List.fromList('<svg'.codeUnits);
+                },
+              ),
+              child: const Text('Open Preview'),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open Preview'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+
+      expect(find.text('重试'), findsOneWidget);
+      final image = tester.widget<Image>(
+        find
+            .descendant(
+              of: find.byType(InteractiveViewer),
+              matching: find.byType(Image),
+            )
+            .first,
+      );
+      expect((image.image as MemoryImage).bytes, validPng);
+      await tester.tap(find.text('重试'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(attempts, 2);
+    });
+
     testWidgets('keeps the source preview visible while loading and retries', (
       tester,
     ) async {

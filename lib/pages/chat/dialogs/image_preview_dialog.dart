@@ -332,7 +332,7 @@ class _ChatImagePreviewDialogState extends State<_ChatImagePreviewDialog> {
   }
 
   Widget _buildImage(Uint8List bytes) {
-    if (_isSvg) {
+    if (_isSvg && _displayingOriginal) {
       return InteractiveViewer(
         minScale: 0.5,
         maxScale: 4,
@@ -340,7 +340,20 @@ class _ChatImagePreviewDialogState extends State<_ChatImagePreviewDialog> {
           bytes,
           fit: BoxFit.contain,
           placeholderBuilder: (_) => const SizedBox(),
-          errorBuilder: (_, _, _) => const _BrokenImage(),
+          errorBuilder: (_, error, _) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted || _loadError != null) return;
+              setState(() {
+                _loadError = error;
+                _displayData = widget.sourceImage;
+                _displayingOriginal = false;
+                _loading = false;
+              });
+            });
+            return _BrokenImage(
+              onRetry: widget.dataLoader == null ? null : _loadOriginal,
+            );
+          },
         ),
       );
     }

@@ -181,6 +181,24 @@ class _ImagePreviewDialogState extends State<ImagePreviewDialog> {
     }
   }
 
+  void _markOriginalFailed() {
+    if (_originalFailed || !mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_originalFailed) setState(() => _originalFailed = true);
+    });
+  }
+
+  void _retryOriginal() {
+    final bytes = widget.imageData;
+    if (bytes == null || bytes.isEmpty) return;
+    setState(() {
+      _originalFailed = false;
+      _originalReady = false;
+      _decodeWidth = widget.initialDecodeWidth;
+    });
+    _prepareOriginal();
+  }
+
   void _onTransformChanged() {
     if (_transformController.value.getMaxScaleOnAxis() > 1.1) {
       _showFullResolution();
@@ -292,6 +310,19 @@ class _ImagePreviewDialogState extends State<ImagePreviewDialog> {
                 ],
               ),
             ),
+          if (_originalFailed)
+            Positioned(
+              bottom: 56,
+              left: 0,
+              right: 0,
+              child: Center(
+                child: FilledButton.tonalIcon(
+                  onPressed: _retryOriginal,
+                  icon: const Icon(Icons.refresh),
+                  label: Text(AppLocalizations.of(context)!.actionRetry),
+                ),
+              ),
+            ),
           // Bottom file-name
           Positioned(
             bottom: 16,
@@ -305,6 +336,19 @@ class _ImagePreviewDialogState extends State<ImagePreviewDialog> {
               overflow: TextOverflow.ellipsis,
             ),
           ),
+          if (_originalFailed)
+            Positioned(
+              bottom: 56,
+              left: 0,
+              right: 0,
+              child: Center(
+                child: FilledButton.tonalIcon(
+                  onPressed: _retryOriginal,
+                  icon: const Icon(Icons.refresh),
+                  label: Text(AppLocalizations.of(context)!.actionRetry),
+                ),
+              ),
+            ),
         ],
       ),
     );
@@ -330,7 +374,7 @@ class _ImagePreviewDialogState extends State<ImagePreviewDialog> {
     // A composer preview always has its original in memory. If no cached
     // thumbnail was supplied, paint that image immediately while the bounded
     // provider warms; picker flows must not wait on an indeterminate spinner.
-    final data = _originalReady
+    final data = _originalReady && !_originalFailed
         ? widget.imageData
         : (widget.sourceImage ??
               (_decodeWidth == null ? null : widget.imageData));
@@ -352,7 +396,8 @@ class _ImagePreviewDialogState extends State<ImagePreviewDialog> {
           : const Center(child: CircularProgressIndicator(color: Colors.white));
     }
 
-    if (_isSvg) {
+    final showingRasterSource = _originalFailed && widget.sourceImage != null;
+    if (_isSvg && !showingRasterSource) {
       return InteractiveViewer(
         minScale: 0.5,
         maxScale: 4.0,
@@ -361,8 +406,20 @@ class _ImagePreviewDialogState extends State<ImagePreviewDialog> {
             data,
             fit: BoxFit.contain,
             placeholderBuilder: (_) => const SizedBox(),
+            errorBuilder: (_, _, _) {
+              _markOriginalFailed();
+              return const Icon(Icons.broken_image, color: Colors.white54);
+            },
           ),
         ),
+      );
+    }
+
+    if (showingRasterSource) {
+      return InteractiveViewer(
+        minScale: 0.5,
+        maxScale: 4,
+        child: Image.memory(widget.sourceImage!, fit: BoxFit.contain),
       );
     }
 
