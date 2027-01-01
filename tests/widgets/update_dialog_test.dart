@@ -377,6 +377,29 @@ void main() {
       expect(find.textContaining('→ v0.5.8'), findsOneWidget);
     });
 
+    testWidgets('reopened download dialog takes visible progress ownership', (
+      tester,
+    ) async {
+      final notifier = _setupNotifier(
+        state: const UpdateState(
+          latestVersion: '0.5.5',
+          downloadUrl: 'https://example.com/latest.zip',
+          updateAvailable: true,
+          isDownloading: true,
+          downloadInBackground: true,
+          downloadReceivedBytes: 512,
+          downloadTotalBytes: 1024,
+        ),
+      );
+      await _showDialog(
+        tester: tester,
+        notifier: notifier,
+        locale: const Locale('en', 'US'),
+      );
+      expect(notifier.state.downloadInBackground, isFalse);
+      expect(find.byType(UpdateDialog), findsOneWidget);
+    });
+
     testWidgets('download actions fit narrow dark dialogs with larger text', (
       tester,
     ) async {

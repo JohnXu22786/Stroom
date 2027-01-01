@@ -347,7 +347,7 @@ class ChatStreamManager {
     bool replaceHistoryOnError = false,
     List<ToolDefinition> tools = const [],
     bool reasoning = false,
-    String reasoningEffort = 'medium',
+    String reasoningEffort = '',
     Map<String, String> reasoningParamValues = const {},
     Map<String, String>? customParamValues,
     String? streamingMsgId,
@@ -707,7 +707,7 @@ class ChatStreamManager {
         // 保留已经流出的正文或思考内容，并把错误作为独立尾部块显示。
         final errorText = _ref == null
             ? formatChatErrorMessage(e)
-            : formatChatErrorMessage(e, locale: _ref?.read(localeProvider));
+            : formatChatErrorMessage(e, locale: _ref.read(localeProvider));
         if (!state.hasTextContent) {
           state.fullReply = errorText;
           state.hasSyntheticErrorReply = true;

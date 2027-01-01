@@ -117,6 +117,16 @@ class UpdateDialogPresentation {
 class _UpdateDialogState extends ConsumerState<UpdateDialog> {
   final ScrollController _releaseNotesController = ScrollController();
 
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        ref.read(updateProvider.notifier).bringDownloadToForeground();
+      }
+    });
+  }
+
   /// Whether the download URL points to a GitHub release page (not a direct asset).
   /// When true, the "立即更新" button is replaced with "前往浏览器下载".
   bool get _isHtmlUrlFallback {

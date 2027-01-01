@@ -10,6 +10,7 @@ import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/models/tts_models.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/providers/background_task_provider.dart';
+import 'package:stroom/providers/long_running_progress_provider.dart';
 import 'package:stroom/providers/task_provider.dart';
 import 'package:stroom/services/asr_result_saver.dart';
 import 'package:stroom/services/asr_retry_storage.dart';
@@ -22,6 +23,37 @@ import 'package:stroom/utils/asr_audio_stream.dart';
 import 'package:stroom/utils/text_manifest.dart';
 
 const _config = AsrConfig(apiKey: 'key', host: 'https://asr.test/transcribe');
+
+class _ProgressRecorder extends LongRunningProgressNotifier {
+  final starts = <String>[];
+  final events = <(String, AsrRequestProgress)>[];
+  final finishes = <String>[];
+  final visibilityChanges = <(String, bool, Object?)>[];
+
+  @override
+  void startAsr(String id, {DateTime? startedAt}) {
+    starts.add(id);
+    super.startAsr(id, startedAt: startedAt);
+  }
+
+  @override
+  void reportAsr(String id, AsrRequestProgress event) {
+    events.add((id, event));
+    super.reportAsr(id, event);
+  }
+
+  @override
+  void finish(String id) {
+    finishes.add(id);
+    super.finish(id);
+  }
+
+  @override
+  void setHidden(String id, bool hidden, {Object? owner}) {
+    visibilityChanges.add((id, hidden, owner));
+    super.setHidden(id, hidden, owner: owner);
+  }
+}
 
 class _ControlledAdapter implements HttpClientAdapter {
   _ControlledAdapter({
@@ -326,6 +358,9 @@ void main() {
     void Function()? onSaved,
     String? sourceTaskId,
     BackgroundTaskNotifier? taskNotifier,
+    LongRunningProgressNotifier? progress,
+    Object? progressVisibilityOwner,
+    bool Function()? isProgressOwnerVisible,
   }) {
     final dio = Dio()..httpClientAdapter = adapter;
     addTearDown(() => dio.close(force: true));
@@ -336,6 +371,9 @@ void main() {
       saveFolder: 'captured-folder',
       modelReference: const {'configId': 'config', 'modelId': 'model'},
       sourceTaskId: sourceTaskId,
+      progress: progress,
+      progressVisibilityOwner: progressVisibilityOwner,
+      isProgressOwnerVisible: isProgressOwnerVisible,
       retryStore: retryStore,
       serviceFactory: (config) => AsrService(config: config, dio: dio),
       writeText: writeText,
@@ -377,6 +415,65 @@ void main() {
         'ASR_recording-session-2026-11-22-interview-archive-take-two-final.wav',
       ]),
     );
+  });
+
+  test('scheduler forwards typed request events and clears its feed entry',
+      () async {
+    final progress = _ProgressRecorder();
+    final run = scheduler(
+      _ControlledAdapter(),
+      audios: [audio('private/source/path/audio.wav')],
+      progress: progress,
+      writeText: (fileName, text, {beforeCommit}) async => fileName,
+    );
+
+    await run.start();
+
+    expect(progress.starts, run.taskIds);
+    expect(progress.events, isNotEmpty);
+    expect(progress.events.every((event) => event.$1 == run.taskIds.single),
+        isTrue);
+    expect(
+      progress.events.any((event) =>
+          event.$2.phase == AsrRequestPhase.uploading ||
+          event.$2.phase == AsrRequestPhase.waiting),
+      isTrue,
+    );
+    expect(progress.finishes, run.taskIds);
+    expect(progress.operations, isEmpty);
+  });
+
+  test('queued ASR task does not inherit hidden state after its page leaves',
+      () async {
+    final progress = _ProgressRecorder();
+    final owner = Object();
+    var ownerVisible = true;
+    final adapter = _ControlledAdapter(holdFirstResponse: true);
+    final run = scheduler(
+      adapter,
+      audios: [audio('first.wav'), audio('queued.wav')],
+      progress: progress,
+      progressVisibilityOwner: owner,
+      isProgressOwnerVisible: () => ownerVisible,
+      writeText: (fileName, text, {beforeCommit}) async => fileName,
+    );
+
+    final execution = run.start();
+    await adapter.requestStarted.future;
+    ownerVisible = false;
+    progress.setHidden(run.taskIds.first, false, owner: owner);
+    adapter.releaseResponse.complete();
+    await execution;
+
+    expect(
+      progress.visibilityChanges,
+      contains((run.taskIds.first, true, owner)),
+    );
+    expect(
+      progress.visibilityChanges,
+      isNot(contains((run.taskIds.last, true, owner))),
+    );
+    expect(progress.operations, isEmpty);
   });
 
   test(

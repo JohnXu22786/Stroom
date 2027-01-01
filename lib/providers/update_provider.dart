@@ -1173,9 +1173,13 @@ class UpdateNotifier extends StateNotifier<UpdateState> {
 
   /// Brings an active background download back under the visible update
   /// dialog, so progress and cancellation remain available in the app.
-  void keepDownloadInForeground() {
-    if (!state.isDownloading || !state.downloadInBackground) return;
-    state = state.copyWith(downloadInBackground: false);
+  void keepDownloadInForeground() => bringDownloadToForeground();
+
+  /// Restores the download dialog as the owner of visible progress.
+  void bringDownloadToForeground() {
+    if (state.isDownloading && state.downloadInBackground) {
+      state = state.copyWith(downloadInBackground: false);
+    }
   }
 
   Future<String> _getDownloadDirectory() async {

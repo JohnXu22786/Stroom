@@ -159,6 +159,7 @@ extension _ChatPageModelsExt on _ChatPageState {
     final selectedName = model.displayName;
     _adapter.selectModel(entriesState, model.configIndex, model.modelIndex);
     setState(() => _selectedModelIndex = idx);
+    _applyRememberedEffortForCurrentModel();
     // Persist the choice for THIS conversation so the user's switch survives
     // re-entry, without affecting other conversations. 同时记录绝对身份
     // （模型ID + 供应商名）：显示名重命名后该记录仍能解析回同一模型。
@@ -178,6 +179,7 @@ extension _ChatPageModelsExt on _ChatPageState {
       try {
         // Restore the new model's per-model settings
         _restorePerModelSettings(prefs, idx);
+        _restoreRememberedEffortForCurrentModel();
       } catch (e) {
         debugPrint('_onModelSelectionChanged save index failed: $e');
       }
@@ -250,10 +252,12 @@ extension _ChatPageModelsExt on _ChatPageState {
     final model = resolved;
     _adapter.selectModel(entriesState, model.configIndex, model.modelIndex);
     setState(() => _selectedModelIndex = displayIdx);
+    _applyRememberedEffortForCurrentModel();
     // Restore per-model settings for this model
     SharedPreferences.getInstance().then((prefs) {
       try {
         _restorePerModelSettings(prefs, displayIdx);
+        _restoreRememberedEffortForCurrentModel();
       } catch (e) {
         debugPrint('_selectModelByName restore settings failed: $e');
       }
@@ -280,6 +284,45 @@ extension _ChatPageModelsExt on _ChatPageState {
       return models[_selectedModelIndex];
     }
     return null;
+  }
+
+  /// Applies the global choice synchronously after an adapter model switch.
+  /// This closes the window before the asynchronous per-model preference read
+  /// completes, without writing any preference during restoration.
+  void _applyRememberedEffortForCurrentModel() {
+    final effortParam = findEffortParam(_adapter.reasoningParams);
+    // The target model's saved toggle state is restored asynchronously below.
+    // Keep effort inactive until that read finishes so a send during the
+    // transition cannot use the remembered value for a model whose toggle is
+    // saved off. The global value is still ready to restore if that model's
+    // per-model settings enable it.
+    ref.read(reasoningEffortEnabledProvider.notifier).state = false;
+    ref.read(reasoningEffortProvider.notifier).state = '';
+    final values = Map<String, String>.from(
+      ref.read(reasoningParamValuesProvider),
+    );
+    if (effortParam != null) {
+      values.remove(effortParam.paramName);
+      ref.read(reasoningParamValuesProvider.notifier).state = values;
+    }
+  }
+
+  /// Restores the remembered global choice only after the target model's
+  /// saved toggle state has loaded, so an off model cannot send it in flight.
+  void _restoreRememberedEffortForCurrentModel() {
+    if (!ref.read(reasoningEffortEnabledProvider)) return;
+    final effortParam = findEffortParam(_adapter.reasoningParams);
+    final remembered = ref.read(reasoningEffortMemoryProvider);
+    if (effortParam == null ||
+        !effortParam.isUsable ||
+        !effortParam.options.contains(remembered)) {
+      return;
+    }
+    final values = Map<String, String>.from(
+      ref.read(reasoningParamValuesProvider),
+    )..[effortParam.paramName] = remembered;
+    ref.read(reasoningParamValuesProvider.notifier).state = values;
+    ref.read(reasoningEffortProvider.notifier).state = remembered;
   }
 
   /// Stable per-model settings key, with display names retained as a legacy
@@ -478,10 +521,9 @@ extension _ChatPageModelsExt on _ChatPageState {
       final bool ree =
           modelSettings['reasoningEffortEnabled'] as bool? ?? false;
       ref.read(reasoningEffortEnabledProvider.notifier).state = ree;
-      // Validate reasoningEffort against known values
-      const validEfforts = {'low', 'medium', 'high'};
-      ref.read(reasoningEffortProvider.notifier).state =
-          validEfforts.contains(refEff) ? refEff : 'medium';
+      // The selected value is validated against this model's live options
+      // below; arbitrary custom effort names are supported.
+      ref.read(reasoningEffortProvider.notifier).state = refEff;
       // Cast from Map<String, dynamic> (jsonDecode result) to Map<String, String>
       ref.read(reasoningParamValuesProvider.notifier).state = rpv.map(
         (k, v) => MapEntry(k, v.toString()),
@@ -490,9 +532,13 @@ extension _ChatPageModelsExt on _ChatPageState {
       // No saved settings for this model — activate configured defaults so
       // the composer reflects the parameters that the request sends by default.
       final reasoningParams = _adapter.reasoningParams;
+      final effortParam = findEffortParam(reasoningParams);
       final reasoningValues = <String, String>{};
       for (final param in reasoningParams) {
-        if (!param.enabled || param.isReasoningToggle || !param.isUsable) {
+        if (!param.enabled ||
+            param.isReasoningToggle ||
+            param == effortParam ||
+            !param.isUsable) {
           continue;
         }
         if (param.options.isNotEmpty) {
@@ -501,7 +547,6 @@ extension _ChatPageModelsExt on _ChatPageState {
           reasoningValues[param.paramName] = 'true';
         }
       }
-      final effortParam = findEffortParam(reasoningParams);
       final effortEnabled =
           effortParam != null && effortParam.enabled && effortParam.isUsable;
       final reasoningToggle = reasoningParams
@@ -513,7 +558,7 @@ extension _ChatPageModelsExt on _ChatPageState {
       ref.read(reasoningEffortProvider.notifier).state = effortParam != null &&
               (reasoningValues[effortParam.paramName]?.isNotEmpty ?? false)
           ? reasoningValues[effortParam.paramName]!
-          : 'medium';
+          : '';
       ref.read(reasoningParamValuesProvider.notifier).state = reasoningValues;
     }
     final savedCustomValues =
@@ -591,6 +636,32 @@ extension _ChatPageModelsExt on _ChatPageState {
           ref.read(reasoningEffortEnabledProvider)) {
         ref.read(reasoningEffortEnabledProvider.notifier).state = false;
       }
+    }
+
+    final currentEffortParam = findEffortParam(_adapter.reasoningParams);
+    final storedEffort = prefs.getString('global_reasoning_effort');
+    if (storedEffort != null && storedEffort.isNotEmpty) {
+      ref.read(reasoningEffortMemoryProvider.notifier).state = storedEffort;
+    }
+    final rememberedEffort = ref.read(reasoningEffortMemoryProvider);
+    final selectedEffort = currentEffortParam == null ||
+            !currentEffortParam.isUsable ||
+            !ref.read(reasoningEffortEnabledProvider)
+        ? null
+        : currentEffortParam.options.contains(rememberedEffort)
+            ? rememberedEffort
+            : null;
+    ref.read(reasoningEffortProvider.notifier).state = selectedEffort ?? '';
+    if (currentEffortParam != null) {
+      final alignedValues = Map<String, String>.from(
+        ref.read(reasoningParamValuesProvider),
+      );
+      if (selectedEffort == null) {
+        alignedValues.remove(currentEffortParam.paramName);
+      } else {
+        alignedValues[currentEffortParam.paramName] = selectedEffort;
+      }
+      ref.read(reasoningParamValuesProvider.notifier).state = alignedValues;
     }
   }
 
