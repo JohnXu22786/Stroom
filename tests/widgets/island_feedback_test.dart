@@ -134,6 +134,7 @@ void main() {
     expect(emitted?.type, NotificationType.taskCompleted);
     expect(emitted?.actions?.single.action, NotificationActionId.openResult);
     expect(emitted?.motionId, 'test.facade-star');
+    expect(NotificationPayload.fromJson(emitted!.toJson()).body, isNull);
   });
 
   testWidgets('portable status supports scoped actions and registered motion', (

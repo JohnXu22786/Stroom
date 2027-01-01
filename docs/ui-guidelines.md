@@ -99,11 +99,12 @@ Use a popup for a short set of contextual actions or a compact selection. Use a 
 
 ### All brief feedback uses the island surface
 
-Every brief, temporary piece of first-party feedback in `lib/` and
-`packages/streaming_markdown/` uses `IslandFeedback.showText` or
-`IslandFeedback.show` from [`lib/widgets/island_feedback.dart`](../lib/widgets/island_feedback.dart).
-This includes routine success and information messages such as “Image imported”
-or “Photo added”, plus brief warnings and errors. Do not use `SnackBar`,
+New producers should use `StroomFeedback.status` from the public
+[`StroomFeedback` guide](feedback.md) for brief, temporary feedback. Existing
+low-level `IslandFeedback.showText` and `IslandFeedback.show` callers, including
+`packages/streaming_markdown/`, use the same shared island surface. This
+includes routine success and information messages such as “Image imported” or
+“Photo added”, plus brief warnings and errors. Do not use `SnackBar`,
 `ScaffoldMessenger.showSnackBar`, Toast APIs, or custom temporary bottom
 surfaces for feedback. This rule covers all transient feedback, including
 messages that used to appear as bottom banners.
@@ -120,8 +121,8 @@ message builder for repeated compatible updates instead of flooding the user
 with a queue of identical confirmations.
 
 When progress, retry, and result states belong to one asynchronous operation,
-keep the returned `IslandFeedbackHandle` and call `updateText` or `update` on
-that handle. This preserves its pill and queue position; do not identify an
+keep the returned `StroomStatusHandle` (or the low-level `IslandFeedbackHandle`
+for an existing compatibility caller) and update that same handle. This preserves its pill and queue position; do not identify an
 operation by matching visible text or a page-wide key. An action callback can
 update the same handle synchronously to progress before it starts another
 `await`. The handle becomes inert after its item is dismissed or replaced.
@@ -138,10 +139,11 @@ visible or requires a decision. Show persistent validation and status inline,
 or use an explicit dialog when the user must decide or enter information before
 continuing.
 
-For asynchronous work or work that can dismiss its route, capture the root
-navigation scope before starting with
-`final feedback = IslandFeedback.capture(context);`, then call
-`feedback.showText(...)` or `feedback.show(...)` when the work completes. Do
+For new asynchronous producers or work that can dismiss its route, capture the
+root navigation scope before starting with
+`final feedback = StroomFeedback.capture(context);`, then call
+`feedback.status(...)` when the work completes. Existing low-level callers may
+continue to use `IslandFeedback.capture(context)` with `showText` or `show`. Do
 not retain a `BuildContext` across an `await`. Keep content accessible: provide
 clear text, use the semantic severity, preserve readable wrapping, and ensure
 actions have a clear label and operable touch target. The island is capped at
@@ -150,8 +152,10 @@ screens.
 
 ### Durable in-app notifications use the shared notification system
 
-Use `NotificationService` and `NotificationFlowOverlay` for notifications that
-must remain available in the inbox. The shared overlay supplies the configured
+For new producers, use `StroomFeedback.notify` or an existing feature-facing
+`NotificationService` method for notices intended for the inbox. In-app inbox
+retention depends on the in-app notification setting. Use
+`NotificationFlowOverlay` for the shared presentation of persisted notices. The shared overlay supplies the configured
 notification island, its ball state, expansion, and action presentation. Do not
 build a feature-specific banner, island, floating ball, or second notification
 queue. `IslandFeedback` remains the API for brief local feedback and does not
@@ -183,7 +187,7 @@ overlay.
 
 ### Portable feedback producers
 
-For new producers, use the public [`StroomFeedback` integration guide](feedback.md) for brief status and durable notice events. Keep brief local status transient; route inbox-worthy results through `NotificationService` and the shared overlay. The facade does not let feature code create notification surfaces or bypass source-specific target/action validation.
+For new producers, use the public [`StroomFeedback` integration guide](feedback.md) for brief status and durable notice events. Keep brief local status transient; route inbox-worthy results through the facade or an established feature-facing service method and the shared overlay. The facade does not let feature code create notification surfaces or bypass source-specific target/action validation.
 
 ### Formal notification flow
 
