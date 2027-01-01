@@ -4813,7 +4813,9 @@ void main() {
     expect(find.text('Please enter an account name.'), findsOneWidget);
     expect(
         tester
-            .widget<EditableText>(find.byType(EditableText).first)
+            .widget<EditableText>(find.descendant(
+                of: find.byKey(const ValueKey('llm_account_name')),
+                matching: find.byType(EditableText)))
             .focusNode
             .hasFocus,
         isTrue);
@@ -4826,8 +4828,10 @@ void main() {
     await tester.enterText(
         find.byKey(const ValueKey('llm_account_name')), 'Personal');
     await choose('');
-    expect(name(), 'Personal');
+    expect(name(), 'Custom endpoint');
     expect(endpoint.text, isEmpty);
+    await choose('fireworks');
+    expect(name(), 'Personal');
     await selectConnector(tester, 'qwen-cloud');
     expectAuth('api_key');
   });
@@ -9835,7 +9839,11 @@ void main() {
       preferences.failNextSet = true;
       await tester.tap(saveAction());
       await tester.pumpAndSettle();
-      expect(find.text('账号保存失败。请检查账号信息和安全存储状态。'), findsOneWidget);
+      expect(
+          find.descendant(
+              of: find.byType(ProviderFormSurface),
+              matching: find.text('账号保存失败。请检查账号信息和安全存储状态。')),
+          findsOneWidget);
       expect(await service.listAccounts(), isEmpty);
       await tester.tap(saveAction());
       await tester.pumpAndSettle();
@@ -10041,7 +10049,6 @@ void main() {
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
     await selectCustom(tester);
-    await tester.enterText(find.byType(TextField).at(0), 'Local endpoint');
     await tester.enterText(
       find.byKey(const ValueKey('llm_provider_form_url')),
       'https://example.test/v1',
@@ -10051,7 +10058,9 @@ void main() {
         'local-model,vision');
     await tester.pumpAndSettle();
     await openRoutes(tester, 'openai-compatibility');
-    await tester.tap(find.text('无认证').last);
+    await chooseAuth(tester, 'none');
+    await tester.enterText(
+        find.byKey(const ValueKey('llm_account_name')), 'Local endpoint');
     await tester.pumpAndSettle();
     await tester.tap(saveAction());
     await tester.pumpAndSettle();
