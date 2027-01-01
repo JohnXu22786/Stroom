@@ -1,0 +1,22 @@
+[
+  {
+    "id": "legacy-conversation-1",
+    "title": "Calculus notes",
+    "messages": [
+      {
+        "id": "user-1",
+        "role": "user",
+        "content": "Explain the chain rule",
+        "timestamp": "2024-01-02T03:04:05.000Z"
+      },
+      {
+        "id": "assistant-1",
+        "role": "assistant",
+        "content": "A composite function uses the chain rule.",
+        "reasoningSections": ["Identify the outer function."],
+        "textSections": ["A composite function uses the chain rule."],
+        "timestamp": "2024-01-02T03:04:06.000Z"
+      }
+    ]
+  }
+]
