@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/pages/home_page.dart';
 import 'package:stroom/pages/stroom_math_page.dart';
+import 'package:stroom/widgets/constrained_text.dart';
 import 'package:visual_math/visual_math.dart';
 
 void main() {
@@ -121,14 +122,34 @@ void main() {
           englishWorkspace.options.presentation.labels.formulaLabel,
           'Formula {index}',
         );
+        expect(
+          englishWorkspace.options.presentation.labels.resolve('重试公式编辑器'),
+          'Retry formula editor',
+        );
         final englishError =
             englishWorkspace.options.presentation.errorBuilder!(
-              tester.element(find.byType(MathDrawingPage)),
-              '公式编辑器加载失败，可切换到源码继续编辑。',
-            ) as Tooltip;
+          tester.element(find.byType(MathDrawingPage)),
+          '公式编辑器加载失败，可切换到源码继续编辑。',
+        ) as Tooltip;
         expect(
           englishError.message,
           'Math editor failed to load. Switch to source mode to continue.',
+        );
+        expect(
+          (englishError.child as ConstrainedText).data,
+          'Math editor failed to load.',
+        );
+        final chineseError = workspace.options.presentation.errorBuilder!(
+          tester.element(find.byType(MathDrawingPage)),
+          '公式编辑器加载失败，可切换到源码继续编辑。',
+        ) as Tooltip;
+        expect(
+          chineseError.message,
+          '公式编辑器加载失败，可切换到源码继续编辑。',
+        );
+        expect(
+          (chineseError.child as ConstrainedText).data,
+          '公式编辑器加载失败。',
         );
 
         debugDefaultTargetPlatformOverride = TargetPlatform.linux;

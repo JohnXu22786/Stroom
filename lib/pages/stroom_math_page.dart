@@ -24,9 +24,8 @@ class _StroomMathPageState extends State<StroomMathPage> {
       view2D: '2D',
       view3D: '3D',
       removeFormulaTitle: strings.delete,
-      confirmRemoveFormula: isChinese
-          ? '确定要删除"公式 {index}"吗？'
-          : 'Delete formula {index}?',
+      confirmRemoveFormula:
+          isChinese ? '确定要删除"公式 {index}"吗？' : 'Delete formula {index}?',
       selectColorTitle: isChinese ? '选择颜色' : 'Select color',
       cancel: strings.cancel,
       removeFormula: strings.delete,
@@ -42,6 +41,7 @@ class _StroomMathPageState extends State<StroomMathPage> {
       translate: (sourceText) => switch (sourceText) {
         '取消' => strings.cancel,
         '删除' => strings.delete,
+        '重试公式编辑器' => isChinese ? sourceText : 'Retry formula editor',
         _ => sourceText,
       },
       fallbackToEnglish: !isChinese,
@@ -77,15 +77,20 @@ class _StroomMathPageState extends State<StroomMathPage> {
               labels: labels,
               errorBuilder: (context, message) {
                 const chineseLoadFailure = '公式编辑器加载失败，可切换到源码继续编辑。';
-                final displayMessage = labels.fallbackToEnglish
-                    ? switch (message) {
-                        chineseLoadFailure => 'Math editor failed to load. Switch to source mode to continue.',
-                        '暂不支持此语法，请切换源码' => 'This syntax is not supported. Switch to source mode.',
-                        _ => message,
-                      }
+                final isLoadFailure = message == chineseLoadFailure;
+                final isEnglishFallback = labels.fallbackToEnglish;
+                final tooltipMessage = isLoadFailure && isEnglishFallback
+                    ? 'Math editor failed to load. Switch to source mode to continue.'
                     : message;
+                final displayMessage = isLoadFailure
+                    ? isEnglishFallback
+                        ? 'Math editor failed to load.'
+                        : '公式编辑器加载失败。'
+                    : isEnglishFallback && message == '暂不支持此语法，请切换源码'
+                        ? 'This syntax is not supported. Switch to source mode.'
+                        : message;
                 return Tooltip(
-                  message: displayMessage,
+                  message: tooltipMessage,
                   child: ConstrainedText(displayMessage, maxLines: 1),
                 );
               },
