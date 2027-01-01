@@ -86,34 +86,50 @@ jobs:
 
 
 
-  # Builds native arm64 binary on Apple Silicon (ARM64) runner.
-  macos-arm64:
+  # Build both macOS architectures sequentially on one Apple Silicon runner.
+  # Each build starts from clean outputs; packaging and upload remain separate.
+  macos:
     needs: prepare-version
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+        id: checkout
       - uses: subosito/flutter-action@v2
+        id: flutter
         with:
           channel: stable
           cache: true
           pub-cache: true
-      - run: flutter create --platforms=macos .
-      - run: flutter pub get
-      - name: Clean SwiftPM cache and artifacts
+      - name: Generate macOS project
+        id: generate
+        run: flutter create --platforms=macos .
+      - name: Resolve Flutter dependencies
+        id: dependencies
+        run: flutter pub get
+      - name: Clean SwiftPM cache and configure CocoaPods
+        id: apple-dependencies
         run: |
           rm -rf ~/Library/Caches/org.swift.swiftpm
           rm -rf ~/Library/Developer/Xcode/DerivedData
-          # Remove stale binary artifacts that cause SwiftPM "already exists" errors
-          # (e.g. mdk-sdk from fvp package — known SwiftPM bug Apple FB10471859)
           find ~/Library/Caches/org.swift.swiftpm -name "*.zip" -delete 2>/dev/null || true
-      - name: Configure CocoaPods
-        run: |
           pod repo add trunk https://github.com/CocoaPods/Specs.git 2>/dev/null || true
       - name: Build macOS arm64
-        run: flutter build macos --release --dart-define=APP_VERSION=${{ needs.prepare-version.outputs.app_version }} --dart-define=APP_RELEASE_TIME=${{ needs.prepare-version.outputs.release_time }} --dart-define=APP_RELEASE_NOTES_B64=${{ needs.prepare-version.outputs.release_notes_b64 }}
-        env:
-          FLUTTER_XCODE_ARCHS: arm64
+        id: arm64-build
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.flutter.outcome == 'success' && steps.generate.outcome == 'success' && steps.dependencies.outcome == 'success' && steps.apple-dependencies.outcome == 'success' }}
+        continue-on-error: true
+        run: |
+          flutter clean
+          rm -rf build/macos ~/Library/Developer/Xcode/DerivedData ~/Library/Caches/org.swift.swiftpm
+          FLUTTER_XCODE_ARCHS=arm64 flutter build macos --release --dart-define=APP_VERSION=${{ needs.prepare-version.outputs.app_version }} --dart-define=APP_RELEASE_TIME=${{ needs.prepare-version.outputs.release_time }} --dart-define=APP_RELEASE_NOTES_B64=${{ needs.prepare-version.outputs.release_notes_b64 }}
+      - name: Verify macOS arm64 architecture
+        id: arm64-verify
+        if: ${{ !cancelled() && steps.arm64-build.outcome == 'success' }}
+        continue-on-error: true
+        run: lipo build/macos/Build/Products/Release/stroom.app/Contents/MacOS/stroom -verify_arch arm64
       - name: Create macOS arm64 archive
+        id: arm64-package
+        if: ${{ !cancelled() && steps.arm64-verify.outcome == 'success' }}
+        continue-on-error: true
         shell: bash
         run: |
           cd build/macos/Build/Products/Release
@@ -146,40 +162,31 @@ jobs:
           # 3. ditto 打包时保留 framework 的符号链接/硬链接
           #    （zip -r 会把链接展开成多份重复二进制，白白多出 ~40MB）
           ditto -c -k --keepParent "stroom.app" "$GITHUB_WORKSPACE/stroom-macos-arm64-release-$TAG.zip"
-      - uses: softprops/action-gh-release@v2
+      - name: Upload macOS arm64 release asset
+        id: arm64-upload
+        if: ${{ !cancelled() && steps.arm64-package.outcome == 'success' }}
+        continue-on-error: true
+        uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.TAG }}
           files: stroom-macos-arm64-release-*.zip
-
-  # x86_64 is cross-compiled on ARM64 via Xcode cross-compilation.
-  # GitHub no longer provides Intel macOS runners (macos-13 removed).
-  macos-x64:
-    needs: prepare-version
-    runs-on: macos-15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
-          pub-cache: true
-      - run: flutter create --platforms=macos .
-      - run: flutter pub get
-      - name: Clean SwiftPM cache and artifacts
-        run: |
-          rm -rf ~/Library/Caches/org.swift.swiftpm
-          rm -rf ~/Library/Developer/Xcode/DerivedData
-          # Remove stale binary artifacts that cause SwiftPM "already exists" errors
-          # (e.g. mdk-sdk from fvp package — known SwiftPM bug Apple FB10471859)
-          find ~/Library/Caches/org.swift.swiftpm -name "*.zip" -delete 2>/dev/null || true
-      - name: Configure CocoaPods
-        run: |
-          pod repo add trunk https://github.com/CocoaPods/Specs.git 2>/dev/null || true
       - name: Build macOS x64
-        run: flutter build macos --release --dart-define=APP_VERSION=${{ needs.prepare-version.outputs.app_version }} --dart-define=APP_RELEASE_TIME=${{ needs.prepare-version.outputs.release_time }} --dart-define=APP_RELEASE_NOTES_B64=${{ needs.prepare-version.outputs.release_notes_b64 }}
-        env:
-          FLUTTER_XCODE_ARCHS: x86_64
+        id: x64-build
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.flutter.outcome == 'success' && steps.generate.outcome == 'success' && steps.dependencies.outcome == 'success' && steps.apple-dependencies.outcome == 'success' }}
+        continue-on-error: true
+        run: |
+          flutter clean
+          rm -rf build/macos ~/Library/Developer/Xcode/DerivedData ~/Library/Caches/org.swift.swiftpm
+          FLUTTER_XCODE_ARCHS=x86_64 flutter build macos --release --dart-define=APP_VERSION=${{ needs.prepare-version.outputs.app_version }} --dart-define=APP_RELEASE_TIME=${{ needs.prepare-version.outputs.release_time }} --dart-define=APP_RELEASE_NOTES_B64=${{ needs.prepare-version.outputs.release_notes_b64 }}
+      - name: Verify macOS x64 architecture
+        id: x64-verify
+        if: ${{ !cancelled() && steps.x64-build.outcome == 'success' }}
+        continue-on-error: true
+        run: lipo build/macos/Build/Products/Release/stroom.app/Contents/MacOS/stroom -verify_arch x86_64
       - name: Create macOS x64 archive
+        id: x64-package
+        if: ${{ !cancelled() && steps.x64-verify.outcome == 'success' }}
+        continue-on-error: true
         shell: bash
         run: |
           cd build/macos/Build/Products/Release
@@ -212,10 +219,33 @@ jobs:
           # 3. ditto 打包时保留 framework 的符号链接/硬链接
           #    （zip -r 会把链接展开成多份重复二进制，白白多出 ~40MB）
           ditto -c -k --keepParent "stroom.app" "$GITHUB_WORKSPACE/stroom-macos-x64-release-$TAG.zip"
-      - uses: softprops/action-gh-release@v2
+      - name: Upload macOS x64 release asset
+        id: x64-upload
+        if: ${{ !cancelled() && steps.x64-package.outcome == 'success' }}
+        continue-on-error: true
+        uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.TAG }}
           files: stroom-macos-x64-release-*.zip
+      - name: Report macOS build results
+        if: always()
+        env:
+          ARM64_BUILD: ${{ steps.arm64-build.outcome }}
+          ARM64_VERIFY: ${{ steps.arm64-verify.outcome }}
+          ARM64_PACKAGE: ${{ steps.arm64-package.outcome }}
+          ARM64_UPLOAD: ${{ steps.arm64-upload.outcome }}
+          X64_BUILD: ${{ steps.x64-build.outcome }}
+          X64_VERIFY: ${{ steps.x64-verify.outcome }}
+          X64_PACKAGE: ${{ steps.x64-package.outcome }}
+          X64_UPLOAD: ${{ steps.x64-upload.outcome }}
+        run: |
+          printf 'macOS arm64: build=%s verify=%s package=%s upload=%s\nmacOS x64: build=%s verify=%s package=%s upload=%s\n' \
+            "$ARM64_BUILD" "$ARM64_VERIFY" "$ARM64_PACKAGE" "$ARM64_UPLOAD" \
+            "$X64_BUILD" "$X64_VERIFY" "$X64_PACKAGE" "$X64_UPLOAD" | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$ARM64_BUILD" = success && test "$ARM64_VERIFY" = success && \
+            test "$ARM64_PACKAGE" = success && test "$ARM64_UPLOAD" = success || exit 1
+          test "$X64_BUILD" = success && test "$X64_VERIFY" = success && \
+            test "$X64_PACKAGE" = success && test "$X64_UPLOAD" = success
 
   linux:
     needs: prepare-version
