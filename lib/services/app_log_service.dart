@@ -160,6 +160,8 @@ class AppLogService {
 
   static AppLogPolicy _policy = const AppLogPolicy();
   static Future<void>? _policyLoad;
+  static int _pendingEnqueues = 0;
+  static Completer<void>? _enqueuesDrained;
 
   /// Current configured retention period, retained for existing UI callers.
   static int get retentionDays => _policy.retentionDays;
@@ -343,20 +345,26 @@ class AppLogService {
 
     // 手动禁用或 Web 平台时跳过缓冲区写入
     if (_shouldSkipFileIo) return;
-    await _ensurePolicyLoaded();
-    if (level.severity < _policy.minimumLevel.severity) return;
-
-    final timestamp = debugTimestampOverride ?? DateTime.now();
-    final sequence = ++_nextLogSequence;
-    _addBufferedLog(
-      _LogEntry(
+    _pendingEnqueues++;
+    try {
+      await _ensurePolicyLoaded();
+      if (level.severity < _policy.minimumLevel.severity) return;
+      final timestamp = debugTimestampOverride ?? DateTime.now();
+      final sequence = ++_nextLogSequence;
+      _addBufferedLog(_LogEntry(
         timestamp: timestamp,
         sequence: sequence,
         level: level,
         source: source,
         message: message,
-      ),
-    );
+      ));
+    } finally {
+      _pendingEnqueues--;
+      if (_pendingEnqueues == 0) {
+        _enqueuesDrained?.complete();
+        _enqueuesDrained = null;
+      }
+    }
   }
 
   static void _addBufferedLog(_LogEntry entry) {
@@ -614,7 +622,24 @@ class AppLogService {
   /// 在测试中调用此方法确保日志已写入后再断言。
   /// 在生产中也可手动调用以确保关键时刻（如应用退出前）日志已落盘。
   static Future<void> flush() async {
+    while (_pendingEnqueues > 0) {
+      _enqueuesDrained ??= Completer<void>();
+      await _enqueuesDrained!.future;
+    }
     await _flushBuffer();
+  }
+
+  /// Bounded drain for UI refresh and shutdown. Failed or timed out writes
+  /// remain buffered for the existing retry timer.
+  static Future<bool> flushBestEffort({
+    Duration timeout = const Duration(seconds: 2),
+  }) async {
+    try {
+      await flush().timeout(timeout);
+      return _pendingEnqueues == 0 && _buffer.isEmpty;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// 重置所有内部状态（仅用于测试）。
@@ -631,6 +656,8 @@ class AppLogService {
     _cachedLogDir = null;
     _policy = const AppLogPolicy();
     _policyLoad = null;
+    _pendingEnqueues = 0;
+    _enqueuesDrained = null;
     _manualFileLogging = null;
     _cachedIsTestEnv = false;
     _isTestEnvChecked = false;
