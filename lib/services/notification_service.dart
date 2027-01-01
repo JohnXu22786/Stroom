@@ -675,21 +675,26 @@ class NotificationService {
       OperationLogModule.notification,
       OperationLogAction.deliver,
     );
-    if (_plugin == null ||
-        !_initialized ||
-        !_isNotificationEventCurrent(
-          payload.source,
-          payload.targetId,
-          isEventCurrent,
-        )) {
-      operation.cancel();
-      return;
-    }
-    if (await _clearVisibleNotificationTarget(
-      payload.source,
-      payload.targetId,
-    )) {
-      operation.cancel();
+    try {
+      if (_plugin == null ||
+          !_initialized ||
+          !_isNotificationEventCurrent(
+            payload.source,
+            payload.targetId,
+            isEventCurrent,
+          )) {
+        operation.cancel();
+        return;
+      }
+      if (await _clearVisibleNotificationTarget(
+        payload.source,
+        payload.targetId,
+      )) {
+        operation.cancel();
+        return;
+      }
+    } catch (error) {
+      operation.fail(error);
       return;
     }
 
