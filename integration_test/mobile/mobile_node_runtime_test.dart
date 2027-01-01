@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -263,7 +264,7 @@ Future<void> _verifyImportedPackage(MobileNodeRuntime runtime) async {
   const packages = [
     (
       name: 'MCP Everything',
-      spec: '@modelcontextprotocol/server-everything@2.5.0',
+      spec: '@modelcontextprotocol/server-everything@2025.12.18',
       tools: ['echo'],
       env: <String, String>{},
       tool: 'echo',
@@ -272,7 +273,7 @@ Future<void> _verifyImportedPackage(MobileNodeRuntime runtime) async {
     ),
     (
       name: 'MCP Sequential Thinking',
-      spec: '@modelcontextprotocol/server-sequential-thinking@2.2.2',
+      spec: '@modelcontextprotocol/server-sequential-thinking@2025.12.18',
       tools: ['sequentialthinking'],
       env: <String, String>{'DISABLE_THOUGHT_LOGGING': 'true'},
       tool: 'sequentialthinking',
@@ -286,7 +287,7 @@ Future<void> _verifyImportedPackage(MobileNodeRuntime runtime) async {
     ),
     (
       name: 'MCP Memory',
-      spec: '@modelcontextprotocol/server-memory@2.2.4',
+      spec: '@modelcontextprotocol/server-memory@2025.9.25',
       tools: ['create_entities', 'search_nodes'],
       env: <String, String>{},
       tool: 'create_entities',
@@ -366,14 +367,19 @@ Future<void> _verifyImportedPackage(MobileNodeRuntime runtime) async {
         manager.getActualToolName(published),
         package.arguments,
       );
+      expect(result, isNot(startsWith('Error: ')));
       expect(result, contains(package.expected));
 
-      if (package.spec == '@modelcontextprotocol/server-memory@2.2.4') {
+      if (package.tool == 'sequentialthinking') {
+        final thought = jsonDecode(result) as Map<String, dynamic>;
+        expect(thought['thoughtHistoryLength'], 1);
+        expect(thought['nextThoughtNeeded'], isFalse);
+      } else if (package.tool == 'create_entities') {
         final searched = await client.callTool('search_nodes', {
           'query': 'searchable compatibility marker',
-          'limit': 5,
         });
-        expect(searched, contains('StroomCompatibilityFixture'));
+        final graph = jsonDecode(searched) as Map<String, dynamic>;
+        expect(graph['entities'].single['name'], 'StroomCompatibilityFixture');
       }
     } finally {
       await adapter.initializeMcpServers(state(false));

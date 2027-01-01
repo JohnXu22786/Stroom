@@ -7,9 +7,9 @@ installs these exact public npm releases in the app support directory:
 
 | Package | MCP behavior exercised |
 | --- | --- |
-| `@modelcontextprotocol/server-everything@2.5.0` | Discover and call `echo` with Unicode text |
-| `@modelcontextprotocol/server-sequential-thinking@2.2.2` | Discover and call `sequentialthinking`, then verify its response |
-| `@modelcontextprotocol/server-memory@2.2.4` | Create an ephemeral knowledge-graph entity and find it with `search_nodes` |
+| `@modelcontextprotocol/server-everything@2025.12.18` | Discover and call `echo` with Unicode text |
+| `@modelcontextprotocol/server-sequential-thinking@2025.12.18` | Discover and call `sequentialthinking`, then verify its response |
+| `@modelcontextprotocol/server-memory@2025.9.25` | Create an ephemeral knowledge-graph entity and find it with `search_nodes` |
 
 The probe uses synthetic content and no API keys, personal data, paid services,
 or external search service. `search_nodes` exercises the real package's local
@@ -26,6 +26,15 @@ flutter test -d <simulator-id> integration_test/mobile/mobile_node_runtime_test.
   --dart-define=STROOM_NODE_MOBILE=true --reporter expanded
 ```
 
-Package installation requires access to the public npm registry. All package
-versions are exact and should be changed only alongside refreshed compatibility
-evidence.
+Package installation requires access to the public npm registry. Only the
+top-level server releases are pinned. The installer resolves transitive ranges
+at install time, so a new dependency release can change the result.
+
+The embedded Node build lacks ICU support for Unicode property escapes in
+regular expressions. Everything 2.5.0 loads a bundled AJV provider containing
+such an expression during startup. The existing worker workaround applies only
+to the standalone fast-uri module. The releases above passed a Linux stdio
+probe using the production installer and a module hook to reject unsupported
+expressions on the exercised paths. This simulation does not cover other tools,
+HTTP transports, or every ICU difference. Recheck both mobile CI jobs after
+changing a pin.
