@@ -4180,6 +4180,34 @@
       }
     }
   },
+  "ttsImportText": "Import text",
+  "ttsPaste": "Paste text",
+  "ttsImportTextFiles": "Import TXT or Markdown files",
+  "ttsClipboardEmpty": "The clipboard has no text.",
+  "ttsTextImportFailed": "Text import failed: {details}",
+  "@ttsTextImportFailed": {
+    "placeholders": {
+      "details": {
+        "type": "String"
+      }
+    }
+  },
+  "ttsLongPressToSort": "Long press to drag and reorder",
+  "ttsReplaceText": "Replace text",
+  "ttsAppendText": "Append to end",
+  "ttsReplaceTextConfirm": "Replace the current conversion text with the imported files?",
+  "ttsClearDraft": "Clear draft",
+  "ttsClearDraftConfirm": "This clears the title, conversion text, voice instructions, and custom parameter values. It does not delete saved audio files.",
+  "ttsRemoveImportedFile": "Remove file",
+  "ttsKeepCurrentText": "Keep current text",
+  "ttsReplaceAfterPicking": "Confirm replacement after choosing files",
+  "ttsImportTextDescription": "Choose one or more text files",
+  "ttsPasteTextDescription": "Append clipboard text to the end",
+  "ttsTextImportUnsupportedFile": "Unsupported file type. Choose a TXT or Markdown file.",
+  "ttsTextImportEmpty": "The text file is empty.",
+  "ttsTextImportInvalidEncoding": "The file is not valid UTF-8.",
+  "ttsTextImportTooLarge": "The file or selection exceeds the 10 MB limit.",
+  "ttsTextImportReadError": "Could not read the file. Try choosing it again.",
   "ttsSynthesisConfig": "Synthesis settings",
   "ttsVoiceAndSoundHelp": "Adjust the voice and sound",
   "ttsProviderSettingsLead": "in ",

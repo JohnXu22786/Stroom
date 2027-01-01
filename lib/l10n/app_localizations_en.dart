@@ -7627,6 +7627,77 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get ttsImportText => 'Import text';
+
+  @override
+  String get ttsPaste => 'Paste text';
+
+  @override
+  String get ttsImportTextFiles => 'Import TXT or Markdown files';
+
+  @override
+  String get ttsClipboardEmpty => 'The clipboard has no text.';
+
+  @override
+  String ttsTextImportFailed(String details) {
+    return 'Text import failed: $details';
+  }
+
+  @override
+  String get ttsLongPressToSort => 'Long press to drag and reorder';
+
+  @override
+  String get ttsReplaceText => 'Replace text';
+
+  @override
+  String get ttsAppendText => 'Append to end';
+
+  @override
+  String get ttsReplaceTextConfirm =>
+      'Replace the current conversion text with the imported files?';
+
+  @override
+  String get ttsClearDraft => 'Clear draft';
+
+  @override
+  String get ttsClearDraftConfirm =>
+      'This clears the title, conversion text, voice instructions, and custom parameter values. It does not delete saved audio files.';
+
+  @override
+  String get ttsRemoveImportedFile => 'Remove file';
+
+  @override
+  String get ttsKeepCurrentText => 'Keep current text';
+
+  @override
+  String get ttsReplaceAfterPicking =>
+      'Confirm replacement after choosing files';
+
+  @override
+  String get ttsImportTextDescription => 'Choose one or more text files';
+
+  @override
+  String get ttsPasteTextDescription => 'Append clipboard text to the end';
+
+  @override
+  String get ttsTextImportUnsupportedFile =>
+      'Unsupported file type. Choose a TXT or Markdown file.';
+
+  @override
+  String get ttsTextImportEmpty => 'The text file is empty.';
+
+  @override
+  String get ttsTextImportInvalidEncoding => 'The file is not valid UTF-8.';
+
+  @override
+  String get ttsTextImportTooLarge =>
+      'The file or selection exceeds the 10 MB limit.';
+
+  @override
+  String get ttsTextImportReadError =>
+      'Could not read the file. Try choosing it again.';
+
+  @override
   String get ttsSynthesisConfig => 'Synthesis settings';
 
   @override
@@ -20572,6 +20643,77 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   String ttsTextLimitWarning(int limit) {
     return 'Text exceeds the limit (maximum $limit characters)';
   }
+
+  @override
+  String get ttsImportText => 'Import text';
+
+  @override
+  String get ttsPaste => 'Paste text';
+
+  @override
+  String get ttsImportTextFiles => 'Import TXT or Markdown files';
+
+  @override
+  String get ttsClipboardEmpty => 'The clipboard has no text.';
+
+  @override
+  String ttsTextImportFailed(String details) {
+    return 'Text import failed: $details';
+  }
+
+  @override
+  String get ttsLongPressToSort => 'Long press to drag and reorder';
+
+  @override
+  String get ttsReplaceText => 'Replace text';
+
+  @override
+  String get ttsAppendText => 'Append to end';
+
+  @override
+  String get ttsReplaceTextConfirm =>
+      'Replace the current conversion text with the imported files?';
+
+  @override
+  String get ttsClearDraft => 'Clear draft';
+
+  @override
+  String get ttsClearDraftConfirm =>
+      'This clears the title, conversion text, voice instructions, and custom parameter values. It does not delete saved audio files.';
+
+  @override
+  String get ttsRemoveImportedFile => 'Remove file';
+
+  @override
+  String get ttsKeepCurrentText => 'Keep current text';
+
+  @override
+  String get ttsReplaceAfterPicking =>
+      'Confirm replacement after choosing files';
+
+  @override
+  String get ttsImportTextDescription => 'Choose one or more text files';
+
+  @override
+  String get ttsPasteTextDescription => 'Append clipboard text to the end';
+
+  @override
+  String get ttsTextImportUnsupportedFile =>
+      'Unsupported file type. Choose a TXT or Markdown file.';
+
+  @override
+  String get ttsTextImportEmpty => 'The text file is empty.';
+
+  @override
+  String get ttsTextImportInvalidEncoding => 'The file is not valid UTF-8.';
+
+  @override
+  String get ttsTextImportTooLarge =>
+      'The file or selection exceeds the 10 MB limit.';
+
+  @override
+  String get ttsTextImportReadError =>
+      'Could not read the file. Try choosing it again.';
 
   @override
   String get ttsSynthesisConfig => 'Synthesis settings';

@@ -7732,6 +7732,80 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get ttsImportText => 'Text importieren';
+
+  @override
+  String get ttsPaste => 'Text einfügen';
+
+  @override
+  String get ttsImportTextFiles => 'TXT- oder Markdown-Dateien importieren';
+
+  @override
+  String get ttsClipboardEmpty => 'Die Zwischenablage enthält keinen Text.';
+
+  @override
+  String ttsTextImportFailed(String details) {
+    return 'Textimport fehlgeschlagen: $details';
+  }
+
+  @override
+  String get ttsLongPressToSort => 'Zum Ziehen und Sortieren lange drücken';
+
+  @override
+  String get ttsReplaceText => 'Text ersetzen';
+
+  @override
+  String get ttsAppendText => 'Am Ende anfügen';
+
+  @override
+  String get ttsReplaceTextConfirm =>
+      'Den aktuellen Umwandlungstext durch die importierten Dateien ersetzen?';
+
+  @override
+  String get ttsClearDraft => 'Entwurf leeren';
+
+  @override
+  String get ttsClearDraftConfirm =>
+      'Titel, Umwandlungstext, Sprachanweisungen und eigene Parameterwerte werden gelöscht. Gespeicherte Audiodateien bleiben erhalten.';
+
+  @override
+  String get ttsRemoveImportedFile => 'Datei entfernen';
+
+  @override
+  String get ttsKeepCurrentText => 'Der aktuelle Text bleibt erhalten';
+
+  @override
+  String get ttsReplaceAfterPicking =>
+      'Die Bestätigung erfolgt nach der Dateiauswahl';
+
+  @override
+  String get ttsImportTextDescription =>
+      'Eine oder mehrere Textdateien auswählen';
+
+  @override
+  String get ttsPasteTextDescription =>
+      'Text aus der Zwischenablage am Ende anfügen';
+
+  @override
+  String get ttsTextImportUnsupportedFile =>
+      'Nicht unterstützter Dateityp. Wähle eine TXT- oder Markdown-Datei.';
+
+  @override
+  String get ttsTextImportEmpty => 'Die Textdatei ist leer.';
+
+  @override
+  String get ttsTextImportInvalidEncoding =>
+      'Die Datei enthält kein gültiges UTF-8.';
+
+  @override
+  String get ttsTextImportTooLarge =>
+      'Die Datei oder Dateiauswahl überschreitet das Limit von 10 MB.';
+
+  @override
+  String get ttsTextImportReadError =>
+      'Die Datei konnte nicht gelesen werden. Wähle eine andere Datei.';
+
+  @override
   String get ttsSynthesisConfig => 'Synthese-Einstellungen';
 
   @override
@@ -20869,6 +20943,80 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
   String ttsTextLimitWarning(int limit) {
     return 'Text überschreitet das Limit (höchstens $limit Zeichen)';
   }
+
+  @override
+  String get ttsImportText => 'Text importieren';
+
+  @override
+  String get ttsPaste => 'Text einfügen';
+
+  @override
+  String get ttsImportTextFiles => 'TXT- oder Markdown-Dateien importieren';
+
+  @override
+  String get ttsClipboardEmpty => 'Die Zwischenablage enthält keinen Text.';
+
+  @override
+  String ttsTextImportFailed(String details) {
+    return 'Textimport fehlgeschlagen: $details';
+  }
+
+  @override
+  String get ttsLongPressToSort => 'Zum Ziehen und Sortieren lange drücken';
+
+  @override
+  String get ttsReplaceText => 'Text ersetzen';
+
+  @override
+  String get ttsAppendText => 'Am Ende anfügen';
+
+  @override
+  String get ttsReplaceTextConfirm =>
+      'Den aktuellen Umwandlungstext durch die importierten Dateien ersetzen?';
+
+  @override
+  String get ttsClearDraft => 'Entwurf leeren';
+
+  @override
+  String get ttsClearDraftConfirm =>
+      'Titel, Umwandlungstext, Sprachanweisungen und eigene Parameterwerte werden gelöscht. Gespeicherte Audiodateien bleiben erhalten.';
+
+  @override
+  String get ttsRemoveImportedFile => 'Datei entfernen';
+
+  @override
+  String get ttsKeepCurrentText => 'Der aktuelle Text bleibt erhalten';
+
+  @override
+  String get ttsReplaceAfterPicking =>
+      'Die Bestätigung erfolgt nach der Dateiauswahl';
+
+  @override
+  String get ttsImportTextDescription =>
+      'Eine oder mehrere Textdateien auswählen';
+
+  @override
+  String get ttsPasteTextDescription =>
+      'Text aus der Zwischenablage am Ende anfügen';
+
+  @override
+  String get ttsTextImportUnsupportedFile =>
+      'Nicht unterstützter Dateityp. Wähle eine TXT- oder Markdown-Datei.';
+
+  @override
+  String get ttsTextImportEmpty => 'Die Textdatei ist leer.';
+
+  @override
+  String get ttsTextImportInvalidEncoding =>
+      'Die Datei enthält kein gültiges UTF-8.';
+
+  @override
+  String get ttsTextImportTooLarge =>
+      'Die Datei oder Dateiauswahl überschreitet das Limit von 10 MB.';
+
+  @override
+  String get ttsTextImportReadError =>
+      'Die Datei konnte nicht gelesen werden. Wähle eine andere Datei.';
 
   @override
   String get ttsSynthesisConfig => 'Synthese-Einstellungen';

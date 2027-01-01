@@ -7684,6 +7684,76 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get ttsImportText => 'استيراد النص';
+
+  @override
+  String get ttsPaste => 'لصق النص';
+
+  @override
+  String get ttsImportTextFiles => 'استيراد ملفات TXT أو Markdown';
+
+  @override
+  String get ttsClipboardEmpty => 'لا يوجد نص في الحافظة.';
+
+  @override
+  String ttsTextImportFailed(String details) {
+    return 'فشل استيراد النص: $details';
+  }
+
+  @override
+  String get ttsLongPressToSort => 'اضغط مطولاً للسحب وإعادة الترتيب';
+
+  @override
+  String get ttsReplaceText => 'استبدال النص';
+
+  @override
+  String get ttsAppendText => 'إضافة إلى النهاية';
+
+  @override
+  String get ttsReplaceTextConfirm =>
+      'هل تريد استبدال نص التحويل الحالي بالملفات المستوردة؟';
+
+  @override
+  String get ttsClearDraft => 'مسح المسودة';
+
+  @override
+  String get ttsClearDraftConfirm =>
+      'سيتم مسح العنوان ونص التحويل وتعليمات الصوت وقيم المعلمات المخصصة. لن تُحذف الملفات الصوتية المحفوظة.';
+
+  @override
+  String get ttsRemoveImportedFile => 'إزالة الملف';
+
+  @override
+  String get ttsKeepCurrentText => 'يتم الإبقاء على النص الحالي';
+
+  @override
+  String get ttsReplaceAfterPicking => 'سيتم طلب التأكيد بعد اختيار الملفات';
+
+  @override
+  String get ttsImportTextDescription => 'اختيار ملف نصي واحد أو أكثر';
+
+  @override
+  String get ttsPasteTextDescription => 'إضافة نص الحافظة إلى نهاية النص';
+
+  @override
+  String get ttsTextImportUnsupportedFile =>
+      'نوع الملف غير مدعوم. اختر ملف TXT أو Markdown.';
+
+  @override
+  String get ttsTextImportEmpty => 'الملف النصي فارغ.';
+
+  @override
+  String get ttsTextImportInvalidEncoding =>
+      'تعذر قراءة الملف بترميز UTF-8 صالح.';
+
+  @override
+  String get ttsTextImportTooLarge =>
+      'الملف أو مجموعة الملفات أكبر من الحد الأقصى البالغ 10 ميغابايت.';
+
+  @override
+  String get ttsTextImportReadError => 'تعذر قراءة الملف. حاول اختيار ملف آخر.';
+
+  @override
   String get ttsSynthesisConfig => 'إعدادات التحويل';
 
   @override
@@ -20757,6 +20827,76 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   String ttsTextLimitWarning(int limit) {
     return 'يتجاوز النص الحد (بحد أقصى $limit حرفًا)';
   }
+
+  @override
+  String get ttsImportText => 'استيراد النص';
+
+  @override
+  String get ttsPaste => 'لصق النص';
+
+  @override
+  String get ttsImportTextFiles => 'استيراد ملفات TXT أو Markdown';
+
+  @override
+  String get ttsClipboardEmpty => 'لا يوجد نص في الحافظة.';
+
+  @override
+  String ttsTextImportFailed(String details) {
+    return 'فشل استيراد النص: $details';
+  }
+
+  @override
+  String get ttsLongPressToSort => 'اضغط مطولاً للسحب وإعادة الترتيب';
+
+  @override
+  String get ttsReplaceText => 'استبدال النص';
+
+  @override
+  String get ttsAppendText => 'إضافة إلى النهاية';
+
+  @override
+  String get ttsReplaceTextConfirm =>
+      'هل تريد استبدال نص التحويل الحالي بالملفات المستوردة؟';
+
+  @override
+  String get ttsClearDraft => 'مسح المسودة';
+
+  @override
+  String get ttsClearDraftConfirm =>
+      'سيتم مسح العنوان ونص التحويل وتعليمات الصوت وقيم المعلمات المخصصة. لن تُحذف الملفات الصوتية المحفوظة.';
+
+  @override
+  String get ttsRemoveImportedFile => 'إزالة الملف';
+
+  @override
+  String get ttsKeepCurrentText => 'يتم الإبقاء على النص الحالي';
+
+  @override
+  String get ttsReplaceAfterPicking => 'سيتم طلب التأكيد بعد اختيار الملفات';
+
+  @override
+  String get ttsImportTextDescription => 'اختيار ملف نصي واحد أو أكثر';
+
+  @override
+  String get ttsPasteTextDescription => 'إضافة نص الحافظة إلى نهاية النص';
+
+  @override
+  String get ttsTextImportUnsupportedFile =>
+      'نوع الملف غير مدعوم. اختر ملف TXT أو Markdown.';
+
+  @override
+  String get ttsTextImportEmpty => 'الملف النصي فارغ.';
+
+  @override
+  String get ttsTextImportInvalidEncoding =>
+      'تعذر قراءة الملف بترميز UTF-8 صالح.';
+
+  @override
+  String get ttsTextImportTooLarge =>
+      'الملف أو مجموعة الملفات أكبر من الحد الأقصى البالغ 10 ميغابايت.';
+
+  @override
+  String get ttsTextImportReadError => 'تعذر قراءة الملف. حاول اختيار ملف آخر.';
 
   @override
   String get ttsSynthesisConfig => 'إعدادات التحويل';
