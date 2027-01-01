@@ -435,8 +435,11 @@ void main() {
       );
       final pendingImage = tester.widget<Image>(find.byType(Image));
       final resizedImage = pendingImage.image as ResizeImage;
-      expect(resizedImage.width, 720);
-      expect(resizedImage.height, 1280);
+      expect(
+        resizedImage.width,
+        (size.longestSide * tester.view.devicePixelRatio).ceil(),
+      );
+      expect(resizedImage.height, resizedImage.width);
       expect(resizedImage.policy, ResizeImagePolicy.fit);
       await tester.runAsync(() async {
         await precacheImage(
@@ -656,12 +659,13 @@ void main() {
 
       expect(session.initializeCalls, 1);
       expect(session.captureCalls, 1);
+      final cameraSize = tester.getSize(find.byType(InlineCameraCapture));
       final reviewImage = tester.widget<Image>(
         find.byType(Image).hitTestable().first,
       );
       final resizedProvider = reviewImage.image as ResizeImage;
-      expect(resizedProvider.width, 720);
-      expect(resizedProvider.height, 1280);
+      expect(resizedProvider.width, cameraSize.longestSide.ceil());
+      expect(resizedProvider.height, resizedProvider.width);
       expect(resizedProvider.policy, ResizeImagePolicy.fit);
 
       tester
@@ -829,6 +833,7 @@ void main() {
 
   testWidgets('quick crop changes the confirmed photo bytes', (tester) async {
     final capture = (await openQuickActions(tester)).capture;
+    final originalProvider = tester.widget<Image>(find.byType(Image)).image;
     await tester.tap(find.byKey(const ValueKey('inline-camera-quick-crop')));
     await tester.pump();
     expect(
@@ -887,6 +892,7 @@ void main() {
     expect(cropCommitFrame, findsOneWidget);
     await tester.pumpAndSettle();
     expect(cropCommitFrame, findsNothing);
+    expect(tester.widget<Image>(find.byType(Image)).image, originalProvider);
     await _pumpUntilMissing(
       tester,
       find.byKey(const ValueKey('inline-camera-crop-cancel')),
