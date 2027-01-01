@@ -20,6 +20,15 @@ class ChatParameterEdits {
       if (data is! Map) return;
       for (final entry in data.entries) {
         if (entry.value is! Map) continue;
+        try {
+          final identity = jsonDecode(entry.key);
+          if (identity is! List ||
+              identity.length != 2 ||
+              identity.first is! String ||
+              identity.last is! String) continue;
+        } on FormatException {
+          continue;
+        }
         final edits = <String, Map<String, dynamic>>{};
         (entry.value as Map).forEach((name, fields) {
           if (fields is! Map) return;
@@ -52,14 +61,13 @@ class ChatParameterEdits {
 
   String encode(Set<String> persistentIds) => jsonEncode({
         for (final entry in _entries.entries)
-          if (persistentIds
-              .any((id) => entry.key.startsWith('[${jsonEncode(id)},')))
+          if (persistentIds.contains((jsonDecode(entry.key) as List).first))
             entry.key: entry.value,
       });
 }
 
 const chatBuiltinFields = <String, (String, String, num?)>{
-  'temperature': ('enableTemperature', 'temperature', 1.0),
+  'temperature': ('enableTemperature', 'temperature', 0.7),
   'top_p': ('enableTopP', 'topP', 1.0),
   'max_tokens': ('enableMaxTokens', 'maxTokens', 65536),
   'frequency_penalty': ('enableFrequencyPenalty', 'frequencyPenalty', 0.0),
@@ -99,7 +107,8 @@ class ChatParameterState {
       final (flag, key, fallback) = entry.value;
       final state = resolveLlmParameter(
           parameter: name, enabledKey: flag, valueKey: key, layers: layers);
-      final raw = state.value ?? model[key] ?? provider[key] ?? fallback;
+      // A sparse model's legacy values are display snapshots, never defaults.
+      final raw = state.value ?? provider[key] ?? fallback;
       final value = num.tryParse(raw?.toString() ?? '');
       effective[name] = {
         'enabled': state.enabled == true,

@@ -51,6 +51,23 @@ void main() {
 }
 
 void chatProjectionTests() {
+  test('an untouched model cannot resurrect a stale disabled numeric value',
+      () {
+    final view = ChatParameterState(
+      provider: {'temperature': 0.0, 'llmParamOverrides': {}},
+      model: {'temperature': 1.4, 'llmParamOverrides': {}},
+      definitions: [],
+      reasoningDefinitions: [],
+      assistant: null,
+      edits: {
+        'temperature': {'enabled': true}
+      },
+      remembered: '',
+    );
+    expect(view.selected['temperature'], '0.0');
+    expect(view.effective['temperature']?['value'], 0.0);
+  });
+
   test(
       'draft and conversation keys isolate edits without retaining temporary chats',
       () {
