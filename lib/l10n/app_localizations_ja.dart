@@ -5122,11 +5122,18 @@ class AppLocalizationsJa extends AppLocalizations {
   String get providerChunkFixedSize => '固定サイズのチャンク';
 
   @override
+  String get providerCompressionAuto => '自動 · 可逆圧縮を優先';
+
+  @override
+  String get providerCompressionAutoDescription =>
+      '上限内なら元の音声を送信し、超過時は可逆のFLACを試します。';
+
+  @override
   String get providerCompressionTitle => '圧縮符号化';
 
   @override
   String get providerCompressionHint =>
-      '有効にすると、一般的なフォールバックは最初に完全な WAV を圧縮します。エンコードされたファイルまたはリクエスト本文が依然として制限を超える場合、ソース PCM はチャンク化されてエンコードされます。';
+      '有効にすると、一般的なフォールバックは最初に完全な WAV を圧縮します。エンコードされたファイルまたはリクエスト本文が依然として制限を超える場合、ソース PCM はチャンク化されてエンコードされます。メモリ使用量を抑えるため、分割音声は送信時に再度エンコードします。';
 
   @override
   String get providerCompressionMode => '圧縮方式';
@@ -7143,6 +7150,27 @@ class AppLocalizationsJa extends AppLocalizations {
   String ankiSyncSchemaStatus(int schema, int usn, String modified) {
     return 'スキーマ バージョン $schema · USN $usn · 変更された $modified';
   }
+
+  @override
+  String get asrSettingsTooltip => '設定';
+
+  @override
+  String get asrClearTooltip => '選択した音声を消去';
+
+  @override
+  String get asrClearTitle => '選択した音声を消去しますか？';
+
+  @override
+  String get asrClearDescription => 'このタスクから選択した音声を削除します。元のファイルは保持されます。';
+
+  @override
+  String get asrLongPressToReorder => '長押しして並べ替え';
+
+  @override
+  String get asrCompressionFollowProvider => 'プロバイダー設定に従う';
+
+  @override
+  String get asrCompressionTooltip => 'このタスクの圧縮';
 
   @override
   String get asrPageTitle => '音声文字起こし';
@@ -17830,11 +17858,18 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get providerChunkFixedSize => '固定サイズのチャンク';
 
   @override
+  String get providerCompressionAuto => '自動 · 可逆圧縮を優先';
+
+  @override
+  String get providerCompressionAutoDescription =>
+      '上限内なら元の音声を送信し、超過時は可逆のFLACを試します。';
+
+  @override
   String get providerCompressionTitle => '圧縮符号化';
 
   @override
   String get providerCompressionHint =>
-      '有効にすると、一般的なフォールバックは最初に完全な WAV を圧縮します。エンコードされたファイルまたはリクエスト本文が依然として制限を超える場合、ソース PCM はチャンク化されてエンコードされます。';
+      '有効にすると、一般的なフォールバックは最初に完全な WAV を圧縮します。エンコードされたファイルまたはリクエスト本文が依然として制限を超える場合、ソース PCM はチャンク化されてエンコードされます。メモリ使用量を抑えるため、分割音声は送信時に再度エンコードします。';
 
   @override
   String get providerCompressionMode => '圧縮方式';
@@ -19851,6 +19886,27 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String ankiSyncSchemaStatus(int schema, int usn, String modified) {
     return 'スキーマ バージョン $schema · USN $usn · 変更された $modified';
   }
+
+  @override
+  String get asrSettingsTooltip => '設定';
+
+  @override
+  String get asrClearTooltip => '選択した音声を消去';
+
+  @override
+  String get asrClearTitle => '選択した音声を消去しますか？';
+
+  @override
+  String get asrClearDescription => 'このタスクから選択した音声を削除します。元のファイルは保持されます。';
+
+  @override
+  String get asrLongPressToReorder => '長押しして並べ替え';
+
+  @override
+  String get asrCompressionFollowProvider => 'プロバイダー設定に従う';
+
+  @override
+  String get asrCompressionTooltip => 'このタスクの圧縮';
 
   @override
   String get asrPageTitle => '音声文字起こし';

@@ -192,7 +192,7 @@ class _ProviderSettingsPanelState extends State<_ProviderSettingsPanel>
   String _preprocessing = 'none'; // 'none' | 'resampleMono'
   String _chunking =
       'silence'; // 'none' | 'silence' | 'fixedDuration' | 'fixedSize'
-  String _compression = 'flac'; // 'none' | 'adpcm' | 'flac'
+  String _compression = 'auto'; // auto | none | adpcm | flac
   String _fallbackMethod = 'all'; // 'none' | 'specific' | 'generic' | 'all'
 
   bool get _isLlmType => widget.providerType == 'llm';
@@ -308,8 +308,10 @@ class _ProviderSettingsPanelState extends State<_ProviderSettingsPanel>
       // Only codecs with valid standalone output are supported
       // ('opus'/'mp3' encoders are experimental and produce undecodable
       // output — legacy saved values are normalized to 'none').
-      final savedCompression = c.typeConfig['compression'] as String? ?? 'flac';
-      _compression = (savedCompression == 'adpcm' || savedCompression == 'flac')
+      final savedCompression = c.typeConfig['compression'] as String? ?? 'auto';
+      _compression = (savedCompression == 'auto' ||
+              savedCompression == 'adpcm' ||
+              savedCompression == 'flac')
           ? savedCompression
           : 'none';
       final savedFallbackMethod =

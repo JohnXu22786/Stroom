@@ -5245,11 +5245,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get providerChunkFixedSize => 'Fixed-size chunks';
 
   @override
+  String get providerCompressionAuto => 'Automatic · lossless preferred';
+
+  @override
+  String get providerCompressionAutoDescription =>
+      'Sends the original when it fits the limit; tries lossless FLAC when it exceeds the limit.';
+
+  @override
   String get providerCompressionTitle => 'Compression encoding';
 
   @override
   String get providerCompressionHint =>
-      'When enabled, the general fallback first compresses the full WAV. If the encoded file or request body still exceeds the limit, the source PCM is chunked and encoded.';
+      'When enabled, the general fallback first compresses the full WAV. If the encoded file or request body still exceeds the limit, the source PCM is chunked and encoded. Chunks are encoded again as they are sent to keep memory use bounded.';
 
   @override
   String get providerCompressionMode => 'Compression method';
@@ -7323,6 +7330,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String ankiSyncSchemaStatus(int schema, int usn, String modified) {
     return 'Schema version $schema · USN $usn · Modified $modified';
   }
+
+  @override
+  String get asrSettingsTooltip => 'Settings';
+
+  @override
+  String get asrClearTooltip => 'Clear selected audio';
+
+  @override
+  String get asrClearTitle => 'Clear selected audio?';
+
+  @override
+  String get asrClearDescription =>
+      'This removes the selected audio from this task. Original files are kept.';
+
+  @override
+  String get asrLongPressToReorder => 'Long press to reorder';
+
+  @override
+  String get asrCompressionFollowProvider => 'Follow provider';
+
+  @override
+  String get asrCompressionTooltip => 'Compression for this task';
 
   @override
   String get asrPageTitle => 'Audio Transcription';
@@ -18263,11 +18292,18 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   String get providerChunkFixedSize => 'Fixed-size chunks';
 
   @override
+  String get providerCompressionAuto => 'Automatic · lossless preferred';
+
+  @override
+  String get providerCompressionAutoDescription =>
+      'Sends the original when it fits the limit; tries lossless FLAC when it exceeds the limit.';
+
+  @override
   String get providerCompressionTitle => 'Compression encoding';
 
   @override
   String get providerCompressionHint =>
-      'When enabled, the general fallback first compresses the full WAV. If the encoded file or request body still exceeds the limit, the source PCM is chunked and encoded.';
+      'When enabled, the general fallback first compresses the full WAV. If the encoded file or request body still exceeds the limit, the source PCM is chunked and encoded. Chunks are encoded again as they are sent to keep memory use bounded.';
 
   @override
   String get providerCompressionMode => 'Compression method';
@@ -20341,6 +20377,28 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   String ankiSyncSchemaStatus(int schema, int usn, String modified) {
     return 'Schema version $schema · USN $usn · Modified $modified';
   }
+
+  @override
+  String get asrSettingsTooltip => 'Settings';
+
+  @override
+  String get asrClearTooltip => 'Clear selected audio';
+
+  @override
+  String get asrClearTitle => 'Clear selected audio?';
+
+  @override
+  String get asrClearDescription =>
+      'This removes the selected audio from this task. Original files are kept.';
+
+  @override
+  String get asrLongPressToReorder => 'Long press to reorder';
+
+  @override
+  String get asrCompressionFollowProvider => 'Follow provider';
+
+  @override
+  String get asrCompressionTooltip => 'Compression for this task';
 
   @override
   String get asrPageTitle => 'Audio Transcription';

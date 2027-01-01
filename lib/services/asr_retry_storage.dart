@@ -1020,6 +1020,11 @@ class AsrRetryAudioStore {
           sanitized['saveFolder'] = safeSaveFolder;
         }
       }
+
+      final taskCompressionOverride = retryData['taskCompressionOverride'];
+      if (const {'none', 'flac', 'adpcm'}.contains(taskCompressionOverride)) {
+        sanitized['taskCompressionOverride'] = taskCompressionOverride;
+      }
     } on Object {
       return null;
     }
@@ -2515,7 +2520,7 @@ String _safeRetryModel(String model, {String? configuredApiKey}) =>
 
 const _retryPreprocessingOptions = {'none', 'resampleMono'};
 const _retryChunkingOptions = {'none', 'silence', 'fixedDuration', 'fixedSize'};
-const _retryCompressionOptions = {'none', 'adpcm', 'flac'};
+const _retryCompressionOptions = {'auto', 'none', 'adpcm', 'flac'};
 const _retryFallbackOptions = {'none', 'specific', 'generic', 'all'};
 
 AudioUploadMethod _safeRetryUploadMethod(Object? value) =>

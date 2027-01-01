@@ -5005,11 +5005,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String get providerChunkFixedSize => '固定大小切块';
 
   @override
+  String get providerCompressionAuto => '自动 · 无损优先';
+
+  @override
+  String get providerCompressionAutoDescription => '优先保留原音频，超出限制时尝试无损 FLAC。';
+
+  @override
   String get providerCompressionTitle => '压缩编码';
 
   @override
   String get providerCompressionHint =>
-      '启用后，通用兜底会先压缩完整 WAV；若编码文件或请求体仍超限，再切分源 PCM 并逐块编码。';
+      '启用后，通用兜底会先压缩完整 WAV；若编码文件或请求体仍超限，再切分源 PCM 并逐块编码。为限制内存占用，分片会在发送时重新编码。';
 
   @override
   String get providerCompressionMode => '压缩方式';
@@ -6983,6 +6989,27 @@ class AppLocalizationsZh extends AppLocalizations {
   String ankiSyncSchemaStatus(int schema, int usn, String modified) {
     return '结构版本戳 $schema · USN $usn · 修改时间 $modified';
   }
+
+  @override
+  String get asrSettingsTooltip => '设置';
+
+  @override
+  String get asrClearTooltip => '清空所选音频';
+
+  @override
+  String get asrClearTitle => '清空已选音频？';
+
+  @override
+  String get asrClearDescription => '将从本次任务中移除已选音频，原始音频仍会保留。';
+
+  @override
+  String get asrLongPressToReorder => '长按拖动排序';
+
+  @override
+  String get asrCompressionFollowProvider => '跟随供应商';
+
+  @override
+  String get asrCompressionTooltip => '本次压缩设置';
 
   @override
   String get asrPageTitle => '音频转写';
@@ -17381,11 +17408,17 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get providerChunkFixedSize => '固定大小切块';
 
   @override
+  String get providerCompressionAuto => '自动 · 无损优先';
+
+  @override
+  String get providerCompressionAutoDescription => '优先保留原音频，超出限制时尝试无损 FLAC。';
+
+  @override
   String get providerCompressionTitle => '压缩编码';
 
   @override
   String get providerCompressionHint =>
-      '启用后，通用兜底会先压缩完整 WAV；若编码文件或请求体仍超限，再切分源 PCM 并逐块编码。';
+      '启用后，通用兜底会先压缩完整 WAV；若编码文件或请求体仍超限，再切分源 PCM 并逐块编码。为限制内存占用，分片会在发送时重新编码。';
 
   @override
   String get providerCompressionMode => '压缩方式';
@@ -19359,6 +19392,27 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String ankiSyncSchemaStatus(int schema, int usn, String modified) {
     return '结构版本戳 $schema · USN $usn · 修改时间 $modified';
   }
+
+  @override
+  String get asrSettingsTooltip => '设置';
+
+  @override
+  String get asrClearTooltip => '清空所选音频';
+
+  @override
+  String get asrClearTitle => '清空已选音频？';
+
+  @override
+  String get asrClearDescription => '将从本次任务中移除已选音频，原始音频仍会保留。';
+
+  @override
+  String get asrLongPressToReorder => '长按拖动排序';
+
+  @override
+  String get asrCompressionFollowProvider => '跟随供应商';
+
+  @override
+  String get asrCompressionTooltip => '本次压缩设置';
 
   @override
   String get asrPageTitle => '音频转写';

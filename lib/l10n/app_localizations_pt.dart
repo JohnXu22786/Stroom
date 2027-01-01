@@ -5299,11 +5299,18 @@ class AppLocalizationsPt extends AppLocalizations {
   String get providerChunkFixedSize => 'Segmentos de tamanho fixo';
 
   @override
+  String get providerCompressionAuto => 'Automático · priorizar sem perdas';
+
+  @override
+  String get providerCompressionAutoDescription =>
+      'Envia o original se couber no limite; tenta FLAC sem perdas se ultrapassar.';
+
+  @override
   String get providerCompressionTitle => 'Codificação de compressão';
 
   @override
   String get providerCompressionHint =>
-      'Quando ativada, a alternativa geral primeiro comprime o WAV completo. Se o arquivo codificado ou o corpo da solicitação ainda exceder o limite, o PCM de origem será dividido em segmentos e codificado.';
+      'Quando ativada, a alternativa geral primeiro comprime o WAV completo. Se o arquivo codificado ou o corpo da solicitação ainda exceder o limite, o PCM de origem será dividido em segmentos e codificado. Os trechos são codificados novamente ao serem enviados para limitar o uso de memória.';
 
   @override
   String get providerCompressionMode => 'Método de compressão';
@@ -7411,6 +7418,28 @@ class AppLocalizationsPt extends AppLocalizations {
   String ankiSyncSchemaStatus(int schema, int usn, String modified) {
     return 'Versão do esquema $schema · USN $usn · Modificado em $modified';
   }
+
+  @override
+  String get asrSettingsTooltip => 'Configurações';
+
+  @override
+  String get asrClearTooltip => 'Limpar áudios selecionados';
+
+  @override
+  String get asrClearTitle => 'Limpar os áudios selecionados?';
+
+  @override
+  String get asrClearDescription =>
+      'Os áudios selecionados serão removidos desta tarefa. Os arquivos originais serão mantidos.';
+
+  @override
+  String get asrLongPressToReorder => 'Toque e segure para reordenar';
+
+  @override
+  String get asrCompressionFollowProvider => 'Seguir o fornecedor';
+
+  @override
+  String get asrCompressionTooltip => 'Compressão desta tarefa';
 
   @override
   String get asrPageTitle => 'Transcrição de áudio';
@@ -18508,11 +18537,18 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get providerChunkFixedSize => 'Segmentos de tamanho fixo';
 
   @override
+  String get providerCompressionAuto => 'Automático · priorizar sem perdas';
+
+  @override
+  String get providerCompressionAutoDescription =>
+      'Envia o original se couber no limite; tenta FLAC sem perdas se ultrapassar.';
+
+  @override
   String get providerCompressionTitle => 'Codificação de compressão';
 
   @override
   String get providerCompressionHint =>
-      'Quando ativada, a alternativa geral primeiro comprime o WAV completo. Se o arquivo codificado ou o corpo da solicitação ainda exceder o limite, o PCM de origem será dividido em segmentos e codificado.';
+      'Quando ativada, a alternativa geral primeiro comprime o WAV completo. Se o arquivo codificado ou o corpo da solicitação ainda exceder o limite, o PCM de origem será dividido em segmentos e codificado. Os trechos são codificados novamente ao serem enviados para limitar o uso de memória.';
 
   @override
   String get providerCompressionMode => 'Método de compressão';
@@ -20620,6 +20656,28 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String ankiSyncSchemaStatus(int schema, int usn, String modified) {
     return 'Versão do esquema $schema · USN $usn · Modificado em $modified';
   }
+
+  @override
+  String get asrSettingsTooltip => 'Configurações';
+
+  @override
+  String get asrClearTooltip => 'Limpar áudios selecionados';
+
+  @override
+  String get asrClearTitle => 'Limpar os áudios selecionados?';
+
+  @override
+  String get asrClearDescription =>
+      'Os áudios selecionados serão removidos desta tarefa. Os arquivos originais serão mantidos.';
+
+  @override
+  String get asrLongPressToReorder => 'Toque e segure para reordenar';
+
+  @override
+  String get asrCompressionFollowProvider => 'Seguir o fornecedor';
+
+  @override
+  String get asrCompressionTooltip => 'Compressão desta tarefa';
 
   @override
   String get asrPageTitle => 'Transcrição de áudio';

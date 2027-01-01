@@ -5285,11 +5285,18 @@ class AppLocalizationsAr extends AppLocalizations {
   String get providerChunkFixedSize => 'مقاطع بحجم ثابت';
 
   @override
+  String get providerCompressionAuto => 'تلقائي · بلا فقدان';
+
+  @override
+  String get providerCompressionAutoDescription =>
+      'يحافظ على الصوت الأصلي إذا كان ضمن الحد، وعند تجاوز الحد يجرب FLAC بلا فقدان.';
+
+  @override
   String get providerCompressionTitle => 'ترميز الضغط';
 
   @override
   String get providerCompressionHint =>
-      'عند التفعيل، يضغط الإعداد الاحتياطي العام ملف WAV بالكامل أولًا. إذا ظل الملف المشفر أو نص الطلب أكبر من الحد، يُقسّم مصدر PCM ويُشفّر.';
+      'عند التفعيل، يضغط الإعداد الاحتياطي العام ملف WAV بالكامل أولًا. إذا ظل الملف المشفر أو نص الطلب أكبر من الحد، يُقسّم مصدر PCM ويُشفّر. تُعاد معالجة المقاطع عند الإرسال للحفاظ على استخدام الذاكرة ضمن حدوده.';
 
   @override
   String get providerCompressionMode => 'طريقة الضغط';
@@ -7361,6 +7368,28 @@ class AppLocalizationsAr extends AppLocalizations {
   String ankiSyncSchemaStatus(int schema, int usn, String modified) {
     return 'إصدار المخطط $schema · USN $usn · تاريخ التعديل $modified';
   }
+
+  @override
+  String get asrSettingsTooltip => 'الإعدادات';
+
+  @override
+  String get asrClearTooltip => 'مسح الصوت المحدد';
+
+  @override
+  String get asrClearTitle => 'هل تريد مسح الصوت المحدد؟';
+
+  @override
+  String get asrClearDescription =>
+      'سيُزال الصوت المحدد من هذه المهمة. ستبقى الملفات الأصلية محفوظة.';
+
+  @override
+  String get asrLongPressToReorder => 'اضغط مطولاً لإعادة الترتيب';
+
+  @override
+  String get asrCompressionFollowProvider => 'اتّباع إعداد المورد';
+
+  @override
+  String get asrCompressionTooltip => 'إعداد ضغط هذا الاستخدام';
 
   @override
   String get asrPageTitle => 'تحويل الصوت إلى نص';
@@ -18430,11 +18459,18 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   String get providerChunkFixedSize => 'مقاطع بحجم ثابت';
 
   @override
+  String get providerCompressionAuto => 'تلقائي · بلا فقدان';
+
+  @override
+  String get providerCompressionAutoDescription =>
+      'يحافظ على الصوت الأصلي إذا كان ضمن الحد، وعند تجاوز الحد يجرب FLAC بلا فقدان.';
+
+  @override
   String get providerCompressionTitle => 'ترميز الضغط';
 
   @override
   String get providerCompressionHint =>
-      'عند التفعيل، يضغط الإعداد الاحتياطي العام ملف WAV بالكامل أولًا. إذا ظل الملف المشفر أو نص الطلب أكبر من الحد، يُقسّم مصدر PCM ويُشفّر.';
+      'عند التفعيل، يضغط الإعداد الاحتياطي العام ملف WAV بالكامل أولًا. إذا ظل الملف المشفر أو نص الطلب أكبر من الحد، يُقسّم مصدر PCM ويُشفّر. تُعاد معالجة المقاطع عند الإرسال للحفاظ على استخدام الذاكرة ضمن حدوده.';
 
   @override
   String get providerCompressionMode => 'طريقة الضغط';
@@ -20506,6 +20542,28 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   String ankiSyncSchemaStatus(int schema, int usn, String modified) {
     return 'إصدار المخطط $schema · USN $usn · تاريخ التعديل $modified';
   }
+
+  @override
+  String get asrSettingsTooltip => 'الإعدادات';
+
+  @override
+  String get asrClearTooltip => 'مسح الصوت المحدد';
+
+  @override
+  String get asrClearTitle => 'هل تريد مسح الصوت المحدد؟';
+
+  @override
+  String get asrClearDescription =>
+      'سيُزال الصوت المحدد من هذه المهمة. ستبقى الملفات الأصلية محفوظة.';
+
+  @override
+  String get asrLongPressToReorder => 'اضغط مطولاً لإعادة الترتيب';
+
+  @override
+  String get asrCompressionFollowProvider => 'اتّباع إعداد المورد';
+
+  @override
+  String get asrCompressionTooltip => 'إعداد ضغط هذا الاستخدام';
 
   @override
   String get asrPageTitle => 'تحويل الصوت إلى نص';
