@@ -1378,7 +1378,18 @@ extension _ChatPageBubblesExt on _ChatPageState {
     required bool isSentByMe,
   }) {
     final chatMsg = _historyMessageById(message.id);
-    final hasAttachments = chatMsg?.attachments.isNotEmpty == true;
+    final attachments = chatMsg?.attachments ?? const <Attachment>[];
+    final mediaAttachments = <Attachment>[];
+    final otherAttachments = <Attachment>[];
+    for (final attachment in attachments) {
+      if (!attachment.missingOriginal &&
+          (attachment.fileType == 'image' || attachment.fileType == 'video')) {
+        mediaAttachments.add(attachment);
+      } else {
+        otherAttachments.add(attachment);
+      }
+    }
+    final hasAttachments = attachments.isNotEmpty;
     // Only render the text bubble when the message actually has text:
     // attachment-only messages (files/images without any text) would
     // otherwise show an empty blue bubble. Whitespace-only content is
@@ -1421,23 +1432,6 @@ extension _ChatPageBubblesExt on _ChatPageState {
                 for (final name in chatMsg.referencedToolNames)
                   _messageReferenceLabel(name, skill: false),
               ],
-            ),
-          ),
-        if (hasAttachments)
-          Padding(
-            key: const ValueKey('user-message-attachment-area'),
-            padding: EdgeInsets.only(
-              left: 4,
-              right: 4,
-              bottom: hasText ? 8 : 4,
-            ),
-            child: Wrap(
-              alignment: WrapAlignment.end,
-              spacing: 8,
-              runSpacing: 4,
-              children: chatMsg!.attachments
-                  .map(_buildMessageAttachmentPreview)
-                  .toList(),
             ),
           ),
         if (hasText)
@@ -1500,7 +1494,77 @@ extension _ChatPageBubblesExt on _ChatPageState {
               ),
             ),
           ),
+        if (mediaAttachments.isNotEmpty || otherAttachments.isNotEmpty)
+          Padding(
+            key: const ValueKey('user-message-attachment-area'),
+            padding: EdgeInsetsDirectional.only(
+              start: 4,
+              end: 4,
+              top: hasText ? 8 : 0,
+              bottom: hasText ? 4 : 0,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                if (mediaAttachments.isNotEmpty)
+                  SentMediaStrip(
+                    attachments: mediaAttachments,
+                    heroTagFor: (attachment) {
+                      final identity = attachment.hash.isNotEmpty
+                          ? attachment.hash
+                          : attachment.storagePath;
+                      return ValueKey(
+                        'chat-message-image-preview-${attachment.id}-$identity',
+                      );
+                    },
+                    onTap: (attachment) {
+                      final identity = attachment.hash.isNotEmpty
+                          ? attachment.hash
+                          : attachment.storagePath;
+                      final heroTag = ValueKey(
+                        'chat-message-image-preview-${attachment.id}-$identity',
+                      );
+                      _showAttachmentPreview(
+                        attachment,
+                        sourceImage: attachment.fileType == 'image'
+                            ? ChatThumbnailLoader.peek(identity, size: 256)
+                            : null,
+                        sourceHeroTag: attachment.fileType == 'image'
+                            ? heroTag
+                            : null,
+                      );
+                    },
+                    onMore: _showAttachmentActions,
+                  ),
+                for (var attachmentIndex = 0;
+                    attachmentIndex < otherAttachments.length;
+                    attachmentIndex++) ...[
+                  if (mediaAttachments.isNotEmpty || attachmentIndex > 0)
+                    const SizedBox(height: 6),
+                  _buildSentUserAttachment(otherAttachments[attachmentIndex]),
+                ],
+              ],
+            ),
+          ),
       ],
+    );
+  }
+
+  Widget _buildSentUserAttachment(Attachment attachment) {
+    if (attachment.missingOriginal) {
+      return Align(
+        alignment: AlignmentDirectional.centerEnd,
+        child: _buildMessageAttachmentPreview(attachment),
+      );
+    }
+    return Align(
+      alignment: AlignmentDirectional.centerEnd,
+      child: SentFileCard(
+        attachment: attachment,
+        onTap: () => _showAttachmentPreview(attachment),
+        onMore: () => _showAttachmentActions(attachment),
+      ),
     );
   }
 

@@ -191,6 +191,25 @@ class SentFileCard extends StatelessWidget {
                       ],
                     ),
                   ),
+                  if (onMore != null) ...[
+                    const SizedBox(width: 2),
+                    IconButton(
+                      tooltip: MaterialLocalizations.of(context)
+                          .showMenuTooltip,
+                      visualDensity: VisualDensity.compact,
+                      constraints: const BoxConstraints.tightFor(
+                        width: 36,
+                        height: 36,
+                      ),
+                      padding: EdgeInsets.zero,
+                      onPressed: onMore,
+                      icon: Icon(
+                        Icons.more_vert,
+                        size: 20,
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             );

@@ -140,9 +140,13 @@ void main() {
         tester.widget<Text>(find.byKey(const ValueKey('sent-file-name')));
     expect(find.text('PDF'), findsOneWidget);
     expect(title.data, contains('…'));
-    expect(title.data, startsWith('夏季咖啡'));
+    expect(title.data, startsWith('夏季咖'));
     expect(title.data, endsWith('v3.pdf'));
-    final tooltip = tester.widget<Tooltip>(find.byType(Tooltip));
+    final tooltip = tester.widget<Tooltip>(
+      find.byWidgetPredicate(
+        (widget) => widget is Tooltip && widget.message == fullName,
+      ),
+    );
     expect(tooltip.triggerMode, TooltipTriggerMode.manual);
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: Offset.zero);

@@ -13,7 +13,7 @@ import 'package:stroom/providers/assistant_provider.dart';
 import 'package:stroom/providers/conversation_provider.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/widgets/contextual_action_menu.dart';
-import 'package:stroom/widgets/message_attachment_preview.dart';
+import 'package:stroom/widgets/sent_file_card.dart';
 
 Widget _homeFixture() {
   SharedPreferences.setMockInitialValues({});
@@ -203,10 +203,12 @@ void main() {
     await tester.pumpWidget(_homeFixture());
     await tester.pumpAndSettle();
 
-    final attachment = tester.widget<MessageAttachmentPreview>(
-      find.byType(MessageAttachmentPreview).first,
+    await tester.tap(
+      find.descendant(
+        of: find.byType(SentFileCard).first,
+        matching: find.byIcon(Icons.more_vert),
+      ),
     );
-    attachment.onMore!();
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsOneWidget);
     expect(
