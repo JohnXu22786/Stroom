@@ -848,6 +848,110 @@ void main() {
         });
       }
 
+      add({
+        'type': 'response.output_item.added',
+        'output_index': 14,
+        'item': {'type': 'reasoning', 'id': 'item-14'},
+      });
+      for (final index in [14, 15]) {
+        add({
+          'type': 'response.reasoning_summary_text.delta',
+          if (index == 14) 'output_index': 14 else 'item_id': 'item-15',
+          'summary_index': 0,
+          'delta': 'part-$index',
+        });
+      }
+      for (final index in [14, 15]) {
+        add({
+          'type': 'response.reasoning_summary_text.done',
+          'output_index': index,
+          'item_id': 'item-$index',
+          'summary_index': 0,
+          'text': 'part-$index',
+        });
+      }
+
+      for (final index in [16, 17]) {
+        add({
+          'type': 'response.reasoning_summary_text.delta',
+          if (index == 16) 'output_index': 16 else 'item_id': 'item-17',
+          'summary_index': 0,
+          'delta': 'part-$index',
+        });
+      }
+      for (final index in [16, 17]) {
+        add({
+          'type': 'response.reasoning_summary_text.done',
+          'output_index': index,
+          'item_id': 'item-$index',
+          'summary_index': 0,
+          'text': 'part-$index',
+        });
+      }
+
+      for (final text in ['x', 'y', 'z']) {
+        add({
+          'type': 'response.reasoning_summary_text.delta',
+          if (text == 'y') 'item_id': 'item-18' else 'output_index': 18,
+          'summary_index': 0,
+          'delta': text,
+        });
+      }
+      add({
+        'type': 'response.reasoning_summary_text.done',
+        'output_index': 18,
+        'item_id': 'item-18',
+        'summary_index': 0,
+        'text': 'xyz!',
+      });
+
+      add({
+        'type': 'response.reasoning_summary_part.added',
+        'output_index': 19,
+        'summary_index': 0,
+      });
+      add({
+        'type': 'response.reasoning_summary_text.delta',
+        'item_id': 'item-19',
+        'delta': 'abc',
+      });
+      add({
+        'type': 'response.output_item.done',
+        'output_index': 19,
+        'item': {
+          'type': 'reasoning',
+          'id': 'item-19',
+          'summary': [
+            {'type': 'summary_text', 'text': 'abcdef'},
+          ],
+        },
+      });
+
+      for (final index in [0, 1]) {
+        add({
+          'type': 'response.reasoning_summary_part.added',
+          'output_index': 20,
+          'summary_index': index,
+        });
+        add({
+          'type': 'response.reasoning_summary_text.delta',
+          'item_id': 'item-20',
+          'delta': index == 0 ? 'abc' : 'def',
+        });
+      }
+      add({
+        'type': 'response.output_item.done',
+        'output_index': 20,
+        'item': {
+          'type': 'reasoning',
+          'id': 'item-20',
+          'summary': [
+            {'type': 'summary_text', 'text': 'abc'},
+            {'type': 'summary_text', 'text': 'def'},
+          ],
+        },
+      });
+
       expect(events.map((e) => (e.text, e.isReasoning)), [
         ('early', true),
         (' rea', true),
@@ -878,6 +982,18 @@ void main() {
         ('A', true),
         ('part-12', true),
         ('part-13', true),
+        ('part-14', true),
+        ('part-15', true),
+        ('part-16', true),
+        ('part-17', true),
+        ('x', true),
+        ('y', true),
+        ('z', true),
+        ('!', true),
+        ('abc', true),
+        ('def', true),
+        ('abc', true),
+        ('def', true),
       ]);
     });
 
