@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -89,7 +90,9 @@ class _ChatImagePreviewDialogState extends State<_ChatImagePreviewDialog> {
     final data = widget.data;
     if (data != null && data.isNotEmpty) {
       _loadedData = data;
-      _prepareOriginal(data);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_prepareOriginal(data));
+      });
     } else if (widget.dataLoader != null) {
       _loadOriginal();
     } else {
@@ -166,9 +169,11 @@ class _ChatImagePreviewDialogState extends State<_ChatImagePreviewDialog> {
         ((size.width > size.height ? size.width : size.height) * pixelRatio)
             .round()
             .clamp(1, 4096);
-    final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
-    final descriptor = await ui.ImageDescriptor.encoded(buffer);
+    ui.ImmutableBuffer? buffer;
+    ui.ImageDescriptor? descriptor;
     try {
+      buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+      descriptor = await ui.ImageDescriptor.encoded(buffer);
       final imageExtent = descriptor.width > descriptor.height
           ? descriptor.width
           : descriptor.height;
@@ -178,8 +183,8 @@ class _ChatImagePreviewDialogState extends State<_ChatImagePreviewDialog> {
         descriptor.width,
       );
     } finally {
-      descriptor.dispose();
-      buffer.dispose();
+      descriptor?.dispose();
+      buffer?.dispose();
     }
   }
 

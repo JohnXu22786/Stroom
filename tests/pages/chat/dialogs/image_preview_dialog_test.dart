@@ -21,6 +21,44 @@ void main() {
   group('Chat showImagePreviewDialog', () {
     final validPng = _createValidPng();
 
+    testWidgets('direct data starts decoding after inherited metrics exist', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('zh', 'CN'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          home: Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () => showImagePreviewDialog(
+                context: context,
+                fileName: 'direct.png',
+                data: validPng,
+              ),
+              child: const Text('Open Preview'),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open Preview'));
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 75)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('direct.png'), findsOneWidget);
+      expect(find.byType(InteractiveViewer), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('shows loading indicator then image when using dataLoader '
         '(no blocking disk read before the dialog opens)', (tester) async {
       final pending = Completer<Uint8List?>();
