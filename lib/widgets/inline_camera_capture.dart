@@ -3,6 +3,7 @@ import 'dart:developer' show TimelineTask;
 import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:camera/camera.dart';
 import 'package:image/image.dart' as image;
@@ -193,30 +194,6 @@ Future<XFile?> _showAnchoredCamera(
   final origin = _rectForKey(originKey, overlayBox);
   if (origin == null || origin.isEmpty) return null;
 
-  final media = MediaQuery.of(context);
-  final safeTop = math.max(12.0, media.padding.top + 8);
-  final safeBottom = math.max(12.0, media.padding.bottom + 8);
-  final availableHeight = math.max(
-    1.0,
-    overlayBox.size.height - safeTop - safeBottom,
-  );
-  final width = math
-      .min(
-        math.min(overlayBox.size.width - 24, 640),
-        availableHeight *
-            (media.orientation == Orientation.portrait ? .75 : 4 / 3),
-      )
-      .toDouble();
-  final cameraSize = Size(
-    width,
-    width * (media.orientation == Orientation.portrait ? 4 / 3 : .75),
-  );
-  final cameraRect = Rect.fromLTWH(
-    (overlayBox.size.width - cameraSize.width) / 2,
-    overlayBox.size.height - safeBottom - cameraSize.height,
-    cameraSize.width,
-    cameraSize.height,
-  );
   final transitionDuration = MediaQuery.disableAnimationsOf(context)
       ? Duration.zero
       : const Duration(milliseconds: 350);
@@ -237,50 +214,54 @@ Future<XFile?> _showAnchoredCamera(
   }
 
   entry = OverlayEntry(
-    builder: (_) => _AnchoredInlineCamera(
-      key: cameraKey,
-      origin: origin,
-      cameraRect: cameraRect,
-      destinationKey: captureDestinationKey,
-      overlayBox: overlayBox,
-      duration: transitionDuration,
-      systemPicker: systemPicker,
-      onCapturedPreview: onCapturedPreview,
-      onCapturedPreviewUpdated: onCapturedPreviewUpdated,
-      onCapturedPreviewLanded: onCapturedPreviewLanded,
-      visible: cameraVisible,
-      onOpenAdvancedEditor:
-          (bytes, fileName, sourceRect, imageSize, onSaveStarted) async {
-            cameraVisible.value = false;
-            var saveStarted = false;
-            try {
-              final result = await _launchAdvancedEditor(
-                context,
-                bytes,
-                fileName: fileName,
-                sourceRect: sourceRect ?? cameraRect,
-                surfaceRect: cameraRect,
-                imageSize: imageSize,
-                onSaveStarted: () async {
-                  saveStarted = true;
-                  cameraVisible.value = true;
-                  await onSaveStarted();
-                },
-              );
-              if (result == null && saveStarted) {
-                cameraKey.currentState?._restoreAfterAdvancedFailure();
+    builder: (overlayContext) {
+      final cameraRect = _cameraPanel(MediaQuery.of(overlayContext));
+      return _AnchoredInlineCamera(
+        key: cameraKey,
+        origin: origin,
+        originKey: originKey,
+        cameraRect: cameraRect,
+        destinationKey: captureDestinationKey,
+        overlayBox: overlayBox,
+        duration: transitionDuration,
+        systemPicker: systemPicker,
+        onCapturedPreview: onCapturedPreview,
+        onCapturedPreviewUpdated: onCapturedPreviewUpdated,
+        onCapturedPreviewLanded: onCapturedPreviewLanded,
+        visible: cameraVisible,
+        onOpenAdvancedEditor:
+            (bytes, fileName, sourceRect, imageSize, onSaveStarted) async {
+              cameraVisible.value = false;
+              var saveStarted = false;
+              try {
+                final result = await _launchAdvancedEditor(
+                  context,
+                  bytes,
+                  fileName: fileName,
+                  sourceRect: sourceRect ?? cameraRect,
+                  surfaceRect: cameraRect,
+                  imageSize: imageSize,
+                  onSaveStarted: () async {
+                    saveStarted = true;
+                    cameraVisible.value = true;
+                    await onSaveStarted();
+                  },
+                );
+                if (result == null && saveStarted) {
+                  cameraKey.currentState?._restoreAfterAdvancedFailure();
+                }
+                return result;
+              } finally {
+                if (!finished && !saveStarted) cameraVisible.value = true;
               }
-              return result;
-            } finally {
-              if (!finished && !saveStarted) cameraVisible.value = true;
-            }
-          },
-      testCameraSessions: testCameraSessions,
-      maxWidth: maxWidth,
-      maxHeight: maxHeight,
-      imageQuality: imageQuality,
-      onComplete: finish,
-    ),
+            },
+        testCameraSessions: testCameraSessions,
+        maxWidth: maxWidth,
+        maxHeight: maxHeight,
+        imageQuality: imageQuality,
+        onComplete: finish,
+      );
+    },
   );
   history = LocalHistoryEntry(
     onRemove: () {
@@ -295,6 +276,39 @@ Future<XFile?> _showAnchoredCamera(
   ModalRoute.of(context)?.addLocalHistoryEntry(history);
   overlay.insert(entry);
   return result.future;
+}
+
+Rect _cameraPanel(MediaQueryData media) {
+  final window = media.size;
+  final w = window.width;
+  final preferred = switch (w) {
+    <= 400 => w - 24,
+    <= 500 => 376 + (w - 400) * .84,
+    <= 600 => 460 + (w - 500) * .44,
+    <= 700 => 504 + (w - 600) * .42,
+    <= 800 => 546 + (w - 700) * .54,
+    _ => math.min(640.0, w * .75),
+  };
+  final safe = media.viewPadding;
+  final top = math.max(12.0, safe.top + 8);
+  final bottom =
+      window.height -
+      math.max(12.0, math.max(safe.bottom, media.viewInsets.bottom) + 8);
+  final aspect = media.orientation == Orientation.portrait ? .75 : 4 / 3;
+  final width = math.max(
+    0.0,
+    math.min(
+      preferred,
+      math.min(w - safe.horizontal - 24, (bottom - top) * aspect),
+    ),
+  );
+  final height = width / aspect;
+  return Rect.fromLTWH(
+    safe.left + (w - safe.horizontal - width) / 2,
+    bottom - height,
+    width,
+    height,
+  );
 }
 
 Rect? _rectForKey(GlobalKey key, RenderBox overlayBox) {
@@ -314,6 +328,7 @@ class _AnchoredInlineCamera extends StatefulWidget {
   const _AnchoredInlineCamera({
     super.key,
     required this.origin,
+    required this.originKey,
     required this.cameraRect,
     required this.destinationKey,
     required this.overlayBox,
@@ -332,6 +347,7 @@ class _AnchoredInlineCamera extends StatefulWidget {
   });
 
   final Rect origin;
+  final GlobalKey originKey;
   final Rect cameraRect;
   final GlobalKey destinationKey;
   final RenderBox overlayBox;
@@ -365,18 +381,6 @@ class _AnchoredInlineCameraState extends State<_AnchoredInlineCamera> {
   bool _animatingToCapture = false;
   bool _overlayVisible = false;
   bool _completionStarted = false;
-  Orientation? _orientation;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final orientation = MediaQuery.orientationOf(context);
-    final previous = _orientation;
-    _orientation = orientation;
-    if (previous != null && previous != orientation && !_completionStarted) {
-      dismiss();
-    }
-  }
 
   @override
   void initState() {
@@ -384,7 +388,6 @@ class _AnchoredInlineCameraState extends State<_AnchoredInlineCamera> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         setState(() {
-          _rect = widget.cameraRect;
           _overlayVisible = true;
         });
       }
@@ -397,7 +400,8 @@ class _AnchoredInlineCameraState extends State<_AnchoredInlineCamera> {
     if (file == null && widget.duration > Duration.zero && mounted) {
       setState(() {
         _overlayVisible = false;
-        _rect = widget.origin;
+        _rect =
+            _rectForKey(widget.originKey, widget.overlayBox) ?? widget.origin;
       });
       await Future<void>.delayed(widget.duration);
     }
@@ -410,7 +414,6 @@ class _AnchoredInlineCameraState extends State<_AnchoredInlineCamera> {
     setState(() {
       _animatingToCapture = false;
       _overlayVisible = true;
-      _rect = widget.cameraRect;
     });
   }
 
@@ -478,7 +481,7 @@ class _AnchoredInlineCameraState extends State<_AnchoredInlineCamera> {
               ),
             AnimatedPositioned.fromRect(
               key: const ValueKey('inline-camera-overlay-position'),
-              rect: _rect,
+              rect: _overlayVisible ? widget.cameraRect : _rect,
               duration: widget.duration,
               curve: Curves.easeInOutCubic,
               child: IgnorePointer(
@@ -914,7 +917,7 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
         await _cleanupOwnedCaptureFiles();
         return;
       }
-      await precacheImage(_boundedCaptureImage(bytes), context);
+      await precacheImage(_BoundedCaptureImage(bytes), context);
       if (!mounted || _finishing || _finished) {
         await _cleanupOwnedCaptureFiles();
         return;
@@ -1079,7 +1082,7 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
         fileExtension(_capturedFile?.name ?? ''),
       ]);
       if (!mounted || generation != _editGeneration) return;
-      await precacheImage(_boundedCaptureImage(output), context);
+      await precacheImage(_BoundedCaptureImage(output), context);
       final dimensions = await compute(_imageDimensions, output);
       final imageSize = Size(dimensions[0], dimensions[1]);
       if (!mounted || generation != _editGeneration) return;
@@ -1241,7 +1244,7 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
     }
     if (output != null && mounted) {
       try {
-        await precacheImage(_boundedCaptureImage(output), context);
+        await precacheImage(_BoundedCaptureImage(output), context);
         final dimensions = await compute(_imageDimensions, output);
         final imageSize = Size(dimensions[0], dimensions[1]);
         if (!mounted) return;
@@ -1557,7 +1560,7 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
                         key: _capturePreviewKey,
                         quarterTurns: _rotationQuarterTurns,
                         child: Image(
-                          image: _boundedCaptureImage(_capturedBytes!),
+                          image: _BoundedCaptureImage(_capturedBytes!),
                           fit: BoxFit.contain,
                           gaplessPlayback: true,
                         ),
@@ -1902,11 +1905,11 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
                         );
                         final previewSize =
                             _previewSize(controller) ?? viewport;
-                        final fittedCrop = applyBoxFit(
-                          BoxFit.cover,
+                        final fittedCrop = _visibleFrame(
                           previewSize,
+                          null,
                           viewport,
-                        ).source;
+                        );
                         final crop = Rect.fromCenter(
                           center: previewSize.center(Offset.zero),
                           width: fittedCrop.width,
@@ -2210,17 +2213,22 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
     );
 
     if (widget.inOverlay) return SizedBox.expand(child: cameraBody);
-    final height = MediaQuery.sizeOf(context).height;
+    final media = MediaQuery.of(context);
+    final panel = _cameraPanel(media);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+      padding: EdgeInsets.only(
+        bottom: math.max(0.0, media.size.height - panel.bottom),
+      ),
       child: Align(
         alignment: Alignment.bottomCenter,
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: 640, maxHeight: height * .88),
+          constraints: BoxConstraints(
+            maxWidth: panel.width,
+            maxHeight: panel.height,
+          ),
           child: AspectRatio(
-            aspectRatio:
-                MediaQuery.orientationOf(context) == Orientation.portrait
-                ? 3 / 4
+            aspectRatio: media.orientation == Orientation.portrait
+                ? .75
                 : 4 / 3,
             child: cameraBody,
           ),
@@ -2638,7 +2646,7 @@ class _CropCommitTransitionState extends State<_CropCommitTransition>
                           child: RotatedBox(
                             quarterTurns: widget.quarterTurns,
                             child: Image(
-                              image: _boundedCaptureImage(widget.bytes),
+                              image: _BoundedCaptureImage(widget.bytes),
                               fit: BoxFit.fill,
                               gaplessPlayback: true,
                             ),
@@ -2859,28 +2867,20 @@ Future<(Uint8List, Size, Size)> _applyCaptureOptions(
   // JPEG decoding already bakes EXIF. Only correct a remaining axis mismatch.
   final upright = image.bakeOrientation(decoded);
   final sourceSize = Size(decoded.width.toDouble(), decoded.height.toDouble());
+  final preview = previewAspectWidth == null || previewAspectHeight == null
+      ? null
+      : Size(previewAspectWidth.toDouble(), previewAspectHeight.toDouble());
   final turns = _stillTurns(
     Size(upright.width.toDouble(), upright.height.toDouble()),
-    previewAspectWidth == null || previewAspectHeight == null
-        ? null
-        : Size(previewAspectWidth.toDouble(), previewAspectHeight.toDouble()),
+    preview,
     sensorTurns ?? (mirrorHorizontally ? 3 : 1),
   );
   final oriented = turns == 0
       ? upright
       : image.copyRotate(upright, angle: turns * 90);
-  final previewFramed =
-      previewAspectWidth == null || previewAspectHeight == null
-      ? oriented
-      : _centerCropToAspect(
-          oriented,
-          previewAspectWidth / previewAspectHeight,
-          aspectWidth: previewAspectWidth,
-          aspectHeight: previewAspectHeight,
-        );
   final cropped = targetAspectRatio == null
-      ? previewFramed
-      : _centerCropToAspect(previewFramed, targetAspectRatio);
+      ? oriented
+      : _cropCameraFrame(oriented, preview, targetAspectRatio);
   final framed = mirrorHorizontally ? image.flipHorizontal(cropped) : cropped;
   final int width;
   final int height;
@@ -2960,67 +2960,84 @@ Uint8List applyInlineCameraFrame(
   maxHeight: maxHeight,
 ).$1;
 
-image.Image _centerCropToAspect(
-  image.Image source,
-  double targetAspectRatio, {
-  int? aspectWidth,
-  int? aspectHeight,
-}) {
-  if (!targetAspectRatio.isFinite || targetAspectRatio <= 0) {
-    throw ArgumentError.value(targetAspectRatio, 'targetAspectRatio');
+// CameraX and AVFoundation apply zoom before delivering both streams.
+// Without sensor crop metadata, map the actual preview's centered field into
+// the upright still, then apply the same cover fit used by the viewfinder.
+// Keep fractional bounds until the single pixel crop.
+Size _visibleFrame(Size source, Size? preview, Size viewport) {
+  final field = preview == null
+      ? source
+      : applyBoxFit(BoxFit.cover, source, preview).source;
+  return applyBoxFit(BoxFit.cover, field, viewport).source;
+}
+
+Rect _frameRect(Size size, Size? preview, double aspect) {
+  if (!aspect.isFinite || aspect <= 0 || (preview?.isEmpty ?? false)) {
+    throw ArgumentError('Invalid camera frame dimensions.');
   }
-  final sourceAspectRatio = source.width / source.height;
-  if ((sourceAspectRatio - targetAspectRatio).abs() < .0001) return source;
-  if (aspectWidth != null || aspectHeight != null) {
-    if (aspectWidth == null ||
-        aspectHeight == null ||
-        aspectWidth <= 0 ||
-        aspectHeight <= 0) {
-      throw ArgumentError('Both preview aspect dimensions must be positive.');
-    }
-    final width = sourceAspectRatio > targetAspectRatio
-        ? (source.height * targetAspectRatio).round().clamp(1, source.width)
-        : source.width;
-    final height = sourceAspectRatio > targetAspectRatio
-        ? source.height
-        : (source.width / targetAspectRatio).round().clamp(1, source.height);
-    return image.copyCrop(
-      source,
-      x: (source.width - width) ~/ 2,
-      y: (source.height - height) ~/ 2,
-      width: width,
-      height: height,
-    );
-  }
-  final ratioWidth = aspectWidth ?? (targetAspectRatio < 1 ? 3 : 4);
-  final ratioHeight = aspectHeight ?? (targetAspectRatio < 1 ? 4 : 3);
-  if (ratioWidth <= 0 || ratioHeight <= 0) {
-    throw ArgumentError('Aspect dimensions must be positive.');
-  }
-  final ratioUnits = math.min(
-    source.width ~/ ratioWidth,
-    source.height ~/ ratioHeight,
-  );
-  final width = ratioUnits * ratioWidth;
-  final height = ratioUnits * ratioHeight;
-  if (width < 1 || height < 1) {
-    throw const FormatException('Captured photo is too small to crop.');
-  }
-  return image.copyCrop(
-    source,
-    x: (source.width - width) ~/ 2,
-    y: (source.height - height) ~/ 2,
-    width: width,
-    height: height,
+  final ratio = aspect < 1 ? const Size(3, 4) : const Size(4, 3);
+  final visible = _visibleFrame(size, preview, ratio);
+  final units =
+      (math.min(visible.width / ratio.width, visible.height / ratio.height) +
+              1e-9)
+          .floor();
+  final width = units * ratio.width;
+  final height = units * ratio.height;
+  return Rect.fromLTWH(
+    ((size.width - width) / 2).floorToDouble(),
+    ((size.height - height) / 2).floorToDouble(),
+    width,
+    height,
   );
 }
 
-ImageProvider<Object> _boundedCaptureImage(Uint8List bytes) => ResizeImage(
-  MemoryImage(bytes),
-  width: 720,
-  height: 1280,
-  policy: ResizeImagePolicy.fit,
-);
+image.Image _cropCameraFrame(image.Image source, Size? preview, double aspect) {
+  final size = Size(source.width.toDouble(), source.height.toDouble());
+  final crop = _frameRect(size, preview, aspect);
+  if (crop.isEmpty) {
+    throw const FormatException('Captured photo is too small to crop.');
+  }
+  if (crop.size == size) return source;
+  return image.copyCrop(
+    source,
+    x: crop.left.toInt(),
+    y: crop.top.toInt(),
+    width: crop.width.toInt(),
+    height: crop.height.toInt(),
+  );
+}
+
+// Remember the EXIF-oriented size from the decoder before ResizeImage rounds
+// its bounded dimensions. Weak keys preserve cache hits without retaining shots.
+class _BoundedCaptureImage extends ResizeImage {
+  _BoundedCaptureImage(this.bytes)
+    : super(
+        MemoryImage(bytes),
+        width: 720,
+        height: 1280,
+        policy: ResizeImagePolicy.fit,
+      );
+
+  final Uint8List bytes;
+  static final originalSizes = Expando<Size>();
+
+  @override
+  ImageStreamCompleter loadImage(
+    ResizeImageKey key,
+    ImageDecoderCallback decode,
+  ) => super.loadImage(key, (
+    ui.ImmutableBuffer buffer, {
+    ui.TargetImageSizeCallback? getTargetSize,
+  }) {
+    return decode(
+      buffer,
+      getTargetSize: (width, height) {
+        originalSizes[bytes] = Size(width.toDouble(), height.toDouble());
+        return getTargetSize!(width, height);
+      },
+    );
+  });
+}
 
 @visibleForTesting
 class InlineCameraPendingStill extends StatelessWidget {
@@ -3046,10 +3063,10 @@ class InlineCameraPendingStill extends StatelessWidget {
       child: AspectRatio(
         aspectRatio: targetAspectRatio,
         child: Flow(
-          delegate: _PendingStillFit(previewSize, mirror, sensorTurns),
+          delegate: _PendingStillFit(bytes, previewSize, mirror, sensorTurns),
           children: [
             Image(
-              image: _boundedCaptureImage(bytes),
+              image: _BoundedCaptureImage(bytes),
               errorBuilder: (_, _, _) => const SizedBox.shrink(),
             ),
           ],
@@ -3067,7 +3084,9 @@ Size? _previewSize(InlineCameraSession controller) {
 // Flutter decodes the pending image with EXIF applied. Use its natural size
 // to match the still processor without another full decode on the UI thread.
 class _PendingStillFit extends FlowDelegate {
-  _PendingStillFit(this.previewSize, this.mirror, this.sensorTurns);
+  _PendingStillFit(this.bytes, this.previewSize, this.mirror, this.sensorTurns);
+
+  final Uint8List bytes;
 
   final Size? previewSize;
   final bool mirror;
@@ -3081,12 +3100,13 @@ class _PendingStillFit extends FlowDelegate {
   void paintChildren(FlowPaintingContext context) {
     final source = context.getChildSize(0)!;
     if (source.isEmpty || context.size.isEmpty) return;
-    final preview = previewSize ?? context.size;
-    final turns = _stillTurns(source, previewSize, sensorTurns);
-    final oriented = turns.isOdd ? source.flipped : source;
-    final crop = applyBoxFit(BoxFit.cover, oriented, preview).source;
-    final visible = applyBoxFit(BoxFit.cover, crop, context.size).source;
-    final scale = context.size.width / visible.width;
+    final original = _BoundedCaptureImage.originalSizes[bytes] ?? source;
+    final turns = _stillTurns(original, previewSize, sensorTurns);
+    final oriented = turns.isOdd ? original.flipped : original;
+    final crop = _frameRect(oriented, previewSize, context.size.aspectRatio);
+    if (crop.isEmpty) return;
+    final scale = context.size.width / crop.width;
+    final offset = oriented.center(Offset.zero) - crop.center;
     context.paintChild(
       0,
       transform: Matrix4.identity()
@@ -3097,13 +3117,21 @@ class _PendingStillFit extends FlowDelegate {
           1,
         )
         ..scaleByDouble(mirror ? -scale : scale, scale, 1, 1)
+        ..translateByDouble(offset.dx, offset.dy, 0, 1)
         ..rotateZ(turns * math.pi / 2)
+        ..scaleByDouble(
+          original.width / source.width,
+          original.height / source.height,
+          1,
+          1,
+        )
         ..translateByDouble(-source.width / 2, -source.height / 2, 0, 1),
     );
   }
 
   @override
   bool shouldRepaint(_PendingStillFit oldDelegate) =>
+      bytes != oldDelegate.bytes ||
       previewSize != oldDelegate.previewSize ||
       mirror != oldDelegate.mirror ||
       sensorTurns != oldDelegate.sensorTurns;
