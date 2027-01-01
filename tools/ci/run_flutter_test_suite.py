@@ -304,6 +304,7 @@ FUNCTIONAL_SUITES: dict[str, tuple[str, ...]] = {
         "pages/notification_settings_page_test.dart",
         "pages/notification_read_archive_page_test.dart",
         "providers/notification_provider_test.dart",
+        "providers/long_running_progress_provider_test.dart",
         "widgets/notification_flow_overlay_test.dart",
         "widgets/notification_flow_ball_test.dart",
         "widgets/notification_ball_avoidance_test.dart",
