@@ -959,6 +959,10 @@ void main() {
     expect(find.text('Open task'), findsOneWidget);
     expect(find.text('Open result'), findsOneWidget);
     expect(find.text('Read'), findsOneWidget);
+    final firstActionRect = tester.getRect(find.text('Open task'));
+    final secondActionRect = tester.getRect(find.text('Open result'));
+    expect(secondActionRect.left - firstActionRect.right,
+        greaterThanOrEqualTo(16));
 
     final emptyContainer = await _pumpOverlay(tester);
     await _announce(
@@ -1039,6 +1043,51 @@ void main() {
     await tester.pumpAndSettle();
     expect(sharedPayload?.eventId, payload.eventId);
     expect(container.read(notificationInboxProvider), isEmpty);
+  });
+
+  testWidgets('share action rechecks the current task result at dispatch',
+      (tester) async {
+    const taskId = 'stale-share-task';
+    var shareInvoked = false;
+    final container = await _pumpOverlay(
+      tester,
+      providerContainer: ProviderContainer(
+        overrides: [
+          backgroundTasksProvider.overrideWith(
+            (ref) => _FixedCompletedTaskNotifier(
+              taskId: taskId,
+              outputPath: '/tmp/stale-share-output.txt',
+            ),
+          ),
+        ],
+      ),
+      onShareNotification: (_) async {
+        shareInvoked = true;
+        return true;
+      },
+    );
+    final payload = _payload(
+      '$taskId:1',
+      'Stale share result',
+      actions: const [
+        NotificationActionMetadata(action: NotificationActionId.share),
+      ],
+    );
+    await _announce(tester, container, payload);
+    await _waitForBall(tester);
+    await tester.tap(find.byIcon(Icons.notifications_active));
+    await tester.pumpAndSettle();
+    final shareButton = tester.widget<TextButton>(
+      find
+          .ancestor(of: find.text('Share'), matching: find.byType(TextButton))
+          .first,
+    );
+    expect(shareButton.onPressed, isNotNull);
+    container.read(backgroundTasksProvider.notifier).state = [];
+    shareButton.onPressed!();
+    await tester.pumpAndSettle();
+    expect(shareInvoked, isFalse);
+    expect(container.read(notificationInboxProvider), contains(payload));
   });
 
   testWidgets('registered notice motion renders on island and banner',
@@ -1522,6 +1571,32 @@ void main() {
     expect(impactOpacity, lessThan(lateApproachOpacity));
     expect(impactOpacity, 0);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('custom notice motion persists through island flight',
+      (tester) async {
+    FeedbackMotion.register(
+      'test.flight.star',
+      (context, progress, size, color, reducedMotion) => Icon(
+        Icons.star,
+        key: const ValueKey('test-flight-star'),
+        size: size,
+        color: color,
+      ),
+    );
+    final container = await _pumpOverlay(tester);
+    await _announce(
+      tester,
+      container,
+      _payload('flight-star:1', 'Star result', motionId: 'test.flight.star'),
+    );
+    await _waitForIsland(tester);
+    expect(find.byKey(const ValueKey('test-flight-star')), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(milliseconds: 380));
+    expect(find.byKey(const ValueKey('notification-flight-shell')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('test-flight-star')), findsOneWidget);
   });
 
   testWidgets('failure arrival draws its error status in the ball', (

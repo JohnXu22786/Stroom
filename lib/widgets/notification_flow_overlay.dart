@@ -39,6 +39,15 @@ bool _isBackgroundLifecycleState(AppLifecycleState state) =>
     state == AppLifecycleState.paused ||
     state == AppLifecycleState.hidden;
 
+NotificationPayload? _representativeStatusPayload(
+  List<NotificationPayload> items, {
+  NotificationPayload? preferred,
+}) {
+  final fallback = preferred ?? items.firstOrNull;
+  if (fallback == null) return null;
+  return items.firstWhere((item) => !item.success, orElse: () => fallback);
+}
+
 /// App-local notification surface: island entrance, persistent floating ball,
 /// and one expandable banner backed by the persisted unread inbox.
 class NotificationFlowOverlay extends ConsumerStatefulWidget {
@@ -407,13 +416,7 @@ class _NotificationFlowOverlayState
     final arrivedItems = _previewActive && _previewPayload != null
         ? <NotificationPayload>[_previewPayload!]
         : ref.read(notificationInboxProvider);
-    final latest = arrivedItems.firstOrNull;
-    final statusPayload = latest == null
-        ? null
-        : arrivedItems.firstWhere(
-            (item) => !item.success,
-            orElse: () => latest,
-          );
+    final statusPayload = _representativeStatusPayload(arrivedItems);
     _storedCount = arrivedItems.length;
     if (_animationDuration == Duration.zero) {
       _ballReception.value = 1;
@@ -1176,16 +1179,6 @@ class _NotificationFlowOverlayState
     }
   }
 
-  Future<void> _openTargetAction(NotificationPayload payload) async {
-    if (_openingAction || _previewActive) return;
-    _beginOpeningAction();
-    try {
-      await _openTypedTarget(payload, markReadOnSuccess: true);
-    } finally {
-      _finishOpeningAction();
-    }
-  }
-
   String? _currentResultPath(NotificationPayload payload) =>
       switch (payload.source) {
         NotificationSource.backgroundTask => ref
@@ -1244,6 +1237,10 @@ class _NotificationFlowOverlayState
     if (_openingAction || _previewActive || share == null) return false;
     _beginOpeningAction();
     try {
+      if (_currentResultPath(payload) == null) {
+        _showActionError();
+        return false;
+      }
       final shared = await share(payload);
       if (!shared || !mounted) return false;
       await ref
@@ -1262,10 +1259,7 @@ class _NotificationFlowOverlayState
     }
   }
 
-  Future<void> _openTypedTarget(
-    NotificationPayload payload, {
-    bool markReadOnSuccess = false,
-  }) async {
+  Future<void> _openTypedTarget(NotificationPayload payload) async {
     try {
       final accepted = await NotificationService().resolveNotificationTarget(
         NotificationTapTarget(
@@ -1283,8 +1277,9 @@ class _NotificationFlowOverlayState
         NotificationSource.backgroundTask,
         NotificationSource.synthesis,
         NotificationSource.catCatch,
+        NotificationSource.taskFlow,
       }.contains(payload.source);
-      if (!taskResult || markReadOnSuccess) {
+      if (!taskResult) {
         await ref
             .read(notificationInboxProvider.notifier)
             .markRead(payload.eventId, source: payload.source);
@@ -1746,11 +1741,10 @@ class _NotificationFlowOverlayState
                         child: Transform.scale(
                           key: const ValueKey('notification-flight-icon-scale'),
                           scale: iconScale,
-                          child: Icon(
-                            items.first.success
-                                ? Icons.check
-                                : Icons.priority_high,
-                            color: colorScheme.primary,
+                          child: _flightStatusIndicator(
+                            _representativeStatusPayload(items)!,
+                            t,
+                            colorScheme,
                           ),
                         ),
                       ),
@@ -2188,6 +2182,28 @@ class _NotificationFlowOverlayState
     );
   }
 
+  Widget _flightStatusIndicator(
+    NotificationPayload payload,
+    double progress,
+    ColorScheme colorScheme,
+  ) {
+    final motionId = payload.motionId;
+    if (FeedbackMotion.rendererFor(motionId) == null) {
+      return Icon(
+        payload.success ? Icons.check : Icons.priority_high,
+        color: colorScheme.primary,
+      );
+    }
+    return FeedbackMotionIndicator(
+      motionId: motionId,
+      progress: progress,
+      size: 24,
+      color: _notificationStatusColor(colorScheme, payload.success),
+      reducedMotion: MediaQuery.disableAnimationsOf(context),
+      success: payload.success,
+    );
+  }
+
   Widget _buildIsland(
     List<NotificationPayload> items,
     ColorScheme colorScheme,
@@ -2200,9 +2216,10 @@ class _NotificationFlowOverlayState
         (_draggingIsland || _openingAction) && _interactionFrozenPayload != null
             ? _interactionFrozenPayload!
             : _islandLatestPayload ?? items.first;
-    final statusPayload = _islandLatestPayload != null
-        ? latest
-        : items.firstWhere((item) => !item.success, orElse: () => latest);
+    final statusPayload = _representativeStatusPayload(
+      items,
+      preferred: _islandLatestPayload != null ? latest : null,
+    )!;
     final failures = items.where((e) => !e.success).length;
     final groupedCount = items
         .where((item) =>
@@ -2743,7 +2760,6 @@ class _NotificationFlowOverlayState
                           ? _collapseHeaderMeasureKey
                           : null,
                       onOpenTask: () => _openTask(item),
-                      onOpenTargetAction: () => _openTargetAction(item),
                       onRetry: (page) => _openTask(item, page),
                       onOpenResult: () => _openResult(item),
                       onRead: () => _markRead(item),
@@ -2866,7 +2882,6 @@ class _NotificationRow extends ConsumerWidget {
   final Future<bool> Function(NotificationPayload payload)? onShare;
   final bool isPreview;
   final VoidCallback onOpenTask;
-  final VoidCallback onOpenTargetAction;
   final VoidCallback onOpenResult;
   final ValueChanged<Widget> onRetry;
   final VoidCallback onRead;
@@ -2880,7 +2895,6 @@ class _NotificationRow extends ConsumerWidget {
     this.onShare,
     required this.isPreview,
     required this.onOpenTask,
-    required this.onOpenTargetAction,
     required this.onOpenResult,
     required this.onRetry,
     required this.onRead,
@@ -3077,8 +3091,7 @@ class _NotificationRow extends ConsumerWidget {
         onPressed: isPreview
             ? null
             : switch (id) {
-                NotificationActionId.openTarget =>
-                  defaultAction ? onOpenTask : onOpenTargetAction,
+                NotificationActionId.openTarget => onOpenTask,
                 NotificationActionId.openResult =>
                   result == null ? null : onOpenResult,
                 NotificationActionId.retry => openRetry,
@@ -3170,7 +3183,7 @@ class _NotificationRow extends ConsumerWidget {
                         padding: const EdgeInsetsDirectional.only(start: 33),
                         child: Align(
                           alignment: AlignmentDirectional.centerStart,
-                          child: Wrap(children: actionButtons),
+                          child: Wrap(spacing: 16, children: actionButtons),
                         ),
                       ),
                       Align(
@@ -3188,7 +3201,7 @@ class _NotificationRow extends ConsumerWidget {
                         padding: const EdgeInsetsDirectional.only(start: 33),
                         child: Align(
                           alignment: AlignmentDirectional.centerStart,
-                          child: Wrap(children: actionButtons),
+                          child: Wrap(spacing: 16, children: actionButtons),
                         ),
                       ),
                     ),

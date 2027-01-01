@@ -1460,6 +1460,22 @@ typedef NotificationNavigationResolver = Future<bool> Function(
   NotificationTapTarget target,
 );
 
+List<NotificationActionMetadata>? _restoreNotificationActions(Object? raw) {
+  if (raw is! List) return null;
+  final restored = <NotificationActionMetadata>[];
+  final seen = <NotificationActionId>{};
+  for (final value in raw) {
+    if (value is! Map || !value.keys.every((key) => key is String)) continue;
+    final action = NotificationActionMetadata.fromJson(
+      Map<String, dynamic>.from(value),
+    );
+    if (action == null || !seen.add(action.action)) continue;
+    restored.add(action);
+    if (restored.length == 2) break;
+  }
+  return List.unmodifiable(restored);
+}
+
 class NotificationPayload {
   final String eventId;
   final NotificationSource source;
@@ -1558,7 +1574,6 @@ class NotificationPayload {
         targetId is! String ||
         (resultId != null && resultId is! String) ||
         title is! String ||
-        (motionId != null && motionId is! String) ||
         typeLabel is! String ||
         (completedCount != null && completedCount is! int) ||
         (failedCount != null && failedCount is! int) ||
@@ -1575,17 +1590,8 @@ class NotificationPayload {
       title: title,
       body: null,
       typeLabel: typeLabel,
-      actions: rawActions is List
-          ? rawActions
-              .whereType<Map>()
-              .where((value) => value.keys.every((key) => key is String))
-              .map((value) => NotificationActionMetadata.fromJson(
-                    Map<String, dynamic>.from(value),
-                  ))
-              .whereType<NotificationActionMetadata>()
-              .toList(growable: false)
-          : null,
-      motionId: motionId as String?,
+      actions: _restoreNotificationActions(rawActions),
+      motionId: motionId is String ? motionId : null,
       completedCount: math.max(
         0,
         completedCount as int? ??
