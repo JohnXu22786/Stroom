@@ -69,6 +69,34 @@ class NotificationFlowOverlay extends ConsumerStatefulWidget {
     this.onSampleAction,
   });
 
+  static Widget debugPreview({
+    required GlobalKey<NavigatorState> navigatorKey,
+    required void Function(NotificationPayload, NotificationActionId)
+    onSampleAction,
+    required Widget child,
+  }) {
+    if (!kDebugMode) return child;
+    return Builder(
+      builder: (context) => Stack(
+        fit: StackFit.expand,
+        children: [
+          // Keep a toolbar-height lane free for the production island.
+          ColoredBox(
+            color: Theme.of(context).colorScheme.surface,
+            child: Padding(
+              padding: const EdgeInsets.only(top: kToolbarHeight),
+              child: child,
+            ),
+          ),
+          NotificationFlowOverlay(
+            navigatorKey: navigatorKey,
+            onSampleAction: onSampleAction,
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   ConsumerState<NotificationFlowOverlay> createState() =>
       _NotificationFlowOverlayState();

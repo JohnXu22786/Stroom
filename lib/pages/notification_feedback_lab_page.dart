@@ -188,9 +188,7 @@ class _LabSessionState extends State<_LabSession> {
         ],
       );
       inbox.receive(event);
-      _container.read(notificationAnnouncementPayloadProvider.notifier).state =
-          NotificationAnnouncement(payload: event, receivedAt: now);
-      _container.read(notificationAnnouncementProvider.notifier).state++;
+      _container.read(notificationAnnouncerProvider)(event);
     }
   }
 
@@ -252,18 +250,11 @@ class _LabSessionState extends State<_LabSession> {
               textScaler:
                   _large ? const TextScaler.linear(1.5) : media.textScaler,
             ),
-            child: Stack(fit: StackFit.expand, children: [
-              // Keep a toolbar-height lane free for the production island.
-              ColoredBox(
-                color: Theme.of(context).colorScheme.surface,
-                child: Padding(
-                  padding: const EdgeInsets.only(top: kToolbarHeight),
-                  child: child!,
-                ),
-              ),
-              NotificationFlowOverlay(
-                  navigatorKey: _navigator, onSampleAction: _act),
-            ]),
+            child: NotificationFlowOverlay.debugPreview(
+              navigatorKey: _navigator,
+              onSampleAction: _act,
+              child: child!,
+            ),
           ),
         ),
       ),
