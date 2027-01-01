@@ -16,15 +16,16 @@ export '../pages/image_editor_route.dart' show ImageSaveProgress;
 
 Future<int?> _initialDecodeWidth(BuildContext context, Uint8List bytes) async {
   if (bytes.isEmpty) return null;
+  final size = MediaQuery.sizeOf(context);
+  final pixelRatio = MediaQuery.devicePixelRatioOf(context);
   ui.ImmutableBuffer? buffer;
   ui.ImageDescriptor? descriptor;
   try {
     buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
     descriptor = await ui.ImageDescriptor.encoded(buffer);
-    final size = MediaQuery.sizeOf(context);
     final extent =
         ((size.width > size.height ? size.width : size.height) *
-                MediaQuery.devicePixelRatioOf(context))
+                pixelRatio)
             .round()
             .clamp(1, 4096);
     final imageExtent = math.max(descriptor.width, descriptor.height);
