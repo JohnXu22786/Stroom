@@ -258,6 +258,7 @@ void _stage(String stage) =>
 
 Future<void> _verifyImportedPackage(MobileNodeRuntime runtime) async {
   final adapter = ChatAdapter();
+  adapter.initializeBuiltinTools(const ProviderEntriesState());
   final manager = ChatService.mcpClientManager!;
   const packages = [
     (
