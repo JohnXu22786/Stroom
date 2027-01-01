@@ -1361,7 +1361,10 @@ void main() {
     });
 
     Future<void> submit(WidgetTester tester,
-        {bool moving = false, bool deleting = false}) async {
+        {bool moving = false,
+        bool deleting = false,
+        bool saveAs = false,
+        bool duringSave = false}) async {
       DirectoryMode.enabled = moving;
       DirectoryMode.unified = moving;
       addTearDown(() {
@@ -1414,8 +1417,11 @@ void main() {
           container: container,
           child: MaterialApp(
             locale: const Locale('zh', 'CN'),
+            theme: duringSave ? ThemeData.dark() : null,
             supportedLocales: AppLocalizations.supportedLocales,
             home: TTSCreatePage(
+                originalTitle: moving ? 'audio' : null,
+                replaceVersion: moving ? 'audio|source' : null,
                 initialFolder: moving ? 'old' : null,
                 replaceRecordId: moving ? 'old/audio.wav' : null),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -1426,6 +1432,7 @@ void main() {
       await tester.enterText(find.byType(TextField).at(1), '你好世界');
       await tester.pump();
 
+      if (saveAs) await tester.enterText(find.byType(TextField).first, 'Copy');
       await tester.tap(find.text('生成录音'));
       await tester.pump();
       await store.writeStarted.future;
@@ -1440,8 +1447,12 @@ void main() {
           ? DirectoryMode.change(
               'tts_audio', 'old', deleting ? null : 'new', () => release.future)
           : null;
+      if (duringSave) {
+        release.complete();
+        await move;
+      }
       store.releaseWrite.complete();
-      if (moving) {
+      if (moving && !duringSave) {
         await tester.pump();
         expect(container.read(taskListProvider), isEmpty);
         release.complete();
@@ -1451,9 +1462,28 @@ void main() {
         await tester.pump();
       }
 
+      if (deleting && !saveAs) {
+        expect(container.read(taskListProvider), isEmpty);
+        final page = find.byType(TTSCreatePage);
+        expect(page, findsOneWidget);
+        final l10n = AppLocalizations.of(tester.element(page))!;
+        expect(find.text(l10n.taskFlowUiSelectedFilesUnavailable(1)),
+            findsOneWidget);
+        expect(find.text(l10n.ttsAddedToTasks), findsNothing);
+        expect(
+            tester
+                .widget<FilledButton>(find.ancestor(
+                    of: find.byIcon(Icons.audio_file),
+                    matching: find.bySubtype<FilledButton>()))
+                .onPressed,
+            isNotNull);
+        return;
+      }
       expect(container.read(taskListProvider), hasLength(1));
       if (moving) {
         final saved = container.read(taskListProvider).single;
+        expect(saved.replaceVersion, saveAs ? isNull : 'audio|source');
+        if (saveAs) expect(saved.title, 'Copy');
         expect(saved.folder, deleting ? '' : 'new');
         expect(saved.replaceRecordId, deleting ? isNull : 'new/audio.wav');
         expect(
@@ -1467,8 +1497,13 @@ void main() {
         (tester) => submit(tester));
     testWidgets('TTS submission tracks a destination move during settings save',
         (tester) => submit(tester, moving: true));
+    testWidgets('queued save as survives deletion of the original folder',
+        (tester) => submit(tester, moving: true, deleting: true, saveAs: true));
     testWidgets(
-        'TTS submission clears a deleted destination during settings save',
+        'overwrite aborts on deletion during settings save',
+        (tester) =>
+            submit(tester, moving: true, deleting: true, duringSave: true));
+    testWidgets('queued overwrite aborts on deletion of the original folder',
         (tester) => submit(tester, moving: true, deleting: true));
   });
 

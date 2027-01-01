@@ -106,6 +106,7 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
   String? _replaceRecordId;
   String _overwriteFolder = '';
   StreamSubscription<Object>? _folderChanges;
+  StreamSubscription<Object>? _submissionFolderChanges;
 
   String get _requestedOutputFormat {
     final configured = ref.read(synthesisConfigProvider).format;
@@ -422,6 +423,7 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
   @override
   void dispose() {
     _folderChanges?.cancel();
+    _submissionFolderChanges?.cancel();
     _textController.removeListener(_onTextChanged);
     _titleController.removeListener(_onTextChanged);
     _textController.dispose();
@@ -505,7 +507,7 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
     // Keep the click-time destination isolated from edits made while the
     // settings save or output queue is pending. Directory moves still remap
     // that captured destination, and deletion clears the captured target.
-    final submissionFolderChanges = DirectoryMode.changes.listen((event) {
+    _submissionFolderChanges = DirectoryMode.changes.listen((event) {
       final change = TaskReferences(event.root, event.from, event.to);
       submittedFolder = change.relative('tts_audio', submittedFolder) ?? '';
       submittedReplaceRecordId =
@@ -525,7 +527,7 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
         synthNotifier.updateVolume(volume),
       ]);
     } catch (error) {
-      await submissionFolderChanges.cancel();
+      await _submissionFolderChanges?.cancel();
       if (!mounted) return;
       setState(() {
         _isSubmitting = false;
@@ -534,7 +536,7 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
       return;
     }
     if (!mounted) {
-      await submissionFolderChanges.cancel();
+      await _submissionFolderChanges?.cancel();
       return;
     }
 
@@ -545,8 +547,16 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
     }
 
     // 添加到任务列表，在后台执行合成
-    void register() {
-      if (!mounted) return;
+    bool register() {
+      if (!mounted) return false;
+      if (submittedOverwrite && submittedReplaceRecordId == null) {
+        setState(() {
+          _isSubmitting = false;
+          _errorMessage = AppLocalizations.of(context)!
+              .taskFlowUiSelectedFilesUnavailable(1);
+        });
+        return false;
+      }
       ref.read(taskListProvider.notifier).addTask(
             title: title.isNotEmpty
                 ? title
@@ -561,12 +571,14 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
             replaceRecordId:
                 submittedOverwrite ? submittedReplaceRecordId : null,
           );
+      return true;
     }
 
     try {
-      await DirectoryMode.output(() async => register());
+      final registered = await DirectoryMode.output(() async => register());
+      if (!registered) return;
     } finally {
-      await submissionFolderChanges.cancel();
+      await _submissionFolderChanges?.cancel();
     }
     if (!mounted) return;
 
