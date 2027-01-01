@@ -870,7 +870,24 @@ class UpdateNotifier extends StateNotifier<UpdateState> {
       updateAttemptId: attemptId,
       isInstalling: false,
     );
+    final cancelToken = CancelToken();
+    _downloadCancelToken = cancelToken;
     await _clearPersistedDownloadedPackage(deleteFile: true);
+    if (cancelToken.isCancelled) {
+      _downloadCancelToken = null;
+      state = state.copyWith(
+        isDownloading: false,
+        downloadProgress: 0.0,
+        downloadReceivedBytes: 0,
+        clearDownloadTotalBytes: true,
+        downloadComplete: false,
+        downloadedFilePath: null,
+        clearDownloadError: true,
+        isInstalling: false,
+        downloadInBackground: false,
+      );
+      return;
+    }
 
     // Check if the URL is a GitHub release page (html_url fallback) rather than a direct download
     // /releases/tag/ indicates a release page, /releases/download/ is a direct asset download
@@ -889,8 +906,6 @@ class UpdateNotifier extends StateNotifier<UpdateState> {
     }
 
     try {
-      final cancelToken = CancelToken();
-      _downloadCancelToken = cancelToken;
       final tempDir = downloadDir ?? await _getDownloadDirectory();
       final uri = Uri.parse(url);
       final fileName =

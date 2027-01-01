@@ -2295,6 +2295,36 @@ void main() {
       expect(requestCount, 2);
     });
 
+    test('cancelDownload before cleanup completes prevents the request', () async {
+      var requestCount = 0;
+      dio.interceptors.add(InterceptorsWrapper(
+        onRequest: (options, handler) {
+          requestCount++;
+          handler.resolve(Response(
+            requestOptions: options,
+            statusCode: 200,
+            data: ResponseBody.fromBytes(_validUpdateZipBytes, 200),
+          ));
+        },
+      ));
+      final notifier = UpdateNotifier(dio: dio);
+      notifier.state = const UpdateState(
+        updateAvailable: true,
+        latestVersion: '0.2.14',
+        downloadUrl: 'https://example.com/update.zip',
+      );
+
+      final download = notifier.downloadUpdate(downloadDir: tempDir);
+      notifier.cancelDownload();
+      await download;
+
+      expect(requestCount, 0);
+      expect(notifier.state.isDownloading, false);
+      expect(notifier.state.downloadComplete, false);
+      expect(notifier.state.downloadError, isNull);
+      expect(Directory(tempDir).listSync(), isEmpty);
+    });
+
     test('background download completes without starting installation',
         () async {
       final requestStarted = Completer<void>();
