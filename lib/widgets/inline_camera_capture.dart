@@ -53,6 +53,27 @@ typedef InlineCameraSessionFactory = Future<List<InlineCameraSession>>
     Function();
 
 @visibleForTesting
+Future<T> initializeCameraAtMaxWithHighFallback<T>({
+  required T Function(ResolutionPreset preset) create,
+  required Future<void> Function(T controller) initialize,
+  required Future<void> Function(T controller) dispose,
+  required void Function(T controller) onController,
+}) async {
+  var controller = create(ResolutionPreset.max);
+  onController(controller);
+  try {
+    await initialize(controller);
+    return controller;
+  } catch (_) {
+    await dispose(controller);
+    controller = create(ResolutionPreset.high);
+    onController(controller);
+    await initialize(controller);
+    return controller;
+  }
+}
+
+@visibleForTesting
 bool shouldUseStroomCamera(
   CameraCaptureMode mode, {
   required TargetPlatform platform,
@@ -2969,90 +2990,12 @@ class _CameraControllerSession implements InlineCameraSession {
 
   @override
   Future<void> initialize() async {
-    var controller = _activeController;
-    try {
-      await controller.initialize();
-    } catch (_) {
-      await controller.dispose();
-      if (defaultTargetPlatform != TargetPlatform.iOS) {
-        controller = _createController(ResolutionPreset.high);
-        _controller = controller;
-        await controller.initialize();
-        return;
-      }
-
-      controller = _createController(ResolutionPreset.medium);
-      _controller = controller;
-      try {
-        await controller.initialize();
-      } catch (_) {
-        await controller.dispose();
-        controller = _createController(ResolutionPreset.high);
-        _controller = controller;
-        await controller.initialize();
-        return;
-      }
-      if (_isFourThree(controller.value.previewSize)) return;
-
-      await controller.dispose();
-      controller = _createController(ResolutionPreset.max);
-      _controller = controller;
-      try {
-        await controller.initialize();
-      } catch (_) {
-        await controller.dispose();
-        controller = _createController(ResolutionPreset.high);
-        _controller = controller;
-        await controller.initialize();
-      }
-      return;
-    }
-    if (defaultTargetPlatform != TargetPlatform.iOS ||
-        _isFourThree(controller.value.previewSize)) {
-      return;
-    }
-
-    await controller.dispose();
-    controller = _createController(ResolutionPreset.medium);
-    _controller = controller;
-    try {
-      await controller.initialize();
-    } catch (_) {
-      await controller.dispose();
-      controller = _createController(ResolutionPreset.max);
-      _controller = controller;
-      try {
-        await controller.initialize();
-      } catch (_) {
-        await controller.dispose();
-        controller = _createController(ResolutionPreset.high);
-        _controller = controller;
-        await controller.initialize();
-      }
-      return;
-    }
-    if (!_isFourThree(controller.value.previewSize)) {
-      await controller.dispose();
-      controller = _createController(ResolutionPreset.max);
-      _controller = controller;
-      try {
-        await controller.initialize();
-      } catch (_) {
-        await controller.dispose();
-        controller = _createController(ResolutionPreset.high);
-        _controller = controller;
-        await controller.initialize();
-      }
-    }
-  }
-
-  bool _isFourThree(Size? size) {
-    if (size == null || size.isEmpty) return false;
-    return ((math.max(size.width, size.height) /
-                    math.min(size.width, size.height)) -
-                4 / 3)
-            .abs() <
-        .01;
+    await initializeCameraAtMaxWithHighFallback<CameraController>(
+      create: _createController,
+      initialize: (controller) => controller.initialize(),
+      dispose: (controller) => controller.dispose(),
+      onController: (controller) => _controller = controller,
+    );
   }
 
   @override
