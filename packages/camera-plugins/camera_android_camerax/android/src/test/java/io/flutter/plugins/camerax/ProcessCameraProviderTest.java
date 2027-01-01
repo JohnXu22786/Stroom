@@ -5,23 +5,32 @@
 package io.flutter.plugins.camerax;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertThrows;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import android.util.Size;
 import androidx.annotation.Nullable;
 import androidx.camera.core.Camera;
 import androidx.camera.core.CameraInfo;
 import androidx.camera.core.CameraSelector;
+import androidx.camera.core.ImageCapture;
+import androidx.camera.core.Preview;
 import androidx.camera.core.UseCase;
+import androidx.camera.core.resolutionselector.ResolutionSelector;
+import androidx.camera.core.resolutionselector.ResolutionStrategy;
 import androidx.camera.lifecycle.ProcessCameraProvider;
 import androidx.core.content.ContextCompat;
 import androidx.lifecycle.LifecycleOwner;
 import com.google.common.util.concurrent.Futures;
 import com.google.common.util.concurrent.ListenableFuture;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.Executor;
@@ -106,6 +115,53 @@ public class ProcessCameraProviderTest {
         .thenReturn(value);
 
     assertEquals(value, api.bindToLifecycle(instance, cameraSelector, useCases));
+  }
+
+  @Test
+  public void retriesOnlyUnsupportedStillCombinationsWithOriginalUseCases() {
+    final ProxyApiRegistrar registrar = mock(ProxyApiRegistrar.class);
+    final LifecycleOwner owner = mock(LifecycleOwner.class);
+    when(registrar.getLifecycleOwner()).thenReturn(owner);
+    final ProcessCameraProviderProxyApi api = new ProcessCameraProviderProxyApi(registrar);
+    final ProcessCameraProvider provider = mock(ProcessCameraProvider.class);
+    final CameraSelector selector = mock(CameraSelector.class);
+    final Camera camera = mock(Camera.class);
+    final ResolutionSelector base =
+        new ResolutionSelector.Builder()
+            .setResolutionStrategy(ResolutionStrategy.HIGHEST_AVAILABLE_STRATEGY)
+            .build();
+    final Preview preview =
+        new PreviewProxyApi(registrar).pigeon_defaultConstructor(base, null, null);
+    final ImageCapture still =
+        new ImageCaptureProxyApi(registrar).pigeon_defaultConstructor(base, null, null, null);
+    final List<UseCase> cases = Arrays.asList(preview, still);
+    final List<Size> sizes = Arrays.asList(new Size(960, 720), new Size(640, 480));
+    final int[] attempts = {0};
+    when(provider.bindToLifecycle(owner, selector, preview, still))
+        .thenAnswer(
+            invocation -> {
+              int attempt = ++attempts[0];
+              assertEquals(
+                  attempt == 1 ? 2 : 1,
+                  preview.getResolutionSelector().getResolutionFilter().filter(sizes, 0).size());
+              assertEquals(
+                  attempt == 3 ? 2 : 1,
+                  still.getResolutionSelector().getResolutionFilter().filter(sizes, 0).size());
+              if (attempt < 3)
+                throw new IllegalArgumentException("No supported surface combination is found");
+              return camera;
+            });
+    final IllegalArgumentException invalid = new IllegalArgumentException("Invalid selector");
+    final ProcessCameraProvider other = mock(ProcessCameraProvider.class);
+    when(other.bindToLifecycle(owner, selector, preview, still)).thenThrow(invalid);
+    assertSame(
+        invalid,
+        assertThrows(
+            IllegalArgumentException.class, () -> api.bindToLifecycle(other, selector, cases)));
+    verify(other, Mockito.never()).unbind(any(UseCase[].class));
+    assertSame(camera, api.bindToLifecycle(provider, selector, cases));
+    verify(provider, times(2)).unbind(preview, still);
+    verify(provider, Mockito.never()).unbindAll();
   }
 
   @Test

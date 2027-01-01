@@ -4,14 +4,20 @@
 
 package io.flutter.plugins.camerax;
 
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.OptIn;
+import androidx.camera.core.CameraInfo;
+import androidx.camera.core.ExperimentalZeroShutterLag;
 import androidx.camera.core.ImageCapture;
 import androidx.camera.core.ImageCaptureException;
 import androidx.camera.core.resolutionselector.ResolutionSelector;
 import java.io.File;
 import java.io.IOException;
-import java.util.concurrent.Executors;
 import kotlin.Result;
 import kotlin.Unit;
 import kotlin.jvm.functions.Function1;
@@ -22,6 +28,8 @@ import kotlin.jvm.functions.Function1;
  * native class or an instance of that class.
  */
 class ImageCaptureProxyApi extends PigeonApiImageCapture {
+  private static final String TAG = "CameraXDiagnostics";
+  private final Handler main = new Handler(Looper.getMainLooper());
   static final String TEMPORARY_FILE_NAME = "CAP";
   static final String JPG_FILE_TYPE = ".jpg";
 
@@ -36,12 +44,18 @@ class ImageCaptureProxyApi extends PigeonApiImageCapture {
   }
 
   @NonNull
+  @OptIn(markerClass = ExperimentalZeroShutterLag.class)
   @Override
   public ImageCapture pigeon_defaultConstructor(
       @Nullable ResolutionSelector resolutionSelector,
       @Nullable Long targetRotation,
-      @Nullable CameraXFlashMode flashMode) {
+      @Nullable CameraXFlashMode flashMode,
+      @Nullable CameraInfo cameraInfo) {
     final ImageCapture.Builder builder = new ImageCapture.Builder();
+    // CameraX additionally disables ZSL for video, extensions and non-off flash.
+    if (cameraInfo != null && cameraInfo.isZslSupported()) {
+      builder.setCaptureMode(ImageCapture.CAPTURE_MODE_ZERO_SHUTTER_LAG);
+    }
     if (targetRotation != null) {
       builder.setTargetRotation(targetRotation.intValue());
     }
@@ -60,7 +74,7 @@ class ImageCaptureProxyApi extends PigeonApiImageCapture {
       }
     }
     if (resolutionSelector != null) {
-      builder.setResolutionSelector(resolutionSelector);
+      builder.setResolutionSelector(StillResolution.selector(resolutionSelector, false));
     }
     return builder.build();
   }
@@ -87,6 +101,16 @@ class ImageCaptureProxyApi extends PigeonApiImageCapture {
       @NonNull ImageCapture pigeonInstance,
       @NonNull SystemServicesManager systemServicesManager,
       @NonNull Function1<? super Result<String>, Unit> callback) {
+
+    // CameraX returns null for unbound use cases, including after the lifecycle
+    // owner was destroyed. Check on the native main thread in the same call
+    // as capture so Dart needs no per-shot isBound round trip or binding cache.
+    // Only this pre-submission condition is safe for Dart to rebind and retry.
+    if (pigeonInstance.getResolutionInfo() == null) {
+      ResultCompat.failure(
+          new CameraXError("capture-unbound", "ImageCapture detached", null), callback);
+      return;
+    }
     final File outputDir = getPigeonRegistrar().getContext().getCacheDir();
     File temporaryCaptureFile;
     try {
@@ -100,9 +124,7 @@ class ImageCaptureProxyApi extends PigeonApiImageCapture {
         createImageCaptureOutputFileOptions(temporaryCaptureFile);
     final ImageCapture.OnImageSavedCallback onImageSavedCallback =
         createOnImageSavedCallback(temporaryCaptureFile, systemServicesManager, callback);
-
-    pigeonInstance.takePicture(
-        outputFileOptions, Executors.newSingleThreadExecutor(), onImageSavedCallback);
+    pigeonInstance.takePicture(outputFileOptions, main::post, onImageSavedCallback);
   }
 
   @Override
@@ -125,14 +147,27 @@ class ImageCaptureProxyApi extends PigeonApiImageCapture {
       @NonNull File file,
       @NonNull SystemServicesManager systemServicesManager,
       @NonNull Function1<? super Result<String>, Unit> callback) {
+    final boolean debug = getPigeonRegistrar().diagnosticsEnabled();
+    final long start = SystemClock.elapsedRealtime();
+    if (debug) Log.d(TAG, "Still requested at elapsed ms=" + start);
     return new ImageCapture.OnImageSavedCallback() {
       @Override
+      public void onCaptureStarted() {
+        if (debug)
+          Log.d(
+              TAG,
+              "CameraX capture started callback ms=" + (SystemClock.elapsedRealtime() - start));
+      }
+
+      @Override
       public void onImageSaved(@NonNull ImageCapture.OutputFileResults outputFileResults) {
+        if (debug) Log.d(TAG, "Still file saved ms=" + (SystemClock.elapsedRealtime() - start));
         ResultCompat.success(file.getAbsolutePath(), callback);
       }
 
       @Override
       public void onError(@NonNull ImageCaptureException exception) {
+        if (debug) Log.d(TAG, "Still failed ms=" + (SystemClock.elapsedRealtime() - start));
         systemServicesManager.onCameraError(
             getImageCaptureExceptionDescription(exception.getImageCaptureError()));
         ResultCompat.failure(exception, callback);
@@ -156,9 +191,12 @@ class ImageCaptureProxyApi extends PigeonApiImageCapture {
       case ImageCapture.ERROR_CAMERA_CLOSED:
         return "Image capture failed due to the camera being closed.";
       case ImageCapture.ERROR_INVALID_CAMERA:
-        return "The ImageCapture use case was bound to an invalid camera by the Flutter camera plugin. If you see this error, please file an issue if you cannot find one that already exists: https://github.com/flutter/flutter/issues/.";
+        return "The ImageCapture use case was bound to an invalid camera by the Flutter camera"
+            + " plugin. If you see this error, please file an issue if you cannot find one"
+            + " that already exists: https://github.com/flutter/flutter/issues/.";
       default:
-        return "An unknown error has occurred while attempting to take a picture. Check the logs for more details.";
+        return "An unknown error has occurred while attempting to take a picture. Check the logs"
+            + " for more details.";
     }
   }
 }

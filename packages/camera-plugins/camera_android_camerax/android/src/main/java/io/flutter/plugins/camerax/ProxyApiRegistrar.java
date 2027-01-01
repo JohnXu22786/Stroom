@@ -6,6 +6,7 @@ package io.flutter.plugins.camerax;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.pm.ApplicationInfo;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
@@ -99,6 +100,11 @@ public class ProxyApiRegistrar extends CameraXLibraryPigeonProxyApiRegistrar {
     }
 
     return null;
+  }
+
+  boolean diagnosticsEnabled() {
+    ApplicationInfo info = context.getApplicationInfo();
+    return info != null && (info.flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
   }
 
   public void setContext(@NonNull Context context) {
