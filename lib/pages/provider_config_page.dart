@@ -1,4 +1,6 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -14,6 +16,7 @@ import 'connectivity_test_dialog.dart';
 import 'provider_config_detail_page.dart';
 import 'mcp_server_config_page.dart';
 import '../services/mcp_import_service.dart';
+import '../services/mobile_mcp_packages.dart';
 import '../providers/chat_api_provider.dart';
 import 'provider_config_tool_dialogs.dart';
 import 'provider_settings_panel.dart';
@@ -1139,6 +1142,7 @@ class _McpImportDialogState extends ConsumerState<_McpImportDialog> {
   bool _importInProgress = false;
   String? _error;
   int _selectedTargetIndex = 0;
+  List<McpServerConfig> _previewConfigs = const [];
   String? _retrySource;
   List<McpServerConfig>? _retryConfigs;
   Map<String, dynamic>? _importReview;
@@ -1155,6 +1159,77 @@ class _McpImportDialogState extends ConsumerState<_McpImportDialog> {
 
   static String _originLabel(String value) {
     return McpImportService.safeEndpointLabel(value);
+  }
+
+  bool get _isMobilePlatform =>
+      defaultTargetPlatform == TargetPlatform.android ||
+      defaultTargetPlatform == TargetPlatform.iOS;
+
+  bool get _stdioSupported =>
+      !kIsWeb && (!_isMobilePlatform || mobilePackagesSupported);
+
+  String _transportSummary(McpServerConfig config, McpImportStrings strings) {
+    if (config.transportType == McpTransportType.sse) {
+      return '${strings.remoteHttpTransport} ${strings.remoteHttpAvailability}';
+    }
+    final detected = strings.localStdioTransport;
+    final support = !_stdioSupported
+        ? strings.stdioUnavailable
+        : _isMobilePlatform
+            ? strings.mobileStdioAvailable
+            : strings.localStdioAvailable;
+    return '$detected $support';
+  }
+
+  Widget _importPreviewCard(
+    McpServerConfig config,
+    McpImportStrings strings,
+  ) {
+    final hints = <String>[
+      ...McpImportService.placeholderFields(config).map(strings.missingField),
+      ...McpImportService.placeholderArgumentPositions(config)
+          .map(strings.missingArgument),
+      if (McpImportService.missingNpxPackage(config)) strings.missingNpxPackage,
+      if (config.transportType == McpTransportType.stdio &&
+          (config.args == null || config.args!.isEmpty) &&
+          !McpImportService.missingNpxPackage(config))
+        strings.noArgumentsNotice,
+    ];
+    final description = config.description?.trim() ?? '';
+    final visibleDescription = description.length > 300
+        ? '${description.substring(0, 300)}…'
+        : description;
+    return Card(
+      margin: const EdgeInsets.only(top: 8),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(config.name, style: Theme.of(context).textTheme.titleSmall),
+            const SizedBox(height: 4),
+            Text(_transportSummary(config, strings)),
+            const SizedBox(height: 6),
+            Text(description.isEmpty
+                ? strings.purposeMissing
+                : '${strings.purposeLabel}: $visibleDescription'),
+            const SizedBox(height: 6),
+            Text(strings.toolInputNotice,
+                style: Theme.of(context).textTheme.bodySmall),
+            if (hints.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(strings.setupHintsTitle,
+                  style: Theme.of(context).textTheme.labelLarge),
+              for (final hint in hints)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text('• $hint'),
+                ),
+            ],
+          ],
+        ),
+      ),
+    );
   }
 
   List<_McpReviewTarget> _reviewTargets() => ref
@@ -1237,7 +1312,11 @@ class _McpImportDialogState extends ConsumerState<_McpImportDialog> {
                         .map((config) => CheckboxListTile(
                               value: selectedNames.contains(config.name),
                               title: Text(config.name),
-                              subtitle: Text(config.transportType.value),
+                              subtitle: Text(
+                                _transportSummary(config, strings),
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                               onChanged: (value) => setDialogState(() {
                                 if (value == true) {
                                   selectedNames.add(config.name);
@@ -1456,15 +1535,32 @@ class _McpImportDialogState extends ConsumerState<_McpImportDialog> {
               TextField(
                   controller: _source,
                   enabled: !_busy,
-                  onChanged: (_) {
+                  onChanged: (value) {
                     _retrySource = null;
                     _retryConfigs = null;
+                    setState(() {
+                      try {
+                        _previewConfigs = McpImportService.parse(value);
+                      } catch (_) {
+                        _previewConfigs = const [];
+                      }
+                    });
                   },
                   minLines: 8,
                   maxLines: 14,
                   decoration: const InputDecoration(
                       border: OutlineInputBorder(),
                       hintText: '{"mcpServers": { ... }}')),
+              if (_previewConfigs.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(strings.previewTitle,
+                      style: Theme.of(context).textTheme.titleSmall),
+                ),
+                for (final config in _previewConfigs)
+                  _importPreviewCard(config, strings),
+              ],
               CheckboxListTile(
                   value: _review,
                   onChanged:

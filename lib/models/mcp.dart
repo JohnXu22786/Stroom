@@ -194,6 +194,9 @@ class McpServerConfig {
   /// 显示名称
   final String name;
 
+  /// Optional purpose supplied by an imported server configuration.
+  final String? description;
+
   /// 传输方式
   final McpTransportType transportType;
 
@@ -223,6 +226,7 @@ class McpServerConfig {
 
   const McpServerConfig({
     required this.name,
+    this.description,
     this.transportType = McpTransportType.stdio,
     this.command,
     this.args,
@@ -245,6 +249,7 @@ class McpServerConfig {
   factory McpServerConfig.stdio({
     required String name,
     required String command,
+    String? description,
     List<String>? args,
     Map<String, String>? env,
     bool isVendor = false,
@@ -253,6 +258,7 @@ class McpServerConfig {
   }) {
     return McpServerConfig(
       name: name,
+      description: description,
       transportType: McpTransportType.stdio,
       command: command,
       args: args,
@@ -270,6 +276,7 @@ class McpServerConfig {
   factory McpServerConfig.sse({
     required String name,
     required String url,
+    String? description,
     Map<String, String>? env,
     Map<String, String>? headers,
     String? apiKey,
@@ -277,6 +284,7 @@ class McpServerConfig {
   }) {
     return McpServerConfig(
       name: name,
+      description: description,
       transportType: McpTransportType.sse,
       url: url,
       env: env ?? const {},
@@ -332,6 +340,7 @@ class McpServerConfig {
         return McpServerConfig.stdio(
           name: providerName,
           command: typeConfig['command'] as String? ?? '',
+          description: typeConfig['description'] as String?,
           args: args,
           env: env,
           apiKey: apiKey,
@@ -342,6 +351,7 @@ class McpServerConfig {
         return McpServerConfig.sse(
           name: providerName,
           url: typeConfig['url'] as String? ?? '',
+          description: typeConfig['description'] as String?,
           env: env,
           headers: headers,
           apiKey: apiKey,
@@ -418,6 +428,9 @@ class McpServerConfig {
       'transport': transportType.value,
     };
     if (name.isNotEmpty) map['name'] = name;
+    if (description != null && description!.trim().isNotEmpty) {
+      map['description'] = description;
+    }
     if (transportType == McpTransportType.stdio) {
       if (command != null) map['command'] = command;
       if (args != null && args!.isNotEmpty) map['args'] = args;
@@ -457,6 +470,7 @@ class McpServerConfig {
         return McpServerConfig.stdio(
           name: name,
           command: map['command'] as String? ?? '',
+          description: map['description'] as String?,
           args: args,
           env: env,
           apiKey: apiKey,
@@ -467,6 +481,7 @@ class McpServerConfig {
         return McpServerConfig.sse(
           name: name,
           url: map['url'] as String? ?? '',
+          description: map['description'] as String?,
           env: env,
           headers: headers,
           apiKey: apiKey,

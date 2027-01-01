@@ -54,6 +54,45 @@ class McpImportStrings {
   String get reviewSkipHint => _english
       ? 'Turn off to import directly without calling the model.'
       : '取消勾选可直接导入，不调用模型。';
+  String get previewTitle => _english ? 'Import preview' : '导入预览';
+  String get purposeLabel => _english ? 'Purpose in this config' : '配置中提供的用途';
+  String get purposeMissing => _english
+      ? 'No purpose is included in this config. Stroom will not guess.'
+      : '配置中没有提供用途说明；Stroom 不会猜测。';
+  String get remoteHttpTransport => _english
+      ? 'Detected remote HTTP transport from the URL.'
+      : '已根据 URL 识别为远程 HTTP 传输。';
+  String get remoteHttpAvailability => _english
+      ? 'Remote HTTP is supported here. The endpoint must be reachable.'
+      : '当前平台支持远程 HTTP；仍需确保端点可访问。';
+  String get localStdioTransport => _english
+      ? 'Detected local command transport (stdio).'
+      : '已识别为本地命令传输（stdio）。';
+  String get localStdioAvailable => _english
+      ? 'Local commands are supported on this platform. The command must be installed and compatible.'
+      : '当前平台支持本地命令；需要已安装且兼容的命令。';
+  String get mobileStdioAvailable => _english
+      ? 'Node Mobile is enabled in this build. Only Node.js entry scripts and installed npx packages are supported.'
+      : '此版本已启用 Node Mobile；仅支持 Node.js 入口脚本和已安装的 npx 包。';
+  String get stdioUnavailable => _english
+      ? 'Local stdio is not supported in this app build. Use a remote URL if available.'
+      : '此应用版本不支持本地 stdio；如有远程 URL，请改用远程服务。';
+  String get setupHintsTitle => _english ? 'Check before enabling' : '启用前请检查';
+  String missingField(String name) => _english
+      ? '$name is empty or a placeholder. Add its value to the pasted JSON before importing.'
+      : '$name 为空或仍是占位符；请在导入前将真实值写入粘贴的 JSON。';
+  String missingArgument(int position) => _english
+      ? 'Argument $position is empty or a placeholder. Replace it in the pasted JSON before importing.'
+      : '第 $position 个参数为空或仍是占位符；请在导入前修改粘贴的 JSON。';
+  String get missingNpxPackage => _english
+      ? 'Add the npm package name after npx before installing.'
+      : '请在 npx 后添加 npm 包名后再安装。';
+  String get noArgumentsNotice => _english
+      ? 'No command arguments are listed. Check the server instructions for any required arguments.'
+      : '配置中没有命令参数；请查看服务器说明，确认是否需要参数。';
+  String get toolInputNotice => _english
+      ? 'This config does not include tool input requirements. Required tool fields appear after connecting to a server that provides tools.'
+      : '此配置不包含工具输入要求；连接到提供工具的服务器后，才会显示工具必填项。';
   String get reviewModel => _english ? 'Review model' : '审核模型';
   String get modelChanged => _english
       ? 'The review model configuration changed. Select it again and retry.'

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stroom/models/mcp.dart';
 import 'package:stroom/services/mcp_import_service.dart';
 
 void main() {
@@ -56,6 +57,49 @@ void main() {
         () => McpImportService.parse(
             '{"mcpServers":{"remote":{"url":"ftp://example.test/server"}}}'),
         throwsFormatException);
+  });
+
+  test('preview metadata preserves description and identifies missing inputs',
+      () {
+    final configs = McpImportService.parse(
+      '{"mcpServers":{"local":{"command":"npx","description":"Reads a project folder","args":["-y","@team/server","--root=<project-path>"],"env":{"API_KEY":"YOUR_API_KEY","READY":"actual-value","EMPTY_KEY":"EMPTY_KEY"}},"remote":{"url":"https://example.test/mcp","headers":{"Authorization":"Bearer "}}}}',
+    );
+    final local = configs.first;
+    final remote = configs.last;
+
+    expect(local.description, 'Reads a project folder');
+    expect(McpServerConfig.fromMap(local.toMap())?.description,
+        'Reads a project folder');
+    expect(McpImportService.sanitizedReviewInput([local]),
+        isNot(contains('Reads a project folder')));
+    expect(McpImportService.placeholderFields(local), ['API_KEY', 'EMPTY_KEY']);
+    expect(McpImportService.placeholderFields(remote), ['Authorization']);
+    expect(McpImportService.placeholderArgumentPositions(local), [3]);
+    expect(McpImportService.missingNpxPackage(local), isFalse);
+    expect(
+        McpImportService.missingNpxPackage(McpImportService.parse(
+                '{"mcpServers":{"empty":{"command":"npx","args":["-y"]}}}')
+            .single),
+        isTrue);
+    final npxPackageOption = McpImportService.parse(
+      '{"mcpServers":{"option":{"command":"npx","args":["--package=@team/server","server"]}}}',
+    ).single;
+    expect(McpImportService.missingNpxPackage(npxPackageOption), isFalse);
+    final separateNpxPackageOption = McpImportService.parse(
+      '{"mcpServers":{"option":{"command":"npx","args":["-p","@team/server","server"]}}}',
+    ).single;
+    expect(
+        McpImportService.missingNpxPackage(separateNpxPackageOption), isFalse);
+    final registryOption = McpImportService.parse(
+      '{"mcpServers":{"option":{"command":"npx","args":["--registry=https://registry.npmjs.org","@team/server"]}}}',
+    ).single;
+    expect(McpImportService.missingNpxPackage(registryOption), isFalse);
+    final emptyNpxPackageOption = McpImportService.parse(
+      '{"mcpServers":{"option":{"command":"npx","args":["--package="]}}}',
+    ).single;
+    expect(McpImportService.missingNpxPackage(emptyNpxPackageOption), isTrue);
+    expect(McpImportService.placeholderFields(local),
+        isNot(contains('actual-value')));
   });
 
   test('puts immutable review instructions in the endpoint-supported field',
