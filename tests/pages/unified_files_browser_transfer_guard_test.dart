@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/l10n/app_localizations.dart';
+import 'package:stroom/pages/files_page_shared.dart';
 import 'package:stroom/pages/unified_files_browser_page.dart';
 import 'package:stroom/services/directory_mode.dart';
 import 'package:stroom/utils/directory_store.dart';
@@ -17,6 +18,13 @@ class _GuardStore extends DirectoryStore {
 
   Completer<void>? gate;
   Object? failure;
+  int rootLists = 0;
+  @override
+  Future<List<DirectoryEntry>> list([String folder = '', int? matchingSize]) {
+    if (folder.isEmpty) rootLists++;
+    return super.list(folder, matchingSize);
+  }
+
   int scans = 0;
   int versionReads = 0;
   @override
@@ -67,7 +75,7 @@ void main() {
   }
 
   Future<void> open(WidgetTester tester,
-      {bool dark = false, bool nested = false}) async {
+      {bool dark = false, bool nested = false, String? audio}) async {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -80,6 +88,19 @@ void main() {
     await tester.runAsync(() async {
       await Directory('$root/Dest').create(recursive: true);
       await Directory('$root/Parent/Child').create(recursive: true);
+      if (audio != null) {
+        await Directory('$root/Songs').create();
+        await File('$root/Songs/a.mp3').writeAsString('audio');
+        if (audio != 'add') {
+          await File('$root/Songs/a.mp3.TXT').writeAsString('text');
+        }
+        if (audio == 'ambiguous') {
+          await File('$root/Songs/a.mp3.txt').writeAsString('other');
+        }
+        for (final file in ['b.txt', 'c.txt']) {
+          await File('$root/Songs/$file').writeAsString(file);
+        }
+      }
       if (nested) {
         await File('$root/Parent/Child/note.txt').writeAsString('nested');
         await Directory('$root/ParentTwo').create();
@@ -138,6 +159,80 @@ void main() {
     await gesture.up();
     await tester.pump();
   }
+
+  for (final change in ['replace', 'add', 'remove', 'ambiguous']) {
+    browserTest('audio clipboard rejects companion $change after refresh',
+        (tester) async {
+      await open(tester, audio: change, dark: change == 'replace');
+      await tester.tap(tree('Songs'));
+      await tester.pumpAndSettle();
+      await select(tester, [find.text('b.txt'), find.text('a.mp3')]);
+      await command(
+          tester,
+          change == 'replace'
+              ? LogicalKeyboardKey.keyC
+              : LogicalKeyboardKey.keyX);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.tap(tree('Dest'));
+      await tester.pumpAndSettle();
+      final before = store.scans;
+      await tester.runAsync(() async {
+        final sidecar = File('$root/Songs/a.mp3.TXT');
+        if (change == 'remove') {
+          await sidecar.delete();
+        } else if (change == 'ambiguous') {
+          await File('$root/Songs/a.mp3.txt').delete();
+        } else {
+          await sidecar.writeAsString('new text');
+        }
+      });
+      await DirectoryMode.output(() async {});
+      await until(tester, () => store.scans > before);
+      await tester.pumpAndSettle();
+      await command(tester, LogicalKeyboardKey.keyV);
+      await until(
+          tester,
+          () =>
+              find.byType(SnackBar).evaluate().isNotEmpty ||
+              File('$root/Dest/b.txt').existsSync());
+      expect(File('$root/Dest/b.txt').existsSync(), isFalse);
+      expect(File('$root/Songs/a.mp3').existsSync(), isTrue);
+    });
+  }
+
+  browserTest('audio batch drag survives companion pruning after Ctrl+A',
+      (tester) async {
+    await open(tester, audio: 'move');
+    await tester.tap(tree('Songs'));
+    await tester.pumpAndSettle();
+    await command(tester, LogicalKeyboardKey.keyA);
+    expect(find.text('4 files, 0 subfolders'), findsWidgets);
+    final gate = Completer<void>();
+    var secondStarted = false;
+    DirectoryMode.prepareChange = (_, from, to) async {
+      if (from == 'Songs/b.txt') {
+        secondStarted = true;
+        await gate.future;
+      }
+    };
+    final before = store.scans;
+    await drag(tester, 'Songs/a.mp3');
+    try {
+      await until(
+          tester,
+          () =>
+              secondStarted &&
+              store.scans > before &&
+              find.text('a.mp3.TXT').evaluate().isEmpty &&
+              find.text('2 files, 0 subfolders').evaluate().isNotEmpty);
+      await tester.pumpAndSettle();
+      expect(File('$root/Dest/c.txt').existsSync(), isFalse);
+      expect(File('$root/Dest/a.mp3.TXT').readAsStringSync(), 'text');
+    } finally {
+      gate.complete();
+    }
+    await until(tester, () => File('$root/Dest/c.txt').existsSync());
+  });
 
   for (final key in [LogicalKeyboardKey.keyC, LogicalKeyboardKey.keyX]) {
     browserTest('Ctrl+${key.keyLabel} rejects a refreshed replacement',
@@ -230,6 +325,45 @@ void main() {
     expect(Directory('$root/Dest/Child').existsSync(), isFalse);
   });
 
+  browserTest('reappearing pruned source cancels remaining moves',
+      (tester) async {
+    await open(tester);
+    await select(
+        tester, [find.text('a.txt'), find.text('b.txt'), find.text('c.txt')]);
+    final first = Completer<void>();
+    final second = Completer<void>();
+    var started = false;
+    DirectoryMode.onChange = (_, from, to) async {
+      if (from == 'a.txt') await first.future;
+    };
+    DirectoryMode.prepareChange = (_, from, to) async {
+      if (from == 'b.txt') {
+        started = true;
+        await second.future;
+      }
+    };
+    await drag(tester, 'a.txt');
+    try {
+      await until(tester, () => find.text('a.txt').evaluate().isEmpty);
+      first.complete();
+      await until(tester, () => started);
+      await tester
+          .runAsync(() => File('$root/a.txt').writeAsString('replacement'));
+      tester.container().read(filesRefreshSignalProvider.notifier).state++;
+      await until(tester, () => find.text('a.txt').evaluate().isNotEmpty);
+    } finally {
+      if (!first.isCompleted) first.complete();
+      second.complete();
+    }
+    await until(
+        tester,
+        () =>
+            find.text('b.txt').evaluate().isEmpty &&
+            DirectoryMode.activeChange == null);
+    await tester.pumpAndSettle();
+    expect(File('$root/c.txt').existsSync(), isTrue);
+  });
+
   for (final cancel in [false, true]) {
     browserTest('batch drag with refresh and cancel=$cancel', (tester) async {
       await open(tester);
@@ -303,13 +437,17 @@ void main() {
     store.list().then((_) => ready = true);
     await until(tester, () => ready);
     final before = store.scans;
+    store.rootLists = 0;
+    int? listsAtCommit;
     int? scansAtCommit;
     DirectoryMode.prepareChange = (_, from, to) async {
+      listsAtCommit ??= store.rootLists;
       scansAtCommit ??= store.scans;
     };
     await command(tester, LogicalKeyboardKey.keyV);
     await until(tester, () => scansAtCommit != null);
     expect(scansAtCommit, before);
+    expect(listsAtCommit, 1);
     await until(tester, () => Directory('$root/Dest/ParentTwo').existsSync());
     expect(
         File('$root/Dest/Parent/Child/note.txt').readAsStringSync(), 'nested');

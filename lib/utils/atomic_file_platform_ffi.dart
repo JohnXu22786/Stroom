@@ -145,3 +145,38 @@ Future<void> preservePermissions(File target, File replacement) async {
     malloc.free(nativePath);
   }
 }
+
+/// Allow other readers while denying write and delete access until release.
+void Function() guardWindowsFile(String path) {
+  final kernel32 = _kernel32!;
+  final createFile = kernel32
+      .lookupFunction<_CreateFileWNative, _CreateFileWDart>('CreateFileW');
+  final closeHandle = kernel32
+      .lookupFunction<_CloseHandleNative, _CloseHandleDart>('CloseHandle');
+  final nativePath = path.toNativeUtf16();
+  try {
+    const genericRead = 0x80000000;
+    const shareRead = 1;
+    const openExisting = 3;
+    final handle = createFile(
+      nativePath,
+      genericRead,
+      shareRead,
+      nullptr,
+      openExisting,
+      0,
+      0,
+    );
+    if (handle == -1) {
+      throw FileSystemException(
+          'Could not protect file during publication', path);
+    }
+    return () {
+      if (closeHandle(handle) == 0) {
+        throw FileSystemException('Could not release publication guard', path);
+      }
+    };
+  } finally {
+    malloc.free(nativePath);
+  }
+}

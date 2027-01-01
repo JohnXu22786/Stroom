@@ -90,6 +90,26 @@ enum _FilesFilter { all, images, videos, audio, text, other }
 
 enum _FilesSort { name, modified, size }
 
+class _TransferPrunes {
+  final paths = <String>[];
+  bool restored = false;
+  int checked = 0;
+
+  void refresh(DirectorySnapshot snapshot) {
+    restored |= paths.any((path) =>
+        snapshot.files.containsKey(path) || snapshot.folders.contains(path));
+  }
+
+  bool accepts(bool Function(String) wasMoved) {
+    if (restored) return false;
+    while (checked < paths.length) {
+      if (!wasMoved(paths[checked])) return false;
+      checked++;
+    }
+    return true;
+  }
+}
+
 class _UnifiedFilesBrowserPageState
     extends ConsumerState<UnifiedFilesBrowserPage> {
   DirectorySnapshot _snapshot = (files: {}, folders: {});
@@ -156,7 +176,12 @@ class _UnifiedFilesBrowserPageState
   int _fileTapGeneration = 0;
   Timer? _fileTapTimer;
   final Set<String> _selection = <String>{};
+  // Explicit changes invalidate pending transfers. Refresh pruning is
+  // checked against each transfer's committed paths on its next step.
+  int _selectionRevision = 0;
+  final _transferPrunes = <_TransferPrunes>{};
   bool _selectionMode = false;
+  final _clipboardCompanions = <String, (String, DirectoryFileStat)?>{};
   Map<String, (bool, String?)> _clipboard = {};
   bool _clipboardMoves = false;
   final _clipboardFolders = <String, Map<String, DirectoryFileStat?>>{};
@@ -349,16 +374,24 @@ class _UnifiedFilesBrowserPageState
           _selected = null;
           _pendingReveal = null;
         }
-        _selection.removeWhere(
-          (path) =>
-              !_renameRunning &&
+        _selection.removeWhere((path) {
+          final prune = !_renameRunning &&
               !isPendingRenameTarget(path) &&
               (_snapshot.files.containsKey(path) !=
                       snapshot.files.containsKey(path) ||
                   _snapshot.folders.contains(path) !=
-                      snapshot.folders.contains(path)),
-        );
+                      snapshot.folders.contains(path));
+          if (prune) {
+            for (final transfer in _transferPrunes) {
+              transfer.paths.add(path);
+            }
+          }
+          return prune;
+        });
         if (_selection.isEmpty) _selectionMode = false;
+        for (final transfer in _transferPrunes) {
+          transfer.refresh(snapshot);
+        }
         _snapshot = snapshot;
         _treeChildrenByParent = _indexTreeFolders(snapshot.folders);
         _directFilesByFolder = _indexDirectFiles(snapshot.files.keys);
@@ -398,6 +431,7 @@ class _UnifiedFilesBrowserPageState
           if (!_matches(selected)) _filter = _FilesFilter.all;
           _pendingReveal = selected;
           _selected = selected;
+          _selectionRevision++;
           _selection.add(selected);
         }
       });
@@ -751,6 +785,7 @@ class _UnifiedFilesBrowserPageState
       _query = null;
       _search.clear();
       _pendingReveal = _selected = locate;
+      _selectionRevision++;
       _selection
         ..clear()
         ..addAll(locate == null ? const <String>[] : <String>[locate]);
@@ -827,10 +862,12 @@ class _UnifiedFilesBrowserPageState
   }
 
   void _clearExcludedSelection() {
+    final previousLength = _selection.length;
     _selection.removeWhere(
       (path) =>
           !_visibleFiles.contains(path) && !_visibleFolders.contains(path),
     );
+    if (_selection.length != previousLength) _selectionRevision++;
     final path = _selected;
     if (path != null &&
         !_visibleFiles.contains(path) &&
@@ -1635,20 +1672,24 @@ class _UnifiedFilesBrowserPageState
   }) async {
     try {
       final store = await DirectoryMode.store('files');
+      final foldersByParent = <String, Set<String>>{};
       for (final entry in expected.entries) {
         if (entry.value.$1) {
           final parent = FolderPathUtils.getParentFolderPath(entry.key);
-          final children = await store.list(parent);
-          if (!children.any(
-            (child) => child.path == entry.key && child.isFolder,
-          )) {
-            throw DirectoryEntryUnavailable(entry.key);
-          }
+          (foldersByParent[parent] ??= {}).add(entry.key);
         } else {
           if (entry.value.$2 == null ||
               await store.version(entry.key) != entry.value.$2) {
             throw DirectoryEntryUnavailable(entry.key);
           }
+        }
+      }
+      for (final group in foldersByParent.entries) {
+        for (final child in await store.list(group.key)) {
+          if (child.isFolder) group.value.remove(child.path);
+        }
+        if (group.value.isNotEmpty) {
+          throw DirectoryEntryUnavailable(group.value.first);
         }
       }
       return mounted;
@@ -1877,6 +1918,7 @@ class _UnifiedFilesBrowserPageState
     setState(() {
       _selected = path;
       _selectionMode = false;
+      _selectionRevision++;
       _selection
         ..clear()
         ..add(path);
@@ -1954,6 +1996,7 @@ class _UnifiedFilesBrowserPageState
     setState(() {
       _selected = path;
       _selectionMode = true;
+      _selectionRevision++;
       if (!_selection.add(path)) _selection.remove(path);
       if (_selection.isEmpty) _selectionMode = false;
     });
@@ -1967,10 +2010,10 @@ class _UnifiedFilesBrowserPageState
       if (DirectoryFileKindClassifier.isAudioCompanion(path, _audioPaths)) {
         return false;
       }
-      return !selected.any(
-        (folder) =>
-            _snapshot.folders.contains(folder) && path.startsWith('$folder/'),
-      );
+      return !hasTransferAncestor(
+          path,
+          (folder) =>
+              selected.contains(folder) && _snapshot.folders.contains(folder));
     }).toSet();
   }
 
@@ -2030,6 +2073,7 @@ class _UnifiedFilesBrowserPageState
             setState(() {
               _selectionMode = true;
               _selected = path;
+              _selectionRevision++;
               _selection
                 ..clear()
                 ..add(path);
@@ -2066,8 +2110,29 @@ class _UnifiedFilesBrowserPageState
     _clipboardMoves = move;
     _clipboard = _captureSelectionRoots(_actionableSelection(_selection)) ?? {};
     _clipboardFolders.clear();
+    _clipboardCompanions.clear();
     for (final entry in _clipboard.entries) {
-      if (entry.value.$1) _clipboardFolders[entry.key] = {};
+      if (entry.value.$1) {
+        _clipboardFolders[entry.key] = {};
+      } else if (_audioPaths.contains(entry.key)) {
+        // A present key with a null value records absence at copy time.
+        _clipboardCompanions[entry.key] = null;
+      }
+    }
+    if (_clipboardCompanions.isNotEmpty) {
+      for (final path in _snapshot.files.keys) {
+        if (!_isAudioCompanion(path)) continue;
+        final audio = path.substring(0, path.length - 4);
+        if (!_clipboardCompanions.containsKey(audio)) continue;
+        if (_clipboardCompanions[audio] != null) {
+          _reportUnavailableSelection(_clipboard.length);
+          _clipboard = {};
+          _clipboardFolders.clear();
+          _clipboardCompanions.clear();
+          return;
+        }
+        _clipboardCompanions[audio] = (path, _snapshot.files[path]!);
+      }
     }
     if (_clipboardFolders.isEmpty) return;
 
@@ -2093,6 +2158,8 @@ class _UnifiedFilesBrowserPageState
 
   void _removeClipboardRoots(bool Function(String) remove) {
     _clipboard = Map.of(_clipboard)..removeWhere((path, _) => remove(path));
+    _clipboardCompanions
+        .removeWhere((path, _) => !_clipboard.containsKey(path));
     _clipboardFolders.removeWhere((path, _) => !_clipboard.containsKey(path));
   }
 
@@ -2108,19 +2175,15 @@ class _UnifiedFilesBrowserPageState
         clipboard?.keys.toSet() ?? _actionableSelection(selectionAtStart);
     if (sources.isEmpty) return;
     final moved = <String>{};
+    final pruned = _TransferPrunes();
+    final revision = _selectionRevision;
+    if (clipboard == null && !_selectionMatches(selectionAtStart)) return;
     bool wasMoved(String path) =>
-        moved.any((root) => path == root || path.startsWith('$root/'));
+        moved.contains(path) || hasTransferAncestor(path, moved.contains);
     bool isCurrent() {
+      if (!mounted) return false;
       if (clipboard != null) return identical(clipboard, _clipboard);
-      // A refresh may prune already committed roots and their descendants.
-      // Every pending source must still be selected.
-      return mounted &&
-          selectionAtStart.containsAll(_selection) &&
-          selectionAtStart.every((path) =>
-              _selection.contains(path) ||
-              (wasMoved(path) &&
-                  !_snapshot.files.containsKey(path) &&
-                  !_snapshot.folders.contains(path)));
+      return _selectionRevision == revision && pruned.accepts(wasMoved);
     }
 
     final expected =
@@ -2129,21 +2192,30 @@ class _UnifiedFilesBrowserPageState
       if (isCurrent()) _reportUnavailableSelection(sources.length);
       return;
     }
-    if (!await _selectionRootsMatch(expected, reportStale: isCurrent)) return;
-    if (!mounted || !isCurrent()) return;
-    final result = await showUnifiedTransfer(
-      context,
-      initialFolder: _folder,
-      operation: operation,
-      sourceFolders: sources.where((path) => expected[path]!.$1),
-      sourceFiles: sources.where((path) => !expected[path]!.$1),
-      expectedFolderTrees: clipboard == null ? null : _clipboardFolders,
-      onMoved: moved.add,
-      destinationFolder: destinationFolder,
-      audioPaths: _audioPaths,
-      expectedSources: expected,
-      canContinue: isCurrent,
-    );
+    if (clipboard == null) _transferPrunes.add(pruned);
+    final UnifiedTransferResult result;
+    try {
+      if (!await _selectionRootsMatch(expected, reportStale: isCurrent)) return;
+      if (!mounted || !isCurrent()) return;
+      result = await showUnifiedTransfer(
+        context,
+        initialFolder: _folder,
+        operation: operation,
+        sourceFolders: sources.where((path) => expected[path]!.$1),
+        sourceFiles: sources.where((path) => !expected[path]!.$1),
+        expectedFolderTrees: clipboard == null ? null : _clipboardFolders,
+        expectedCompanions: clipboard == null ? null : _clipboardCompanions,
+        onMoved: moved.add,
+        destinationFolder: destinationFolder,
+        audioPaths: clipboard == null
+            ? _audioPaths
+            : {..._audioPaths, ..._clipboardCompanions.keys},
+        expectedSources: expected,
+        canContinue: isCurrent,
+      );
+    } finally {
+      _transferPrunes.remove(pruned);
+    }
     if (!mounted || (result.cancelled && result.completed.isEmpty)) return;
     if (result.error != null) {
       final strings = AppLocalizations.of(context)!;
@@ -2169,6 +2241,7 @@ class _UnifiedFilesBrowserPageState
     if (result.completed.isNotEmpty) {
       if (operation == UnifiedDestinationOperation.move) {
         setState(() {
+          _selectionRevision++;
           _selection.removeWhere(wasMoved);
           if (_selected != null && wasMoved(_selected!)) _selected = null;
           if (_clipboard.keys.any(wasMoved) &&
@@ -2225,6 +2298,7 @@ class _UnifiedFilesBrowserPageState
       _folder = remap(_folder);
       _selected = _selected == null ? null : remap(_selected!);
       _pendingReveal = _pendingReveal == null ? null : remap(_pendingReveal!);
+      _selectionRevision++;
       _selection
         ..clear()
         ..addAll(selection);
@@ -2471,6 +2545,7 @@ class _UnifiedFilesBrowserPageState
     if (!mounted) return;
     final selectionWasCurrent = _selectionMatches(selectionAtStart);
     setState(() {
+      _selectionRevision++;
       _selection.removeAll(completed);
       if (completed.contains(_selected)) _selected = null;
       if (_selection.isEmpty) _selectionMode = false;
@@ -2622,6 +2697,7 @@ class _UnifiedFilesBrowserPageState
     if (_selection.contains(path)) return;
     setState(() {
       _selected = path;
+      _selectionRevision++;
       _selection
         ..clear()
         ..add(path);
@@ -2711,6 +2787,7 @@ class _UnifiedFilesBrowserPageState
         (_selectionMode || _selection.isNotEmpty)) {
       setState(() {
         _selectionMode = false;
+        _selectionRevision++;
         _selection.clear();
         _selected = null;
       });
@@ -2719,6 +2796,7 @@ class _UnifiedFilesBrowserPageState
     if (command && key == LogicalKeyboardKey.keyA) {
       setState(() {
         _selectionMode = true;
+        _selectionRevision++;
         _selection
           ..clear()
           ..addAll(_visibleFolders)
@@ -2823,6 +2901,7 @@ class _UnifiedFilesBrowserPageState
                 _cancelPendingFileActivation();
                 setState(() {
                   _selectionMode = false;
+                  _selectionRevision++;
                   _selection.clear();
                   _selected = null;
                 });

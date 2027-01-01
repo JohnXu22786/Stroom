@@ -10,6 +10,23 @@ import 'package:stroom/widgets/unified_destination_panel.dart';
 import 'package:stroom/widgets/unified_transfer.dart';
 
 void main() {
+  test('transfer ancestry probes path segments, independent of batch size', () {
+    final roots = {for (var i = 0; i < 10000; i++) 'root/$i'};
+    var probes = 0;
+    bool contains(String path) {
+      probes++;
+      return roots.contains(path);
+    }
+
+    for (final root in roots) {
+      expect(hasTransferAncestor('$root/sub/leaf', contains), isTrue);
+      expect(hasTransferAncestor('${root}x/leaf', contains), isFalse);
+    }
+    expect(probes, 40000);
+    expect(hasTransferAncestor('root/1/${'a/' * 1000}file', contains), isTrue);
+    expect(probes, 41001);
+  });
+
   late DirectoryStore store;
   UnifiedTransferResult? result;
   final confirm = find.byType(FilledButton).last;
