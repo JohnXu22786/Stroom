@@ -87,7 +87,7 @@ jobs:
 
   # ── Linux Build ──────────────────────────────────────────────────────────
   build-linux:
-    name: Build Linux
+    name: Build Linux and Web
     runs-on: ubuntu-24.04
     container: debian:trixie
     steps:
@@ -104,21 +104,15 @@ jobs:
       - name: Trust the restored Flutter SDK in the container
         run: git config --global --add safe.directory "$FLUTTER_ROOT"
       - run: flutter pub get
-      - run: flutter build linux --release
-
-  # ── Web Build ────────────────────────────────────────────────────────────
-  build-web:
-    name: Build Web
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
-          pub-cache: true
-      - run: flutter pub get
-      - run: flutter build web --release
+      - name: Shared Linux and Web setup complete
+        id: ready
+        run: echo "Flutter setup is ready for Linux and Web builds."
+      - name: Build Linux app
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: flutter build linux --release
+      - name: Build Web app
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: flutter build web --release
 
   # ── Android Build ────────────────────────────────────────────────────────
   build-android:

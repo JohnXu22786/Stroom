@@ -7,12 +7,12 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  text-space-tools:
-    name: Stroom text-space tools
+  shared-tools:
+    name: Shared Tools and Format
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -21,8 +21,24 @@ jobs:
           flutter-version: 3.44.9
           cache: true
           pub-cache: true
-      - run: flutter pub get
+      - name: Resolve Flutter dependencies
+        id: flutter_setup
+        run: flutter pub get
+      - uses: actions/setup-node@v4
+        id: node_setup
+        if: ${{ !cancelled() }}
+        with:
+          node-version: 22
+      - name: Install math editor dependencies
+        id: math_setup
+        if: ${{ !cancelled() && steps.node_setup.outcome == 'success' }}
+        run: npm ci --prefix tools/math_editor_test
+      - name: Install DSH renderer dependencies
+        id: renderer_setup
+        if: ${{ !cancelled() && steps.node_setup.outcome == 'success' }}
+        run: npm ci --prefix tools/message_renderer
       - name: Check Dart formatting
+        if: ${{ !cancelled() && steps.flutter_setup.outcome == 'success' }}
         run: >-
           dart format --language-version=3.0 --output=none --set-exit-if-changed
           lib/services/text_storage_tool_service.dart
@@ -33,7 +49,18 @@ jobs:
           lib/pages/connectivity_test_dialog.dart
           lib/pages/assistant/assistant_defaults_tab.dart
           test/services/text_storage_tool_service_test.dart
-      - run: flutter test test/services/text_storage_tool_service_test.dart
+      - name: Test text-space tools
+        if: ${{ !cancelled() && steps.flutter_setup.outcome == 'success' }}
+        run: flutter test test/services/text_storage_tool_service_test.dart
+      - name: Test math editor bridge
+        if: ${{ !cancelled() && steps.math_setup.outcome == 'success' }}
+        run: npm test --prefix tools/math_editor_test
+      - name: Test DSH message renderer
+        if: ${{ !cancelled() && steps.renderer_setup.outcome == 'success' }}
+        run: npm test --prefix tools/message_renderer
+      - name: Verify bundled assets are current
+        if: ${{ !cancelled() && steps.renderer_setup.outcome == 'success' }}
+        run: git diff --exit-code -- assets/vendor/dsh_message_view
 
   pr-description:
     name: PR description format
@@ -53,36 +80,8 @@ jobs:
       - name: Validate PR description
         run: python3 tools/ci/validate_pr_description.py "$GITHUB_EVENT_PATH"
 
-  math-editor:
-    name: Math editor bridge
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: tools/math_editor_test/package-lock.json
-      - run: npm ci --prefix tools/math_editor_test
-      - run: npm test --prefix tools/math_editor_test
-
-  dsh-message-view:
-    name: DSH message renderer
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: tools/message_renderer/package-lock.json
-      - run: npm ci --prefix tools/message_renderer
-      - run: npm test --prefix tools/message_renderer
-      - name: Verify bundled assets are current
-        run: git diff --exit-code -- assets/vendor/dsh_message_view
-
   message-platform-linux:
-    name: Message view Linux build and smoke test
+    name: Message view Linux and Web build and smoke tests
     runs-on: ubuntu-24.04
     # WPE WebKit's bubblewrap sandbox requires these permissions inside Docker.
     container:
@@ -92,7 +91,7 @@ jobs:
       - name: Install Linux WebView dependencies
         run: |
           apt-get update -y
-          apt-get install -y ca-certificates curl git jq python3 unzip xz-utils zstd xvfb clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libmpv-dev libayatana-appindicator3-dev libwpewebkit-2.0-dev libwpebackend-fdo-1.0-dev libepoxy-dev libsecret-1-dev libc++1-19
+          apt-get install -y ca-certificates curl git jq python3 unzip xz-utils zstd xvfb clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libmpv-dev libayatana-appindicator3-dev libwpewebkit-2.0-dev libwpebackend-fdo-1.0-dev libepoxy-dev libsecret-1-dev libc++1-19 libnss3 libatk1.0-0 libatk-bridge2.0-0 libx11-xcb1 libxcomposite1 libxdamage1 libxrandr2 libgbm1 libasound2 libxshmfence1 libxfixes3 libxkbcommon0 util-linux passwd
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with:
@@ -102,6 +101,9 @@ jobs:
       - name: Trust the restored Flutter SDK in the container
         run: git config --global --add safe.directory "$FLUTTER_ROOT"
       - run: flutter pub get
+      - name: Shared Linux and Web setup complete
+        id: ready
+        run: echo "Flutter setup is ready for Linux and Web checks."
       - name: Resolve pinned nlohmann/json cache key
         id: nlohmann-json-pin
         run: |
@@ -145,10 +147,19 @@ jobs:
         with:
           path: .ci-cache/nlohmann-json
           key: ${{ steps.nlohmann-json-pin.outputs.key }}-${{ github.run_id }}-${{ github.run_attempt }}
-      - run: flutter build linux --release
-      - run: xvfb-run flutter test -d linux integration_test/message_view_smoke_test.dart --reporter expanded
+      - name: Linux native setup complete
+        id: linux_ready
+        run: echo "Pinned Linux native dependencies are ready."
+      - name: Build Linux app
+        id: linux_build
+        if: ${{ !cancelled() && steps.linux_ready.outcome == 'success' }}
+        run: flutter build linux --release
+      - name: Run Linux message view smoke test
+        id: linux_smoke
+        if: ${{ !cancelled() && steps.linux_build.outcome == 'success' }}
+        run: xvfb-run flutter test -d linux integration_test/message_view_smoke_test.dart --reporter expanded
       - name: Diagnose Linux smoke app startup
-        if: failure()
+        if: failure() && (steps.linux_build.outcome == 'failure' || steps.linux_smoke.outcome == 'failure')
         run: |
           app=build/linux/x64/debug/bundle/stroom
           if [ ! -x "$app" ]; then
@@ -167,24 +178,30 @@ jobs:
           cat "$RUNNER_TEMP/stroom-linux-startup.log"
           echo "Debug bundle exit status: $result (124 means it stayed alive for the 20 second probe)"
 
-  message-platform-web:
-    name: Message view Web build and smoke test
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: 3.44.9
-          cache: true
-          pub-cache: true
-      - run: flutter pub get
-      - run: flutter build web --release
+      - name: Build Web app
+        id: web_build
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: flutter build web --release
       - uses: browser-actions/setup-chrome@v2
         id: setup-chrome
+        if: ${{ !cancelled() && steps.web_build.outcome == 'success' }}
         with:
           install-chromedriver: true
       - name: Run browser-driven Web message view smoke test
+        if: ${{ !cancelled() && steps.web_build.outcome == 'success' && steps.setup-chrome.outcome == 'success' }}
         run: |
+          useradd --create-home --home-dir "$RUNNER_TEMP/chrome-home" --shell /usr/sbin/nologin web-chrome
+          chrome_path="${{ steps.setup-chrome.outputs.chrome-path }}"
+          cat > "$RUNNER_TEMP/chrome-unprivileged" <<EOF
+          #!/usr/bin/env bash
+          for arg in "\$@"; do
+            case "\$arg" in
+              --user-data-dir=*) chown -R web-chrome:web-chrome "\${arg#*=}" ;;
+            esac
+          done
+          exec setpriv --reuid=web-chrome --regid=web-chrome --init-groups env HOME="$RUNNER_TEMP/chrome-home" "$chrome_path" "\$@"
+          EOF
+          chmod +x "$RUNNER_TEMP/chrome-unprivileged"
           "${{ steps.setup-chrome.outputs.chromedriver-path }}" --port=4444 > /tmp/chromedriver.log 2>&1 &
           chromedriver_pid=$!
           trap 'kill "$chromedriver_pid" 2>/dev/null || true' EXIT
@@ -195,7 +212,7 @@ jobs:
             sleep 1
           done
           curl -fsS http://127.0.0.1:4444/status >/dev/null || { cat /tmp/chromedriver.log; exit 1; }
-          flutter drive --driver=test_driver/integration_test.dart --target=integration_test/message_view_smoke_test.dart -d web-server --browser-name=chrome --chrome-binary="${{ steps.setup-chrome.outputs.chrome-path }}" --driver-port=4444
+          flutter drive --driver=test_driver/integration_test.dart --target=integration_test/message_view_smoke_test.dart -d web-server --browser-name=chrome --chrome-binary="$RUNNER_TEMP/chrome-unprivileged" --driver-port=4444
 
   message-platform-android:
     name: Message view Android build and smoke test
@@ -543,36 +560,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - label: Core
-            pattern: tests/*_test.dart
-          - label: Anki
-            pattern: tests/anki
-          - label: Widgets
-            pattern: tests/widgets
-          - label: Pages
-            pattern: tests/pages/*_test.dart tests/pages/unified_task_list
-          - label: Pages-ChatPage
-            pattern: tests/pages/chat_page
-          - label: Pages-Settings
-            pattern: tests/pages/settings
-          - label: Pages-Content
-            pattern: tests/pages/content
-          - label: Pages-Chat
-            pattern: tests/pages/chat
-          - label: Providers
-            pattern: tests/providers
-          - label: Services
-            pattern: tests/services
-          - label: Utils
-            pattern: tests/utils
-          - label: Models
-            pattern: tests/models
-          - label: Startup
-            pattern: tests/startup
-          - label: TaskFlow
-            pattern: tests/task_flow
-          - label: CatCatch
-            pattern: tests/catcatch
+          - label: Core, Models, Utils, Startup, Providers
+            group: core-models-utils-startup-providers
+          - label: Services, TaskFlow, CatCatch
+            group: services-taskflow-catcatch
+          - label: Pages, Settings, Content, Anki
+            group: pages-settings-content-anki
+          - label: ChatPage, Chat, Widgets
+            group: chat-widgets
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
@@ -581,5 +576,51 @@ jobs:
           cache: true
           pub-cache: true
       - run: flutter pub get
-      - name: Run ${{ matrix.label }} tests
-        run: flutter test ${{ matrix.pattern }}
+      - name: Shared Flutter test setup complete
+        id: ready
+        run: echo "Flutter test dependencies are ready."
+      - name: Run Core tests
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.group == 'core-models-utils-startup-providers' }}
+        run: flutter test tests/*_test.dart
+      - name: Run Models tests
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.group == 'core-models-utils-startup-providers' }}
+        run: flutter test tests/models
+      - name: Run Utils tests
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.group == 'core-models-utils-startup-providers' }}
+        run: flutter test tests/utils
+      - name: Run Startup tests
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.group == 'core-models-utils-startup-providers' }}
+        run: flutter test tests/startup
+      - name: Run Providers tests
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.group == 'core-models-utils-startup-providers' }}
+        run: flutter test tests/providers
+      - name: Run Services tests
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.group == 'services-taskflow-catcatch' }}
+        run: flutter test tests/services
+      - name: Run TaskFlow tests
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.group == 'services-taskflow-catcatch' }}
+        run: flutter test tests/task_flow
+      - name: Run CatCatch tests
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.group == 'services-taskflow-catcatch' }}
+        run: flutter test tests/catcatch
+      - name: Run Pages tests
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.group == 'pages-settings-content-anki' }}
+        run: flutter test tests/pages/*_test.dart tests/pages/unified_task_list
+      - name: Run Pages-Settings tests
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.group == 'pages-settings-content-anki' }}
+        run: flutter test tests/pages/settings
+      - name: Run Pages-Content tests
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.group == 'pages-settings-content-anki' }}
+        run: flutter test tests/pages/content
+      - name: Run Anki tests
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.group == 'pages-settings-content-anki' }}
+        run: flutter test tests/anki
+      - name: Run Pages-ChatPage tests
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.group == 'chat-widgets' }}
+        run: flutter test tests/pages/chat_page
+      - name: Run Pages-Chat tests
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.group == 'chat-widgets' }}
+        run: flutter test tests/pages/chat
+      - name: Run Widgets tests
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.group == 'chat-widgets' }}
+        run: flutter test tests/widgets
