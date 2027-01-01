@@ -22,6 +22,7 @@ extension OpenAICompatibleChatProviderExt on OpenAICompatibleChatProvider {
     final params = extraParams ?? const <String, dynamic>{};
     if (endpointType == 'responses') {
       final reasoningParams = <String, dynamic>{
+        if (reasoning) 'summary': 'auto',
         if (reasoning && reasoningEffort.isNotEmpty) 'effort': reasoningEffort,
       };
       final body = <String, dynamic>{

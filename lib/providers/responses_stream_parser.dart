@@ -40,8 +40,22 @@ bool _isImagePayloadField(dynamic type, dynamic key, dynamic value) {
 class ResponsesStreamAccumulator {
   final Map<int, Map<String, dynamic>> functionCalls = {};
   final Map<int, StringBuffer> argumentBuffers = {};
+  final Map<String, StringBuffer> reasoningSummaryDeltas = {};
+  final List<_CompletedReasoningSummary> _completedReasoningSummaries = [];
   final Set<String> emittedImageItems = {};
   final Set<String> emittedUnsupportedItems = {};
+}
+
+class _CompletedReasoningSummary {
+  const _CompletedReasoningSummary({
+    required this.text,
+    required this.outputIndex,
+    required this.summaryIndex,
+  });
+
+  final String text;
+  final int? outputIndex;
+  final int? summaryIndex;
 }
 
 /// Parses one Responses SSE event. The returned events are safe to consume
@@ -55,13 +69,40 @@ List<AIStreamEvent> processResponsesStreamData(
   switch (type) {
     case 'response.output_text.delta':
     case 'response.refusal.delta':
-    case 'response.reasoning_summary_text.delta':
+      final text = data['delta'] as String?;
+      if (text != null && text.isNotEmpty) {
+        events.add(AIStreamEvent(text));
+      }
+
     case 'response.reasoning_text.delta':
       final text = data['delta'] as String?;
       if (text != null && text.isNotEmpty) {
-        final isReasoning = type == 'response.reasoning_summary_text.delta' ||
-            type == 'response.reasoning_text.delta';
-        events.add(AIStreamEvent(text, isReasoning: isReasoning));
+        events.add(AIStreamEvent(text, isReasoning: true));
+      }
+
+    case 'response.reasoning_summary_text.delta':
+      final text = data['delta'] as String?;
+      if (text != null && text.isNotEmpty) {
+        final key = _reasoningSummaryDeltaKey(
+          data['output_index'] as int?,
+          data['summary_index'] as int?,
+        );
+        acc.reasoningSummaryDeltas
+            .putIfAbsent(key, StringBuffer.new)
+            .write(text);
+        events.add(AIStreamEvent(text, isReasoning: true));
+      }
+
+    case 'response.reasoning_summary_text.done':
+      final text = data['text'] as String?;
+      if (text != null && text.isNotEmpty) {
+        _emitCompletedReasoningSummary(
+          text,
+          data['output_index'] as int?,
+          data['summary_index'] as int?,
+          acc,
+          events,
+        );
       }
 
     case 'response.function_call_arguments.delta':
@@ -87,7 +128,7 @@ List<AIStreamEvent> processResponsesStreamData(
           data['output_index'] as int? ?? 0,
           acc,
           events,
-          includeReasoning: false,
+          streamingReasoning: true,
         );
       }
 
@@ -108,7 +149,7 @@ List<AIStreamEvent> processResponsesStreamData(
                 i,
                 acc,
                 events,
-                includeReasoning: false,
+                streamingReasoning: true,
               );
             }
           }
@@ -180,6 +221,7 @@ void _recordOutputItem(
   ResponsesStreamAccumulator acc,
   List<AIStreamEvent> events, {
   bool includeReasoning = true,
+  bool streamingReasoning = false,
 }) {
   final type = item['type'] as String?;
   if (type == 'function_call') {
@@ -220,14 +262,22 @@ void _recordOutputItem(
     if (includeReasoning) {
       final summary = item['summary'];
       if (summary is List) {
-        final text = summary
-            .whereType<Map>()
-            .where((part) => part['type'] == 'summary_text')
-            .map((part) => part['text'])
-            .whereType<String>()
-            .join();
-        if (text.isNotEmpty) {
-          events.add(AIStreamEvent(text, isReasoning: true));
+        for (var summaryIndex = 0; summaryIndex < summary.length; summaryIndex++) {
+          final part = summary[summaryIndex];
+          if (part is! Map || part['type'] != 'summary_text') continue;
+          final text = part['text'];
+          if (text is! String || text.isEmpty) continue;
+          if (streamingReasoning) {
+            _emitCompletedReasoningSummary(
+              text,
+              index,
+              part['index'] as int? ?? summaryIndex,
+              acc,
+              events,
+            );
+          } else {
+            events.add(AIStreamEvent(text, isReasoning: true));
+          }
         }
       }
     }
@@ -277,6 +327,72 @@ void _recordOutputItem(
     }
   } else if (type != null && acc.emittedUnsupportedItems.add('output:$index')) {
     events.add(AIStreamEvent('[Responses 输出类型暂不支持: $type]'));
+  }
+}
+
+String _reasoningSummaryDeltaKey(int? outputIndex, int? summaryIndex) =>
+    '${outputIndex ?? '?'}:${summaryIndex ?? '?'}';
+
+void _emitCompletedReasoningSummary(
+  String text,
+  int? outputIndex,
+  int? summaryIndex,
+  ResponsesStreamAccumulator acc,
+  List<AIStreamEvent> events,
+) {
+  for (final completed in acc._completedReasoningSummaries) {
+    final sameIndexedSummary = outputIndex != null &&
+        summaryIndex != null &&
+        completed.outputIndex == outputIndex &&
+        completed.summaryIndex == summaryIndex;
+    final compatibleDuplicate = completed.text == text &&
+        (completed.outputIndex == null ||
+            outputIndex == null ||
+            completed.outputIndex == outputIndex) &&
+        (completed.summaryIndex == null ||
+            summaryIndex == null ||
+            completed.summaryIndex == summaryIndex);
+    if (sameIndexedSummary || compatibleDuplicate) return;
+  }
+  acc._completedReasoningSummaries.add(
+    _CompletedReasoningSummary(
+      text: text,
+      outputIndex: outputIndex,
+      summaryIndex: summaryIndex,
+    ),
+  );
+
+  final indexedDeltas = acc.reasoningSummaryDeltas[
+    _reasoningSummaryDeltaKey(outputIndex, summaryIndex)
+  ]?.toString();
+  final fallbackKeys = [
+    if (outputIndex != null) _reasoningSummaryDeltaKey(outputIndex, null),
+    if (summaryIndex != null) _reasoningSummaryDeltaKey(null, summaryIndex),
+    _reasoningSummaryDeltaKey(null, null),
+  ];
+  var streamed = indexedDeltas;
+  if (streamed != null &&
+      (outputIndex == null || summaryIndex == null) &&
+      !text.startsWith(streamed)) {
+    streamed = null;
+  }
+  if (streamed == null) {
+    for (final fallbackKey in fallbackKeys) {
+      final candidate = acc.reasoningSummaryDeltas[fallbackKey]?.toString();
+      if (candidate != null && text.startsWith(candidate)) {
+        streamed = candidate;
+        break;
+      }
+    }
+  }
+  streamed ??= '';
+  if (text.startsWith(streamed)) {
+    final remainder = text.substring(streamed.length);
+    if (remainder.isNotEmpty) {
+      events.add(AIStreamEvent(remainder, isReasoning: true));
+    }
+  } else if (streamed.isEmpty) {
+    events.add(AIStreamEvent(text, isReasoning: true));
   }
 }
 

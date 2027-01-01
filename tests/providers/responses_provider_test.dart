@@ -347,7 +347,7 @@ void main() {
         'tools': [
           {'type': 'function', 'name': 'lookup'},
         ],
-        'reasoning': {'effort': 'high'},
+        'reasoning': {'summary': 'auto', 'effort': 'high'},
       });
       expect(provider.endpointType, 'responses');
       final configured = createChatProviderFromConfig(
@@ -360,6 +360,229 @@ void main() {
       expect(
         (configured as OpenAICompatibleChatProvider).endpointType,
         'responses',
+      );
+    });
+
+    test('requests automatic reasoning summaries when reasoning is enabled', () {
+      final provider = OpenAICompatibleChatProvider(
+        baseUrl: 'https://api.example.test/v1/responses',
+        apiKey: 'key',
+        endpointType: 'responses',
+      );
+
+      expect(provider.buildBody(const [], reasoning: true)['reasoning'], {
+        'summary': 'auto',
+      });
+      expect(
+        provider.buildBody(
+          const [],
+          reasoning: true,
+          reasoningEffort: 'high',
+          extraParams: {
+            'reasoning': {'summary': 'detailed', 'custom': true},
+          },
+        )['reasoning'],
+        {'summary': 'detailed', 'effort': 'high', 'custom': true},
+      );
+      expect(
+        provider.buildBody(
+          const [],
+          extraParams: {
+            'reasoning': {'effort': 'low'},
+          },
+        )['reasoning'],
+        {'effort': 'low'},
+      );
+    });
+
+    test('emits completed reasoning summaries once across mixed stream events', () {
+      final acc = ResponsesStreamAccumulator();
+      final events = <AIStreamEvent>[];
+      void add(Map<String, dynamic> event) =>
+          events.addAll(processResponsesStreamData(event, acc));
+
+      add({
+        'type': 'response.reasoning_summary_text.delta',
+        'output_index': 0,
+        'summary_index': 0,
+        'delta': 'first ',
+      });
+      add({
+        'type': 'response.reasoning_summary_text.delta',
+        'output_index': 0,
+        'summary_index': 0,
+        'delta': 'part',
+      });
+      add({
+        'type': 'response.reasoning_summary_text.done',
+        'output_index': 0,
+        'summary_index': 0,
+        'text': 'first part',
+      });
+      add({
+        'type': 'response.reasoning_summary_text.done',
+        'output_index': 1,
+        'summary_index': 0,
+        'text': 'separate item',
+      });
+      add({
+        'type': 'response.reasoning_summary_text.done',
+        'output_index': 1,
+        'summary_index': 1,
+        'text': 'separate summary',
+      });
+      add({
+        'type': 'response.reasoning_summary_text.done',
+        'output_index': 2,
+        'summary_index': 0,
+        'text': 'same indexed text',
+      });
+      add({
+        'type': 'response.reasoning_summary_text.done',
+        'output_index': 3,
+        'summary_index': 0,
+        'text': 'same indexed text',
+      });
+      add({
+        'type': 'response.reasoning_summary_text.delta',
+        'delta': 'unindexed ',
+      });
+      add({
+        'type': 'response.reasoning_summary_text.done',
+        'text': 'unindexed summary',
+      });
+      add({
+        'type': 'response.reasoning_summary_text.done',
+        'text': 'another unindexed summary',
+      });
+      add({
+        'type': 'response.reasoning_summary_text.done',
+        'text': 'unindexed summary',
+      });
+      add({
+        'type': 'response.reasoning_summary_text.done',
+        'output_index': 5,
+        'summary_index': 0,
+        'text': 'separate indexed after missing',
+      });
+      add({
+        'type': 'response.reasoning_summary_text.done',
+        'output_index': 8,
+        'text': 'partial indexed final',
+      });
+      add({
+        'type': 'response.output_item.done',
+        'output_index': 8,
+        'item': {
+          'type': 'reasoning',
+          'summary': [
+            {'type': 'summary_text', 'text': 'partial indexed final'},
+          ],
+        },
+      });
+      add({
+        'type': 'response.output_item.done',
+        'output_index': 4,
+        'item': {
+          'type': 'reasoning',
+          'summary': [
+            {'type': 'summary_text', 'text': 'from item'},
+          ],
+        },
+      });
+      add({
+        'type': 'response.reasoning_summary_text.delta',
+        'output_index': 7,
+        'delta': 'partial ',
+      });
+      add({
+        'type': 'response.output_item.done',
+        'output_index': 7,
+        'item': {
+          'type': 'reasoning',
+          'summary': [
+            {'type': 'summary_text', 'text': 'partial summary'},
+          ],
+        },
+      });
+      add({
+        'type': 'response.reasoning_summary_text.delta',
+        'output_index': 6,
+        'summary_index': 0,
+        'delta': 'abc',
+      });
+      add({
+        'type': 'response.reasoning_summary_text.done',
+        'output_index': 6,
+        'summary_index': 0,
+        'text': 'axc',
+      });
+      add({
+        'type': 'response.completed',
+        'response': {
+          'output': [
+            {
+              'type': 'reasoning',
+              'summary': [
+                {'type': 'summary_text', 'text': 'first part'},
+              ],
+            },
+            {
+              'type': 'reasoning',
+              'summary': [
+                {'type': 'summary_text', 'text': 'separate item'},
+              ],
+            },
+            {
+              'type': 'reasoning',
+              'summary': [
+                {'type': 'summary_text', 'text': 'same indexed text'},
+              ],
+            },
+            {
+              'type': 'reasoning',
+              'summary': [
+                {'type': 'summary_text', 'text': 'same indexed text'},
+              ],
+            },
+            {
+              'type': 'reasoning',
+              'summary': [
+                {'type': 'summary_text', 'text': 'from item'},
+              ],
+            },
+            {
+              'type': 'reasoning',
+              'summary': [
+                {
+                  'type': 'summary_text',
+                  'text': 'separate indexed after missing',
+                },
+              ],
+            },
+          ],
+        },
+      });
+
+      expect(
+        events.where((event) => event.isReasoning).map((event) => event.text),
+        [
+          'first ',
+          'part',
+          'separate item',
+          'separate summary',
+          'same indexed text',
+          'same indexed text',
+          'unindexed ',
+          'summary',
+          'another unindexed summary',
+          'separate indexed after missing',
+          'partial indexed final',
+          'from item',
+          'partial ',
+          'summary',
+          'abc',
+        ],
       );
     });
 
