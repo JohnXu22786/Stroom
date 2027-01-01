@@ -4,7 +4,7 @@ Future<void> _reasoningEffortPreferenceWrite = Future<void>.value();
 
 void _persistGlobalReasoningEffort(String value) {
   _reasoningEffortPreferenceWrite =
-      _reasoningEffortPreferenceWrite.then((_) async {
+      _reasoningEffortPreferenceWrite.catchError((Object _) {}).then((_) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('global_reasoning_effort', value);
   });
@@ -86,19 +86,31 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
       },
       onReasoningEffortToggle: (value) {
         ref.read(reasoningEffortEnabledProvider.notifier).state = value;
-        // Keep the effort value in sync with the toggle: enabling writes
-        // the default option (so the chip shows the value and the request
-        // sends it), disabling removes it (so it stops being sent).
+        // Keep the active effort in sync with the toggle. The remembered
+        // value is retained separately and restored only when still valid.
         final current =
             Map<String, String>.from(ref.read(reasoningParamValuesProvider));
         if (value) {
-          // Enabling the toggle never chooses a level implicitly. The last
-          // explicitly selected level remains in state when available.
+          final remembered = ref.read(reasoningEffortMemoryProvider);
+          if (effortParam != null &&
+              effortParam.isUsable &&
+              effortParam.options.contains(remembered)) {
+            current[effortParam.paramName] = remembered;
+            ref.read(reasoningParamValuesProvider.notifier).state = current;
+            ref.read(reasoningEffortProvider.notifier).state = remembered;
+          } else {
+            if (effortParam != null) {
+              current.remove(effortParam.paramName);
+              ref.read(reasoningParamValuesProvider.notifier).state = current;
+            }
+            ref.read(reasoningEffortProvider.notifier).state = '';
+          }
         } else {
           if (effortParam != null &&
               current.remove(effortParam.paramName) != null) {
             ref.read(reasoningParamValuesProvider.notifier).state = current;
           }
+          ref.read(reasoningEffortProvider.notifier).state = '';
         }
         // Keep reasoningEffortProvider in sync with the map so the two
         // sources of truth can't diverge after an off→on cycle (requests
@@ -125,6 +137,7 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
         // it via ChatAdapter.sendStreamWithTools).
         if (effortParam != null && paramName == effortParam.paramName) {
           ref.read(reasoningEffortProvider.notifier).state = value;
+          ref.read(reasoningEffortMemoryProvider.notifier).state = value;
           _persistGlobalReasoningEffort(value);
         }
         SharedPreferences.getInstance().then(

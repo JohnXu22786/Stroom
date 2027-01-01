@@ -98,7 +98,6 @@ extension _ChatServiceParamsExt on ChatService {
   /// find the offending config in the model settings page.
   Map<String, dynamic> _buildExtraParams({
     bool reasoning = false,
-    String reasoningEffort = 'medium',
     Map<String, String> reasoningParamValues = const {},
     Map<String, String>? customParamValues,
   }) {
@@ -111,6 +110,7 @@ extension _ChatServiceParamsExt on ChatService {
     final providerFlatJsonMaps = <String>{};
     final providerJsonMaps = <String>{};
     final providerNestedParamNames = <String>{};
+    final retainedCustomParamValues = <String, dynamic>{};
     final assistant = _assistantSettings;
     final assistantParamOverrides = assistant == null
         ? null
@@ -230,17 +230,18 @@ extension _ChatServiceParamsExt on ChatService {
       // 与推理参数的 setNestedParam 语义一致。
       _setCustomParams(
         result,
-        _providerConfig!.customParams,
+        _providerConfig.customParams,
         emptyJsonParents: emptyJsonParents,
         source: 'provider',
         flatJsonMapNames: providerFlatJsonMaps,
         jsonMapNames: providerJsonMaps,
         preserveNestedParamNames: providerNestedParamNames,
         customParamValues: customParamValues,
-        llmParamOverrides: _providerConfig!.typeConfig['llmParamOverrides'],
+        llmParamOverrides: _providerConfig.typeConfig['llmParamOverrides'],
+        retainedCustomParamValues: retainedCustomParamValues,
       );
       providerNestedParamNames.addAll(
-        _providerConfig!.customParams
+        _providerConfig.customParams
             .map((param) => param.paramName)
             .where((name) => name.contains('.')),
       );
@@ -259,7 +260,7 @@ extension _ChatServiceParamsExt on ChatService {
       //   因此这里不检查 rp.enabled。
       ReasoningParam? providerToggleParam;
       final providerExtraParams = <ReasoningParam>[];
-      for (final rp in _providerConfig!.reasoningParams) {
+      for (final rp in _providerConfig.reasoningParams) {
         if (rp.isReasoningToggle) {
           providerToggleParam = rp;
         } else {
@@ -297,7 +298,7 @@ extension _ChatServiceParamsExt on ChatService {
           if (hasModelEffort && rp.isEffortParam) continue;
           // 模型有同名参数时，合并视图以模型版本为准（模型参数在前，
           // 供应商同名参数被遮蔽）：由模型循环负责发送，这里跳过。
-          if (_modelConfig!.reasoningParams
+          if (_modelConfig.reasoningParams
               .any((m) => m.paramName == rp.paramName)) {
             continue;
           }
@@ -331,7 +332,8 @@ extension _ChatServiceParamsExt on ChatService {
       jsonMapNames: providerJsonMaps,
       preserveNestedParamNames: providerNestedParamNames,
       customParamValues: customParamValues,
-      llmParamOverrides: _modelConfig!.typeConfig['llmParamOverrides'],
+      llmParamOverrides: _modelConfig.typeConfig['llmParamOverrides'],
+      retainedCustomParamValues: retainedCustomParamValues,
     );
 
     // Model-level reasoning params:
@@ -345,7 +347,7 @@ extension _ChatServiceParamsExt on ChatService {
     // 助手层自定义参数/设置拥有最终优先级（见下方注释）。
     ReasoningParam? toggleParam;
     final extraParams = <ReasoningParam>[];
-    for (final rp in _modelConfig!.reasoningParams) {
+    for (final rp in _modelConfig.reasoningParams) {
       if (rp.isReasoningToggle) {
         toggleParam = rp;
       } else {
@@ -423,6 +425,90 @@ extension _ChatServiceParamsExt on ChatService {
       }
     }
 
+    // Assistant sparse overrides can target provider/model custom params even
+    // when the assistant has no separate CustomParameter row for that name.
+    if (assistant != null) {
+      final customDefinitions = <String, CustomParam>{
+        for (final param in [
+          ...?_providerConfig?.customParams,
+          ..._modelConfig.customParams,
+        ])
+          param.paramName: param,
+      };
+      for (final entry in assistant.llmParamOverrides.entries) {
+        if (_assistantCustomParams?.any((param) => param.name == entry.key) ??
+            false) {
+          continue;
+        }
+        final definition = customDefinitions[entry.key];
+        final override = entry.value;
+        if (definition == null) continue;
+        if (override['enabled'] == false) {
+          setNestedParam(result, entry.key, const _OmittedSentinel());
+        } else if (override['enabled'] == true &&
+            !override.containsKey('value') &&
+            retainedCustomParamValues.containsKey(entry.key)) {
+          setNestedParam(
+            result,
+            entry.key,
+            retainedCustomParamValues[entry.key],
+          );
+        } else if (override.containsKey('value')) {
+          final rawValue = override['value'];
+          final value = definition.type == 'json' && rawValue is! String
+              ? rawValue
+              : ChatService._coerceCustomParam(
+                  entry.key,
+                  definition.type,
+                  rawValue?.toString() ?? '',
+                  source: 'assistant',
+                );
+          setNestedParam(result, entry.key, value);
+        }
+      }
+    }
+
+    // Session selections are the final, complete custom-parameter layer. Apply
+    // them after sparse configuration resolution so neither an upper-layer
+    // toggle nor a retained inherited value can override the current session.
+    if (customParamValues != null) {
+      final customTypes = <String, String>{
+        for (final param in [
+          ...?_providerConfig?.customParams,
+          ..._modelConfig.customParams,
+        ])
+          param.paramName: param.type,
+        for (final param in _assistantCustomParams ?? const <CustomParameter>[])
+          param.name: param.type,
+      };
+      final orderedCustomTypes = customTypes.entries.toList()
+        ..sort(
+          (a, b) => a.key.split('.').length.compareTo(
+                b.key.split('.').length,
+              ),
+        );
+      for (final entry in orderedCustomTypes) {
+        final selected = customParamValues[entry.key];
+        if (selected == null) {
+          setNestedParam(result, entry.key, const _OmittedSentinel());
+        } else {
+          final value = ChatService._coerceCustomParam(
+            entry.key,
+            entry.value,
+            selected,
+            source: 'session',
+          );
+          setNestedParam(
+            result,
+            entry.key,
+            value,
+            replaceExistingMap:
+                entry.value == 'json' && !entry.key.contains('.'),
+          );
+        }
+      }
+    }
+
     addResolvedParameter('top_p', 'enableTopP', 'topP');
     addResolvedParameter(
       'frequency_penalty',
@@ -484,6 +570,7 @@ extension _ChatServiceParamsExt on ChatService {
     required Set<String> preserveNestedParamNames,
     Map<String, String>? customParamValues,
     dynamic llmParamOverrides,
+    required Map<String, dynamic> retainedCustomParamValues,
   }) {
     if (source == 'model') {
       preserveNestedParamNames.addAll(
@@ -521,6 +608,29 @@ extension _ChatServiceParamsExt on ChatService {
         continue;
       }
       if (sparseOverride is Map && sparseOverride['enabled'] == false) {
+        final explicitValue = sparseOverride['value'];
+        if (explicitValue != null) {
+          retainedCustomParamValues[cp.paramName] =
+              ChatService._coerceCustomParam(
+            cp.paramName,
+            cp.type,
+            cp.type == 'json' && explicitValue is! String
+                ? jsonEncode(explicitValue)
+                : explicitValue.toString(),
+            source: source,
+          );
+        } else if (!retainedCustomParamValues.containsKey(cp.paramName)) {
+          final inheritedValue = _nestedParameterValue(result, cp.paramName);
+          retainedCustomParamValues[cp.paramName] =
+              inheritedValue is _OmittedSentinel
+                  ? ChatService._coerceCustomParam(
+                      cp.paramName,
+                      cp.type,
+                      _customParamEffectiveValue(cp),
+                      source: source,
+                    )
+                  : inheritedValue;
+        }
         setNestedParam(
           result,
           cp.paramName,
@@ -529,8 +639,18 @@ extension _ChatServiceParamsExt on ChatService {
         );
         continue;
       }
-      if (sparseOverride is Map && !sparseOverride.containsKey('value')) {
+      if (sparseOverride is Map &&
+          !sparseOverride.containsKey('value') &&
+          customParamValues?.containsKey(cp.paramName) != true) {
         // Enabled independently at this layer; retain the lower layer value.
+        if (sparseOverride['enabled'] == true &&
+            retainedCustomParamValues.containsKey(cp.paramName)) {
+          setNestedParam(
+            result,
+            cp.paramName,
+            retainedCustomParamValues[cp.paramName],
+          );
+        }
         continue;
       }
 
@@ -661,4 +781,15 @@ Map<String, dynamic> _nestedParamValues(
     }
   }
   return retained;
+}
+
+dynamic _nestedParameterValue(Map<String, dynamic> params, String name) {
+  dynamic value = params;
+  for (final part in name.split('.')) {
+    if (value is! Map || !value.containsKey(part)) {
+      return const _OmittedSentinel();
+    }
+    value = value[part];
+  }
+  return value;
 }

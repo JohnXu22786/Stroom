@@ -7,6 +7,7 @@ import 'package:stroom/models/ai_stream_event.dart';
 import 'package:stroom/models/assistant.dart';
 import 'package:stroom/providers/chat_api_provider.dart';
 import 'package:stroom/providers/provider_config.dart';
+import 'package:stroom/models/tts_models.dart' show CustomParam;
 import 'package:stroom/services/chat_service.dart';
 
 /// Mock provider that captures the request body for inspection.
@@ -90,6 +91,7 @@ void main() {
     ModelConfig? model,
     ProviderConfigItem? providerConfig,
     AssistantSettings? assistantSettings,
+    Map<String, String>? customParamValues,
   }) async {
     final service = ChatService(
       provider: provider,
@@ -99,7 +101,11 @@ void main() {
     if (assistantSettings != null) {
       service.setAssistantSettings(assistantSettings);
     }
-    await for (final _ in service.sendStream('Hi', history: [])) {}
+    await for (final _ in service.sendStream(
+      'Hi',
+      history: [],
+      customParamValues: customParamValues,
+    )) {}
     return provider.lastRequestBody;
   }
 
@@ -123,6 +129,136 @@ void main() {
   }
 
   group('provider-level temperature', () {
+    test('assistant sparse disable masks inherited custom parameter', () async {
+      final config = ProviderConfigItem(
+        providerName: 'Test Provider',
+        host: 'https://api.example.com/v1',
+        key: 'sk-test',
+        customParams: [
+          CustomParam(paramName: 'temperature_hint', defaultValue: 'warm'),
+        ],
+      );
+      await sendWith(
+        providerConfig: config,
+        assistantSettings: AssistantSettings(
+          llmParamOverrides: {
+            'temperature_hint': {'enabled': false},
+          },
+        ),
+      );
+      expect(provider.lastRequestBody, isNot(contains('temperature_hint')));
+    });
+
+    test('assistant enable-only override restores retained lower value',
+        () async {
+      final config = ProviderConfigItem(
+        providerName: 'Test Provider',
+        host: 'https://api.example.com/v1',
+        key: 'sk-test',
+        typeConfig: {
+          'llmParamOverrides': {
+            'temperature_hint': {'enabled': false},
+          },
+        },
+        customParams: [
+          CustomParam(paramName: 'temperature_hint', defaultValue: 'warm'),
+        ],
+      );
+      await sendWith(
+        providerConfig: config,
+        assistantSettings: AssistantSettings(
+          llmParamOverrides: {
+            'temperature_hint': {'enabled': true},
+          },
+        ),
+      );
+      expect(provider.lastRequestBody?['temperature_hint'], 'warm');
+    });
+
+    test('session custom value wins over a retained lower-layer value',
+        () async {
+      final config = ProviderConfigItem(
+        providerName: 'Test Provider',
+        host: 'https://api.example.com/v1',
+        key: 'sk-test',
+        typeConfig: {
+          'llmParamOverrides': {
+            'temperature_hint': {'enabled': false},
+          },
+        },
+        customParams: [
+          CustomParam(paramName: 'temperature_hint', defaultValue: 'warm'),
+        ],
+      );
+      final model = ModelConfig(
+        name: 'Test',
+        modelId: 'test-model',
+        typeConfig: {
+          'llmParamOverrides': {
+            'temperature_hint': {'enabled': true},
+          },
+        },
+        customParams: [
+          CustomParam(paramName: 'temperature_hint', defaultValue: 'warm'),
+        ],
+      );
+      await sendWith(
+        model: model,
+        providerConfig: config,
+        customParamValues: {'temperature_hint': 'hot'},
+      );
+      expect(provider.lastRequestBody?['temperature_hint'], 'hot');
+    });
+
+    test('session omission masks a higher enable-only sparse override',
+        () async {
+      final config = ProviderConfigItem(
+        providerName: 'Test Provider',
+        host: 'https://api.example.com/v1',
+        key: 'sk-test',
+        typeConfig: {
+          'llmParamOverrides': {
+            'temperature_hint': {'enabled': false},
+          },
+        },
+        customParams: [
+          CustomParam(paramName: 'temperature_hint', defaultValue: 'warm'),
+        ],
+      );
+      final model = ModelConfig(
+        name: 'Test',
+        modelId: 'test-model',
+        typeConfig: {
+          'llmParamOverrides': {
+            'temperature_hint': {'enabled': true},
+          },
+        },
+        customParams: [
+          CustomParam(paramName: 'temperature_hint', defaultValue: 'warm'),
+        ],
+      );
+      await sendWith(
+          model: model, providerConfig: config, customParamValues: {});
+      expect(provider.lastRequestBody, isNot(contains('temperature_hint')));
+    });
+
+    test('session nested selection survives omitted JSON parent', () async {
+      final config = ProviderConfigItem(
+        providerName: 'Test Provider',
+        host: 'https://api.example.com/v1',
+        key: 'sk-test',
+        customParams: [
+          CustomParam(paramName: 'opts.mode', defaultValue: 'old'),
+          CustomParam(paramName: 'opts', type: 'json', defaultValue: '{}'),
+        ],
+      );
+      await sendWith(
+        providerConfig: config,
+        customParamValues: {'opts.mode': 'fast'},
+      );
+      expect(provider.lastRequestBody?['opts'], {'mode': 'fast'});
+    });
+
     test('sparse assistant disable masks inherited temperature', () async {
       await sendWith(
         providerConfig: providerWithToggles(

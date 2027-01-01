@@ -357,6 +357,10 @@ final reasoningEffortEnabledProvider = StateProvider<bool>((ref) => false);
 /// Shared state provider tracking reasoning effort level ('low', 'medium', 'high').
 final reasoningEffortProvider = StateProvider<String>((ref) => '');
 
+/// Last explicitly selected effort, retained while the effort toggle is off
+/// or the current model does not expose that option.
+final reasoningEffortMemoryProvider = StateProvider<String>((ref) => '');
+
 /// Shared state provider tracking selected values for each reasoning parameter.
 /// Key is the paramName (e.g. 'reasoning_effort', 'thinking.type'),
 /// value is the selected option string (e.g. 'high', 'enabled').

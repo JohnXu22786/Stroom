@@ -159,6 +159,7 @@ extension _ChatPageModelsExt on _ChatPageState {
     final selectedName = model.displayName;
     _adapter.selectModel(entriesState, model.configIndex, model.modelIndex);
     setState(() => _selectedModelIndex = idx);
+    _applyRememberedEffortForCurrentModel();
     // Persist the choice for THIS conversation so the user's switch survives
     // re-entry, without affecting other conversations. 同时记录绝对身份
     // （模型ID + 供应商名）：显示名重命名后该记录仍能解析回同一模型。
@@ -250,6 +251,7 @@ extension _ChatPageModelsExt on _ChatPageState {
     final model = resolved;
     _adapter.selectModel(entriesState, model.configIndex, model.modelIndex);
     setState(() => _selectedModelIndex = displayIdx);
+    _applyRememberedEffortForCurrentModel();
     // Restore per-model settings for this model
     SharedPreferences.getInstance().then((prefs) {
       try {
@@ -280,6 +282,34 @@ extension _ChatPageModelsExt on _ChatPageState {
       return models[_selectedModelIndex];
     }
     return null;
+  }
+
+  /// Applies the global choice synchronously after an adapter model switch.
+  /// This closes the window before the asynchronous per-model preference read
+  /// completes, without writing any preference during restoration.
+  void _applyRememberedEffortForCurrentModel() {
+    final effortParam = findEffortParam(_adapter.reasoningParams);
+    final remembered = ref.read(reasoningEffortMemoryProvider);
+    final enabled =
+        effortParam != null && effortParam.isUsable && effortParam.enabled;
+    final selected = effortParam != null &&
+            enabled &&
+            effortParam.options.contains(remembered)
+        ? remembered
+        : '';
+    ref.read(reasoningEffortEnabledProvider.notifier).state = enabled;
+    ref.read(reasoningEffortProvider.notifier).state = selected;
+    final values = Map<String, String>.from(
+      ref.read(reasoningParamValuesProvider),
+    );
+    if (effortParam != null) {
+      if (selected.isNotEmpty) {
+        values[effortParam.paramName] = selected;
+      } else {
+        values.remove(effortParam.paramName);
+      }
+      ref.read(reasoningParamValuesProvider.notifier).state = values;
+    }
   }
 
   /// Stable per-model settings key, with display names retained as a legacy
@@ -596,7 +626,11 @@ extension _ChatPageModelsExt on _ChatPageState {
     }
 
     final currentEffortParam = findEffortParam(_adapter.reasoningParams);
-    final rememberedEffort = prefs.getString('global_reasoning_effort');
+    final storedEffort = prefs.getString('global_reasoning_effort');
+    if (storedEffort != null && storedEffort.isNotEmpty) {
+      ref.read(reasoningEffortMemoryProvider.notifier).state = storedEffort;
+    }
+    final rememberedEffort = ref.read(reasoningEffortMemoryProvider);
     final selectedEffort = currentEffortParam == null ||
             !currentEffortParam.isUsable ||
             !ref.read(reasoningEffortEnabledProvider)
