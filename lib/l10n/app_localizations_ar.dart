@@ -1184,6 +1184,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get updateDownloading => 'جارٍ تنزيل التحديث…';
 
   @override
+  String get updateVerifying => 'جارٍ التحقق من التحديث…';
+
+  @override
   String get updateCancelDownload => 'إلغاء التنزيل';
 
   @override
@@ -14152,6 +14155,9 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String get updateDownloading => 'جارٍ تنزيل التحديث…';
+
+  @override
+  String get updateVerifying => 'جارٍ التحقق من التحديث…';
 
   @override
   String get updateCancelDownload => 'إلغاء التنزيل';

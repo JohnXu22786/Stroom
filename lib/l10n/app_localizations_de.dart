@@ -1172,6 +1172,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get updateDownloading => 'Update wird heruntergeladen…';
 
   @override
+  String get updateVerifying => 'Update wird überprüft…';
+
+  @override
   String get updateCancelDownload => 'Download abbrechen';
 
   @override
@@ -14204,6 +14207,9 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
 
   @override
   String get updateDownloading => 'Update wird heruntergeladen…';
+
+  @override
+  String get updateVerifying => 'Update wird überprüft…';
 
   @override
   String get updateCancelDownload => 'Download abbrechen';

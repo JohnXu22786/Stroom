@@ -94,30 +94,29 @@ class _ApplicationState extends ConsumerState<Application>
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
   MacOSMenuService? _macOSMenuService;
   bool _desktopQuitConfirmationRegistered = false;
-  bool _updateDialogOpen = false;
-
   Future<void> _showUpdateDialog() async {
-    if (!mounted || _updateDialogOpen) return;
-    _updateDialogOpen = true;
-    try {
-      ref.read(updateProvider.notifier).keepDownloadInForeground();
-      if (ref.read(notificationInboxProvider).any(
-            (item) => item.source == NotificationSource.appUpdate,
-          )) {
-        await ref
-            .read(notificationInboxProvider.notifier)
-            .removeTarget(NotificationSource.appUpdate, 'app-update');
-      }
-      final context = _navigatorKey.currentContext;
-      if (context == null || !context.mounted) return;
-      await showDialog<void>(
-        context: context,
-        barrierDismissible: true,
-        builder: (_) => const UpdateDialog(),
-      );
-    } finally {
-      _updateDialogOpen = false;
-    }
+    if (!mounted) return;
+    final context = _navigatorKey.currentContext;
+    if (context == null || !context.mounted) return;
+    await UpdateDialogPresentation.show(
+      context,
+      beforeShow: () async {
+        ref.read(updateProvider.notifier).keepDownloadInForeground();
+        if (ref.read(notificationInboxProvider).any(
+              (item) => item.source == NotificationSource.appUpdate,
+            )) {
+          try {
+            await ref
+                .read(notificationInboxProvider.notifier)
+                .removeTarget(NotificationSource.appUpdate, 'app-update');
+          } catch (error) {
+            debugPrint(
+              '[Application] Could not clear update notification: $error',
+            );
+          }
+        }
+      },
+    );
   }
 
   @override

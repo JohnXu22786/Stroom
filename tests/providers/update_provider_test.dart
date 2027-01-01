@@ -1482,6 +1482,37 @@ void main() {
       expect(prefs.getBool('update_accept_pre_release'), false);
     });
 
+    test('preview preference preserves progress and verified installer', () async {
+      SharedPreferences.setMockInitialValues({});
+      final notifier = UpdateNotifier(dio: _createMockDio('v0.2.14'));
+      notifier.state = const UpdateState(
+        latestVersion: '0.5.8',
+        downloadUrl: 'https://example.com/update.zip',
+        updateAvailable: true,
+        isDownloading: true,
+        downloadProgress: 0.42,
+        downloadReceivedBytes: 42,
+        updateAttemptId: 'active-attempt',
+      );
+      await notifier.setAcceptPreRelease(true);
+      await notifier.checkForUpdate();
+      expect(notifier.state.acceptPreRelease, isTrue);
+      expect(notifier.state.isDownloading, isTrue);
+      expect(notifier.state.downloadProgress, 0.42);
+      expect(notifier.state.latestVersion, '0.5.8');
+      expect(notifier.state.updateAttemptId, 'active-attempt');
+
+      notifier.state = notifier.state.copyWith(
+        isDownloading: false,
+        downloadComplete: true,
+        downloadedFilePath: '/tmp/verified-installer.zip',
+      );
+      await notifier.checkForUpdate();
+      expect(notifier.state.downloadComplete, isTrue);
+      expect(notifier.state.downloadedFilePath, '/tmp/verified-installer.zip');
+      expect(notifier.state.latestVersion, '0.5.8');
+    });
+
     test('loadAcceptPreRelease loads persisted true from SharedPreferences',
         () async {
       SharedPreferences.setMockInitialValues({
@@ -1623,6 +1654,31 @@ void main() {
       originalPlatform =
           debugDefaultTargetPlatformOverride ?? defaultTargetPlatform;
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    });
+
+    test('verification failure clears the active verification status', () async {
+      dio.interceptors.add(InterceptorsWrapper(
+        onRequest: (options, handler) {
+          handler.resolve(
+            Response(
+              requestOptions: options,
+              statusCode: 200,
+              data: ResponseBody.fromBytes(const <int>[], 200),
+            ),
+          );
+        },
+      ));
+      final notifier = UpdateNotifier(dio: dio)
+        ..state = const UpdateState(
+          latestVersion: '0.5.8',
+          downloadUrl: 'https://example.com/update.zip',
+        );
+
+      await notifier.downloadUpdate(downloadDir: tempDir);
+
+      expect(notifier.state.isDownloading, isFalse);
+      expect(notifier.state.isVerifying, isFalse);
+      expect(notifier.state.downloadError, isNotNull);
     });
 
     tearDown(() {
@@ -1850,6 +1906,9 @@ void main() {
       );
 
       await notifier.downloadUpdate(downloadDir: tempDir);
+      expect(notifier.state.downloadComplete, isTrue);
+      expect(await StartupUpdateAttempt.load(), isNull);
+      await notifier.installDownloadedFile();
 
       final attempt = await StartupUpdateAttempt.load();
       expect(attempt?.targetVersion, '0.2.14-rc.2+build.4');
@@ -1910,6 +1969,7 @@ void main() {
       await notifier.downloadUpdate(downloadDir: tempDir);
 
       expect(notifier.state.downloadComplete, isTrue);
+      await notifier.installDownloadedFile();
       expect(
         notifier.state.downloadError,
         'The update attempt could not be recorded, so the installer was not started. Check storage permissions and try again.',

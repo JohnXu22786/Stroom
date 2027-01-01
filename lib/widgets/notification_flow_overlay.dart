@@ -30,6 +30,11 @@ Color _notificationStatusColor(ColorScheme colorScheme, bool success) => success
         : const Color(0xff126746))
     : colorScheme.error;
 
+bool _isBackgroundLifecycleState(AppLifecycleState state) =>
+    state == AppLifecycleState.inactive ||
+    state == AppLifecycleState.paused ||
+    state == AppLifecycleState.hidden;
+
 /// App-local notification surface: island entrance, persistent floating ball,
 /// and one expandable banner backed by the persisted unread inbox.
 class NotificationFlowOverlay extends ConsumerStatefulWidget {
@@ -106,7 +111,9 @@ class _NotificationFlowOverlayState
   @override
   void initState() {
     super.initState();
-    _paused = WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed;
+    final lifecycleState = WidgetsBinding.instance.lifecycleState;
+    _paused = lifecycleState != null &&
+        _isBackgroundLifecycleState(lifecycleState);
     WidgetsBinding.instance.addObserver(this);
     NotificationAvoidanceRegistry.instance.addListener(_obstaclesChanged);
     _flight = AnimationController(vsync: this, duration: _flightDuration)
@@ -219,7 +226,7 @@ class _NotificationFlowOverlayState
         _resumeDwellTimer();
       }
     } else {
-      _paused = true;
+      _paused = _isBackgroundLifecycleState(state);
       _burst.stop();
       _flight.stop();
       _pauseDwellTimer();

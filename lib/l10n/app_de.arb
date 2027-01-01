@@ -320,6 +320,7 @@
   "updateLatestBadge": "Neueste",
   "updateSelectVersion": "Version auswählen",
   "updateDownloading": "Update wird heruntergeladen…",
+  "updateVerifying": "Update wird überprüft…",
   "updateCancelDownload": "Download abbrechen",
   "updateDownloadInBackground": "Im Hintergrund herunterladen",
   "updateCheckNetworkError": "Netzwerkfehler: {details}",

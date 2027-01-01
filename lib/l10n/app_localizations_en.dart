@@ -1097,7 +1097,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appUpdateReadyTitle => 'Update ready';
 
   @override
-  String get appUpdateFailedTitle => 'Update download failed';
+  String get appUpdateFailedTitle => 'Download failed';
 
   @override
   String get appUpdateVerificationFailedTitle => 'Update verification failed';
@@ -1155,6 +1155,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get updateDownloading => 'Downloading update…';
+
+  @override
+  String get updateVerifying => 'Verifying update…';
 
   @override
   String get updateCancelDownload => 'Cancel download';
@@ -13999,6 +14002,9 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
 
   @override
   String get updateDownloading => 'Downloading update…';
+
+  @override
+  String get updateVerifying => 'Verifying update…';
 
   @override
   String get updateCancelDownload => 'Cancel download';

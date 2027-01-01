@@ -1175,6 +1175,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get updateDownloading => 'Téléchargement de la mise à jour…';
 
   @override
+  String get updateVerifying => 'Vérification de la mise à jour…';
+
+  @override
   String get updateCancelDownload => 'Annuler le téléchargement';
 
   @override
@@ -14269,6 +14272,9 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
 
   @override
   String get updateDownloading => 'Téléchargement de la mise à jour…';
+
+  @override
+  String get updateVerifying => 'Vérification de la mise à jour…';
 
   @override
   String get updateCancelDownload => 'Annuler le téléchargement';

@@ -1169,6 +1169,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get updateDownloading => 'Baixando atualização…';
 
   @override
+  String get updateVerifying => 'Verificando atualização…';
+
+  @override
   String get updateCancelDownload => 'Cancelar download';
 
   @override
@@ -14196,6 +14199,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get updateDownloading => 'Baixando atualização…';
+
+  @override
+  String get updateVerifying => 'Verificando atualização…';
 
   @override
   String get updateCancelDownload => 'Cancelar download';

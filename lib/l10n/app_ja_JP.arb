@@ -317,6 +317,7 @@
   "updateLatestBadge": "最新",
   "updateSelectVersion": "バージョンの選択",
   "updateDownloading": "アップデートをダウンロード中…",
+  "updateVerifying": "アップデートを検証中…",
   "updateCancelDownload": "ダウンロードをキャンセル",
   "updateDownloadInBackground": "バックグラウンドでダウンロード",
   "updateCheckNetworkError": "ネットワークエラー: {details}",

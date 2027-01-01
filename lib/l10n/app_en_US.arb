@@ -313,6 +313,7 @@
   "updateLatestBadge": "Latest",
   "updateSelectVersion": "Select version",
   "updateDownloading": "Downloading update…",
+  "updateVerifying": "Verifying update…",
   "updateCancelDownload": "Cancel download",
   "updateDownloadInBackground": "Download in background",
   "updateCheckNetworkError": "Network error: {details}",

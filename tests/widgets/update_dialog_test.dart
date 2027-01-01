@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -123,6 +124,68 @@ void _expectStatusClips(WidgetTester tester, Finder status) {
 
 void main() {
   group('UpdateDialog - Shared Dialog', () {
+    testWidgets('startup and Settings callers share one presentation', (
+      tester,
+    ) async {
+      final entered = Completer<void>();
+      final release = Completer<void>();
+      final notifier = _setupNotifier(state: const UpdateState());
+      BuildContext? page;
+      await tester.pumpWidget(ProviderScope(
+        overrides: [updateProvider.overrideWith((ref) => notifier)],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Builder(builder: (context) {
+            page = context;
+            return const SizedBox();
+          }),
+        ),
+      ));
+      final first = UpdateDialogPresentation.show(page!, beforeShow: () async {
+        entered.complete();
+        await release.future;
+      });
+      await entered.future;
+      expect(await UpdateDialogPresentation.show(page!), isFalse);
+      release.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(UpdateDialog), findsOneWidget);
+      Navigator.of(page!).pop();
+      await tester.pumpAndSettle();
+      expect(await first, isTrue);
+    });
+
+    testWidgets('stale route cleanup cannot release its replacement lease', (
+      tester,
+    ) async {
+      final notifier = _setupNotifier(state: const UpdateState());
+      BuildContext? page;
+      await tester.pumpWidget(ProviderScope(
+        overrides: [updateProvider.overrideWith((ref) => notifier)],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Builder(builder: (context) {
+            page = context;
+            return const SizedBox();
+          }),
+        ),
+      ));
+      final first = UpdateDialogPresentation.show(page!);
+      await tester.pump();
+      expect(find.byType(UpdateDialog), findsOneWidget);
+      Navigator.of(tester.element(find.byType(UpdateDialog))).pop();
+      final replacement = UpdateDialogPresentation.show(page!);
+      await tester.pump();
+      expect(find.byType(UpdateDialog), findsOneWidget);
+      expect(await UpdateDialogPresentation.show(page!), isFalse);
+      Navigator.of(tester.element(find.byType(UpdateDialog))).pop();
+      await tester.pump();
+      expect(await first, isTrue);
+      expect(await replacement, isTrue);
+    });
+
     testWidgets('keeps the same bounded width across update states',
         (tester) async {
       tester.view.physicalSize = const Size(1280, 900);
@@ -253,7 +316,7 @@ void main() {
         locale: const Locale('en', 'US'),
       );
 
-      expect(find.text('Latest version: 0.5.5'), findsOneWidget);
+      expect(find.textContaining('→ v0.5.5'), findsOneWidget);
       expect(find.text('v0.5.5'), findsNothing);
       expect(find.text('v0.5.4'), findsNothing);
       expect(find.text('Older fixes'), findsNothing);
@@ -290,6 +353,28 @@ void main() {
       await tester.pumpAndSettle();
       expect(notifier.state.downloadInBackground, true);
       expect(find.byType(UpdateDialog), findsNothing);
+    });
+
+    testWidgets('shows verification status while checking the package', (
+      tester,
+    ) async {
+      final notifier = _setupNotifier(
+        state: const UpdateState(
+          latestVersion: '0.5.8',
+          isDownloading: true,
+          isVerifying: true,
+          downloadProgress: 1,
+          downloadReceivedBytes: 2048,
+          downloadTotalBytes: 2048,
+        ),
+      );
+      await _showDialog(
+        tester: tester,
+        notifier: notifier,
+        locale: const Locale('en', 'US'),
+      );
+      expect(find.text('Verifying update…'), findsNWidgets(2));
+      expect(find.textContaining('→ v0.5.8'), findsOneWidget);
     });
 
     testWidgets('download actions fit narrow dark dialogs with larger text', (
@@ -478,8 +563,8 @@ void main() {
             .first,
       );
 
+      expect(primaryRect.bottom, lessThanOrEqualTo(skipRect.top));
       expect(skipRect.bottom, lessThanOrEqualTo(remindRect.top));
-      expect(remindRect.bottom, lessThanOrEqualTo(primaryRect.top));
       expect(tester.takeException(), isNull);
     });
 
@@ -499,7 +584,7 @@ void main() {
       );
 
       expect(find.text('New version available'), findsOneWidget);
-      expect(find.text('Latest version: v0.2.14'), findsOneWidget);
+      expect(find.textContaining('→ v0.2.14'), findsOneWidget);
       expect(find.text('Skip this version'), findsOneWidget);
       expect(find.text('Remind me later'), findsOneWidget);
       expect(find.text('Download in browser'), findsOneWidget);
@@ -964,7 +1049,7 @@ void main() {
 
         expect(find.text('v0.2.16'), findsNothing);
         expect(find.text('v0.2.15'), findsNothing);
-        expect(find.text('最新版本: 0.2.16'), findsOneWidget);
+        expect(find.textContaining('→ v0.2.16'), findsOneWidget);
         expect(notifier.state.latestVersion, '0.2.16');
       },
     );

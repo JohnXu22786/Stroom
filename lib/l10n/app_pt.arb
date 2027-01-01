@@ -322,6 +322,7 @@
   "updateLatestBadge": "Mais recente",
   "updateSelectVersion": "Selecionar versão",
   "updateDownloading": "Baixando atualização…",
+  "updateVerifying": "Verificando atualização…",
   "updateCancelDownload": "Cancelar download",
   "updateDownloadInBackground": "Baixar em segundo plano",
   "updateCheckNetworkError": "Erro de rede: {details}",

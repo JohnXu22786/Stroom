@@ -168,6 +168,7 @@ void main() {
   group('Application - Startup Update Check', () {
     testWidgets('background update becomes an actionable island notice on resume',
         (tester) async {
+      NotificationService().resetNotificationSettingQueueForTesting();
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await _pumpThroughStartup(
         tester,
@@ -220,6 +221,7 @@ void main() {
 
     testWidgets('persisted update failure remains actionable after cold start',
         (tester) async {
+      NotificationService().resetNotificationSettingQueueForTesting();
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await _pumpThroughStartup(
         tester,
@@ -265,6 +267,7 @@ void main() {
 
     testWidgets('conversation notification opens and tracks the matching chat',
         (tester) async {
+      NotificationService().resetNotificationSettingQueueForTesting();
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       SharedPreferences.setMockInitialValues({'data_format_version': 2});
       final dio = _createMockDio(_githubRelease('v0.2.13'));
@@ -369,6 +372,7 @@ void main() {
 
     testWidgets('post-update restart dialog follows the saved app locale',
         (tester) async {
+      NotificationService().resetNotificationSettingQueueForTesting();
       addTearDown(() {
         setPendingRestartInMemory(false);
         startupReadyNotifier.value = false;
@@ -420,6 +424,7 @@ void main() {
 
     testWidgets('shows update dialog on startup when new version available',
         (tester) async {
+      NotificationService().resetNotificationSettingQueueForTesting();
       final dio = _createMockDio(
         _githubRelease('v0.2.14',
             body: 'New features', assets: _allPlatformAssets('v0.2.14')),
@@ -438,6 +443,7 @@ void main() {
     testWidgets(
         'shows no dialog on startup when current version matches latest',
         (tester) async {
+      NotificationService().resetNotificationSettingQueueForTesting();
       final dio = _createMockDio(
         _githubRelease('v0.2.13'), // Same as the installed test version.
       );
@@ -450,6 +456,7 @@ void main() {
 
     testWidgets('shows no dialog on startup when version was skipped',
         (tester) async {
+      NotificationService().resetNotificationSettingQueueForTesting();
       final dio = _createMockDio(
         _githubRelease('v0.2.14'),
       );
@@ -464,6 +471,7 @@ void main() {
 
     testWidgets('shows no dialog on startup when API call fails',
         (tester) async {
+      NotificationService().resetNotificationSettingQueueForTesting();
       final dio = _createMockDio(
         _githubRelease('v0.2.14'),
         statusCode: 500,

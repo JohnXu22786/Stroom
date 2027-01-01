@@ -1124,6 +1124,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get updateDownloading => '업데이트 다운로드 중…';
 
   @override
+  String get updateVerifying => '업데이트 확인 중…';
+
+  @override
   String get updateCancelDownload => '다운로드 취소';
 
   @override
@@ -13655,6 +13658,9 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get updateDownloading => '업데이트 다운로드 중…';
+
+  @override
+  String get updateVerifying => '업데이트 확인 중…';
 
   @override
   String get updateCancelDownload => '다운로드 취소';

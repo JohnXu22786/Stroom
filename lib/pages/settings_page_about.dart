@@ -154,7 +154,15 @@ extension _SettingsPageAboutExt on _SettingsPageState {
                   await ref
                       .read(updateProvider.notifier)
                       .setAcceptPreRelease(value);
-                  if (mounted) await _checkForUpdate();
+                  final updateState = ref.read(updateProvider);
+                  if (mounted &&
+                      !updateState.isDownloading &&
+                      !updateState.isVerifying &&
+                      !updateState.downloadComplete &&
+                      updateState.downloadError == null &&
+                      !updateState.isInstalling) {
+                    await _checkForUpdate();
+                  }
                 },
                 activeThumbColor: Colors.orange,
               ),
@@ -278,6 +286,18 @@ extension _SettingsPageAboutExt on _SettingsPageState {
       );
     }
     final notifier = ref.read(updateProvider.notifier);
+    final beforeCheck = ref.read(updateProvider);
+    if (beforeCheck.isDownloading ||
+        beforeCheck.isVerifying ||
+        beforeCheck.downloadComplete ||
+        beforeCheck.isInstalling) {
+      feedback.dismiss();
+      if (identical(_updateCheckFeedback, feedback)) {
+        _updateCheckFeedback = null;
+      }
+      _showUpdateDialog();
+      return;
+    }
     await notifier.checkForUpdate();
     if (!identical(_updateCheckFeedback, feedback)) return;
     if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) {
@@ -286,6 +306,15 @@ extension _SettingsPageAboutExt on _SettingsPageState {
       return;
     }
     final state = ref.read(updateProvider);
+    if (state.isDownloading || state.isVerifying || state.downloadComplete ||
+        state.isInstalling) {
+      feedback.dismiss();
+      if (identical(_updateCheckFeedback, feedback)) {
+        _updateCheckFeedback = null;
+      }
+      _showUpdateDialog();
+      return;
+    }
 
     if (state.error == null) _updateCheckFeedback = null;
 
@@ -311,9 +340,7 @@ extension _SettingsPageAboutExt on _SettingsPageState {
     final strings = AppLocalizations.of(context)!;
     const networkPrefix = '网络错误: ';
     if (error.startsWith(networkPrefix)) {
-      return strings.aboutUpdateNetworkError(
-        error.substring(networkPrefix.length),
-      );
+      return strings.aboutUpdateCheckFailed;
     }
 
     final httpStatus = RegExp(r'^检查更新失败: HTTP (\d+)$').firstMatch(error);
@@ -336,22 +363,27 @@ extension _SettingsPageAboutExt on _SettingsPageState {
     );
   }
 
-  void _showUpdateDialog() {
-    if (_updateDialogOpen) return;
-    _updateDialogOpen = true;
-    ref.read(updateProvider.notifier).keepDownloadInForeground();
-    if (ref.read(notificationInboxProvider).any(
-          (item) => item.source == NotificationSource.appUpdate,
-        )) {
-      ref
-          .read(notificationInboxProvider.notifier)
-          .removeTarget(NotificationSource.appUpdate, 'app-update');
-    }
-    showDialog<void>(
-      context: context,
-      barrierDismissible: true,
-      builder: (context) => const UpdateDialog(),
-    ).whenComplete(() => _updateDialogOpen = false);
+  Future<void> _showUpdateDialog() async {
+    if (!mounted) return;
+    await UpdateDialogPresentation.show(
+      context,
+      beforeShow: () async {
+        ref.read(updateProvider.notifier).keepDownloadInForeground();
+        if (ref.read(notificationInboxProvider).any(
+              (item) => item.source == NotificationSource.appUpdate,
+            )) {
+          try {
+            await ref
+                .read(notificationInboxProvider.notifier)
+                .removeTarget(NotificationSource.appUpdate, 'app-update');
+          } catch (error) {
+            debugPrint(
+              '[SettingsPage] Could not clear update notification: $error',
+            );
+          }
+        }
+      },
+    );
   }
 
   void _showLicenseDialog() {

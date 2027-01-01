@@ -1762,6 +1762,16 @@ void main() {
 
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pump();
+    expect(
+      find.byKey(const ValueKey('notification-island-surface')),
+      findsOneWidget,
+      reason: 'resume presents the deferred event on the notification island',
+    );
+    expect(
+      find.byKey(const ValueKey('notification-banner-panel')),
+      findsNothing,
+      reason: 'resume does not open a durable banner directly',
+    );
     await tester.pump(const Duration(seconds: 2));
     expect(find.text('TTS ready'), findsOneWidget);
     await tester.pump(const Duration(seconds: 1));

@@ -1906,7 +1906,7 @@ abstract class AppLocalizations {
   /// No description provided for @appUpdateFailedTitle.
   ///
   /// In en, this message translates to:
-  /// **'Update download failed'**
+  /// **'Download failed'**
   String get appUpdateFailedTitle;
 
   /// No description provided for @appUpdateVerificationFailedTitle.
@@ -2022,6 +2022,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Downloading update…'**
   String get updateDownloading;
+
+  /// No description provided for @updateVerifying.
+  ///
+  /// In en, this message translates to:
+  /// **'Verifying update…'**
+  String get updateVerifying;
 
   /// No description provided for @updateCancelDownload.
   ///

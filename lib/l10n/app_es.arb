@@ -317,6 +317,7 @@
   "updateLatestBadge": "El último",
   "updateSelectVersion": "Seleccionar versión",
   "updateDownloading": "Descargando actualización…",
+  "updateVerifying": "Verificando actualización…",
   "updateCancelDownload": "Cancelar descarga",
   "updateDownloadInBackground": "Descargar en segundo plano",
   "updateCheckNetworkError": "Error de red: {details}",

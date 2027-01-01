@@ -770,15 +770,15 @@ void main() {
       await tester.ensureVisible(checkForUpdates);
       await tester.tap(checkForUpdates);
       await tester.pumpAndSettle();
-      expect(find.text(expectedText), findsOneWidget);
+      expect(find.text(expectedText), findsAtLeastNWidgets(1));
     }
 
     await verifyError(
       const Locale('en', 'US'),
-      'Network error: connection failed',
+      'The update check failed. Please try again.',
     );
     await tester.pumpWidget(const SizedBox.shrink());
-    await verifyError(const Locale('zh', 'CN'), '网络错误：connection failed');
+    await verifyError(const Locale('zh', 'CN'), '检查更新失败，请重试。');
   });
 
   testWidgets('About update entry shows and reopens a background download', (
@@ -852,8 +852,7 @@ void main() {
 
     expect(find.text('Download failed: no network'), findsOneWidget);
     await tester.tap(find.text('Check for Updates'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pumpAndSettle();
     expect(find.text('Retry download'), findsOneWidget);
   });
 

@@ -46,7 +46,6 @@ class SettingsPage extends ConsumerStatefulWidget {
 }
 
 class _SettingsPageState extends ConsumerState<SettingsPage> {
-  bool _updateDialogOpen = false;
   final ScrollController _scrollController = ScrollController();
   IslandFeedbackHandle? _updateCheckFeedback;
 

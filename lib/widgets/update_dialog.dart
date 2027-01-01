@@ -23,6 +23,50 @@ class UpdateDialog extends ConsumerStatefulWidget {
   ConsumerState<UpdateDialog> createState() => _UpdateDialogState();
 }
 
+/// Shares one modal lease across startup and Settings entry points.
+class UpdateDialogPresentation {
+  static bool _isOpen = false;
+  static Route<void>? _activeRoute;
+  static int _nextLease = 0;
+  static int? _activeLease;
+
+  static Future<bool> show(
+    BuildContext context, {
+    Future<void> Function()? beforeShow,
+  }) async {
+    if (_isOpen && _activeRoute != null && !_activeRoute!.isActive) {
+      _isOpen = false;
+      _activeRoute = null;
+      _activeLease = null;
+    }
+    if (_isOpen || !context.mounted) return false;
+    final lease = ++_nextLease;
+    _activeLease = lease;
+    _isOpen = true;
+    try {
+      await beforeShow?.call();
+      if (!context.mounted) return false;
+      final navigator = Navigator.of(context, rootNavigator: true);
+      final route = DialogRoute<void>(
+        context: context,
+        builder: (_) => const UpdateDialog(),
+        barrierDismissible: true,
+        barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+        themes: InheritedTheme.capture(from: context, to: navigator.context),
+      );
+      _activeRoute = route;
+      await navigator.push<void>(route);
+      return true;
+    } finally {
+      if (_activeLease == lease) {
+        _isOpen = false;
+        _activeRoute = null;
+        _activeLease = null;
+      }
+    }
+  }
+}
+
 class _UpdateDialogState extends ConsumerState<UpdateDialog> {
   final ScrollController _releaseNotesController = ScrollController();
 
@@ -46,22 +90,26 @@ class _UpdateDialogState extends ConsumerState<UpdateDialog> {
     final cs = Theme.of(context).colorScheme;
     final strings = AppLocalizations.of(context)!;
     final ready = state.downloadComplete && state.downloadError == null;
-    final headerTitle = state.isDownloading
-        ? strings.updateDownloading
+    final headerTitle = state.isVerifying
+        ? strings.updateVerifying
+        : state.isDownloading
+            ? strings.updateDownloading
+            : state.downloadError != null
+                ? strings.appUpdateFailedTitle
+                : ready
+                    ? strings.appUpdateReadyTitle
+                    : state.isInstalling
+                        ? strings.updateInstalling
+                        : strings.updateDialogTitle;
+    final headerIcon = state.isVerifying
+        ? Icons.fact_check
         : state.downloadError != null
-            ? strings.appUpdateFailedTitle
+            ? Icons.error_outline
             : ready
-                ? strings.appUpdateReadyTitle
-                : state.isInstalling
-                    ? strings.updateInstalling
-                    : strings.updateDialogTitle;
-    final headerIcon = state.downloadError != null
-        ? Icons.error_outline
-        : ready
-            ? Icons.check
-            : state.isDownloading
-                ? Icons.downloading
-                : Icons.system_update_alt;
+                ? Icons.check
+                : state.isDownloading
+                    ? Icons.downloading
+                    : Icons.system_update_alt;
     final availableWidth = MediaQuery.sizeOf(context).width - 48;
     final dialogWidth = math.min(520.0, availableWidth.clamp(0.0, 520.0));
 
@@ -116,7 +164,8 @@ class _UpdateDialogState extends ConsumerState<UpdateDialog> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                'v$appVersion → v${state.latestVersion ?? ''}',
+                'v${appVersion.replaceFirst(RegExp(r'^v'), '')} → '
+                'v${(state.latestVersion ?? '').replaceFirst(RegExp(r'^v'), '')}',
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
                       color: state.downloadError != null
@@ -488,11 +537,13 @@ class _UpdateDialogState extends ConsumerState<UpdateDialog> {
           Align(
             alignment: Alignment.center,
             child: Text(
-              switch (state.downloadTotalBytes) {
-                final int total when total > 0 =>
-                  '${_formatBytes(state.downloadReceivedBytes)} / ${_formatBytes(total)}  ·  ${(state.downloadProgress * 100).toInt()}%',
-                _ => _formatBytes(state.downloadReceivedBytes),
-              },
+              state.isVerifying
+                  ? AppLocalizations.of(context)!.updateVerifying
+                  : switch (state.downloadTotalBytes) {
+                      final int total when total > 0 =>
+                        '${_formatBytes(state.downloadReceivedBytes)} / ${_formatBytes(total)}  ·  ${(state.downloadProgress * 100).toInt()}%',
+                      _ => _formatBytes(state.downloadReceivedBytes),
+                    },
               style: TextStyle(
                 fontWeight: FontWeight.w600,
                 color: cs.primary,

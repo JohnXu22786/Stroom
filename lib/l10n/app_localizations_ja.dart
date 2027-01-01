@@ -1111,6 +1111,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get updateDownloading => 'アップデートをダウンロード中…';
 
   @override
+  String get updateVerifying => 'アップデートを検証中…';
+
+  @override
   String get updateCancelDownload => 'ダウンロードをキャンセル';
 
   @override
@@ -13651,6 +13654,9 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get updateDownloading => 'アップデートをダウンロード中…';
+
+  @override
+  String get updateVerifying => 'アップデートを検証中…';
 
   @override
   String get updateCancelDownload => 'ダウンロードをキャンセル';

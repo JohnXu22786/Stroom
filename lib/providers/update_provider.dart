@@ -40,6 +40,7 @@ class UpdateState {
 
   // Download fields
   final bool isDownloading;
+  final bool isVerifying;
   final double downloadProgress;
   final int downloadReceivedBytes;
   final int? downloadTotalBytes;
@@ -73,6 +74,7 @@ class UpdateState {
     this.error,
     this.updateAvailable = false,
     this.isDownloading = false,
+    this.isVerifying = false,
     this.downloadProgress = 0.0,
     this.downloadReceivedBytes = 0,
     this.downloadTotalBytes,
@@ -96,6 +98,7 @@ class UpdateState {
     bool clearError = false,
     bool? updateAvailable,
     bool? isDownloading,
+    bool? isVerifying,
     double? downloadProgress,
     int? downloadReceivedBytes,
     int? downloadTotalBytes,
@@ -119,6 +122,7 @@ class UpdateState {
       error: clearError ? null : error ?? this.error,
       updateAvailable: updateAvailable ?? this.updateAvailable,
       isDownloading: isDownloading ?? this.isDownloading,
+      isVerifying: isVerifying ?? this.isVerifying,
       downloadProgress: downloadProgress ?? this.downloadProgress,
       downloadReceivedBytes:
           downloadReceivedBytes ?? this.downloadReceivedBytes,
@@ -395,8 +399,23 @@ class UpdateNotifier extends StateNotifier<UpdateState> {
   /// 而是等待同一个在途检查完成并共享其结果。
   Future<void>? _inFlightCheck;
   bool _inFlightCheckManual = true;
+  int _checkGeneration = 0;
+
+  bool _checkMustYield(int generation, String? startingAttemptId) {
+    final protectedState = state.isDownloading ||
+        state.isVerifying ||
+        state.downloadComplete ||
+        state.isInstalling ||
+        state.updateAttemptId != startingAttemptId;
+    if (generation == _checkGeneration && protectedState && state.isChecking) {
+      state = state.copyWith(isChecking: false);
+    }
+    return generation != _checkGeneration || protectedState;
+  }
 
   Future<void> checkForUpdate({bool silent = false, bool manual = true}) async {
+    if (state.isDownloading || state.isVerifying || state.downloadComplete ||
+        state.isInstalling) return;
     if (state.isChecking) {
       // 已有检查在途：等待它完成（调用方随后读取 state 即可）。
       final existingCheckWasManual = _inFlightCheckManual;
@@ -413,9 +432,16 @@ class UpdateNotifier extends StateNotifier<UpdateState> {
       return;
     }
 
+    final generation = ++_checkGeneration;
+    final startingAttemptId = state.updateAttemptId;
     state = state.copyWith(isChecking: true, clearError: true);
 
-    final future = _performCheck(silent: silent, manual: manual);
+    final future = _performCheck(
+      silent: silent,
+      manual: manual,
+      generation: generation,
+      startingAttemptId: startingAttemptId,
+    );
     _inFlightCheck = future;
     _inFlightCheckManual = manual;
     try {
@@ -433,10 +459,18 @@ class UpdateNotifier extends StateNotifier<UpdateState> {
   Future<void> _performCheck({
     required bool silent,
     required bool manual,
+    required int generation,
+    required String? startingAttemptId,
   }) async {
     try {
-      await _checkForUpdates(silent: silent, manual: manual);
+      await _checkForUpdates(
+        silent: silent,
+        manual: manual,
+        generation: generation,
+        startingAttemptId: startingAttemptId,
+      );
     } catch (e) {
+      if (_checkMustYield(generation, startingAttemptId)) return;
       if (!silent) {
         state = state.copyWith(
           isChecking: false,
@@ -469,8 +503,11 @@ class UpdateNotifier extends StateNotifier<UpdateState> {
   Future<void> _checkForUpdates({
     required bool silent,
     required bool manual,
+    required int generation,
+    required String? startingAttemptId,
   }) async {
     final response = await _dio.get(_kAllReleasesUrl);
+    if (_checkMustYield(generation, startingAttemptId)) return;
     if (response.statusCode != 200) {
       if (!silent) {
         state = state.copyWith(
@@ -515,6 +552,7 @@ class UpdateNotifier extends StateNotifier<UpdateState> {
       // not prevent users from checking for updates from the recovery page.
       debugPrint('读取已跳过版本失败，继续检查更新: $e');
     }
+    if (_checkMustYield(generation, startingAttemptId)) return;
 
     // 优先使用 CD 构建时写入的发布时间（appReleaseTime）作为比较基准：
     // 该时间就是当前二进制对应的 release 发布时间，直接与 release 页面
@@ -746,6 +784,7 @@ class UpdateNotifier extends StateNotifier<UpdateState> {
         } catch (e) {
           debugPrint('保存可用更新信息失败: $e');
         }
+        if (_checkMustYield(generation, startingAttemptId)) return;
 
         state = UpdateState(
           acceptPreRelease: state.acceptPreRelease,
@@ -888,7 +927,9 @@ class UpdateNotifier extends StateNotifier<UpdateState> {
         if (cancelToken.isCancelled) throw cancelToken.cancelError!;
 
         if (response.statusCode == 200) {
+          state = state.copyWith(isVerifying: true);
           await _validateStagedPackage(stagedFile, fileName);
+          state = state.copyWith(isVerifying: false);
           await stagedFile.rename(filePath);
           published = true;
         }
@@ -908,6 +949,7 @@ class UpdateNotifier extends StateNotifier<UpdateState> {
         _downloadCancelToken = null;
         state = state.copyWith(
           isDownloading: false,
+          isVerifying: false,
           downloadInBackground: false,
           downloadError: _localizations().updateDownloadHttpFailed(
             response.statusCode.toString(),
@@ -928,6 +970,7 @@ class UpdateNotifier extends StateNotifier<UpdateState> {
       _downloadCancelToken = null;
       state = state.copyWith(
         isDownloading: false,
+        isVerifying: false,
         downloadProgress: 1.0,
         downloadReceivedBytes: downloadedBytes,
         downloadTotalBytes: downloadedBytes,
@@ -958,6 +1001,7 @@ class UpdateNotifier extends StateNotifier<UpdateState> {
       if (CancelToken.isCancel(e)) {
         state = state.copyWith(
           isDownloading: false,
+          isVerifying: false,
           downloadProgress: 0.0,
           downloadReceivedBytes: 0,
           clearDownloadTotalBytes: true,
@@ -972,6 +1016,7 @@ class UpdateNotifier extends StateNotifier<UpdateState> {
       final wasBackground = state.downloadInBackground;
       state = state.copyWith(
         isDownloading: false,
+        isVerifying: false,
         downloadInBackground: false,
         downloadError: _localizations().updateDownloadFailed(e),
       );
@@ -984,6 +1029,7 @@ class UpdateNotifier extends StateNotifier<UpdateState> {
       final wasBackground = state.downloadInBackground;
       state = state.copyWith(
         isDownloading: false,
+        isVerifying: false,
         downloadInBackground: false,
         downloadError: _localizations().updateDownloadFailed(e),
       );
