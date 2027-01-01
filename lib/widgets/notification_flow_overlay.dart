@@ -100,6 +100,11 @@ class _NotificationFlowOverlayState
   bool _ballHeld = false;
   bool _ballIdle = false;
   Timer? _ballIdleTimer;
+  Timer? _progressExitTimer;
+  bool _progressExit = false;
+  bool _progressBannerClosing = false;
+  bool _progressBannerTargetBall = false;
+  List<LongRunningOperation> _progressExitItems = const [];
   late final FocusNode _ballFocusNode;
   bool _hasBall = false;
   bool _pendingIsland = false;
@@ -180,8 +185,10 @@ class _NotificationFlowOverlayState
         };
         IslandFeedback.attach(navigator, _feedbackChangeCallback!);
       }
-      if (_mode == _OverlayMode.hidden &&
-          ref.read(notificationInboxProvider).isNotEmpty) {
+      final hasInbox = ref.read(notificationInboxProvider).isNotEmpty;
+      final hasProgress = ref.read(inAppNotificationsEnabledProvider) &&
+          ref.read(longRunningProgressProvider).isNotEmpty;
+      if (_mode == _OverlayMode.hidden && (hasInbox || hasProgress)) {
         setState(() => _mode = _OverlayMode.ball);
         _armBallIdleTimer();
       }
@@ -321,6 +328,12 @@ class _NotificationFlowOverlayState
   }
 
   void _hidePreview() {
+    _progressExitTimer?.cancel();
+    _progressExitTimer = null;
+    _progressExit = false;
+    _progressBannerClosing = false;
+    _progressBannerTargetBall = false;
+    _progressExitItems = const [];
     _flight.reset();
     _islandEntry.stop();
     _islandEntry.value = 1;
@@ -331,9 +344,10 @@ class _NotificationFlowOverlayState
     _previewPayload = null;
     _dwellTimer?.cancel();
     _dwellTimer = null;
-    _mode = ref.read(notificationInboxProvider).isEmpty
-        ? _OverlayMode.hidden
-        : _OverlayMode.ball;
+    final hasInbox = ref.read(notificationInboxProvider).isNotEmpty;
+    final hasProgress = ref.read(inAppNotificationsEnabledProvider) &&
+        ref.read(longRunningProgressProvider).isNotEmpty;
+    _mode = hasInbox || hasProgress ? _OverlayMode.ball : _OverlayMode.hidden;
     if (_mode == _OverlayMode.ball) _armBallIdleTimer();
     if (ref.read(notificationPreviewProvider)) {
       ref.read(notificationPreviewProvider.notifier).state = false;
@@ -385,6 +399,7 @@ class _NotificationFlowOverlayState
 
   bool get _ballIdleBlocked {
     if (_previewActive ||
+        _progressExit ||
         widget.hasActiveTaskProgress ||
         ref.read(longRunningProgressProvider).isNotEmpty ||
         _ballHovered ||
@@ -409,11 +424,19 @@ class _NotificationFlowOverlayState
     _ballIdleTimer?.cancel();
     _ballIdleTimer = null;
     if (!mounted || _ballIdleBlocked) return;
-    _ballIdleTimer = Timer(_ballIdleDwell, () {
+    // Reading progress above can flush a provider update and re-enter this
+    // method through its listener. Cancel that timer before replacing it.
+    _ballIdleTimer?.cancel();
+    late final Timer timer;
+    timer = Timer(_ballIdleDwell, () {
+      if (!identical(_ballIdleTimer, timer)) return;
       _ballIdleTimer = null;
-      if (!mounted || _ballIdleBlocked || _ballIdle) return;
+      if (!mounted || _ballIdleBlocked || _ballIdle || _ballIdleTimer != null) {
+        return;
+      }
       setState(() => _ballIdle = true);
     });
+    _ballIdleTimer = timer;
   }
 
   void _fly() {
@@ -580,10 +603,15 @@ class _NotificationFlowOverlayState
 
   void _collapseBanner() {
     if (!_previewActive && ref.read(notificationInboxProvider).isEmpty) {
+      final progress = ref.read(longRunningProgressProvider);
+      if (progress.isNotEmpty &&
+          ref.read(inAppNotificationsEnabledProvider) &&
+          _mode == _OverlayMode.banner) {
+        _collapseProgressBanner();
+        return;
+      }
       setState(() {
-        _mode = ref.read(longRunningProgressProvider).isEmpty
-            ? _OverlayMode.hidden
-            : _OverlayMode.ball;
+        _mode = progress.isEmpty ? _OverlayMode.hidden : _OverlayMode.ball;
       });
       _refreshDeferredFeedback();
       return;
@@ -646,6 +674,107 @@ class _NotificationFlowOverlayState
     } else {
       _surfaceMorph.forward(from: 0);
     }
+  }
+
+  void _collapseProgressBanner() {
+    _progressExitTimer?.cancel();
+    _progressExitItems = const [];
+    setState(() {
+      _progressBannerClosing = true;
+      _progressBannerTargetBall = true;
+    });
+    late final Timer timer;
+    timer = Timer(
+      MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 220),
+      () {
+        if (!identical(_progressExitTimer, timer)) return;
+        _progressExitTimer = null;
+        if (!mounted) return;
+        final hasProgress = ref.read(inAppNotificationsEnabledProvider) &&
+            ref.read(longRunningProgressProvider).isNotEmpty;
+        final hasInbox = ref.read(notificationInboxProvider).isNotEmpty;
+        setState(() {
+          _mode =
+              hasProgress || hasInbox ? _OverlayMode.ball : _OverlayMode.hidden;
+          _progressBannerClosing = false;
+          _progressBannerTargetBall = false;
+          _progressExitItems = const [];
+        });
+        if (hasProgress || hasInbox) _wakeBall();
+        _refreshDeferredFeedback();
+      },
+    );
+    _progressExitTimer = timer;
+  }
+
+  void _exitProgressSurface([
+    List<LongRunningOperation> lastProgress = const [],
+  ]) {
+    if (_mode == _OverlayMode.banner) {
+      _progressExitTimer?.cancel();
+      _progressExitItems = lastProgress;
+      setState(() {
+        _progressBannerClosing = true;
+        _progressBannerTargetBall = false;
+      });
+      late final Timer timer;
+      timer = Timer(
+        MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 220),
+        () {
+          if (!identical(_progressExitTimer, timer)) return;
+          _progressExitTimer = null;
+          if (!mounted ||
+              ref.read(longRunningProgressProvider).isNotEmpty ||
+              ref.read(notificationInboxProvider).isNotEmpty) {
+            return;
+          }
+          setState(() {
+            _mode = _OverlayMode.hidden;
+            _progressBannerClosing = false;
+            _progressBannerTargetBall = false;
+            _progressExitItems = const [];
+          });
+          _refreshDeferredFeedback();
+        },
+      );
+      _progressExitTimer = timer;
+      return;
+    }
+    if (_progressExit) return;
+    _cancelSurfaceMorph();
+    _progressExitTimer?.cancel();
+    _progressExitItems = lastProgress;
+    _storedCount = 0;
+    setState(() {
+      _mode = _OverlayMode.ball;
+      _progressExit = true;
+    });
+    late final Timer timer;
+    timer = Timer(
+      MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 220),
+      () {
+        if (!identical(_progressExitTimer, timer)) return;
+        _progressExitTimer = null;
+        if (!mounted ||
+            ref.read(longRunningProgressProvider).isNotEmpty ||
+            ref.read(notificationInboxProvider).isNotEmpty) {
+          return;
+        }
+        setState(() {
+          _mode = _OverlayMode.hidden;
+          _progressExit = false;
+          _progressExitItems = const [];
+        });
+        _refreshDeferredFeedback();
+      },
+    );
+    _progressExitTimer = timer;
   }
 
   double _collapseHeaderAlignmentOffset(TextDirection textDirection) {
@@ -729,7 +858,9 @@ class _NotificationFlowOverlayState
         height: bounds.height,
         child: _buildBanner(
           items,
-          ref.read(longRunningProgressProvider),
+          ref.read(longRunningProgressProvider).isNotEmpty
+              ? ref.read(longRunningProgressProvider)
+              : _progressExitItems,
           strings,
           colorScheme,
           size,
@@ -987,6 +1118,7 @@ class _NotificationFlowOverlayState
   Widget build(BuildContext context) {
     final inbox = ref.watch(notificationInboxProvider);
     final progress = ref.watch(longRunningProgressProvider);
+    final displayProgress = progress.isNotEmpty ? progress : _progressExitItems;
     final preview = ref.watch(notificationPreviewProvider);
     ref.watch(notificationAnnouncementProvider);
     ref.watch(notificationBannerRequestProvider);
@@ -1007,6 +1139,12 @@ class _NotificationFlowOverlayState
 
     ref.listen(inAppNotificationsEnabledProvider, (previous, enabled) {
       if (!enabled && !_previewActive) {
+        _progressExitTimer?.cancel();
+        _progressExitTimer = null;
+        _progressExit = false;
+        _progressBannerClosing = false;
+        _progressBannerTargetBall = false;
+        _progressExitItems = const [];
         _flight.reset();
         _islandEntry.stop();
         _islandEntry.value = 1;
@@ -1053,31 +1191,52 @@ class _NotificationFlowOverlayState
         _flight.reset();
         _cancelBallStatus();
         _pendingIsland = false;
+        final hasProgress = ref.read(inAppNotificationsEnabledProvider) &&
+            ref.read(longRunningProgressProvider).isNotEmpty;
+        final keepBanner = _mode == _OverlayMode.banner;
         _storedCount = 0;
-        final hasProgress = ref.read(longRunningProgressProvider).isNotEmpty;
-        setState(() {
-          if (_mode != _OverlayMode.banner || !hasProgress) {
-            _mode = hasProgress ? _OverlayMode.ball : _OverlayMode.hidden;
-          }
-        });
+        setState(() => _mode = _OverlayMode.hidden);
+        if (hasProgress) {
+          _mode = keepBanner ? _OverlayMode.banner : _OverlayMode.ball;
+        }
         _refreshDeferredFeedback();
       } else if (!_previewActive &&
           previous?.isEmpty == true &&
           next.isNotEmpty) {
-        setState(() => _mode = _OverlayMode.ball);
+        _progressExitTimer?.cancel();
+        _progressExitTimer = null;
+        _progressBannerClosing = false;
+        _progressBannerTargetBall = false;
+        _progressExitItems = const [];
+        setState(() {
+          _progressExit = false;
+          _mode = _OverlayMode.ball;
+        });
         _wakeBall();
       }
     });
     ref.listen(longRunningProgressProvider, (previous, next) {
       final enabled = ref.read(inAppNotificationsEnabledProvider);
-      if (next.isNotEmpty && enabled && _mode == _OverlayMode.hidden) {
-        setState(() => _mode = _OverlayMode.ball);
+      if (next.isNotEmpty && enabled) {
+        _progressExitTimer?.cancel();
+        _progressExitTimer = null;
+        final keepBanner =
+            _mode == _OverlayMode.banner && _progressBannerClosing;
+        if (_mode == _OverlayMode.hidden || _progressExit || keepBanner) {
+          setState(() {
+            _mode = keepBanner ? _OverlayMode.banner : _OverlayMode.ball;
+            _progressExit = false;
+            _progressBannerClosing = false;
+            _progressBannerTargetBall = false;
+            _progressExitItems = const [];
+          });
+        }
       } else if (next.isEmpty &&
+          enabled &&
           ref.read(notificationInboxProvider).isEmpty &&
           !_previewActive &&
           (_mode == _OverlayMode.ball || _mode == _OverlayMode.banner)) {
-        _cancelSurfaceMorph();
-        setState(() => _mode = _OverlayMode.hidden);
+        _exitProgressSurface(previous ?? const []);
       }
       if (next.isNotEmpty && enabled) {
         _ballIdleTimer?.cancel();
@@ -1094,8 +1253,11 @@ class _NotificationFlowOverlayState
     }
 
     if (!_feedbackShowing &&
+        !_progressExit &&
         ((_mode == _OverlayMode.hidden && !_morphActive) ||
-            (items.isEmpty && progress.isEmpty))) {
+            (items.isEmpty &&
+                displayProgress.isEmpty &&
+                !_progressBannerClosing))) {
       return const SizedBox.shrink();
     }
 
@@ -1132,25 +1294,32 @@ class _NotificationFlowOverlayState
               child: GestureDetector(
                 behavior: HitTestBehavior.translucent,
                 onTap: _collapseBanner,
-                child: ColoredBox(
-                  color: Colors.black.withValues(alpha: .08),
-                  child: Align(
-                    alignment: Alignment.topCenter,
-                    child: Padding(
-                      padding: EdgeInsets.only(top: bannerTop),
-                      child: GestureDetector(
-                        onTap: () {},
-                        child: KeyedSubtree(
-                          key: const ValueKey('notification-banner-panel'),
+                child: AnimatedOpacity(
+                  opacity: _progressBannerClosing ? 0 : 1,
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  child: ColoredBox(
+                    color: Colors.black.withValues(alpha: .08),
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: Padding(
+                        padding: EdgeInsets.only(top: bannerTop),
+                        child: GestureDetector(
+                          onTap: () {},
                           child: KeyedSubtree(
-                            key: _bannerMeasureKey,
-                            child: _buildBanner(
-                              items,
-                              progress,
-                              strings,
-                              colorScheme,
-                              size,
-                              bottomInset,
+                            key: const ValueKey('notification-banner-panel'),
+                            child: KeyedSubtree(
+                              key: _bannerMeasureKey,
+                              child: _buildBanner(
+                                items,
+                                displayProgress,
+                                strings,
+                                colorScheme,
+                                size,
+                                bottomInset,
+                              ),
                             ),
                           ),
                         ),
@@ -1158,6 +1327,29 @@ class _NotificationFlowOverlayState
                     ),
                   ),
                 ),
+              ),
+            ),
+          if (_mode == _OverlayMode.banner &&
+              _progressBannerClosing &&
+              _progressBannerTargetBall)
+            Positioned(
+              left: ballLeft,
+              top: ballTop,
+              width: _ballSize,
+              height: _ballSize,
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: 1),
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 220),
+                builder: (context, opacity, child) => Opacity(
+                  opacity: opacity,
+                  child: Transform.scale(
+                    scale: .72 + .28 * opacity,
+                    child: child,
+                  ),
+                ),
+                child: _buildBall(0, colorScheme, displayProgress),
               ),
             ),
           if (_morphActive && _morphToBanner)
@@ -1172,7 +1364,7 @@ class _NotificationFlowOverlayState
                       key: _bannerMeasureKey,
                       child: _buildBanner(
                         morphItems,
-                        progress,
+                        displayProgress,
                         strings,
                         colorScheme,
                         size,
@@ -1199,7 +1391,7 @@ class _NotificationFlowOverlayState
                       shape: BoxShape.circle,
                     ),
                     child: _hasBall
-                        ? _buildBall(_storedCount, colorScheme, progress)
+                        ? _buildBall(_storedCount, colorScheme, displayProgress)
                         : const Icon(Icons.notifications_outlined),
                   ),
                 ),
@@ -1378,71 +1570,88 @@ class _NotificationFlowOverlayState
                         _refreshDeferredFeedback();
                       }
                     },
-                    child: _withBallInteractions(
-                      island: island,
-                      child: AnimatedContainer(
-                        key: island
-                            ? const ValueKey('notification-island-surface')
-                            : const ValueKey('notification-ball-shell'),
+                    child: AnimatedOpacity(
+                      opacity: _progressExit ? 0 : 1,
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 220),
+                      curve: Curves.easeOutCubic,
+                      child: AnimatedScale(
+                        scale: _progressExit ? .72 : 1,
                         duration: MediaQuery.disableAnimationsOf(context)
                             ? Duration.zero
                             : const Duration(milliseconds: 220),
-                        curve: Curves.easeOutCubic,
-                        decoration: BoxDecoration(
-                          color: _mode == _OverlayMode.island
-                              ? colorScheme.surfaceContainerHigh.withValues(
-                                  alpha: entering ? surfaceSmooth : 1,
-                                )
-                              : _ballIdle
-                                  ? colorScheme.surfaceContainerHigh
-                                  : colorScheme.primaryContainer,
-                          borderRadius: BorderRadius.circular(island ? 32 : 28),
-                          border: Border.all(
-                            color: _ballFocused
-                                ? colorScheme.primary
-                                : colorScheme.outlineVariant.withValues(
-                                    alpha: entering ? surfaceSmooth : 1,
-                                  ),
-                            width: _ballFocused ? 2 : 1,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(
-                                alpha: entering
-                                    ? .16 * raw
-                                    : (_ballIdle ? .06 : .16),
+                        curve: Curves.easeInCubic,
+                        child: _withBallInteractions(
+                          island: island,
+                          child: AnimatedContainer(
+                            key: island
+                                ? const ValueKey('notification-island-surface')
+                                : const ValueKey('notification-ball-shell'),
+                            duration: MediaQuery.disableAnimationsOf(context)
+                                ? Duration.zero
+                                : const Duration(milliseconds: 220),
+                            curve: Curves.easeOutCubic,
+                            decoration: BoxDecoration(
+                              color: _mode == _OverlayMode.island
+                                  ? colorScheme.surfaceContainerHigh.withValues(
+                                      alpha: entering ? surfaceSmooth : 1,
+                                    )
+                                  : _ballIdle
+                                      ? colorScheme.surfaceContainerHigh
+                                      : colorScheme.primaryContainer,
+                              borderRadius:
+                                  BorderRadius.circular(island ? 32 : 28),
+                              border: Border.all(
+                                color: _ballFocused
+                                    ? colorScheme.primary
+                                    : colorScheme.outlineVariant.withValues(
+                                        alpha: entering ? surfaceSmooth : 1,
+                                      ),
+                                width: _ballFocused ? 2 : 1,
                               ),
-                              blurRadius: _ballIdle ? 8 : 16,
-                              offset: const Offset(0, 4),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(
+                                    alpha: entering
+                                        ? .16 * raw
+                                        : (_ballIdle ? .06 : .16),
+                                  ),
+                                  blurRadius: _ballIdle ? 8 : 16,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
-                        child: island
-                            ? ClipRect(
-                                child: Opacity(
-                                  opacity: contentOpacity,
-                                  alwaysIncludeSemantics: true,
-                                  child: OverflowBox(
-                                    alignment: Alignment.center,
-                                    minWidth: islandWidth,
-                                    maxWidth: islandWidth,
-                                    minHeight: _islandHeight,
-                                    maxHeight: _islandHeight,
-                                    child: SizedBox(
-                                      width: islandWidth,
-                                      height: _islandHeight,
-                                      child: _buildIsland(
-                                        items,
-                                        colorScheme,
-                                        strings,
-                                        animateStatus: false,
-                                        entryProgress: entering ? raw : null,
+                            child: island
+                                ? ClipRect(
+                                    child: Opacity(
+                                      opacity: contentOpacity,
+                                      alwaysIncludeSemantics: true,
+                                      child: OverflowBox(
+                                        alignment: Alignment.center,
+                                        minWidth: islandWidth,
+                                        maxWidth: islandWidth,
+                                        minHeight: _islandHeight,
+                                        maxHeight: _islandHeight,
+                                        child: SizedBox(
+                                          width: islandWidth,
+                                          height: _islandHeight,
+                                          child: _buildIsland(
+                                            items,
+                                            colorScheme,
+                                            strings,
+                                            animateStatus: false,
+                                            entryProgress:
+                                                entering ? raw : null,
+                                          ),
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                ),
-                              )
-                            : _buildBall(items.length, colorScheme, progress),
+                                  )
+                                : _buildBall(
+                                    items.length, colorScheme, displayProgress),
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -1572,7 +1781,7 @@ class _NotificationFlowOverlayState
                                       ? _buildBall(
                                           items.length,
                                           colorScheme,
-                                          ref.read(longRunningProgressProvider),
+                                          displayProgress,
                                         )
                                       : _buildIsland(
                                           items,
@@ -1804,10 +2013,16 @@ class _NotificationFlowOverlayState
                       key: const ValueKey('notification-ball-bell'),
                       opacity: statusPayload == null ? 1 : 1 - statusOpacity,
                       child: Icon(
-                        Icons.notifications_active,
+                        statusPayload == null && progress.isNotEmpty
+                            ? _progressIcon(progress.last.title)
+                            : Icons.notifications_active,
                         color: _ballIdle
                             ? colorScheme.onSurface
                             : colorScheme.onPrimaryContainer,
+                        semanticLabel: progress.isNotEmpty
+                            ? _progressLabel(
+                                AppLocalizations.of(context)!, progress.last)
+                            : null,
                       ),
                     ),
                     if (statusPayload case final payload?)
@@ -1964,12 +2179,8 @@ class _NotificationFlowOverlayState
                   for (final operation in progress)
                     ListTile(
                       key: ValueKey('notification-progress-${operation.id}'),
-                      leading: Icon(
-                        operation.progress == null
-                            ? Icons.sync_alt
-                            : Icons.downloading,
-                        color: colorScheme.primary,
-                      ),
+                      leading: Icon(_progressIcon(operation.title),
+                          color: colorScheme.primary),
                       title: Text(_progressLabel(strings, operation)),
                     ),
                   if (_newItemsCount > 0)
@@ -2091,6 +2302,11 @@ class _NotificationFlowOverlayState
         : '$title, $phase, ${(percentage * 100).round()}%';
   }
 
+  IconData _progressIcon(LongRunningOperationTitle title) => switch (title) {
+        LongRunningOperationTitle.audioTranscription => Icons.mic_none,
+        LongRunningOperationTitle.updateDownload => Icons.system_update_alt,
+      };
+
   @override
   void dispose() {
     final navigator = _feedbackNavigator;
@@ -2109,6 +2325,7 @@ class _NotificationFlowOverlayState
     _avoidanceMotionTimer?.cancel();
     _dwellTimer?.cancel();
     _ballIdleTimer?.cancel();
+    _progressExitTimer?.cancel();
     super.dispose();
   }
 }
@@ -2498,15 +2715,12 @@ class _ProgressRingPainter extends CustomPainter {
     final rect = Offset.zero & size;
     final radius = (size.shortestSide - 5) / 2;
     final ring = Paint()
-      ..color = color
+      ..color = color.withValues(alpha: .34)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2
       ..strokeCap = StrokeCap.round;
-    if (progress == null) {
-      canvas.drawCircle(rect.center, radius, ring);
-    } else {
-      ring.color = color.withValues(alpha: .34);
-      canvas.drawCircle(rect.center, radius, ring);
+    canvas.drawCircle(rect.center, radius, ring);
+    if (progress != null) {
       ring.color = color;
       canvas.drawArc(
         Rect.fromCircle(center: rect.center, radius: radius),
