@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter_riverpod/flutter_riverpod.dart'
     show Provider, ProviderContainer;
 import 'package:flutter_riverpod/legacy.dart';
@@ -13,10 +14,241 @@ import '../services/notification_service.dart';
 // ============================================================================
 
 const _notificationInboxKey = 'in_app_notification_events_v1';
+const _notificationReadArchiveKey = 'in_app_notification_read_archive_v1';
+const _notificationReadTransactionKey = 'in_app_notification_read_txn_v1';
+
+final notificationReadArchiveProvider = StateNotifierProvider<
+    NotificationReadArchiveNotifier, List<NotificationReadRecord>>(
+  (ref) => NotificationReadArchiveNotifier(),
+);
+
+@immutable
+class NotificationReadRecord {
+  const NotificationReadRecord({
+    required this.eventId,
+    required this.source,
+    required this.targetId,
+    required this.succeeded,
+    required this.readAt,
+  });
+
+  final String eventId;
+  final NotificationSource source;
+  final String targetId;
+  final bool succeeded;
+  final DateTime readAt;
+
+  String get identityKey => '${source.name}:$eventId';
+
+  Map<String, Object?> toJson() => {
+        'eventId': eventId,
+        'source': source.name,
+        'targetId': targetId,
+        'succeeded': succeeded,
+        'readAt': readAt.millisecondsSinceEpoch,
+      };
+
+  static NotificationReadRecord? fromJson(Object? value) {
+    if (value is! Map) return null;
+    final eventId = value['eventId'];
+    final sourceName = value['source'];
+    final targetId = value['targetId'];
+    final succeeded = value['succeeded'];
+    final readAt = value['readAt'];
+    final source =
+        NotificationSource.values.where((item) => item.name == sourceName);
+    if (eventId is! String ||
+        !_isArchiveId(eventId) ||
+        targetId is! String ||
+        !_isArchiveId(targetId) ||
+        sourceName is! String ||
+        source.isEmpty ||
+        source.single == NotificationSource.unknown ||
+        succeeded is! bool ||
+        readAt is! int) {
+      return null;
+    }
+    return NotificationReadRecord(
+      eventId: eventId,
+      source: source.single,
+      targetId: targetId,
+      succeeded: succeeded,
+      readAt: DateTime.fromMillisecondsSinceEpoch(readAt),
+    );
+  }
+}
+
+bool _isArchiveId(String value) =>
+    value.length <= 512 && RegExp(r'^[-A-Za-z0-9._:]+$').hasMatch(value);
+
+class NotificationReadArchiveNotifier
+    extends StateNotifier<List<NotificationReadRecord>> {
+  NotificationReadArchiveNotifier() : super(const []);
+
+  Future<void> _mutationQueue = Future<void>.value();
+
+  Future<void> load() => _enqueue(() async {
+        await _recoverPendingTransaction();
+        final prefs = await SharedPreferences.getInstance();
+        final encoded = prefs.getString(_notificationReadArchiveKey);
+        final records = <NotificationReadRecord>[];
+        final seen = <String>{};
+        if (encoded != null) {
+          try {
+            final decoded = jsonDecode(encoded);
+            if (decoded is List) {
+              for (final row in decoded) {
+                final record = NotificationReadRecord.fromJson(row);
+                if (record != null && seen.add(record.identityKey)) {
+                  records.add(record);
+                }
+              }
+            }
+          } catch (_) {
+            // A malformed archive should not prevent the notification page opening.
+          }
+        }
+        records.sort((a, b) => b.readAt.compareTo(a.readAt));
+        state = List.unmodifiable(records.take(100));
+        if (encoded != null &&
+            encoded !=
+                jsonEncode(state.map((item) => item.toJson()).toList())) {
+          await _persist(state);
+        }
+      });
+
+  Future<bool> clear() => _enqueue(() async {
+        final recoveredPendingTransaction = await _recoverPendingTransaction();
+        await _persist(const []);
+        state = const [];
+        return recoveredPendingTransaction;
+      });
+
+  Future<void> retainTargetsBySource(
+    Map<NotificationSource, Set<String>> validTargets,
+  ) =>
+      _enqueue(() async {
+        final next = state
+            .where((item) =>
+                validTargets[item.source]?.contains(item.targetId) ?? false)
+            .toList(growable: false);
+        if (next.length == state.length) return;
+        await _persist(next);
+        state = List.unmodifiable(next);
+      });
+
+  Future<void> recordBatchAfterInboxWrite(
+    Iterable<NotificationReadRecord> records,
+    List<NotificationPayload> nextInbox,
+  ) =>
+      _enqueue(() async {
+        final merged = <String, NotificationReadRecord>{
+          for (final item in records) item.identityKey: item,
+          for (final item in state) item.identityKey: item,
+        };
+        final next = merged.values.toList()
+          ..sort((a, b) => b.readAt.compareTo(a.readAt));
+        final bounded =
+            List<NotificationReadRecord>.unmodifiable(next.take(100));
+        final prefs = await SharedPreferences.getInstance();
+        final previousInbox = prefs.getString(_notificationInboxKey);
+        final previousArchive = prefs.getString(_notificationReadArchiveKey);
+        final inboxJson =
+            jsonEncode(nextInbox.map((item) => item.toJson()).toList());
+        final archiveJson =
+            jsonEncode(bounded.map((item) => item.toJson()).toList());
+        final journalJson = jsonEncode({
+          'inbox': inboxJson,
+          'archive': archiveJson,
+        });
+        if (!await prefs.setString(
+            _notificationReadTransactionKey, journalJson)) {
+          throw StateError(
+              'Could not prepare the notification read transaction.');
+        }
+        try {
+          await _writeString(prefs, _notificationReadArchiveKey, archiveJson);
+          await _writeString(prefs, _notificationInboxKey, inboxJson);
+          await _removeJournal(prefs);
+        } catch (error) {
+          try {
+            await _writeString(
+              prefs,
+              _notificationReadArchiveKey,
+              previousArchive,
+            );
+            await _writeString(prefs, _notificationInboxKey, previousInbox);
+            await _removeJournal(prefs);
+          } catch (_) {
+            // Keep the journal so the next archive load can finish the commit.
+          }
+          rethrow;
+        }
+        state = bounded;
+      });
+
+  Future<bool> _recoverPendingTransaction() async {
+    final prefs = await SharedPreferences.getInstance();
+    final journal = prefs.getString(_notificationReadTransactionKey);
+    if (journal == null) return false;
+    final decoded = jsonDecode(journal);
+    if (decoded is! Map ||
+        decoded['inbox'] is! String ||
+        decoded['archive'] is! String) {
+      await _removeJournal(prefs);
+      return false;
+    }
+    await _writeString(
+        prefs, _notificationInboxKey, decoded['inbox'] as String);
+    await _writeString(
+        prefs, _notificationReadArchiveKey, decoded['archive'] as String);
+    await _removeJournal(prefs);
+    return true;
+  }
+
+  Future<void> _removeJournal(SharedPreferences prefs) async {
+    if (!await prefs.remove(_notificationReadTransactionKey)) {
+      throw StateError('Could not finish the notification read transaction.');
+    }
+  }
+
+  Future<void> _writeString(
+    SharedPreferences prefs,
+    String key,
+    String? value,
+  ) async {
+    final success = value == null
+        ? await prefs.remove(key)
+        : await prefs.setString(key, value);
+    if (!success) throw StateError('Could not persist notification state.');
+  }
+
+  Future<T> _enqueue<T>(Future<T> Function() action) {
+    final previous = _mutationQueue.catchError((_) {});
+    final result = previous.then((_) => action());
+    _mutationQueue = result.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace _) {},
+    );
+    return result;
+  }
+
+  Future<void> _persist(List<NotificationReadRecord> records) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!await prefs.setString(
+      _notificationReadArchiveKey,
+      jsonEncode(records.map((item) => item.toJson()).toList()),
+    )) {
+      throw StateError('Could not persist the notification read archive.');
+    }
+  }
+}
 
 final notificationInboxProvider =
     StateNotifierProvider<NotificationInboxNotifier, List<NotificationPayload>>(
-  (ref) => NotificationInboxNotifier(),
+  (ref) => NotificationInboxNotifier(
+    ref.read(notificationReadArchiveProvider.notifier),
+  ),
 );
 
 /// Incremented only for foreground events. Restored unread items appear as a
@@ -119,7 +351,9 @@ void markTaskNotificationsRead(
 
 class NotificationInboxNotifier
     extends StateNotifier<List<NotificationPayload>> {
-  NotificationInboxNotifier() : super(const []);
+  NotificationInboxNotifier(this._archive) : super(const []);
+
+  final NotificationReadArchiveNotifier _archive;
 
   Future<void> _mutationQueue = Future<void>.value();
 
@@ -128,6 +362,7 @@ class NotificationInboxNotifier
     Map<NotificationSource, Set<String>>? validTargetsBySource,
   }) =>
       _enqueue(() async {
+        await _archive.load();
         final prefs = await SharedPreferences.getInstance();
         final encoded = prefs.getString(_notificationInboxKey);
         final restored = <NotificationPayload>[];
@@ -170,6 +405,9 @@ class NotificationInboxNotifier
           await _persist(state);
         }
         await _cancelSystemNotifications(invalidTargets);
+        if (validTargetsBySource != null) {
+          await _archive.retainTargetsBySource(validTargetsBySource);
+        }
       });
 
   bool _hasValidTarget(
@@ -203,10 +441,13 @@ class NotificationInboxNotifier
             await _cancelSystemNotifications(removed);
           }
         } finally {
-          // OS-only notices must still be pruned if inbox persistence fails.
-          await NotificationService().retainSystemNotificationTargetsBySource(
-            validTargets,
-          );
+          try {
+            await _archive.retainTargetsBySource(validTargets);
+          } finally {
+            // OS-only notices must still be pruned if either store fails.
+            await NotificationService()
+                .retainSystemNotificationTargetsBySource(validTargets);
+          }
         }
       });
 
@@ -295,7 +536,9 @@ class NotificationInboxNotifier
         if (removed.isEmpty) return;
         final next = state.where((item) => !removed.contains(item)).toList();
         if (next.length == state.length) return;
-        await _persist(next);
+        final records =
+            removed.map(_recordFor).whereType<NotificationReadRecord>();
+        await _archive.recordBatchAfterInboxWrite(records, next);
         state = List.unmodifiable(next);
         await _cancelSystemNotifications(removed);
       });
@@ -307,7 +550,11 @@ class NotificationInboxNotifier
       if (ids.isEmpty) return;
       final removed = state.where((e) => ids.contains(e.identityKey)).toList();
       final next = state.where((e) => !ids.contains(e.identityKey)).toList();
-      await _persist(next);
+      final records =
+          removed.map(_recordFor).whereType<NotificationReadRecord>();
+      // Records are committed as a group with the inbox snapshot. The archive
+      // notifier serializes clears and other archive writes against this batch.
+      await _archive.recordBatchAfterInboxWrite(records, next);
       state = List.unmodifiable(next);
       await _cancelSystemNotifications(removed);
     });
@@ -343,6 +590,21 @@ class NotificationInboxNotifier
         // The inbox read state is authoritative even when an OS cancel fails.
       }
     }
+  }
+
+  NotificationReadRecord? _recordFor(NotificationPayload payload) {
+    if (payload.source == NotificationSource.unknown ||
+        !_isArchiveId(payload.eventId) ||
+        !_isArchiveId(payload.targetId)) {
+      return null;
+    }
+    return NotificationReadRecord(
+      eventId: payload.eventId,
+      source: payload.source,
+      targetId: payload.targetId,
+      succeeded: payload.success,
+      readAt: DateTime.now(),
+    );
   }
 
   Future<void> _cancelSystemNotificationsForTarget(
