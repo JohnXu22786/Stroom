@@ -478,7 +478,7 @@ jobs:
           CHROME_EXECUTABLE: ${{ steps.setup-chrome.outputs.chrome-path }}
       - name: Run unified directory cutover regressions in Chrome
         if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.group == 'builtin-app-files' }}
-        run: flutter test --reporter expanded --platform chrome test/services/unified_directory_cutover_web_test.dart
+        run: flutter test --reporter expanded --platform chrome test/services/unified_directory_cutover_web_test.dart test/utils/startup_migration_lock_web_test.dart
         env:
           CHROME_EXECUTABLE: ${{ steps.setup-chrome.outputs.chrome-path }}
       - name: Run browser context menu regressions in Chrome

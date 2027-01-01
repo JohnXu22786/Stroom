@@ -673,14 +673,16 @@ class DirectoryLibrary<T extends FileRecord> {
   Future<T> importNativeFile(String source, String folder, String title,
           String format, bool Function() cancelled) =>
       _run((s) async {
+        late Future<void> Function() rollback;
         final target = await s.importNativeFile(source,
             pathFor(folder, outputName(title, format), format), cancelled,
-            reserveCompanion: _audio);
+            reserveCompanion: _audio,
+            onRollback: (cleanup) => rollback = cleanup);
         try {
           if (_audio) await _checkCompanionDestination(s, target);
           return await _record(s, target);
         } catch (_) {
-          await s.delete(target, fileOnly: true);
+          await rollback();
           rethrow;
         }
       });

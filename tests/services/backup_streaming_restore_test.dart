@@ -20,6 +20,7 @@ import 'package:stroom/services/manifest_database.dart';
 import 'package:stroom/services/startup_data_validation_unavailable.dart';
 import 'package:stroom/services/startup_preferences.dart';
 import 'package:stroom/services/storage_service.dart';
+import 'package:stroom/models/tts_models.dart';
 import 'package:stroom/task_flow/services/flow_temporary_artifact_storage.dart';
 import 'package:stroom/utils/web_file_store.dart';
 import 'package:stroom/utils/directory_store.dart';
@@ -2418,6 +2419,30 @@ void main() {
     },
   );
 
+  test('large attachment preflight checks protected ancestors and descendants',
+      () async {
+    WebFileStore.enableTestMode();
+    addTearDown(WebFileStore.disableTestMode);
+    final entries = [
+      for (var i = 0; i < 10000; i++) 'attachments/group/$i.png'
+    ];
+    final protected = {
+      for (var i = 0; i < 10000; i++) 'attachments/local/$i.png'
+    };
+    await BackupService.validateAttachmentRestoreTargetsForTest(
+        entries, protected);
+    for (final conflict in [
+      'attachments/group',
+      'attachments/group/9999.png/nested'
+    ]) {
+      await expectLater(
+        BackupService.validateAttachmentRestoreTargetsForTest(
+            entries, {conflict}),
+        throwsA(isA<DataManagementPreflightException>()),
+      );
+    }
+  });
+
   for (final stream in [false, true]) {
     Future<void> restore(Archive archive, BackupSelection selection) async {
       if (stream) {
@@ -2486,6 +2511,60 @@ void main() {
         expect(await readBackupFile('attachments', 'report.pdf'), [9]);
       },
     );
+
+    test('legacy missing paths stay vacant (stream=$stream)', () async {
+      DirectoryMode.enabled = true;
+      final archive = buildV2Archive(
+        dataParts: [DataParts.chat],
+        files: {
+          'chat_data.json': utf8.encode(jsonEncode({
+            'conversations': jsonEncode([
+              {
+                'id': 'chat',
+                'messages': [
+                  {
+                    'attachments': [
+                      {
+                        'storagePath': r'attachments\photo.png',
+                        'missingOriginal': true,
+                        'thumbnailPath': 'attachments/hash-thumb.png',
+                      },
+                    ],
+                  }
+                ],
+                'draftAttachments': [
+                  {
+                    'storagePath': 'attachments/edit.png',
+                    'missingOriginal': true
+                  },
+                  for (final name in ['photo', 'edit'])
+                    {
+                      'storagePath': name == 'edit'
+                          ? 'temp_edited/hash-edit.png'
+                          : 'attachments/hash-$name.png',
+                      'fileName': '$name.png'
+                    },
+                ],
+              },
+            ]),
+          })),
+          'attachments/hash-thumb.png': Uint8List.fromList([2]),
+          for (final name in ['photo', 'edit'])
+            'attachments/hash-$name.png': Uint8List.fromList([1]),
+        },
+      );
+      await restore(archive, BackupSelection.all);
+      final prefs = await SharedPreferences.getInstance();
+      final drafts = (jsonDecode(prefs.getString('conversations')!) as List)
+          .single['draftAttachments'];
+      for (final name in ['photo', 'edit']) {
+        expect(await readBackupFile('attachments', '$name.png'), isNull);
+      }
+      for (final draft in drafts.skip(1)) {
+        expect(await File(p.join(workDir, draft['storagePath'])).readAsBytes(),
+            [1]);
+      }
+    });
 
     test('legacy aliases preserve nested task and chat paths (stream=$stream)',
         () async {
@@ -2557,7 +2636,7 @@ void main() {
           WebFileStore.disableTestMode();
           DirectoryMode.unified = unified;
           final archive = buildV2Archive(
-            dataParts: [DataParts.texts, DataParts.tasks],
+            dataParts: [DataParts.texts, DataParts.audio, DataParts.tasks],
             textFolders: ['hash/sub'],
             textRecords: [
               for (final (hash, name) in [('hash', 'note'), ('note', 'other')])
@@ -2572,9 +2651,42 @@ void main() {
                   'textLength': 1,
                 },
             ],
+            audioFolders: ['hash/sub'],
+            audioRecords: [
+              {
+                'id': 'hash',
+                'name': 'hash',
+                'hash': 'hash',
+                'format': 'wav',
+                'createdAt': DateTime(2026).toIso8601String(),
+                'size': 1,
+                'folder': '',
+              },
+            ],
             files: {
+              'tts_audio/hash.wav': Uint8List.fromList([4]),
               'texts/note.txt': Uint8List.fromList([3]),
               'texts/hash.txt': Uint8List.fromList([2]),
+              'synthesis/tasks.json': utf8.encode(jsonEncode([
+                {
+                  'id': 'synthesis',
+                  'type': 'tts',
+                  'title': 'title',
+                  'text': 'source text',
+                  'status': 'completed',
+                  'createdAt': DateTime(2026).toIso8601String(),
+                  'providerConfig': ProviderConfigItem(
+                    providerName: 'Example',
+                  ).toMap(),
+                  'modelConfig': ModelConfig(
+                    name: 'Example',
+                    modelId: 'example-model',
+                  ).toMap(),
+                  'folder': 'hash/sub',
+                  'replaceRecordId': 'hash',
+                  'downloadedFilePath': 'stroom-app-data:/tts_audio/hash.wav',
+                },
+              ])),
               'background/tasks.json': utf8.encode(
                 jsonEncode([
                   {
@@ -2593,7 +2705,6 @@ void main() {
               ),
               for (final key in [
                 'catcatch/tasks.json',
-                'synthesis/tasks.json',
                 'task_flows/flows.json',
                 'task_flows/executions.json',
               ])
@@ -2613,6 +2724,16 @@ void main() {
           expect(
             task['outputVersion'],
             await (await DirectoryMode.store('texts')).version('note (2).txt'),
+          );
+          final synthesis = (jsonDecode(utf8.decode(
+            (await readBackupFile('synthesis', 'tasks.json'))!,
+          )) as List)
+              .single;
+          expect(synthesis['folder'], 'hash/sub');
+          expect(synthesis['replaceRecordId'], 'hash.wav');
+          expect(
+            synthesis['downloadedFilePath'],
+            p.join(workDir, unified ? 'files' : 'tts_audio', 'hash.wav'),
           );
         },
       );

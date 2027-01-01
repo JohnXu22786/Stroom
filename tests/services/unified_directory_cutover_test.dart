@@ -35,6 +35,42 @@ void main() {
     DirectoryMode.unified = false;
   });
 
+  test('unified migration remaps folder and record ID fields independently',
+      () async {
+    final documents = await Directory.systemTemp.createTemp();
+    addTearDown(() => documents.delete(recursive: true));
+    final audio = DirectoryStore.native(
+      'tts_audio',
+      documentsPath: documents.path,
+    );
+    final files = DirectoryStore.native('files', documentsPath: documents.path);
+    await audio.createFolder('same');
+    await audio.write('same/song.wav', Uint8List.fromList([1]), exact: true);
+    await audio.write('record.wav', Uint8List.fromList([2]), exact: true);
+    await files.write('same', Uint8List.fromList([3]), exact: true);
+    await files.write('record.wav', Uint8List.fromList([4]), exact: true);
+    final tasks = Directory('${documents.path}/synthesis');
+    await tasks.create(recursive: true);
+    await File('${tasks.path}/tasks.json').writeAsString(jsonEncode([
+      {
+        'folder': 'same',
+        'replaceRecordId': 'record.wav',
+        'downloadedFilePath': 'tts_audio/same/song.wav',
+      },
+    ]));
+
+    await UnifiedDirectoryCutover.migrate(documentsPath: documents.path);
+
+    final restored = jsonDecode(
+      await File('${tasks.path}/tasks.json').readAsString(),
+    ) as List;
+    expect(restored.single['folder'], 'same (2)');
+    expect(restored.single['replaceRecordId'], 'record (2).wav');
+    expect(restored.single['downloadedFilePath'], 'files/same (2)/song.wav');
+    expect(await files.read('same (2)/song.wav'), [1]);
+    expect(await files.read('record (2).wav'), [2]);
+  });
+
   test(
     'recovery publishes a marked staged folder without replacement',
     () async {

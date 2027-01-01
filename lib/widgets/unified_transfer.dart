@@ -91,6 +91,7 @@ Future<UnifiedTransferResult> showUnifiedTransfer(
     final reserved = sources.map(directoryPathKey).toSet();
     final pending = <(UnifiedFilePlan, UnifiedConflictPolicy)>[];
     UnifiedConflictAction? remaining;
+    var preflight = DirectoryPreflight();
     for (final source in sources) {
       current = source;
       if (move && FolderPathUtils.getParentFolderPath(source) == folder) {
@@ -114,6 +115,7 @@ Future<UnifiedTransferResult> showUnifiedTransfer(
         source,
         destination: p.posix.join(folder, name),
         protectedKeys: reserved,
+        preflight: preflight,
         expectedAudio: expectedAudio,
         audioPaths: liveAudio,
       );
@@ -163,6 +165,8 @@ Future<UnifiedTransferResult> showUnifiedTransfer(
             hasRemaining: source != sources.last,
           );
           if (decision == null || !active()) return result(cancelled: true);
+          // User interaction can outlive the directory view used for planning.
+          preflight = DirectoryPreflight();
           action = decision.action;
           if (decision.applyToRemaining) remaining = action;
         }

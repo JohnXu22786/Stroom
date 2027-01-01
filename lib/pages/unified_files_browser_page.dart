@@ -94,22 +94,29 @@ enum _FilesSort { name, modified, size }
 class _TransferCapture {
   final folders = <String, Map<String, DirectoryFileStat?>>{};
   final companions = <String, (String, DirectoryFileStat)?>{};
-  late final Future<Map<String, String>?> fingerprints;
+  late final Future<Map<String, String>> fingerprints;
 
-  Future<Map<String, String>?> readFingerprints() async {
+  Future<Map<String, String>> readFingerprints() async {
     final result = <String, String>{};
-    try {
-      for (final entry in companions.entries) {
-        final companion = entry.value;
-        if (companion == null) continue;
-        final store = await DirectoryMode.store('files');
-        result[entry.key] = await store.fingerprint(companion.$1);
+    // Snapshot this mutable map before the first await. Clipboard pruning can
+    // otherwise change the iterator while a store lookup is in flight.
+    final pending = companions.entries.toList(growable: false);
+    DirectoryStore? store;
+    final preflight = DirectoryPreflight();
+    for (final entry in pending) {
+      final companion = entry.value;
+      if (companion == null) continue;
+      try {
+        store ??= await DirectoryMode.store('files');
+        final current = store;
+        result[entry.key] =
+            await preflight.read(() => current.fingerprint(companion.$1));
+      } catch (_) {
+        // Keep checking other roots. A missing digest for an active companion
+        // makes the later transfer validation fail closed.
       }
-      return result;
-    } catch (_) {
-      // Capture may finish before paste (or the drag may be cancelled).
-      return null;
     }
+    return result;
   }
 }
 
@@ -1693,6 +1700,7 @@ class _UnifiedFilesBrowserPageState
   }) async {
     try {
       final store = await DirectoryMode.store('files');
+      final preflight = DirectoryPreflight();
       final foldersByParent = <String, Set<String>>{};
       for (final entry in expected.entries) {
         if (entry.value.$1) {
@@ -1700,13 +1708,14 @@ class _UnifiedFilesBrowserPageState
           (foldersByParent[parent] ??= {}).add(entry.key);
         } else {
           if (entry.value.$2 == null ||
-              await store.version(entry.key) != entry.value.$2) {
+              await preflight.read(() => store.version(entry.key)) !=
+                  entry.value.$2) {
             throw DirectoryEntryUnavailable(entry.key);
           }
         }
       }
       for (final group in foldersByParent.entries) {
-        for (final child in await store.list(group.key)) {
+        for (final child in await preflight.read(() => store.list(group.key))) {
           if (child.isFolder) group.value.remove(child.path);
         }
         if (group.value.isNotEmpty) {
@@ -2236,9 +2245,14 @@ class _UnifiedFilesBrowserPageState
         !sources.every(expected.containsKey)) {
       return;
     }
+    // Keep the complete selection map for stale checks, while only capturing
+    // disjoint actionable roots for the actual transfer. A selected child of
+    // a selected folder remains validated but is covered by its parent tree.
     final state = clipboard != null
         ? _clipboardCapture
-        : capture ?? _captureTransfer(expected);
+        : capture ??
+            _captureTransfer(
+                {for (final path in sources) path: expected[path]!});
     if (state == null) return;
     if (clipboard == null) _transferPrunes.add(pruned);
     final UnifiedTransferResult result;
@@ -2247,7 +2261,8 @@ class _UnifiedFilesBrowserPageState
       if (!mounted || !isCurrent()) return;
       final fingerprints = await state.fingerprints;
       if (!mounted || !isCurrent()) return;
-      if (fingerprints == null) {
+      if (state.companions.entries.any((entry) =>
+          entry.value != null && !fingerprints.containsKey(entry.key))) {
         _reportUnavailableSelection(expected.length);
         return;
       }
@@ -2528,11 +2543,13 @@ class _UnifiedFilesBrowserPageState
       return;
     }
     final plans = <(String, UnifiedFilePlan)>[];
+    final preflight = DirectoryPreflight();
     try {
       for (final source in sources) {
         final plan = await UnifiedFileOperations.plan(
           UnifiedFileAction.delete,
           source,
+          preflight: preflight,
           audioPaths: _audioPaths,
         );
         if (plan.isFolder != expected[source]!.$1 ||

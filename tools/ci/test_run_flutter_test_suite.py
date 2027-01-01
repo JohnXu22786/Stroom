@@ -11,6 +11,8 @@ class RunFlutterTestSuiteTest(unittest.TestCase):
             "pages/unified_file_actions_test.dart",
             "pages/unified_files_browser_page_test.dart",
             "utils/directory_store_test.dart",
+            "utils/startup_migration_lock_test.dart",
+            "utils/startup_migration_lock_stub_test.dart",
             "services/unified_file_operations_test.dart",
             "utils/directory_library_test.dart",
             "widgets/unified_destination_panel_test.dart",
@@ -24,6 +26,7 @@ class RunFlutterTestSuiteTest(unittest.TestCase):
 
     def test_web_only_directory_tests_are_routed_to_chrome_owner(self):
         expected = {
+            "utils/startup_migration_lock_web_test.dart": "files-data",
             "services/directory_mode_backup_web_test.dart": "files-data",
             "services/unified_directory_cutover_web_test.dart": "files-data",
             "widgets/browser_context_menu_guard_web_test.dart": "files-data",

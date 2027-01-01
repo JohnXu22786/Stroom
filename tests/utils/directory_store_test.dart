@@ -63,6 +63,66 @@ final class _Race extends IOOverrides {
   }
 }
 
+final class _SwapDuringRead extends IOOverrides {
+  _SwapDuringRead(this.replacement);
+
+  final Uint8List replacement;
+  bool swapped = false;
+
+  @override
+  File createFile(String path) {
+    final file = super.createFile(path);
+    return path.endsWith('candidate') ? _SwapOnFirstChunk(file, this) : file;
+  }
+}
+
+final class _SwapOnFirstChunk implements File {
+  _SwapOnFirstChunk(this.file, this.race);
+  final File file;
+  final _SwapDuringRead race;
+
+  @override
+  String get path => file.path;
+
+  @override
+  Future<FileStat> stat() => file.stat();
+
+  @override
+  Future<RandomAccessFile> open({FileMode mode = FileMode.read}) =>
+      file.open(mode: mode);
+
+  @override
+  int lengthSync() => file.lengthSync();
+
+  @override
+  void deleteSync({bool recursive = false}) =>
+      file.deleteSync(recursive: recursive);
+
+  @override
+  Future<FileSystemEntity> delete({bool recursive = false}) =>
+      file.delete(recursive: recursive);
+
+  @override
+  Stream<List<int>> openRead([int? start, int? end]) async* {
+    var first = true;
+    await for (final chunk in file.openRead(start, end)) {
+      if (first && !race.swapped) {
+        first = false;
+        race.swapped = true;
+        final modified = file.lastModifiedSync();
+        file.deleteSync();
+        file
+          ..writeAsBytesSync(race.replacement)
+          ..setLastModifiedSync(modified);
+      }
+      yield chunk;
+    }
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => file.noSuchMethod(invocation);
+}
+
 class _CorruptCopy implements File {
   _CorruptCopy(this.file, this.corrupt);
   final File file;
@@ -217,6 +277,29 @@ void main() {
       });
     }
 
+    test('conditional delete preserves a same-size swap during digest read',
+        () async {
+      final original = Uint8List.fromList([1, 2, 3, 4]);
+      final replacement = Uint8List.fromList([9, 8, 7, 6]);
+      final source =
+          await File(p.join(base.path, 'download')).writeAsBytes(original);
+      final path = File(p.join(base.path, 'texts', 'a'));
+      final race = _SwapDuringRead(replacement);
+      late Future<void> Function() rollback;
+
+      await IOOverrides.runWithIOOverrides(
+        () async {
+          await store.importNativeFile(source.path, 'a', () => false,
+              onRollback: (cleanup) => rollback = cleanup);
+          await rollback();
+        },
+        race,
+      );
+
+      expect(race.swapped, isTrue);
+      expect(path.readAsBytesSync(), replacement);
+    });
+
     test('native safety move preserves late writer', () async {
       await store.write('a', bytes);
       final target = File(p.join(base.path, 'texts', 'b'));
@@ -262,6 +345,28 @@ void main() {
             Directory(p.join(base.path, 'files', 'dst')).existsSync(), isFalse);
       });
     }
+
+    test('ordinary native publication consumes staging without hard links',
+        () async {
+      var checked = false;
+      store = _WindowsStore(base.path,
+          acquire: (path) => () {
+                final temp =
+                    File(path).parent.listSync().whereType<Directory>().single;
+                expect(temp.listSync(), isEmpty);
+                checked = true;
+              });
+      await store.write('a.wav', bytes);
+      await store.writeCreatedWithVersion('a.wav.txt', bytes, DateTime.now(),
+          expected: (source: 'a.wav', version: await store.version('a.wav')),
+          expectedBytes: bytes);
+      expect(checked, isTrue);
+      await store.copy('a.wav', 'copy.wav');
+      await store.importNativeFile(
+          (await store.nativePath('copy.wav'))!, 'import.wav', () => false);
+      await store.write('import.wav', Uint8List(3), replace: true);
+      expect(await store.read('import.wav'), Uint8List(3));
+    });
 
     test('native safety committed companion survives release failure',
         () async {

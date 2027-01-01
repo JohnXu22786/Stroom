@@ -39,6 +39,21 @@ abstract final class UnifiedDirectoryCutover {
     return true;
   }
 
+  /// Read-only check used if the browser cannot provide origin-wide Web Locks.
+  /// An incomplete marker or any recovery record means startup must wait for a
+  /// browser with cross-tab locking before it can safely recover or migrate.
+  static Future<bool> hasPendingWebCutover() async {
+    final marker = await WebFileStore.read(_webMarker);
+    if (marker == null || marker.length != 1 || marker.single != 1) return true;
+    if (await WebFileStore.read(_journal) != null ||
+        await WebFileStore.read(_webRetry) != null ||
+        await DirectoryStore.web('files').readWebRecoveryKey(_webReceipt) !=
+            null) {
+      return true;
+    }
+    return false;
+  }
+
   /// Reverts an interrupted in-place publication before startup reads refs.
   static Future<void> recover({String? documentsPath}) async {
     if (documentsPath == null) {
@@ -152,7 +167,17 @@ abstract final class UnifiedDirectoryCutover {
           entry.key.from,
           entry.value,
           destinationRoot: 'files',
+          isFolder: plan.folders.contains(entry.value),
         ),
+      for (final entry in plan.targets.entries)
+        if (!plan.folders.contains(entry.value))
+          DirectoryReferenceMapping(
+            entry.key.root,
+            entry.key.from,
+            entry.value,
+            destinationRoot: 'files',
+            isRecordId: true,
+          ),
     ];
 
     if (documentsPath != null) {

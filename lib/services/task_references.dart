@@ -20,6 +20,8 @@ class TaskReferences {
     this.destinationRoot,
     this.edit,
     this.attachmentSource,
+    this.isFolder = false,
+    this.isRecordId = false,
   }) : _index = null;
 
   /// Resolve each original field once, preferring the deepest ancestor.
@@ -31,7 +33,11 @@ class TaskReferences {
         destinationRoot = null,
         edit = null,
         attachmentSource = null,
+        isFolder = false,
+        isRecordId = false,
         _index = {} {
+    final folderIndex = <String, Map<String, TaskReferences>>{};
+    final recordIdIndex = <String, Map<String, TaskReferences>>{};
     for (final mapping in mappings) {
       if (mapping.root == 'attachments' &&
           mapping.attachmentSource != AttachmentSource.rooted &&
@@ -43,18 +49,32 @@ class TaskReferences {
         continue;
       }
       for (final library in mapping._resolvedRoots) {
-        _index!
+        (mapping.isFolder
+                ? folderIndex
+                : mapping.isRecordId
+                    ? recordIdIndex
+                    : _index!)
             .putIfAbsent(library, () => {})
             .putIfAbsent(mapping.from, () => mapping);
       }
     }
+    _folderIndex = folderIndex;
+    _recordIdIndex = recordIdIndex;
   }
 
   final Map<String, Map<String, TaskReferences>>? _index;
+  late final Map<String, Map<String, TaskReferences>>? _folderIndex;
+  late final Map<String, Map<String, TaskReferences>>? _recordIdIndex;
 
-  TaskReferences? _select(String library, String path) {
+  TaskReferences? _select(String library, String path,
+      {bool folder = false, bool recordId = false}) {
     if (_index == null) return this;
-    final entries = _index[library];
+    final source = folder
+        ? _folderIndex
+        : recordId
+            ? _recordIdIndex
+            : _index;
+    final entries = source?[library];
     if (entries == null) return null;
     final original = path;
     while (true) {
@@ -71,6 +91,8 @@ class TaskReferences {
 
   final ({String before, String after})? edit;
   final AttachmentSource? attachmentSource;
+  final bool isFolder;
+  final bool isRecordId;
   final String root;
   final String from;
   final String? to;
@@ -89,16 +111,19 @@ class TaskReferences {
   /// This keeps a parent folder mapping from consuming a more precise mapping
   /// for one of its descendants.
   static String? remapRelative(
-    String library,
-    String? value,
-    Iterable<TaskReferences> mappings,
-  ) {
+      String library, String? value, Iterable<TaskReferences> mappings,
+      {bool folder = false}) {
     if (value == null) return null;
     TaskReferences? selected;
     for (final mapping in mappings) {
       final applies = library == mapping.root ||
           (mapping.root == 'files' && _unifiedLibraries.contains(library));
-      if (!applies || !mapping._matches(value)) continue;
+      if (!applies ||
+          mapping.isFolder != folder ||
+          mapping.isRecordId ||
+          !mapping._matches(value)) {
+        continue;
+      }
       if (selected == null || mapping.from.length > selected.from.length) {
         selected = mapping;
       }
@@ -124,10 +149,11 @@ class TaskReferences {
     });
   }
 
-  String? relative(String library, String? value) {
+  String? relative(String library, String? value,
+      {bool folder = false, bool recordId = false}) {
     if (value == null) return null;
     if (_index != null) {
-      final match = _select(library, value);
+      final match = _select(library, value, folder: folder, recordId: recordId);
       return match == null ? value : match.relative(library, value);
     }
     final applies = library == root ||
@@ -211,19 +237,25 @@ class TaskReferences {
     String key,
     String library, {
     bool required = false,
+    bool folder = false,
+    bool recordId = false,
   }) =>
-      _field(map, key, (v) => relative(library, v), required: required);
+      _field(map, key,
+          (v) => relative(library, v, folder: folder, recordId: recordId),
+          required: required);
 
   bool synthesis(Map map) {
     var changed = _field(map, 'downloadedFilePath', resolved);
-    changed |= _relative(map, 'replaceRecordId', 'tts_audio');
-    changed |= _relative(map, 'folder', 'tts_audio', required: true);
+    changed |= _relative(map, 'replaceRecordId', 'tts_audio', recordId: true);
+    changed |=
+        _relative(map, 'folder', 'tts_audio', required: true, folder: true);
     if (map['customParams'] is Map)
       changed |= _relative(
         map['customParams'],
         'saveFolder',
         'tts_audio',
         required: true,
+        folder: true,
       );
     return changed;
   }
@@ -248,20 +280,22 @@ class TaskReferences {
       return true;
     }
     var changed = _field(map, 'downloadedFilePath', resolved);
-    changed |= _relative(map, 'resultFolder', 'texts', required: true);
+    changed |=
+        _relative(map, 'resultFolder', 'texts', required: true, folder: true);
     if (map['retryData'] is Map)
       changed |= _relative(
         map['retryData'],
         'saveFolder',
         map['type'] == 'audioSeparation' ? 'tts_audio' : 'texts',
         required: true,
+        folder: true,
       );
     return changed;
   }
 
   bool _mediaFolders(Map map) =>
-      _relative(map, 'videoFolder', 'videos', required: true) |
-      _relative(map, 'audioFolder', 'tts_audio', required: true);
+      _relative(map, 'videoFolder', 'videos', required: true, folder: true) |
+      _relative(map, 'audioFolder', 'tts_audio', required: true, folder: true);
 
   bool catcatch(Map map) {
     var changed = _field(map, 'downloadedFilePath', resolved);
@@ -280,9 +314,11 @@ class TaskReferences {
       final type = block['typeKey'];
       if (type == 'catcatch') changed |= _mediaFolders(params);
       if (type == 'tts' || type == 'audioSeparation')
-        changed |= _relative(params, 'saveFolder', 'tts_audio', required: true);
+        changed |= _relative(params, 'saveFolder', 'tts_audio',
+            required: true, folder: true);
       if (type == 'ocr' || type == 'asr')
-        changed |= _relative(params, 'saveFolder', 'texts', required: true);
+        changed |= _relative(params, 'saveFolder', 'texts',
+            required: true, folder: true);
     }
     return changed;
   }

@@ -35,9 +35,16 @@ class _GuardStore extends DirectoryStore {
     return version;
   }
 
+  Completer<void>? digestGate;
   int fingerprints = 0;
   @override
   Future<String> fingerprint(String path) async {
+    if (digestGate != null && path.endsWith('a.mp3.TXT')) {
+      final gate = digestGate!;
+      digestGate = null;
+      await gate.future;
+      throw DirectoryEntryUnavailable(path);
+    }
     final digest = await super.fingerprint(path);
     fingerprints++;
     return digest;
@@ -109,6 +116,10 @@ void main() {
       if (audio != null) {
         await Directory('$root/Songs').create();
         await File('$root/Songs/a.mp3').writeAsString('audio');
+        if (audio == 'pair') {
+          await File('$root/Songs/d.mp3').writeAsString('second');
+          await File('$root/Songs/d.mp3.txt').writeAsString('notes');
+        }
         if (audio == 'folder') {
           await Directory('$root/Songs/a.mp3.txt').create();
         }
@@ -131,6 +142,9 @@ void main() {
       if (nested) {
         await File('$root/Parent/Child/note.txt').writeAsString('nested');
         await Directory('$root/ParentTwo').create();
+        await Directory('$root/Parent/ParentChild').create();
+        await File('$root/Parent/ParentChild/note').writeAsString('content');
+        await File('$root/Parent.txt').writeAsString('peer');
       }
       for (final name in ['a', 'b', 'c']) {
         await File('$root/$name.txt').writeAsString(name);
@@ -187,6 +201,122 @@ void main() {
     await beforeDrop?.call();
     await gesture.up();
     await tester.pump();
+  }
+
+  for (final action in ['Copy', 'Move', 'stale']) {
+    browserTest('search item menu transfers disjoint roots: $action',
+        (tester) async {
+      await open(tester, nested: true, dark: action == 'Move');
+      if (action == 'Move') {
+        tester.view.physicalSize = const Size(440, 900);
+        tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.byTooltip('Search'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'Parent');
+      await tester.tap(find.text('Search').last);
+      await tester.pumpAndSettle();
+      final parent = find.byKey(const Key('unified-folder-row:Parent'));
+      await select(tester, [
+        parent,
+        find.byKey(const Key('unified-folder-row:Parent/ParentChild')),
+        find.text('Parent.txt').first,
+      ]);
+      await tester.longPress(parent);
+      final menu = find.widgetWithText(
+          PopupMenuItem<String>, action == 'Move' ? 'Move' : 'Copy');
+      await until(tester, () => menu.evaluate().isNotEmpty);
+      await tester.pumpAndSettle();
+      await tester.tap(menu);
+      final dest =
+          find.descendant(of: find.byType(Dialog), matching: find.text('Dest'));
+      await until(tester, () => dest.evaluate().isNotEmpty);
+      await tester.pumpAndSettle();
+      if (action == 'stale') {
+        await tester.runAsync(() =>
+            File('$root/Parent/ParentChild/note').writeAsString('changed'));
+      }
+      await tester.tap(dest);
+      await until(
+          tester,
+          () =>
+              find.byKey(const ValueKey('Dest')).evaluate().isNotEmpty &&
+              find.byType(LinearProgressIndicator).evaluate().isEmpty);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(FilledButton).last);
+      final peer = File('$root/Dest/Parent.txt');
+      await until(
+          tester,
+          () =>
+              find.byType(SnackBar).evaluate().isNotEmpty || peer.existsSync());
+      if (action == 'stale') {
+        expect(peer.existsSync(), isFalse);
+        expect(Directory('$root/Dest/Parent').existsSync(), isFalse);
+      } else {
+        expect(peer.readAsStringSync(), 'peer');
+        expect(File('$root/Dest/Parent/ParentChild/note').readAsStringSync(),
+            'content');
+        expect(Directory('$root/Dest/ParentChild').existsSync(), isFalse);
+        expect(Directory('$root/Parent').existsSync(), action == 'Copy');
+      }
+    });
+  }
+
+  for (final prune in [true, false]) {
+    browserTest('delayed companion digest after rename prune=$prune',
+        (tester) async {
+      await open(tester, audio: 'pair');
+      await tester.tap(tree('Songs'));
+      await tester.pumpAndSettle();
+      await select(
+          tester, [find.text('a.mp3'), find.text('b.txt'), find.text('d.mp3')]);
+      final gate = store.digestGate = Completer<void>();
+      await command(tester, LogicalKeyboardKey.keyC);
+      await until(tester, () => store.digestGate == null);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      if (prune) {
+        await select(tester, [find.text('a.mp3')]);
+        await tester.sendKeyEvent(LogicalKeyboardKey.f2);
+        final input = find.byKey(const Key('fm_rename_file_input'));
+        await until(tester, () => input.evaluate().isNotEmpty);
+        await tester.pumpAndSettle();
+        await tester.enterText(input, 'changed');
+        await tester.tap(find.byKey(const Key('fm_rename_confirm_btn')));
+        await until(
+            tester, () => find.text('changed.mp3').evaluate().isNotEmpty);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      }
+      gate.complete();
+      await tester.tap(tree('Dest'));
+      await tester.pumpAndSettle();
+      final collision = File('$root/Dest/d.mp3');
+      DirectoryMode.onChange = (_, from, to) async {
+        if (to == 'Dest/b.txt') await collision.writeAsString('occupied');
+      };
+      await command(tester, LogicalKeyboardKey.keyV);
+      await until(tester, () => find.byType(SnackBar).evaluate().isNotEmpty);
+      expect(File('$root/Dest/b.txt').existsSync(), prune);
+      expect(collision.existsSync(), prune);
+      if (prune) {
+        // The successful root must be pruned, but the pending audio family
+        // still needs its original digest when the paste is retried.
+        DirectoryMode.onChange = null;
+        await tester.runAsync(collision.delete);
+        await command(tester, LogicalKeyboardKey.keyV);
+      }
+      final copied = File('$root/Dest/d.mp3.txt');
+      await until(
+          tester,
+          () =>
+              !prune ||
+              copied.existsSync() ||
+              find.text('Skip').evaluate().isNotEmpty);
+      expect(File('$root/Dest/a.mp3').existsSync(), isFalse);
+      expect(copied.existsSync(), prune);
+      if (prune) expect(copied.readAsStringSync(), 'notes');
+    });
   }
 
   for (final dragSource in [true, false]) {

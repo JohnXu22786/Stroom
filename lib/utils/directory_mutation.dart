@@ -61,20 +61,19 @@ extension DirectoryMutationPlanning on DirectoryStore {
           };
           final parent = _parent(destination);
           if (parent.isNotEmpty) await session.require(parent, folder: true);
-          final siblings = await session.children(parent);
-          // Ordinary text must never become a hidden companion by being moved
-          // beside an existing recording (even on case-insensitive volumes).
-          if (!folder && destination.toLowerCase().endsWith('.txt')) {
-            for (final entry in siblings.entries) {
-              if (entry.value == _Kind.file && _audio(entry.key, audioPaths)) {
-                reserved.add(directoryPathKey('${entry.key}.txt'));
-              }
-            }
-          }
+          final index = await session.siblings(parent);
+          final siblings = index.entries;
+          // Ordinary text must never become a hidden companion.
+          final reservedNotes =
+              !folder && destination.toLowerCase().endsWith('.txt')
+                  ? index.audioNotes(audioPaths)
+                  : const <String>{};
           available = await session.destination(
             destination,
             folder: folder,
             reserveCompanion: audio,
+            index: index,
+            reservedNotes: reservedNotes,
             reserved: reserved,
             protectedKeys: protectedKeys,
           );
@@ -83,10 +82,12 @@ extension DirectoryMutationPlanning on DirectoryStore {
             throw ArgumentError.value(destination);
           }
           final key = directoryPathKey(destination);
-          final occupied = siblings.keys.map(directoryPathKey);
+          final occupied = index.aliases;
           bool protected(String name) {
             while (name.isNotEmpty) {
-              if (reserved.contains(name) || protectedKeys.contains(name)) {
+              if (reserved.contains(name) ||
+                  reservedNotes.contains(name) ||
+                  protectedKeys.contains(name)) {
                 return true;
               }
               name = _parent(name);
@@ -104,8 +105,9 @@ extension DirectoryMutationPlanning on DirectoryStore {
               siblings[destination] == _Kind.file &&
               key != directoryPathKey(source) &&
               !protected(key) &&
-              occupied.where((name) => name == key).length == 1 &&
-              !(protectVictim && occupied.contains('$key.TXT'))) {
+              occupied[key]?.length == 1 &&
+              !(protectVictim && occupied.containsKey('$key.TXT'))) {
+            await session.require(destination, folder: false);
             victim = await session.stat(destination);
           }
         }
@@ -372,6 +374,7 @@ class DirectoryMutation {
         await session.publishFamily(
           family,
           approved: _snapshot,
+          companionFingerprint: companionFingerprint,
           copy: _copy,
           folder: isFolder,
           victim: replace ? _victim : null,
@@ -399,23 +402,19 @@ extension on _Session {
     final result = <String, DirectoryFileStat?>{};
     if (!folder) {
       result[source] = await stat(source);
-      final siblings = await children(_parent(source));
-      final audio = {
-        for (final e in siblings.entries)
-          if (e.value == _Kind.file && _audio(e.key, audioPaths)) e.key,
-      };
-      if (DirectoryFileKindClassifier.isAudioCompanion(source, audio)) {
-        throw DirectoryConflict(source);
+      final index = await siblings(_parent(source));
+      if (source.toLowerCase().endsWith('.txt')) {
+        final primary = source.substring(0, source.length - 4);
+        if (index.entries[primary] == _Kind.file &&
+            _audio(primary, audioPaths)) {
+          throw DirectoryConflict(source);
+        }
       }
       if (_audio(source, audioPaths)) {
-        for (final entry in siblings.entries) {
-          if (entry.value == _Kind.file &&
-              DirectoryFileKindClassifier.isAudioCompanion(entry.key, {
-                source,
-              })) {
-            if (result.length > 1) throw DirectoryConflict(source);
-            result[entry.key] = await stat(entry.key);
-          }
+        for (final note in index.notes[source] ?? const <String>[]) {
+          if (result.length > 1) throw DirectoryConflict(source);
+          await require(note, folder: false);
+          result[note] = await stat(note);
         }
       }
       return result;
@@ -473,12 +472,61 @@ extension on _Session {
     }
   }
 
+  // Only rollback reads large files. Hash the source first so an edit to
+  // the quarantined entry during that read is included in the comparison.
+  Future<bool> discardCopy(String source, String displaced,
+      DirectoryFileStat? approved, String? fingerprint,
+      {required String temp}) async {
+    // A failed folder publication can contain unapproved descendants.
+    // Preserve the tree intact instead of partially deleting it.
+    if (approved == null) return false;
+    if (fingerprint == null) {
+      await require(source, folder: false);
+      if (await stat(source) != approved) return false;
+      fingerprint =
+          (await crypto.sha256.bind(File(local(source)).openRead()).single)
+              .toString();
+    }
+    final file = File(displaced);
+    if (FileSystemEntity.typeSync(displaced, followLinks: false) !=
+        FileSystemEntityType.file) {
+      return false;
+    }
+    final info = await file.stat();
+    if (info.type != FileSystemEntityType.file || info.size != approved.size) {
+      return false;
+    }
+    if ((await crypto.sha256.bind(file.openRead()).single).toString() !=
+        fingerprint) {
+      return false;
+    }
+    // The open stream may still read the original inode after the staged
+    // pathname has been replaced. Do not unlink the new entry in that case.
+    final latest = await file.stat();
+    if (latest.type != FileSystemEntityType.file ||
+        latest.size != info.size ||
+        latest.changed.microsecondsSinceEpoch !=
+            info.changed.microsecondsSinceEpoch ||
+        latest.modified.microsecondsSinceEpoch !=
+            info.modified.microsecondsSinceEpoch ||
+        p.dirname(displaced) != temp ||
+        FileSystemEntity.typeSync(temp, followLinks: false) !=
+            FileSystemEntityType.directory ||
+        FileSystemEntity.typeSync(displaced, followLinks: false) !=
+            FileSystemEntityType.file) {
+      return false;
+    }
+    file.deleteSync();
+    return true;
+  }
+
   // Stage copies beside the target. For moves use exclusive rename (including
   // files) so a concurrent creator wins. Hold deletions and replaced files in
   // a private directory until all changes have succeeded.
   Future<void> publishFamily(
     Map<String, String?> family, {
     required Map<String, DirectoryFileStat?> approved,
+    required String? companionFingerprint,
     required bool copy,
     required bool folder,
     required DirectoryFileStat? victim,
@@ -498,16 +546,28 @@ extension on _Session {
     }
 
     var retain = false;
+    var failedCopy = false;
     try {
       if (copy) {
         for (final path in family.keys) {
           final payload = p.join(temp.path, 'copy-${staged.length}');
-          await copyTree(path, payload, folder);
           staged[path] = payload;
+          await copyTree(path, payload, folder);
         }
       }
       await check();
-      if (copy) await verifyCopies(staged, approved);
+      if (copy) {
+        if (staged.length == 2 && companionFingerprint != null) {
+          final text = File(staged.values.last);
+          if (FileSystemEntity.typeSync(text.path, followLinks: false) !=
+                  FileSystemEntityType.file ||
+              (await crypto.sha256.bind(text.openRead()).single).toString() !=
+                  companionFingerprint) {
+            throw DirectoryEntryUnavailable(text.path);
+          }
+        }
+        await verifyCopies(staged, approved);
+      }
       if (victim != null) {
         final backup = p.join(temp.path, 'previous');
         move(local(target!), backup);
@@ -567,20 +627,54 @@ extension on _Session {
             audioPaths: audioPaths);
       }
     } catch (_) {
+      failedCopy = copy;
       // Never erase a backup when an outside writer blocked restoration.
       for (final step in undo.reversed) {
         try {
           native_publish.moveDirectoryWithoutReplacement(step.from, step.to);
+          if (copy && staged.containsValue(step.to)) {
+            // Quarantine first. Checking the live path before renaming it
+            // leaves a window for a different file to enter cleanup.
+            final source =
+                staged.entries.firstWhere((e) => e.value == step.to).key;
+            var owned = false;
+            try {
+              owned = await discardCopy(source, step.to, approved[source],
+                  source == family.keys.first ? null : companionFingerprint,
+                  temp: temp.path);
+            } finally {
+              if (!owned) {
+                native_publish.moveDirectoryWithoutReplacement(
+                    step.to, step.from);
+              }
+            }
+          }
         } catch (_) {
           retain = true;
         }
       }
       if (retain) throw FileSystemException('Recovery required', temp.path);
+      // Staging itself or the live source check can fail before publication.
+      // Never sweep an unverified payload into recursive cleanup.
+      for (final entry in staged.entries) {
+        if (undo.any((step) => step.to == entry.value)) continue;
+        try {
+          if (await discardCopy(entry.key, entry.value, approved[entry.key],
+              entry.key == family.keys.first ? null : companionFingerprint,
+              temp: temp.path)) {
+            continue;
+          }
+        } catch (_) {
+          // Missing or unreadable entries also leave ownership uncertain.
+        }
+        retain = true;
+        throw DirectoryEntryUnavailable('Recovery required: ${temp.path}');
+      }
       rethrow;
     } finally {
       if (!retain) {
         try {
-          await temp.delete(recursive: true);
+          await temp.delete(recursive: !failedCopy);
         } on FileSystemException {
           // Publication has committed. A cleanup failure must not roll back
           // the references to an entry already moved into place.

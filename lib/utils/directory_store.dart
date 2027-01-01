@@ -215,6 +215,19 @@ class DirectoryStore {
         ];
       });
 
+  /// Keep all spellings for media probes without walking unrelated files
+  /// again for every selected movie or standalone note.
+  Future<List<String>> matchingFiles(String path) => _run((s) async {
+        final parent = _parent(path);
+        if (parent.isNotEmpty) await s.require(parent, folder: true);
+        final index = await s.siblings(parent);
+        return [
+          for (final name
+              in index.aliases[directoryPathKey(path)] ?? const <String>[])
+            if (index.entries[name] == _Kind.file) name,
+        ];
+      });
+
   /// A case-distinct sibling, even a link excluded from list(), would
   /// prevent exact restoration if the other half of an audio operation fails.
   Future<void> checkRestorable(String path) => _run((s) async {
@@ -1010,17 +1023,39 @@ class DirectoryStore {
     String path,
     bool Function() cancelled, {
     bool reserveCompanion = false,
+    void Function(Future<void> Function())? onRollback,
   }) =>
       _run((s) async {
         if (s.web != null) throw UnsupportedError('Native file import');
         final target = await s.destination(path,
             folder: false, reserveCompanion: reserveCompanion);
         await s.stage(target, (temp) async {
+          // Capture the exact streamed bytes before publication. A later
+          // read of the live path could already see another writer's file.
+          final sink = _DirectoryDigestSink();
+          final hash = onRollback == null
+              ? null
+              : crypto.sha256.startChunkedConversion(sink);
+          final staged = File(temp);
           await File(source)
               .openRead()
               .takeWhile((_) => !cancelled())
-              .pipe(File(temp).openWrite());
+              .map((chunk) {
+            hash?.add(chunk);
+            return chunk;
+          }).pipe(staged.openWrite());
           if (cancelled()) throw StateError('Import cancelled');
+          if (onRollback != null) {
+            hash!.close();
+            final info = await staged.stat();
+            final version =
+                '${info.size}:${info.modified.microsecondsSinceEpoch}';
+            final digest = sink.digest!;
+            onRollback(() => _delete(target,
+                fileOnly: true,
+                expectedVersion: version,
+                expectedDigest: digest));
+          }
         }, reserveCompanion: reserveCompanion);
         return target;
       }, write: true, changedPath: path);
@@ -1098,6 +1133,7 @@ class DirectoryStore {
     bool fileOnly = false,
     bool folderOnly = false,
     String? expectedVersion,
+    crypto.Digest? expectedDigest,
     Uint8List? expectedBytes,
   }) =>
       _run((s) async {
@@ -1122,7 +1158,7 @@ class DirectoryStore {
           await s.changeKeys(path, null, remove: true);
         } else if (expectedVersion != null) {
           await _deleteNativeIfVersion(
-              s.local(path), expectedVersion, expectedBytes);
+              s.local(path), expectedVersion, expectedBytes, expectedDigest);
         } else if (folder) {
           await Directory(s.local(path)).delete(recursive: true);
         } else {
@@ -1132,8 +1168,8 @@ class DirectoryStore {
 
   // Recheck the actual displaced entry, since another writer can swap the
   // live path after the optimistic version and content checks.
-  Future<void> _deleteNativeIfVersion(
-      String path, String version, Uint8List? bytes) async {
+  Future<void> _deleteNativeIfVersion(String path, String version,
+      Uint8List? bytes, crypto.Digest? digest) async {
     final temp =
         await Directory(p.dirname(path)).createTemp(_Session._temporary);
     final staged = File(p.join(temp.path, 'candidate'));
@@ -1148,10 +1184,29 @@ class DirectoryStore {
       final info = await staged.stat();
       if (info.type != FileSystemEntityType.file ||
           '${info.size}:${info.modified.microsecondsSinceEpoch}' != version ||
-          (bytes != null && !await _matchesFile(staged, bytes))) {
+          (bytes != null && !await _matchesFile(staged, bytes)) ||
+          (digest != null &&
+              await crypto.sha256.bind(staged.openRead()).single != digest)) {
         return;
       }
-      await staged.delete();
+      // openRead() can keep reading the original inode after another writer
+      // replaces the quarantined pathname. Recheck the pathname's change time
+      // after hashing so a same-size, same-mtime replacement is restored.
+      final latest = await staged.stat();
+      if (latest.type != FileSystemEntityType.file ||
+          latest.changed.microsecondsSinceEpoch !=
+              info.changed.microsecondsSinceEpoch ||
+          '${latest.size}:${latest.modified.microsecondsSinceEpoch}' !=
+              version ||
+          p.dirname(staged.path) != temp.path ||
+          FileSystemEntity.typeSync(temp.path, followLinks: false) !=
+              FileSystemEntityType.directory ||
+          FileSystemEntity.typeSync(staged.path, followLinks: false) !=
+              FileSystemEntityType.file) {
+        return;
+      }
+      // Keep the final identity/type check adjacent to the synchronous unlink.
+      staged.deleteSync();
       displaced = false;
     } finally {
       if (displaced) {
@@ -1209,7 +1264,8 @@ class DirectoryStore {
       } else if (type != FileSystemEntityType.directory) {
         throw StateError('Invalid storage root: $root');
       }
-      return action(_Session(dir, null));
+      return action(_Session(dir, null,
+          preflight: write ? null : DirectoryPreflight._current));
     });
     final tail = result.then<void>((_) {}, onError: (Object _) {});
     _pending = tail;
@@ -1239,7 +1295,9 @@ class DirectoryStore {
       // A failed request can also reject the transaction before we await it.
       completed.ignore();
       try {
-        final result = await action(_Session(root, tx.objectStore('entries')));
+        final result = await action(_Session(root, tx.objectStore('entries'),
+            database: _database,
+            preflight: write ? null : DirectoryPreflight._current));
         await completed;
         return result;
       } catch (_) {
@@ -1267,8 +1325,75 @@ typedef _SnapshotChildrenPage = ({
   bool done,
 });
 
+/// Reuse sibling names only during one batch's read-only preflight. Never
+/// share a session, transaction, file stat or digest between operations.
+class DirectoryPreflight {
+  static final _key = Object();
+  static DirectoryPreflight? get _current =>
+      Zone.current[_key] as DirectoryPreflight?;
+  final _parents = <(String?, String, String), _SiblingIndex>{};
+
+  Future<T> read<T>(Future<T> Function() action) =>
+      runZoned(action, zoneValues: {_key: this});
+}
+
+class _SiblingIndex {
+  _SiblingIndex(this.entries);
+  final Map<String, _Kind> entries;
+  late final aliases = _aliases();
+  Map<String, List<String>> _aliases() {
+    final result = <String, List<String>>{};
+    for (final path in entries.keys) {
+      (result[directoryPathKey(path)] ??= []).add(path);
+    }
+    return result;
+  }
+
+  late final normalized = {
+    for (final path in entries.keys) directoryPathKey(unorm.nfc(path))
+  };
+  late final notes = _notes();
+  Map<String, List<String>> _notes() {
+    final result = <String, List<String>>{};
+    for (final entry in entries.entries) {
+      if (entry.value == _Kind.file &&
+          entry.key.toLowerCase().endsWith('.txt')) {
+        (result[entry.key.substring(0, entry.key.length - 4)] ??= [])
+            .add(entry.key);
+      }
+    }
+    return result;
+  }
+
+  Set<String>? _audioPaths;
+  Set<String>? _reserved;
+  Set<String> audioNotes(Set<String> paths) {
+    if (!identical(paths, _audioPaths)) {
+      _audioPaths = paths;
+      _reserved = {
+        for (final entry in entries.entries)
+          if (entry.value == _Kind.file && _audio(entry.key, paths))
+            directoryPathKey('${entry.key}.txt'),
+      };
+    }
+    return _reserved!;
+  }
+}
+
 class _Session {
-  _Session(this.root, this.web);
+  _Session(this.root, this.web, {this.preflight, this.database});
+  final DirectoryPreflight? preflight;
+  final String? database;
+
+  Future<_SiblingIndex> siblings(String parent) async {
+    final key = (database, root, parent);
+    final cached = preflight?._parents[key];
+    if (cached != null) return cached;
+    final index = _SiblingIndex(await _children(parent));
+    preflight?._parents[key] = index;
+    return index;
+  }
+
   final String root;
   final ObjectStore? web;
   static const _temporary = '.stroom-tmp-';
@@ -1325,7 +1450,13 @@ class _Session {
     return blobs.blobByteLength(value) ?? (value as Uint8List).length;
   }
 
-  Future<Map<String, _Kind>> children(
+  Future<Map<String, _Kind>> children(String folder,
+      {bool strict = false}) async {
+    if (strict || preflight == null) return _children(folder, strict: strict);
+    return (await siblings(folder)).entries;
+  }
+
+  Future<Map<String, _Kind>> _children(
     String folder, {
     bool strict = false,
   }) async {
@@ -1484,6 +1615,11 @@ class _Session {
     final kind = await _nativeKind(local(path));
     // On case-insensitive volumes verify the spelling without stat-ing siblings.
     if (kind != _Kind.unsafe) {
+      if (preflight != null) {
+        return (await siblings(parent)).entries[path] == kind
+            ? kind
+            : _Kind.unsafe;
+      }
       final found = await Directory(local(parent))
           .list(followLinks: false)
           .any((entity) => p.basename(entity.path) == name);
@@ -1520,6 +1656,8 @@ class _Session {
     bool reserveCompanion = false,
     bool standalone = false,
     bool companionWrite = false,
+    _SiblingIndex? index,
+    Set<String> reservedNotes = const {},
     Set<String> reserved = const {},
     Set<String> protectedKeys = const {},
   }) async {
@@ -1532,14 +1670,16 @@ class _Session {
         directoryPathKey(standalone || reserveCompanion || companionWrite
             ? unorm.nfc(value)
             : value);
-    final occupied = web != null
-        ? (await children(parent)).keys.map(nameKey).toSet()
-        : await Directory(local(parent))
-            .list(followLinks: false)
-            .map(
-              (entity) => nameKey('$prefix${p.basename(entity.path)}'),
-            )
-            .toSet();
+    final occupied = index != null
+        ? (reserveCompanion ? index.normalized : const <String>{})
+        : web != null
+            ? (await children(parent)).keys.map(nameKey).toSet()
+            : await Directory(local(parent))
+                .list(followLinks: false)
+                .map(
+                  (entity) => nameKey('$prefix${p.basename(entity.path)}'),
+                )
+                .toSet();
     if (standalone && path.toLowerCase().endsWith('.txt')) {
       final primary = path.substring(0, path.length - 4);
       final key = nameKey(primary);
@@ -1567,7 +1707,10 @@ class _Session {
       }
     }
     bool unavailable(String key) =>
-        occupied.contains(key) ||
+        (index != null && !reserveCompanion
+            ? index.aliases.containsKey(key)
+            : occupied.contains(key)) ||
+        reservedNotes.contains(key) ||
         reserved.contains(key) ||
         protectedKeys.contains(key);
     var ext = folder ? '' : p.posix.extension(path);
@@ -1656,7 +1799,9 @@ class _Session {
         if (verify != null) await verify();
         if (replace) {
           await entity.rename(target);
-        } else if (entity is File) {
+        } else if (entity is File && beforeStage != null) {
+          // Only journaled migration needs both names to identify the
+          // same file during crash recovery. Ordinary storage may lack links.
           native_publish.publishFileWithoutReplacement(entity.path, target);
         } else {
           native_publish.moveDirectoryWithoutReplacement(entity.path, target);
