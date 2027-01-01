@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 
 import '../../../models/assistant.dart';
 import '../../../models/chat_message.dart';
+import '../../../l10n/app_localizations.dart';
 import '../../../providers/background_task_provider.dart';
 import '../../../providers/conversation_provider.dart';
 import '../../../providers/provider_config.dart';
@@ -41,23 +42,46 @@ import 'shared_helpers.dart';
 /// throw UnsupportedError there) and any file-system error falls back to
 /// the plain-text branch, so the caller can await this safely.
 @visibleForTesting
-Future<String> chatOutputTitle(String input, {String? fileName}) async {
+Future<String> chatOutputTitle(
+  String input, {
+  String? fileName,
+  String titlePrefix = '助手回复',
+  String fallbackName = '对话',
+  bool isTemporaryArtifact = false,
+  bool isFileInput = false,
+  bool preserveFileName = false,
+}) async {
+  if ((isTemporaryArtifact || isFileInput) &&
+      fileName?.trim().isNotEmpty != true) {
+    final artifactName = p.basename(input);
+    final hasLegacyReadableSuffix = RegExp(
+            r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}_.+')
+        .hasMatch(artifactName);
+    final readableName = isTemporaryArtifact
+        ? hasLegacyReadableSuffix
+            ? readableFlowInputName(input, fallbackName: fallbackName)
+            : fallbackName
+        : readableFlowInputName(input, fallbackName: fallbackName);
+    return '${titlePrefix}_${readableName.trim().isEmpty ? fallbackName : readableName}';
+  }
   if (fileName != null && fileName.trim().isNotEmpty) {
-    return '助手回复_${p.basenameWithoutExtension(p.basename(fileName))}';
+    final name = preserveFileName ? fileName : fileNameStem(fileName);
+    return '${titlePrefix}_${name.trim().isEmpty ? fallbackName : name}';
   }
   if (!kIsWeb) {
     try {
       final file = File(input);
       if (await file.exists()) {
-        return '助手回复_${p.basenameWithoutExtension(input)}';
+        final name = readableFlowInputName(input, fallbackName: fallbackName);
+        return '${titlePrefix}_$name';
       }
     } catch (_) {
       // Web / unreadable path → treat as plain text below.
     }
   }
   final t = input.trim();
-  final short = t.length > 20 ? t.substring(0, 20) : (t.isEmpty ? '对话' : t);
-  return '助手回复_$short';
+  final short = t.isEmpty ? fallbackName : truncateFlowName(t, 20);
+  return '${titlePrefix}_$short';
 }
 
 /// Reuse chat's model-reference resolution. A captured local identity supplies
@@ -215,6 +239,7 @@ Future<ChatMessage> prepareFlowChatMessage(
   FlowPayload payload,
   String conversationId, {
   String endpointType = 'openai',
+  String fallbackName = '附件',
 }) async {
   final attachments = <Attachment>[];
   final orderedParts = <ChatMessagePart>[];
@@ -225,6 +250,7 @@ Future<ChatMessage> prepareFlowChatMessage(
       endpointType,
       attachments,
       orderedParts,
+      fallbackName: fallbackName,
     );
     if (content.trim().isEmpty && attachments.isEmpty) {
       throw const FormatException('助手对话输入为空');
@@ -250,8 +276,9 @@ Future<String> _prepareFlowChatPayload(
   String conversationId,
   String endpointType,
   List<Attachment> attachments,
-  List<ChatMessagePart> orderedParts,
-) async {
+  List<ChatMessagePart> orderedParts, {
+  String fallbackName = '附件',
+}) async {
   if (payload.items != null) {
     final textParts = <String>[];
     if (payload.text.isNotEmpty) {
@@ -266,6 +293,7 @@ Future<String> _prepareFlowChatPayload(
         endpointType,
         attachments,
         orderedParts,
+        fallbackName: fallbackName,
       );
       if (text.isNotEmpty) {
         if (textParts.isNotEmpty) {
@@ -283,10 +311,13 @@ Future<String> _prepareFlowChatPayload(
     }
     return textParts.join('\n\n');
   }
-  final itemName = payload.fileName ??
-      (payload.fileReference == null
-          ? '未命名'
-          : p.basename(payload.fileReference!));
+  final itemName = payload.fileReference == null
+      ? (payload.fileName ?? '未命名')
+      : readableFlowInputFileName(
+          payload.fileReference!,
+          fileName: payload.fileName,
+          fallbackName: fallbackName,
+        );
   if (!BlockTypeDefinition.chat.acceptsInput(payload.type)) {
     throw FormatException('附件 $itemName：助手对话不支持此输入类型');
   }
@@ -302,7 +333,7 @@ Future<String> _prepareFlowChatPayload(
   if (reference == null || reference.isEmpty) {
     throw FormatException('附件 $itemName 的路径为空，请重新选择文件');
   }
-  final name = p.basename(itemName);
+  final name = itemName;
   final Uint8List bytes;
   if (kIsWeb) {
     try {
@@ -419,6 +450,7 @@ Future<String> executeChatBlock({
   required ChatStreamManager chatManager,
   required ConversationsNotifier conversationsNotifier,
   Assistant? assistant,
+  AppLocalizations? localizations,
   Duration maxWait = const Duration(minutes: 10),
 }) async {
   // The execId prefix keeps the convId/taskId aligned with the delete
@@ -478,12 +510,27 @@ Future<String> executeChatBlock({
       flowSubTask.id,
       TaskStatus.running,
     );
-    final title = await chatOutputTitle(input, fileName: payload?.fileName);
+    final title = await chatOutputTitle(
+      input,
+      fileName: payload?.fileName,
+      titlePrefix: localizations?.taskFlowBlockChat ?? '助手回复',
+      fallbackName: switch (payload?.type) {
+        IOType.audio => localizations?.taskFlowIoTypeAudio ?? '音频',
+        IOType.image => localizations?.taskFlowIoTypeImage ?? '图片',
+        IOType.video => localizations?.taskFlowIoTypeVideo ?? '视频',
+        IOType.file => localizations?.taskFlowIoTypeFile ?? '文件',
+        _ => localizations?.taskFlowIoTypeText ?? '对话',
+      },
+      isTemporaryArtifact: payload?.temporaryArtifact != null,
+      isFileInput: payload != null && FlowPayload.isFileType(payload.type),
+      preserveFileName: payload?.preserveFileName ?? false,
+    );
     if (!isLive()) await stopInactiveExecution();
     bgNotifier.addTask(
       type: BackgroundTaskType.chat,
       title: title,
       taskId: taskId,
+      flowExecutionId: execId,
     );
     bgNotifier.updateStep(taskId, 0, running: true);
 
@@ -521,6 +568,7 @@ Future<String> executeChatBlock({
       payload ?? FlowPayload.text(input),
       convId,
       endpointType: endpointType,
+      fallbackName: localizations?.taskFlowIoTypeFile ?? '附件',
     );
     flowAttachments = userMessage.attachments;
     if (!isLive()) await stopInactiveExecution();

@@ -188,6 +188,7 @@ void main() {
           any(),
           any(),
           taskId: any(named: 'taskId'),
+          flowExecutionId: any(named: 'flowExecutionId'),
         ),
       ).thenAnswer((inv) {
         addTaskCalls.add((

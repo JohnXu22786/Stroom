@@ -1,6 +1,9 @@
 import 'dart:convert';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:flutter/material.dart';
+
+import '../widgets/island_feedback.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/widgets/stroom_menu_style.dart';
 
@@ -314,24 +317,22 @@ class _OcrModelConfigPageState extends State<OcrModelConfigPage> {
   void _save() {
     final modelId = _modelIdController.text.trim();
     if (modelId.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context)!.modelIdRequired),
-          behavior: SnackBarBehavior.floating,
-        ),
+      StroomFeedback.show(
+        context,
+        content: Text(AppLocalizations.of(context)!.modelIdRequired),
+        kind: IslandFeedbackKind.warning,
       );
       return;
     }
 
     if ((_enableTemperature && _temperatureNeedsRepair) ||
         (_enableTopP && _topPNeedsRepair)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppLocalizations.of(context)!.ocrSamplingSliderRepairRequired,
-          ),
-          behavior: SnackBarBehavior.floating,
+      StroomFeedback.show(
+        context,
+        content: Text(
+          AppLocalizations.of(context)!.ocrSamplingSliderRepairRequired,
         ),
+        kind: IslandFeedbackKind.warning,
       );
       return;
     }
@@ -370,13 +371,12 @@ class _OcrModelConfigPageState extends State<OcrModelConfigPage> {
           }
         }
         if (!isNonStreaming) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                AppLocalizations.of(context)!.modelParamReserved('$name=true'),
-              ),
-              behavior: SnackBarBehavior.floating,
+          StroomFeedback.show(
+            context,
+            content: Text(
+              AppLocalizations.of(context)!.modelParamReserved('$name=true'),
             ),
+            kind: IslandFeedbackKind.warning,
           );
           return;
         }
@@ -388,13 +388,12 @@ class _OcrModelConfigPageState extends State<OcrModelConfigPage> {
         'top_p',
         'max_tokens',
       }.contains(name)) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!.modelParamReserved(name),
-            ),
-            behavior: SnackBarBehavior.floating,
+        StroomFeedback.show(
+          context,
+          content: Text(
+            AppLocalizations.of(context)!.modelParamReserved(name),
           ),
+          kind: IslandFeedbackKind.warning,
         );
         return;
       }
@@ -402,36 +401,33 @@ class _OcrModelConfigPageState extends State<OcrModelConfigPage> {
           (!hasRequiredValue &&
               !hasImplicitTrueBoolean &&
               !hasUnsupportedStoredType)) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!.modelCustomParamRequired,
-            ),
-            behavior: SnackBarBehavior.floating,
+        StroomFeedback.show(
+          context,
+          content: Text(
+            AppLocalizations.of(context)!.modelCustomParamRequired,
           ),
+          kind: IslandFeedbackKind.warning,
         );
         return;
       }
       if (!seenNames.add(name)) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!.modelParamDuplicate(name),
-            ),
-            behavior: SnackBarBehavior.floating,
+        StroomFeedback.show(
+          context,
+          content: Text(
+            AppLocalizations.of(context)!.modelParamDuplicate(name),
           ),
+          kind: IslandFeedbackKind.warning,
         );
         return;
       }
       if (hasUnsupportedStoredType) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!
-                  .ocrConfigUnsupportedParamSaveError(name, param.type),
-            ),
-            behavior: SnackBarBehavior.floating,
+        StroomFeedback.show(
+          context,
+          content: Text(
+            AppLocalizations.of(context)!
+                .ocrConfigUnsupportedParamSaveError(name, param.type),
           ),
+          kind: IslandFeedbackKind.error,
         );
         return;
       }
@@ -439,31 +435,29 @@ class _OcrModelConfigPageState extends State<OcrModelConfigPage> {
         try {
           jsonDecode(value);
         } catch (_) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                AppLocalizations.of(context)!
-                    .modelParamJsonInvalid(name, param.defaultValue),
-              ),
-              behavior: SnackBarBehavior.floating,
+          StroomFeedback.show(
+            context,
+            content: Text(
+              AppLocalizations.of(context)!
+                  .modelParamJsonInvalid(name, param.defaultValue),
             ),
+            kind: IslandFeedbackKind.warning,
           );
           return;
         }
       } else if (param.type == 'number' && value.isNotEmpty) {
         final number = num.tryParse(value);
         if (number == null || !number.isFinite) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                AppLocalizations.of(context)!.modelParamFinite(
-                  name,
-                  AppLocalizations.of(context)!.modelParamDefaultValue,
-                  value,
-                ),
+          StroomFeedback.show(
+            context,
+            content: Text(
+              AppLocalizations.of(context)!.modelParamFinite(
+                name,
+                AppLocalizations.of(context)!.modelParamDefaultValue,
+                value,
               ),
-              behavior: SnackBarBehavior.floating,
             ),
+            kind: IslandFeedbackKind.warning,
           );
           return;
         }
@@ -471,14 +465,13 @@ class _OcrModelConfigPageState extends State<OcrModelConfigPage> {
           value.isNotEmpty &&
           value.toLowerCase() != 'true' &&
           value.toLowerCase() != 'false') {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!
-                  .modelParamBooleanExpected(name, value),
-            ),
-            behavior: SnackBarBehavior.floating,
+        StroomFeedback.show(
+          context,
+          content: Text(
+            AppLocalizations.of(context)!
+                .modelParamBooleanExpected(name, value),
           ),
+          kind: IslandFeedbackKind.warning,
         );
         return;
       }
@@ -513,24 +506,22 @@ class _OcrModelConfigPageState extends State<OcrModelConfigPage> {
       if (maxTokensStr.isNotEmpty) {
         final maxTokens = int.tryParse(maxTokensStr);
         if (maxTokens == null || maxTokens <= 0) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                AppLocalizations.of(context)!.modelMaxTokensPositive,
-              ),
-              behavior: SnackBarBehavior.floating,
+          StroomFeedback.show(
+            context,
+            content: Text(
+              AppLocalizations.of(context)!.modelMaxTokensPositive,
             ),
+            kind: IslandFeedbackKind.warning,
           );
           setState(() => _isSaving = false);
           return;
         }
         typeConfig['maxTokens'] = maxTokens;
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(AppLocalizations.of(context)!.modelUnsavedMaxTokens),
-            behavior: SnackBarBehavior.floating,
-          ),
+        StroomFeedback.show(
+          context,
+          content: Text(AppLocalizations.of(context)!.modelUnsavedMaxTokens),
+          kind: IslandFeedbackKind.warning,
         );
         setState(() => _isSaving = false);
         return;
@@ -543,10 +534,10 @@ class _OcrModelConfigPageState extends State<OcrModelConfigPage> {
         requestSizeBudgetText,
       );
       if (budgetBytes == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(AppLocalizations.of(context)!.ocrJsonSizePositive),
-          ),
+        StroomFeedback.show(
+          context,
+          content: Text(AppLocalizations.of(context)!.ocrJsonSizePositive),
+          kind: IslandFeedbackKind.warning,
         );
         setState(() => _isSaving = false);
         return;

@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' show SemanticsRole;
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:flutter/material.dart';
 import 'package:extended_image/extended_image.dart';
@@ -14,6 +15,7 @@ import 'package:stroom/utils/image_thumbnail_loader.dart';
 import 'package:stroom/utils/text_manifest.dart';
 import 'package:stroom/utils/video_manifest.dart';
 import 'package:stroom/widgets/image_preview_dialog.dart';
+import 'package:stroom/widgets/island_feedback.dart';
 
 import '../../gallery_viewer_page.dart';
 import 'file_picker_shared.dart';
@@ -1103,11 +1105,9 @@ class _AppFilePickerDialogState extends State<_AppFilePickerDialog>
         return;
       }
       if (bytes == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        StroomFeedback.show(context,
             content: Text(AppLocalizations.of(context)!.appMediaUnreadable),
-          ),
-        );
+            kind: IslandFeedbackKind.error);
         return;
       }
       _toggleSelection(type, record.id, fileName, bytes);

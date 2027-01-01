@@ -278,7 +278,7 @@ void main() {
         });
 
         testWidgets(
-            'invalid image data shows an error snackbar and the page '
+            'invalid image data shows island feedback and the page '
             'stays on screen', (tester) async {
           // Invalid image data — the editor image never loads, so the
           // editor state is never created and confirming reports an error
@@ -294,7 +294,9 @@ void main() {
           await tester.pump();
           await tester.pumpAndSettle();
 
-          expect(find.byType(SnackBar), findsOneWidget);
+          expect(find.byKey(const ValueKey('island-feedback-surface')),
+              findsOneWidget);
+          expect(find.byType(SnackBar), findsNothing);
           expect(
             find.byType(ExtendedImageEditorPage),
             findsOneWidget,

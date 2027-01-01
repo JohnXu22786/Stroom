@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -15,6 +16,7 @@ import 'package:stroom/utils/web_file_store.dart';
 class _FakeCookiePlatform implements CookiePlatform {
   bool throwOnGetAll = false;
   bool throwOtherErrorOnGetAll = false;
+  Object? getAllCookiesError;
   List<Cookie> allCookies = [];
   Completer<void>? getAllCookiesStarted;
   Completer<void>? allowGetAllCookies;
@@ -40,7 +42,7 @@ class _FakeCookiePlatform implements CookiePlatform {
       throw UnimplementedError('getAllCookies is not implemented');
     }
     if (throwOtherErrorOnGetAll) {
-      throw StateError('platform exploded');
+      throw getAllCookiesError ?? StateError('platform exploded');
     }
     final snapshot = List<Cookie>.from(allCookies);
     final started =
@@ -195,6 +197,31 @@ void main() {
     expect(updatedCookies.single['name'], 'updated');
     expect(pathProviderCalls, 0,
         reason: 'WebFileStore mode must not resolve a native documents path');
+  });
+
+  test('cookie persistence failure logs a safe category, not cookie data',
+      () async {
+    const secret = 'cookie-secret-canary';
+    BrowserCookieService.cookiePlatform = _FakeCookiePlatform()
+      ..throwOtherErrorOnGetAll = true
+      ..getAllCookiesError = StateError(secret);
+    await BrowserCookieService.setRetentionMode(true);
+
+    final lines = <String>[];
+    final previousDebugPrint = debugPrint;
+    debugPrint = (message, {wrapWidth}) => lines.add(message ?? '');
+    try {
+      await BrowserCookieService.persistCookiesToFile();
+      await Future<void>.delayed(Duration.zero);
+    } finally {
+      debugPrint = previousDebugPrint;
+    }
+
+    final operationLines = lines.where((line) => line.contains('Operation'));
+    expect(operationLines, hasLength(2));
+    expect(operationLines.last, contains('result=failure'));
+    expect(operationLines.join('\n'), contains('error=state'));
+    expect(operationLines.join('\n'), isNot(contains(secret)));
   });
 
   // ====================================================================

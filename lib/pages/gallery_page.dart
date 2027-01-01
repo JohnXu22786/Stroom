@@ -1,8 +1,11 @@
 import 'dart:io';
 import 'dart:typed_data';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import '../widgets/island_feedback.dart';
+import 'package:intl/intl.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_picker/file_picker.dart';
@@ -30,6 +33,15 @@ import 'gallery_viewer_page.dart';
 import 'image_editor_route.dart';
 
 import '../widgets/constrained_text.dart';
+
+String _galleryImportCountMessage(AppLocalizations strings, int count) {
+  final localizedCount = NumberFormat.decimalPattern(
+    strings.localeName,
+  ).format(count);
+  return strings
+      .galleryImportImagesCount(count)
+      .replaceAll('#', localizedCount);
+}
 
 Future<bool> _mutateGalleryFolderPath({
   required String sourcePath,
@@ -187,12 +199,15 @@ class GalleryPage extends ConsumerStatefulWidget {
   final bool isActiveTab;
   @visibleForTesting
   final Future<XFile?> Function()? testCameraPicker;
+  @visibleForTesting
+  final Future<List<XFile>> Function()? testGalleryPicker;
 
   const GalleryPage({
     super.key,
     this.tabIndex = 0,
     this.isActiveTab = true,
     this.testCameraPicker,
+    this.testGalleryPicker,
   });
 
   @override
@@ -284,18 +299,15 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
 
   Future<void> _showImagePreview(ImageRecord file) async {
     if (_isPreviewing) return;
+    final feedback = StroomFeedback.capture(context);
+    final strings = AppLocalizations.of(context)!;
     _isPreviewing = true;
     try {
       if (!_supportedFormats.contains(file.format)) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                AppLocalizations.of(context)!
-                    .galleryUnsupportedPreview(file.format),
-              ),
-              duration: const Duration(seconds: 2),
-            ),
+          feedback.show(
+            kind: IslandFeedbackKind.warning,
+            content: Text(strings.galleryUnsupportedPreview(file.format)),
           );
         }
         return;
@@ -339,6 +351,8 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
   // ====================================================================
 
   Future<void> _takePhoto() async {
+    final feedback = StroomFeedback.capture(context);
+    final strings = AppLocalizations.of(context)!;
     // 直接保存到当前正在浏览的文件夹（_currentFolder），不再弹文件夹选择
     var success = false;
     try {
@@ -410,14 +424,12 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
         );
       });
       success = true;
-    } catch (e) {
+    } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!.galleryCameraFailed(e.toString()),
-            ),
-            duration: const Duration(seconds: 2),
+        feedback.show(
+          kind: IslandFeedbackKind.error,
+          content: Text(
+            strings.galleryCameraFailed(strings.errorOperationFailedTryAgain),
           ),
         );
       }
@@ -426,17 +438,21 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
     await ref.read(imageRecordsProvider.notifier).loadRecords();
     await ref.read(imageFolderListProvider.notifier).loadFolders();
     if (mounted && success) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context)!.galleryPhotoSaved),
-          duration: const Duration(seconds: 2),
-        ),
+      feedback.show(
+        kind: IslandFeedbackKind.success,
+        content: Text(strings.galleryPhotoSaved),
+        mergeKey: 'gallery-camera-${identityHashCode(this)}-$_currentFolder',
+        batchCount: 1,
+        batchMessageBuilder: (count) =>
+            '${strings.galleryPhotoSaved} ×${NumberFormat.decimalPattern(strings.localeName).format(count)}',
       );
     }
   }
 
   Future<void> _importFromGallery() async {
     if (_isImporting) return;
+    final feedback = StroomFeedback.capture(context);
+    final strings = AppLocalizations.of(context)!;
     _isImporting = true;
     var count = 0;
     // 记录加载对话框是否弹出：异常发生在弹窗之前（如文件选择器/系统
@@ -446,10 +462,8 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
     try {
       // 移动端打开应用内相册选择器，
       // 桌面端打开文件选择器并定位到系统"图片"目录
-      final pickedFiles = await pickGalleryMedia(
-        GalleryMediaKind.image,
-        context: context,
-      );
+      final pickedFiles = await (widget.testGalleryPicker?.call() ??
+          pickGalleryMedia(GalleryMediaKind.image, context: context));
       if (pickedFiles.isEmpty) {
         _isImporting = false;
         return;
@@ -489,13 +503,9 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
           final format = ext.isNotEmpty ? ext : 'jpg';
           if (!_supportedFormats.contains(format)) {
             if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    AppLocalizations.of(context)!
-                        .galleryUnsupportedImportFormat(format),
-                  ),
-                ),
+              feedback.show(
+                kind: IslandFeedbackKind.warning,
+                content: Text(strings.galleryUnsupportedImportFormat(format)),
               );
             }
             return false;
@@ -568,17 +578,17 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
       await ref.read(imageFolderListProvider.notifier).loadFolders();
       // 没有任何文件被导入（如全部跳过）时不显示成功提示
       if (mounted && count > 0) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!.galleryImportImagesCount(count),
-            ),
-            duration: const Duration(seconds: 2),
-          ),
+        StroomFeedback.capture(context).show(
+          kind: IslandFeedbackKind.success,
+          content: Text(_galleryImportCountMessage(strings, count)),
+          mergeKey: 'gallery-import-${identityHashCode(this)}-$_currentFolder',
+          batchCount: count,
+          batchMessageBuilder: (count) =>
+              _galleryImportCountMessage(strings, count),
         );
       }
       _isImporting = false;
-    } catch (e) {
+    } catch (_) {
       _isImporting = false;
       if (mounted) {
         await refreshAfterPartialImport(count, () async {
@@ -592,12 +602,10 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
         } catch (_) {}
       }
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!.galleryImportFailed(e.toString()),
-            ),
-            duration: const Duration(seconds: 3),
+        feedback.show(
+          kind: IslandFeedbackKind.error,
+          content: Text(
+            strings.galleryImportFailed(strings.errorOperationFailedTryAgain),
           ),
         );
       }
@@ -623,6 +631,7 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
       ModalRoute.of(context)?.isCurrent == true;
 
   Future<void> _exportFile(String id) async {
+    final feedback = StroomFeedback.capture(context);
     final strings = AppLocalizations.of(context)!;
     try {
       final file = await _resolveSource(id);
@@ -631,8 +640,9 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
       final data = await ImageManifest.readFile(file.storagePath);
       if (data == null || data.isEmpty) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(strings.galleryFileReadFailed)),
+          feedback.show(
+            kind: IslandFeedbackKind.error,
+            content: Text(strings.galleryFileReadFailed),
           );
         }
         return;
@@ -649,19 +659,17 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
       );
       if (outputUri != null && mounted) {
         final outputPath = filePickerLocationLabel(outputUri);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(strings.galleryExportedTo(outputPath)),
-            duration: const Duration(seconds: 3),
-          ),
+        feedback.show(
+          kind: IslandFeedbackKind.success,
+          content: Text(strings.galleryExportedTo(outputPath)),
         );
       }
-    } catch (e) {
+    } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(strings.galleryExportFailed(e.toString())),
-            duration: const Duration(seconds: 3),
+        feedback.show(
+          kind: IslandFeedbackKind.error,
+          content: Text(
+            strings.galleryExportFailed(strings.errorOperationFailedTryAgain),
           ),
         );
       }
@@ -671,6 +679,7 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
   /// 批量导出文件。返回用户最终使用的导出目录
   /// （用户取消目录选择或导出失败时返回 null；归档导出返回 ''）。
   Future<String?> _exportFiles(List<String> ids, String targetDirectory) async {
+    final feedback = StroomFeedback.capture(context);
     final strings = AppLocalizations.of(context)!;
     try {
       final files = await Future.wait(ids.map(_resolveSource));
@@ -754,20 +763,18 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
       if (useArchive && exportedCount == 0) return null;
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(strings.galleryExportedFilesCount(exportedCount)),
-            duration: const Duration(seconds: 2),
-          ),
+        feedback.show(
+          kind: IslandFeedbackKind.success,
+          content: Text(strings.galleryExportedFilesCount(exportedCount)),
         );
       }
       return outputDir;
-    } catch (e) {
+    } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(strings.galleryExportFailed(e.toString())),
-            duration: const Duration(seconds: 3),
+        feedback.show(
+          kind: IslandFeedbackKind.error,
+          content: Text(
+            strings.galleryExportFailed(strings.errorOperationFailedTryAgain),
           ),
         );
       }
@@ -781,6 +788,7 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
     List<String> names,
     String targetDirectory,
   ) async {
+    final feedback = StroomFeedback.capture(context);
     final strings = AppLocalizations.of(context)!;
     // For each folder, export all files within preserving folder structure
     try {
@@ -875,11 +883,9 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
         );
         if (saved == null) return null;
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(strings.galleryExportedFilesCount(exportedCount)),
-              duration: const Duration(seconds: 2),
-            ),
+          feedback.show(
+            kind: IslandFeedbackKind.success,
+            content: Text(strings.galleryExportedFilesCount(exportedCount)),
           );
         }
         return '';
@@ -950,20 +956,18 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
       }
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(strings.galleryExportedFilesCount(exportedCount)),
-            duration: const Duration(seconds: 2),
-          ),
+        feedback.show(
+          kind: IslandFeedbackKind.success,
+          content: Text(strings.galleryExportedFilesCount(exportedCount)),
         );
       }
       return outputDir;
-    } catch (e) {
+    } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(strings.galleryExportFailed(e.toString())),
-            duration: const Duration(seconds: 3),
+        feedback.show(
+          kind: IslandFeedbackKind.error,
+          content: Text(
+            strings.galleryExportFailed(strings.errorOperationFailedTryAgain),
           ),
         );
       }

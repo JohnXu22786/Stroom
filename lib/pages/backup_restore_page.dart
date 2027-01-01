@@ -1,15 +1,19 @@
 import 'dart:async' show unawaited;
 import 'dart:io';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:flutter/foundation.dart'
     show debugPrint, defaultTargetPlatform, TargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
+
+import '../widgets/island_feedback.dart';
 import 'package:flutter/services.dart' show SystemNavigator;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_picker/file_picker.dart';
 
 import '../l10n/app_localizations.dart';
 import '../services/backup_service.dart';
+import '../services/app_log_service.dart';
 import '../startup/app_restart.dart';
 import 'attachment_health_page.dart';
 import '../anki/apkg/apkg_exporter.dart';
@@ -77,11 +81,10 @@ class _BackupRestorePageState extends ConsumerState<BackupRestorePage> {
     if (_isExporting) return;
     if (!_hasSelection) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(_strings.backupRestoreSelectBackupCategory),
-            backgroundColor: Colors.orange,
-          ),
+        StroomFeedback.show(
+          context,
+          content: Text(_strings.backupRestoreSelectBackupCategory),
+          kind: IslandFeedbackKind.warning,
         );
       }
       return;
@@ -209,11 +212,10 @@ class _BackupRestorePageState extends ConsumerState<BackupRestorePage> {
   Future<void> _onImport() async {
     if (!_hasSelection) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(_strings.backupRestoreSelectRestoreCategory),
-            backgroundColor: Colors.orange,
-          ),
+        StroomFeedback.show(
+          context,
+          content: Text(_strings.backupRestoreSelectRestoreCategory),
+          kind: IslandFeedbackKind.warning,
         );
       }
       return;
@@ -418,11 +420,10 @@ class _BackupRestorePageState extends ConsumerState<BackupRestorePage> {
     if (_isClearing) return;
     if (!_hasSelection) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(_strings.backupRestoreSelectClearCategory),
-            backgroundColor: Colors.orange,
-          ),
+        StroomFeedback.show(
+          context,
+          content: Text(_strings.backupRestoreSelectClearCategory),
+          kind: IslandFeedbackKind.warning,
         );
       }
       return;
@@ -517,11 +518,10 @@ class _BackupRestorePageState extends ConsumerState<BackupRestorePage> {
         progressShown = false;
       }
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(_strings.backupRestoreClearFailed(e.toString())),
-            backgroundColor: Colors.red,
-          ),
+        StroomFeedback.show(
+          context,
+          content: Text(_strings.backupRestoreClearFailed(e.toString())),
+          kind: IslandFeedbackKind.error,
         );
       }
       if (e is DataManagementPreflightException) return;
@@ -551,26 +551,24 @@ class _BackupRestorePageState extends ConsumerState<BackupRestorePage> {
     try {
       final path = await AnkiApkgExporter.export();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(_strings.backupRestoreAnkiExportSuccess(path)),
-            backgroundColor: Colors.green,
-          ),
+        StroomFeedback.show(
+          context,
+          content: Text(_strings.backupRestoreAnkiExportSuccess(path)),
+          kind: IslandFeedbackKind.success,
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              _strings.backupRestoreExportFailed(
-                e is AnkiApkgException
-                    ? e.localizedMessage(_strings)
-                    : _strings.backupRestoreApkgOperationFailed,
-              ),
+        StroomFeedback.show(
+          context,
+          content: Text(
+            _strings.backupRestoreExportFailed(
+              e is AnkiApkgException
+                  ? e.localizedMessage(_strings)
+                  : _strings.backupRestoreApkgOperationFailed,
             ),
-            backgroundColor: Colors.red,
           ),
+          kind: IslandFeedbackKind.error,
         );
       }
     } finally {
@@ -587,11 +585,10 @@ class _BackupRestorePageState extends ConsumerState<BackupRestorePage> {
     final path = picked.path;
     if (path == null || !path.endsWith('.apkg')) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(_strings.backupRestoreApkgRequired),
-            backgroundColor: Colors.orange,
-          ),
+        StroomFeedback.show(
+          context,
+          content: Text(_strings.backupRestoreApkgRequired),
+          kind: IslandFeedbackKind.warning,
         );
       }
       return;
@@ -601,26 +598,24 @@ class _BackupRestorePageState extends ConsumerState<BackupRestorePage> {
     try {
       final summary = await AnkiApkgImporter.import(path);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(summary.format(_strings)),
-            backgroundColor: Colors.green,
-          ),
+        StroomFeedback.show(
+          context,
+          content: Text(summary.format(_strings)),
+          kind: IslandFeedbackKind.success,
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              _strings.backupRestoreImportFailed(
-                e is AnkiApkgException
-                    ? e.localizedMessage(_strings)
-                    : _strings.backupRestoreApkgUnexpectedError(path),
-              ),
+        StroomFeedback.show(
+          context,
+          content: Text(
+            _strings.backupRestoreImportFailed(
+              e is AnkiApkgException
+                  ? e.localizedMessage(_strings)
+                  : _strings.backupRestoreApkgUnexpectedError(path),
             ),
-            backgroundColor: Colors.red,
           ),
+          kind: IslandFeedbackKind.error,
         );
       }
     } finally {
@@ -728,16 +723,19 @@ class _BackupRestorePageState extends ConsumerState<BackupRestorePage> {
 
   /// 退出应用（与启动迁移弹窗的行为一致）。
   void _exitApp() {
-    try {
-      if (defaultTargetPlatform == TargetPlatform.android ||
-          defaultTargetPlatform == TargetPlatform.iOS) {
-        SystemNavigator.pop();
-      } else if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) {
-        exit(0);
+    unawaited(() async {
+      await AppLogService.flushBestEffort();
+      try {
+        if (defaultTargetPlatform == TargetPlatform.android ||
+            defaultTargetPlatform == TargetPlatform.iOS) {
+          SystemNavigator.pop();
+        } else if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) {
+          exit(0);
+        }
+      } catch (e) {
+        debugPrint('[BackupRestorePage] Failed to exit app: $e');
       }
-    } catch (e) {
-      debugPrint('[BackupRestorePage] Failed to exit app: $e');
-    }
+    }());
   }
 
   @override

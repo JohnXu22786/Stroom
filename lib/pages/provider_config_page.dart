@@ -1,6 +1,9 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:stroom/feedback/stroom_feedback.dart';
+
+import '../widgets/island_feedback.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -671,10 +674,10 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
     if (name == null || name.isEmpty || !mounted) return;
     final groups = ref.read(providerEntriesProvider).mcpGroups;
     if (groups.any((group) => group.name.toLowerCase() == name.toLowerCase())) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context)!.providerGroupNameExists),
-        ),
+      StroomFeedback.show(
+        context,
+        content: Text(AppLocalizations.of(context)!.providerGroupNameExists),
+        kind: IslandFeedbackKind.warning,
       );
       return;
     }
@@ -693,10 +696,10 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
       (item) =>
           item.id != group.id && item.name.toLowerCase() == name.toLowerCase(),
     )) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context)!.providerGroupNameExists),
-        ),
+      StroomFeedback.show(
+        context,
+        content: Text(AppLocalizations.of(context)!.providerGroupNameExists),
+        kind: IslandFeedbackKind.warning,
       );
       return;
     }
@@ -745,10 +748,10 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
       await ref.read(providerEntriesProvider.notifier).removeMcpGroup(group.id);
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context)!.taskFlowUiSaveFailed),
-        ),
+      StroomFeedback.show(
+        context,
+        content: Text(AppLocalizations.of(context)!.taskFlowUiSaveFailed),
+        kind: IslandFeedbackKind.error,
       );
       return;
     }

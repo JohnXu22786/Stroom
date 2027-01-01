@@ -204,18 +204,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get assistantImportTab => '가져오기';
 
   @override
-  String get assistantMarketLocalTemplates => '로컬 템플릿';
-
-  @override
-  String get assistantImportCurrentSkills => '현재 기술';
-
-  @override
-  String get assistantImportNewSkills => '새 기술';
-
-  @override
-  String get assistantImportNoSkills => '기술 없음';
-
-  @override
   String get assistantBuiltInHint =>
       '바로 사용할 수 있는 어시스턴트를 둘러보고 추가하기 전에 미리 볼 수 있습니다.';
 
@@ -251,38 +239,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String builtInPromptViewerTitle(Object name) {
     return '프롬프트 · $name';
   }
-
-  @override
-  String get builtInPromptSearch => '기본 어시스턴트 검색';
-
-  @override
-  String get builtInPromptCategoryAll => '전체';
-
-  @override
-  String get builtInPromptCategoryProgramming => '프로그래밍';
-
-  @override
-  String get builtInPromptCategoryLanguages => '언어';
-
-  @override
-  String get builtInPromptCategoryWriting => '글쓰기';
-
-  @override
-  String get builtInPromptCategoryLearning => '학습';
-
-  @override
-  String get builtInPromptAlreadyAdded => '추가됨';
-
-  @override
-  String get builtInPromptCreateCopy => '복사본 만들기';
-
-  @override
-  String builtInPromptAddedSnackbar(Object name) {
-    return '$name 추가됨';
-  }
-
-  @override
-  String get builtInPromptAddFailed => '어시스턴트를 추가하지 못했습니다. 다시 시도하세요.';
 
   @override
   String get systemAssistantSettingsIntro => '기본적으로 현재 채팅 모델과 내장 프롬프트를 사용합니다.';
@@ -534,6 +490,30 @@ class AppLocalizationsKo extends AppLocalizations {
   String get ocrImageQualitySettings => '이미지 품질 설정';
 
   @override
+  String get ocrImageQualityAutomatic => '자동 · 무손실 우선';
+
+  @override
+  String get ocrImageQualityCustom => '맞춤…';
+
+  @override
+  String get ocrImageCustomDimension => '최대 변 길이(픽셀)';
+
+  @override
+  String get ocrImageCustomQuality => '압축 품질';
+
+  @override
+  String get ocrImageCustomProcessingHint => '최대 변 길이와 압축 품질 조정';
+
+  @override
+  String get ocrImageQualityNewImportsOnly => '새로 가져오는 이미지에만 적용';
+
+  @override
+  String get ocrImageProcessingDefault => '이미지 처리 기본값';
+
+  @override
+  String get ocrImageProcessingFollowProvider => '공급자 기본값 따르기';
+
+  @override
   String get ocrImageQualityStandard => '표준 품질';
 
   @override
@@ -553,7 +533,19 @@ class AppLocalizationsKo extends AppLocalizations {
   String get ocrReorderAction => '순서 변경';
 
   @override
+  String get ocrListView => '목록 보기';
+
+  @override
+  String get ocrGridView => '격자 보기';
+
+  @override
+  String get ocrLongPressToReorder => '길게 눌러 드래그하여 정렬';
+
+  @override
   String get ocrClearAction => '지우기';
+
+  @override
+  String get ocrRemoveImage => '이미지 제거';
 
   @override
   String ocrLegacyModelHint(Object modelId) {
@@ -808,6 +800,9 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get ocrRequestSizeHelp =>
       '제공업체 기본값이나 모델 재정의에서 요청 크기를 조정하거나 다른 이미지 품질을 선택하세요. 품질을 변경한 뒤에는 이미지를 지우고 다시 가져오세요.';
+
+  @override
+  String get ocrShrinkCopiesAndRetry => '축소 복사본을 만들어 다시 시도';
 
   @override
   String get ocrUsePerImageMode => '이미지별 인식 사용';
@@ -1105,6 +1100,33 @@ class AppLocalizationsKo extends AppLocalizations {
   String get updateDownloadComplete => '다운로드 완료';
 
   @override
+  String get appUpdateReadyTitle => '업데이트 준비 완료';
+
+  @override
+  String get appUpdateFailedTitle => '업데이트 실패';
+
+  @override
+  String get appUpdateVerificationFailedTitle => '업데이트 검증 실패';
+
+  @override
+  String get appUpdateVerificationRetryAction => '다시 다운로드';
+
+  @override
+  String get appUpdateVerificationFailedStatus => '검증 실패';
+
+  @override
+  String get appUpdateOpenAction => '업데이트 보기';
+
+  @override
+  String get appUpdateRetryAction => '다운로드 다시 시도';
+
+  @override
+  String get appUpdateReadyStatus => '설치할 수 있습니다';
+
+  @override
+  String get appUpdateFailedStatus => '다운로드 실패';
+
+  @override
   String get updateClose => '닫기';
 
   @override
@@ -1126,7 +1148,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get updateOpenBrowser => '브라우저에서 다운로드';
 
   @override
-  String get updateNow => '지금 업데이트';
+  String get updateNow => '업데이트 다운로드';
 
   @override
   String get updatePreviewBadge => '프리뷰';
@@ -1139,6 +1161,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get updateDownloading => '업데이트 다운로드 중…';
+
+  @override
+  String get updateVerifying => '업데이트 확인 중…';
 
   @override
   String get updateCancelDownload => '다운로드 취소';
@@ -1465,7 +1490,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get conversationTemporaryExplanation =>
-      '임시 모드를 켜면 타이머 캡슐이 즉시 표시됩니다. 대화에서 나간 뒤에만 카운트다운이 시작되며, 선택한 시간이 지나면 삭제됩니다. 임시 모드를 끄면 대화가 보존됩니다.';
+      '이 대화는 1시간 후 삭제됩니다. 메시지를 보내면 타이머가 다시 시작됩니다. 임시 모드를 끄면 대화가 보존됩니다.';
 
   @override
   String get conversationEnableTemporary => '임시 모드 사용';
@@ -1637,40 +1662,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get chatAttachment => '첨부 파일';
 
   @override
-  String get chatAttachmentTrayExpand => '첨부 파일 펼치기';
-
-  @override
-  String get chatAttachmentTrayCollapse => '첨부 파일 접기';
-
-  @override
-  String chatAttachmentTrayImageCount(num count) {
-    return '이미지 $count개';
-  }
-
-  @override
-  String chatAttachmentTrayVideoCount(num count) {
-    return '동영상 $count개';
-  }
-
-  @override
-  String chatAttachmentTrayAudioCount(num count) {
-    return '오디오 파일 $count개';
-  }
-
-  @override
-  String chatAttachmentTrayFileCount(num count) {
-    return '파일 $count개';
-  }
-
-  @override
-  String chatAttachmentTraySelected(Object count) {
-    return '선택한 첨부 파일 · $count';
-  }
-
-  @override
-  String get chatAttachmentDetails => '첨부 파일 세부정보';
-
-  @override
   String get chatMessageHint => '메시지를 입력하세요...';
 
   @override
@@ -1728,58 +1719,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get chatDeleteMessageConfirm => '이 메시지를 삭제할까요? 이 작업은 되돌릴 수 없습니다.';
-
-  @override
-  String get chatSelectText => '텍스트 선택';
-
-  @override
-  String get chatToolRead => '읽기';
-
-  @override
-  String get chatToolWrite => '쓰기';
-
-  @override
-  String get chatToolRun => '실행';
-
-  @override
-  String get chatToolFetch => '가져오기';
-
-  @override
-  String get chatToolUpdateTasks => '작업 업데이트';
-
-  @override
-  String get chatToolViewTasks => '작업 보기';
-
-  @override
-  String chatTurnSteps(int count) {
-    return '$count단계';
-  }
-
-  @override
-  String chatTurnTokens(int count, String value) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$value 토큰',
-      one: '$value 토큰',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String chatTurnToolCalls(int count) {
-    return '도구 호출 $count회';
-  }
-
-  @override
-  String chatTurnMessages(int count) {
-    return '메시지 $count개';
-  }
-
-  @override
-  String chatTurnThoughts(int count) {
-    return '생각 $count개';
-  }
 
   @override
   String get chatThinking => '생각 중';
@@ -1948,45 +1887,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String chatSavedToAppFiles(String path) {
     return '앱 파일에 저장됨: $path';
   }
-
-  @override
-  String get chatFavorites => '즐겨찾기';
-
-  @override
-  String get chatNoFavorites => '즐겨찾기가 없습니다. 모델에 별표를 표시하여 추가하세요.';
-
-  @override
-  String get chatAllProviders => '모든 제공업체';
-
-  @override
-  String get chatAssistants => '어시스턴트';
-
-  @override
-  String get chatTopics => '주제';
-
-  @override
-  String get chatManageTopics => '주제 관리';
-
-  @override
-  String get chatAddMenu => '첨부 파일 및 설정';
-
-  @override
-  String get chatTopicsPinned => '고정됨';
-
-  @override
-  String get chatTopicsToday => '오늘';
-
-  @override
-  String get chatTopicsYesterday => '어제';
-
-  @override
-  String get chatAssistantRail => '어시스턴트 사이드바';
-
-  @override
-  String get chatAssistantNames => '어시스턴트 이름 목록';
-
-  @override
-  String get chatDraftUnavailable => '대화를 사용할 수 없습니다. 닫기 전에 텍스트를 복사하세요.';
 
   @override
   String get chatSelectModel => '모델 선택';
@@ -2243,6 +2143,11 @@ class AppLocalizationsKo extends AppLocalizations {
   String get chatCannotLoadFile => '파일을 불러올 수 없습니다';
 
   @override
+  String chatThinkingNumbered(int index) {
+    return '생각 중 $index';
+  }
+
+  @override
   String get taskFlowUiDiscardTitle => '저장하지 않은 변경 사항을 버릴까요?';
 
   @override
@@ -2310,6 +2215,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get taskFlowUiInputHint => '텍스트 또는 링크 입력';
+
+  @override
+  String get taskFlowUiProcessingSteps => '처리 단계';
 
   @override
   String get taskFlowUiStart => '작업 흐름 시작';
@@ -2835,14 +2743,14 @@ class AppLocalizationsKo extends AppLocalizations {
   String get taskFlowCardContinueExecution => '이 실행 계속하기';
 
   @override
-  String get taskFlowCardRetryAsNew => '새 실행으로 다시 시도';
+  String get taskFlowCardRetryAsNew => '다시 실행';
 
   @override
-  String get taskFlowCheckpointTitle => '저장된 체크포인트';
+  String get taskFlowCheckpointTitle => '파일 및 저장된 결과';
 
   @override
   String taskFlowCheckpointLastSuccess(String step) {
-    return '마지막으로 성공한 단계: $step';
+    return '단계 결과: $step';
   }
 
   @override
@@ -2868,11 +2776,42 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String taskFlowCheckpointMissingFile(String name) {
-    return '저장된 체크포인트 “$name”을(를) 사용할 수 없습니다. 새 실행으로 다시 시도할 수 있습니다.';
+    return '저장된 파일 “$name”을(를) 사용할 수 없습니다. 새 실행으로 다시 시도할 수 있습니다.';
   }
 
   @override
   String get taskFlowCheckpointUnknownFile => '파일';
+
+  @override
+  String get taskFlowDetails => '세부 정보';
+
+  @override
+  String get taskFlowDetailsUnavailable => '이 작업 기록은 더 이상 사용할 수 없습니다.';
+
+  @override
+  String get taskFlowDetailsProgress => '단계 및 항목 결과';
+
+  @override
+  String get taskFlowDetailsFiles => '입력 및 저장된 파일';
+
+  @override
+  String get taskFlowTechnicalDetails => '기술 정보';
+
+  @override
+  String taskFlowTechnicalIds(String executionId, String flowId) {
+    return '실행 ID: $executionId\n흐름 ID: $flowId';
+  }
+
+  @override
+  String taskFlowTechnicalStatus(String status) {
+    return '상태: $status';
+  }
+
+  @override
+  String get taskFlowDetailsCopied => '안전한 세부 정보 복사됨';
+
+  @override
+  String get taskFlowDetailsCopySafe => '안전한 세부 정보 복사';
 
   @override
   String get taskFlowCardDeleteRecord => '작업 흐름 기록 삭제';
@@ -3263,7 +3202,7 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get catcatchSelectResources => '다운로드할 리소스 선택';
+  String get catcatchSelectResources => '리소스 선택';
 
   @override
   String get catcatchPossibleSplit => '⚠ 오디오와 동영상 스트림이 분리되어 있을 수 있습니다';
@@ -5183,11 +5122,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get providerChunkFixedSize => '고정 크기로 분할';
 
   @override
+  String get providerCompressionAuto => '자동 · 무손실 우선';
+
+  @override
+  String get providerCompressionAutoDescription =>
+      '제한 이내면 원본을 보내고, 초과하면 무손실 FLAC을 시도합니다.';
+
+  @override
   String get providerCompressionTitle => '압축 인코딩';
 
   @override
   String get providerCompressionHint =>
-      '이 옵션을 켜면 일반 대체 처리에서 먼저 WAV 전체를 압축합니다. 인코딩된 파일이나 요청 본문이 여전히 한도를 초과하면 원본 PCM을 여러 구간으로 나누어 인코딩합니다.';
+      '이 옵션을 켜면 일반 대체 처리에서 먼저 WAV 전체를 압축합니다. 인코딩된 파일이나 요청 본문이 여전히 한도를 초과하면 원본 PCM을 여러 구간으로 나누어 인코딩합니다.메모리 사용을 제한하기 위해 분할 오디오는 전송 시 다시 인코딩합니다.';
 
   @override
   String get providerCompressionMode => '압축 방식';
@@ -7201,6 +7147,27 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get asrSettingsTooltip => '설정';
+
+  @override
+  String get asrClearTooltip => '선택한 오디오 지우기';
+
+  @override
+  String get asrClearTitle => '선택한 오디오를 지울까요?';
+
+  @override
+  String get asrClearDescription => '이 작업에서 선택한 오디오를 제거합니다. 원본 파일은 유지됩니다.';
+
+  @override
+  String get asrLongPressToReorder => '길게 눌러 순서 변경';
+
+  @override
+  String get asrCompressionFollowProvider => '공급자 설정 따르기';
+
+  @override
+  String get asrCompressionTooltip => '이 작업의 압축';
+
+  @override
   String get asrPageTitle => '오디오 받아쓰기';
 
   @override
@@ -7495,6 +7462,73 @@ class AppLocalizationsKo extends AppLocalizations {
   String ttsTextLimitWarning(int limit) {
     return '텍스트가 제한을 초과했습니다(최대 $limit자)';
   }
+
+  @override
+  String get ttsImportText => '텍스트 가져오기';
+
+  @override
+  String get ttsPaste => '텍스트 붙여넣기';
+
+  @override
+  String get ttsImportTextFiles => 'TXT 또는 Markdown 파일 가져오기';
+
+  @override
+  String get ttsClipboardEmpty => '클립보드에 텍스트가 없습니다.';
+
+  @override
+  String ttsTextImportFailed(String details) {
+    return '텍스트 가져오기 실패: $details';
+  }
+
+  @override
+  String get ttsLongPressToSort => '길게 눌러 드래그하여 정렬';
+
+  @override
+  String get ttsReplaceText => '본문 바꾸기';
+
+  @override
+  String get ttsAppendText => '끝에 추가';
+
+  @override
+  String get ttsReplaceTextConfirm => '가져온 파일로 현재 변환 텍스트를 바꿀까요?';
+
+  @override
+  String get ttsClearDraft => '초안 지우기';
+
+  @override
+  String get ttsClearDraftConfirm =>
+      '제목, 변환 텍스트, 음성 지침, 사용자 지정 매개변수 값을 지웁니다. 저장된 오디오 파일은 삭제하지 않습니다.';
+
+  @override
+  String get ttsRemoveImportedFile => '파일 제거';
+
+  @override
+  String get ttsKeepCurrentText => '현재 본문 유지';
+
+  @override
+  String get ttsReplaceAfterPicking => '파일 선택 후 바꾸기 확인';
+
+  @override
+  String get ttsImportTextDescription => '텍스트 파일을 하나 이상 선택';
+
+  @override
+  String get ttsPasteTextDescription => '클립보드 텍스트를 끝에 추가';
+
+  @override
+  String get ttsTextImportUnsupportedFile =>
+      '지원하지 않는 파일 형식입니다. TXT 또는 Markdown 파일을 선택하세요.';
+
+  @override
+  String get ttsTextImportEmpty => '텍스트 파일이 비어 있습니다.';
+
+  @override
+  String get ttsTextImportInvalidEncoding => '파일이 올바른 UTF-8 형식이 아닙니다.';
+
+  @override
+  String get ttsTextImportTooLarge => '파일 또는 선택 항목이 10MB 제한을 초과합니다.';
+
+  @override
+  String get ttsTextImportReadError => '파일을 읽지 못했습니다. 다시 선택해 주세요.';
 
   @override
   String get ttsSynthesisConfig => '합성 설정';
@@ -9409,6 +9443,12 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get errorOperationFailed => '작업을 완료하지 못했습니다.';
+
+  @override
+  String get errorOperationFailedTryAgain => '작업을 완료하지 못했습니다. 다시 시도해 주세요.';
+
+  @override
   String galleryCameraFailed(String error) {
     return '사진을 찍을 수 없습니다: $error';
   }
@@ -10019,6 +10059,36 @@ class AppLocalizationsKo extends AppLocalizations {
   String notificationTaskFailedBody(String title, String error) {
     return '$title 실패: $error';
   }
+
+  @override
+  String notificationGroupSummary(
+    String typeLabel,
+    int completedCount,
+    int failedCount,
+  ) {
+    return '$typeLabel: 완료 $completedCount개, 실패 $failedCount개';
+  }
+
+  @override
+  String get notificationSystemTypeTask => '작업';
+
+  @override
+  String get notificationSystemTypeSynthesis => '음성 합성';
+
+  @override
+  String get notificationSystemTypeDownload => '다운로드';
+
+  @override
+  String get notificationSystemTypeFlow => '흐름';
+
+  @override
+  String get notificationSystemTypeConversation => '대화';
+
+  @override
+  String get notificationSystemTypeUnknown => '작업';
+
+  @override
+  String get notificationTaskFlowInterrupted => '이 흐름이 중단되어 수동 복구가 필요합니다.';
 
   @override
   String get notificationUnknownError => '알 수 없는 오류';
@@ -12556,6 +12626,284 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get mermaidWorkspaceReadmodel => '읽기 모델';
+
+  @override
+  String get systemNotificationsTitle => '시스템 알림';
+
+  @override
+  String get systemNotificationsDescription =>
+      'Stroom이 백그라운드에 있거나 앱 내 알림이 꺼져 있을 때 시스템 알림을 사용합니다.';
+
+  @override
+  String get notificationInboxHeading => '읽지 않은 알림';
+
+  @override
+  String get notificationInboxRead => '읽음';
+
+  @override
+  String get notificationInboxReadAll => '모두 읽음으로 표시';
+
+  @override
+  String get notificationInboxOpenTask => '작업 열기';
+
+  @override
+  String get notificationConversationReplySuccess => '어시스턴트가 답변했습니다';
+
+  @override
+  String get notificationConversationReplyFailed => '답변 실패';
+
+  @override
+  String get notificationInboxOpenConversation => '대화 열기';
+
+  @override
+  String get notificationInboxOpenResult => '결과 열기';
+
+  @override
+  String get notificationInboxPreview => '알림 미리 보기';
+
+  @override
+  String get notificationInboxNewItems => '새 알림';
+
+  @override
+  String get notificationSettingsInAppSection => '앱 내 알림';
+
+  @override
+  String get notificationSettingsInAppTitle => 'Stroom에서 작업 업데이트 표시';
+
+  @override
+  String get notificationSettingsInAppDescription =>
+      '작업 업데이트를 앱 내 알림 섬, 플로팅 볼, 읽지 않은 목록으로 표시합니다.';
+
+  @override
+  String get notificationReadArchiveTitle => '읽은 알림 기록';
+
+  @override
+  String get notificationReadArchiveEmpty => '읽은 알림이 없습니다.';
+
+  @override
+  String get notificationReadArchiveClear => '기록 지우기';
+
+  @override
+  String get notificationReadArchiveClearTitle => '읽은 기록을 지울까요?';
+
+  @override
+  String get notificationReadArchiveClearMessage => '저장된 읽은 알림 기록이 모두 삭제됩니다.';
+
+  @override
+  String get notificationReadArchiveCancel => '취소';
+
+  @override
+  String get notificationReadArchiveTask => '작업';
+
+  @override
+  String get notificationReadArchiveSynthesis => '합성';
+
+  @override
+  String get notificationReadArchiveCatCatch => 'CatCatch';
+
+  @override
+  String get notificationReadArchiveTaskFlow => '작업 흐름';
+
+  @override
+  String get notificationReadArchiveConversation => '대화';
+
+  @override
+  String get notificationReadArchiveUnknown => '알림';
+
+  @override
+  String get notificationReadArchiveSucceeded => '성공';
+
+  @override
+  String get notificationReadArchiveFailed => '실패';
+
+  @override
+  String get notificationReadArchiveOpen => '열기';
+
+  @override
+  String get notificationReadArchiveOpenUnavailable => '이 알림은 더 이상 사용할 수 없습니다.';
+
+  @override
+  String notificationReadArchiveSavedCount(int count) {
+    return '저장된 알림 $count개';
+  }
+
+  @override
+  String get notificationReadArchiveClearFailed =>
+      '읽은 기록을 지울 수 없습니다. 다시 시도해 주세요.';
+
+  @override
+  String notificationActiveTaskCount(int count) {
+    return '활성 작업 $count개';
+  }
+
+  @override
+  String get assistantMarketLocalTemplates => '로컬 템플릿';
+
+  @override
+  String get assistantImportCurrentSkills => '현재 기술';
+
+  @override
+  String get assistantImportNewSkills => '새 기술';
+
+  @override
+  String get assistantImportNoSkills => '기술 없음';
+
+  @override
+  String get builtInPromptSearch => '기본 어시스턴트 검색';
+
+  @override
+  String get builtInPromptCategoryAll => '전체';
+
+  @override
+  String get builtInPromptCategoryProgramming => '프로그래밍';
+
+  @override
+  String get builtInPromptCategoryLanguages => '언어';
+
+  @override
+  String get builtInPromptCategoryWriting => '글쓰기';
+
+  @override
+  String get builtInPromptCategoryLearning => '학습';
+
+  @override
+  String get builtInPromptAlreadyAdded => '추가됨';
+
+  @override
+  String get builtInPromptCreateCopy => '복사본 만들기';
+
+  @override
+  String builtInPromptAddedSnackbar(Object name) {
+    return '$name 추가됨';
+  }
+
+  @override
+  String get builtInPromptAddFailed => '어시스턴트를 추가하지 못했습니다. 다시 시도하세요.';
+
+  @override
+  String get chatAttachmentTrayExpand => '첨부 파일 펼치기';
+
+  @override
+  String get chatAttachmentTrayCollapse => '첨부 파일 접기';
+
+  @override
+  String chatAttachmentTrayImageCount(num count) {
+    return '이미지 $count개';
+  }
+
+  @override
+  String chatAttachmentTrayVideoCount(num count) {
+    return '동영상 $count개';
+  }
+
+  @override
+  String chatAttachmentTrayAudioCount(num count) {
+    return '오디오 파일 $count개';
+  }
+
+  @override
+  String chatAttachmentTrayFileCount(num count) {
+    return '파일 $count개';
+  }
+
+  @override
+  String chatAttachmentTraySelected(Object count) {
+    return '선택한 첨부 파일 · $count';
+  }
+
+  @override
+  String get chatAttachmentDetails => '첨부 파일 세부정보';
+
+  @override
+  String get chatSelectText => '텍스트 선택';
+
+  @override
+  String get chatToolRead => '읽기';
+
+  @override
+  String get chatToolWrite => '쓰기';
+
+  @override
+  String get chatToolRun => '실행';
+
+  @override
+  String get chatToolFetch => '가져오기';
+
+  @override
+  String get chatToolUpdateTasks => '작업 업데이트';
+
+  @override
+  String get chatToolViewTasks => '작업 보기';
+
+  @override
+  String chatTurnSteps(int count) {
+    return '$count단계';
+  }
+
+  @override
+  String chatTurnTokens(int count, String value) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$value 토큰',
+      one: '$value 토큰',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatTurnToolCalls(int count) {
+    return '도구 호출 $count회';
+  }
+
+  @override
+  String chatTurnMessages(int count) {
+    return '메시지 $count개';
+  }
+
+  @override
+  String chatTurnThoughts(int count) {
+    return '생각 $count개';
+  }
+
+  @override
+  String get chatFavorites => '즐겨찾기';
+
+  @override
+  String get chatNoFavorites => '즐겨찾기가 없습니다. 모델에 별표를 표시하여 추가하세요.';
+
+  @override
+  String get chatAllProviders => '모든 제공업체';
+
+  @override
+  String get chatAssistants => '어시스턴트';
+
+  @override
+  String get chatTopics => '주제';
+
+  @override
+  String get chatManageTopics => '주제 관리';
+
+  @override
+  String get chatAddMenu => '첨부 파일 및 설정';
+
+  @override
+  String get chatTopicsPinned => '고정됨';
+
+  @override
+  String get chatTopicsToday => '오늘';
+
+  @override
+  String get chatTopicsYesterday => '어제';
+
+  @override
+  String get chatAssistantRail => '어시스턴트 사이드바';
+
+  @override
+  String get chatAssistantNames => '어시스턴트 이름 목록';
+
+  @override
+  String get chatDraftUnavailable => '대화를 사용할 수 없습니다. 닫기 전에 텍스트를 복사하세요.';
 
   @override
   String get chatSkills => '스킬';
@@ -15503,18 +15851,6 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String get assistantImportTab => '가져오기';
 
   @override
-  String get assistantMarketLocalTemplates => '로컬 템플릿';
-
-  @override
-  String get assistantImportCurrentSkills => '현재 기술';
-
-  @override
-  String get assistantImportNewSkills => '새 기술';
-
-  @override
-  String get assistantImportNoSkills => '기술 없음';
-
-  @override
   String get assistantBuiltInHint =>
       '바로 사용할 수 있는 어시스턴트를 둘러보고 추가하기 전에 미리 볼 수 있습니다.';
 
@@ -15550,38 +15886,6 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String builtInPromptViewerTitle(Object name) {
     return '프롬프트 · $name';
   }
-
-  @override
-  String get builtInPromptSearch => '기본 어시스턴트 검색';
-
-  @override
-  String get builtInPromptCategoryAll => '전체';
-
-  @override
-  String get builtInPromptCategoryProgramming => '프로그래밍';
-
-  @override
-  String get builtInPromptCategoryLanguages => '언어';
-
-  @override
-  String get builtInPromptCategoryWriting => '글쓰기';
-
-  @override
-  String get builtInPromptCategoryLearning => '학습';
-
-  @override
-  String get builtInPromptAlreadyAdded => '추가됨';
-
-  @override
-  String get builtInPromptCreateCopy => '복사본 만들기';
-
-  @override
-  String builtInPromptAddedSnackbar(Object name) {
-    return '$name 추가됨';
-  }
-
-  @override
-  String get builtInPromptAddFailed => '어시스턴트를 추가하지 못했습니다. 다시 시도하세요.';
 
   @override
   String get systemAssistantSettingsIntro => '기본적으로 현재 채팅 모델과 내장 프롬프트를 사용합니다.';
@@ -15833,6 +16137,30 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String get ocrImageQualitySettings => '이미지 품질 설정';
 
   @override
+  String get ocrImageQualityAutomatic => '자동 · 무손실 우선';
+
+  @override
+  String get ocrImageQualityCustom => '맞춤…';
+
+  @override
+  String get ocrImageCustomDimension => '최대 변 길이(픽셀)';
+
+  @override
+  String get ocrImageCustomQuality => '압축 품질';
+
+  @override
+  String get ocrImageCustomProcessingHint => '최대 변 길이와 압축 품질 조정';
+
+  @override
+  String get ocrImageQualityNewImportsOnly => '새로 가져오는 이미지에만 적용';
+
+  @override
+  String get ocrImageProcessingDefault => '이미지 처리 기본값';
+
+  @override
+  String get ocrImageProcessingFollowProvider => '공급자 기본값 따르기';
+
+  @override
   String get ocrImageQualityStandard => '표준 품질';
 
   @override
@@ -15852,7 +16180,19 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String get ocrReorderAction => '순서 변경';
 
   @override
+  String get ocrListView => '목록 보기';
+
+  @override
+  String get ocrGridView => '격자 보기';
+
+  @override
+  String get ocrLongPressToReorder => '길게 눌러 드래그하여 정렬';
+
+  @override
   String get ocrClearAction => '지우기';
+
+  @override
+  String get ocrRemoveImage => '이미지 제거';
 
   @override
   String ocrLegacyModelHint(Object modelId) {
@@ -16107,6 +16447,9 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   @override
   String get ocrRequestSizeHelp =>
       '제공업체 기본값이나 모델 재정의에서 요청 크기를 조정하거나 다른 이미지 품질을 선택하세요. 품질을 변경한 뒤에는 이미지를 지우고 다시 가져오세요.';
+
+  @override
+  String get ocrShrinkCopiesAndRetry => '축소 복사본을 만들어 다시 시도';
 
   @override
   String get ocrUsePerImageMode => '이미지별 인식 사용';
@@ -16404,6 +16747,33 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String get updateDownloadComplete => '다운로드 완료';
 
   @override
+  String get appUpdateReadyTitle => '업데이트 준비 완료';
+
+  @override
+  String get appUpdateFailedTitle => '업데이트 실패';
+
+  @override
+  String get appUpdateVerificationFailedTitle => '업데이트 검증 실패';
+
+  @override
+  String get appUpdateVerificationRetryAction => '다시 다운로드';
+
+  @override
+  String get appUpdateVerificationFailedStatus => '검증 실패';
+
+  @override
+  String get appUpdateOpenAction => '업데이트 보기';
+
+  @override
+  String get appUpdateRetryAction => '다운로드 다시 시도';
+
+  @override
+  String get appUpdateReadyStatus => '설치할 수 있습니다';
+
+  @override
+  String get appUpdateFailedStatus => '다운로드 실패';
+
+  @override
   String get updateClose => '닫기';
 
   @override
@@ -16425,7 +16795,7 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String get updateOpenBrowser => '브라우저에서 다운로드';
 
   @override
-  String get updateNow => '지금 업데이트';
+  String get updateNow => '업데이트 다운로드';
 
   @override
   String get updatePreviewBadge => '프리뷰';
@@ -16438,6 +16808,9 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get updateDownloading => '업데이트 다운로드 중…';
+
+  @override
+  String get updateVerifying => '업데이트 확인 중…';
 
   @override
   String get updateCancelDownload => '다운로드 취소';
@@ -16764,7 +17137,7 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get conversationTemporaryExplanation =>
-      '임시 모드를 켜면 타이머 캡슐이 즉시 표시됩니다. 대화에서 나간 뒤에만 카운트다운이 시작되며, 선택한 시간이 지나면 삭제됩니다. 임시 모드를 끄면 대화가 보존됩니다.';
+      '이 대화는 1시간 후 삭제됩니다. 메시지를 보내면 타이머가 다시 시작됩니다. 임시 모드를 끄면 대화가 보존됩니다.';
 
   @override
   String get conversationEnableTemporary => '임시 모드 사용';
@@ -16936,40 +17309,6 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String get chatAttachment => '첨부 파일';
 
   @override
-  String get chatAttachmentTrayExpand => '첨부 파일 펼치기';
-
-  @override
-  String get chatAttachmentTrayCollapse => '첨부 파일 접기';
-
-  @override
-  String chatAttachmentTrayImageCount(num count) {
-    return '이미지 $count개';
-  }
-
-  @override
-  String chatAttachmentTrayVideoCount(num count) {
-    return '동영상 $count개';
-  }
-
-  @override
-  String chatAttachmentTrayAudioCount(num count) {
-    return '오디오 파일 $count개';
-  }
-
-  @override
-  String chatAttachmentTrayFileCount(num count) {
-    return '파일 $count개';
-  }
-
-  @override
-  String chatAttachmentTraySelected(Object count) {
-    return '선택한 첨부 파일 · $count';
-  }
-
-  @override
-  String get chatAttachmentDetails => '첨부 파일 세부정보';
-
-  @override
   String get chatMessageHint => '메시지를 입력하세요...';
 
   @override
@@ -17027,58 +17366,6 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get chatDeleteMessageConfirm => '이 메시지를 삭제할까요? 이 작업은 되돌릴 수 없습니다.';
-
-  @override
-  String get chatSelectText => '텍스트 선택';
-
-  @override
-  String get chatToolRead => '읽기';
-
-  @override
-  String get chatToolWrite => '쓰기';
-
-  @override
-  String get chatToolRun => '실행';
-
-  @override
-  String get chatToolFetch => '가져오기';
-
-  @override
-  String get chatToolUpdateTasks => '작업 업데이트';
-
-  @override
-  String get chatToolViewTasks => '작업 보기';
-
-  @override
-  String chatTurnSteps(int count) {
-    return '$count단계';
-  }
-
-  @override
-  String chatTurnTokens(int count, String value) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$value 토큰',
-      one: '$value 토큰',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String chatTurnToolCalls(int count) {
-    return '도구 호출 $count회';
-  }
-
-  @override
-  String chatTurnMessages(int count) {
-    return '메시지 $count개';
-  }
-
-  @override
-  String chatTurnThoughts(int count) {
-    return '생각 $count개';
-  }
 
   @override
   String get chatThinking => '생각 중';
@@ -17247,45 +17534,6 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String chatSavedToAppFiles(String path) {
     return '앱 파일에 저장됨: $path';
   }
-
-  @override
-  String get chatFavorites => '즐겨찾기';
-
-  @override
-  String get chatNoFavorites => '즐겨찾기가 없습니다. 모델에 별표를 표시하여 추가하세요.';
-
-  @override
-  String get chatAllProviders => '모든 제공업체';
-
-  @override
-  String get chatAssistants => '어시스턴트';
-
-  @override
-  String get chatTopics => '주제';
-
-  @override
-  String get chatManageTopics => '주제 관리';
-
-  @override
-  String get chatAddMenu => '첨부 파일 및 설정';
-
-  @override
-  String get chatTopicsPinned => '고정됨';
-
-  @override
-  String get chatTopicsToday => '오늘';
-
-  @override
-  String get chatTopicsYesterday => '어제';
-
-  @override
-  String get chatAssistantRail => '어시스턴트 사이드바';
-
-  @override
-  String get chatAssistantNames => '어시스턴트 이름 목록';
-
-  @override
-  String get chatDraftUnavailable => '대화를 사용할 수 없습니다. 닫기 전에 텍스트를 복사하세요.';
 
   @override
   String get chatSelectModel => '모델 선택';
@@ -17542,6 +17790,11 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String get chatCannotLoadFile => '파일을 불러올 수 없습니다';
 
   @override
+  String chatThinkingNumbered(int index) {
+    return '생각 중 $index';
+  }
+
+  @override
   String get taskFlowUiDiscardTitle => '저장하지 않은 변경 사항을 버릴까요?';
 
   @override
@@ -17609,6 +17862,9 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get taskFlowUiInputHint => '텍스트 또는 링크 입력';
+
+  @override
+  String get taskFlowUiProcessingSteps => '처리 단계';
 
   @override
   String get taskFlowUiStart => '작업 흐름 시작';
@@ -18134,14 +18390,14 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String get taskFlowCardContinueExecution => '이 실행 계속하기';
 
   @override
-  String get taskFlowCardRetryAsNew => '새 실행으로 다시 시도';
+  String get taskFlowCardRetryAsNew => '다시 실행';
 
   @override
-  String get taskFlowCheckpointTitle => '저장된 체크포인트';
+  String get taskFlowCheckpointTitle => '파일 및 저장된 결과';
 
   @override
   String taskFlowCheckpointLastSuccess(String step) {
-    return '마지막으로 성공한 단계: $step';
+    return '단계 결과: $step';
   }
 
   @override
@@ -18167,11 +18423,42 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String taskFlowCheckpointMissingFile(String name) {
-    return '저장된 체크포인트 “$name”을(를) 사용할 수 없습니다. 새 실행으로 다시 시도할 수 있습니다.';
+    return '저장된 파일 “$name”을(를) 사용할 수 없습니다. 새 실행으로 다시 시도할 수 있습니다.';
   }
 
   @override
   String get taskFlowCheckpointUnknownFile => '파일';
+
+  @override
+  String get taskFlowDetails => '세부 정보';
+
+  @override
+  String get taskFlowDetailsUnavailable => '이 작업 기록은 더 이상 사용할 수 없습니다.';
+
+  @override
+  String get taskFlowDetailsProgress => '단계 및 항목 결과';
+
+  @override
+  String get taskFlowDetailsFiles => '입력 및 저장된 파일';
+
+  @override
+  String get taskFlowTechnicalDetails => '기술 정보';
+
+  @override
+  String taskFlowTechnicalIds(String executionId, String flowId) {
+    return '실행 ID: $executionId\n흐름 ID: $flowId';
+  }
+
+  @override
+  String taskFlowTechnicalStatus(String status) {
+    return '상태: $status';
+  }
+
+  @override
+  String get taskFlowDetailsCopied => '안전한 세부 정보 복사됨';
+
+  @override
+  String get taskFlowDetailsCopySafe => '안전한 세부 정보 복사';
 
   @override
   String get taskFlowCardDeleteRecord => '작업 흐름 기록 삭제';
@@ -18562,7 +18849,7 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   }
 
   @override
-  String get catcatchSelectResources => '다운로드할 리소스 선택';
+  String get catcatchSelectResources => '리소스 선택';
 
   @override
   String get catcatchPossibleSplit => '⚠ 오디오와 동영상 스트림이 분리되어 있을 수 있습니다';
@@ -20482,11 +20769,18 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String get providerChunkFixedSize => '고정 크기로 분할';
 
   @override
+  String get providerCompressionAuto => '자동 · 무손실 우선';
+
+  @override
+  String get providerCompressionAutoDescription =>
+      '제한 이내면 원본을 보내고, 초과하면 무손실 FLAC을 시도합니다.';
+
+  @override
   String get providerCompressionTitle => '압축 인코딩';
 
   @override
   String get providerCompressionHint =>
-      '이 옵션을 켜면 일반 대체 처리에서 먼저 WAV 전체를 압축합니다. 인코딩된 파일이나 요청 본문이 여전히 한도를 초과하면 원본 PCM을 여러 구간으로 나누어 인코딩합니다.';
+      '이 옵션을 켜면 일반 대체 처리에서 먼저 WAV 전체를 압축합니다. 인코딩된 파일이나 요청 본문이 여전히 한도를 초과하면 원본 PCM을 여러 구간으로 나누어 인코딩합니다.메모리 사용을 제한하기 위해 분할 오디오는 전송 시 다시 인코딩합니다.';
 
   @override
   String get providerCompressionMode => '압축 방식';
@@ -22500,6 +22794,27 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   }
 
   @override
+  String get asrSettingsTooltip => '설정';
+
+  @override
+  String get asrClearTooltip => '선택한 오디오 지우기';
+
+  @override
+  String get asrClearTitle => '선택한 오디오를 지울까요?';
+
+  @override
+  String get asrClearDescription => '이 작업에서 선택한 오디오를 제거합니다. 원본 파일은 유지됩니다.';
+
+  @override
+  String get asrLongPressToReorder => '길게 눌러 순서 변경';
+
+  @override
+  String get asrCompressionFollowProvider => '공급자 설정 따르기';
+
+  @override
+  String get asrCompressionTooltip => '이 작업의 압축';
+
+  @override
   String get asrPageTitle => '오디오 받아쓰기';
 
   @override
@@ -22794,6 +23109,73 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String ttsTextLimitWarning(int limit) {
     return '텍스트가 제한을 초과했습니다(최대 $limit자)';
   }
+
+  @override
+  String get ttsImportText => '텍스트 가져오기';
+
+  @override
+  String get ttsPaste => '텍스트 붙여넣기';
+
+  @override
+  String get ttsImportTextFiles => 'TXT 또는 Markdown 파일 가져오기';
+
+  @override
+  String get ttsClipboardEmpty => '클립보드에 텍스트가 없습니다.';
+
+  @override
+  String ttsTextImportFailed(String details) {
+    return '텍스트 가져오기 실패: $details';
+  }
+
+  @override
+  String get ttsLongPressToSort => '길게 눌러 드래그하여 정렬';
+
+  @override
+  String get ttsReplaceText => '본문 바꾸기';
+
+  @override
+  String get ttsAppendText => '끝에 추가';
+
+  @override
+  String get ttsReplaceTextConfirm => '가져온 파일로 현재 변환 텍스트를 바꿀까요?';
+
+  @override
+  String get ttsClearDraft => '초안 지우기';
+
+  @override
+  String get ttsClearDraftConfirm =>
+      '제목, 변환 텍스트, 음성 지침, 사용자 지정 매개변수 값을 지웁니다. 저장된 오디오 파일은 삭제하지 않습니다.';
+
+  @override
+  String get ttsRemoveImportedFile => '파일 제거';
+
+  @override
+  String get ttsKeepCurrentText => '현재 본문 유지';
+
+  @override
+  String get ttsReplaceAfterPicking => '파일 선택 후 바꾸기 확인';
+
+  @override
+  String get ttsImportTextDescription => '텍스트 파일을 하나 이상 선택';
+
+  @override
+  String get ttsPasteTextDescription => '클립보드 텍스트를 끝에 추가';
+
+  @override
+  String get ttsTextImportUnsupportedFile =>
+      '지원하지 않는 파일 형식입니다. TXT 또는 Markdown 파일을 선택하세요.';
+
+  @override
+  String get ttsTextImportEmpty => '텍스트 파일이 비어 있습니다.';
+
+  @override
+  String get ttsTextImportInvalidEncoding => '파일이 올바른 UTF-8 형식이 아닙니다.';
+
+  @override
+  String get ttsTextImportTooLarge => '파일 또는 선택 항목이 10MB 제한을 초과합니다.';
+
+  @override
+  String get ttsTextImportReadError => '파일을 읽지 못했습니다. 다시 선택해 주세요.';
 
   @override
   String get ttsSynthesisConfig => '합성 설정';
@@ -24708,6 +25090,12 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   }
 
   @override
+  String get errorOperationFailed => '작업을 완료하지 못했습니다.';
+
+  @override
+  String get errorOperationFailedTryAgain => '작업을 완료하지 못했습니다. 다시 시도해 주세요.';
+
+  @override
   String galleryCameraFailed(String error) {
     return '사진을 찍을 수 없습니다: $error';
   }
@@ -25318,6 +25706,36 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String notificationTaskFailedBody(String title, String error) {
     return '$title 실패: $error';
   }
+
+  @override
+  String notificationGroupSummary(
+    String typeLabel,
+    int completedCount,
+    int failedCount,
+  ) {
+    return '$typeLabel: 완료 $completedCount개, 실패 $failedCount개';
+  }
+
+  @override
+  String get notificationSystemTypeTask => '작업';
+
+  @override
+  String get notificationSystemTypeSynthesis => '음성 합성';
+
+  @override
+  String get notificationSystemTypeDownload => '다운로드';
+
+  @override
+  String get notificationSystemTypeFlow => '흐름';
+
+  @override
+  String get notificationSystemTypeConversation => '대화';
+
+  @override
+  String get notificationSystemTypeUnknown => '작업';
+
+  @override
+  String get notificationTaskFlowInterrupted => '이 흐름이 중단되어 수동 복구가 필요합니다.';
 
   @override
   String get notificationUnknownError => '알 수 없는 오류';
@@ -27855,6 +28273,284 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get mermaidWorkspaceReadmodel => '읽기 모델';
+
+  @override
+  String get systemNotificationsTitle => '시스템 알림';
+
+  @override
+  String get systemNotificationsDescription =>
+      'Stroom이 백그라운드에 있거나 앱 내 알림이 꺼져 있을 때 시스템 알림을 사용합니다.';
+
+  @override
+  String get notificationInboxHeading => '읽지 않은 알림';
+
+  @override
+  String get notificationInboxRead => '읽음';
+
+  @override
+  String get notificationInboxReadAll => '모두 읽음으로 표시';
+
+  @override
+  String get notificationInboxOpenTask => '작업 열기';
+
+  @override
+  String get notificationConversationReplySuccess => '어시스턴트가 답변했습니다';
+
+  @override
+  String get notificationConversationReplyFailed => '답변 실패';
+
+  @override
+  String get notificationInboxOpenConversation => '대화 열기';
+
+  @override
+  String get notificationInboxOpenResult => '결과 열기';
+
+  @override
+  String get notificationInboxPreview => '알림 미리 보기';
+
+  @override
+  String get notificationInboxNewItems => '새 알림';
+
+  @override
+  String get notificationSettingsInAppSection => '앱 내 알림';
+
+  @override
+  String get notificationSettingsInAppTitle => 'Stroom에서 작업 업데이트 표시';
+
+  @override
+  String get notificationSettingsInAppDescription =>
+      '작업 업데이트를 앱 내 알림 섬, 플로팅 볼, 읽지 않은 목록으로 표시합니다.';
+
+  @override
+  String get notificationReadArchiveTitle => '읽은 알림 기록';
+
+  @override
+  String get notificationReadArchiveEmpty => '읽은 알림이 없습니다.';
+
+  @override
+  String get notificationReadArchiveClear => '기록 지우기';
+
+  @override
+  String get notificationReadArchiveClearTitle => '읽은 기록을 지울까요?';
+
+  @override
+  String get notificationReadArchiveClearMessage => '저장된 읽은 알림 기록이 모두 삭제됩니다.';
+
+  @override
+  String get notificationReadArchiveCancel => '취소';
+
+  @override
+  String get notificationReadArchiveTask => '작업';
+
+  @override
+  String get notificationReadArchiveSynthesis => '합성';
+
+  @override
+  String get notificationReadArchiveCatCatch => 'CatCatch';
+
+  @override
+  String get notificationReadArchiveTaskFlow => '작업 흐름';
+
+  @override
+  String get notificationReadArchiveConversation => '대화';
+
+  @override
+  String get notificationReadArchiveUnknown => '알림';
+
+  @override
+  String get notificationReadArchiveSucceeded => '성공';
+
+  @override
+  String get notificationReadArchiveFailed => '실패';
+
+  @override
+  String get notificationReadArchiveOpen => '열기';
+
+  @override
+  String get notificationReadArchiveOpenUnavailable => '이 알림은 더 이상 사용할 수 없습니다.';
+
+  @override
+  String notificationReadArchiveSavedCount(int count) {
+    return '저장된 알림 $count개';
+  }
+
+  @override
+  String get notificationReadArchiveClearFailed =>
+      '읽은 기록을 지울 수 없습니다. 다시 시도해 주세요.';
+
+  @override
+  String notificationActiveTaskCount(int count) {
+    return '활성 작업 $count개';
+  }
+
+  @override
+  String get assistantMarketLocalTemplates => '로컬 템플릿';
+
+  @override
+  String get assistantImportCurrentSkills => '현재 기술';
+
+  @override
+  String get assistantImportNewSkills => '새 기술';
+
+  @override
+  String get assistantImportNoSkills => '기술 없음';
+
+  @override
+  String get builtInPromptSearch => '기본 어시스턴트 검색';
+
+  @override
+  String get builtInPromptCategoryAll => '전체';
+
+  @override
+  String get builtInPromptCategoryProgramming => '프로그래밍';
+
+  @override
+  String get builtInPromptCategoryLanguages => '언어';
+
+  @override
+  String get builtInPromptCategoryWriting => '글쓰기';
+
+  @override
+  String get builtInPromptCategoryLearning => '학습';
+
+  @override
+  String get builtInPromptAlreadyAdded => '추가됨';
+
+  @override
+  String get builtInPromptCreateCopy => '복사본 만들기';
+
+  @override
+  String builtInPromptAddedSnackbar(Object name) {
+    return '$name 추가됨';
+  }
+
+  @override
+  String get builtInPromptAddFailed => '어시스턴트를 추가하지 못했습니다. 다시 시도하세요.';
+
+  @override
+  String get chatAttachmentTrayExpand => '첨부 파일 펼치기';
+
+  @override
+  String get chatAttachmentTrayCollapse => '첨부 파일 접기';
+
+  @override
+  String chatAttachmentTrayImageCount(num count) {
+    return '이미지 $count개';
+  }
+
+  @override
+  String chatAttachmentTrayVideoCount(num count) {
+    return '동영상 $count개';
+  }
+
+  @override
+  String chatAttachmentTrayAudioCount(num count) {
+    return '오디오 파일 $count개';
+  }
+
+  @override
+  String chatAttachmentTrayFileCount(num count) {
+    return '파일 $count개';
+  }
+
+  @override
+  String chatAttachmentTraySelected(Object count) {
+    return '선택한 첨부 파일 · $count';
+  }
+
+  @override
+  String get chatAttachmentDetails => '첨부 파일 세부정보';
+
+  @override
+  String get chatSelectText => '텍스트 선택';
+
+  @override
+  String get chatToolRead => '읽기';
+
+  @override
+  String get chatToolWrite => '쓰기';
+
+  @override
+  String get chatToolRun => '실행';
+
+  @override
+  String get chatToolFetch => '가져오기';
+
+  @override
+  String get chatToolUpdateTasks => '작업 업데이트';
+
+  @override
+  String get chatToolViewTasks => '작업 보기';
+
+  @override
+  String chatTurnSteps(int count) {
+    return '$count단계';
+  }
+
+  @override
+  String chatTurnTokens(int count, String value) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$value 토큰',
+      one: '$value 토큰',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatTurnToolCalls(int count) {
+    return '도구 호출 $count회';
+  }
+
+  @override
+  String chatTurnMessages(int count) {
+    return '메시지 $count개';
+  }
+
+  @override
+  String chatTurnThoughts(int count) {
+    return '생각 $count개';
+  }
+
+  @override
+  String get chatFavorites => '즐겨찾기';
+
+  @override
+  String get chatNoFavorites => '즐겨찾기가 없습니다. 모델에 별표를 표시하여 추가하세요.';
+
+  @override
+  String get chatAllProviders => '모든 제공업체';
+
+  @override
+  String get chatAssistants => '어시스턴트';
+
+  @override
+  String get chatTopics => '주제';
+
+  @override
+  String get chatManageTopics => '주제 관리';
+
+  @override
+  String get chatAddMenu => '첨부 파일 및 설정';
+
+  @override
+  String get chatTopicsPinned => '고정됨';
+
+  @override
+  String get chatTopicsToday => '오늘';
+
+  @override
+  String get chatTopicsYesterday => '어제';
+
+  @override
+  String get chatAssistantRail => '어시스턴트 사이드바';
+
+  @override
+  String get chatAssistantNames => '어시스턴트 이름 목록';
+
+  @override
+  String get chatDraftUnavailable => '대화를 사용할 수 없습니다. 닫기 전에 텍스트를 복사하세요.';
 
   @override
   String get chatSkills => '스킬';

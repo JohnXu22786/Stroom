@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:stroom/widgets/island_feedback.dart';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../models/remote_assistant_catalog.dart';
@@ -182,6 +184,7 @@ class _AssistantRemoteSourceDialogState
     required String? catalogUrl,
   }) async {
     if (_busy) return;
+    final feedbackScope = StroomFeedback.capture(context);
     setState(() {
       _busy = true;
       _error = null;
@@ -257,13 +260,12 @@ class _AssistantRemoteSourceDialogState
         if (!saved) throw StateError('Could not save refreshed assistant.');
       }
       if (!mounted) return;
-      final messenger = ScaffoldMessenger.of(context);
       setState(() => _busy = false);
       Navigator.of(context).pop();
       imported = true;
-      messenger.showSnackBar(
-        SnackBar(content: Text(_isZh ? '助手已接入' : 'Assistant added')),
-      );
+      feedbackScope.show(
+          content: Text(_isZh ? '助手已接入' : 'Assistant added'),
+          kind: IslandFeedbackKind.success);
     } catch (error) {
       if (mounted) setState(() => _error = '$error');
     } finally {

@@ -21,6 +21,7 @@ import 'package:stroom/task_flow/providers/task_flow_execution_provider.dart';
 import 'package:stroom/task_flow/services/block_executors/chat_executor.dart';
 import 'package:stroom/task_flow/services/block_executors/shared_helpers.dart';
 import 'package:stroom/task_flow/services/block_executors/asr_executor.dart';
+import 'package:stroom/pages/unified_task_list/task_flow_card.dart';
 import 'package:stroom/task_flow/services/task_flow_execution_service.dart';
 import 'package:stroom/utils/file_manifest.dart';
 import 'package:stroom/utils/text_manifest.dart';
@@ -52,6 +53,7 @@ class _FakeChatStreamManager extends ChatStreamManager {
     Assistant? assistant,
     Map<String, String>? customParamValues,
     ProviderEntriesState? entriesStateOverride,
+    bool userInitiated = false,
   }) {
     captureHistory = history;
     return onStart();
@@ -139,6 +141,47 @@ void main() {
       );
     });
 
+    test(
+        'ASR payload name retains a matching record name without explicit metadata',
+        () {
+      expect(
+        asrInputFileNameFromRecords(
+          '/storage/audio/d41d8cd98f00b204e9800998ecf8427e.mp3',
+          records,
+        ),
+        '我想听一段新闻',
+      );
+    });
+
+    test('ASR record lookup returns null when no unique record matches', () {
+      expect(
+        asrInputFileNameFromRecords(
+          '/storage/audio/0123456789abcdef0123456789abcdef.mp3',
+          records,
+        ),
+        isNull,
+      );
+    });
+
+    test('ASR payload name preserves the record display name verbatim', () {
+      final padded = [
+        AudioRecord(
+          name: '  Morning  ',
+          hash: 'd41d8cd98f00b204e9800998ecf8427e',
+          format: 'mp3',
+          createdAt: DateTime.now(),
+          size: 10,
+        ),
+      ];
+      expect(
+        asrInputFileNameFromRecords(
+          '/storage/audio/d41d8cd98f00b204e9800998ecf8427e.mp3',
+          padded,
+        ),
+        '  Morning  ',
+      );
+    });
+
     test('unknown input falls back to its own basename', () {
       expect(
         asrOutputTitleFromRecords('/storage/audio/my_voice.mp3', records),
@@ -149,7 +192,7 @@ void main() {
           '/storage/audio/d41d8cd98f00b204e9800998ecf8427e.mp3',
           const [],
         ),
-        '语音识别_d41d8cd98f00b204e9800998ecf8427e',
+        '语音识别_音频',
       );
     });
 
@@ -171,7 +214,7 @@ void main() {
         ),
       ];
       const input = '/storage/audio/d41d8cd98f00b204e9800998ecf8427e.mp3';
-      const fallback = '语音识别_d41d8cd98f00b204e9800998ecf8427e';
+      const fallback = '语音识别_音频';
 
       final forward = asrOutputTitleFromRecords(input, ambiguousRecords);
       final reverse = asrOutputTitleFromRecords(
@@ -185,7 +228,7 @@ void main() {
       expect(forward, isNot(contains('Second source')));
     });
 
-    test('same-name aliases preserve their shared trimmed title', () {
+    test('same-name aliases preserve their shared display title', () {
       final aliases = [
         AudioRecord(
           name: ' Shared source ',
@@ -195,7 +238,7 @@ void main() {
           size: 10,
         ),
         AudioRecord(
-          name: 'Shared source',
+          name: ' Shared source ',
           hash: 'd41d8cd98f00b204e9800998ecf8427e',
           format: 'mp3',
           createdAt: DateTime(2024),
@@ -208,11 +251,11 @@ void main() {
           '/storage/audio/d41d8cd98f00b204e9800998ecf8427e.mp3',
           aliases,
         ),
-        '语音识别_Shared source',
+        '语音识别_ Shared source ',
       );
     });
 
-    test('record with an empty name falls back to the hash basename', () {
+    test('record with an empty name falls back to a safe localized label', () {
       expect(
         asrOutputTitleFromRecords(
           '/storage/audio/d41d8cd98f00b204e9800998ecf8427e.mp3',
@@ -226,7 +269,277 @@ void main() {
             ),
           ],
         ),
-        '语音识别_d41d8cd98f00b204e9800998ecf8427e',
+        '语音识别_音频',
+      );
+    });
+
+    test('hash fallback uses caller locale and preserves real names', () {
+      expect(
+        asrOutputTitleFromRecords(
+          '/storage/audio/0123456789abcdef0123456789abcdef.mp3',
+          const [],
+          fallbackName: 'Audio',
+        ),
+        '语音识别_Audio',
+      );
+      expect(
+        asrOutputTitleFromRecords(
+          '/storage/audio/0123456789abcdef0123456789abcdef.mp3',
+          const [],
+          inputFileName: '0123456789abcdef0123456789abcdef.wav',
+          fallbackName: 'Audio',
+        ),
+        '语音识别_0123456789abcdef0123456789abcdef',
+      );
+      expect(
+        asrOutputTitleFromRecords(
+          '/storage/audio/safe-name.mp3',
+          const [],
+          inputFileName: 'Artist/Album: Live.mp4',
+        ),
+        '语音识别_Artist/Album: Live',
+      );
+      expect(
+        asrOutputTitleFromRecords(
+          '/storage/audio/safe-name.mp3',
+          const [],
+          inputFileName: '.mp3',
+          fallbackName: 'Audio',
+        ),
+        '语音识别_.mp3',
+      );
+      expect(
+        asrOutputTitleFromRecords('/storage/audio/我的_录音.mp3', const []),
+        '语音识别_我的_录音',
+      );
+    });
+  });
+
+  group('flow-generated output names', () {
+    test('catCatch output hides only its exact generated task prefix', () {
+      expect(
+        catCatchOutputFileName(
+          '/private/flow/8f67_task_123_我的_视频.mp4',
+          temporaryTaskId: '8f67_task_123',
+        ),
+        '我的_视频.mp4',
+      );
+      expect(
+        catCatchOutputFileName(
+          '/private/flow/8f67_task_123_mix_cut.mp4',
+          temporaryTaskId: '8f67_task_123',
+          originalFileName: 'mix:cut.mp4',
+        ),
+        'mix:cut.mp4',
+      );
+      expect(
+        catCatchOutputFileName(
+          '/private/flow/8f67_task_123_Artist_Album_Live.mp4',
+          temporaryTaskId: '8f67_task_123',
+          originalFileName: 'Artist/Album: Live.mp4',
+        ),
+        'Artist/Album: Live.mp4',
+      );
+      expect(
+        catCatchOutputFileName('/storage/safe.mp4',
+            originalFileName: '  Lecture 2025  .mp4'),
+        '  Lecture 2025  .mp4',
+      );
+      expect(
+        catCatchOutputFileName('/downloads/12345_clip.mp4',
+            temporaryTaskId: '8f67_task_123'),
+        '12345_clip.mp4',
+      );
+    });
+
+    test('readable names keep user IDs and hide hash-only paths', () {
+      expect(
+        readableFlowInputName('/private/flow/a1b2c3.mp3',
+            fileName: '我的_音频 01.mp3', fallbackName: 'Audio'),
+        '我的_音频 01',
+      );
+      expect(
+        readableFlowInputName(
+            '/private/flow/0123456789abcdef0123456789abcdef.mp3',
+            fallbackName: 'Audio'),
+        'Audio',
+      );
+      expect(
+        readableFlowInputName(
+            '/private/flow/0123456789abcdef0123456789abcdef.pcm',
+            fallbackName: 'Audio'),
+        'Audio',
+      );
+      expect(
+        readableFlowInputName(
+          '/private/flow/0123456789abcdef0123456789abcdef.mp3',
+          fileName: '0123456789abcdef0123456789abcdef.wav',
+          fallbackName: 'Audio',
+        ),
+        '0123456789abcdef0123456789abcdef',
+      );
+      expect(
+        readableFlowInputFileName(
+          '/private/flow/12345678-1234-1234-1234-123456789abc_My clip.mp4',
+          fallbackName: 'File',
+        ),
+        'My clip.mp4',
+      );
+      expect(
+        readableFlowInputFileName(
+          '/private/flow/0123456789abcdef0123456789abcdef.mp3',
+          fallbackName: 'File',
+        ),
+        'File',
+      );
+      expect(
+        readableFlowInputName(
+          '/private/flow/123456789012345678901234567890123456_recording.mp3',
+          fallbackName: 'Audio',
+        ),
+        '123456789012345678901234567890123456_recording',
+      );
+      expect(
+        readableFlowInputName(
+          '/private/flow/12345678-1234-1234-1234-123456789abc_name.mp3',
+          fallbackName: 'Audio',
+        ),
+        'name',
+      );
+      expect(
+        readableFlowInputName(
+          '/private/flow/12345678-1234-1234-1234-123456789abc_.mp3',
+          fallbackName: 'Audio',
+        ),
+        'Audio',
+      );
+      expect(
+        readableFlowInputName(
+          '/private/flow/safe-name.mp3',
+          fileName: 'Artist/Album: Live.mp4',
+          fallbackName: 'Audio',
+        ),
+        'Artist/Album: Live',
+      );
+      expect(
+        readableFlowInputName('/private/flow/clip_2025.mp3',
+            fallbackName: 'Audio'),
+        'clip_2025',
+      );
+      expect(
+        flowOutputFileName(
+          'Artist/Album: Live.mp4',
+          '/private/safe-path.mp4',
+          '/tmp/generated.mp3',
+          fallbackName: 'Audio',
+        ),
+        'Artist/Album: Live.mp3',
+      );
+      expect(
+        flowOutputFileName(
+          null,
+          '/downloads/Concert 2025.mp4',
+          '/tmp/generated.wav',
+          fallbackName: 'Audio',
+        ),
+        'Concert 2025.wav',
+      );
+      expect(
+        flowOutputFileName(
+          null,
+          '/private/flow/12345678-1234-1234-1234-123456789abc_name.mp3',
+          '/tmp/generated.wav',
+          fallbackName: 'Audio',
+        ),
+        'name.wav',
+      );
+      expect(fileNameStem('Artist.v1/Album'), 'Artist.v1/Album');
+      expect(fileNameStem('Artist.v1/Album.mp4'), 'Artist.v1/Album');
+      expect(fileNameStem('notes.rst'), 'notes');
+      expect(fileNameStem('clip.flv'), 'clip');
+      expect(fileNameStem('clip.ev1'), 'clip');
+      expect(fileNameStem('clip.hlv'), 'clip');
+      expect(fileNameStem('clip.m4s'), 'clip');
+      expect(fileNameStem('recording.pcm'), 'recording');
+      expect(fileNameStem('release.2025'), 'release.2025');
+      expect(truncateFlowName(List.filled(19, 'a').join() + '😀x', 20),
+          List.filled(19, 'a').join() + '😀');
+      expect(fileNameStem('.mp3'), '.mp3');
+      expect(
+        flowOutputFileNameFromStem('Artist/Album: Live', '/tmp/speech.wav',
+            fallbackName: 'Text'),
+        'Artist/Album: Live.wav',
+      );
+      expect(
+        flowOutputFileNameFromStem('Plan.pdf', '/tmp/speech.wav',
+            fallbackName: 'Text'),
+        'Plan.pdf.wav',
+      );
+      expect(
+        flowOutputFileNameFromStem('  Meeting  ', '/tmp/speech.wav',
+            fallbackName: 'Text'),
+        '  Meeting  .wav',
+      );
+      expect(
+        flowOutputFileNameFromStem('', '/tmp/speech.wav', fallbackName: 'Text'),
+        'Text.wav',
+      );
+    });
+
+    test('legacy task paths use safe labels instead of UUIDs and hashes', () {
+      expect(
+        flowReferenceDisplayName(
+          '/private/flow/12345678-1234-1234-1234-123456789abc_My__file.mp4',
+          0,
+          fallback: 'Unknown file',
+        ),
+        'My__file.mp4',
+      );
+      expect(
+        flowReferenceDisplayName(
+          '/downloads/0123456789abcdef0123456789abcdef.2025',
+          0,
+          fallback: 'Unknown file',
+        ),
+        '0123456789abcdef0123456789abcdef.2025',
+      );
+      expect(
+        flowReferenceDisplayName(
+          '/private/flow/0123456789abcdef0123456789abcdef.mp3',
+          1,
+          fallback: 'Unknown file',
+        ),
+        'Unknown file',
+      );
+      expect(
+        flowReferenceDisplayName(
+          '0123456789abcdef0123456789abcdef',
+          1,
+          fallback: 'Unknown file',
+        ),
+        'Unknown file',
+      );
+      expect(
+        flowReferenceDisplayName('bare-legacy-reference', 2,
+            fallback: 'Unknown file'),
+        '#3',
+      );
+      expect(
+        flowReferenceDisplayName(
+          '/private/flow/123456789012345678901234567890123456_recording.mp3',
+          0,
+          fallback: 'Unknown file',
+        ),
+        '123456789012345678901234567890123456_recording.mp3',
+      );
+      expect(
+        flowReferenceDisplayName('/private/flow/.env', 0,
+            fallback: 'Unknown file'),
+        '.env',
+      );
+      expect(
+        flowReferenceDisplayName('/downloads/clip_2025.mp4', 0),
+        'clip_2025.mp4',
       );
     });
   });
@@ -269,6 +582,10 @@ void main() {
         '助手回复_请帮我总结这份会议记录',
       );
       expect(
+        await chatOutputTitle(List.filled(19, 'a').join() + '😀x'),
+        '助手回复_${List.filled(19, 'a').join()}😀',
+      );
+      expect(
         await chatOutputTitle('一二三四五六七八九十一二三四五六七八九十更多内容'),
         '助手回复_一二三四五六七八九十一二三四五六七八九十',
       );
@@ -282,6 +599,83 @@ void main() {
       expect(
         await chatOutputTitle(r'C:\no\such\file_abc.mp3'),
         r'助手回复_C:\no\such\file_abc.',
+      );
+    });
+
+    test('explicit slash names and localized labels are preserved', () async {
+      expect(
+        await chatOutputTitle(
+          '/private/safe-path.mp3',
+          fileName: 'Artist/Album: Live.mp4',
+          isFileInput: true,
+          titlePrefix: 'Assistant Chat',
+          fallbackName: 'Text',
+        ),
+        'Assistant Chat_Artist/Album: Live',
+      );
+      expect(
+        await chatOutputTitle(
+          '/private/notes.rst',
+          fileName: 'notes.rst',
+          isFileInput: true,
+          titlePrefix: 'Assistant Chat',
+          fallbackName: 'Text',
+        ),
+        'Assistant Chat_notes',
+      );
+      expect(
+        await chatOutputTitle(
+          'recognized transcript',
+          fileName: 'meeting.mp3',
+          titlePrefix: 'Assistant Chat',
+          fallbackName: 'Text',
+        ),
+        'Assistant Chat_meeting',
+      );
+      expect(
+        await chatOutputTitle(
+          'transcript text',
+          fileName: 'Plan.pdf',
+          titlePrefix: 'Assistant Chat',
+          fallbackName: 'Text',
+          preserveFileName: true,
+        ),
+        'Assistant Chat_Plan.pdf',
+      );
+      expect(
+        await chatOutputTitle(
+          '   ',
+          titlePrefix: 'Assistant Chat',
+          fallbackName: 'Text',
+        ),
+        'Assistant Chat_Text',
+      );
+      expect(
+        await chatOutputTitle(
+          '/private/flow/0123456789abcdef0123456789abcdef.mp3',
+          titlePrefix: 'Assistant Chat',
+          fallbackName: 'Audio',
+          isFileInput: true,
+        ),
+        'Assistant Chat_Audio',
+      );
+      expect(
+        await chatOutputTitle(
+          '/private/flow/Meeting 2025.mp3',
+          titlePrefix: 'Assistant Chat',
+          fallbackName: 'Audio',
+          isFileInput: true,
+        ),
+        'Assistant Chat_Meeting 2025',
+      );
+      expect(
+        await chatOutputTitle(
+          'task_flow_temporary/0123456789abcdef/file.wav',
+          titlePrefix: 'Assistant Chat',
+          fallbackName: 'Text',
+          isTemporaryArtifact: true,
+        ),
+        'Assistant Chat_Text',
       );
     });
   });

@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/pages/settings_page.dart';
+import 'package:stroom/widgets/update_dialog.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/providers/theme_provider.dart';
 import 'package:stroom/providers/update_provider.dart';
@@ -17,8 +18,14 @@ import 'package:stroom/widgets/constrained_text.dart';
 class _PendingUpdateNotifier extends UpdateNotifier {
   final Completer<void> check = Completer<void>();
 
+  void failCheck() {
+    state = const UpdateState(error: 'check failed');
+    check.complete();
+  }
+
   @override
-  Future<void> checkForUpdate({bool silent = false}) => check.future;
+  Future<void> checkForUpdate({bool silent = false, bool manual = true}) =>
+      check.future;
 }
 
 Widget _buildApp({
@@ -226,6 +233,8 @@ void main() {
     );
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     _expectLabelOverflow(tester, 'Checking for updates…', overflows: false);
+    await tester.pump(const Duration(seconds: 3));
+    expect(find.text('Checking for updates…'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     notifier.check.complete();
@@ -255,10 +264,58 @@ void main() {
     );
     await tester.pump();
     expect(find.byType(SettingsPage), findsNothing);
+    await tester.pump();
+    expect(find.text('Checking for updates…'), findsNothing);
 
     notifier.check.complete();
     await tester.pump();
 
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('leaving Settings dismisses the failed check retry action',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final notifier = _PendingUpdateNotifier();
+    await tester.pumpWidget(
+        _buildApp(locale: const Locale('en'), updateNotifier: notifier));
+    await _showAbout(tester, label: 'Check for Updates');
+    await tester.tap(find.text('Check for Updates'));
+    await tester.pump();
+    notifier.failCheck();
+    await tester.pumpAndSettle();
+    final page = tester.element(find.byType(SettingsPage));
+    final retry = AppLocalizations.of(page)!.actionRetry;
+    expect(find.text(retry), findsOneWidget);
+    Navigator.of(page).pushReplacement(
+        MaterialPageRoute<void>(builder: (_) => const Scaffold()));
+    await tester.pumpAndSettle();
+    expect(find.text(retry), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('update completion is ignored while Settings is covered', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final notifier = _PendingUpdateNotifier();
+    await tester.pumpWidget(
+      _buildApp(locale: const Locale('en'), updateNotifier: notifier),
+    );
+    await _showAbout(tester, label: 'Check for Updates');
+    await tester.tap(find.text('Check for Updates'));
+    await tester.pump();
+
+    Navigator.of(tester.element(find.byType(SettingsPage))).push(
+      MaterialPageRoute<void>(builder: (_) => const Scaffold()),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    notifier.check.complete();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Checking for updates…'), findsNothing);
+    expect(find.byType(UpdateDialog), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

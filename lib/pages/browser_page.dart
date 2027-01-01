@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -9,6 +10,8 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import 'package:stroom/widgets/modal_bottom_sheet_constraints.dart';
+import 'package:stroom/widgets/island_feedback.dart';
+import '../widgets/notification_ball_avoidance.dart';
 
 import '../l10n/app_localizations.dart';
 import '../catcatch/engine/js_hook_script.dart';
@@ -1094,14 +1097,11 @@ class _BrowserPageState extends State<BrowserPage> {
       },
       onNavigationFailure: () {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        StroomFeedback.show(context,
             content: Text(
               AppLocalizations.of(context)!.browserNavigationFailed,
             ),
-            backgroundColor: Colors.red,
-          ),
-        );
+            kind: IslandFeedbackKind.error);
       },
     );
   }
@@ -1547,36 +1547,17 @@ class _BrowserPageState extends State<BrowserPage> {
           );
         },
       ),
-      bottomNavigationBar: BottomAppBar(
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: [
-            IconButton(
-              icon: const Icon(Icons.arrow_back),
-              onPressed: () {
-                _pauseRecoveryRetriesForUserAction();
-                _webViewController?.goBack();
-              },
-            ),
-            IconButton(
-              icon: const Icon(Icons.arrow_forward),
-              onPressed: () {
-                _pauseRecoveryRetriesForUserAction();
-                _webViewController?.goForward();
-              },
-            ),
-            IconButton(
-              icon: const Icon(Icons.refresh),
-              onPressed: () {
-                _pauseRecoveryRetriesForUserAction();
-                _webViewController?.reload();
-              },
-            ),
-            // Desktop / Mobile UA toggle
-            IconButton(
-              icon: Icon(
-                _isDesktopMode ? Icons.phone_android : Icons.desktop_windows,
-                size: 20,
+      bottomNavigationBar: NotificationAvoidanceObstacle(
+        child: BottomAppBar(
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              IconButton(
+                icon: const Icon(Icons.arrow_back),
+                onPressed: () {
+                  _pauseRecoveryRetriesForUserAction();
+                  _webViewController?.goBack();
+                },
               ),
               tooltip: _isDesktopMode
                   ? l10n.browserSwitchToMobile

@@ -119,6 +119,11 @@ void main() {
 
   test('temporary synthesis routes output to execution storage, not saveFolder',
       () async {
+    Map<String, dynamic>? apiParams;
+    tasks.debugSynthesize = (_, params, _) async {
+      apiParams = Map<String, dynamic>.of(params);
+      return audio;
+    };
     final block = TaskFlowBlock(
       id: 'tts-block',
       typeKey: BlockType.tts,
@@ -150,6 +155,8 @@ void main() {
       task.customParams?[flowTemporaryExecutionIdKey],
       executionId,
     );
+    expect(task.customParams?[flowTaskExecutionIdKey], executionId);
+    expect(apiParams, isNot(contains(flowTaskExecutionIdKey)));
     expect(task.customParams?[flowTemporaryBlockIdKey], block.id);
     expect(task.customParams?.containsKey('saveFolder'), isFalse);
     expect(await WebFileStore.read(output), audio);

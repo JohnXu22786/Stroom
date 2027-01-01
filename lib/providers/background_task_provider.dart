@@ -13,6 +13,7 @@ import 'package:path/path.dart' as p;
 import '../l10n/app_localizations.dart';
 import '../models/ocr_batch_execution.dart';
 import '../services/storage_service.dart';
+import '../services/operation_log.dart';
 import '../services/notification_service.dart';
 import '../services/ios_continued_task_service.dart';
 import '../services/asr_retry_storage.dart';
@@ -4483,6 +4484,7 @@ class BackgroundTask {
       identical(_generationTokenFor(this), _generationTokenFor(other));
 
   final String id;
+  final String? flowExecutionId;
   final BackgroundTaskType type;
   final String title;
   final TaskStatus status;
@@ -4511,6 +4513,7 @@ class BackgroundTask {
 
   BackgroundTask({
     required String id,
+    String? flowExecutionId,
     required BackgroundTaskType type,
     required String title,
     TaskStatus status = TaskStatus.running,
@@ -4535,6 +4538,7 @@ class BackgroundTask {
     bool hasOcrErrorLocalizationCredentialCollision = false,
   }) : this._(
           id: id,
+          flowExecutionId: flowExecutionId,
           type: type,
           title: title,
           status: status,
@@ -4563,6 +4567,7 @@ class BackgroundTask {
 
   BackgroundTask._({
     required this.id,
+    this.flowExecutionId,
     required this.type,
     required this.title,
     this.status = TaskStatus.running,
@@ -4687,6 +4692,7 @@ class BackgroundTask {
         createdAt = createdAt ?? DateTime.now();
 
   BackgroundTask copyWith({
+    String? flowExecutionId,
     TaskStatus? status,
     String? result,
     bool? resultIsComplete,
@@ -4718,6 +4724,7 @@ class BackgroundTask {
             : this.statusChangedAt);
     final copy = BackgroundTask._(
       id: id,
+      flowExecutionId: flowExecutionId ?? this.flowExecutionId,
       type: type,
       title: title,
       status: newStatus,
@@ -4754,6 +4761,7 @@ class BackgroundTask {
 
   Map<String, dynamic> toMap() => {
         'id': id,
+        if (flowExecutionId != null) 'flowExecutionId': flowExecutionId,
         'type': type.name,
         'title': title,
         'status': status.name,
@@ -4795,6 +4803,7 @@ class BackgroundTask {
         : const <String>[];
     return BackgroundTask._(
       id: map['id'] as String,
+      flowExecutionId: map['flowExecutionId'] as String?,
       type: type,
       title: map['title'] as String,
       status: TaskStatus.values.byName(map['status'] as String),
@@ -4891,6 +4900,7 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
 
   final _uuid = const Uuid();
   final Map<String, _TaskCancellationRegistration> _cancellations = {};
+  final Map<Object, OperationLog> _operationLogs = {};
   final Map<String, Map<Object, List<_TaskCleanupRegistration>>> _taskCleanups =
       {};
   bool _retryAudioCleanupSafe = false;
@@ -5144,7 +5154,13 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
     if (!mounted || taskById(taskId)?.hasSameGenerationAs(task) != true) {
       return;
     }
-    failTask(taskId, error: localizations.bgTaskCancelled);
+    _updateTask(
+      taskId,
+      TaskStatus.failed,
+      error: localizations.bgTaskCancelled,
+      notify: false,
+      cancelled: true,
+    );
   }
 
   /// 测试专用：覆盖持久化目录。
@@ -5184,6 +5200,7 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
       registration.cancel();
     }
     _cancellations.clear();
+    _operationLogs.clear();
     _taskCleanups.clear();
     _pendingRestoreTaskRemovalOwnershipIds.clear();
     _disposedSnapshot = List.of(state);
@@ -5205,6 +5222,7 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
     Map<String, dynamic>? retryData,
     bool startImmediately = true,
     String? taskId,
+    String? flowExecutionId,
   }) {
     final id = taskId ?? _uuid.v4();
     final existingTasks = state.where((task) => task.id == id).toList();
@@ -5215,6 +5233,7 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
       throw ArgumentError.value(id, 'taskId', 'already belongs to a live task');
     }
     for (final existingTask in existingTasks) {
+      _operationLogs.remove(BackgroundTask._generationTokenFor(existingTask));
       _queueTaskCleanupAfterRemoval(id, existingTask);
     }
     _pendingRestoreTaskRemovals.remove(id);
@@ -5225,6 +5244,7 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
         .toList();
     final task = BackgroundTask(
       id: id,
+      flowExecutionId: flowExecutionId,
       type: type,
       title: title,
       status: startImmediately ? TaskStatus.running : TaskStatus.waiting,
@@ -5232,6 +5252,17 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
       retryData: retryData,
     );
     final generation = BackgroundTask._generationTokenFor(task);
+    if (startImmediately) {
+      _operationLogs[generation] = OperationLog.start(
+        OperationLogModule.backgroundTask,
+        OperationLogAction.execute,
+      );
+    } else {
+      _operationLogs[generation] = OperationLog.start(
+        OperationLogModule.backgroundTask,
+        OperationLogAction.schedule,
+      );
+    }
     for (final activeRemoval in _activeBatchRemovalAddedGenerations) {
       activeRemoval[id]?.add(generation);
     }
@@ -5263,6 +5294,14 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
       statusChangedAt: DateTime.now(),
     );
     state = tasks;
+    final operationLog = _operationLogs.putIfAbsent(
+      BackgroundTask._generationTokenFor(tasks[index]),
+      () => OperationLog.start(
+        OperationLogModule.backgroundTask,
+        OperationLogAction.execute,
+      ),
+    );
+    operationLog.debug(OperationLogStage.running);
     _persistTasks();
     _syncIosContinuedTask();
     return true;
@@ -5282,6 +5321,14 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
       statusChangedAt: DateTime.now(),
     );
     state = tasks;
+    final operationLog = _operationLogs.putIfAbsent(
+      BackgroundTask._generationTokenFor(tasks[index]),
+      () => OperationLog.start(
+        OperationLogModule.backgroundTask,
+        OperationLogAction.execute,
+      ),
+    );
+    operationLog.debug(OperationLogStage.running);
     _persistTasks();
     _syncIosContinuedTask();
     return true;
@@ -5399,6 +5446,11 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
         task.result == null) {
       return false;
     }
+    _operationLogs[BackgroundTask._generationTokenFor(task)] =
+        OperationLog.start(
+      OperationLogModule.backgroundTask,
+      OperationLogAction.retry,
+    );
     state = state.map((task) {
       if (task.id != taskId) return task;
       final steps = [...task.steps];
@@ -5515,6 +5567,7 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
     _cancellations.remove(taskId)?.cancel();
     final removedTasks = state.where((task) => task.id == taskId).toList();
     for (final task in removedTasks) {
+      _operationLogs.remove(BackgroundTask._generationTokenFor(task));
       _queueTaskCleanupAfterRemoval(taskId, task);
     }
     final removed = removedTasks.firstOrNull;
@@ -5623,6 +5676,9 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
                 task.type == BackgroundTaskType.ocr)
               ...OcrRetryStorage.referencesFromSnapshot(task.retryData),
         });
+        for (final task in tasksToCleanup) {
+          _operationLogs.remove(BackgroundTask._generationTokenFor(task));
+        }
         if (mounted) {
           state = state.where(isNotRemovedTaskGeneration).toList();
           _syncIosContinuedTask();
@@ -5918,8 +5974,16 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
     Map<String, dynamic>? rawResponse,
     Iterable<String> ocrCredentialValuesForSanitization = const [],
     AppLocalizations? localizations,
+    bool notify = true,
+    bool cancelled = false,
   }) {
     BackgroundTask? updatedTask;
+    final wasAlreadyTerminal = state.any(
+      (task) =>
+          task.id == taskId &&
+          task.status == status &&
+          (status == TaskStatus.completed || status == TaskStatus.failed),
+    );
     final errorLocalizations = localizations ?? this.localizations;
     state = state.map((t) {
       if (t.id != taskId) return t;
@@ -5965,11 +6029,33 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
       updatedTask = localized;
       return localized;
     }).toList();
+    final terminalTask = updatedTask;
+    if (!wasAlreadyTerminal &&
+        terminalTask != null &&
+        (status == TaskStatus.completed || status == TaskStatus.failed)) {
+      final generation = BackgroundTask._generationTokenFor(terminalTask);
+      final operationLog = _operationLogs.remove(generation) ??
+          OperationLog.start(
+            OperationLogModule.backgroundTask,
+            cancelled ? OperationLogAction.cancel : OperationLogAction.process,
+          );
+      if (cancelled) {
+        operationLog.cancel();
+      } else if (status == TaskStatus.completed) {
+        operationLog.success();
+      } else {
+        operationLog.fail(error ?? StateError('task failed'));
+      }
+    }
     _persistTasks();
 
     // Send notification when task completes or fails
     if ((status == TaskStatus.completed || status == TaskStatus.failed) &&
+        notify &&
+        !wasAlreadyTerminal &&
         updatedTask != null &&
+        updatedTask!.type != BackgroundTaskType.chat &&
+        updatedTask!.flowExecutionId == null &&
         !_taskNotificationSuppressionGenerationCounts.containsKey(
           BackgroundTask._generationTokenFor(updatedTask!),
         )) {
@@ -5992,8 +6078,18 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
         taskId: task.id,
         title: task.title,
         typeLabel: task.type.localizedLabel(localizations),
+        taskKind: switch (task.type) {
+          BackgroundTaskType.ocr => NotificationTaskKind.ocr,
+          BackgroundTaskType.asr => NotificationTaskKind.asr,
+          BackgroundTaskType.audioSeparation =>
+            NotificationTaskKind.audioSeparation,
+          BackgroundTaskType.chat => NotificationTaskKind.chat,
+        },
         success: status == TaskStatus.completed,
         error: error,
+        occurredAt: task.completedAt,
+        eventId:
+            '${task.id}:${status.name}:${task.completedAt?.microsecondsSinceEpoch ?? DateTime.now().microsecondsSinceEpoch}',
       );
       // Handle async errors silently
       unawaited(future.catchError((_) {}));
@@ -8220,6 +8316,13 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
           t,
       ...state,
     ];
+    if (restored.isNotEmpty) {
+      final operationLog = OperationLog.start(
+        OperationLogModule.backgroundTask,
+        OperationLogAction.restore,
+      );
+      operationLog.success();
+    }
     if (!restoreBarrier.isCompleted) restoreBarrier.complete();
     // 将"运行中 → 已中断"的状态回写到磁盘，
     // 使持久化文件与内存状态保持一致（否则下次启动会重复标记）。

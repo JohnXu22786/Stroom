@@ -68,6 +68,7 @@ void main() {
             type: BackgroundTaskType.audioSeparation,
             title: '音频分离_source',
             taskId: any(named: 'taskId'),
+            flowExecutionId: any(named: 'flowExecutionId'),
           )).thenAnswer((_) {
         backgroundTaskCreated = true;
         return 'audio-task-id';
@@ -93,6 +94,14 @@ void main() {
       );
 
       expect(backgroundTaskCreated, isTrue);
+      verify(
+        () => bgNotifier.addTask(
+          type: BackgroundTaskType.audioSeparation,
+          title: '音频分离_source',
+          taskId: any(named: 'taskId'),
+          flowExecutionId: _executionId,
+        ),
+      ).called(1);
       execution = execution.copyWith(status: FlowExecutionStatus.cancelled);
 
       await expectLater(
@@ -202,6 +211,7 @@ void main() {
           type: BackgroundTaskType.audioSeparation,
           title: '音频分离_source',
           taskId: any(named: 'taskId'),
+          flowExecutionId: any(named: 'flowExecutionId'),
         ),
       ).thenAnswer((_) => 'audio-task-id');
     });

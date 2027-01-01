@@ -79,6 +79,7 @@ class _Manager extends ChatStreamManager {
     Assistant? assistant,
     Map<String, String>? customParamValues,
     ProviderEntriesState? entriesStateOverride,
+    bool userInitiated = false,
   }) async {
     starts++;
     onStart?.call();
@@ -333,6 +334,7 @@ void main() {
     late String taskId;
     when(() => notifier.addTask(any(), any(),
             taskId: any(named: 'taskId'),
+            flowExecutionId: any(named: 'flowExecutionId'),
             flowManagedSelection: any(named: 'flowManagedSelection')))
         .thenAnswer((invocation) {
       taskId = invocation.namedArguments[#taskId] as String;

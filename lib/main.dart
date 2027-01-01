@@ -20,7 +20,10 @@ import 'catcatch/providers/catcatch_provider.dart';
 import 'providers/task_provider.dart';
 import 'providers/background_task_provider.dart';
 import 'providers/notification_provider.dart';
+import 'providers/conversation_provider.dart';
 import 'pages/unified_task_list/task_session_tracker.dart';
+import 'pages/unified_task_list/task_utils.dart'
+    show validTaskNotificationTargets;
 import 'task_flow/providers/task_flow_provider.dart';
 import 'task_flow/providers/task_flow_execution_provider.dart';
 import 'task_flow/services/task_flow_execution_service.dart';
@@ -92,6 +95,10 @@ final catcatchStartupProvider = FutureProvider<void>((ref) async {
   await Future<void>.value();
   ref.read(taskFlowExecutionRestoreStatusProvider.notifier).state =
       FlowExecutionRestoreStatus.restoring;
+  // Resolve the legacy preference migration before restores can emit silent
+  // interruption notices into the in-app inbox.
+  await ref.read(notificationSettingsProvider.notifier).load();
+  await ref.read(inAppNotificationsEnabledProvider.notifier).load();
   await ref.read(catcatchTasksProvider.notifier).restoreUnfinishedTasks();
   await ref.read(taskListProvider.notifier).restoreFromPersistence();
   final backgroundNotifier = ref.read(backgroundTasksProvider.notifier);
@@ -130,8 +137,23 @@ final catcatchStartupProvider = FutureProvider<void>((ref) async {
   }
   final lastRead = await loadTaskListLastRead();
   ref.read(taskListLastReadProvider.notifier).state = lastRead;
-  // 加载通知设置
-  await ref.read(notificationSettingsProvider.notifier).load();
+  // Restore conversations before validating persisted notification targets.
+  await ref.read(conversationsInitialLoadProvider.future);
+  await ref.read(notificationInboxProvider.notifier).load(
+    validTargetsBySource: {
+      ...validTaskNotificationTargets(
+        flowExecutions: ref.read(taskFlowExecutionsProvider),
+        backgroundTasks: ref.read(backgroundTasksProvider),
+        synthesisTasks: ref.read(taskListProvider),
+        catCatchTasks: ref.read(catcatchTasksProvider),
+      ),
+      NotificationSource.conversation: ref
+          .read(conversationsProvider)
+          .map((conversation) => conversation.id)
+          .toSet(),
+    },
+  );
+  ref.read(taskNotificationTargetsReadyProvider.notifier).state = true;
   // 记录冷启动（仅完全退出后重新启动算一次）
   final launchTimestamps = await recordAppLaunch();
   ref.read(appLaunchTimestampsProvider.notifier).state = launchTimestamps;

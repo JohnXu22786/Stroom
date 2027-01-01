@@ -167,6 +167,7 @@ void main() {
       var reads = 0;
       when(() => notifier.addTask(any(), any(),
               taskId: any(named: 'taskId'),
+              flowExecutionId: any(named: 'flowExecutionId'),
               flowManagedSelection: any(named: 'flowManagedSelection')))
           .thenAnswer((invocation) {
         taskId = invocation.namedArguments[#taskId] as String;
@@ -241,6 +242,7 @@ void main() {
     MediaResource? selected;
     when(() => notifier.addTask(any(), any(),
         taskId: any(named: 'taskId'),
+        flowExecutionId: any(named: 'flowExecutionId'),
         flowManagedSelection: any(named: 'flowManagedSelection'),
         deferSingleResourceSelection: true)).thenAnswer((invocation) {
       taskId = invocation.namedArguments[#taskId] as String;
@@ -312,6 +314,7 @@ void main() {
     FlowPayload? actualOutputPayload;
     when(() => notifier.addTask(any(), any(),
         taskId: any(named: 'taskId'),
+        flowExecutionId: any(named: 'flowExecutionId'),
         flowManagedSelection: any(named: 'flowManagedSelection'),
         deferSingleResourceSelection: true)).thenAnswer((invocation) {
       taskId = invocation.namedArguments[#taskId] as String;
@@ -515,6 +518,7 @@ void main() {
       late String taskId;
       when(() => notifier.addTask(any(), any(),
           taskId: any(named: 'taskId'),
+          flowExecutionId: any(named: 'flowExecutionId'),
           flowManagedSelection: any(named: 'flowManagedSelection'),
           deferSingleResourceSelection:
               any(named: 'deferSingleResourceSelection'))).thenAnswer(
@@ -582,6 +586,7 @@ void main() {
     List<MediaResource>? promptedCandidates;
     when(() => notifier.addTask(any(), any(),
         taskId: any(named: 'taskId'),
+        flowExecutionId: any(named: 'flowExecutionId'),
         flowManagedSelection: any(named: 'flowManagedSelection'),
         deferSingleResourceSelection: true)).thenAnswer((invocation) {
       taskId = invocation.namedArguments[#taskId] as String;
@@ -660,6 +665,7 @@ void main() {
     var promptWaits = 0;
     when(() => notifier.addTask(any(), any(),
         taskId: any(named: 'taskId'),
+        flowExecutionId: any(named: 'flowExecutionId'),
         flowManagedSelection: true,
         deferSingleResourceSelection: true)).thenAnswer((invocation) {
       taskId = invocation.namedArguments[#taskId] as String;
@@ -733,6 +739,7 @@ void main() {
     List<MediaResource>? promptedCandidates;
     when(() => notifier.addTask(any(), any(),
         taskId: any(named: 'taskId'),
+        flowExecutionId: any(named: 'flowExecutionId'),
         flowManagedSelection: true,
         deferSingleResourceSelection: true)).thenAnswer((invocation) {
       taskId = invocation.namedArguments[#taskId] as String;
@@ -816,6 +823,7 @@ void main() {
     List<MediaResource>? promptedCandidates;
     when(() => notifier.addTask(any(), any(),
         taskId: any(named: 'taskId'),
+        flowExecutionId: any(named: 'flowExecutionId'),
         flowManagedSelection: true,
         deferSingleResourceSelection: true)).thenAnswer((invocation) {
       taskId = invocation.namedArguments[#taskId] as String;
@@ -891,6 +899,7 @@ void main() {
     var promptWaits = 0;
     when(() => notifier.addTask(any(), any(),
         taskId: any(named: 'taskId'),
+        flowExecutionId: any(named: 'flowExecutionId'),
         flowManagedSelection: true,
         deferSingleResourceSelection: true)).thenAnswer((invocation) {
       taskId = invocation.namedArguments[#taskId] as String;
@@ -965,6 +974,7 @@ void main() {
     FlowPayload? actualOutputPayload;
     when(() => notifier.addTask(any(), any(),
         taskId: any(named: 'taskId'),
+        flowExecutionId: any(named: 'flowExecutionId'),
         flowManagedSelection: any(named: 'flowManagedSelection'),
         deferSingleResourceSelection: true)).thenAnswer((invocation) {
       taskId = invocation.namedArguments[#taskId] as String;
@@ -1040,6 +1050,7 @@ void main() {
     late String taskId;
     when(() => notifier.addTask(any(), any(),
             taskId: any(named: 'taskId'),
+            flowExecutionId: any(named: 'flowExecutionId'),
             flowManagedSelection: any(named: 'flowManagedSelection')))
         .thenAnswer((invocation) {
       taskId = invocation.namedArguments[#taskId] as String;

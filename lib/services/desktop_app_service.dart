@@ -577,6 +577,7 @@ class DesktopAppService with TrayListener implements DesktopWindowListener {
     if (_quitRequested) return;
     _quitRequested = true;
     debugPrint('[DesktopAppService] Quitting from tray');
+    await AppLogService.flushBestEffort();
     // 销毁操作同样受超时保护：插件挂起（如 Linux appindicator/DBus）
     // 时绝不能让 exitApp 永远执行不到 —— 最坏情况是残留一个原生托盘
     // 条目，进程退出时由系统清理。

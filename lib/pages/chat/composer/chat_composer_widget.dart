@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:flutter/foundation.dart'
     show kIsWeb, listEquals, visibleForTesting;
@@ -34,9 +35,9 @@ import 'package:stroom/models/tool_call.dart';
 import 'package:stroom/providers/conversation_provider.dart';
 import 'package:stroom/services/chat_protocol.dart';
 import 'package:stroom/services/skill_tool_service.dart';
-
 import 'package:stroom/services/chat_adapter.dart' show AvailableModel;
 import 'package:stroom/utils/provider_model_identity.dart';
+import 'package:stroom/widgets/island_feedback.dart';
 
 import 'chat_setting_panels.dart';
 import 'chat_file_picker_dialog.dart';
@@ -312,6 +313,8 @@ class ChatComposerWidget extends ConsumerStatefulWidget {
   final ValueChanged<List<String>>? onModelIdentitiesReordered;
   final List<ReasoningParam> reasoningParams;
   final List<CustomParam> customParams;
+  final Map<String, String>? resolvedCustomSelections;
+  final void Function(String, Map<String, dynamic>)? onParameterEdit;
 
   // ── Edit mode support ──
   /// When non-null, the composer enters edit mode for the given message.
@@ -397,6 +400,8 @@ class ChatComposerWidget extends ConsumerStatefulWidget {
     this.onModelIdentitiesReordered,
     this.reasoningParams = const [],
     this.customParams = const [],
+    this.resolvedCustomSelections,
+    this.onParameterEdit,
     this.editingMessageId,
     this.editingMessageText,
     this.editingMessageAttachments,

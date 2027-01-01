@@ -50,7 +50,7 @@ extension _ChatStreamManagerFinalizeExt on ChatStreamManager {
     try {
       await state._periodicPersistFuture;
     } catch (e) {
-      debugPrint('[ChatStreamManager] 等待定期持久化失败: $e');
+      _logSafeWarning(e, OperationLogStage.writing);
     }
 
     // Capture request/response raw data from the ChatService instance
@@ -157,7 +157,7 @@ extension _ChatStreamManagerFinalizeExt on ChatStreamManager {
         }
       }
     } catch (e) {
-      debugPrint('[ChatStreamManager] 中断工具标记失败: $e');
+      _logSafeWarning(e, OperationLogStage.validating);
     }
 
     // Keep ordinary stream text section-backed. The persisted message and UI
@@ -194,9 +194,9 @@ extension _ChatStreamManagerFinalizeExt on ChatStreamManager {
             conversationId: convId,
           ),
         );
-      } catch (e, s) {
+      } catch (e) {
         imageSaveFailed = true;
-        debugPrint('[ChatStreamManager] 保存生成图片失败: $e\n$s');
+        _logSafeWarning(e, OperationLogStage.writing);
       }
     }
     if (imageSaveFailed) {
@@ -272,8 +272,8 @@ extension _ChatStreamManagerFinalizeExt on ChatStreamManager {
         state.history.add(msg);
         assistantMessage = msg;
       }
-    } catch (e, s) {
-      debugPrint('[ChatStreamManager] 后处理错误: $e\n$s');
+    } catch (e) {
+      _logSafeWarning(e, OperationLogStage.validating);
     }
 
     // ── Persist BEFORE cleaning up stream state ──
@@ -282,13 +282,14 @@ extension _ChatStreamManagerFinalizeExt on ChatStreamManager {
     // Identity guard：Stop→re-Send 时旧流的 finalize 可能晚于新流的
     // 保存执行——若 _streams[convId] 已指向新 state，旧历史（不含
     // 新用户消息）不得覆盖新流已持久化的数据。
+    var persisted = false;
     try {
       if (state.history.isNotEmpty && _streams[convId] == state) {
         await AppLogService.info(
           'ChatStreamManager',
           '[STREAM-MGR] startStreaming: persisting historyLen=${state.history.length}',
         );
-        await _saveMessages(convId: convId, history: state.history);
+        persisted = await _saveMessages(convId: convId, history: state.history);
         // 保存 await 期间新流可能已注册（Stop→re-Send）：此时本次
         // 保存已把旧历史写入（updateMessages 全量替换），若新流已
         // 持久化过数据，重新保存最新 _streams[convId] 的历史覆盖回来。
@@ -302,11 +303,7 @@ extension _ChatStreamManagerFinalizeExt on ChatStreamManager {
         }
       }
     } catch (e) {
-      await AppLogService.error(
-        'ChatStreamManager',
-        '[STREAM-MGR] save failed',
-        e,
-      );
+      _logSafeWarning(e, OperationLogStage.writing);
     }
 
     if (_streams[convId] == state) {
@@ -320,6 +317,33 @@ extension _ChatStreamManagerFinalizeExt on ChatStreamManager {
               messageId: assistantMessage.id,
             );
       }
+    }
+
+    if (_streams[convId] == state &&
+        state.userInitiated &&
+        persisted &&
+        !wasCancelled &&
+        (hadStreamError ||
+            (assistantMessage != null &&
+                !assistantMessage.isError &&
+                (hasTextContent || assistantMessage.attachments.isNotEmpty)))) {
+      unawaited(StroomFeedback.notify(
+        target: NoticeTarget(source: NoticeSource.conversation, id: convId),
+        id: 'reply:${assistantMessage?.id ?? state.streamingMsgId ?? convId}',
+        isEventCurrent: () => identical(
+          _latestStreamGeneration[convId],
+          state.generationToken,
+        ),
+        title: hadStreamError
+            ? appLocalizationsForLocale(_ref?.read(localeProvider))
+                .notificationConversationReplyFailed
+            : appLocalizationsForLocale(_ref?.read(localeProvider))
+                .notificationConversationReplySuccess,
+        typeLabel: appLocalizationsForLocale(_ref?.read(localeProvider))
+            .conversationsTitle,
+        taskKind: NoticeTaskKind.conversation,
+        kind: hadStreamError ? NoticeKind.taskFailed : NoticeKind.taskCompleted,
+      ));
     }
 
     final streamStatus = wasCancelled
@@ -367,8 +391,8 @@ extension _ChatStreamManagerFinalizeExt on ChatStreamManager {
         cancelled: wasCancelled,
         failed: hadStreamError,
       );
-    } catch (e, s) {
-      debugPrint('[ChatStreamManager] 结果构造失败: $e\n$s');
+    } catch (e) {
+      _logSafeWarning(e, OperationLogStage.validating);
       result = StreamResult(
         history: List.from(state.history),
         fullReply: fullReply ?? finalTextChunks.join(),

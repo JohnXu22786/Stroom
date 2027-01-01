@@ -607,7 +607,8 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
     // ═══════════════════════════════════════════════════════════
     // The custom params chip counts only configured CustomParam values.
     // ═══════════════════════════════════════════════════════════
-    final customParamValues = ref.watch(customParamValuesProvider);
+    final customParamValues =
+        ref.watch(customParamValuesProvider) ?? widget.resolvedCustomSelections;
     final activeConfiguredCustomParamsCount = widget.customParams.where((
       param,
     ) {

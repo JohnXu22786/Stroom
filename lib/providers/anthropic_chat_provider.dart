@@ -182,6 +182,8 @@ class AnthropicChatProvider extends BaseChatProvider {
     String? model,
     int? maxTokens,
     double? temperature,
+    bool reasoning = false,
+    String reasoningEffort = '',
     bool stream = false,
     List<Map<String, dynamic>>? tools,
     Map<String, dynamic>? extraParams,
@@ -189,25 +191,39 @@ class AnthropicChatProvider extends BaseChatProvider {
     final thinking = _hasExtendedThinking(extraParams);
     final sendsTemperature = !thinking &&
         (temperature != null || extraParams?['temperature'] != null);
-    return {
+    final body = <String, dynamic>{
       'model': model ?? defaultParams['model'],
       // Anthropic 官方要求 max_tokens 必填
-      'max_tokens': maxTokens ?? 4096,
+      'max_tokens': maxTokens ?? 65536,
       'messages': messages,
       if (system != null && system.isNotEmpty) 'system': system,
       // Extended thinking 要求 temperature = 1（官方限制），省略则默认 1
       if (temperature != null && !thinking) 'temperature': temperature,
       'stream': stream,
       if (tools != null && tools.isNotEmpty) 'tools': tools,
-      if (extraParams != null) ...{
-        for (final entry in extraParams.entries)
-          if ((!thinking || entry.key != 'temperature') &&
-              !(thinking && entry.key == 'top_p') &&
-              !(thinking && entry.key == 'top_k') &&
-              !(sendsTemperature && entry.key == 'top_p'))
-            entry.key: entry.value,
-      },
+      if (reasoning && reasoningEffort.isNotEmpty)
+        'output_config': {'effort': reasoningEffort},
     };
+    if (extraParams != null) {
+      for (final entry in extraParams.entries) {
+        if ((!thinking || entry.key != 'temperature') &&
+            !(thinking && entry.key == 'top_p') &&
+            !(thinking && entry.key == 'top_k') &&
+            !(sendsTemperature && entry.key == 'top_p')) {
+          if (entry.key == 'output_config' &&
+              entry.value is Map &&
+              body['output_config'] is Map) {
+            body['output_config'] = {
+              ...(body['output_config'] as Map),
+              ...Map<String, dynamic>.from(entry.value as Map),
+            };
+          } else {
+            body[entry.key] = entry.value;
+          }
+        }
+      }
+    }
+    return body;
   }
 
   /// Public wrapper around [_buildBody] for direct testing.
@@ -218,6 +234,8 @@ class AnthropicChatProvider extends BaseChatProvider {
     String? model,
     int? maxTokens,
     double? temperature,
+    bool reasoning = false,
+    String reasoningEffort = '',
     bool stream = false,
     List<Map<String, dynamic>>? tools,
     Map<String, dynamic>? extraParams,
@@ -227,6 +245,8 @@ class AnthropicChatProvider extends BaseChatProvider {
         model: model,
         maxTokens: maxTokens,
         temperature: temperature,
+        reasoning: reasoning,
+        reasoningEffort: reasoningEffort,
         stream: stream,
         tools: tools,
         extraParams: extraParams);
@@ -237,7 +257,7 @@ class AnthropicChatProvider extends BaseChatProvider {
         // 仅作模型 ID 缺省兜底；当前默认模型建议改为
         // claude-sonnet-4-* 系列（claude-3-5-sonnet 已下线）。
         'model': 'claude-3-5-sonnet',
-        'max_tokens': 4096,
+        'max_tokens': 65536,
         'temperature': 1.0,
       };
 
@@ -250,7 +270,7 @@ class AnthropicChatProvider extends BaseChatProvider {
     int? maxTokens,
     double? temperature,
     bool reasoning = false,
-    String reasoningEffort = 'medium',
+    String reasoningEffort = '',
     CancelToken? cancelToken,
     Map<String, dynamic>? extraParams,
     String? system,
@@ -266,6 +286,8 @@ class AnthropicChatProvider extends BaseChatProvider {
         model: model,
         maxTokens: maxTokens,
         temperature: temperature,
+        reasoning: reasoning,
+        reasoningEffort: reasoningEffort,
         system: system,
         extraParams: extraParams);
 
@@ -371,7 +393,7 @@ class AnthropicChatProvider extends BaseChatProvider {
     int? maxTokens,
     double? temperature,
     bool reasoning = false,
-    String reasoningEffort = 'medium',
+    String reasoningEffort = '',
     List<Map<String, dynamic>>? tools,
     Map<String, dynamic>? extraParams,
     CancelToken? cancelToken,
@@ -388,6 +410,8 @@ class AnthropicChatProvider extends BaseChatProvider {
         model: model,
         maxTokens: maxTokens,
         temperature: temperature,
+        reasoning: reasoning,
+        reasoningEffort: reasoningEffort,
         stream: true,
         system: system,
         tools: tools,

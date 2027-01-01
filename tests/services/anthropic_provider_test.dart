@@ -181,11 +181,11 @@ void main() {
       expect(body['stream'], isTrue);
     });
 
-    test('max_tokens 必填：未传时兜底 4096', () {
+    test('max_tokens 必填：未传时兜底 65536', () {
       final body = provider.buildBody([
         {'role': 'user', 'content': 'hi'},
       ], model: 'claude-3-5-sonnet');
-      expect(body['max_tokens'], 4096);
+      expect(body['max_tokens'], 65536);
       expect(body['model'], 'claude-3-5-sonnet');
       expect(body['messages'], hasLength(1));
       expect(body['stream'], isFalse);
@@ -371,6 +371,60 @@ void main() {
       expect(events, hasLength(1));
       expect(events[0].text, '思考中');
       expect(events[0].isReasoning, isTrue);
+    });
+
+    test('thinking 块开始时的文本产出推理事件并保留后续增量顺序', () {
+      final acc = AnthropicStreamAccumulator();
+      final initialEvents = processAnthropicStreamData({
+        'type': 'content_block_start',
+        'index': 0,
+        'content_block': {'type': 'thinking', 'thinking': '起始思考'},
+      }, acc);
+      final deltaEvents = processAnthropicStreamData({
+        'type': 'content_block_delta',
+        'index': 0,
+        'delta': {'type': 'thinking_delta', 'thinking': '后续思考'},
+      }, acc);
+
+      expect(initialEvents, hasLength(1));
+      expect(initialEvents.single.text, '起始思考');
+      expect(initialEvents.single.isReasoning, isTrue);
+      expect(deltaEvents.single.text, '后续思考');
+      expect(deltaEvents.single.isReasoning, isTrue);
+      expect(acc.thinkingSignatures, ['']);
+    });
+
+    test('空或 redacted thinking 块不产出事件且签名槽保持对齐', () {
+      final acc = AnthropicStreamAccumulator();
+      final emptyEvents = processAnthropicStreamData({
+        'type': 'content_block_start',
+        'index': 0,
+        'content_block': {'type': 'thinking', 'thinking': ''},
+      }, acc);
+      final redactedEvents = processAnthropicStreamData({
+        'type': 'content_block_start',
+        'index': 1,
+        'content_block': {'type': 'redacted_thinking', 'data': 'opaque'},
+      }, acc);
+      processAnthropicStreamData({
+        'type': 'content_block_delta',
+        'index': 0,
+        'delta': {'type': 'signature_delta', 'signature': 'sig-0'},
+      }, acc);
+      processAnthropicStreamData({
+        'type': 'content_block_start',
+        'index': 2,
+        'content_block': {'type': 'thinking', 'thinking': 'text'},
+      }, acc);
+      processAnthropicStreamData({
+        'type': 'content_block_delta',
+        'index': 2,
+        'delta': {'type': 'signature_delta', 'signature': 'sig-2'},
+      }, acc);
+
+      expect(emptyEvents, isEmpty);
+      expect(redactedEvents, isEmpty);
+      expect(acc.thinkingSignatures, ['sig-0', 'sig-2']);
     });
 
     test('空 delta / 其他事件不产出', () {

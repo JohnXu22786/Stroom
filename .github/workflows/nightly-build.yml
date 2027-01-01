@@ -44,7 +44,6 @@ jobs:
               ! -path 'tests/utils/tts_storage_service_test.dart' \
               ! -path 'tests/utils/audio_playback_web_test.dart' \
               ! -path 'tests/utils/web_file_store_blob_web_test.dart' \
-              ! -path 'tests/widgets/science/science_worker_web_test.dart' \
               | sort
           )
           flutter test "${vm_tests[@]}" --coverage
@@ -102,10 +101,6 @@ jobs:
         run: flutter test --reporter expanded --platform chrome test/utils/web_file_store_blob_web_test.dart
         env:
           CHROME_EXECUTABLE: ${{ steps.setup-chrome.outputs.chrome-path }}
-      - name: Run the scientific diagram bridge tests in Chrome
-        run: flutter test --reporter expanded --platform chrome test/widgets/science/science_worker_web_test.dart
-        env:
-          CHROME_EXECUTABLE: ${{ steps.setup-chrome.outputs.chrome-path }}
       - name: Install lcov
         run: sudo apt-get install -y lcov
       - name: Generate HTML coverage report
@@ -130,7 +125,7 @@ jobs:
       - name: Install Linux integration test dependencies
         run: |
           sudo apt-get update -y
-          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libmpv-dev libsecret-1-dev xvfb librsvg2-dev libseccomp-dev zlib1g-dev libxi-dev libayatana-appindicator3-dev
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libmpv-dev libsecret-1-dev xvfb
       - name: Run integration tests
         run: |
           set -o pipefail
@@ -158,15 +153,24 @@ jobs:
       - name: Install Linux dependencies
         run: |
           sudo apt-get update -y
-          sudo apt-get install -y clang cmake ninja-build pkg-config librsvg2-dev libseccomp-dev zlib1g-dev libxi-dev libgtk-3-dev liblzma-dev libmpv-dev libsecret-1-dev libayatana-appindicator3-dev
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libmpv-dev libsecret-1-dev
       - run: flutter create --platforms=linux .
       - run: flutter pub get
       - run: flutter build linux --release
       - run: flutter pub get
         if: ${{ !cancelled() }}
+      - name: Test Flutter Web payload filter
+        if: ${{ !cancelled() }}
+        run: python3 -m unittest discover -s tools/ci -p 'test_filter_flutter_web_payload.py' -v
+      - name: Test Flutter worker map manifest pruning
+        if: ${{ !cancelled() }}
+        run: cd tools/ci/asset_manifest_tool && dart pub get && dart run bin/prune_web_worker_source_map.dart --self-test
       - name: Build Web
         if: ${{ !cancelled() }}
         run: flutter build web --release
+      - name: Remove unused Flutter Web engine payload
+        if: ${{ !cancelled() }}
+        run: python3 tools/ci/filter_flutter_web_payload.py build/web
 
   # ── Android Build ────────────────────────────────────────────────────────
   build-android:
@@ -209,11 +213,12 @@ jobs:
       - run: flutter pub get
       - run: flutter build windows --release
 
-  # ── macOS ARM64 Build ─────────────────────────────────────────────────────
-  # Uses macos-15 (Apple Silicon ARM64). Builds native arm64 binary.
+  # ── macOS Builds ──────────────────────────────────────────────────────────
+  # Reuse one Apple Silicon runner for both architectures while isolating each
+  # build with a clean Flutter/Xcode output directory.
   build-macos:
     name: Build macOS ARM64 and x64
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
         id: checkout
@@ -278,7 +283,7 @@ jobs:
   # ── iOS Build ────────────────────────────────────────────────────────────
   build-ios:
     name: Build iOS
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2

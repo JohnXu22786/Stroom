@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import '../l10n/app_localizations.dart';
 import 'extended_image_editor_page.dart';

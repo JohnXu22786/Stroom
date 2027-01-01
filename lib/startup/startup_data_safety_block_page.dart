@@ -1,13 +1,17 @@
 import 'dart:async';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+
+import '../widgets/island_feedback.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart' show SystemNavigator;
 
 import '../l10n/app_localizations.dart';
 import '../providers/update_provider.dart';
 import '../services/backup_service.dart';
+import '../services/app_log_service.dart';
 import '../widgets/constrained_text.dart';
 import '../widgets/update_dialog.dart';
 import 'startup_sequence_controller.dart';
@@ -35,10 +39,29 @@ class StartupDataSafetyBlockPage extends ConsumerStatefulWidget {
 
 class _StartupDataSafetyBlockPageState
     extends ConsumerState<StartupDataSafetyBlockPage> {
+  void _exitApplication() {
+    final onExit = widget.onExit;
+    if (onExit != null) {
+      onExit();
+      return;
+    }
+    unawaited(AppLogService.flushBestEffort().then((_) {
+      SystemNavigator.pop();
+    }));
+  }
+
   bool _exporting = false;
   bool _loadingRollback = false;
   bool _rollbackLookupComplete = false;
   StartupRollbackCandidate? _rollbackCandidate;
+  IslandFeedbackHandle? _updateCheckFeedback;
+
+  @override
+  void dispose() {
+    _updateCheckFeedback?.dismiss();
+    _updateCheckFeedback = null;
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -183,63 +206,80 @@ class _StartupDataSafetyBlockPageState
     setState(() => _loadingRollback = false);
     final error = ref.read(updateProvider).downloadError;
     if (error != null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(error)));
+      StroomFeedback.show(
+        context,
+        content: Text(error),
+        kind: IslandFeedbackKind.error,
+      );
     }
   }
 
   Future<void> _checkForUpdate() async {
+    _updateCheckFeedback?.dismiss();
     final l10n = AppLocalizations.of(context)!;
-    final snackBar = ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            SizedBox(
-              width: 18,
-              height: 18,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: Colors.white,
-              ),
-            ),
-            SizedBox(width: 12),
-            Expanded(
-              child: ConstrainedText(
-                l10n.startupSafetyCheckingUpdates,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
-        ),
-        duration: Duration(days: 1),
+    final feedback = StroomFeedback.show(
+      context,
+      content: ConstrainedText(
+        l10n.startupSafetyCheckingUpdates,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
       ),
+      kind: IslandFeedbackKind.progress,
+      // The check dismisses this progress indicator when it completes or the
+      // startup safety route is disposed.
+      duration: const Duration(minutes: 1),
     );
+    await _runUpdateCheck(feedback, showProgress: false);
+  }
 
+  Future<void> _runUpdateCheck(
+    IslandFeedbackHandle feedback, {
+    bool showProgress = true,
+  }) async {
+    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) {
+      feedback.dismiss();
+      return;
+    }
+    _updateCheckFeedback = feedback;
+    final l10n = AppLocalizations.of(context)!;
+    if (showProgress) {
+      feedback.update(
+        content: ConstrainedText(
+          l10n.startupSafetyCheckingUpdates,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+        kind: IslandFeedbackKind.progress,
+        duration: const Duration(minutes: 1),
+      );
+    }
     await ref.read(updateProvider.notifier).checkForUpdate();
-    if (!mounted) return;
+    if (!identical(_updateCheckFeedback, feedback)) return;
+    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) {
+      feedback.dismiss();
+      _updateCheckFeedback = null;
+      return;
+    }
     final state = ref.read(updateProvider);
-    snackBar.close();
+    if (state.error == null) _updateCheckFeedback = null;
 
     if (state.error != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(state.error!),
-          duration: const Duration(seconds: 2),
-        ),
+      feedback.updateText(
+        l10n.aboutUpdateCheckFailed,
+        kind: IslandFeedbackKind.error,
+        actionLabel: l10n.actionRetry,
+        onAction: () => _runUpdateCheck(feedback),
       );
     } else if (state.updateAvailable) {
-      showDialog(
-        context: context,
-        barrierDismissible: true,
-        builder: (context) => const UpdateDialog(),
+      feedback.dismiss();
+      await UpdateDialogPresentation.show(
+        context,
+        beforeShow: () => UpdateDialogPresentation.prepareForShow(ref),
       );
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(l10n.startupSafetyUpToDate),
-          duration: Duration(seconds: 2),
-        ),
+      feedback.updateText(
+        l10n.startupSafetyUpToDate,
+        kind: IslandFeedbackKind.success,
       );
     }
   }
@@ -259,8 +299,10 @@ class _StartupDataSafetyBlockPageState
       // BackupService already shows a localized success message with the saved path.
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.backupServiceExportFailed(e.toString()))),
+      StroomFeedback.show(
+        context,
+        content: Text(l10n.backupServiceExportFailed(e.toString())),
+        kind: IslandFeedbackKind.error,
       );
     } finally {
       if (mounted) setState(() => _exporting = false);
@@ -333,8 +375,7 @@ class _StartupDataSafetyBlockPageState
                               ),
                             ),
                             FilledButton.icon(
-                              onPressed:
-                                  widget.onExit ?? () => SystemNavigator.pop(),
+                              onPressed: _exitApplication,
                               icon: const Icon(Icons.exit_to_app),
                               label: ConstrainedText(
                                 l10n.startupSafetyExitButton,

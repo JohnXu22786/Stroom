@@ -2,10 +2,12 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:isolate';
 import 'dart:typed_data';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:flutter/foundation.dart'
     show debugPrint, kIsWeb, visibleForTesting;
 import 'package:flutter/material.dart';
+import '../widgets/island_feedback.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:path/path.dart' as p;
@@ -638,6 +640,7 @@ class _AudioSeparationPageState extends ConsumerState<AudioSeparationPage> {
 
   /// Pick from video library - shows folder-navigable video album picker.
   Future<void> _pickFromVideoLibrary() async {
+    final feedback = StroomFeedback.capture(context);
     try {
       final results = await showAppVideoPickerDialog(
         context,
@@ -664,12 +667,9 @@ class _AudioSeparationPageState extends ConsumerState<AudioSeparationPage> {
       });
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              _l10n.audioSeparationChooseVideoFailure(e.toString()),
-            ),
-          ),
+        feedback.show(
+          kind: IslandFeedbackKind.error,
+          content: Text(_l10n.audioSeparationChooseVideoFailure(e.toString())),
         );
       }
     }
@@ -1009,6 +1009,7 @@ class _AudioSeparationPageState extends ConsumerState<AudioSeparationPage> {
   // ==================================================================
 
   Future<void> _pickVideoFile() async {
+    final feedback = StroomFeedback.capture(context);
     try {
       // 移动端打开应用内相册选择器，
       // 桌面端打开文件选择器并定位到系统"视频"目录
@@ -1026,8 +1027,9 @@ class _AudioSeparationPageState extends ConsumerState<AudioSeparationPage> {
 
       if (newVideos.isEmpty) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(_l10n.audioSeparationCannotReadVideoFile)),
+          feedback.show(
+            kind: IslandFeedbackKind.warning,
+            content: Text(_l10n.audioSeparationCannotReadVideoFile),
           );
         }
         return;
@@ -1041,11 +1043,10 @@ class _AudioSeparationPageState extends ConsumerState<AudioSeparationPage> {
       });
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              _l10n.audioSeparationChooseVideoFileFailure(e.toString()),
-            ),
+        feedback.show(
+          kind: IslandFeedbackKind.error,
+          content: Text(
+            _l10n.audioSeparationChooseVideoFileFailure(e.toString()),
           ),
         );
       }

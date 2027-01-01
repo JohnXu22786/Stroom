@@ -1,8 +1,11 @@
 import 'dart:io' show Platform;
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:flutter/foundation.dart'
     show debugPrint, defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:flutter/material.dart';
+
+import '../widgets/island_feedback.dart';
 import 'package:flutter_background_service/flutter_background_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -55,12 +58,14 @@ class _BackgroundOptimizationPageState
   // ── Desktop: minimize on close ──────────────────────────────────────
   bool _closeMinimizeEnabled = true;
   int _closeMinimizeChangeVersion = 0;
+  bool _trayReadyListenerRegistered = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     if (isDesktopPlatform()) {
+      _trayReadyListenerRegistered = true;
       DesktopAppService.instance.trayReady.addListener(_onTrayReadyChanged);
     }
     _detectPlatform();
@@ -84,7 +89,10 @@ class _BackgroundOptimizationPageState
 
   @override
   void dispose() {
-    DesktopAppService.instance.trayReady.removeListener(_onTrayReadyChanged);
+    if (_trayReadyListenerRegistered) {
+      DesktopAppService.instance.trayReady.removeListener(_onTrayReadyChanged);
+      _trayReadyListenerRegistered = false;
+    }
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -699,12 +707,12 @@ class _BackgroundOptimizationPageState
             final saved = await setWatchdogEnabled(v);
             if (!saved) {
               if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      _strings.backgroundOptimizationSaveWatchdogFailed,
-                    ),
+                StroomFeedback.show(
+                  context,
+                  content: Text(
+                    _strings.backgroundOptimizationSaveWatchdogFailed,
                   ),
+                  kind: IslandFeedbackKind.error,
                 );
               }
               return;
@@ -713,12 +721,12 @@ class _BackgroundOptimizationPageState
             if (v) {
               final activated = await rearmBackgroundServiceWatchdog();
               if (!activated && mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      _strings.backgroundOptimizationWatchdogActivationFailed,
-                    ),
+                StroomFeedback.show(
+                  context,
+                  content: Text(
+                    _strings.backgroundOptimizationWatchdogActivationFailed,
                   ),
+                  kind: IslandFeedbackKind.error,
                 );
               }
             } else {
@@ -740,12 +748,12 @@ class _BackgroundOptimizationPageState
           final saved = await setColdStartRestoreEnabled(v);
           if (!saved) {
             if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    _strings.backgroundOptimizationSaveColdStartFailed,
-                  ),
+              StroomFeedback.show(
+                context,
+                content: Text(
+                  _strings.backgroundOptimizationSaveColdStartFailed,
                 ),
+                kind: IslandFeedbackKind.error,
               );
             }
             return;

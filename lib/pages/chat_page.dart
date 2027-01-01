@@ -47,6 +47,7 @@ import 'package:gpt_markdown/gpt_markdown.dart'
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../l10n/app_localizations.dart';
+import '../widgets/notification_ball_avoidance.dart';
 
 import 'package:flutter/rendering.dart'
     show
@@ -74,6 +75,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:stroom/widgets/island_feedback.dart';
 
 import '../widgets/markdown_extensions.dart';
 import '../widgets/constrained_text.dart';
@@ -107,6 +109,8 @@ import '../providers/capability_permissions_provider.dart';
 import '../providers/conversation_provider.dart';
 import '../providers/temporary_conversation_settings_provider.dart';
 import '../providers/chat_stream_provider.dart';
+import '../providers/notification_provider.dart';
+import '../services/notification_service.dart' show NotificationSource;
 import '../providers/chat_manager_provider.dart';
 import '../services/chat_stream_manager.dart'
     show ChatStreamManager, StreamResult;
@@ -257,6 +261,68 @@ class _ChatPageState extends ConsumerState<ChatPage>
   static final CrossCache _webChatCrossCache = CrossCache();
 
   ({String conversationId, String messageId})? _pendingReplyRead;
+  final Object _visibleConversationOwner = Object();
+  late final VisibleChatConversationOwnersNotifier _visibleConversationOwners;
+  String? _registeredVisibleConversationId;
+  bool _visibleConversationSyncScheduled = false;
+  bool _chatTabVisible = true;
+  bool _rootRouteVisible = true;
+  bool _routeCurrent = true;
+
+  void _setVisibleConversation(String? conversationId) {
+    if (_registeredVisibleConversationId == conversationId) return;
+    _registeredVisibleConversationId = conversationId;
+    _visibleConversationOwners.set(_visibleConversationOwner, conversationId);
+  }
+
+  void _syncVisibleConversationRegistration() {
+    final isVisible = !_isDeactivated &&
+        _chatTabVisible &&
+        _rootRouteVisible &&
+        _routeCurrent &&
+        ref.read(selectedPageProvider) == AppPage.chat &&
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+    final activeId = isVisible ? ref.read(activeConversationIdProvider) : null;
+    final conversationId = activeId != null &&
+            ref
+                .read(conversationsProvider)
+                .any((conversation) => conversation.id == activeId)
+        ? activeId
+        : null;
+    final becameVisible = conversationId != null &&
+        conversationId != _registeredVisibleConversationId;
+    _setVisibleConversation(conversationId);
+    if (becameVisible) {
+      unawaited(ref
+          .read(notificationInboxProvider.notifier)
+          .removeTarget(NotificationSource.conversation, conversationId));
+    }
+  }
+
+  void _scheduleVisibleConversationSync() {
+    if (_visibleConversationSyncScheduled) return;
+    _visibleConversationSyncScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _visibleConversationSyncScheduled = false;
+      if (!mounted || _isDeactivated) {
+        _registeredVisibleConversationId = null;
+        if (_visibleConversationOwners.mounted) {
+          _visibleConversationOwners.set(_visibleConversationOwner, null);
+        }
+        return;
+      }
+      _syncVisibleConversationRegistration();
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _chatTabVisible = ChatTabVisibility.of(context);
+    _rootRouteVisible = RootRouteVisibilityScope.of(context);
+    _routeCurrent = ModalRoute.isCurrentOf(context) == true;
+    _scheduleVisibleConversationSync();
+  }
 
   bool _replyAvailableInChat(
     Conversation conversation,
@@ -697,6 +763,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
   @override
   void deactivate() {
     _isDeactivated = true;
+    _scheduleVisibleConversationSync();
     super.deactivate();
   }
 
@@ -704,6 +771,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
   void activate() {
     super.activate();
     _isDeactivated = false;
+    _scheduleVisibleConversationSync();
   }
 
   @override
@@ -743,6 +811,16 @@ class _ChatPageState extends ConsumerState<ChatPage>
     _streamingBubbleRevision.dispose();
     _detachStreamPage(clearIfCompleted: true);
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) {
+      _setVisibleConversation(null);
+    } else {
+      _scheduleVisibleConversationSync();
+    }
+    if (mounted) setState(() {});
   }
 
   @override
@@ -939,14 +1017,11 @@ class _ChatPageState extends ConsumerState<ChatPage>
     // Re-run the model restore chain when the assistant list finishes
     // loading (rules: assistant default / first model fallback).
     _registerAssistantListener();
-    // Auto-save reasoning settings when they change (per-model persistence).
-    _registerReasoningListeners();
 
     final adapterConfigured = _adapter.isConfigured;
     final controller = _controller;
 
     // Get conversation title
-    final conversations = ref.watch(conversationsProvider);
     String title = AppLocalizations.of(context)!.conversationNew;
     String currentDraftText = '';
     List<Attachment> currentDraftAttachments = const [];

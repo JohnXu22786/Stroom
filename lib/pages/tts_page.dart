@@ -1,7 +1,9 @@
 import 'dart:io';
 import 'dart:typed_data';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:flutter/material.dart';
+import '../widgets/island_feedback.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -101,6 +103,8 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
 
   Future<void> _importAudio() async {
     if (_isImporting) return;
+    final feedback = StroomFeedback.capture(context);
+    final strings = AppLocalizations.of(context)!;
     _isImporting = true;
     var count = 0;
     // 记录加载对话框是否弹出：异常发生在弹窗之前（如文件选择器/系统
@@ -187,13 +191,9 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
       await ref.read(folderListProvider.notifier).loadFolders();
       // 没有任何文件被导入（如全部跳过）时不显示成功提示
       if (mounted && count > 0) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!.ttsAudioImportedCount(count),
-            ),
-            duration: const Duration(seconds: 2),
-          ),
+        feedback.show(
+          kind: IslandFeedbackKind.success,
+          content: Text(strings.ttsAudioImportedCount(count)),
         );
       }
     } catch (e) {
@@ -209,14 +209,9 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
         } catch (_) {}
       }
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!.ttsImportFailed(e.toString()),
-            ),
-            backgroundColor: Colors.red,
-            duration: const Duration(seconds: 3),
-          ),
+        feedback.show(
+          kind: IslandFeedbackKind.error,
+          content: Text(strings.ttsImportFailed(e.toString())),
         );
       }
     } finally {
@@ -235,6 +230,7 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
   }
 
   Future<void> _exportFile(String fileId) async {
+    final feedback = StroomFeedback.capture(context);
     final l10n = AppLocalizations.of(context)!;
     try {
       final records = ref.read(audioRecordsProvider);
@@ -243,8 +239,10 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
       var data = await FileManifest.readFile(file.storagePath);
       if (data == null || data.isEmpty) {
         if (mounted) {
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text(l10n.ttsFileReadFailed)));
+          feedback.show(
+            kind: IslandFeedbackKind.error,
+            content: Text(l10n.ttsFileReadFailed),
+          );
         }
         return;
       }
@@ -273,15 +271,17 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
         );
         if (outputUri != null && mounted) {
           final outputPath = filePickerLocationLabel(outputUri);
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(l10n.ttsExportedTo(outputPath))),
+          feedback.show(
+            kind: IslandFeedbackKind.success,
+            content: Text(l10n.ttsExportedTo(outputPath)),
           );
         }
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.ttsExportFailed(e.toString()))),
+        feedback.show(
+          kind: IslandFeedbackKind.error,
+          content: Text(l10n.ttsExportFailed(e.toString())),
         );
       }
     }
@@ -370,7 +370,7 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
   Future<void> _refreshFileList() async {
     await ref.read(audioRecordsProvider.notifier).loadRecords();
     await ref.read(folderListProvider.notifier).loadFolders();
-    // 刷新成功的 SnackBar 由 FileManagerView._refreshFileList 统一提示，
+    // 刷新成功的反馈由 FileManagerView._refreshFileList 统一提示，
     // 避免与其他标签页行为不一致（重复提示）
   }
 
@@ -410,6 +410,7 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
     String targetDirectory, {
     List<String> reservedFolders = const [],
   }) async {
+    final feedback = StroomFeedback.capture(context);
     final l10n = AppLocalizations.of(context)!;
     try {
       final useArchive = kIsWeb || SystemPickDirectories.isNativeMobile;
@@ -496,21 +497,17 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
       }
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(l10n.ttsExportedCount(exportedCount)),
-            duration: const Duration(seconds: 2),
-          ),
+        feedback.show(
+          kind: IslandFeedbackKind.success,
+          content: Text(l10n.ttsExportedCount(exportedCount)),
         );
       }
       return useArchive ? '' : outputDir;
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(l10n.ttsExportFailed(e.toString())),
-            duration: const Duration(seconds: 3),
-          ),
+        feedback.show(
+          kind: IslandFeedbackKind.error,
+          content: Text(l10n.ttsExportFailed(e.toString())),
         );
       }
       return null;
@@ -523,6 +520,7 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
     List<String> names,
     String targetDirectory,
   ) async {
+    final feedback = StroomFeedback.capture(context);
     final l10n = AppLocalizations.of(context)!;
     try {
       if (kIsWeb || SystemPickDirectories.isNativeMobile) {
@@ -618,11 +616,9 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
         );
         if (saved == null) return null;
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(l10n.ttsExportedCount(exportedCount)),
-              duration: const Duration(seconds: 2),
-            ),
+          feedback.show(
+            kind: IslandFeedbackKind.success,
+            content: Text(l10n.ttsExportedCount(exportedCount)),
           );
         }
         return '';
@@ -709,21 +705,17 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
       }
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(l10n.ttsExportedCount(exportedCount)),
-            duration: const Duration(seconds: 2),
-          ),
+        feedback.show(
+          kind: IslandFeedbackKind.success,
+          content: Text(l10n.ttsExportedCount(exportedCount)),
         );
       }
       return outputDir;
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(l10n.ttsExportFailed(e.toString())),
-            duration: const Duration(seconds: 3),
-          ),
+        feedback.show(
+          kind: IslandFeedbackKind.error,
+          content: Text(l10n.ttsExportFailed(e.toString())),
         );
       }
       return null;

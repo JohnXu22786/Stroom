@@ -87,6 +87,7 @@ class _LiveStreamManager extends ChatStreamManager {
     Assistant? assistant,
     Map<String, String>? customParamValues,
     ProviderEntriesState? entriesStateOverride,
+    bool userInitiated = false,
   }) async {
     lastStreamingMsgId = streamingMsgId;
     // Mimic the real manager's synchronous start pushes.
@@ -167,6 +168,7 @@ class _ImmediateStreamManager extends ChatStreamManager {
     Assistant? assistant,
     Map<String, String>? customParamValues,
     ProviderEntriesState? entriesStateOverride,
+    bool userInitiated = false,
   }) async {
     started.add(convId);
     if (pause != null && started.length == 1) await pause!.future;

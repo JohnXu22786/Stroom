@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/models/tts_models.dart';
 import 'package:stroom/pages/llm_model_config_page.dart';
+import 'package:stroom/pages/llm_param_settings_widgets.dart';
 import 'package:stroom/pages/simple_model_config_page.dart';
 
 Widget _buildSimpleTestApp({ModelConfig? initialModel}) {
@@ -58,18 +59,6 @@ void main() {
       await tester.enterText(textFields.at(2), '4096');
       await tester.pump();
 
-      // Add the toggle first (no default toggle for new models)
-      await tester.tap(find.text('添加推理开关'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
-
-      // Fill toggle fields so save validation can proceed
-      final toggleFields = find.byType(TextFormField);
-      await tester.enterText(toggleFields.at(0), 'thinking.type');
-      await tester.enterText(toggleFields.at(1), 'enabled');
-      await tester.enterText(toggleFields.at(2), 'disabled');
-      await tester.pump();
-
       // Scroll to find "添加推理参数" button
       await tester.scrollUntilVisible(
         find.text('添加推理参数'),
@@ -92,7 +81,7 @@ void main() {
       expect(find.text('推理参数错误：参数名不能为空'), findsWidgets);
     });
 
-    testWidgets('save with partially filled toggle shows error', (
+    testWidgets('default reasoning toggle stays editable while disabled', (
       tester,
     ) async {
       await tester.pumpWidget(
@@ -113,22 +102,12 @@ void main() {
       await tester.enterText(textFields.at(2), '4096');
       await tester.pump();
 
-      // Add the toggle first (no default toggle for new models)
-      await tester.tap(find.text('添加推理开关'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
-
-      // Fill only toggle name, leave onValue/offValue empty.
-      final toggleNameField = find.byType(TextFormField).first;
-      await tester.enterText(toggleNameField, 'thinking.type');
-      await tester.pump();
-
       // Click save
       await tester.tap(find.text('保存'));
       await tester.pump();
 
-      // Should show error about incomplete toggle (only name filled, values empty)
-      expect(find.text('推理参数错误：推理开关开启值不能为空'), findsOneWidget);
+      // The new default toggle is off and the editable parameter name is valid.
+      expect(find.text('推理参数错误'), findsNothing);
     });
 
     testWidgets('save with no reasoning params at all should succeed', (
@@ -180,18 +159,6 @@ void main() {
       final textFields = find.byType(TextField);
       await tester.enterText(textFields.at(1), 'test-model');
       await tester.enterText(textFields.at(2), '4096');
-      await tester.pump();
-
-      // Add the toggle first (no default toggle for new models)
-      await tester.tap(find.text('添加推理开关'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
-
-      // Fill all toggle fields
-      final toggleFields = find.byType(TextFormField);
-      await tester.enterText(toggleFields.at(0), 'thinking.type');
-      await tester.enterText(toggleFields.at(1), 'enabled');
-      await tester.enterText(toggleFields.at(2), 'disabled');
       await tester.pump();
 
       // Scroll to add a reasoning param via "添加推理参数" button
@@ -306,44 +273,43 @@ void main() {
       expect(find.textContaining('重名'), findsWidgets);
     });
 
-    testWidgets(
-      'save with no toggle when additional params exist succeeds',
-      (tester) async {
-        // Create a model with non-toggle params but no toggle
-        final model = ModelConfig(
-          name: 'test-model',
-          modelId: 'test-model',
-          typeConfig: {'context': 4096},
-          reasoningParams: [
-            ReasoningParam(
-              paramName: 'reasoning_effort',
-              isReasoningToggle: false,
-              enabled: true,
-              options: ['low', 'medium', 'high'],
-            ),
-          ],
-        );
-
-        await tester.pumpWidget(
-          MaterialApp(
-            locale: const Locale('zh', 'CN'),
-            supportedLocales: AppLocalizations.supportedLocales,
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            home: LlmModelConfigPage(model: model),
+    testWidgets('save with no toggle when additional params exist succeeds', (
+      tester,
+    ) async {
+      // Create a model with non-toggle params but no toggle
+      final model = ModelConfig(
+        name: 'test-model',
+        modelId: 'test-model',
+        typeConfig: {'context': 4096},
+        reasoningParams: [
+          ReasoningParam(
+            paramName: 'reasoning_effort',
+            isReasoningToggle: false,
+            enabled: true,
+            options: ['low', 'medium', 'high'],
           ),
-        );
+        ],
+      );
 
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 100));
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('zh', 'CN'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: LlmModelConfigPage(model: model),
+        ),
+      );
 
-        // A usable effort param can be saved without a separate toggle.
-        await tester.tap(find.text('保存'));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
 
-        expect(find.textContaining('请先完整填写推理开关，其他推理参数才能生效'), findsNothing);
-      },
-    );
+      // A usable effort param can be saved without a separate toggle.
+      await tester.tap(find.text('保存'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(find.textContaining('请先完整填写推理开关，其他推理参数才能生效'), findsNothing);
+    });
   });
 
   // ─────────────────────────────────────────────────────────────────────
@@ -450,18 +416,18 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       // Add the toggle first
-      await tester.tap(find.text('添加推理开关'));
+      await tester.tap(find.text('推理开关').first);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
       // Now add the effort param via "添加推理力度" button
       await tester.scrollUntilVisible(
-        find.text('添加推理力度'),
+        find.text('推理力度'),
         200,
         scrollable: find.byType(Scrollable).first,
       );
       await tester.pump();
-      await tester.tap(find.text('添加推理力度'));
+      await tester.tap(find.text('推理力度').first);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
@@ -474,7 +440,7 @@ void main() {
     });
 
     testWidgets(
-      '"添加推理力度" button works without toggle',
+      'default effort row exists without an enabled reasoning switch',
       (tester) async {
         await tester.pumpWidget(
           MaterialApp(
@@ -487,18 +453,9 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
 
-        expect(find.text('添加推理力度'), findsOneWidget);
+        expect(find.text('推理力度'), findsOneWidget);
 
-        final addEffortButton = find.widgetWithText(TextButton, '添加推理力度');
-        final buttonWidget = tester.widget<TextButton>(addEffortButton);
-        expect(buttonWidget.onPressed, isNotNull);
-        await tester.ensureVisible(addEffortButton);
-        await tester.pump();
-        await tester.tap(find.text('添加推理力度'));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 50));
-
-        expect(find.byIcon(Icons.tune), findsOneWidget);
+        expect(find.text('reasoning_effort'), findsOneWidget);
       },
     );
 
@@ -517,18 +474,18 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
 
         // Add toggle
-        await tester.tap(find.text('添加推理开关'));
+        await tester.tap(find.text('推理开关').first);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 50));
 
         // Click "添加推理力度"
         await tester.scrollUntilVisible(
-          find.text('添加推理力度'),
+          find.text('推理力度'),
           200,
           scrollable: find.byType(Scrollable).first,
         );
         await tester.pump();
-        await tester.tap(find.text('添加推理力度'));
+        await tester.tap(find.text('推理力度').first);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 50));
 
@@ -561,18 +518,18 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
 
         // Add toggle
-        await tester.tap(find.text('添加推理开关'));
+        await tester.tap(find.text('推理开关').first);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 50));
 
         // Add effort
         await tester.scrollUntilVisible(
-          find.text('添加推理力度'),
+          find.text('推理力度'),
           200,
           scrollable: find.byType(Scrollable).first,
         );
         await tester.pump();
-        await tester.tap(find.text('添加推理力度'));
+        await tester.tap(find.text('推理力度').first);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 50));
 
@@ -583,10 +540,7 @@ void main() {
           scrollable: find.byType(Scrollable).first,
         );
         await tester.pump();
-        final effortCard = find.ancestor(
-          of: find.text('推理力度'),
-          matching: find.byType(Card),
-        );
+        final effortCard = find.byType(LlmParamSettingRow).at(1);
         expect(
           find.descendant(of: effortCard, matching: find.byIcon(Icons.delete)),
           findsNothing,
@@ -618,15 +572,12 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
 
         // Add toggle
-        await tester.tap(find.text('添加推理开关'));
+        await tester.tap(find.text('推理开关').first);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 50));
 
         // The toggle card is not deletable: no delete button, only a switch
-        final toggleCard = find.ancestor(
-          of: find.text('推理开关'),
-          matching: find.byType(Card),
-        );
+        final toggleCard = find.byType(LlmParamSettingRow).first;
         expect(
           find.descendant(of: toggleCard, matching: find.byIcon(Icons.delete)),
           findsNothing,
@@ -662,19 +613,6 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
 
-        // Add toggle
-        await tester.tap(find.text('添加推理开关'));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 50));
-
-        // Fill toggle fields
-        final toggleFields = find.byType(TextFormField);
-        await tester.enterText(toggleFields.at(0), 'thinking.type');
-        await tester.enterText(toggleFields.at(1), 'enabled');
-        await tester.enterText(toggleFields.at(2), 'disabled');
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 50));
-
         // Verify "添加推理参数" button exists in widget tree
         expect(find.text('添加推理参数'), findsOneWidget);
 
@@ -685,10 +623,10 @@ void main() {
 
         // "添加推理力度" button should still be in the widget tree
         // (isEffortParam flag distinguishes it from the additional param)
-        expect(find.text('添加推理力度'), findsOneWidget);
+        expect(find.text('推理力度'), findsOneWidget);
 
         // Now add effort — should succeed
-        await tester.tap(find.text('添加推理力度'));
+        await tester.tap(find.text('推理力度').first);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 50));
 
@@ -713,18 +651,6 @@ void main() {
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
-
-      // Add toggle first
-      await tester.tap(find.text('添加推理开关'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
-
-      // Fill toggle fields
-      final toggleFields = find.byType(TextFormField);
-      await tester.enterText(toggleFields.at(0), 'thinking.type');
-      await tester.enterText(toggleFields.at(1), 'enabled');
-      await tester.enterText(toggleFields.at(2), 'disabled');
-      await tester.pump();
 
       // Scroll to find "添加推理参数" button
       await tester.scrollUntilVisible(

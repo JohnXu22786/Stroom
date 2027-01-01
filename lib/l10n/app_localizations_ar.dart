@@ -206,18 +206,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get assistantImportTab => 'استيراد';
 
   @override
-  String get assistantMarketLocalTemplates => 'قوالب محلية';
-
-  @override
-  String get assistantImportCurrentSkills => 'المهارات الحالية';
-
-  @override
-  String get assistantImportNewSkills => 'المهارات الجديدة';
-
-  @override
-  String get assistantImportNoSkills => 'لا توجد مهارات';
-
-  @override
   String get assistantBuiltInHint =>
       'تصفح المساعدين الجاهزين للاستخدام وعاينهم قبل إضافتهم.';
 
@@ -254,38 +242,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String builtInPromptViewerTitle(Object name) {
     return 'المطالبة · $name';
   }
-
-  @override
-  String get builtInPromptSearch => 'البحث عن المساعدين المضمنين';
-
-  @override
-  String get builtInPromptCategoryAll => 'الكل';
-
-  @override
-  String get builtInPromptCategoryProgramming => 'البرمجة';
-
-  @override
-  String get builtInPromptCategoryLanguages => 'اللغات';
-
-  @override
-  String get builtInPromptCategoryWriting => 'الكتابة';
-
-  @override
-  String get builtInPromptCategoryLearning => 'التعلم';
-
-  @override
-  String get builtInPromptAlreadyAdded => 'تمت الإضافة';
-
-  @override
-  String get builtInPromptCreateCopy => 'إنشاء نسخة';
-
-  @override
-  String builtInPromptAddedSnackbar(Object name) {
-    return 'تمت إضافة $name';
-  }
-
-  @override
-  String get builtInPromptAddFailed => 'تعذرت إضافة المساعد. حاول مرة أخرى.';
 
   @override
   String get systemAssistantSettingsIntro =>
@@ -557,6 +513,33 @@ class AppLocalizationsAr extends AppLocalizations {
   String get ocrImageQualitySettings => 'إعدادات جودة الصورة';
 
   @override
+  String get ocrImageQualityAutomatic => 'تلقائي · بدون فقدان أولاً';
+
+  @override
+  String get ocrImageQualityCustom => 'مخصص…';
+
+  @override
+  String get ocrImageCustomDimension => 'أقصى ضلع (بكسل)';
+
+  @override
+  String get ocrImageCustomQuality => 'جودة الضغط';
+
+  @override
+  String get ocrImageCustomProcessingHint =>
+      'اضبط الحد الأقصى للضلع وجودة الضغط';
+
+  @override
+  String get ocrImageQualityNewImportsOnly =>
+      'ينطبق على الصور المستوردة حديثاً فقط';
+
+  @override
+  String get ocrImageProcessingDefault => 'معالجة الصور الافتراضية';
+
+  @override
+  String get ocrImageProcessingFollowProvider =>
+      'اتباع الإعداد الافتراضي للمزوّد';
+
+  @override
   String get ocrImageQualityStandard => 'جودة قياسية';
 
   @override
@@ -576,7 +559,19 @@ class AppLocalizationsAr extends AppLocalizations {
   String get ocrReorderAction => 'إعادة الترتيب';
 
   @override
+  String get ocrListView => 'عرض القائمة';
+
+  @override
+  String get ocrGridView => 'عرض الشبكة';
+
+  @override
+  String get ocrLongPressToReorder => 'اضغط مطولاً واسحب لإعادة الترتيب';
+
+  @override
   String get ocrClearAction => 'مسح';
+
+  @override
+  String get ocrRemoveImage => 'إزالة الصورة';
 
   @override
   String ocrLegacyModelHint(Object modelId) {
@@ -854,6 +849,9 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get ocrRequestSizeHelp =>
       'عدّل حجم الطلب في الإعدادات الافتراضية للموفّر أو تجاوزات النموذج، أو اختر جودة صورة أخرى. بعد تغيير الجودة، امسح الصور واستوردها من جديد.';
+
+  @override
+  String get ocrShrinkCopiesAndRetry => 'إنشاء نسخ أصغر وإعادة المحاولة';
 
   @override
   String get ocrUsePerImageMode => 'التعرّف على كل صورة على حدة';
@@ -1165,6 +1163,33 @@ class AppLocalizationsAr extends AppLocalizations {
   String get updateDownloadComplete => 'اكتمل التنزيل';
 
   @override
+  String get appUpdateReadyTitle => 'التحديث جاهز';
+
+  @override
+  String get appUpdateFailedTitle => 'فشل التحديث';
+
+  @override
+  String get appUpdateVerificationFailedTitle => 'فشل التحقق من التحديث';
+
+  @override
+  String get appUpdateVerificationRetryAction => 'إعادة التنزيل';
+
+  @override
+  String get appUpdateVerificationFailedStatus => 'فشل التحقق';
+
+  @override
+  String get appUpdateOpenAction => 'عرض التحديث';
+
+  @override
+  String get appUpdateRetryAction => 'إعادة محاولة التنزيل';
+
+  @override
+  String get appUpdateReadyStatus => 'جاهز للتثبيت';
+
+  @override
+  String get appUpdateFailedStatus => 'فشل التنزيل';
+
+  @override
   String get updateClose => 'إغلاق';
 
   @override
@@ -1186,7 +1211,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get updateOpenBrowser => 'التنزيل في المتصفح';
 
   @override
-  String get updateNow => 'التحديث الآن';
+  String get updateNow => 'تنزيل التحديث';
 
   @override
   String get updatePreviewBadge => 'معاينة';
@@ -1199,6 +1224,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get updateDownloading => 'جارٍ تنزيل التحديث…';
+
+  @override
+  String get updateVerifying => 'جارٍ التحقق من التحديث…';
 
   @override
   String get updateCancelDownload => 'إلغاء التنزيل';
@@ -1533,7 +1561,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get conversationTemporaryExplanation =>
-      'عند تفعيل محادثة مؤقتة، تظهر كبسولة المؤقت فورًا. يبدأ العد التنازلي عند مغادرة المحادثة فقط، وتُحذف عند انتهاء المدة المحددة. أوقف الوضع المؤقت للاحتفاظ بها.';
+      'سيتم حذف هذه المحادثة بعد ساعة واحدة. تؤدي كل رسالة إلى إعادة تشغيل المؤقت. أوقف الوضع المؤقت للاحتفاظ بها.';
 
   @override
   String get conversationEnableTemporary => 'تفعيل الوضع المؤقت';
@@ -1710,80 +1738,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get chatAttachment => 'مرفق';
 
   @override
-  String get chatAttachmentTrayExpand => 'توسيع المرفقات';
-
-  @override
-  String get chatAttachmentTrayCollapse => 'طي المرفقات';
-
-  @override
-  String chatAttachmentTrayImageCount(num count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count صورة',
-      many: '$count صورة',
-      few: '$count صور',
-      two: 'صورتان',
-      one: 'صورة واحدة',
-      zero: 'لا صور',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String chatAttachmentTrayVideoCount(num count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count فيديو',
-      many: '$count فيديو',
-      few: '$count فيديوهات',
-      two: 'فيديوهان',
-      one: 'فيديو واحد',
-      zero: 'لا فيديوهات',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String chatAttachmentTrayAudioCount(num count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count ملف صوتي',
-      many: '$count ملف صوتي',
-      few: '$count ملفات صوتية',
-      two: 'ملفان صوتيان',
-      one: 'ملف صوتي واحد',
-      zero: 'لا ملفات صوتية',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String chatAttachmentTrayFileCount(num count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count ملف',
-      many: '$count ملف',
-      few: '$count ملفات',
-      two: 'ملفان',
-      one: 'ملف واحد',
-      zero: 'لا ملفات',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String chatAttachmentTraySelected(Object count) {
-    return 'المرفقات المحددة · $count';
-  }
-
-  @override
-  String get chatAttachmentDetails => 'تفاصيل المرفق';
-
-  @override
   String get chatMessageHint => 'اكتب رسالة...';
 
   @override
@@ -1842,58 +1796,6 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get chatDeleteMessageConfirm =>
       'هل تريد حذف هذه الرسالة؟ لا يمكن التراجع عن هذا الإجراء.';
-
-  @override
-  String get chatSelectText => 'تحديد النص';
-
-  @override
-  String get chatToolRead => 'قراءة';
-
-  @override
-  String get chatToolWrite => 'كتابة';
-
-  @override
-  String get chatToolRun => 'تشغيل';
-
-  @override
-  String get chatToolFetch => 'جلب';
-
-  @override
-  String get chatToolUpdateTasks => 'تحديث المهام';
-
-  @override
-  String get chatToolViewTasks => 'عرض المهام';
-
-  @override
-  String chatTurnSteps(int count) {
-    return 'الخطوات $count';
-  }
-
-  @override
-  String chatTurnTokens(int count, String value) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$value رموز',
-      one: '$value رمز',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String chatTurnToolCalls(int count) {
-    return 'استدعاءات الأدوات $count';
-  }
-
-  @override
-  String chatTurnMessages(int count) {
-    return 'الرسائل $count';
-  }
-
-  @override
-  String chatTurnThoughts(int count) {
-    return 'الأفكار $count';
-  }
 
   @override
   String get chatThinking => 'جارٍ التفكير';
@@ -2083,47 +1985,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String chatSavedToAppFiles(String path) {
     return 'تم الحفظ في ملفات التطبيق: $path';
   }
-
-  @override
-  String get chatFavorites => 'المفضلة';
-
-  @override
-  String get chatNoFavorites =>
-      'لا توجد مفضلات بعد. أضف نجمة بجوار نموذج لإضافته هنا.';
-
-  @override
-  String get chatAllProviders => 'كل المزوّدين';
-
-  @override
-  String get chatAssistants => 'المساعدون';
-
-  @override
-  String get chatTopics => 'المواضيع';
-
-  @override
-  String get chatManageTopics => 'إدارة المواضيع';
-
-  @override
-  String get chatAddMenu => 'المرفقات والإعدادات';
-
-  @override
-  String get chatTopicsPinned => 'المثبّتة';
-
-  @override
-  String get chatTopicsToday => 'اليوم';
-
-  @override
-  String get chatTopicsYesterday => 'أمس';
-
-  @override
-  String get chatAssistantRail => 'الشريط الجانبي للمساعدين';
-
-  @override
-  String get chatAssistantNames => 'أسماء المساعدين';
-
-  @override
-  String get chatDraftUnavailable =>
-      'المحادثة غير متاحة. انسخ النص قبل الإغلاق.';
 
   @override
   String get chatSelectModel => 'اختيار نموذج';
@@ -2387,6 +2248,11 @@ class AppLocalizationsAr extends AppLocalizations {
   String get chatCannotLoadFile => 'تعذّر تحميل الملف';
 
   @override
+  String chatThinkingNumbered(int index) {
+    return 'التفكير $index';
+  }
+
+  @override
   String get taskFlowUiDiscardTitle => 'تجاهل التغييرات غير المحفوظة؟';
 
   @override
@@ -2456,6 +2322,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get taskFlowUiInputHint => 'أدخل نصًا أو رابطًا';
+
+  @override
+  String get taskFlowUiProcessingSteps => 'خطوات المعالجة';
 
   @override
   String get taskFlowUiStart => 'بدء مسار المهام';
@@ -2991,14 +2860,14 @@ class AppLocalizationsAr extends AppLocalizations {
   String get taskFlowCardContinueExecution => 'متابعة هذا التنفيذ';
 
   @override
-  String get taskFlowCardRetryAsNew => 'إعادة المحاولة كتنفيذ جديد';
+  String get taskFlowCardRetryAsNew => 'إعادة التشغيل';
 
   @override
-  String get taskFlowCheckpointTitle => 'نقاط الحفظ';
+  String get taskFlowCheckpointTitle => 'الملفات والنتائج المحفوظة';
 
   @override
   String taskFlowCheckpointLastSuccess(String step) {
-    return 'آخر خطوة ناجحة: $step';
+    return 'نتيجة الخطوة: $step';
   }
 
   @override
@@ -3024,11 +2893,42 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String taskFlowCheckpointMissingFile(String name) {
-    return 'نقطة الحفظ «$name» غير متاحة. يمكنك إعادة المحاولة كتنفيذ جديد.';
+    return 'الملف المحفوظ «$name» غير متاح. يمكنك إعادة المحاولة كتَنفيذ جديد.';
   }
 
   @override
   String get taskFlowCheckpointUnknownFile => 'ملف';
+
+  @override
+  String get taskFlowDetails => 'التفاصيل';
+
+  @override
+  String get taskFlowDetailsUnavailable => 'لم يعد سجل المهمة هذا متاحًا.';
+
+  @override
+  String get taskFlowDetailsProgress => 'الخطوات ونتائج العناصر';
+
+  @override
+  String get taskFlowDetailsFiles => 'المدخلات والملفات المحفوظة';
+
+  @override
+  String get taskFlowTechnicalDetails => 'تفاصيل تقنية';
+
+  @override
+  String taskFlowTechnicalIds(String executionId, String flowId) {
+    return 'معرّف التنفيذ: $executionId\nمعرّف التدفق: $flowId';
+  }
+
+  @override
+  String taskFlowTechnicalStatus(String status) {
+    return 'الحالة: $status';
+  }
+
+  @override
+  String get taskFlowDetailsCopied => 'تم نسخ التفاصيل الآمنة';
+
+  @override
+  String get taskFlowDetailsCopySafe => 'نسخ التفاصيل الآمنة';
 
   @override
   String get taskFlowCardDeleteRecord => 'حذف سجل مسار المهام';
@@ -3428,7 +3328,7 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get catcatchSelectResources => 'اختر موارد لتنزيلها';
+  String get catcatchSelectResources => 'اختر موارد';
 
   @override
   String get catcatchPossibleSplit => '⚠ قد يكون الصوت والفيديو منفصلين';
@@ -5385,11 +5285,18 @@ class AppLocalizationsAr extends AppLocalizations {
   String get providerChunkFixedSize => 'مقاطع بحجم ثابت';
 
   @override
+  String get providerCompressionAuto => 'تلقائي · بلا فقدان';
+
+  @override
+  String get providerCompressionAutoDescription =>
+      'يحافظ على الصوت الأصلي إذا كان ضمن الحد، وعند تجاوز الحد يجرب FLAC بلا فقدان.';
+
+  @override
   String get providerCompressionTitle => 'ترميز الضغط';
 
   @override
   String get providerCompressionHint =>
-      'عند التفعيل، يضغط الإعداد الاحتياطي العام ملف WAV بالكامل أولًا. إذا ظل الملف المشفر أو نص الطلب أكبر من الحد، يُقسّم مصدر PCM ويُشفّر.';
+      'عند التفعيل، يضغط الإعداد الاحتياطي العام ملف WAV بالكامل أولًا. إذا ظل الملف المشفر أو نص الطلب أكبر من الحد، يُقسّم مصدر PCM ويُشفّر. تُعاد معالجة المقاطع عند الإرسال للحفاظ على استخدام الذاكرة ضمن حدوده.';
 
   @override
   String get providerCompressionMode => 'طريقة الضغط';
@@ -7463,6 +7370,28 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get asrSettingsTooltip => 'الإعدادات';
+
+  @override
+  String get asrClearTooltip => 'مسح الصوت المحدد';
+
+  @override
+  String get asrClearTitle => 'هل تريد مسح الصوت المحدد؟';
+
+  @override
+  String get asrClearDescription =>
+      'سيُزال الصوت المحدد من هذه المهمة. ستبقى الملفات الأصلية محفوظة.';
+
+  @override
+  String get asrLongPressToReorder => 'اضغط مطولاً لإعادة الترتيب';
+
+  @override
+  String get asrCompressionFollowProvider => 'اتّباع إعداد المورد';
+
+  @override
+  String get asrCompressionTooltip => 'إعداد ضغط هذا الاستخدام';
+
+  @override
   String get asrPageTitle => 'تحويل الصوت إلى نص';
 
   @override
@@ -7782,6 +7711,76 @@ class AppLocalizationsAr extends AppLocalizations {
   String ttsTextLimitWarning(int limit) {
     return 'يتجاوز النص الحد (بحد أقصى $limit حرفًا)';
   }
+
+  @override
+  String get ttsImportText => 'استيراد النص';
+
+  @override
+  String get ttsPaste => 'لصق النص';
+
+  @override
+  String get ttsImportTextFiles => 'استيراد ملفات TXT أو Markdown';
+
+  @override
+  String get ttsClipboardEmpty => 'لا يوجد نص في الحافظة.';
+
+  @override
+  String ttsTextImportFailed(String details) {
+    return 'فشل استيراد النص: $details';
+  }
+
+  @override
+  String get ttsLongPressToSort => 'اضغط مطولاً للسحب وإعادة الترتيب';
+
+  @override
+  String get ttsReplaceText => 'استبدال النص';
+
+  @override
+  String get ttsAppendText => 'إضافة إلى النهاية';
+
+  @override
+  String get ttsReplaceTextConfirm =>
+      'هل تريد استبدال نص التحويل الحالي بالملفات المستوردة؟';
+
+  @override
+  String get ttsClearDraft => 'مسح المسودة';
+
+  @override
+  String get ttsClearDraftConfirm =>
+      'سيتم مسح العنوان ونص التحويل وتعليمات الصوت وقيم المعلمات المخصصة. لن تُحذف الملفات الصوتية المحفوظة.';
+
+  @override
+  String get ttsRemoveImportedFile => 'إزالة الملف';
+
+  @override
+  String get ttsKeepCurrentText => 'يتم الإبقاء على النص الحالي';
+
+  @override
+  String get ttsReplaceAfterPicking => 'سيتم طلب التأكيد بعد اختيار الملفات';
+
+  @override
+  String get ttsImportTextDescription => 'اختيار ملف نصي واحد أو أكثر';
+
+  @override
+  String get ttsPasteTextDescription => 'إضافة نص الحافظة إلى نهاية النص';
+
+  @override
+  String get ttsTextImportUnsupportedFile =>
+      'نوع الملف غير مدعوم. اختر ملف TXT أو Markdown.';
+
+  @override
+  String get ttsTextImportEmpty => 'الملف النصي فارغ.';
+
+  @override
+  String get ttsTextImportInvalidEncoding =>
+      'تعذر قراءة الملف بترميز UTF-8 صالح.';
+
+  @override
+  String get ttsTextImportTooLarge =>
+      'الملف أو مجموعة الملفات أكبر من الحد الأقصى البالغ 10 ميغابايت.';
+
+  @override
+  String get ttsTextImportReadError => 'تعذر قراءة الملف. حاول اختيار ملف آخر.';
 
   @override
   String get ttsSynthesisConfig => 'إعدادات التحويل';
@@ -9795,6 +9794,13 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get errorOperationFailed => 'تعذّر إكمال العملية.';
+
+  @override
+  String get errorOperationFailedTryAgain =>
+      'تعذّر إكمال العملية. يُرجى المحاولة مرة أخرى.';
+
+  @override
   String galleryCameraFailed(String error) {
     return 'تعذّر التقاط صورة: $error';
   }
@@ -10436,6 +10442,37 @@ class AppLocalizationsAr extends AppLocalizations {
   String notificationTaskFailedBody(String title, String error) {
     return 'فشلت $title: $error';
   }
+
+  @override
+  String notificationGroupSummary(
+    String typeLabel,
+    int completedCount,
+    int failedCount,
+  ) {
+    return '$typeLabel: اكتمل $completedCount، فشل $failedCount';
+  }
+
+  @override
+  String get notificationSystemTypeTask => 'مهمة';
+
+  @override
+  String get notificationSystemTypeSynthesis => 'تحويل إلى كلام';
+
+  @override
+  String get notificationSystemTypeDownload => 'تنزيل';
+
+  @override
+  String get notificationSystemTypeFlow => 'تدفق';
+
+  @override
+  String get notificationSystemTypeConversation => 'محادثة';
+
+  @override
+  String get notificationSystemTypeUnknown => 'مهمة';
+
+  @override
+  String get notificationTaskFlowInterrupted =>
+      'توقف هذا التدفق ويلزم استرداده يدويًا.';
 
   @override
   String get notificationUnknownError => 'خطأ غير معروف';
@@ -13033,6 +13070,329 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get mermaidWorkspaceReadmodel => 'نموذج القراءة';
+
+  @override
+  String get systemNotificationsTitle => 'إشعارات النظام';
+
+  @override
+  String get systemNotificationsDescription =>
+      'استخدم إشعارات النظام عندما يكون Stroom في الخلفية أو عند إيقاف الإشعارات داخل التطبيق.';
+
+  @override
+  String get notificationInboxHeading => 'إشعارات غير مقروءة';
+
+  @override
+  String get notificationInboxRead => 'تمت القراءة';
+
+  @override
+  String get notificationInboxReadAll => 'تحديد الكل كمقروء';
+
+  @override
+  String get notificationInboxOpenTask => 'فتح المهمة';
+
+  @override
+  String get notificationConversationReplySuccess => 'ردّ المساعد';
+
+  @override
+  String get notificationConversationReplyFailed => 'فشل الرد';
+
+  @override
+  String get notificationInboxOpenConversation => 'فتح المحادثة';
+
+  @override
+  String get notificationInboxOpenResult => 'فتح النتيجة';
+
+  @override
+  String get notificationInboxPreview => 'معاينة الإشعار';
+
+  @override
+  String get notificationInboxNewItems => 'إشعارات جديدة';
+
+  @override
+  String get notificationSettingsInAppSection => 'إشعارات داخل التطبيق';
+
+  @override
+  String get notificationSettingsInAppTitle => 'عرض تحديثات المهام في Stroom';
+
+  @override
+  String get notificationSettingsInAppDescription =>
+      'عرض تحديثات المهام داخل التطبيق كجزيرة وفقاعة عائمة وقائمة غير مقروءة.';
+
+  @override
+  String get notificationReadArchiveTitle => 'سجل الإشعارات المقروءة';
+
+  @override
+  String get notificationReadArchiveEmpty => 'لا توجد إشعارات مقروءة بعد.';
+
+  @override
+  String get notificationReadArchiveClear => 'مسح السجل';
+
+  @override
+  String get notificationReadArchiveClearTitle =>
+      'هل تريد مسح سجل الإشعارات المقروءة؟';
+
+  @override
+  String get notificationReadArchiveClearMessage =>
+      'سيؤدي ذلك إلى حذف جميع سجلات الإشعارات المقروءة المحفوظة.';
+
+  @override
+  String get notificationReadArchiveCancel => 'إلغاء';
+
+  @override
+  String get notificationReadArchiveTask => 'مهمة';
+
+  @override
+  String get notificationReadArchiveSynthesis => 'توليف';
+
+  @override
+  String get notificationReadArchiveCatCatch => 'CatCatch';
+
+  @override
+  String get notificationReadArchiveTaskFlow => 'تدفق المهام';
+
+  @override
+  String get notificationReadArchiveConversation => 'محادثة';
+
+  @override
+  String get notificationReadArchiveUnknown => 'إشعار';
+
+  @override
+  String get notificationReadArchiveSucceeded => 'نجاح';
+
+  @override
+  String get notificationReadArchiveFailed => 'فشل';
+
+  @override
+  String get notificationReadArchiveOpen => 'فتح';
+
+  @override
+  String get notificationReadArchiveOpenUnavailable =>
+      'هذا الإشعار لم يعد متاحًا.';
+
+  @override
+  String notificationReadArchiveSavedCount(int count) {
+    return 'عدد الإشعارات المحفوظة: $count';
+  }
+
+  @override
+  String get notificationReadArchiveClearFailed =>
+      'تعذّر مسح سجل الإشعارات المقروءة. يُرجى المحاولة مرة أخرى.';
+
+  @override
+  String notificationActiveTaskCount(int count) {
+    return '$count مهام نشطة';
+  }
+
+  @override
+  String get assistantMarketLocalTemplates => 'قوالب محلية';
+
+  @override
+  String get assistantImportCurrentSkills => 'المهارات الحالية';
+
+  @override
+  String get assistantImportNewSkills => 'المهارات الجديدة';
+
+  @override
+  String get assistantImportNoSkills => 'لا توجد مهارات';
+
+  @override
+  String get builtInPromptSearch => 'البحث عن المساعدين المضمنين';
+
+  @override
+  String get builtInPromptCategoryAll => 'الكل';
+
+  @override
+  String get builtInPromptCategoryProgramming => 'البرمجة';
+
+  @override
+  String get builtInPromptCategoryLanguages => 'اللغات';
+
+  @override
+  String get builtInPromptCategoryWriting => 'الكتابة';
+
+  @override
+  String get builtInPromptCategoryLearning => 'التعلم';
+
+  @override
+  String get builtInPromptAlreadyAdded => 'تمت الإضافة';
+
+  @override
+  String get builtInPromptCreateCopy => 'إنشاء نسخة';
+
+  @override
+  String builtInPromptAddedSnackbar(Object name) {
+    return 'تمت إضافة $name';
+  }
+
+  @override
+  String get builtInPromptAddFailed => 'تعذرت إضافة المساعد. حاول مرة أخرى.';
+
+  @override
+  String get chatAttachmentTrayExpand => 'توسيع المرفقات';
+
+  @override
+  String get chatAttachmentTrayCollapse => 'طي المرفقات';
+
+  @override
+  String chatAttachmentTrayImageCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count صورة',
+      many: '$count صورة',
+      few: '$count صور',
+      two: 'صورتان',
+      one: 'صورة واحدة',
+      zero: 'لا صور',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatAttachmentTrayVideoCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count فيديو',
+      many: '$count فيديو',
+      few: '$count فيديوهات',
+      two: 'فيديوهان',
+      one: 'فيديو واحد',
+      zero: 'لا فيديوهات',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatAttachmentTrayAudioCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ملف صوتي',
+      many: '$count ملف صوتي',
+      few: '$count ملفات صوتية',
+      two: 'ملفان صوتيان',
+      one: 'ملف صوتي واحد',
+      zero: 'لا ملفات صوتية',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatAttachmentTrayFileCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ملف',
+      many: '$count ملف',
+      few: '$count ملفات',
+      two: 'ملفان',
+      one: 'ملف واحد',
+      zero: 'لا ملفات',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatAttachmentTraySelected(Object count) {
+    return 'المرفقات المحددة · $count';
+  }
+
+  @override
+  String get chatAttachmentDetails => 'تفاصيل المرفق';
+
+  @override
+  String get chatSelectText => 'تحديد النص';
+
+  @override
+  String get chatToolRead => 'قراءة';
+
+  @override
+  String get chatToolWrite => 'كتابة';
+
+  @override
+  String get chatToolRun => 'تشغيل';
+
+  @override
+  String get chatToolFetch => 'جلب';
+
+  @override
+  String get chatToolUpdateTasks => 'تحديث المهام';
+
+  @override
+  String get chatToolViewTasks => 'عرض المهام';
+
+  @override
+  String chatTurnSteps(int count) {
+    return 'الخطوات $count';
+  }
+
+  @override
+  String chatTurnTokens(int count, String value) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$value رموز',
+      one: '$value رمز',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatTurnToolCalls(int count) {
+    return 'استدعاءات الأدوات $count';
+  }
+
+  @override
+  String chatTurnMessages(int count) {
+    return 'الرسائل $count';
+  }
+
+  @override
+  String chatTurnThoughts(int count) {
+    return 'الأفكار $count';
+  }
+
+  @override
+  String get chatFavorites => 'المفضلة';
+
+  @override
+  String get chatNoFavorites =>
+      'لا توجد مفضلات بعد. أضف نجمة بجوار نموذج لإضافته هنا.';
+
+  @override
+  String get chatAllProviders => 'كل المزوّدين';
+
+  @override
+  String get chatAssistants => 'المساعدون';
+
+  @override
+  String get chatTopics => 'المواضيع';
+
+  @override
+  String get chatManageTopics => 'إدارة المواضيع';
+
+  @override
+  String get chatAddMenu => 'المرفقات والإعدادات';
+
+  @override
+  String get chatTopicsPinned => 'المثبّتة';
+
+  @override
+  String get chatTopicsToday => 'اليوم';
+
+  @override
+  String get chatTopicsYesterday => 'أمس';
+
+  @override
+  String get chatAssistantRail => 'الشريط الجانبي للمساعدين';
+
+  @override
+  String get chatAssistantNames => 'أسماء المساعدين';
+
+  @override
+  String get chatDraftUnavailable =>
+      'المحادثة غير متاحة. انسخ النص قبل الإغلاق.';
 
   @override
   String get chatSkills => 'المهارات';
@@ -16082,18 +16442,6 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   String get assistantImportTab => 'استيراد';
 
   @override
-  String get assistantMarketLocalTemplates => 'قوالب محلية';
-
-  @override
-  String get assistantImportCurrentSkills => 'المهارات الحالية';
-
-  @override
-  String get assistantImportNewSkills => 'المهارات الجديدة';
-
-  @override
-  String get assistantImportNoSkills => 'لا توجد مهارات';
-
-  @override
   String get assistantBuiltInHint =>
       'تصفح المساعدين الجاهزين للاستخدام وعاينهم قبل إضافتهم.';
 
@@ -16130,38 +16478,6 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   String builtInPromptViewerTitle(Object name) {
     return 'المطالبة · $name';
   }
-
-  @override
-  String get builtInPromptSearch => 'البحث عن المساعدين المضمنين';
-
-  @override
-  String get builtInPromptCategoryAll => 'الكل';
-
-  @override
-  String get builtInPromptCategoryProgramming => 'البرمجة';
-
-  @override
-  String get builtInPromptCategoryLanguages => 'اللغات';
-
-  @override
-  String get builtInPromptCategoryWriting => 'الكتابة';
-
-  @override
-  String get builtInPromptCategoryLearning => 'التعلم';
-
-  @override
-  String get builtInPromptAlreadyAdded => 'تمت الإضافة';
-
-  @override
-  String get builtInPromptCreateCopy => 'إنشاء نسخة';
-
-  @override
-  String builtInPromptAddedSnackbar(Object name) {
-    return 'تمت إضافة $name';
-  }
-
-  @override
-  String get builtInPromptAddFailed => 'تعذرت إضافة المساعد. حاول مرة أخرى.';
 
   @override
   String get systemAssistantSettingsIntro =>
@@ -16433,6 +16749,33 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   String get ocrImageQualitySettings => 'إعدادات جودة الصورة';
 
   @override
+  String get ocrImageQualityAutomatic => 'تلقائي · بدون فقدان أولاً';
+
+  @override
+  String get ocrImageQualityCustom => 'مخصص…';
+
+  @override
+  String get ocrImageCustomDimension => 'أقصى ضلع (بكسل)';
+
+  @override
+  String get ocrImageCustomQuality => 'جودة الضغط';
+
+  @override
+  String get ocrImageCustomProcessingHint =>
+      'اضبط الحد الأقصى للضلع وجودة الضغط';
+
+  @override
+  String get ocrImageQualityNewImportsOnly =>
+      'ينطبق على الصور المستوردة حديثاً فقط';
+
+  @override
+  String get ocrImageProcessingDefault => 'معالجة الصور الافتراضية';
+
+  @override
+  String get ocrImageProcessingFollowProvider =>
+      'اتباع الإعداد الافتراضي للمزوّد';
+
+  @override
   String get ocrImageQualityStandard => 'جودة قياسية';
 
   @override
@@ -16452,7 +16795,19 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   String get ocrReorderAction => 'إعادة الترتيب';
 
   @override
+  String get ocrListView => 'عرض القائمة';
+
+  @override
+  String get ocrGridView => 'عرض الشبكة';
+
+  @override
+  String get ocrLongPressToReorder => 'اضغط مطولاً واسحب لإعادة الترتيب';
+
+  @override
   String get ocrClearAction => 'مسح';
+
+  @override
+  String get ocrRemoveImage => 'إزالة الصورة';
 
   @override
   String ocrLegacyModelHint(Object modelId) {
@@ -16730,6 +17085,9 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   @override
   String get ocrRequestSizeHelp =>
       'عدّل حجم الطلب في الإعدادات الافتراضية للموفّر أو تجاوزات النموذج، أو اختر جودة صورة أخرى. بعد تغيير الجودة، امسح الصور واستوردها من جديد.';
+
+  @override
+  String get ocrShrinkCopiesAndRetry => 'إنشاء نسخ أصغر وإعادة المحاولة';
 
   @override
   String get ocrUsePerImageMode => 'التعرّف على كل صورة على حدة';
@@ -17041,6 +17399,33 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   String get updateDownloadComplete => 'اكتمل التنزيل';
 
   @override
+  String get appUpdateReadyTitle => 'التحديث جاهز';
+
+  @override
+  String get appUpdateFailedTitle => 'فشل التحديث';
+
+  @override
+  String get appUpdateVerificationFailedTitle => 'فشل التحقق من التحديث';
+
+  @override
+  String get appUpdateVerificationRetryAction => 'إعادة التنزيل';
+
+  @override
+  String get appUpdateVerificationFailedStatus => 'فشل التحقق';
+
+  @override
+  String get appUpdateOpenAction => 'عرض التحديث';
+
+  @override
+  String get appUpdateRetryAction => 'إعادة محاولة التنزيل';
+
+  @override
+  String get appUpdateReadyStatus => 'جاهز للتثبيت';
+
+  @override
+  String get appUpdateFailedStatus => 'فشل التنزيل';
+
+  @override
   String get updateClose => 'إغلاق';
 
   @override
@@ -17062,7 +17447,7 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   String get updateOpenBrowser => 'التنزيل في المتصفح';
 
   @override
-  String get updateNow => 'التحديث الآن';
+  String get updateNow => 'تنزيل التحديث';
 
   @override
   String get updatePreviewBadge => 'معاينة';
@@ -17075,6 +17460,9 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String get updateDownloading => 'جارٍ تنزيل التحديث…';
+
+  @override
+  String get updateVerifying => 'جارٍ التحقق من التحديث…';
 
   @override
   String get updateCancelDownload => 'إلغاء التنزيل';
@@ -17409,7 +17797,7 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String get conversationTemporaryExplanation =>
-      'عند تفعيل محادثة مؤقتة، تظهر كبسولة المؤقت فورًا. يبدأ العد التنازلي عند مغادرة المحادثة فقط، وتُحذف عند انتهاء المدة المحددة. أوقف الوضع المؤقت للاحتفاظ بها.';
+      'سيتم حذف هذه المحادثة بعد ساعة واحدة. تؤدي كل رسالة إلى إعادة تشغيل المؤقت. أوقف الوضع المؤقت للاحتفاظ بها.';
 
   @override
   String get conversationEnableTemporary => 'تفعيل الوضع المؤقت';
@@ -17586,80 +17974,6 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   String get chatAttachment => 'مرفق';
 
   @override
-  String get chatAttachmentTrayExpand => 'توسيع المرفقات';
-
-  @override
-  String get chatAttachmentTrayCollapse => 'طي المرفقات';
-
-  @override
-  String chatAttachmentTrayImageCount(num count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count صورة',
-      many: '$count صورة',
-      few: '$count صور',
-      two: 'صورتان',
-      one: 'صورة واحدة',
-      zero: 'لا صور',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String chatAttachmentTrayVideoCount(num count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count فيديو',
-      many: '$count فيديو',
-      few: '$count فيديوهات',
-      two: 'فيديوهان',
-      one: 'فيديو واحد',
-      zero: 'لا فيديوهات',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String chatAttachmentTrayAudioCount(num count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count ملف صوتي',
-      many: '$count ملف صوتي',
-      few: '$count ملفات صوتية',
-      two: 'ملفان صوتيان',
-      one: 'ملف صوتي واحد',
-      zero: 'لا ملفات صوتية',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String chatAttachmentTrayFileCount(num count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count ملف',
-      many: '$count ملف',
-      few: '$count ملفات',
-      two: 'ملفان',
-      one: 'ملف واحد',
-      zero: 'لا ملفات',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String chatAttachmentTraySelected(Object count) {
-    return 'المرفقات المحددة · $count';
-  }
-
-  @override
-  String get chatAttachmentDetails => 'تفاصيل المرفق';
-
-  @override
   String get chatMessageHint => 'اكتب رسالة...';
 
   @override
@@ -17718,58 +18032,6 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   @override
   String get chatDeleteMessageConfirm =>
       'هل تريد حذف هذه الرسالة؟ لا يمكن التراجع عن هذا الإجراء.';
-
-  @override
-  String get chatSelectText => 'تحديد النص';
-
-  @override
-  String get chatToolRead => 'قراءة';
-
-  @override
-  String get chatToolWrite => 'كتابة';
-
-  @override
-  String get chatToolRun => 'تشغيل';
-
-  @override
-  String get chatToolFetch => 'جلب';
-
-  @override
-  String get chatToolUpdateTasks => 'تحديث المهام';
-
-  @override
-  String get chatToolViewTasks => 'عرض المهام';
-
-  @override
-  String chatTurnSteps(int count) {
-    return 'الخطوات $count';
-  }
-
-  @override
-  String chatTurnTokens(int count, String value) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$value رموز',
-      one: '$value رمز',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String chatTurnToolCalls(int count) {
-    return 'استدعاءات الأدوات $count';
-  }
-
-  @override
-  String chatTurnMessages(int count) {
-    return 'الرسائل $count';
-  }
-
-  @override
-  String chatTurnThoughts(int count) {
-    return 'الأفكار $count';
-  }
 
   @override
   String get chatThinking => 'جارٍ التفكير';
@@ -17959,47 +18221,6 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   String chatSavedToAppFiles(String path) {
     return 'تم الحفظ في ملفات التطبيق: $path';
   }
-
-  @override
-  String get chatFavorites => 'المفضلة';
-
-  @override
-  String get chatNoFavorites =>
-      'لا توجد مفضلات بعد. أضف نجمة بجوار نموذج لإضافته هنا.';
-
-  @override
-  String get chatAllProviders => 'كل المزوّدين';
-
-  @override
-  String get chatAssistants => 'المساعدون';
-
-  @override
-  String get chatTopics => 'المواضيع';
-
-  @override
-  String get chatManageTopics => 'إدارة المواضيع';
-
-  @override
-  String get chatAddMenu => 'المرفقات والإعدادات';
-
-  @override
-  String get chatTopicsPinned => 'المثبّتة';
-
-  @override
-  String get chatTopicsToday => 'اليوم';
-
-  @override
-  String get chatTopicsYesterday => 'أمس';
-
-  @override
-  String get chatAssistantRail => 'الشريط الجانبي للمساعدين';
-
-  @override
-  String get chatAssistantNames => 'أسماء المساعدين';
-
-  @override
-  String get chatDraftUnavailable =>
-      'المحادثة غير متاحة. انسخ النص قبل الإغلاق.';
 
   @override
   String get chatSelectModel => 'اختيار نموذج';
@@ -18263,6 +18484,11 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   String get chatCannotLoadFile => 'تعذّر تحميل الملف';
 
   @override
+  String chatThinkingNumbered(int index) {
+    return 'التفكير $index';
+  }
+
+  @override
   String get taskFlowUiDiscardTitle => 'تجاهل التغييرات غير المحفوظة؟';
 
   @override
@@ -18332,6 +18558,9 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String get taskFlowUiInputHint => 'أدخل نصًا أو رابطًا';
+
+  @override
+  String get taskFlowUiProcessingSteps => 'خطوات المعالجة';
 
   @override
   String get taskFlowUiStart => 'بدء مسار المهام';
@@ -18867,14 +19096,14 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   String get taskFlowCardContinueExecution => 'متابعة هذا التنفيذ';
 
   @override
-  String get taskFlowCardRetryAsNew => 'إعادة المحاولة كتنفيذ جديد';
+  String get taskFlowCardRetryAsNew => 'إعادة التشغيل';
 
   @override
-  String get taskFlowCheckpointTitle => 'نقاط الحفظ';
+  String get taskFlowCheckpointTitle => 'الملفات والنتائج المحفوظة';
 
   @override
   String taskFlowCheckpointLastSuccess(String step) {
-    return 'آخر خطوة ناجحة: $step';
+    return 'نتيجة الخطوة: $step';
   }
 
   @override
@@ -18900,11 +19129,42 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String taskFlowCheckpointMissingFile(String name) {
-    return 'نقطة الحفظ «$name» غير متاحة. يمكنك إعادة المحاولة كتنفيذ جديد.';
+    return 'الملف المحفوظ «$name» غير متاح. يمكنك إعادة المحاولة كتَنفيذ جديد.';
   }
 
   @override
   String get taskFlowCheckpointUnknownFile => 'ملف';
+
+  @override
+  String get taskFlowDetails => 'التفاصيل';
+
+  @override
+  String get taskFlowDetailsUnavailable => 'لم يعد سجل المهمة هذا متاحًا.';
+
+  @override
+  String get taskFlowDetailsProgress => 'الخطوات ونتائج العناصر';
+
+  @override
+  String get taskFlowDetailsFiles => 'المدخلات والملفات المحفوظة';
+
+  @override
+  String get taskFlowTechnicalDetails => 'تفاصيل تقنية';
+
+  @override
+  String taskFlowTechnicalIds(String executionId, String flowId) {
+    return 'معرّف التنفيذ: $executionId\nمعرّف التدفق: $flowId';
+  }
+
+  @override
+  String taskFlowTechnicalStatus(String status) {
+    return 'الحالة: $status';
+  }
+
+  @override
+  String get taskFlowDetailsCopied => 'تم نسخ التفاصيل الآمنة';
+
+  @override
+  String get taskFlowDetailsCopySafe => 'نسخ التفاصيل الآمنة';
 
   @override
   String get taskFlowCardDeleteRecord => 'حذف سجل مسار المهام';
@@ -19304,7 +19564,7 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   }
 
   @override
-  String get catcatchSelectResources => 'اختر موارد لتنزيلها';
+  String get catcatchSelectResources => 'اختر موارد';
 
   @override
   String get catcatchPossibleSplit => '⚠ قد يكون الصوت والفيديو منفصلين';
@@ -21261,11 +21521,18 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   String get providerChunkFixedSize => 'مقاطع بحجم ثابت';
 
   @override
+  String get providerCompressionAuto => 'تلقائي · بلا فقدان';
+
+  @override
+  String get providerCompressionAutoDescription =>
+      'يحافظ على الصوت الأصلي إذا كان ضمن الحد، وعند تجاوز الحد يجرب FLAC بلا فقدان.';
+
+  @override
   String get providerCompressionTitle => 'ترميز الضغط';
 
   @override
   String get providerCompressionHint =>
-      'عند التفعيل، يضغط الإعداد الاحتياطي العام ملف WAV بالكامل أولًا. إذا ظل الملف المشفر أو نص الطلب أكبر من الحد، يُقسّم مصدر PCM ويُشفّر.';
+      'عند التفعيل، يضغط الإعداد الاحتياطي العام ملف WAV بالكامل أولًا. إذا ظل الملف المشفر أو نص الطلب أكبر من الحد، يُقسّم مصدر PCM ويُشفّر. تُعاد معالجة المقاطع عند الإرسال للحفاظ على استخدام الذاكرة ضمن حدوده.';
 
   @override
   String get providerCompressionMode => 'طريقة الضغط';
@@ -23339,6 +23606,28 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   }
 
   @override
+  String get asrSettingsTooltip => 'الإعدادات';
+
+  @override
+  String get asrClearTooltip => 'مسح الصوت المحدد';
+
+  @override
+  String get asrClearTitle => 'هل تريد مسح الصوت المحدد؟';
+
+  @override
+  String get asrClearDescription =>
+      'سيُزال الصوت المحدد من هذه المهمة. ستبقى الملفات الأصلية محفوظة.';
+
+  @override
+  String get asrLongPressToReorder => 'اضغط مطولاً لإعادة الترتيب';
+
+  @override
+  String get asrCompressionFollowProvider => 'اتّباع إعداد المورد';
+
+  @override
+  String get asrCompressionTooltip => 'إعداد ضغط هذا الاستخدام';
+
+  @override
   String get asrPageTitle => 'تحويل الصوت إلى نص';
 
   @override
@@ -23658,6 +23947,76 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   String ttsTextLimitWarning(int limit) {
     return 'يتجاوز النص الحد (بحد أقصى $limit حرفًا)';
   }
+
+  @override
+  String get ttsImportText => 'استيراد النص';
+
+  @override
+  String get ttsPaste => 'لصق النص';
+
+  @override
+  String get ttsImportTextFiles => 'استيراد ملفات TXT أو Markdown';
+
+  @override
+  String get ttsClipboardEmpty => 'لا يوجد نص في الحافظة.';
+
+  @override
+  String ttsTextImportFailed(String details) {
+    return 'فشل استيراد النص: $details';
+  }
+
+  @override
+  String get ttsLongPressToSort => 'اضغط مطولاً للسحب وإعادة الترتيب';
+
+  @override
+  String get ttsReplaceText => 'استبدال النص';
+
+  @override
+  String get ttsAppendText => 'إضافة إلى النهاية';
+
+  @override
+  String get ttsReplaceTextConfirm =>
+      'هل تريد استبدال نص التحويل الحالي بالملفات المستوردة؟';
+
+  @override
+  String get ttsClearDraft => 'مسح المسودة';
+
+  @override
+  String get ttsClearDraftConfirm =>
+      'سيتم مسح العنوان ونص التحويل وتعليمات الصوت وقيم المعلمات المخصصة. لن تُحذف الملفات الصوتية المحفوظة.';
+
+  @override
+  String get ttsRemoveImportedFile => 'إزالة الملف';
+
+  @override
+  String get ttsKeepCurrentText => 'يتم الإبقاء على النص الحالي';
+
+  @override
+  String get ttsReplaceAfterPicking => 'سيتم طلب التأكيد بعد اختيار الملفات';
+
+  @override
+  String get ttsImportTextDescription => 'اختيار ملف نصي واحد أو أكثر';
+
+  @override
+  String get ttsPasteTextDescription => 'إضافة نص الحافظة إلى نهاية النص';
+
+  @override
+  String get ttsTextImportUnsupportedFile =>
+      'نوع الملف غير مدعوم. اختر ملف TXT أو Markdown.';
+
+  @override
+  String get ttsTextImportEmpty => 'الملف النصي فارغ.';
+
+  @override
+  String get ttsTextImportInvalidEncoding =>
+      'تعذر قراءة الملف بترميز UTF-8 صالح.';
+
+  @override
+  String get ttsTextImportTooLarge =>
+      'الملف أو مجموعة الملفات أكبر من الحد الأقصى البالغ 10 ميغابايت.';
+
+  @override
+  String get ttsTextImportReadError => 'تعذر قراءة الملف. حاول اختيار ملف آخر.';
 
   @override
   String get ttsSynthesisConfig => 'إعدادات التحويل';
@@ -25671,6 +26030,13 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   }
 
   @override
+  String get errorOperationFailed => 'تعذّر إكمال العملية.';
+
+  @override
+  String get errorOperationFailedTryAgain =>
+      'تعذّر إكمال العملية. يُرجى المحاولة مرة أخرى.';
+
+  @override
   String galleryCameraFailed(String error) {
     return 'تعذّر التقاط صورة: $error';
   }
@@ -26312,6 +26678,37 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   String notificationTaskFailedBody(String title, String error) {
     return 'فشلت $title: $error';
   }
+
+  @override
+  String notificationGroupSummary(
+    String typeLabel,
+    int completedCount,
+    int failedCount,
+  ) {
+    return '$typeLabel: اكتمل $completedCount، فشل $failedCount';
+  }
+
+  @override
+  String get notificationSystemTypeTask => 'مهمة';
+
+  @override
+  String get notificationSystemTypeSynthesis => 'تحويل إلى كلام';
+
+  @override
+  String get notificationSystemTypeDownload => 'تنزيل';
+
+  @override
+  String get notificationSystemTypeFlow => 'تدفق';
+
+  @override
+  String get notificationSystemTypeConversation => 'محادثة';
+
+  @override
+  String get notificationSystemTypeUnknown => 'مهمة';
+
+  @override
+  String get notificationTaskFlowInterrupted =>
+      'توقف هذا التدفق ويلزم استرداده يدويًا.';
 
   @override
   String get notificationUnknownError => 'خطأ غير معروف';
@@ -28909,6 +29306,329 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String get mermaidWorkspaceReadmodel => 'نموذج القراءة';
+
+  @override
+  String get systemNotificationsTitle => 'إشعارات النظام';
+
+  @override
+  String get systemNotificationsDescription =>
+      'استخدم إشعارات النظام عندما يكون Stroom في الخلفية أو عند إيقاف الإشعارات داخل التطبيق.';
+
+  @override
+  String get notificationInboxHeading => 'إشعارات غير مقروءة';
+
+  @override
+  String get notificationInboxRead => 'تمت القراءة';
+
+  @override
+  String get notificationInboxReadAll => 'تحديد الكل كمقروء';
+
+  @override
+  String get notificationInboxOpenTask => 'فتح المهمة';
+
+  @override
+  String get notificationConversationReplySuccess => 'ردّ المساعد';
+
+  @override
+  String get notificationConversationReplyFailed => 'فشل الرد';
+
+  @override
+  String get notificationInboxOpenConversation => 'فتح المحادثة';
+
+  @override
+  String get notificationInboxOpenResult => 'فتح النتيجة';
+
+  @override
+  String get notificationInboxPreview => 'معاينة الإشعار';
+
+  @override
+  String get notificationInboxNewItems => 'إشعارات جديدة';
+
+  @override
+  String get notificationSettingsInAppSection => 'إشعارات داخل التطبيق';
+
+  @override
+  String get notificationSettingsInAppTitle => 'عرض تحديثات المهام في Stroom';
+
+  @override
+  String get notificationSettingsInAppDescription =>
+      'عرض تحديثات المهام داخل التطبيق كجزيرة وفقاعة عائمة وقائمة غير مقروءة.';
+
+  @override
+  String get notificationReadArchiveTitle => 'سجل الإشعارات المقروءة';
+
+  @override
+  String get notificationReadArchiveEmpty => 'لا توجد إشعارات مقروءة بعد.';
+
+  @override
+  String get notificationReadArchiveClear => 'مسح السجل';
+
+  @override
+  String get notificationReadArchiveClearTitle =>
+      'هل تريد مسح سجل الإشعارات المقروءة؟';
+
+  @override
+  String get notificationReadArchiveClearMessage =>
+      'سيؤدي ذلك إلى حذف جميع سجلات الإشعارات المقروءة المحفوظة.';
+
+  @override
+  String get notificationReadArchiveCancel => 'إلغاء';
+
+  @override
+  String get notificationReadArchiveTask => 'مهمة';
+
+  @override
+  String get notificationReadArchiveSynthesis => 'توليف';
+
+  @override
+  String get notificationReadArchiveCatCatch => 'CatCatch';
+
+  @override
+  String get notificationReadArchiveTaskFlow => 'تدفق المهام';
+
+  @override
+  String get notificationReadArchiveConversation => 'محادثة';
+
+  @override
+  String get notificationReadArchiveUnknown => 'إشعار';
+
+  @override
+  String get notificationReadArchiveSucceeded => 'نجاح';
+
+  @override
+  String get notificationReadArchiveFailed => 'فشل';
+
+  @override
+  String get notificationReadArchiveOpen => 'فتح';
+
+  @override
+  String get notificationReadArchiveOpenUnavailable =>
+      'هذا الإشعار لم يعد متاحًا.';
+
+  @override
+  String notificationReadArchiveSavedCount(int count) {
+    return 'عدد الإشعارات المحفوظة: $count';
+  }
+
+  @override
+  String get notificationReadArchiveClearFailed =>
+      'تعذّر مسح سجل الإشعارات المقروءة. يُرجى المحاولة مرة أخرى.';
+
+  @override
+  String notificationActiveTaskCount(int count) {
+    return '$count مهام نشطة';
+  }
+
+  @override
+  String get assistantMarketLocalTemplates => 'قوالب محلية';
+
+  @override
+  String get assistantImportCurrentSkills => 'المهارات الحالية';
+
+  @override
+  String get assistantImportNewSkills => 'المهارات الجديدة';
+
+  @override
+  String get assistantImportNoSkills => 'لا توجد مهارات';
+
+  @override
+  String get builtInPromptSearch => 'البحث عن المساعدين المضمنين';
+
+  @override
+  String get builtInPromptCategoryAll => 'الكل';
+
+  @override
+  String get builtInPromptCategoryProgramming => 'البرمجة';
+
+  @override
+  String get builtInPromptCategoryLanguages => 'اللغات';
+
+  @override
+  String get builtInPromptCategoryWriting => 'الكتابة';
+
+  @override
+  String get builtInPromptCategoryLearning => 'التعلم';
+
+  @override
+  String get builtInPromptAlreadyAdded => 'تمت الإضافة';
+
+  @override
+  String get builtInPromptCreateCopy => 'إنشاء نسخة';
+
+  @override
+  String builtInPromptAddedSnackbar(Object name) {
+    return 'تمت إضافة $name';
+  }
+
+  @override
+  String get builtInPromptAddFailed => 'تعذرت إضافة المساعد. حاول مرة أخرى.';
+
+  @override
+  String get chatAttachmentTrayExpand => 'توسيع المرفقات';
+
+  @override
+  String get chatAttachmentTrayCollapse => 'طي المرفقات';
+
+  @override
+  String chatAttachmentTrayImageCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count صورة',
+      many: '$count صورة',
+      few: '$count صور',
+      two: 'صورتان',
+      one: 'صورة واحدة',
+      zero: 'لا صور',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatAttachmentTrayVideoCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count فيديو',
+      many: '$count فيديو',
+      few: '$count فيديوهات',
+      two: 'فيديوهان',
+      one: 'فيديو واحد',
+      zero: 'لا فيديوهات',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatAttachmentTrayAudioCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ملف صوتي',
+      many: '$count ملف صوتي',
+      few: '$count ملفات صوتية',
+      two: 'ملفان صوتيان',
+      one: 'ملف صوتي واحد',
+      zero: 'لا ملفات صوتية',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatAttachmentTrayFileCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ملف',
+      many: '$count ملف',
+      few: '$count ملفات',
+      two: 'ملفان',
+      one: 'ملف واحد',
+      zero: 'لا ملفات',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatAttachmentTraySelected(Object count) {
+    return 'المرفقات المحددة · $count';
+  }
+
+  @override
+  String get chatAttachmentDetails => 'تفاصيل المرفق';
+
+  @override
+  String get chatSelectText => 'تحديد النص';
+
+  @override
+  String get chatToolRead => 'قراءة';
+
+  @override
+  String get chatToolWrite => 'كتابة';
+
+  @override
+  String get chatToolRun => 'تشغيل';
+
+  @override
+  String get chatToolFetch => 'جلب';
+
+  @override
+  String get chatToolUpdateTasks => 'تحديث المهام';
+
+  @override
+  String get chatToolViewTasks => 'عرض المهام';
+
+  @override
+  String chatTurnSteps(int count) {
+    return 'الخطوات $count';
+  }
+
+  @override
+  String chatTurnTokens(int count, String value) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$value رموز',
+      one: '$value رمز',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatTurnToolCalls(int count) {
+    return 'استدعاءات الأدوات $count';
+  }
+
+  @override
+  String chatTurnMessages(int count) {
+    return 'الرسائل $count';
+  }
+
+  @override
+  String chatTurnThoughts(int count) {
+    return 'الأفكار $count';
+  }
+
+  @override
+  String get chatFavorites => 'المفضلة';
+
+  @override
+  String get chatNoFavorites =>
+      'لا توجد مفضلات بعد. أضف نجمة بجوار نموذج لإضافته هنا.';
+
+  @override
+  String get chatAllProviders => 'كل المزوّدين';
+
+  @override
+  String get chatAssistants => 'المساعدون';
+
+  @override
+  String get chatTopics => 'المواضيع';
+
+  @override
+  String get chatManageTopics => 'إدارة المواضيع';
+
+  @override
+  String get chatAddMenu => 'المرفقات والإعدادات';
+
+  @override
+  String get chatTopicsPinned => 'المثبّتة';
+
+  @override
+  String get chatTopicsToday => 'اليوم';
+
+  @override
+  String get chatTopicsYesterday => 'أمس';
+
+  @override
+  String get chatAssistantRail => 'الشريط الجانبي للمساعدين';
+
+  @override
+  String get chatAssistantNames => 'أسماء المساعدين';
+
+  @override
+  String get chatDraftUnavailable =>
+      'المحادثة غير متاحة. انسخ النص قبل الإغلاق.';
 
   @override
   String get chatSkills => 'المهارات';

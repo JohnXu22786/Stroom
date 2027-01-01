@@ -126,6 +126,132 @@ Widget _assistantFormDialog({
   );
 }
 
+Map<String, Map<String, dynamic>> _assistantInheritedParams(
+  WidgetRef ref,
+  AvailableModel? model,
+) {
+  if (model == null) return const {};
+  final config = ref
+      .read(providerEntriesProvider)
+      .entries
+      .where((e) => e.type == 'llm')
+      .expand((e) => e.configs)
+      .where((c) => c.id == model.providerConfigId)
+      .firstOrNull;
+  if (config == null ||
+      model.modelIndex < 0 ||
+      model.modelIndex >= config.models.length) {
+    return const {};
+  }
+  final modelConfig = config.models[model.modelIndex].typeConfig;
+  const definitions = <String, (String, String, Object?)>{
+    'temperature': ('enableTemperature', 'temperature', 0.7),
+    'top_p': ('enableTopP', 'topP', 1.0),
+    'max_tokens': ('enableMaxTokens', 'maxTokens', 65536),
+    'frequency_penalty': ('enableFrequencyPenalty', 'frequencyPenalty', 0.0),
+    'presence_penalty': ('enablePresencePenalty', 'presencePenalty', 0.0),
+    'seed': ('enableSeed', 'seed', null),
+  };
+  final extra = mergeCustomParams(
+      config.customParams, config.models[model.modelIndex].customParams);
+  return {
+    for (final p in extra)
+      if (!definitions.containsKey(p.paramName))
+        p.paramName: () {
+          final initial = p.options.firstOrNull ??
+              (p.defaultValue.isNotEmpty
+                  ? p.defaultValue
+                  : p.type == 'boolean'
+                      ? 'true'
+                      : '');
+          final state = resolveLlmParameter(
+              parameter: p.paramName,
+              layers: [
+                {
+                  'llmParamOverrides': {
+                    p.paramName: {
+                      'enabled': initial.isNotEmpty,
+                      'value': initial
+                    }
+                  }
+                },
+                config.typeConfig,
+                modelConfig
+              ],
+              enabledKey: '',
+              valueKey: '');
+          return <String, dynamic>{
+            'type': p.type,
+            'value': state.value,
+            'enabled': state.enabled
+          };
+        }(),
+    for (final entry in definitions.entries)
+      entry.key: () {
+        final r = resolveLlmParameter(
+          parameter: entry.key,
+          layers: [
+            {
+              'llmParamOverrides': config.typeConfig['llmParamOverrides'],
+              entry.value.$1: config.typeConfig[entry.value.$1],
+              entry.value.$2: config.typeConfig[entry.value.$2],
+            },
+            {
+              'llmParamOverrides': modelConfig['llmParamOverrides'],
+              entry.value.$1: modelConfig[entry.value.$1],
+              entry.value.$2: modelConfig[entry.value.$2],
+            },
+          ],
+          enabledKey: entry.value.$1,
+          valueKey: entry.value.$2,
+        );
+        return {
+          'enabled': r.enabled ?? false,
+          'value': num.tryParse(
+                  (r.value ?? config.typeConfig[entry.value.$2])?.toString() ??
+                      '') ??
+              entry.value.$3,
+        };
+      }(),
+  };
+}
+
+List<ReasoningParam> _assistantInheritedReasoning(
+  WidgetRef ref,
+  AvailableModel? model,
+) {
+  if (model == null) return const [];
+  final configs = ref
+      .read(providerEntriesProvider)
+      .entries
+      .where((entry) => entry.type == 'llm')
+      .expand((entry) => entry.configs);
+  final config =
+      configs.where((item) => item.id == model.providerConfigId).firstOrNull;
+  if (config == null ||
+      model.modelIndex < 0 ||
+      model.modelIndex >= config.models.length) {
+    return const [];
+  }
+  return mergeReasoningParams(
+    config.reasoningParams,
+    config.models[model.modelIndex].reasoningParams,
+  ).map((param) {
+    final effective = resolveLlmParameter(
+        parameter: param.paramName,
+        layers: [config.typeConfig, config.models[model.modelIndex].typeConfig],
+        enabledKey: '',
+        valueKey: '');
+    final next = param.copy()..enabled = effective.enabled ?? param.enabled;
+    if (!param.isEffortParam &&
+        !param.isReasoningToggle &&
+        effective.value != null) {
+      next.options = [effective.value.toString()];
+    }
+    return next;
+  }).toList();
+}
+
 /// Shows a combined dialog to edit both basic info and model settings
 /// of an assistant. Used from both [chat sidebar assistant list] and
 /// [TopicSelectionPage].
@@ -170,6 +296,16 @@ Future<void> showAssistantFullEditDialog(
   final descriptionController = TextEditingController(
     text: assistant.description,
   );
+  final initialModels = ref
+      .read(chatStreamManagerProvider)
+      .adapter
+      .availableModels(ref.read(providerEntriesProvider));
+  final initialModel = resolveModelRef(
+    models: initialModels,
+    modelId: assistant.defaultModelId,
+    providerName: assistant.defaultProviderName,
+    displayName: assistant.defaultModelName,
+  );
 
   // Settings state, owned by [_EditDialogVars] so the "参数设置" tab can be
   // built by [_buildEditParamsTab] (kept in a separate part file).
@@ -193,6 +329,41 @@ Future<void> showAssistantFullEditDialog(
     seed: assistant.settings.seed,
     enableSeed: assistant.settings.enableSeed,
     customParameters: List.from(assistant.settings.customParameters),
+    reasoningParams:
+        assistant.settings.reasoningParams.map((p) => p.copy()).toList(),
+    inheritedReasoningParams: _assistantInheritedReasoning(ref, initialModel),
+    inheritedParameterDefaults: _assistantInheritedParams(ref, initialModel),
+    llmParamOverrides: {
+      if (assistant.settings.llmParamOverrides.isEmpty &&
+          assistant.settings.enableTemperature)
+        'temperature': {
+          'enabled': true,
+          'value': assistant.settings.temperature
+        },
+      if (assistant.settings.llmParamOverrides.isEmpty &&
+          assistant.settings.enableTopP)
+        'top_p': {'enabled': true, 'value': assistant.settings.topP},
+      if (assistant.settings.llmParamOverrides.isEmpty &&
+          assistant.settings.enableMaxTokens)
+        'max_tokens': {'enabled': true, 'value': assistant.settings.maxTokens},
+      if (assistant.settings.llmParamOverrides.isEmpty &&
+          assistant.settings.enableFrequencyPenalty)
+        'frequency_penalty': {
+          'enabled': true,
+          'value': assistant.settings.frequencyPenalty
+        },
+      if (assistant.settings.llmParamOverrides.isEmpty &&
+          assistant.settings.enablePresencePenalty)
+        'presence_penalty': {
+          'enabled': true,
+          'value': assistant.settings.presencePenalty
+        },
+      if (assistant.settings.llmParamOverrides.isEmpty &&
+          assistant.settings.enableSeed)
+        'seed': {'enabled': true, 'value': assistant.settings.seed},
+      for (final entry in assistant.settings.llmParamOverrides.entries)
+        entry.key: Map<String, dynamic>.from(entry.value),
+    },
     defaultModelName: assistant.defaultModelName,
     defaultModelId: assistant.defaultModelId,
     defaultProviderName: assistant.defaultProviderName,
@@ -202,7 +373,7 @@ Future<void> showAssistantFullEditDialog(
         : Set<String>.from(assistant.defaultToolNames!),
   );
   final seedController = TextEditingController(
-    text: vars.seed?.toString() ?? '',
+    text: vars.seedText,
   );
   bool isSaving = false;
   bool allowPop = false;
@@ -429,8 +600,10 @@ Future<void> showAssistantFullEditDialog(
                     .restoreRemoteAssistant(assistant.id);
                 if (!ctx.mounted) return;
                 if (!saved) {
-                  ScaffoldMessenger.of(ctx).showSnackBar(
-                    const SnackBar(content: Text('Could not restore prompt.')),
+                  StroomFeedback.showText(
+                    ctx,
+                    'Could not restore prompt.',
+                    kind: IslandFeedbackKind.error,
                   );
                   return;
                 }
@@ -497,11 +670,14 @@ Future<void> showAssistantFullEditDialog(
               deniedSkillIds: skillSelection.deniedSkillIds,
               settings: assistant.settings.copyWith(
                   temperature: vars.temperature,
-                  enableTemperature: vars.enableTemperature,
+                  enableTemperature:
+                      vars.llmParamOverrides['temperature']?['enabled'] == true,
                   topP: vars.topP,
-                  enableTopP: vars.enableTopP,
+                  enableTopP:
+                      vars.llmParamOverrides['top_p']?['enabled'] == true,
                   maxTokens: vars.maxTokens,
-                  enableMaxTokens: vars.enableMaxTokens,
+                  enableMaxTokens:
+                      vars.llmParamOverrides['max_tokens']?['enabled'] == true,
                   maxToolCalls: vars.maxToolCalls,
                   enableMaxToolCalls: vars.enableMaxToolCalls,
                   maxToolOutputChars: vars.maxToolOutputChars,
@@ -509,12 +685,17 @@ Future<void> showAssistantFullEditDialog(
                   streamOutput: vars.streamOutput,
                   enableWebSearch: vars.enableWebSearch,
                   frequencyPenalty: vars.frequencyPenalty,
-                  enableFrequencyPenalty: vars.enableFrequencyPenalty,
+                  enableFrequencyPenalty:
+                      vars.llmParamOverrides['frequency_penalty']?['enabled'] ==
+                          true,
                   presencePenalty: vars.presencePenalty,
-                  enablePresencePenalty: vars.enablePresencePenalty,
+                  enablePresencePenalty:
+                      vars.llmParamOverrides['presence_penalty']?['enabled'] ==
+                          true,
                   seed: vars.seed,
                   clearSeed: seedController.text.trim().isEmpty,
-                  enableSeed: vars.enableSeed,
+                  enableSeed:
+                      vars.llmParamOverrides['seed']?['enabled'] == true,
                   customParameters: vars.customParameters,
                 ),
               defaultModelName: vars.defaultsModelEngaged

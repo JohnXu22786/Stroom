@@ -188,7 +188,7 @@ extension _ChatStreamManagerCompactionExt on ChatStreamManager {
         recordInputTokens: false,
       );
     } catch (e) {
-      debugPrint('[ChatStreamManager] 压缩请求失败: $e');
+      _logSafeWarning(e, OperationLogStage.retry);
       return false;
     } finally {
       // 请求结束（成功/失败/取消）即释放任务 service，避免长会话

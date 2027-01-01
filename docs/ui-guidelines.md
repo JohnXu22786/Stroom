@@ -95,7 +95,133 @@ Check helper/error text at large text scale and in longer translations. Keep tou
 
 The shared menu style is in [`lib/widgets/stroom_menu_style.dart`](../lib/widgets/stroom_menu_style.dart), attached to both themes in [`lib/application.dart`](../lib/application.dart). It uses `surfaceContainerHigh`, transparent surface tint, 16 dp corners, and a 0.5 dp `outlineVariant` stroke at 35% alpha; the Material 3 `DropdownMenu` style uses 8 dp elevation. Legacy `DropdownButton` widgets do not inherit a global menu radius, so the 33 current legacy call sites set the shared surface and radius locally. See the complete current [call-site inventory](ui-popup-dropdown-inventory.md).
 
-Use a popup for a short set of contextual actions or a compact selection. Use a dialog when the user must decide or enter focused information before continuing. Use a bottom sheet for a larger contextual picker or content that benefits from a tall, scrollable surface. Use a snackbar for brief, non-blocking confirmation; persistent or actionable warnings need a more visible banner/inline state. Tooltips explain controls without replacing visible labels.
+Use a popup for a short set of contextual actions or a compact selection. Use a dialog when the user must decide or enter focused information before continuing. Use a bottom sheet for a larger contextual picker or content that benefits from a tall, scrollable surface. Use an island feedback surface for brief, non-blocking feedback, including items with a short action. Persistent warnings need a more visible banner or inline state. Tooltips explain controls without replacing visible labels.
+
+### All brief feedback uses the island surface
+
+New producers should use `StroomFeedback.status` from the public
+[`StroomFeedback` guide](feedback.md) for brief, temporary feedback. Existing
+low-level `IslandFeedback.showText` and `IslandFeedback.show` callers, including
+`packages/streaming_markdown/`, use the same shared island surface. This
+includes routine success and information messages such as “Image imported” or
+“Photo added”, plus brief warnings and errors. Do not use `SnackBar`,
+`ScaffoldMessenger.showSnackBar`, Toast APIs, or custom temporary bottom
+surfaces for feedback. This rule covers all transient feedback, including
+messages that used to appear as bottom banners.
+
+Island feedback is local, short-lived visual feedback. It is not a notification:
+it does not create an inbox entry, history, notification permission request, or
+system notification. Use a severity kind (`success`, `info`, `warning`, or
+`error`) that matches the result. Routine success and information messages use
+the component's brief default dwell; warnings and errors remain visible longer.
+The component honors accessible navigation with a longer minimum dwell. Any
+feedback with an action must remain visible for at least 5 seconds so the
+action can be read and reached. Keep messages concise, and supply a batch
+message builder for repeated compatible updates instead of flooding the user
+with a queue of identical confirmations.
+
+When progress, retry, and result states belong to one asynchronous operation,
+keep the returned `StroomStatusHandle` (or the low-level `IslandFeedbackHandle`
+for an existing compatibility caller) and update that same handle. This preserves its pill and queue position; do not identify an
+operation by matching visible text or a page-wide key. An action callback can
+update the same handle synchronously to progress before it starts another
+`await`. The handle becomes inert after its item is dismissed or replaced.
+
+Keep the shell centered as it resizes over 260 ms with cubic easing. Fade
+out stale content before revealing the new text. On narrow screens or with
+large text, include the stacked action row in the size transition. Respect
+the system reduced-motion preference.
+
+Errors and actionable feedback take priority over queued routine confirmations.
+An error may replace queued routine feedback; action items are presented ahead
+of routine items. Do not use transient feedback for a condition that must stay
+visible or requires a decision. Show persistent validation and status inline,
+or use an explicit dialog when the user must decide or enter information before
+continuing.
+
+For new asynchronous producers or work that can dismiss its route, capture the
+root navigation scope before starting with
+`final feedback = StroomFeedback.capture(context);`, then call
+`feedback.status(...)` when the work completes. Existing low-level callers may
+continue to use `IslandFeedback.capture(context)` with `showText` or `show`. Do
+not retain a `BuildContext` across an `await`. Keep content accessible: provide
+clear text, use the semantic severity, preserve readable wrapping, and ensure
+actions have a clear label and operable touch target. The island is capped at
+440 dp on wide desktop windows and adapts to available safe width on narrow
+screens.
+
+### Durable in-app notifications use the shared notification system
+
+For new producers, use `StroomFeedback.notify` or an existing feature-facing
+`NotificationService` method for notices intended for the inbox. In-app inbox
+retention depends on the in-app notification setting. Use
+`NotificationFlowOverlay` for the shared presentation of persisted notices. The shared overlay supplies the configured
+notification island, its ball state, expansion, and action presentation. Do not
+build a feature-specific banner, island, floating ball, or second notification
+queue. `IslandFeedback` remains the API for brief local feedback and does not
+create a durable notification.
+
+Add a typed event source and result type, then emit through a feature-facing
+service method with a stable target and a unique event ID for each operation.
+For example, app updates use `NotificationSource.appUpdate` and
+`NotificationService().updateReady(attemptId: attemptId, version: version)` or
+`updateFailed(attemptId: attemptId, version: version, error: error)` for a
+network failure, or `updateVerificationFailed(...)` when package validation
+fails. The
+attempt ID prevents a late result from a superseded operation from being
+announced; one stable app-update target lets a newer terminal result replace
+the older inbox item. Validate the target again when routing an action.
+
+App-update messages are in-app only and respect the existing in-app
+notification setting even when system notifications are enabled. A background
+result is stored without a foreground announcement. When the app resumes, the
+shared overlay opens its island first and collapses it to the floating ball
+after the normal three-second dwell. Cancellation is not a terminal failure
+and must not create an event. Persisted app-update events keep a stable target
+across cold starts; ready events restore and validate their saved package,
+while failed events restore safe localized retry state. A new attempt removes
+the older event. Actions open the existing update dialog for explicit install
+or retry; they do not install automatically. Keep source-specific copy
+localized while leaving placement, animation, and interaction to the shared
+overlay.
+
+### Portable feedback producers
+
+For new producers, use the public [`StroomFeedback` integration guide](feedback.md) for brief status and durable notice events. Keep brief local status transient; route inbox-worthy results through the facade or an established feature-facing service method and the shared overlay. The facade does not let feature code create notification surfaces or bypass source-specific target/action validation.
+
+### Formal notification flow
+
+Formal task notifications use a separate in-app flow and local inbox. Grouping
+is presentation-only: distinct successful events remain distinct inbox records
+and can still be read separately. Keep the island visible for its 3-second
+dwell, preserve the remaining dwell when the app is hidden or the surface is
+temporarily covered, and respect reduced-motion settings. Failures interrupt
+routine success feedback so an error is not hidden behind confirmations.
+
+Keep the local formal history bounded to 100 records and let users read one or
+all records. Retain typed event identity when grouping or retrying, and avoid
+creating duplicate records for the same event. A persistent ball becomes idle
+after 5 seconds and softens its shell background and shadow over 220 ms; this
+idle treatment does not change notification dwell or history.
+
+For long-running work, show typed progress only after 2 seconds and only when
+the source surface is no longer active. Limit progress updates to 5 per second
+and update the existing event in place instead of adding a stream of duplicate
+history entries. Reduced motion applies to notification entrance, flight, and
+idle transitions.
+
+#### Floating notification ball avoidance
+
+The persistent notification ball uses measured, currently visible page controls
+as avoidance obstacles. Wrap relevant fixed controls in
+`NotificationAvoidanceObstacle`; its registry ignores inactive routes, offstage
+content, and disabled tickers and removes entries when controls leave the tree.
+Keep obstacles scoped to controls that can overlap the ball, such as a chat
+composer, page floating action button, or bottom navigation. Placement respects
+safe areas and keyboard insets, selects the nearest free vertical interval on
+the saved side, and changes sides only when that side has no free interval. The
+saved side and proportional vertical position remain the user's explicit
+placement preference; temporary avoidance does not persist a new one.
 
 #### Responsive modal bottom-origin panels
 

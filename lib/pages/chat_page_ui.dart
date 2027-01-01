@@ -3751,9 +3751,7 @@ extension _ChatPageUiExt on _ChatPageState {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(AppLocalizations.of(context)!.chatCopied),
-            duration: Duration(seconds: 1),
-          ),
-        );
+            kind: IslandFeedbackKind.success);
       },
       onRetryOrEdit:
           stored == null ||
@@ -3796,12 +3794,9 @@ extension _ChatPageUiExt on _ChatPageState {
         fallbackText: message.text,
       );
       if (plan == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        StroomFeedback.show(context,
             content: Text(AppLocalizations.of(context)!.chatNoSavableText),
-            duration: Duration(seconds: 2),
-          ),
-        );
+            kind: IslandFeedbackKind.info);
         return;
       }
 
@@ -3902,25 +3897,19 @@ extension _ChatPageUiExt on _ChatPageState {
       );
       if (outputUri != null && mounted) {
         final outputPath = filePickerLocationLabel(outputUri);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        StroomFeedback.show(context,
             content: Text(
               AppLocalizations.of(context)!.chatSavedToPath(outputPath),
             ),
-            duration: const Duration(seconds: 3),
-          ),
-        );
+            kind: IslandFeedbackKind.success);
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        StroomFeedback.show(context,
             content: Text(
               AppLocalizations.of(context)!.chatSaveFailed(e.toString()),
             ),
-            duration: const Duration(seconds: 3),
-          ),
-        );
+            kind: IslandFeedbackKind.error);
       }
     }
   }
@@ -3960,11 +3949,9 @@ extension _ChatPageUiExt on _ChatPageState {
           .replaceFirst(RegExp(r'\.md$', caseSensitive: false), '')
           .trim();
       if (fileName.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        StroomFeedback.show(context,
             content: Text(AppLocalizations.of(context)!.chatFilenameRequired),
-          ),
-        );
+            kind: IslandFeedbackKind.warning);
         return;
       }
 
@@ -4005,25 +3992,19 @@ extension _ChatPageUiExt on _ChatPageState {
         final folderPath = selectedFolder.isEmpty
             ? '$finalName.md'
             : '$selectedFolder/$finalName.md';
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        StroomFeedback.show(context,
             content: Text(
               AppLocalizations.of(context)!.chatSavedToAppFiles(folderPath),
             ),
-            duration: const Duration(seconds: 3),
-          ),
-        );
+            kind: IslandFeedbackKind.success);
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        StroomFeedback.show(context,
             content: Text(
               AppLocalizations.of(context)!.chatSaveFailed(e.toString()),
             ),
-            duration: const Duration(seconds: 3),
-          ),
-        );
+            kind: IslandFeedbackKind.error);
       }
     }
   }

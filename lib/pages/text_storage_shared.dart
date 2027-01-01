@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'dart:typed_data';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:flutter/material.dart';
+import '../widgets/island_feedback.dart';
 import 'package:stroom/widgets/stroom_menu_style.dart';
 
 import '../l10n/app_localizations.dart';
@@ -63,22 +65,25 @@ class TextCreatePageState extends State<TextCreatePage> {
   }
 
   Future<void> _save() async {
+    final feedback = StroomFeedback.capture(context);
+    final strings = AppLocalizations.of(context)!;
     final title = _titleController.text.trim();
     final content = _contentController.text;
 
     if (title.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context)!.textCreateEnterTitle),
-        ),
+      feedback.show(
+        kind: IslandFeedbackKind.warning,
+        content: Text(strings.textCreateEnterTitle),
       );
       return;
     }
 
     final nameError = FolderPathUtils.validateFileName(title);
     if (nameError != null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(nameError)));
+      feedback.show(
+        kind: IslandFeedbackKind.warning,
+        content: Text(nameError),
+      );
       return;
     }
 
@@ -103,13 +108,9 @@ class TextCreatePageState extends State<TextCreatePage> {
       if (!mounted) return;
       if (!saved) {
         setState(() => _isSaving = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!
-                  .fileManagerFileExists(format, title),
-            ),
-          ),
+        feedback.show(
+          kind: IslandFeedbackKind.warning,
+          content: Text(strings.fileManagerFileExists(format, title)),
         );
         return;
       }
@@ -121,13 +122,9 @@ class TextCreatePageState extends State<TextCreatePage> {
     } catch (e) {
       if (mounted) {
         setState(() => _isSaving = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!.textCreateSaveFailed(e.toString()),
-            ),
-            backgroundColor: Colors.red,
-          ),
+        feedback.show(
+          kind: IslandFeedbackKind.error,
+          content: Text(strings.textCreateSaveFailed(e.toString())),
         );
       }
     }

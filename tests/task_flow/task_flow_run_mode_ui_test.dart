@@ -335,8 +335,8 @@ void main() {
       expect(_startButtonEnabled(tester), isFalse);
       expect(
         tester
-            .widget<OutlinedButton>(
-              find.widgetWithText(OutlinedButton, '选择文件（可多选）'),
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, '选择文件（可多选）'),
             )
             .onPressed,
         isNull,
@@ -371,8 +371,8 @@ void main() {
       expect(control.submitted!.single.text, '/stored/previous.pdf');
       expect(
         tester
-            .widget<OutlinedButton>(
-              find.widgetWithText(OutlinedButton, '选择文件（可多选）'),
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, '选择文件（可多选）'),
             )
             .onPressed,
         isNull,
@@ -823,6 +823,21 @@ void main() {
       expect(find.text('输入（语音合成）'), findsOneWidget);
       expect(find.text('输入文本或链接'), findsOneWidget);
       expect(find.byType(TextField), findsOneWidget);
+    });
+
+    testWidgets('generic text input uses the panel icon in its field',
+        (tester) async {
+      await _pumpRunMode(
+        tester,
+        TaskFlowBlock(typeKey: BlockType.chat),
+      );
+
+      final field = tester.widget<TextField>(find.byType(TextField));
+      expect(
+        field.decoration?.prefixIcon,
+        isA<Icon>().having((icon) => icon.icon, 'icon', Icons.text_fields),
+      );
+      expect(find.byIcon(Icons.text_fields), findsAtLeastNWidgets(2));
     });
   });
 }

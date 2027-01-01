@@ -154,6 +154,8 @@ extension _ProviderSettingsPanelTabAsrExt on _ProviderSettingsPanelState {
               isDense: true,
               isExpanded: isExpanded,
               selectedItemBuilder: (context) => [
+                _buildAsrSelectedDropdownText(context,
+                    AppLocalizations.of(context)!.providerCompressionAuto),
                 _buildAsrSelectedDropdownText(
                   context,
                   AppLocalizations.of(context)!.providerCompressionNone,
@@ -168,6 +170,13 @@ extension _ProviderSettingsPanelTabAsrExt on _ProviderSettingsPanelState {
                 ),
               ],
               items: [
+                DropdownMenuItem(
+                    value: 'auto',
+                    child: ConstrainedText(
+                        AppLocalizations.of(context)!.providerCompressionAuto,
+                        style: Theme.of(context).textTheme.bodyMedium,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis)),
                 DropdownMenuItem(
                   value: 'none',
                   child: ConstrainedText(
@@ -219,89 +228,217 @@ extension _ProviderSettingsPanelTabAsrExt on _ProviderSettingsPanelState {
     ];
   }
 
+  void _resetProviderLlmParam(String name) {
+    setState(() {
+      switch (name) {
+        case 'temperature':
+          _temperature = (_initialLlmValues[name] as num).toDouble();
+          _enableTemperature = _initialLlmEnabled[name]!;
+        case 'top_p':
+          _topP = (_initialLlmValues[name] as num).toDouble();
+          _enableTopP = _initialLlmEnabled[name]!;
+        case 'max_tokens':
+          _maxTokensController.text = _initialLlmValues[name].toString();
+          _enableMaxTokens = _initialLlmEnabled[name]!;
+        case 'frequency_penalty':
+          _frequencyPenalty = (_initialLlmValues[name] as num).toDouble();
+          _enableFrequencyPenalty = _initialLlmEnabled[name]!;
+        case 'presence_penalty':
+          _presencePenalty = (_initialLlmValues[name] as num).toDouble();
+          _enablePresencePenalty = _initialLlmEnabled[name]!;
+        case 'seed':
+          _seedController.text = _initialLlmValues[name].toString();
+          _enableSeed = _initialLlmEnabled[name]!;
+      }
+      _editedLlmParamFields.removeWhere((field) => field.startsWith('$name.'));
+    });
+  }
+
   List<Widget> _buildLlmParamsSection(ColorScheme cs) {
+    final strings = AppLocalizations.of(context)!;
+    Widget slider(
+      double value,
+      double min,
+      double max,
+      int divisions,
+      ValueChanged<double> onChanged,
+    ) =>
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Slider(
+              value: value,
+              min: min,
+              max: max,
+              divisions: divisions,
+              onChanged: onChanged,
+            ),
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: Text(
+                value.toStringAsFixed(2),
+                style: Theme.of(context).textTheme.labelLarge,
+              ),
+            ),
+          ],
+        );
     return [
-      Text(
-        AppLocalizations.of(context)!.providerLlmParams,
-        style: TextStyle(
-          fontWeight: FontWeight.w700,
-          fontSize: 16,
-          color: cs.primary,
-        ),
+      // A legacy custom wire field replaces its matching built-in row.
+      LlmParamSection(
+        title: strings.providerLlmParams,
+        children: [
+          if (!_customParams.any((p) => p.paramName.trim() == 'temperature'))
+            LlmParamSettingRow(
+              flat: true,
+              title: strings.providerTemperatureLabel,
+              subtitle: 'temperature · ${_temperature.toStringAsFixed(2)}',
+              enabled: _enableTemperature,
+              canReset: _editedLlmParamFields.any(
+                (f) => f.startsWith('temperature.'),
+              ),
+              onReset: () => _resetProviderLlmParam('temperature'),
+              onEnabledChanged: (v) => setState(() {
+                _enableTemperature = v;
+                _editedLlmParamFields.add('temperature.enabled');
+              }),
+              details: slider(
+                _temperature,
+                0,
+                2,
+                40,
+                (v) => setState(() {
+                  _temperature = v;
+                  _editedLlmParamFields.add('temperature.value');
+                }),
+              ),
+            ),
+          if (!_customParams.any((p) => p.paramName.trim() == 'top_p'))
+            LlmParamSettingRow(
+              flat: true,
+              title: 'Top P',
+              subtitle: 'top_p · ${_topP.toStringAsFixed(2)}',
+              enabled: _enableTopP,
+              canReset:
+                  _editedLlmParamFields.any((f) => f.startsWith('top_p.')),
+              onReset: () => _resetProviderLlmParam('top_p'),
+              onEnabledChanged: (v) => setState(() {
+                _enableTopP = v;
+                _editedLlmParamFields.add('top_p.enabled');
+              }),
+              details: slider(
+                _topP,
+                0,
+                1,
+                20,
+                (v) => setState(() {
+                  _topP = v;
+                  _editedLlmParamFields.add('top_p.value');
+                }),
+              ),
+            ),
+          if (!_customParams.any((p) => p.paramName.trim() == 'max_tokens'))
+            LlmParamSettingRow(
+              flat: true,
+              title: strings.providerMaxOutputTokensLabel,
+              subtitle: 'max_tokens · ${_maxTokensController.text}',
+              enabled: _enableMaxTokens,
+              canReset: _editedLlmParamFields.any(
+                (f) => f.startsWith('max_tokens.'),
+              ),
+              onReset: () => _resetProviderLlmParam('max_tokens'),
+              onEnabledChanged: (v) => setState(() {
+                _enableMaxTokens = v;
+                _editedLlmParamFields.add('max_tokens.enabled');
+              }),
+              details: TextField(
+                controller: _maxTokensController,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: strings.providerMaxOutputTokensLabel,
+                  border: const OutlineInputBorder(),
+                ),
+                onChanged: (_) => _editedLlmParamFields.add('max_tokens.value'),
+              ),
+            ),
+          if (!_customParams
+              .any((p) => p.paramName.trim() == 'frequency_penalty'))
+            LlmParamSettingRow(
+              flat: true,
+              title: strings.providerFrequencyPenaltyLabel,
+              subtitle:
+                  'frequency_penalty · ${_frequencyPenalty.toStringAsFixed(2)}',
+              enabled: _enableFrequencyPenalty,
+              canReset: _editedLlmParamFields.any(
+                (f) => f.startsWith('frequency_penalty.'),
+              ),
+              onReset: () => _resetProviderLlmParam('frequency_penalty'),
+              onEnabledChanged: (v) => setState(() {
+                _enableFrequencyPenalty = v;
+                _editedLlmParamFields.add('frequency_penalty.enabled');
+              }),
+              details: slider(
+                _frequencyPenalty,
+                -2,
+                2,
+                40,
+                (v) => setState(() {
+                  _frequencyPenalty = v;
+                  _editedLlmParamFields.add('frequency_penalty.value');
+                }),
+              ),
+            ),
+          if (!_customParams
+              .any((p) => p.paramName.trim() == 'presence_penalty'))
+            LlmParamSettingRow(
+              flat: true,
+              title: strings.providerPresencePenaltyLabel,
+              subtitle:
+                  'presence_penalty · ${_presencePenalty.toStringAsFixed(2)}',
+              enabled: _enablePresencePenalty,
+              canReset: _editedLlmParamFields.any(
+                (f) => f.startsWith('presence_penalty.'),
+              ),
+              onReset: () => _resetProviderLlmParam('presence_penalty'),
+              onEnabledChanged: (v) => setState(() {
+                _enablePresencePenalty = v;
+                _editedLlmParamFields.add('presence_penalty.enabled');
+              }),
+              details: slider(
+                _presencePenalty,
+                -2,
+                2,
+                40,
+                (v) => setState(() {
+                  _presencePenalty = v;
+                  _editedLlmParamFields.add('presence_penalty.value');
+                }),
+              ),
+            ),
+          if (!_customParams.any((p) => p.paramName.trim() == 'seed'))
+            LlmParamSettingRow(
+              flat: true,
+              title: strings.providerSeedLabel,
+              subtitle: 'seed · ${_seedController.text}',
+              enabled: _enableSeed,
+              canReset: _editedLlmParamFields.any((f) => f.startsWith('seed.')),
+              onReset: () => _resetProviderLlmParam('seed'),
+              onEnabledChanged: (v) => setState(() {
+                _enableSeed = v;
+                _editedLlmParamFields.add('seed.enabled');
+              }),
+              details: TextField(
+                controller: _seedController,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: strings.providerSeedLabel,
+                  border: const OutlineInputBorder(),
+                ),
+                onChanged: (_) => _editedLlmParamFields.add('seed.value'),
+              ),
+            ),
+        ],
       ),
-      const SizedBox(height: 4),
-      Text(
-        AppLocalizations.of(context)!.providerEnabledParamsHelp,
-        style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
-      ),
-      const SizedBox(height: 12),
-      LlmToggleSlider(
-        label: AppLocalizations.of(context)!.providerTemperatureLabel,
-        value: _temperature,
-        min: 0.0,
-        max: 2.0,
-        divisions: 40,
-        enabled: _enableTemperature,
-        onChanged: (v) => setState(() => _temperature = v),
-        onToggle: (v) => setState(() => _enableTemperature = v),
-        description: AppLocalizations.of(context)!.providerTemperatureHelp,
-      ),
-      LlmToggleSlider(
-        label: 'Top P',
-        value: _topP,
-        min: 0.0,
-        max: 1.0,
-        divisions: 20,
-        enabled: _enableTopP,
-        onChanged: (v) => setState(() => _topP = v),
-        onToggle: (v) => setState(() => _enableTopP = v),
-        description: AppLocalizations.of(context)!.providerTopPHelp,
-      ),
-      LlmToggleSlider(
-        label: AppLocalizations.of(context)!.providerFrequencyPenaltyLabel,
-        value: _frequencyPenalty,
-        min: -2.0,
-        max: 2.0,
-        divisions: 40,
-        enabled: _enableFrequencyPenalty,
-        onChanged: (v) => setState(() => _frequencyPenalty = v),
-        onToggle: (v) => setState(() => _enableFrequencyPenalty = v),
-        description: AppLocalizations.of(context)!.providerFrequencyPenaltyHelp,
-      ),
-      LlmToggleSlider(
-        label: AppLocalizations.of(context)!.providerPresencePenaltyLabel,
-        value: _presencePenalty,
-        min: -2.0,
-        max: 2.0,
-        divisions: 40,
-        enabled: _enablePresencePenalty,
-        onChanged: (v) => setState(() => _presencePenalty = v),
-        onToggle: (v) => setState(() => _enablePresencePenalty = v),
-        description: AppLocalizations.of(context)!.providerPresencePenaltyHelp,
-      ),
-      LlmToggleTextField(
-        label: AppLocalizations.of(context)!.providerMaxOutputTokensLabel,
-        controller: _maxTokensController,
-        enabled: _enableMaxTokens,
-        onToggle: (v) => setState(() => _enableMaxTokens = v),
-        hintText: AppLocalizations.of(context)!.providerOptionalExample('4096'),
-        constrainedHint: true,
-        hintStatesController: _maxTokensHintStates,
-        keyboardType: TextInputType.number,
-        description: AppLocalizations.of(context)!.providerResponseTokensHelp,
-      ),
-      LlmToggleTextField(
-        label: AppLocalizations.of(context)!.providerSeedLabel,
-        controller: _seedController,
-        enabled: _enableSeed,
-        onToggle: (v) => setState(() => _enableSeed = v),
-        hintText: AppLocalizations.of(context)!.providerOptionalExample('42'),
-        constrainedHint: true,
-        hintStatesController: _seedHintStates,
-        keyboardType: TextInputType.number,
-        description: AppLocalizations.of(context)!.providerSeedHelp,
-      ),
-      const SizedBox(height: 24),
+      const SizedBox(height: 20),
     ];
   }
 

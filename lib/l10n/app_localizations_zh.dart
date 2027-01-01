@@ -187,22 +187,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get assistantAddTitle => '添加助手';
 
   @override
-  String get assistantBuiltInTab => '官方助手';
+  String get assistantBuiltInTab => '内置助手';
 
   @override
-  String get assistantImportTab => '链接导入';
-
-  @override
-  String get assistantMarketLocalTemplates => '本地模板';
-
-  @override
-  String get assistantImportCurrentSkills => '当前技能';
-
-  @override
-  String get assistantImportNewSkills => '新技能';
-
-  @override
-  String get assistantImportNoSkills => '无技能';
+  String get assistantImportTab => '导入助手';
 
   @override
   String get assistantBuiltInHint => '浏览可直接使用的内置助手，点击条目可预览后再添加。';
@@ -238,38 +226,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String builtInPromptViewerTitle(Object name) {
     return '提示词 · $name';
   }
-
-  @override
-  String get builtInPromptSearch => '搜索内置助手';
-
-  @override
-  String get builtInPromptCategoryAll => '全部';
-
-  @override
-  String get builtInPromptCategoryProgramming => '编程';
-
-  @override
-  String get builtInPromptCategoryLanguages => '语言';
-
-  @override
-  String get builtInPromptCategoryWriting => '写作';
-
-  @override
-  String get builtInPromptCategoryLearning => '学习';
-
-  @override
-  String get builtInPromptAlreadyAdded => '已添加';
-
-  @override
-  String get builtInPromptCreateCopy => '创建副本';
-
-  @override
-  String builtInPromptAddedSnackbar(Object name) {
-    return '已添加$name';
-  }
-
-  @override
-  String get builtInPromptAddFailed => '添加助手失败，请重试。';
 
   @override
   String get systemAssistantSettingsIntro => '默认使用对话页当前模型和内置提示词。';
@@ -512,6 +468,30 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ocrImageQualitySettings => '图片画质设置';
 
   @override
+  String get ocrImageQualityAutomatic => '自动 · 无损优先';
+
+  @override
+  String get ocrImageQualityCustom => '自定义…';
+
+  @override
+  String get ocrImageCustomDimension => '最长边（像素）';
+
+  @override
+  String get ocrImageCustomQuality => '压缩质量';
+
+  @override
+  String get ocrImageCustomProcessingHint => '调整最长边和压缩质量';
+
+  @override
+  String get ocrImageQualityNewImportsOnly => '仅影响之后新导入的图片';
+
+  @override
+  String get ocrImageProcessingDefault => '图片处理默认';
+
+  @override
+  String get ocrImageProcessingFollowProvider => '跟随供应商默认';
+
+  @override
   String get ocrImageQualityStandard => '标准画质';
 
   @override
@@ -530,7 +510,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ocrReorderAction => '排序';
 
   @override
+  String get ocrListView => '列表视图';
+
+  @override
+  String get ocrGridView => '网格视图';
+
+  @override
+  String get ocrLongPressToReorder => '长按拖动排序';
+
+  @override
   String get ocrClearAction => '清空';
+
+  @override
+  String get ocrRemoveImage => '移除图片';
 
   @override
   String ocrLegacyModelHint(Object modelId) {
@@ -775,6 +767,9 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get ocrRequestSizeHelp =>
       '可在供应商默认设置或模型覆盖值中调整请求大小，也可以切换图片画质。更改画质后，请清空并重新导入图片。';
+
+  @override
+  String get ocrShrinkCopiesAndRetry => '确认缩小副本并重试';
 
   @override
   String get ocrUsePerImageMode => '改用逐张识别';
@@ -1065,6 +1060,33 @@ class AppLocalizationsZh extends AppLocalizations {
   String get updateDownloadComplete => '下载完成';
 
   @override
+  String get appUpdateReadyTitle => '更新已就绪';
+
+  @override
+  String get appUpdateFailedTitle => '更新失败';
+
+  @override
+  String get appUpdateVerificationFailedTitle => '更新校验失败';
+
+  @override
+  String get appUpdateVerificationRetryAction => '重新下载';
+
+  @override
+  String get appUpdateVerificationFailedStatus => '校验失败';
+
+  @override
+  String get appUpdateOpenAction => '查看更新';
+
+  @override
+  String get appUpdateRetryAction => '重试下载';
+
+  @override
+  String get appUpdateReadyStatus => '可以安装';
+
+  @override
+  String get appUpdateFailedStatus => '下载失败';
+
+  @override
   String get updateClose => '关闭';
 
   @override
@@ -1086,7 +1108,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get updateOpenBrowser => '前往浏览器下载';
 
   @override
-  String get updateNow => '立即更新';
+  String get updateNow => '下载更新';
 
   @override
   String get updatePreviewBadge => '预览版';
@@ -1099,6 +1121,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get updateDownloading => '正在下载更新...';
+
+  @override
+  String get updateVerifying => '正在验证更新…';
 
   @override
   String get updateCancelDownload => '取消下载';
@@ -1416,7 +1441,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get conversationTemporaryExplanation =>
-      '开启临时模式后立即显示时间胶囊。离开对话后才开始倒计时，到达所选时长后自动删除。关闭临时模式即可保留对话。';
+      '此对话将在一小时后删除。发送消息会重新计时。关闭临时模式即可保留对话。';
 
   @override
   String get conversationEnableTemporary => '开启临时模式';
@@ -1583,40 +1608,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatAttachment => '附件';
 
   @override
-  String get chatAttachmentTrayExpand => '展开附件';
-
-  @override
-  String get chatAttachmentTrayCollapse => '收起附件';
-
-  @override
-  String chatAttachmentTrayImageCount(num count) {
-    return '$count 张图片';
-  }
-
-  @override
-  String chatAttachmentTrayVideoCount(num count) {
-    return '$count 个视频';
-  }
-
-  @override
-  String chatAttachmentTrayAudioCount(num count) {
-    return '$count 个音频';
-  }
-
-  @override
-  String chatAttachmentTrayFileCount(num count) {
-    return '$count 个文件';
-  }
-
-  @override
-  String chatAttachmentTraySelected(Object count) {
-    return '已选附件 · $count';
-  }
-
-  @override
-  String get chatAttachmentDetails => '附件详情';
-
-  @override
   String get chatMessageHint => '输入消息...';
 
   @override
@@ -1674,62 +1665,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatDeleteMessageConfirm => '确定要删除这条消息吗？此操作无法撤销。';
 
   @override
-  String get chatSelectText => '选择文字';
-
-  @override
-  String get chatToolRead => '读取';
-
-  @override
-  String get chatToolWrite => '写入';
-
-  @override
-  String get chatToolRun => '运行';
-
-  @override
-  String get chatToolFetch => '获取';
-
-  @override
-  String get chatToolUpdateTasks => '更新待办';
-
-  @override
-  String get chatToolViewTasks => '查看待办';
-
-  @override
-  String chatTurnSteps(int count) {
-    return '$count 步';
-  }
-
-  @override
-  String chatTurnTokens(int count, String value) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$value 个 token',
-      one: '$value 个 token',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String chatTurnToolCalls(int count) {
-    return '$count 次工具调用';
-  }
-
-  @override
-  String chatTurnMessages(int count) {
-    return '$count 条消息';
-  }
-
-  @override
-  String chatTurnThoughts(int count) {
-    return '$count 段思考';
-  }
-
-  @override
   String get chatThinking => '思考中';
 
   @override
-  String get chatThinkingComplete => '思考';
+  String get chatThinkingComplete => '思考完成';
 
   @override
   String get conversationDeleteOne => '确定要删除这个对话吗？此操作无法撤销。';
@@ -1888,45 +1827,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String chatSavedToAppFiles(String path) {
     return '已保存到应用文件：$path';
   }
-
-  @override
-  String get chatFavorites => '常用';
-
-  @override
-  String get chatNoFavorites => '还没有常用模型，点击星标即可添加。';
-
-  @override
-  String get chatAllProviders => '全部供应商';
-
-  @override
-  String get chatAssistants => '我的助手';
-
-  @override
-  String get chatTopics => '话题';
-
-  @override
-  String get chatManageTopics => '管理话题';
-
-  @override
-  String get chatAddMenu => '附件与设置';
-
-  @override
-  String get chatTopicsPinned => '置顶';
-
-  @override
-  String get chatTopicsToday => '今天';
-
-  @override
-  String get chatTopicsYesterday => '昨天';
-
-  @override
-  String get chatAssistantRail => '助手侧栏';
-
-  @override
-  String get chatAssistantNames => '助手名称列表';
-
-  @override
-  String get chatDraftUnavailable => '对话已不可用，请在关闭前复制文本。';
 
   @override
   String get chatSelectModel => '选择模型';
@@ -2175,6 +2075,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatCannotLoadFile => '无法加载文件';
 
   @override
+  String chatThinkingNumbered(int index) {
+    return '思考 $index';
+  }
+
+  @override
   String get taskFlowUiDiscardTitle => '放弃未保存的更改？';
 
   @override
@@ -2242,6 +2147,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get taskFlowUiInputHint => '输入文本或链接';
+
+  @override
+  String get taskFlowUiProcessingSteps => '处理步骤';
 
   @override
   String get taskFlowUiStart => '开始任务流';
@@ -2757,21 +2665,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get taskFlowCardContinueExecution => '继续此执行';
 
   @override
-  String get taskFlowCardRetryAsNew => '作为新执行重试';
+  String get taskFlowCardRetryAsNew => '重新运行';
 
   @override
-  String get taskFlowCheckpointTitle => '已保存的检查点';
+  String get taskFlowCheckpointTitle => '文件和已保存的结果';
 
   @override
   String taskFlowCheckpointLastSuccess(String step) {
-    return '最近成功步骤：$step';
+    return '步骤结果：$step';
   }
 
   @override
   String get taskFlowCheckpointInitialInput => '起始输入';
 
   @override
-  String get taskFlowCheckpointOutput => '已保存产物';
+  String get taskFlowCheckpointOutput => '已保存的结果';
 
   @override
   String taskFlowCheckpointMappedStep(String step) {
@@ -2790,11 +2698,42 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String taskFlowCheckpointMissingFile(String name) {
-    return '已保存的检查点“$name”不可用。您可以作为新执行重试。';
+    return '已保存的文件“$name”不可用。您可以作为新执行重试。';
   }
 
   @override
   String get taskFlowCheckpointUnknownFile => '文件';
+
+  @override
+  String get taskFlowDetails => '详情';
+
+  @override
+  String get taskFlowDetailsUnavailable => '此任务记录已不可用。';
+
+  @override
+  String get taskFlowDetailsProgress => '步骤和项目结果';
+
+  @override
+  String get taskFlowDetailsFiles => '输入和已保存文件';
+
+  @override
+  String get taskFlowTechnicalDetails => '技术信息';
+
+  @override
+  String taskFlowTechnicalIds(String executionId, String flowId) {
+    return '执行 ID：$executionId\n流程 ID：$flowId';
+  }
+
+  @override
+  String taskFlowTechnicalStatus(String status) {
+    return '状态：$status';
+  }
+
+  @override
+  String get taskFlowDetailsCopied => '已复制安全信息';
+
+  @override
+  String get taskFlowDetailsCopySafe => '复制安全信息';
 
   @override
   String get taskFlowCardDeleteRecord => '删除任务流记录';
@@ -3181,7 +3120,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get catcatchSelectResources => '请选择要下载的资源';
+  String get catcatchSelectResources => '选择资源';
 
   @override
   String get catcatchPossibleSplit => '⚠ 疑似音视频分离';
@@ -5066,11 +5005,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String get providerChunkFixedSize => '固定大小切块';
 
   @override
+  String get providerCompressionAuto => '自动 · 无损优先';
+
+  @override
+  String get providerCompressionAutoDescription => '优先保留原音频，超出限制时尝试无损 FLAC。';
+
+  @override
   String get providerCompressionTitle => '压缩编码';
 
   @override
   String get providerCompressionHint =>
-      '启用后，通用兜底会先压缩完整 WAV；若编码文件或请求体仍超限，再切分源 PCM 并逐块编码。';
+      '启用后，通用兜底会先压缩完整 WAV；若编码文件或请求体仍超限，再切分源 PCM 并逐块编码。为限制内存占用，分片会在发送时重新编码。';
 
   @override
   String get providerCompressionMode => '压缩方式';
@@ -7046,6 +6991,27 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get asrSettingsTooltip => '设置';
+
+  @override
+  String get asrClearTooltip => '清空所选音频';
+
+  @override
+  String get asrClearTitle => '清空已选音频？';
+
+  @override
+  String get asrClearDescription => '将从本次任务中移除已选音频，原始音频仍会保留。';
+
+  @override
+  String get asrLongPressToReorder => '长按拖动排序';
+
+  @override
+  String get asrCompressionFollowProvider => '跟随供应商';
+
+  @override
+  String get asrCompressionTooltip => '本次压缩设置';
+
+  @override
   String get asrPageTitle => '音频转写';
 
   @override
@@ -7334,6 +7300,71 @@ class AppLocalizationsZh extends AppLocalizations {
   String ttsTextLimitWarning(int limit) {
     return '文字超出限制（最多 $limit 字）';
   }
+
+  @override
+  String get ttsImportText => '导入文本';
+
+  @override
+  String get ttsPaste => '粘贴文本';
+
+  @override
+  String get ttsImportTextFiles => '导入 TXT 或 Markdown 文件';
+
+  @override
+  String get ttsClipboardEmpty => '剪贴板中没有文本。';
+
+  @override
+  String ttsTextImportFailed(String details) {
+    return '文本导入失败：$details';
+  }
+
+  @override
+  String get ttsLongPressToSort => '长按拖动排序';
+
+  @override
+  String get ttsReplaceText => '替换正文';
+
+  @override
+  String get ttsAppendText => '追加到末尾';
+
+  @override
+  String get ttsReplaceTextConfirm => '要用导入的文件替换当前转换文本吗？';
+
+  @override
+  String get ttsClearDraft => '清空草稿';
+
+  @override
+  String get ttsClearDraftConfirm => '将清空标题、转换文本、语气指令和自定义参数值，不会删除已保存的音频文件。';
+
+  @override
+  String get ttsRemoveImportedFile => '移除文件';
+
+  @override
+  String get ttsKeepCurrentText => '保留当前正文';
+
+  @override
+  String get ttsReplaceAfterPicking => '选择文件后确认替换';
+
+  @override
+  String get ttsImportTextDescription => '选择一个或多个文本文件';
+
+  @override
+  String get ttsPasteTextDescription => '将剪贴板文本追加到末尾';
+
+  @override
+  String get ttsTextImportUnsupportedFile => '不支持此文件类型，请选择 TXT 或 Markdown 文件。';
+
+  @override
+  String get ttsTextImportEmpty => '文本文件为空。';
+
+  @override
+  String get ttsTextImportInvalidEncoding => '文件不是有效的 UTF-8 编码。';
+
+  @override
+  String get ttsTextImportTooLarge => '文件或所选文件总大小超过 10 MB 上限。';
+
+  @override
+  String get ttsTextImportReadError => '无法读取文件，请重新选择。';
 
   @override
   String get ttsSynthesisConfig => '合成配置';
@@ -9195,6 +9226,12 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get errorOperationFailed => '操作未能完成。';
+
+  @override
+  String get errorOperationFailedTryAgain => '操作未能完成，请重试。';
+
+  @override
   String galleryCameraFailed(String error) {
     return '拍照失败：$error';
   }
@@ -9772,6 +9809,36 @@ class AppLocalizationsZh extends AppLocalizations {
   String notificationTaskFailedBody(String title, String error) {
     return '$title 失败：$error';
   }
+
+  @override
+  String notificationGroupSummary(
+    String typeLabel,
+    int completedCount,
+    int failedCount,
+  ) {
+    return '$typeLabel：完成 $completedCount 项，失败 $failedCount 项';
+  }
+
+  @override
+  String get notificationSystemTypeTask => '任务';
+
+  @override
+  String get notificationSystemTypeSynthesis => '语音合成';
+
+  @override
+  String get notificationSystemTypeDownload => '下载';
+
+  @override
+  String get notificationSystemTypeFlow => '工作流';
+
+  @override
+  String get notificationSystemTypeConversation => '对话';
+
+  @override
+  String get notificationSystemTypeUnknown => '任务';
+
+  @override
+  String get notificationTaskFlowInterrupted => '此流程已中断，需要手动恢复。';
 
   @override
   String get notificationUnknownError => '未知错误';
@@ -12237,6 +12304,282 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get mermaidWorkspaceReadmodel => '读取模型';
+
+  @override
+  String get systemNotificationsTitle => '系统通知';
+
+  @override
+  String get systemNotificationsDescription =>
+      'Stroom 在后台运行或应用内通知关闭时，通过系统发送提醒。';
+
+  @override
+  String get notificationInboxHeading => '未读通知';
+
+  @override
+  String get notificationInboxRead => '已读';
+
+  @override
+  String get notificationInboxReadAll => '全部已读';
+
+  @override
+  String get notificationInboxOpenTask => '打开任务';
+
+  @override
+  String get notificationConversationReplySuccess => '助手已回复';
+
+  @override
+  String get notificationConversationReplyFailed => '回复失败';
+
+  @override
+  String get notificationInboxOpenConversation => '打开对话';
+
+  @override
+  String get notificationInboxOpenResult => '打开结果';
+
+  @override
+  String get notificationInboxPreview => '预览通知流程';
+
+  @override
+  String get notificationInboxNewItems => '有新通知';
+
+  @override
+  String get notificationSettingsInAppSection => '应用内通知';
+
+  @override
+  String get notificationSettingsInAppTitle => '在 Stroom 中显示任务更新';
+
+  @override
+  String get notificationSettingsInAppDescription => '在应用内以灵动岛、悬浮球和未读列表显示任务更新。';
+
+  @override
+  String get notificationReadArchiveTitle => '已读记录';
+
+  @override
+  String get notificationReadArchiveEmpty => '暂无已读通知。';
+
+  @override
+  String get notificationReadArchiveClear => '清除记录';
+
+  @override
+  String get notificationReadArchiveClearTitle => '清除已读记录？';
+
+  @override
+  String get notificationReadArchiveClearMessage => '这将删除所有已保存的已读通知记录。';
+
+  @override
+  String get notificationReadArchiveCancel => '取消';
+
+  @override
+  String get notificationReadArchiveTask => '任务';
+
+  @override
+  String get notificationReadArchiveSynthesis => '语音合成';
+
+  @override
+  String get notificationReadArchiveCatCatch => 'CatCatch';
+
+  @override
+  String get notificationReadArchiveTaskFlow => '任务流';
+
+  @override
+  String get notificationReadArchiveConversation => '对话';
+
+  @override
+  String get notificationReadArchiveUnknown => '通知';
+
+  @override
+  String get notificationReadArchiveSucceeded => '成功';
+
+  @override
+  String get notificationReadArchiveFailed => '失败';
+
+  @override
+  String get notificationReadArchiveOpen => '打开';
+
+  @override
+  String get notificationReadArchiveOpenUnavailable => '此通知已不再可用。';
+
+  @override
+  String notificationReadArchiveSavedCount(int count) {
+    return '已保存 $count 条通知';
+  }
+
+  @override
+  String get notificationReadArchiveClearFailed => '无法清除已读记录，请重试。';
+
+  @override
+  String notificationActiveTaskCount(int count) {
+    return '正在运行的任务：$count';
+  }
+
+  @override
+  String get assistantMarketLocalTemplates => '本地模板';
+
+  @override
+  String get assistantImportCurrentSkills => '当前技能';
+
+  @override
+  String get assistantImportNewSkills => '新技能';
+
+  @override
+  String get assistantImportNoSkills => '无技能';
+
+  @override
+  String get builtInPromptSearch => '搜索内置助手';
+
+  @override
+  String get builtInPromptCategoryAll => '全部';
+
+  @override
+  String get builtInPromptCategoryProgramming => '编程';
+
+  @override
+  String get builtInPromptCategoryLanguages => '语言';
+
+  @override
+  String get builtInPromptCategoryWriting => '写作';
+
+  @override
+  String get builtInPromptCategoryLearning => '学习';
+
+  @override
+  String get builtInPromptAlreadyAdded => '已添加';
+
+  @override
+  String get builtInPromptCreateCopy => '创建副本';
+
+  @override
+  String builtInPromptAddedSnackbar(Object name) {
+    return '已添加$name';
+  }
+
+  @override
+  String get builtInPromptAddFailed => '添加助手失败，请重试。';
+
+  @override
+  String get chatAttachmentTrayExpand => '展开附件';
+
+  @override
+  String get chatAttachmentTrayCollapse => '收起附件';
+
+  @override
+  String chatAttachmentTrayImageCount(num count) {
+    return '$count 张图片';
+  }
+
+  @override
+  String chatAttachmentTrayVideoCount(num count) {
+    return '$count 个视频';
+  }
+
+  @override
+  String chatAttachmentTrayAudioCount(num count) {
+    return '$count 个音频';
+  }
+
+  @override
+  String chatAttachmentTrayFileCount(num count) {
+    return '$count 个文件';
+  }
+
+  @override
+  String chatAttachmentTraySelected(Object count) {
+    return '已选附件 · $count';
+  }
+
+  @override
+  String get chatAttachmentDetails => '附件详情';
+
+  @override
+  String get chatSelectText => '选择文字';
+
+  @override
+  String get chatToolRead => '读取';
+
+  @override
+  String get chatToolWrite => '写入';
+
+  @override
+  String get chatToolRun => '运行';
+
+  @override
+  String get chatToolFetch => '获取';
+
+  @override
+  String get chatToolUpdateTasks => '更新待办';
+
+  @override
+  String get chatToolViewTasks => '查看待办';
+
+  @override
+  String chatTurnSteps(int count) {
+    return '$count 步';
+  }
+
+  @override
+  String chatTurnTokens(int count, String value) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$value 个 token',
+      one: '$value 个 token',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatTurnToolCalls(int count) {
+    return '$count 次工具调用';
+  }
+
+  @override
+  String chatTurnMessages(int count) {
+    return '$count 条消息';
+  }
+
+  @override
+  String chatTurnThoughts(int count) {
+    return '$count 段思考';
+  }
+
+  @override
+  String get chatFavorites => '常用';
+
+  @override
+  String get chatNoFavorites => '还没有常用模型，点击星标即可添加。';
+
+  @override
+  String get chatAllProviders => '全部供应商';
+
+  @override
+  String get chatAssistants => '我的助手';
+
+  @override
+  String get chatTopics => '话题';
+
+  @override
+  String get chatManageTopics => '管理话题';
+
+  @override
+  String get chatAddMenu => '附件与设置';
+
+  @override
+  String get chatTopicsPinned => '置顶';
+
+  @override
+  String get chatTopicsToday => '今天';
+
+  @override
+  String get chatTopicsYesterday => '昨天';
+
+  @override
+  String get chatAssistantRail => '助手侧栏';
+
+  @override
+  String get chatAssistantNames => '助手名称列表';
+
+  @override
+  String get chatDraftUnavailable => '对话已不可用，请在关闭前复制文本。';
 
   @override
   String get chatSkills => '技能';
@@ -15063,22 +15406,10 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get assistantAddTitle => '添加助手';
 
   @override
-  String get assistantBuiltInTab => '官方助手';
+  String get assistantBuiltInTab => '内置助手';
 
   @override
-  String get assistantImportTab => '链接导入';
-
-  @override
-  String get assistantMarketLocalTemplates => '本地模板';
-
-  @override
-  String get assistantImportCurrentSkills => '当前技能';
-
-  @override
-  String get assistantImportNewSkills => '新技能';
-
-  @override
-  String get assistantImportNoSkills => '无技能';
+  String get assistantImportTab => '导入助手';
 
   @override
   String get assistantBuiltInHint => '浏览可直接使用的内置助手，点击条目可预览后再添加。';
@@ -15114,38 +15445,6 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String builtInPromptViewerTitle(Object name) {
     return '提示词 · $name';
   }
-
-  @override
-  String get builtInPromptSearch => '搜索内置助手';
-
-  @override
-  String get builtInPromptCategoryAll => '全部';
-
-  @override
-  String get builtInPromptCategoryProgramming => '编程';
-
-  @override
-  String get builtInPromptCategoryLanguages => '语言';
-
-  @override
-  String get builtInPromptCategoryWriting => '写作';
-
-  @override
-  String get builtInPromptCategoryLearning => '学习';
-
-  @override
-  String get builtInPromptAlreadyAdded => '已添加';
-
-  @override
-  String get builtInPromptCreateCopy => '创建副本';
-
-  @override
-  String builtInPromptAddedSnackbar(Object name) {
-    return '已添加$name';
-  }
-
-  @override
-  String get builtInPromptAddFailed => '添加助手失败，请重试。';
 
   @override
   String get systemAssistantSettingsIntro => '默认使用对话页当前模型和内置提示词。';
@@ -15388,6 +15687,30 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get ocrImageQualitySettings => '图片画质设置';
 
   @override
+  String get ocrImageQualityAutomatic => '自动 · 无损优先';
+
+  @override
+  String get ocrImageQualityCustom => '自定义…';
+
+  @override
+  String get ocrImageCustomDimension => '最长边（像素）';
+
+  @override
+  String get ocrImageCustomQuality => '压缩质量';
+
+  @override
+  String get ocrImageCustomProcessingHint => '调整最长边和压缩质量';
+
+  @override
+  String get ocrImageQualityNewImportsOnly => '仅影响之后新导入的图片';
+
+  @override
+  String get ocrImageProcessingDefault => '图片处理默认';
+
+  @override
+  String get ocrImageProcessingFollowProvider => '跟随供应商默认';
+
+  @override
   String get ocrImageQualityStandard => '标准画质';
 
   @override
@@ -15406,7 +15729,19 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get ocrReorderAction => '排序';
 
   @override
+  String get ocrListView => '列表视图';
+
+  @override
+  String get ocrGridView => '网格视图';
+
+  @override
+  String get ocrLongPressToReorder => '长按拖动排序';
+
+  @override
   String get ocrClearAction => '清空';
+
+  @override
+  String get ocrRemoveImage => '移除图片';
 
   @override
   String ocrLegacyModelHint(Object modelId) {
@@ -15651,6 +15986,9 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   @override
   String get ocrRequestSizeHelp =>
       '可在供应商默认设置或模型覆盖值中调整请求大小，也可以切换图片画质。更改画质后，请清空并重新导入图片。';
+
+  @override
+  String get ocrShrinkCopiesAndRetry => '确认缩小副本并重试';
 
   @override
   String get ocrUsePerImageMode => '改用逐张识别';
@@ -15941,6 +16279,33 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get updateDownloadComplete => '下载完成';
 
   @override
+  String get appUpdateReadyTitle => '更新已就绪';
+
+  @override
+  String get appUpdateFailedTitle => '更新失败';
+
+  @override
+  String get appUpdateVerificationFailedTitle => '更新校验失败';
+
+  @override
+  String get appUpdateVerificationRetryAction => '重新下载';
+
+  @override
+  String get appUpdateVerificationFailedStatus => '校验失败';
+
+  @override
+  String get appUpdateOpenAction => '查看更新';
+
+  @override
+  String get appUpdateRetryAction => '重新下载';
+
+  @override
+  String get appUpdateReadyStatus => '可以安装';
+
+  @override
+  String get appUpdateFailedStatus => '下载失败';
+
+  @override
   String get updateClose => '关闭';
 
   @override
@@ -15962,7 +16327,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get updateOpenBrowser => '前往浏览器下载';
 
   @override
-  String get updateNow => '立即更新';
+  String get updateNow => '下载更新';
 
   @override
   String get updatePreviewBadge => '预览版';
@@ -15975,6 +16340,9 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get updateDownloading => '正在下载更新...';
+
+  @override
+  String get updateVerifying => '正在验证更新…';
 
   @override
   String get updateCancelDownload => '取消下载';
@@ -16292,7 +16660,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get conversationTemporaryExplanation =>
-      '开启临时模式后立即显示时间胶囊。离开对话后才开始倒计时，到达所选时长后自动删除。关闭临时模式即可保留对话。';
+      '此对话将在一小时后删除。发送消息会重新计时。关闭临时模式即可保留对话。';
 
   @override
   String get conversationEnableTemporary => '开启临时模式';
@@ -16459,40 +16827,6 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get chatAttachment => '附件';
 
   @override
-  String get chatAttachmentTrayExpand => '展开附件';
-
-  @override
-  String get chatAttachmentTrayCollapse => '收起附件';
-
-  @override
-  String chatAttachmentTrayImageCount(num count) {
-    return '$count 张图片';
-  }
-
-  @override
-  String chatAttachmentTrayVideoCount(num count) {
-    return '$count 个视频';
-  }
-
-  @override
-  String chatAttachmentTrayAudioCount(num count) {
-    return '$count 个音频';
-  }
-
-  @override
-  String chatAttachmentTrayFileCount(num count) {
-    return '$count 个文件';
-  }
-
-  @override
-  String chatAttachmentTraySelected(Object count) {
-    return '已选附件 · $count';
-  }
-
-  @override
-  String get chatAttachmentDetails => '附件详情';
-
-  @override
   String get chatMessageHint => '输入消息...';
 
   @override
@@ -16550,62 +16884,10 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get chatDeleteMessageConfirm => '确定要删除这条消息吗？此操作无法撤销。';
 
   @override
-  String get chatSelectText => '选择文字';
-
-  @override
-  String get chatToolRead => '读取';
-
-  @override
-  String get chatToolWrite => '写入';
-
-  @override
-  String get chatToolRun => '运行';
-
-  @override
-  String get chatToolFetch => '获取';
-
-  @override
-  String get chatToolUpdateTasks => '更新待办';
-
-  @override
-  String get chatToolViewTasks => '查看待办';
-
-  @override
-  String chatTurnSteps(int count) {
-    return '$count 步';
-  }
-
-  @override
-  String chatTurnTokens(int count, String value) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$value 个 token',
-      one: '$value 个 token',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String chatTurnToolCalls(int count) {
-    return '$count 次工具调用';
-  }
-
-  @override
-  String chatTurnMessages(int count) {
-    return '$count 条消息';
-  }
-
-  @override
-  String chatTurnThoughts(int count) {
-    return '$count 段思考';
-  }
-
-  @override
   String get chatThinking => '思考中';
 
   @override
-  String get chatThinkingComplete => '思考';
+  String get chatThinkingComplete => '思考完成';
 
   @override
   String get conversationDeleteOne => '确定要删除这个对话吗？此操作无法撤销。';
@@ -16764,45 +17046,6 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String chatSavedToAppFiles(String path) {
     return '已保存到应用文件：$path';
   }
-
-  @override
-  String get chatFavorites => '常用';
-
-  @override
-  String get chatNoFavorites => '还没有常用模型，点击星标即可添加。';
-
-  @override
-  String get chatAllProviders => '全部供应商';
-
-  @override
-  String get chatAssistants => '我的助手';
-
-  @override
-  String get chatTopics => '话题';
-
-  @override
-  String get chatManageTopics => '管理话题';
-
-  @override
-  String get chatAddMenu => '附件与设置';
-
-  @override
-  String get chatTopicsPinned => '置顶';
-
-  @override
-  String get chatTopicsToday => '今天';
-
-  @override
-  String get chatTopicsYesterday => '昨天';
-
-  @override
-  String get chatAssistantRail => '助手侧栏';
-
-  @override
-  String get chatAssistantNames => '助手名称列表';
-
-  @override
-  String get chatDraftUnavailable => '对话已不可用，请在关闭前复制文本。';
 
   @override
   String get chatSelectModel => '选择模型';
@@ -17051,6 +17294,11 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get chatCannotLoadFile => '无法加载文件';
 
   @override
+  String chatThinkingNumbered(int index) {
+    return '思考 $index';
+  }
+
+  @override
   String get taskFlowUiDiscardTitle => '放弃未保存的更改？';
 
   @override
@@ -17118,6 +17366,9 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get taskFlowUiInputHint => '输入文本或链接';
+
+  @override
+  String get taskFlowUiProcessingSteps => '处理步骤';
 
   @override
   String get taskFlowUiStart => '开始任务流';
@@ -17633,21 +17884,21 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get taskFlowCardContinueExecution => '继续此执行';
 
   @override
-  String get taskFlowCardRetryAsNew => '作为新执行重试';
+  String get taskFlowCardRetryAsNew => '重新运行';
 
   @override
-  String get taskFlowCheckpointTitle => '已保存的检查点';
+  String get taskFlowCheckpointTitle => '文件和已保存的结果';
 
   @override
   String taskFlowCheckpointLastSuccess(String step) {
-    return '最近成功步骤：$step';
+    return '步骤结果：$step';
   }
 
   @override
   String get taskFlowCheckpointInitialInput => '起始输入';
 
   @override
-  String get taskFlowCheckpointOutput => '已保存产物';
+  String get taskFlowCheckpointOutput => '已保存的结果';
 
   @override
   String taskFlowCheckpointMappedStep(String step) {
@@ -17666,11 +17917,42 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String taskFlowCheckpointMissingFile(String name) {
-    return '已保存的检查点“$name”不可用。您可以作为新执行重试。';
+    return '已保存的文件“$name”不可用。您可以作为新执行重试。';
   }
 
   @override
   String get taskFlowCheckpointUnknownFile => '文件';
+
+  @override
+  String get taskFlowDetails => '详情';
+
+  @override
+  String get taskFlowDetailsUnavailable => '此任务记录已不可用。';
+
+  @override
+  String get taskFlowDetailsProgress => '步骤和项目结果';
+
+  @override
+  String get taskFlowDetailsFiles => '输入和已保存文件';
+
+  @override
+  String get taskFlowTechnicalDetails => '技术信息';
+
+  @override
+  String taskFlowTechnicalIds(String executionId, String flowId) {
+    return '执行 ID：$executionId\n流程 ID：$flowId';
+  }
+
+  @override
+  String taskFlowTechnicalStatus(String status) {
+    return '状态：$status';
+  }
+
+  @override
+  String get taskFlowDetailsCopied => '已复制安全信息';
+
+  @override
+  String get taskFlowDetailsCopySafe => '复制安全信息';
 
   @override
   String get taskFlowCardDeleteRecord => '删除任务流记录';
@@ -18057,7 +18339,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   }
 
   @override
-  String get catcatchSelectResources => '请选择要下载的资源';
+  String get catcatchSelectResources => '选择资源';
 
   @override
   String get catcatchPossibleSplit => '⚠ 疑似音视频分离';
@@ -19942,11 +20224,17 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get providerChunkFixedSize => '固定大小切块';
 
   @override
+  String get providerCompressionAuto => '自动 · 无损优先';
+
+  @override
+  String get providerCompressionAutoDescription => '优先保留原音频，超出限制时尝试无损 FLAC。';
+
+  @override
   String get providerCompressionTitle => '压缩编码';
 
   @override
   String get providerCompressionHint =>
-      '启用后，通用兜底会先压缩完整 WAV；若编码文件或请求体仍超限，再切分源 PCM 并逐块编码。';
+      '启用后，通用兜底会先压缩完整 WAV；若编码文件或请求体仍超限，再切分源 PCM 并逐块编码。为限制内存占用，分片会在发送时重新编码。';
 
   @override
   String get providerCompressionMode => '压缩方式';
@@ -21922,6 +22210,27 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   }
 
   @override
+  String get asrSettingsTooltip => '设置';
+
+  @override
+  String get asrClearTooltip => '清空所选音频';
+
+  @override
+  String get asrClearTitle => '清空已选音频？';
+
+  @override
+  String get asrClearDescription => '将从本次任务中移除已选音频，原始音频仍会保留。';
+
+  @override
+  String get asrLongPressToReorder => '长按拖动排序';
+
+  @override
+  String get asrCompressionFollowProvider => '跟随供应商';
+
+  @override
+  String get asrCompressionTooltip => '本次压缩设置';
+
+  @override
   String get asrPageTitle => '音频转写';
 
   @override
@@ -22210,6 +22519,71 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String ttsTextLimitWarning(int limit) {
     return '文字超出限制（最多 $limit 字）';
   }
+
+  @override
+  String get ttsImportText => '导入文本';
+
+  @override
+  String get ttsPaste => '粘贴文本';
+
+  @override
+  String get ttsImportTextFiles => '导入 TXT 或 Markdown 文件';
+
+  @override
+  String get ttsClipboardEmpty => '剪贴板中没有文本。';
+
+  @override
+  String ttsTextImportFailed(String details) {
+    return '文本导入失败：$details';
+  }
+
+  @override
+  String get ttsLongPressToSort => '长按拖动排序';
+
+  @override
+  String get ttsReplaceText => '替换正文';
+
+  @override
+  String get ttsAppendText => '追加到末尾';
+
+  @override
+  String get ttsReplaceTextConfirm => '要用导入的文件替换当前转换文本吗？';
+
+  @override
+  String get ttsClearDraft => '清空草稿';
+
+  @override
+  String get ttsClearDraftConfirm => '将清空标题、转换文本、语气指令和自定义参数值，不会删除已保存的音频文件。';
+
+  @override
+  String get ttsRemoveImportedFile => '移除文件';
+
+  @override
+  String get ttsKeepCurrentText => '保留当前正文';
+
+  @override
+  String get ttsReplaceAfterPicking => '选择文件后确认替换';
+
+  @override
+  String get ttsImportTextDescription => '选择一个或多个文本文件';
+
+  @override
+  String get ttsPasteTextDescription => '将剪贴板文本追加到末尾';
+
+  @override
+  String get ttsTextImportUnsupportedFile => '不支持此文件类型，请选择 TXT 或 Markdown 文件。';
+
+  @override
+  String get ttsTextImportEmpty => '文本文件为空。';
+
+  @override
+  String get ttsTextImportInvalidEncoding => '文件不是有效的 UTF-8 编码。';
+
+  @override
+  String get ttsTextImportTooLarge => '文件或所选文件总大小超过 10 MB 上限。';
+
+  @override
+  String get ttsTextImportReadError => '无法读取文件，请重新选择。';
 
   @override
   String get ttsSynthesisConfig => '合成配置';
@@ -24071,6 +24445,12 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   }
 
   @override
+  String get errorOperationFailed => '操作未能完成。';
+
+  @override
+  String get errorOperationFailedTryAgain => '操作未能完成，请重试。';
+
+  @override
   String galleryCameraFailed(String error) {
     return '拍照失败：$error';
   }
@@ -24648,6 +25028,36 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String notificationTaskFailedBody(String title, String error) {
     return '$title 失败：$error';
   }
+
+  @override
+  String notificationGroupSummary(
+    String typeLabel,
+    int completedCount,
+    int failedCount,
+  ) {
+    return '$typeLabel：完成 $completedCount 项，失败 $failedCount 项';
+  }
+
+  @override
+  String get notificationSystemTypeTask => '任务';
+
+  @override
+  String get notificationSystemTypeSynthesis => '语音合成';
+
+  @override
+  String get notificationSystemTypeDownload => '下载';
+
+  @override
+  String get notificationSystemTypeFlow => '工作流';
+
+  @override
+  String get notificationSystemTypeConversation => '对话';
+
+  @override
+  String get notificationSystemTypeUnknown => '任务';
+
+  @override
+  String get notificationTaskFlowInterrupted => '此流程已中断，需要手动恢复。';
 
   @override
   String get notificationUnknownError => '未知错误';
@@ -27113,6 +27523,282 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get mermaidWorkspaceReadmodel => '读取模型';
+
+  @override
+  String get systemNotificationsTitle => '系统通知';
+
+  @override
+  String get systemNotificationsDescription =>
+      'Stroom 在后台运行或应用内通知关闭时，通过系统发送提醒。';
+
+  @override
+  String get notificationInboxHeading => '未读通知';
+
+  @override
+  String get notificationInboxRead => '已读';
+
+  @override
+  String get notificationInboxReadAll => '全部已读';
+
+  @override
+  String get notificationInboxOpenTask => '打开任务';
+
+  @override
+  String get notificationConversationReplySuccess => '助手已回复';
+
+  @override
+  String get notificationConversationReplyFailed => '回复失败';
+
+  @override
+  String get notificationInboxOpenConversation => '打开对话';
+
+  @override
+  String get notificationInboxOpenResult => '打开结果';
+
+  @override
+  String get notificationInboxPreview => '预览通知流程';
+
+  @override
+  String get notificationInboxNewItems => '有新通知';
+
+  @override
+  String get notificationSettingsInAppSection => '应用内通知';
+
+  @override
+  String get notificationSettingsInAppTitle => '在 Stroom 中显示任务更新';
+
+  @override
+  String get notificationSettingsInAppDescription => '在应用内以灵动岛、悬浮球和未读列表显示任务更新。';
+
+  @override
+  String get notificationReadArchiveTitle => '已读记录';
+
+  @override
+  String get notificationReadArchiveEmpty => '暂无已读通知。';
+
+  @override
+  String get notificationReadArchiveClear => '清除记录';
+
+  @override
+  String get notificationReadArchiveClearTitle => '清除已读记录？';
+
+  @override
+  String get notificationReadArchiveClearMessage => '这将删除所有已保存的已读通知记录。';
+
+  @override
+  String get notificationReadArchiveCancel => '取消';
+
+  @override
+  String get notificationReadArchiveTask => '任务';
+
+  @override
+  String get notificationReadArchiveSynthesis => '语音合成';
+
+  @override
+  String get notificationReadArchiveCatCatch => 'CatCatch';
+
+  @override
+  String get notificationReadArchiveTaskFlow => '任务流';
+
+  @override
+  String get notificationReadArchiveConversation => '对话';
+
+  @override
+  String get notificationReadArchiveUnknown => '通知';
+
+  @override
+  String get notificationReadArchiveSucceeded => '成功';
+
+  @override
+  String get notificationReadArchiveFailed => '失败';
+
+  @override
+  String get notificationReadArchiveOpen => '打开';
+
+  @override
+  String get notificationReadArchiveOpenUnavailable => '此通知已不再可用。';
+
+  @override
+  String notificationReadArchiveSavedCount(int count) {
+    return '已保存 $count 条通知';
+  }
+
+  @override
+  String get notificationReadArchiveClearFailed => '无法清除已读记录，请重试。';
+
+  @override
+  String notificationActiveTaskCount(int count) {
+    return '正在运行的任务：$count';
+  }
+
+  @override
+  String get assistantMarketLocalTemplates => '本地模板';
+
+  @override
+  String get assistantImportCurrentSkills => '当前技能';
+
+  @override
+  String get assistantImportNewSkills => '新技能';
+
+  @override
+  String get assistantImportNoSkills => '无技能';
+
+  @override
+  String get builtInPromptSearch => '搜索内置助手';
+
+  @override
+  String get builtInPromptCategoryAll => '全部';
+
+  @override
+  String get builtInPromptCategoryProgramming => '编程';
+
+  @override
+  String get builtInPromptCategoryLanguages => '语言';
+
+  @override
+  String get builtInPromptCategoryWriting => '写作';
+
+  @override
+  String get builtInPromptCategoryLearning => '学习';
+
+  @override
+  String get builtInPromptAlreadyAdded => '已添加';
+
+  @override
+  String get builtInPromptCreateCopy => '创建副本';
+
+  @override
+  String builtInPromptAddedSnackbar(Object name) {
+    return '已添加$name';
+  }
+
+  @override
+  String get builtInPromptAddFailed => '添加助手失败，请重试。';
+
+  @override
+  String get chatAttachmentTrayExpand => '展开附件';
+
+  @override
+  String get chatAttachmentTrayCollapse => '收起附件';
+
+  @override
+  String chatAttachmentTrayImageCount(num count) {
+    return '$count 张图片';
+  }
+
+  @override
+  String chatAttachmentTrayVideoCount(num count) {
+    return '$count 个视频';
+  }
+
+  @override
+  String chatAttachmentTrayAudioCount(num count) {
+    return '$count 个音频';
+  }
+
+  @override
+  String chatAttachmentTrayFileCount(num count) {
+    return '$count 个文件';
+  }
+
+  @override
+  String chatAttachmentTraySelected(Object count) {
+    return '已选附件 · $count';
+  }
+
+  @override
+  String get chatAttachmentDetails => '附件详情';
+
+  @override
+  String get chatSelectText => '选择文字';
+
+  @override
+  String get chatToolRead => '读取';
+
+  @override
+  String get chatToolWrite => '写入';
+
+  @override
+  String get chatToolRun => '运行';
+
+  @override
+  String get chatToolFetch => '获取';
+
+  @override
+  String get chatToolUpdateTasks => '更新待办';
+
+  @override
+  String get chatToolViewTasks => '查看待办';
+
+  @override
+  String chatTurnSteps(int count) {
+    return '$count 步';
+  }
+
+  @override
+  String chatTurnTokens(int count, String value) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$value 个 token',
+      one: '$value 个 token',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatTurnToolCalls(int count) {
+    return '$count 次工具调用';
+  }
+
+  @override
+  String chatTurnMessages(int count) {
+    return '$count 条消息';
+  }
+
+  @override
+  String chatTurnThoughts(int count) {
+    return '$count 段思考';
+  }
+
+  @override
+  String get chatFavorites => '常用';
+
+  @override
+  String get chatNoFavorites => '还没有常用模型，点击星标即可添加。';
+
+  @override
+  String get chatAllProviders => '全部供应商';
+
+  @override
+  String get chatAssistants => '我的助手';
+
+  @override
+  String get chatTopics => '话题';
+
+  @override
+  String get chatManageTopics => '管理话题';
+
+  @override
+  String get chatAddMenu => '附件与设置';
+
+  @override
+  String get chatTopicsPinned => '置顶';
+
+  @override
+  String get chatTopicsToday => '今天';
+
+  @override
+  String get chatTopicsYesterday => '昨天';
+
+  @override
+  String get chatAssistantRail => '助手侧栏';
+
+  @override
+  String get chatAssistantNames => '助手名称列表';
+
+  @override
+  String get chatDraftUnavailable => '对话已不可用，请在关闭前复制文本。';
 
   @override
   String get chatSkills => '技能';

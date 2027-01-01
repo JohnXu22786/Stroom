@@ -17,7 +17,7 @@ extension ChatServiceStreamingExt on ChatService {
     String userMessage, {
     required List<ChatMessage> history,
     bool reasoning = false,
-    String reasoningEffort = 'medium',
+    String reasoningEffort = '',
     Map<String, String> reasoningParamValues = const {},
     Map<String, String>? customParamValues,
   }) {
@@ -36,7 +36,6 @@ extension ChatServiceStreamingExt on ChatService {
     late final StreamController<String> controller;
     controller = StreamController<String>(
       onCancel: () {
-        debugPrint('ChatService: stream cancelled');
         cancelToken.cancel();
         if (identical(_cancelToken, cancelToken)) {
           _cancelToken = null;
@@ -50,7 +49,6 @@ extension ChatServiceStreamingExt on ChatService {
 
     final extraParams = _buildExtraParams(
       reasoning: reasoning,
-      reasoningEffort: reasoningEffort,
       reasoningParamValues: reasoningParamValues,
       customParamValues: customParamValues,
     );
@@ -112,7 +110,8 @@ extension ChatServiceStreamingExt on ChatService {
                 if (_effectiveTemperature != null)
                   'temperature': _effectiveTemperature,
                 if (reasoning)
-                  'reasoning': {'effort': reasoningEffort, 'summary': 'auto'},
+                  if (reasoningEffort.isNotEmpty)
+                    'reasoning': {'effort': reasoningEffort},
                 'stream': true,
                 ...extraParams,
               }
@@ -133,8 +132,7 @@ extension ChatServiceStreamingExt on ChatService {
           requestLimit,
           _protocol.name == 'anthropic' ? 'Anthropic' : 'OpenAI',
         );
-        _streamSubscription =
-            retryRateLimitedStream<AIStreamEvent>(
+        _streamSubscription = retryRateLimitedStream<AIStreamEvent>(
           () => _provider.chatStream(
             apiMessages,
             model: _modelConfig!.modelId,
@@ -182,7 +180,6 @@ extension ChatServiceStreamingExt on ChatService {
             if (identical(_cancelToken, cancelToken)) {
               _streamSubscription = null;
             }
-            debugPrint('ChatService stream error: $error');
             _lastResponseData = _provider.lastResponseData;
             if (!controller.isClosed) {
               controller.addError(error);
@@ -214,7 +211,7 @@ extension ChatServiceStreamingExt on ChatService {
     required List<ChatMessage> history,
     RequestContentCache? contentCache,
     bool reasoning = false,
-    String reasoningEffort = 'medium',
+    String reasoningEffort = '',
     Map<String, String> reasoningParamValues = const {},
     Map<String, String>? customParamValues,
     List<ToolDefinition> tools = const [],
@@ -278,7 +275,6 @@ extension ChatServiceStreamingExt on ChatService {
 
     final extraParams = _buildExtraParams(
       reasoning: reasoning,
-      reasoningEffort: reasoningEffort,
       reasoningParamValues: reasoningParamValues,
       customParamValues: customParamValues,
     );
@@ -357,7 +353,8 @@ extension ChatServiceStreamingExt on ChatService {
                   'temperature': _effectiveTemperature,
                 if (toolDefs.isNotEmpty) 'tools': toolDefs,
                 if (reasoning)
-                  'reasoning': {'effort': reasoningEffort, 'summary': 'auto'},
+                  if (reasoningEffort.isNotEmpty)
+                    'reasoning': {'effort': reasoningEffort},
                 'stream': true,
                 ...extraParams,
               }
@@ -438,8 +435,7 @@ extension ChatServiceStreamingExt on ChatService {
           Object? roundStreamError;
           // 上限内的每一轮工具都保持可用（与 AI SDK stepCountIs 语义一致：
           // 所有 step 均携带 tools，达限即停，无额外"收尾轮"）。
-          _streamSubscription =
-              retryRateLimitedStream<AIStreamEvent>(
+          _streamSubscription = retryRateLimitedStream<AIStreamEvent>(
             () => _provider.chatStream(
               messages,
               model: _modelConfig!.modelId,
@@ -541,7 +537,6 @@ extension ChatServiceStreamingExt on ChatService {
             onError: (Object error) {
               _streamSubscription = null;
               roundStreamError = error;
-              debugPrint('ChatService stream error: $error');
               _lastResponseData = _provider.lastResponseData;
               if (!controller.isClosed) {
                 controller.addError(error);
@@ -627,7 +622,7 @@ extension ChatServiceStreamingExt on ChatService {
             } catch (e) {
               AppLogService.warning(
                 'ChatService',
-                '解析工具调用参数失败: $name, 参数: $rawArgs: $e',
+                'Tool call arguments could not be decoded',
               );
             }
 

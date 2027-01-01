@@ -1,7 +1,10 @@
 import 'dart:typed_data';
 import 'dart:ui' as ui;
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:flutter/material.dart';
+import '../widgets/island_feedback.dart';
+import '../widgets/notification_ball_avoidance.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:extended_image/extended_image.dart';
 
@@ -57,14 +60,15 @@ class _ExtendedImageEditorPageState extends State<ExtendedImageEditorPage> {
 
   Future<void> _onSave() async {
     if (_isProcessing || _isClosing) return;
+    final feedback = StroomFeedback.capture(context);
+    final strings = AppLocalizations.of(context)!;
 
     final editorState = _editorKey.currentState;
     if (editorState == null) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(AppLocalizations.of(context)!.imageEditorNotReady),
-          ),
+        feedback.show(
+          kind: IslandFeedbackKind.warning,
+          content: Text(strings.imageEditorNotReady),
         );
       }
       return;
@@ -104,13 +108,9 @@ class _ExtendedImageEditorPageState extends State<ExtendedImageEditorPage> {
     } catch (e) {
       debugPrint('ExtendedImageEditor save error: $e');
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppLocalizations.of(context)!
-                .imageEditorProcessingFailed(e.toString()),
-          ),
-        ),
+      feedback.show(
+        kind: IslandFeedbackKind.error,
+        content: Text(strings.imageEditorProcessingFailed(e.toString())),
       );
       // Stay on the page and unlock it so the user can retry or close.
       setState(() => _isProcessing = false);
@@ -224,61 +224,63 @@ class _ExtendedImageEditorPageState extends State<ExtendedImageEditorPage> {
               ),
           ],
         ),
-        bottomNavigationBar: Container(
-          color: Colors.black,
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.of(context).padding.bottom + 8,
-            top: 8,
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: _buildToolButton(
-                  icon: Icons.rotate_left,
-                  label: AppLocalizations.of(context)!.imageEditorRotateLeft,
-                  onTap: (_isProcessing || _isClosing)
-                      ? null
-                      : () {
-                          _editorKey.currentState?.rotate(degree: -90);
-                        },
+        bottomNavigationBar: NotificationAvoidanceObstacle(
+          child: Container(
+            color: Colors.black,
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.of(context).padding.bottom + 8,
+              top: 8,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _buildToolButton(
+                    icon: Icons.rotate_left,
+                    label: AppLocalizations.of(context)!.imageEditorRotateLeft,
+                    onTap: (_isProcessing || _isClosing)
+                        ? null
+                        : () {
+                            _editorKey.currentState?.rotate(degree: -90);
+                          },
+                  ),
                 ),
-              ),
-              Expanded(
-                child: _buildToolButton(
-                  icon: Icons.rotate_right,
-                  label: AppLocalizations.of(context)!.imageEditorRotateRight,
-                  onTap: (_isProcessing || _isClosing)
-                      ? null
-                      : () {
-                          _editorKey.currentState?.rotate(degree: 90);
-                        },
+                Expanded(
+                  child: _buildToolButton(
+                    icon: Icons.rotate_right,
+                    label: AppLocalizations.of(context)!.imageEditorRotateRight,
+                    onTap: (_isProcessing || _isClosing)
+                        ? null
+                        : () {
+                            _editorKey.currentState?.rotate(degree: 90);
+                          },
+                  ),
                 ),
-              ),
-              Expanded(
-                child: _buildToolButton(
-                  icon: Icons.flip,
-                  label: AppLocalizations.of(context)!.imageEditorFlip,
-                  onTap: (_isProcessing || _isClosing)
-                      ? null
-                      : () {
-                          _editorKey.currentState?.flip();
-                        },
+                Expanded(
+                  child: _buildToolButton(
+                    icon: Icons.flip,
+                    label: AppLocalizations.of(context)!.imageEditorFlip,
+                    onTap: (_isProcessing || _isClosing)
+                        ? null
+                        : () {
+                            _editorKey.currentState?.flip();
+                          },
+                  ),
                 ),
-              ),
-              Expanded(
-                child: _buildToolButton(
-                  icon: Icons.crop,
-                  label: AppLocalizations.of(context)!.imageEditorCrop,
-                  onTap: (_isProcessing || _isClosing)
-                      ? null
-                      : () {
-                          // Cropping is always active in editor mode — this
-                          // button is informational; the user can drag crop
-                          // handles directly.
-                        },
+                Expanded(
+                  child: _buildToolButton(
+                    icon: Icons.crop,
+                    label: AppLocalizations.of(context)!.imageEditorCrop,
+                    onTap: (_isProcessing || _isClosing)
+                        ? null
+                        : () {
+                            // Cropping is always active in editor mode — this
+                            // button is informational; the user can drag crop
+                            // handles directly.
+                          },
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -320,7 +322,7 @@ class _ExtendedImageEditorPageState extends State<ExtendedImageEditorPage> {
 /// Runs the crop/rotate/flip pipeline and returns the processed bytes.
 ///
 /// Throws on failure — the caller decides how to surface it (the editor
-/// page shows a snackbar). [decodedSource] is the full-resolution display
+/// page shows island feedback). [decodedSource] is the full-resolution display
 /// frame for [rawData]. A clone keeps it alive without taking ownership.
 ///
 /// 需要重编码时：JPEG 照片源 → 质量 90 的 JPEG；其余源 → 无损 PNG

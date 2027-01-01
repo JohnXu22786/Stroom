@@ -454,38 +454,14 @@ abstract class AppLocalizations {
   /// No description provided for @assistantBuiltInTab.
   ///
   /// In en, this message translates to:
-  /// **'Official assistants'**
+  /// **'Built-in'**
   String get assistantBuiltInTab;
 
   /// No description provided for @assistantImportTab.
   ///
   /// In en, this message translates to:
-  /// **'Link import'**
+  /// **'Import'**
   String get assistantImportTab;
-
-  /// No description provided for @assistantMarketLocalTemplates.
-  ///
-  /// In en, this message translates to:
-  /// **'Local templates'**
-  String get assistantMarketLocalTemplates;
-
-  /// No description provided for @assistantImportCurrentSkills.
-  ///
-  /// In en, this message translates to:
-  /// **'Current skills'**
-  String get assistantImportCurrentSkills;
-
-  /// No description provided for @assistantImportNewSkills.
-  ///
-  /// In en, this message translates to:
-  /// **'New skills'**
-  String get assistantImportNewSkills;
-
-  /// No description provided for @assistantImportNoSkills.
-  ///
-  /// In en, this message translates to:
-  /// **'No skills'**
-  String get assistantImportNoSkills;
 
   /// No description provided for @assistantBuiltInHint.
   ///
@@ -552,66 +528,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Prompt · {name}'**
   String builtInPromptViewerTitle(Object name);
-
-  /// No description provided for @builtInPromptSearch.
-  ///
-  /// In en, this message translates to:
-  /// **'Search built-in assistants'**
-  String get builtInPromptSearch;
-
-  /// No description provided for @builtInPromptCategoryAll.
-  ///
-  /// In en, this message translates to:
-  /// **'All'**
-  String get builtInPromptCategoryAll;
-
-  /// No description provided for @builtInPromptCategoryProgramming.
-  ///
-  /// In en, this message translates to:
-  /// **'Programming'**
-  String get builtInPromptCategoryProgramming;
-
-  /// No description provided for @builtInPromptCategoryLanguages.
-  ///
-  /// In en, this message translates to:
-  /// **'Languages'**
-  String get builtInPromptCategoryLanguages;
-
-  /// No description provided for @builtInPromptCategoryWriting.
-  ///
-  /// In en, this message translates to:
-  /// **'Writing'**
-  String get builtInPromptCategoryWriting;
-
-  /// No description provided for @builtInPromptCategoryLearning.
-  ///
-  /// In en, this message translates to:
-  /// **'Learning'**
-  String get builtInPromptCategoryLearning;
-
-  /// No description provided for @builtInPromptAlreadyAdded.
-  ///
-  /// In en, this message translates to:
-  /// **'Added'**
-  String get builtInPromptAlreadyAdded;
-
-  /// No description provided for @builtInPromptCreateCopy.
-  ///
-  /// In en, this message translates to:
-  /// **'Create a copy'**
-  String get builtInPromptCreateCopy;
-
-  /// No description provided for @builtInPromptAddedSnackbar.
-  ///
-  /// In en, this message translates to:
-  /// **'Added {name}'**
-  String builtInPromptAddedSnackbar(Object name);
-
-  /// No description provided for @builtInPromptAddFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Could not add assistant. Try again.'**
-  String get builtInPromptAddFailed;
 
   /// No description provided for @systemAssistantSettingsIntro.
   ///
@@ -1033,6 +949,54 @@ abstract class AppLocalizations {
   /// **'Image quality settings'**
   String get ocrImageQualitySettings;
 
+  /// No description provided for @ocrImageQualityAutomatic.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic · lossless first'**
+  String get ocrImageQualityAutomatic;
+
+  /// No description provided for @ocrImageQualityCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom…'**
+  String get ocrImageQualityCustom;
+
+  /// No description provided for @ocrImageCustomDimension.
+  ///
+  /// In en, this message translates to:
+  /// **'Maximum edge (pixels)'**
+  String get ocrImageCustomDimension;
+
+  /// No description provided for @ocrImageCustomQuality.
+  ///
+  /// In en, this message translates to:
+  /// **'Compression quality'**
+  String get ocrImageCustomQuality;
+
+  /// No description provided for @ocrImageCustomProcessingHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Adjust the maximum edge and compression quality'**
+  String get ocrImageCustomProcessingHint;
+
+  /// No description provided for @ocrImageQualityNewImportsOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Applies to newly imported images only'**
+  String get ocrImageQualityNewImportsOnly;
+
+  /// No description provided for @ocrImageProcessingDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Default image processing'**
+  String get ocrImageProcessingDefault;
+
+  /// No description provided for @ocrImageProcessingFollowProvider.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow provider default'**
+  String get ocrImageProcessingFollowProvider;
+
   /// No description provided for @ocrImageQualityStandard.
   ///
   /// In en, this message translates to:
@@ -1069,11 +1033,35 @@ abstract class AppLocalizations {
   /// **'Reorder'**
   String get ocrReorderAction;
 
+  /// No description provided for @ocrListView.
+  ///
+  /// In en, this message translates to:
+  /// **'List view'**
+  String get ocrListView;
+
+  /// No description provided for @ocrGridView.
+  ///
+  /// In en, this message translates to:
+  /// **'Grid view'**
+  String get ocrGridView;
+
+  /// No description provided for @ocrLongPressToReorder.
+  ///
+  /// In en, this message translates to:
+  /// **'Long press and drag to reorder'**
+  String get ocrLongPressToReorder;
+
   /// No description provided for @ocrClearAction.
   ///
   /// In en, this message translates to:
   /// **'Clear'**
   String get ocrClearAction;
+
+  /// No description provided for @ocrRemoveImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove image'**
+  String get ocrRemoveImage;
 
   /// No description provided for @ocrLegacyModelHint.
   ///
@@ -1458,6 +1446,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Adjust the request size in provider defaults or model overrides, or choose a different image quality. After changing quality, clear and import the images again.'**
   String get ocrRequestSizeHelp;
+
+  /// No description provided for @ocrShrinkCopiesAndRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Create smaller copies and retry'**
+  String get ocrShrinkCopiesAndRetry;
 
   /// No description provided for @ocrUsePerImageMode.
   ///
@@ -1981,6 +1975,60 @@ abstract class AppLocalizations {
   /// **'Download complete'**
   String get updateDownloadComplete;
 
+  /// No description provided for @appUpdateReadyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update ready'**
+  String get appUpdateReadyTitle;
+
+  /// No description provided for @appUpdateFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update failed'**
+  String get appUpdateFailedTitle;
+
+  /// No description provided for @appUpdateVerificationFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update verification failed'**
+  String get appUpdateVerificationFailedTitle;
+
+  /// No description provided for @appUpdateVerificationRetryAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Download again'**
+  String get appUpdateVerificationRetryAction;
+
+  /// No description provided for @appUpdateVerificationFailedStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Update verification failed'**
+  String get appUpdateVerificationFailedStatus;
+
+  /// No description provided for @appUpdateOpenAction.
+  ///
+  /// In en, this message translates to:
+  /// **'View update'**
+  String get appUpdateOpenAction;
+
+  /// No description provided for @appUpdateRetryAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry download'**
+  String get appUpdateRetryAction;
+
+  /// No description provided for @appUpdateReadyStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready to install'**
+  String get appUpdateReadyStatus;
+
+  /// No description provided for @appUpdateFailedStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Download failed'**
+  String get appUpdateFailedStatus;
+
   /// No description provided for @updateClose.
   ///
   /// In en, this message translates to:
@@ -2026,7 +2074,7 @@ abstract class AppLocalizations {
   /// No description provided for @updateNow.
   ///
   /// In en, this message translates to:
-  /// **'Update now'**
+  /// **'Download update'**
   String get updateNow;
 
   /// No description provided for @updatePreviewBadge.
@@ -2052,6 +2100,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Downloading update…'**
   String get updateDownloading;
+
+  /// No description provided for @updateVerifying.
+  ///
+  /// In en, this message translates to:
+  /// **'Verifying update…'**
+  String get updateVerifying;
 
   /// No description provided for @updateCancelDownload.
   ///
@@ -2602,7 +2656,7 @@ abstract class AppLocalizations {
   /// No description provided for @conversationTemporaryExplanation.
   ///
   /// In en, this message translates to:
-  /// **'A timer capsule appears as soon as temporary mode is enabled. The countdown starts only after you leave the conversation, and it is deleted when the selected duration ends. Turn off temporary mode to keep it.'**
+  /// **'This conversation will be deleted after one hour. Sending a message restarts the timer. Turn off temporary mode to keep it.'**
   String get conversationTemporaryExplanation;
 
   /// No description provided for @conversationEnableTemporary.
@@ -2911,54 +2965,6 @@ abstract class AppLocalizations {
   /// **'Attachment'**
   String get chatAttachment;
 
-  /// No description provided for @chatAttachmentTrayExpand.
-  ///
-  /// In en, this message translates to:
-  /// **'Expand attachments'**
-  String get chatAttachmentTrayExpand;
-
-  /// No description provided for @chatAttachmentTrayCollapse.
-  ///
-  /// In en, this message translates to:
-  /// **'Collapse attachments'**
-  String get chatAttachmentTrayCollapse;
-
-  /// No description provided for @chatAttachmentTrayImageCount.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, one{{count} image} other{{count} images}}'**
-  String chatAttachmentTrayImageCount(num count);
-
-  /// No description provided for @chatAttachmentTrayVideoCount.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, one{{count} video} other{{count} videos}}'**
-  String chatAttachmentTrayVideoCount(num count);
-
-  /// No description provided for @chatAttachmentTrayAudioCount.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, one{{count} audio file} other{{count} audio files}}'**
-  String chatAttachmentTrayAudioCount(num count);
-
-  /// No description provided for @chatAttachmentTrayFileCount.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, one{{count} file} other{{count} files}}'**
-  String chatAttachmentTrayFileCount(num count);
-
-  /// No description provided for @chatAttachmentTraySelected.
-  ///
-  /// In en, this message translates to:
-  /// **'Selected attachments · {count}'**
-  String chatAttachmentTraySelected(Object count);
-
-  /// No description provided for @chatAttachmentDetails.
-  ///
-  /// In en, this message translates to:
-  /// **'Attachment details'**
-  String get chatAttachmentDetails;
-
   /// No description provided for @chatMessageHint.
   ///
   /// In en, this message translates to:
@@ -3072,78 +3078,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Delete this message? This cannot be undone.'**
   String get chatDeleteMessageConfirm;
-
-  /// No description provided for @chatSelectText.
-  ///
-  /// In en, this message translates to:
-  /// **'Select text'**
-  String get chatSelectText;
-
-  /// No description provided for @chatToolRead.
-  ///
-  /// In en, this message translates to:
-  /// **'Read'**
-  String get chatToolRead;
-
-  /// No description provided for @chatToolWrite.
-  ///
-  /// In en, this message translates to:
-  /// **'Write'**
-  String get chatToolWrite;
-
-  /// No description provided for @chatToolRun.
-  ///
-  /// In en, this message translates to:
-  /// **'Run'**
-  String get chatToolRun;
-
-  /// No description provided for @chatToolFetch.
-  ///
-  /// In en, this message translates to:
-  /// **'Fetch'**
-  String get chatToolFetch;
-
-  /// No description provided for @chatToolUpdateTasks.
-  ///
-  /// In en, this message translates to:
-  /// **'Update tasks'**
-  String get chatToolUpdateTasks;
-
-  /// No description provided for @chatToolViewTasks.
-  ///
-  /// In en, this message translates to:
-  /// **'View tasks'**
-  String get chatToolViewTasks;
-
-  /// No description provided for @chatTurnSteps.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 step} other{{count} steps}}'**
-  String chatTurnSteps(int count);
-
-  /// No description provided for @chatTurnTokens.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{{value} token} other{{value} tokens}}'**
-  String chatTurnTokens(int count, String value);
-
-  /// No description provided for @chatTurnToolCalls.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 tool call} other{{count} tool calls}}'**
-  String chatTurnToolCalls(int count);
-
-  /// No description provided for @chatTurnMessages.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 message} other{{count} messages}}'**
-  String chatTurnMessages(int count);
-
-  /// No description provided for @chatTurnThoughts.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 thought} other{{count} thoughts}}'**
-  String chatTurnThoughts(int count);
 
   /// No description provided for @chatThinking.
   ///
@@ -3388,84 +3322,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Saved to app files: {path}'**
   String chatSavedToAppFiles(String path);
-
-  /// No description provided for @chatFavorites.
-  ///
-  /// In en, this message translates to:
-  /// **'Favorites'**
-  String get chatFavorites;
-
-  /// No description provided for @chatNoFavorites.
-  ///
-  /// In en, this message translates to:
-  /// **'No favorites yet. Star a model to add it here.'**
-  String get chatNoFavorites;
-
-  /// No description provided for @chatAllProviders.
-  ///
-  /// In en, this message translates to:
-  /// **'All providers'**
-  String get chatAllProviders;
-
-  /// No description provided for @chatAssistants.
-  ///
-  /// In en, this message translates to:
-  /// **'Assistants'**
-  String get chatAssistants;
-
-  /// No description provided for @chatTopics.
-  ///
-  /// In en, this message translates to:
-  /// **'Topics'**
-  String get chatTopics;
-
-  /// No description provided for @chatManageTopics.
-  ///
-  /// In en, this message translates to:
-  /// **'Manage topics'**
-  String get chatManageTopics;
-
-  /// No description provided for @chatAddMenu.
-  ///
-  /// In en, this message translates to:
-  /// **'Attachments and settings'**
-  String get chatAddMenu;
-
-  /// No description provided for @chatTopicsPinned.
-  ///
-  /// In en, this message translates to:
-  /// **'Pinned'**
-  String get chatTopicsPinned;
-
-  /// No description provided for @chatTopicsToday.
-  ///
-  /// In en, this message translates to:
-  /// **'Today'**
-  String get chatTopicsToday;
-
-  /// No description provided for @chatTopicsYesterday.
-  ///
-  /// In en, this message translates to:
-  /// **'Yesterday'**
-  String get chatTopicsYesterday;
-
-  /// No description provided for @chatAssistantRail.
-  ///
-  /// In en, this message translates to:
-  /// **'Assistant sidebar'**
-  String get chatAssistantRail;
-
-  /// No description provided for @chatAssistantNames.
-  ///
-  /// In en, this message translates to:
-  /// **'Assistant names'**
-  String get chatAssistantNames;
-
-  /// No description provided for @chatDraftUnavailable.
-  ///
-  /// In en, this message translates to:
-  /// **'Conversation unavailable. Copy your text before closing.'**
-  String get chatDraftUnavailable;
 
   /// No description provided for @chatSelectModel.
   ///
@@ -3920,6 +3776,12 @@ abstract class AppLocalizations {
   /// **'Unable to load file'**
   String get chatCannotLoadFile;
 
+  /// Label for a numbered reasoning section
+  ///
+  /// In en, this message translates to:
+  /// **'Thinking {index}'**
+  String chatThinkingNumbered(int index);
+
   /// No description provided for @taskFlowUiDiscardTitle.
   ///
   /// In en, this message translates to:
@@ -4045,6 +3907,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Enter text or a link'**
   String get taskFlowUiInputHint;
+
+  /// No description provided for @taskFlowUiProcessingSteps.
+  ///
+  /// In en, this message translates to:
+  /// **'Processing steps'**
+  String get taskFlowUiProcessingSteps;
 
   /// No description provided for @taskFlowUiStart.
   ///
@@ -4931,19 +4799,19 @@ abstract class AppLocalizations {
   /// No description provided for @taskFlowCardRetryAsNew.
   ///
   /// In en, this message translates to:
-  /// **'Retry as new execution'**
+  /// **'Run again'**
   String get taskFlowCardRetryAsNew;
 
   /// No description provided for @taskFlowCheckpointTitle.
   ///
   /// In en, this message translates to:
-  /// **'Saved checkpoints'**
+  /// **'Files and saved results'**
   String get taskFlowCheckpointTitle;
 
   /// No description provided for @taskFlowCheckpointLastSuccess.
   ///
   /// In en, this message translates to:
-  /// **'Last successful step: {step}'**
+  /// **'Step result: {step}'**
   String taskFlowCheckpointLastSuccess(String step);
 
   /// No description provided for @taskFlowCheckpointInitialInput.
@@ -4979,7 +4847,7 @@ abstract class AppLocalizations {
   /// No description provided for @taskFlowCheckpointMissingFile.
   ///
   /// In en, this message translates to:
-  /// **'Saved checkpoint “{name}” is unavailable. You can retry as a new execution.'**
+  /// **'Saved file “{name}” is unavailable. You can retry as a new execution.'**
   String taskFlowCheckpointMissingFile(String name);
 
   /// No description provided for @taskFlowCheckpointUnknownFile.
@@ -4987,6 +4855,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'file'**
   String get taskFlowCheckpointUnknownFile;
+
+  /// No description provided for @taskFlowDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get taskFlowDetails;
+
+  /// No description provided for @taskFlowDetailsUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This task record is no longer available.'**
+  String get taskFlowDetailsUnavailable;
+
+  /// No description provided for @taskFlowDetailsProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Steps and item results'**
+  String get taskFlowDetailsProgress;
+
+  /// No description provided for @taskFlowDetailsFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Inputs and saved files'**
+  String get taskFlowDetailsFiles;
+
+  /// No description provided for @taskFlowTechnicalDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Technical details'**
+  String get taskFlowTechnicalDetails;
+
+  /// No description provided for @taskFlowTechnicalIds.
+  ///
+  /// In en, this message translates to:
+  /// **'Execution ID: {executionId}\nFlow ID: {flowId}'**
+  String taskFlowTechnicalIds(String executionId, String flowId);
+
+  /// No description provided for @taskFlowTechnicalStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Status: {status}'**
+  String taskFlowTechnicalStatus(String status);
+
+  /// No description provided for @taskFlowDetailsCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Safe details copied'**
+  String get taskFlowDetailsCopied;
+
+  /// No description provided for @taskFlowDetailsCopySafe.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy safe details'**
+  String get taskFlowDetailsCopySafe;
 
   /// No description provided for @taskFlowCardDeleteRecord.
   ///
@@ -5643,7 +5565,7 @@ abstract class AppLocalizations {
   /// No description provided for @catcatchSelectResources.
   ///
   /// In en, this message translates to:
-  /// **'Select resources to download'**
+  /// **'Select resources'**
   String get catcatchSelectResources;
 
   /// No description provided for @catcatchPossibleSplit.
@@ -8946,6 +8868,18 @@ abstract class AppLocalizations {
   /// **'Fixed-size chunks'**
   String get providerChunkFixedSize;
 
+  /// No description provided for @providerCompressionAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic · lossless preferred'**
+  String get providerCompressionAuto;
+
+  /// No description provided for @providerCompressionAutoDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Sends the original when it fits the limit; tries lossless FLAC when it exceeds the limit.'**
+  String get providerCompressionAutoDescription;
+
   /// No description provided for @providerCompressionTitle.
   ///
   /// In en, this message translates to:
@@ -8955,7 +8889,7 @@ abstract class AppLocalizations {
   /// No description provided for @providerCompressionHint.
   ///
   /// In en, this message translates to:
-  /// **'When enabled, the general fallback first compresses the full WAV. If the encoded file or request body still exceeds the limit, the source PCM is chunked and encoded.'**
+  /// **'When enabled, the general fallback first compresses the full WAV. If the encoded file or request body still exceeds the limit, the source PCM is chunked and encoded. Chunks are encoded again as they are sent to keep memory use bounded.'**
   String get providerCompressionHint;
 
   /// No description provided for @providerCompressionMode.
@@ -12516,6 +12450,48 @@ abstract class AppLocalizations {
   /// **'Schema version {schema} · USN {usn} · Modified {modified}'**
   String ankiSyncSchemaStatus(int schema, int usn, String modified);
 
+  /// No description provided for @asrSettingsTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get asrSettingsTooltip;
+
+  /// No description provided for @asrClearTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear selected audio'**
+  String get asrClearTooltip;
+
+  /// No description provided for @asrClearTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear selected audio?'**
+  String get asrClearTitle;
+
+  /// No description provided for @asrClearDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'This removes the selected audio from this task. Original files are kept.'**
+  String get asrClearDescription;
+
+  /// No description provided for @asrLongPressToReorder.
+  ///
+  /// In en, this message translates to:
+  /// **'Long press to reorder'**
+  String get asrLongPressToReorder;
+
+  /// No description provided for @asrCompressionFollowProvider.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow provider'**
+  String get asrCompressionFollowProvider;
+
+  /// No description provided for @asrCompressionTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Compression for this task'**
+  String get asrCompressionTooltip;
+
   /// No description provided for @asrPageTitle.
   ///
   /// In en, this message translates to:
@@ -12983,6 +12959,132 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Text exceeds the limit (maximum {limit} characters)'**
   String ttsTextLimitWarning(int limit);
+
+  /// No description provided for @ttsImportText.
+  ///
+  /// In en, this message translates to:
+  /// **'Import text'**
+  String get ttsImportText;
+
+  /// No description provided for @ttsPaste.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste text'**
+  String get ttsPaste;
+
+  /// No description provided for @ttsImportTextFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Import TXT or Markdown files'**
+  String get ttsImportTextFiles;
+
+  /// No description provided for @ttsClipboardEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'The clipboard has no text.'**
+  String get ttsClipboardEmpty;
+
+  /// No description provided for @ttsTextImportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Text import failed: {details}'**
+  String ttsTextImportFailed(String details);
+
+  /// No description provided for @ttsLongPressToSort.
+  ///
+  /// In en, this message translates to:
+  /// **'Long press to drag and reorder'**
+  String get ttsLongPressToSort;
+
+  /// No description provided for @ttsReplaceText.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace text'**
+  String get ttsReplaceText;
+
+  /// No description provided for @ttsAppendText.
+  ///
+  /// In en, this message translates to:
+  /// **'Append to end'**
+  String get ttsAppendText;
+
+  /// No description provided for @ttsReplaceTextConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace the current conversion text with the imported files?'**
+  String get ttsReplaceTextConfirm;
+
+  /// No description provided for @ttsClearDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear draft'**
+  String get ttsClearDraft;
+
+  /// No description provided for @ttsClearDraftConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'This clears the title, conversion text, voice instructions, and custom parameter values. It does not delete saved audio files.'**
+  String get ttsClearDraftConfirm;
+
+  /// No description provided for @ttsRemoveImportedFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove file'**
+  String get ttsRemoveImportedFile;
+
+  /// No description provided for @ttsKeepCurrentText.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep current text'**
+  String get ttsKeepCurrentText;
+
+  /// No description provided for @ttsReplaceAfterPicking.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm replacement after choosing files'**
+  String get ttsReplaceAfterPicking;
+
+  /// No description provided for @ttsImportTextDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose one or more text files'**
+  String get ttsImportTextDescription;
+
+  /// No description provided for @ttsPasteTextDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Append clipboard text to the end'**
+  String get ttsPasteTextDescription;
+
+  /// No description provided for @ttsTextImportUnsupportedFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsupported file type. Choose a TXT or Markdown file.'**
+  String get ttsTextImportUnsupportedFile;
+
+  /// No description provided for @ttsTextImportEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'The text file is empty.'**
+  String get ttsTextImportEmpty;
+
+  /// No description provided for @ttsTextImportInvalidEncoding.
+  ///
+  /// In en, this message translates to:
+  /// **'The file is not valid UTF-8.'**
+  String get ttsTextImportInvalidEncoding;
+
+  /// No description provided for @ttsTextImportTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'The file or selection exceeds the 10 MB limit.'**
+  String get ttsTextImportTooLarge;
+
+  /// No description provided for @ttsTextImportReadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read the file. Try choosing it again.'**
+  String get ttsTextImportReadError;
 
   /// No description provided for @ttsSynthesisConfig.
   ///
@@ -16248,6 +16350,18 @@ abstract class AppLocalizations {
   /// **'Preview is not supported for .{format} files'**
   String galleryUnsupportedPreview(String format);
 
+  /// No description provided for @errorOperationFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The operation could not be completed.'**
+  String get errorOperationFailed;
+
+  /// No description provided for @errorOperationFailedTryAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'The operation could not be completed. Please try again.'**
+  String get errorOperationFailedTryAgain;
+
   /// Media gallery and image editor interface copy.
   ///
   /// In en, this message translates to:
@@ -17155,6 +17269,58 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{title} failed: {error}'**
   String notificationTaskFailedBody(String title, String error);
+
+  /// No description provided for @notificationGroupSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{typeLabel}: {completedCount} completed, {failedCount} failed'**
+  String notificationGroupSummary(
+    String typeLabel,
+    int completedCount,
+    int failedCount,
+  );
+
+  /// No description provided for @notificationSystemTypeTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Task'**
+  String get notificationSystemTypeTask;
+
+  /// No description provided for @notificationSystemTypeSynthesis.
+  ///
+  /// In en, this message translates to:
+  /// **'Synthesis'**
+  String get notificationSystemTypeSynthesis;
+
+  /// No description provided for @notificationSystemTypeDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download'**
+  String get notificationSystemTypeDownload;
+
+  /// No description provided for @notificationSystemTypeFlow.
+  ///
+  /// In en, this message translates to:
+  /// **'Flow'**
+  String get notificationSystemTypeFlow;
+
+  /// No description provided for @notificationSystemTypeConversation.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversation'**
+  String get notificationSystemTypeConversation;
+
+  /// No description provided for @notificationSystemTypeUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Task'**
+  String get notificationSystemTypeUnknown;
+
+  /// No description provided for @notificationTaskFlowInterrupted.
+  ///
+  /// In en, this message translates to:
+  /// **'This flow was interrupted and needs manual recovery.'**
+  String get notificationTaskFlowInterrupted;
 
   /// No description provided for @notificationUnknownError.
   ///
@@ -21389,6 +21555,492 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Readmodel'**
   String get mermaidWorkspaceReadmodel;
+
+  /// No description provided for @systemNotificationsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'System notifications'**
+  String get systemNotificationsTitle;
+
+  /// No description provided for @systemNotificationsDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Use system alerts when Stroom is in the background or in-app notifications are off.'**
+  String get systemNotificationsDescription;
+
+  /// No description provided for @notificationInboxHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Unread notifications'**
+  String get notificationInboxHeading;
+
+  /// No description provided for @notificationInboxRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Read'**
+  String get notificationInboxRead;
+
+  /// No description provided for @notificationInboxReadAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark all read'**
+  String get notificationInboxReadAll;
+
+  /// No description provided for @notificationInboxOpenTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Open task'**
+  String get notificationInboxOpenTask;
+
+  /// No description provided for @notificationConversationReplySuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Assistant replied'**
+  String get notificationConversationReplySuccess;
+
+  /// No description provided for @notificationConversationReplyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Reply failed'**
+  String get notificationConversationReplyFailed;
+
+  /// No description provided for @notificationInboxOpenConversation.
+  ///
+  /// In en, this message translates to:
+  /// **'Open conversation'**
+  String get notificationInboxOpenConversation;
+
+  /// No description provided for @notificationInboxOpenResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Open result'**
+  String get notificationInboxOpenResult;
+
+  /// No description provided for @notificationInboxPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview flow'**
+  String get notificationInboxPreview;
+
+  /// No description provided for @notificationInboxNewItems.
+  ///
+  /// In en, this message translates to:
+  /// **'New notifications'**
+  String get notificationInboxNewItems;
+
+  /// No description provided for @notificationSettingsInAppSection.
+  ///
+  /// In en, this message translates to:
+  /// **'In-app notifications'**
+  String get notificationSettingsInAppSection;
+
+  /// No description provided for @notificationSettingsInAppTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Show task updates in Stroom'**
+  String get notificationSettingsInAppTitle;
+
+  /// No description provided for @notificationSettingsInAppDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep task updates in the app as an island, floating ball, and unread list.'**
+  String get notificationSettingsInAppDescription;
+
+  /// No description provided for @notificationReadArchiveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Read archive'**
+  String get notificationReadArchiveTitle;
+
+  /// No description provided for @notificationReadArchiveEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No read notifications yet.'**
+  String get notificationReadArchiveEmpty;
+
+  /// No description provided for @notificationReadArchiveClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear archive'**
+  String get notificationReadArchiveClear;
+
+  /// No description provided for @notificationReadArchiveClearTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear read archive?'**
+  String get notificationReadArchiveClearTitle;
+
+  /// No description provided for @notificationReadArchiveClearMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'This removes all saved read notification records.'**
+  String get notificationReadArchiveClearMessage;
+
+  /// No description provided for @notificationReadArchiveCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get notificationReadArchiveCancel;
+
+  /// No description provided for @notificationReadArchiveTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Task'**
+  String get notificationReadArchiveTask;
+
+  /// No description provided for @notificationReadArchiveSynthesis.
+  ///
+  /// In en, this message translates to:
+  /// **'Synthesis'**
+  String get notificationReadArchiveSynthesis;
+
+  /// No description provided for @notificationReadArchiveCatCatch.
+  ///
+  /// In en, this message translates to:
+  /// **'CatCatch'**
+  String get notificationReadArchiveCatCatch;
+
+  /// No description provided for @notificationReadArchiveTaskFlow.
+  ///
+  /// In en, this message translates to:
+  /// **'Task flow'**
+  String get notificationReadArchiveTaskFlow;
+
+  /// No description provided for @notificationReadArchiveConversation.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversation'**
+  String get notificationReadArchiveConversation;
+
+  /// No description provided for @notificationReadArchiveUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Notification'**
+  String get notificationReadArchiveUnknown;
+
+  /// No description provided for @notificationReadArchiveSucceeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Succeeded'**
+  String get notificationReadArchiveSucceeded;
+
+  /// No description provided for @notificationReadArchiveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get notificationReadArchiveFailed;
+
+  /// No description provided for @notificationReadArchiveOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get notificationReadArchiveOpen;
+
+  /// No description provided for @notificationReadArchiveOpenUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This notification is no longer available.'**
+  String get notificationReadArchiveOpenUnavailable;
+
+  /// No description provided for @notificationReadArchiveSavedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} saved notifications'**
+  String notificationReadArchiveSavedCount(int count);
+
+  /// No description provided for @notificationReadArchiveClearFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not clear the read archive. Please try again.'**
+  String get notificationReadArchiveClearFailed;
+
+  /// No description provided for @notificationActiveTaskCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} active tasks'**
+  String notificationActiveTaskCount(int count);
+
+  /// No description provided for @assistantMarketLocalTemplates.
+  ///
+  /// In en, this message translates to:
+  /// **'Local templates'**
+  String get assistantMarketLocalTemplates;
+
+  /// No description provided for @assistantImportCurrentSkills.
+  ///
+  /// In en, this message translates to:
+  /// **'Current skills'**
+  String get assistantImportCurrentSkills;
+
+  /// No description provided for @assistantImportNewSkills.
+  ///
+  /// In en, this message translates to:
+  /// **'New skills'**
+  String get assistantImportNewSkills;
+
+  /// No description provided for @assistantImportNoSkills.
+  ///
+  /// In en, this message translates to:
+  /// **'No skills'**
+  String get assistantImportNoSkills;
+
+  /// No description provided for @builtInPromptSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search built-in assistants'**
+  String get builtInPromptSearch;
+
+  /// No description provided for @builtInPromptCategoryAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get builtInPromptCategoryAll;
+
+  /// No description provided for @builtInPromptCategoryProgramming.
+  ///
+  /// In en, this message translates to:
+  /// **'Programming'**
+  String get builtInPromptCategoryProgramming;
+
+  /// No description provided for @builtInPromptCategoryLanguages.
+  ///
+  /// In en, this message translates to:
+  /// **'Languages'**
+  String get builtInPromptCategoryLanguages;
+
+  /// No description provided for @builtInPromptCategoryWriting.
+  ///
+  /// In en, this message translates to:
+  /// **'Writing'**
+  String get builtInPromptCategoryWriting;
+
+  /// No description provided for @builtInPromptCategoryLearning.
+  ///
+  /// In en, this message translates to:
+  /// **'Learning'**
+  String get builtInPromptCategoryLearning;
+
+  /// No description provided for @builtInPromptAlreadyAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Added'**
+  String get builtInPromptAlreadyAdded;
+
+  /// No description provided for @builtInPromptCreateCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a copy'**
+  String get builtInPromptCreateCopy;
+
+  /// No description provided for @builtInPromptAddedSnackbar.
+  ///
+  /// In en, this message translates to:
+  /// **'Added {name}'**
+  String builtInPromptAddedSnackbar(Object name);
+
+  /// No description provided for @builtInPromptAddFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not add assistant. Try again.'**
+  String get builtInPromptAddFailed;
+
+  /// No description provided for @chatAttachmentTrayExpand.
+  ///
+  /// In en, this message translates to:
+  /// **'Expand attachments'**
+  String get chatAttachmentTrayExpand;
+
+  /// No description provided for @chatAttachmentTrayCollapse.
+  ///
+  /// In en, this message translates to:
+  /// **'Collapse attachments'**
+  String get chatAttachmentTrayCollapse;
+
+  /// No description provided for @chatAttachmentTrayImageCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} image} other{{count} images}}'**
+  String chatAttachmentTrayImageCount(num count);
+
+  /// No description provided for @chatAttachmentTrayVideoCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} video} other{{count} videos}}'**
+  String chatAttachmentTrayVideoCount(num count);
+
+  /// No description provided for @chatAttachmentTrayAudioCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} audio file} other{{count} audio files}}'**
+  String chatAttachmentTrayAudioCount(num count);
+
+  /// No description provided for @chatAttachmentTrayFileCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} file} other{{count} files}}'**
+  String chatAttachmentTrayFileCount(num count);
+
+  /// No description provided for @chatAttachmentTraySelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected attachments · {count}'**
+  String chatAttachmentTraySelected(Object count);
+
+  /// No description provided for @chatAttachmentDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Attachment details'**
+  String get chatAttachmentDetails;
+
+  /// No description provided for @chatSelectText.
+  ///
+  /// In en, this message translates to:
+  /// **'Select text'**
+  String get chatSelectText;
+
+  /// No description provided for @chatToolRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Read'**
+  String get chatToolRead;
+
+  /// No description provided for @chatToolWrite.
+  ///
+  /// In en, this message translates to:
+  /// **'Write'**
+  String get chatToolWrite;
+
+  /// No description provided for @chatToolRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Run'**
+  String get chatToolRun;
+
+  /// No description provided for @chatToolFetch.
+  ///
+  /// In en, this message translates to:
+  /// **'Fetch'**
+  String get chatToolFetch;
+
+  /// No description provided for @chatToolUpdateTasks.
+  ///
+  /// In en, this message translates to:
+  /// **'Update tasks'**
+  String get chatToolUpdateTasks;
+
+  /// No description provided for @chatToolViewTasks.
+  ///
+  /// In en, this message translates to:
+  /// **'View tasks'**
+  String get chatToolViewTasks;
+
+  /// No description provided for @chatTurnSteps.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 step} other{{count} steps}}'**
+  String chatTurnSteps(int count);
+
+  /// No description provided for @chatTurnTokens.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{value} token} other{{value} tokens}}'**
+  String chatTurnTokens(int count, String value);
+
+  /// No description provided for @chatTurnToolCalls.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 tool call} other{{count} tool calls}}'**
+  String chatTurnToolCalls(int count);
+
+  /// No description provided for @chatTurnMessages.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 message} other{{count} messages}}'**
+  String chatTurnMessages(int count);
+
+  /// No description provided for @chatTurnThoughts.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 thought} other{{count} thoughts}}'**
+  String chatTurnThoughts(int count);
+
+  /// No description provided for @chatFavorites.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorites'**
+  String get chatFavorites;
+
+  /// No description provided for @chatNoFavorites.
+  ///
+  /// In en, this message translates to:
+  /// **'No favorites yet. Star a model to add it here.'**
+  String get chatNoFavorites;
+
+  /// No description provided for @chatAllProviders.
+  ///
+  /// In en, this message translates to:
+  /// **'All providers'**
+  String get chatAllProviders;
+
+  /// No description provided for @chatAssistants.
+  ///
+  /// In en, this message translates to:
+  /// **'Assistants'**
+  String get chatAssistants;
+
+  /// No description provided for @chatTopics.
+  ///
+  /// In en, this message translates to:
+  /// **'Topics'**
+  String get chatTopics;
+
+  /// No description provided for @chatManageTopics.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage topics'**
+  String get chatManageTopics;
+
+  /// No description provided for @chatAddMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Attachments and settings'**
+  String get chatAddMenu;
+
+  /// No description provided for @chatTopicsPinned.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned'**
+  String get chatTopicsPinned;
+
+  /// No description provided for @chatTopicsToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get chatTopicsToday;
+
+  /// No description provided for @chatTopicsYesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday'**
+  String get chatTopicsYesterday;
+
+  /// No description provided for @chatAssistantRail.
+  ///
+  /// In en, this message translates to:
+  /// **'Assistant sidebar'**
+  String get chatAssistantRail;
+
+  /// No description provided for @chatAssistantNames.
+  ///
+  /// In en, this message translates to:
+  /// **'Assistant names'**
+  String get chatAssistantNames;
+
+  /// No description provided for @chatDraftUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversation unavailable. Copy your text before closing.'**
+  String get chatDraftUnavailable;
 
   /// No description provided for @chatSkills.
   ///

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -9,6 +10,7 @@ import '../l10n/app_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:stroom/utils/file_picker_utils.dart';
 import 'package:stroom/utils/system_pick_utils.dart';
+import 'package:stroom/widgets/island_feedback.dart';
 
 import 'constrained_text.dart';
 import 'code_line_number_gutter.dart';
@@ -165,7 +167,7 @@ class _CodeBlockSourceViewState extends State<CodeBlockSourceView> {
   bool _isSaving = false;
 
   /// Monotonic copy-tap counter. A clipboard failure from an EARLIER tap
-  /// whose write resolved late must not revert the checkmark or snackbar
+  /// whose write resolved late must not revert the checkmark or island notice
   /// when a newer tap has already taken over.
   int _copyTapGeneration = 0;
 
@@ -884,14 +886,11 @@ class _CodeBlockSourceViewState extends State<CodeBlockSourceView> {
       setState(() {
         _showCopyFeedback = false;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
+      StroomFeedback.show(context,
           content: Text(
             AppLocalizations.of(context)!.codeCopyFailed(e.toString()),
           ),
-          duration: const Duration(seconds: 3),
-        ),
-      );
+          kind: IslandFeedbackKind.error);
     }
   }
 
@@ -926,12 +925,9 @@ class _CodeBlockSourceViewState extends State<CodeBlockSourceView> {
     try {
       if (widget.code.isEmpty) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
+          StroomFeedback.show(context,
               content: Text(AppLocalizations.of(context)!.codeEmptySave),
-              duration: Duration(seconds: 3),
-            ),
-          );
+              kind: IslandFeedbackKind.warning);
         }
         return;
       }
@@ -946,25 +942,19 @@ class _CodeBlockSourceViewState extends State<CodeBlockSourceView> {
       );
       if (outputUri != null && mounted) {
         final outputPath = filePickerLocationLabel(outputUri);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        StroomFeedback.show(context,
             content: Text(
               AppLocalizations.of(context)!.codeSavedTo(outputPath),
             ),
-            duration: const Duration(seconds: 3),
-          ),
-        );
+            kind: IslandFeedbackKind.success);
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        StroomFeedback.show(context,
             content: Text(
               AppLocalizations.of(context)!.codeSaveFailed(e.toString()),
             ),
-            duration: const Duration(seconds: 3),
-          ),
-        );
+            kind: IslandFeedbackKind.error);
       }
     } finally {
       _isSaving = false;

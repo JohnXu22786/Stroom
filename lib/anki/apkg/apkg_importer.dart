@@ -11,6 +11,7 @@ import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 
 import '../database/sqlite_error_classifier.dart';
+import '../../services/operation_log.dart';
 import 'apkg_result.dart';
 
 /// Imports .apkg files into Stroom's Anki collection.
@@ -30,6 +31,30 @@ class AnkiApkgImporter {
     String apkgPath, {
     List<int> Function(File file)? readPackageBytes,
   }) async {
+    final operation = OperationLog.start(
+      OperationLogModule.anki,
+      OperationLogAction.ankiImport,
+    );
+    try {
+      final summary = await _import(
+        apkgPath,
+        readPackageBytes: readPackageBytes,
+        operation: operation,
+      );
+      operation.success();
+      return summary;
+    } catch (error) {
+      operation.fail(error);
+      rethrow;
+    }
+  }
+
+  static Future<AnkiApkgImportSummary> _import(
+    String apkgPath, {
+    List<int> Function(File file)? readPackageBytes,
+    required OperationLog operation,
+  }) async {
+    operation.debug(OperationLogStage.validating);
     // 1. Read ZIP
     final file = File(apkgPath);
     bool sourceExists;
@@ -81,6 +106,7 @@ class AnkiApkgImporter {
     }
 
     // 2. Extract collection.anki2
+    operation.debug(OperationLogStage.copying);
     final dbEntry = archive.files.firstWhere(
       (f) => f.name == 'collection.anki2',
       orElse: () =>
@@ -156,6 +182,7 @@ class AnkiApkgImporter {
       }
 
       final sourceDb = importDb;
+      operation.debug(OperationLogStage.merging);
       return await targetDb.transaction((txn) async {
         // Generate unique IDs using timestamp
         final now = DateTime.now().millisecondsSinceEpoch;

@@ -13,6 +13,7 @@ import 'locale_provider.dart';
 import 'package:path/path.dart' as p;
 
 import '../services/storage_service.dart';
+import '../services/notification_service.dart';
 import 'task_provider_shared.dart';
 export 'task_provider_shared.dart';
 import 'tts_state_provider.dart';
@@ -138,6 +139,7 @@ class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
       params.remove('saveFolder');
       params.remove(flowTemporaryExecutionIdKey);
       params.remove(flowTemporaryBlockIdKey);
+      params.remove(flowTaskExecutionIdKey);
       // customParams values are String-typed (flow blocks stringify
       // numbers); the API contract for speed is numeric, so coerce it
       // back instead of sending "speed": "1.0" as a JSON string, which
@@ -553,9 +555,14 @@ class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
       String? originalRequest,
       String? originalResponse,
       String? downloadedFilePath}) {
+    SynthesisTask? updatedTask;
+    final wasTerminal = state.any((t) =>
+        t.id == taskId &&
+        t.status == status &&
+        (status == TaskStatus.completed || status == TaskStatus.failed));
     state = state.map((t) {
       if (t.id != taskId) return t;
-      return t.copyWith(
+      final updated = t.copyWith(
         status: status,
         error: error,
         originalRequest: originalRequest,
@@ -566,8 +573,30 @@ class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
                 ? DateTime.now()
                 : null,
       );
+      updatedTask = updated;
+      return updated;
     }).toList();
     _persistTasks();
+    if (!wasTerminal &&
+        updatedTask != null &&
+        (status == TaskStatus.completed || status == TaskStatus.failed) &&
+        updatedTask!.customParams?[flowTaskExecutionIdKey]?.isNotEmpty !=
+            true &&
+        updatedTask!.customParams?[flowTemporaryExecutionIdKey]?.isNotEmpty !=
+            true) {
+      final task = updatedTask!;
+      unawaited(NotificationService()
+          .showSynthesisTaskNotification(
+            taskId: task.id,
+            title: task.title,
+            typeLabel: appLocalizationsForLocale(ref.read(localeProvider))
+                .taskFlowBlockTts,
+            success: status == TaskStatus.completed,
+            error: error,
+            occurredAt: task.completedAt,
+          )
+          .catchError((Object _) {}));
+    }
   }
 
   /// 保存音频文件（与 TTSStateNotifier 逻辑一致）

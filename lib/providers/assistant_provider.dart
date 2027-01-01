@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../l10n/app_localizations.dart';
 import '../models/assistant.dart';
 import '../models/local_skill.dart';
+import '../models/tts_models.dart' show ReasoningParam;
 import 'locale_provider.dart';
 
 // ============================================================================
@@ -654,6 +655,8 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
     bool clearSeed = false,
     bool? enableSeed,
     List<CustomParameter>? customParameters,
+    List<ReasoningParam>? reasoningParams,
+    Map<String, Map<String, dynamic>>? llmParamOverrides,
   }) {
     state = state.map((a) {
       if (a.id != assistantId) return a;
@@ -679,6 +682,8 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
           clearSeed: clearSeed,
           enableSeed: enableSeed,
           customParameters: customParameters,
+          reasoningParams: reasoningParams,
+          llmParamOverrides: llmParamOverrides,
         ),
       );
     }).toList();

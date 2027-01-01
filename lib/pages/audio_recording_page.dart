@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:io';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:audio_waveforms/audio_waveforms.dart';
 import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
 import 'package:flutter/material.dart';
+import '../widgets/island_feedback.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -256,7 +258,10 @@ class _AudioRecordingPageState extends ConsumerState<AudioRecordingPage> {
     if (_isRecording || _isStarting) return;
 
     if (kIsWeb) {
-      _showSnackBar(_l10n.audioRecordingBrowserUnsupportedShort);
+      _showIslandFeedback(
+        _l10n.audioRecordingBrowserUnsupportedShort,
+        kind: IslandFeedbackKind.warning,
+      );
       return;
     }
 
@@ -268,9 +273,9 @@ class _AudioRecordingPageState extends ConsumerState<AudioRecordingPage> {
         final granted = await _controller.checkPermission();
         if (!granted) {
           if (mounted) {
-            _showSnackBar(
+            _showIslandFeedback(
               _l10n.audioRecordingMicrophonePermissionRequired,
-              isError: true,
+              kind: IslandFeedbackKind.warning,
             );
           }
           if (mounted) {
@@ -318,9 +323,9 @@ class _AudioRecordingPageState extends ConsumerState<AudioRecordingPage> {
       }
     } catch (e) {
       if (mounted) {
-        _showSnackBar(
+        _showIslandFeedback(
           _l10n.audioRecordingStartFailure(e.toString()),
-          isError: true,
+          kind: IslandFeedbackKind.error,
         );
       }
       if (mounted) {
@@ -336,9 +341,9 @@ class _AudioRecordingPageState extends ConsumerState<AudioRecordingPage> {
       // _onRecorderState 会自动更新 _isPaused
     } catch (e) {
       if (mounted) {
-        _showSnackBar(
+        _showIslandFeedback(
           _l10n.audioRecordingPauseFailure(e.toString()),
-          isError: true,
+          kind: IslandFeedbackKind.error,
         );
       }
     }
@@ -352,9 +357,9 @@ class _AudioRecordingPageState extends ConsumerState<AudioRecordingPage> {
       // _onRecorderState 会自动更新 _isPaused
     } catch (e) {
       if (mounted) {
-        _showSnackBar(
+        _showIslandFeedback(
           _l10n.audioRecordingResumeFailure(e.toString()),
-          isError: true,
+          kind: IslandFeedbackKind.error,
         );
       }
     }
@@ -377,7 +382,10 @@ class _AudioRecordingPageState extends ConsumerState<AudioRecordingPage> {
           _activeRecordingPath = null;
           _isRecoveredDraft = false;
         } else {
-          _showSnackBar(_l10n.audioRecordingInvalidFile, isError: true);
+          _showIslandFeedback(
+            _l10n.audioRecordingInvalidFile,
+            kind: IslandFeedbackKind.warning,
+          );
         }
       }
     } catch (e) {
@@ -386,9 +394,9 @@ class _AudioRecordingPageState extends ConsumerState<AudioRecordingPage> {
           _isRecording = false;
           _isPaused = false;
         });
-        _showSnackBar(
+        _showIslandFeedback(
           _l10n.audioRecordingStopFailure(e.toString()),
-          isError: true,
+          kind: IslandFeedbackKind.error,
         );
       }
     } finally {
@@ -407,7 +415,10 @@ class _AudioRecordingPageState extends ConsumerState<AudioRecordingPage> {
       final file = File(_recordedFilePath!);
       if (!await file.exists()) {
         if (mounted) {
-          _showSnackBar(_l10n.audioRecordingFileNotFound, isError: true);
+          _showIslandFeedback(
+            _l10n.audioRecordingFileNotFound,
+            kind: IslandFeedbackKind.warning,
+          );
         }
         return;
       }
@@ -415,7 +426,10 @@ class _AudioRecordingPageState extends ConsumerState<AudioRecordingPage> {
       final bytes = await file.readAsBytes();
       if (bytes.isEmpty) {
         if (mounted) {
-          _showSnackBar(_l10n.audioRecordingFileEmpty, isError: true);
+          _showIslandFeedback(
+            _l10n.audioRecordingFileEmpty,
+            kind: IslandFeedbackKind.warning,
+          );
         }
         return;
       }
@@ -466,15 +480,18 @@ class _AudioRecordingPageState extends ConsumerState<AudioRecordingPage> {
         await ref.read(folderListProvider.notifier).loadFolders();
         if (!mounted) return;
 
-        _showSnackBar(_l10n.audioRecordingSaved(defaultName));
+        _showIslandFeedback(
+          _l10n.audioRecordingSaved(defaultName),
+          kind: IslandFeedbackKind.success,
+        );
 
         Navigator.pop(context);
       }
     } catch (e) {
       if (mounted) {
-        _showSnackBar(
+        _showIslandFeedback(
           _l10n.audioRecordingSaveFailure(e.toString()),
-          isError: true,
+          kind: IslandFeedbackKind.error,
         );
       }
     } finally {
@@ -484,14 +501,15 @@ class _AudioRecordingPageState extends ConsumerState<AudioRecordingPage> {
     }
   }
 
-  void _showSnackBar(String message, {bool isError = false}) {
+  void _showIslandFeedback(
+    String message, {
+    required IslandFeedbackKind kind,
+  }) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: isError ? Colors.red : null,
-        duration: const Duration(seconds: 3),
-      ),
+    StroomFeedback.showText(
+      context,
+      message,
+      kind: kind,
     );
   }
 

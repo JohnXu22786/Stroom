@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
@@ -233,6 +234,7 @@ ChatMessage _userMsg(String content, [String? id]) {
 // Tests
 // ============================================================================
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   chatStreamManagerGroup1();
   chatStreamManagerGroup2();
   chatStreamManagerGroup3();

@@ -61,6 +61,9 @@ class CustomParam {
   /// default value for a same-name parameter.
   bool typeDefaultOverridden;
 
+  /// A cached display list must not mask later provider edits.
+  bool inheritOptions;
+
   /// 选项值列表（与推理力度同款的胶囊块编辑）。
   /// 空时向后兼容：请求发送 [defaultValue]（旧数据）；非空时发送
   /// 第一个选项（排序决定默认值）。
@@ -78,6 +81,7 @@ class CustomParam {
     this.defaultValue = '',
     this.type = 'string',
     this.typeDefaultOverridden = false,
+    this.inheritOptions = false,
     List<String>? options,
     this.optionOrder = const [],
     Map<String, dynamic>? legacyFields,
@@ -91,6 +95,7 @@ class CustomParam {
     'paramName': paramName,
     'defaultValue': defaultValue,
     'type': type,
+    if (inheritOptions) 'inheritOptions': true,
     if (typeDefaultOverridden) 'typeDefaultOverridden': true,
     if (options.isNotEmpty) 'options': options,
     if (optionOrder.isNotEmpty) 'optionOrder': optionOrder,
@@ -100,6 +105,7 @@ class CustomParam {
     paramName: map['paramName'] as String? ?? '',
     defaultValue: map['defaultValue'] as String? ?? '',
     type: map['type'] as String? ?? 'string',
+    inheritOptions: map['inheritOptions'] == true,
     typeDefaultOverridden: map['typeDefaultOverridden'] as bool? ?? false,
     options: (map['options'] as List?)?.cast<String>() ?? const [],
     optionOrder: (map['optionOrder'] as List?)?.cast<String>() ?? const [],
@@ -107,6 +113,7 @@ class CustomParam {
       'paramName',
       'defaultValue',
       'type',
+      'inheritOptions',
       'options',
       'optionOrder',
     }),
@@ -116,6 +123,7 @@ class CustomParam {
     paramName: paramName,
     defaultValue: defaultValue,
     type: type,
+    inheritOptions: inheritOptions,
     typeDefaultOverridden: typeDefaultOverridden,
     options: List.of(options),
     optionOrder: List<String>.from(optionOrder),
@@ -226,6 +234,10 @@ class ReasoningParam {
 
   bool isReasoningToggle;
 
+  /// Only generated gates are local. A user-defined field with the same path
+  /// remains a real wire parameter.
+  final bool localGate;
+
   /// True if this param is the dedicated inference intensity/effort param
   /// (推理力度). Only one param in a model should have this set to true.
   bool isEffortParam;
@@ -250,6 +262,7 @@ class ReasoningParam {
     required this.paramName,
     this.enabled = true,
     this.isReasoningToggle = false,
+    this.localGate = false,
     this.isEffortParam = false,
     this.hasExplicitEffortFlag = true,
     this.onValue,
@@ -267,6 +280,7 @@ class ReasoningParam {
     'options': options,
     'enabled': enabled,
     'isReasoningToggle': isReasoningToggle,
+    if (localGate) 'localGate': true,
     'isEffortParam': isEffortParam,
     if (onValue != null) 'onValue': onValue,
     if (offValue != null) 'offValue': offValue,
@@ -285,6 +299,7 @@ class ReasoningParam {
           'options',
           'enabled',
           'isReasoningToggle',
+          'localGate',
           'isEffortParam',
           'onValue',
           'offValue',
@@ -297,6 +312,7 @@ class ReasoningParam {
       paramName: map['paramName'] as String? ?? '',
       enabled: map['enabled'] as bool? ?? true,
       isReasoningToggle: map['isReasoningToggle'] as bool? ?? false,
+      localGate: map['localGate'] == true,
       isEffortParam: map['isEffortParam'] as bool? ?? false,
       hasExplicitEffortFlag: map.containsKey('isEffortParam'),
       onValue: map['onValue'] as String?,
@@ -312,6 +328,7 @@ class ReasoningParam {
         'options',
         'enabled',
         'isReasoningToggle',
+        'localGate',
         'isEffortParam',
         'onValue',
         'offValue',
@@ -325,6 +342,7 @@ class ReasoningParam {
     paramName: paramName,
     enabled: enabled,
     isReasoningToggle: isReasoningToggle,
+    localGate: localGate,
     isEffortParam: isEffortParam,
     hasExplicitEffortFlag: hasExplicitEffortFlag,
     onValue: onValue,
@@ -336,6 +354,10 @@ class ReasoningParam {
   );
 
   bool get isFilledToggle {
+    // The built-in switch gates reasoning locally and has no wire field.
+    if (localGate && paramName.trim() == kDefaultReasoningToggleParamName) {
+      return false;
+    }
     if (!isReasoningToggle) return false;
     final nameOk = paramName.trim().isNotEmpty;
     // boolean 类型开关无需开/关值：聊天面板提供开/关切换，
@@ -391,7 +413,8 @@ List<ReasoningParam> defaultLlmProviderReasoningParams() => [
   ReasoningParam(
     paramName: 'reasoning_effort',
     isEffortParam: true,
-    options: const ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'],
+    enabled: false,
+    options: const ['low', 'medium', 'high', 'xhigh', 'max'],
   ),
 ];
 
@@ -479,8 +502,11 @@ List<CustomParam> mergeCustomParams(
               ? p.defaultValue
               : provider.defaultValue,
           typeDefaultOverridden: p.typeDefaultOverridden,
-          options: List.of(p.options),
-          optionOrder: List.of(p.optionOrder),
+          inheritOptions: p.inheritOptions,
+          options: List.of(p.inheritOptions ? provider.options : p.options),
+          optionOrder: List.of(
+            p.inheritOptions ? provider.optionOrder : p.optionOrder,
+          ),
         ),
       );
     }

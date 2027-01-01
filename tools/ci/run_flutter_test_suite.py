@@ -57,9 +57,11 @@ FUNCTIONAL_SUITES: dict[str, tuple[str, ...]] = {
         "services/provider_file_reference_test.dart",
         "services/provider_file_upload_streaming_test.dart",
         "services/anthropic_provider_test.dart",
+        "services/presentation_only_tool_history_test.dart",
         "services/assistant_catalog_service_test.dart",
         "services/assistant_market_cache_test.dart",
         "services/provider_model_migration_test.dart",
+        "services/llm_parameter_resolution_test.dart",
         "services/assistant_prompt_safety_review_test.dart",
         "services/assistant_tool_policy_test.dart",
         "services/assistant_update_service_test.dart",
@@ -98,12 +100,14 @@ FUNCTIONAL_SUITES: dict[str, tuple[str, ...]] = {
         "widgets/chat_error_heading_layout_test.dart",
         "pages/assistant/assistant_*_test.dart",
         "pages/assistant_pages_test.dart",
+        "qa/assistant_params_capture_test.dart",
         "pages/assistant_custom_param_dialog_test.dart",
         "pages/llm_model_config_page_constrained_endpoint_label_test.dart",
         "pages/settings/model_config_shared_hint_test.dart",
         "pages/chat/**",
         "pages/chat_page/**",
         "pages/settings/llm_*_test.dart",
+        "qa/llm_param_settings_capture_test.dart",
         "pages/settings/provider_*_test.dart",
         "pages/settings/settings_page_system_assistant_test.dart",
         "pages/settings/topic_selection_page_test.dart",
@@ -200,6 +204,7 @@ FUNCTIONAL_SUITES: dict[str, tuple[str, ...]] = {
         "utils/asr_evaluation_test.dart",
         "utils/audio*_test.dart",
         "utils/ocr_image_payload_test.dart",
+        "tts_text_import_test.dart",
         "utils/image_send_compressor_test.dart",
         "utils/edited_image_metadata_test.dart",
         "utils/image_thumbnail_loader_test.dart",
@@ -291,6 +296,7 @@ FUNCTIONAL_SUITES: dict[str, tuple[str, ...]] = {
         "services/android_background_service_manifest_test.dart",
         "services/android_background_service_dispose_test.dart",
         "services/app_log_service_test.dart",
+        "services/operation_log_test.dart",
         "services/background_service_test.dart",
         "services/bundled_asset_licenses_test.dart",
         "services/connectivity_test_localization_test.dart",
@@ -300,7 +306,20 @@ FUNCTIONAL_SUITES: dict[str, tuple[str, ...]] = {
         "services/window_manager_legacy_stub_test.dart",
         "services/ios_continued_task_service_test.dart",
         "services/notification_service_test.dart",
+        "pages/notification_settings_page_test.dart",
+        "pages/notification_feedback_lab_page_test.dart",
+        "pages/notification_read_archive_page_test.dart",
         "providers/notification_provider_test.dart",
+        "providers/long_running_progress_provider_test.dart",
+        "widgets/notification_flow_overlay_test.dart",
+        "widgets/notification_flow_ball_test.dart",
+        "widgets/notification_progress_ring_test.dart",
+        "widgets/notification_ball_avoidance_test.dart",
+        "widgets/notification_obstacle_tracking_test.dart",
+        "widgets/notification_lifecycle_stress_test.dart",
+        "widgets/island_feedback_test.dart",
+        "widgets/transient_feedback_policy_test.dart",
+        "widgets/notification_flow_capture_test.dart",
         "services/startup_preferences_io_test.dart",
         "providers/update_provider_test.dart",
         "providers/locale_provider_test.dart",
@@ -448,7 +467,9 @@ def discover_and_validate() -> dict[str, list[str]]:
             continue
         functional_suite = matches[0]
         is_ui_test = is_feature_ui_test(path)
-        if functional_suite == "chat-ai-ui" and not is_ui_test:
+        if path == "widgets/notification_lifecycle_stress_test.dart":
+            group = "application-shared"
+        elif functional_suite == "chat-ai-ui" and not is_ui_test:
             group = FUNCTIONAL_TO_CI_GROUP["chat-ai-core"]
         elif (
             functional_suite != "component-integrations"

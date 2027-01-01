@@ -364,7 +364,7 @@ class _ProviderConfigDetailPageState
             typeConfig: entry.type == 'asr'
                 ? {
                     'chunking': 'silence',
-                    'compression': 'flac',
+                    'compression': 'auto',
                     'fallbackMethod': 'all',
                   }
                 : {},

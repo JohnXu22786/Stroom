@@ -443,6 +443,30 @@ void main() {
     },
   );
 
+  test(
+      'versioned retry snapshots preserve only valid task compression overrides',
+      () {
+    final input = {
+      'version': 2,
+      'audioReference': {
+        'version': AsrAudioReference.currentVersion,
+        'id': List.filled(32, 'a').join(),
+        'name': 'capture.wav',
+        'format': 'wav',
+        'byteLength': 4,
+        'sha256': List.filled(64, 'b').join(),
+      },
+      'taskCompressionOverride': 'adpcm',
+    };
+
+    final sanitized = AsrRetryAudioStore.sanitizeVersionedRetryData(input)!;
+    expect(sanitized['taskCompressionOverride'], 'adpcm');
+
+    input['taskCompressionOverride'] = 'not-a-codec';
+    final invalid = AsrRetryAudioStore.sanitizeVersionedRetryData(input)!;
+    expect(invalid.containsKey('taskCompressionOverride'), isFalse);
+  });
+
   test('versioned retry snapshots redact configured keys from every field', () {
     const configuredApiKey = 'earth-blue-7';
     final sanitized = AsrRetryAudioStore.sanitizeVersionedRetryData({

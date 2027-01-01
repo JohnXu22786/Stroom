@@ -57,10 +57,6 @@
   "assistantAddTitle": "Adicionar assistente",
   "assistantBuiltInTab": "Integrados",
   "assistantImportTab": "Importar",
-  "assistantMarketLocalTemplates": "Modelos locais",
-  "assistantImportCurrentSkills": "Competências atuais",
-  "assistantImportNewSkills": "Novas competências",
-  "assistantImportNoSkills": "Sem competências",
   "assistantBuiltInHint": "Explore assistentes prontos para usar e visualize-os antes de adicioná-los.",
   "assistantImportHint": "Conecte um catálogo remoto ou importe um arquivo de assistente pelo URL.",
   "assistantImportAction": "Conectar catálogo ou importar arquivo",
@@ -142,13 +138,25 @@
   "ocrSavedInstructionSnapshot": "Cópia salva das instruções",
   "ocrPageTitle": "Reconhecimento de texto em imagens",
   "ocrImageQualitySettings": "Configurações de qualidade da imagem",
+  "ocrImageQualityAutomatic": "Automático · sem perdas primeiro",
+  "ocrImageQualityCustom": "Personalizado…",
+  "ocrImageCustomDimension": "Maior lado (pixels)",
+  "ocrImageCustomQuality": "Qualidade de compressão",
+  "ocrImageCustomProcessingHint": "Ajuste o lado máximo e a qualidade de compressão",
+  "ocrImageQualityNewImportsOnly": "Aplica-se apenas às novas imagens importadas",
+  "ocrImageProcessingDefault": "Processamento de imagem padrão",
+  "ocrImageProcessingFollowProvider": "Seguir o padrão do provedor",
   "ocrImageQualityStandard": "Qualidade padrão",
   "ocrImageQualityStandardHint": "Imagens menores para a maioria dos usos",
   "ocrImageQualityOriginal": "Original / alta definição",
   "ocrImageQualityOriginalHint": "Mantém mais detalhes; as imagens e as solicitações ficam maiores",
   "ocrReorderDone": "Concluído",
   "ocrReorderAction": "Reordenar",
+  "ocrListView": "Visualização em lista",
+  "ocrGridView": "Visualização em grade",
+  "ocrLongPressToReorder": "Toque e segure para arrastar e reordenar",
   "ocrClearAction": "Limpar",
+  "ocrRemoveImage": "Remover imagem",
   "ocrLegacyModelHint": "A tarefa anterior usou o modelo {modelId}. Escolha novamente um provedor e um modelo.",
   "ocrLegacyModelPositionInvalid": "A posição do modelo no registro da tentativa anterior é inválida. Escolha outro modelo.",
   "ocrLegacyModelPositionConfirm": "O registro da tentativa anterior salvou apenas a posição do modelo. Confirme o modelo atual antes de continuar.",
@@ -213,6 +221,7 @@
   "ocrRequestSizeExceededTitle": "A solicitação de OCR excede o tamanho configurado",
   "ocrRequestSizeExceededBody": "A solicitação tem cerca de {requestSize} MiB, acima do limite configurado de {limit} MiB.",
   "ocrRequestSizeHelp": "Ajuste o tamanho da solicitação nos padrões do provedor ou nas substituições do modelo, ou escolha outra qualidade de imagem. Depois de alterar a qualidade, limpe e importe as imagens novamente.",
+  "ocrShrinkCopiesAndRetry": "Criar cópias menores e tentar novamente",
   "ocrUsePerImageMode": "Reconhecer cada imagem separadamente",
   "ocrGotIt": "Entendi",
   "ocrWaitForImport": "Aguarde a importação das imagens terminar antes de iniciar o reconhecimento.",
@@ -305,6 +314,15 @@
   "updateReleaseNotesLabel": "Notas da versão",
   "updateInstalling": "Instalando…",
   "updateDownloadComplete": "Download concluído",
+  "appUpdateReadyTitle": "Atualização pronta",
+  "appUpdateFailedTitle": "Falha na atualização",
+  "appUpdateVerificationFailedTitle": "Falha na verificação da atualização",
+  "appUpdateVerificationRetryAction": "Baixar novamente",
+  "appUpdateVerificationFailedStatus": "Falha na verificação",
+  "appUpdateOpenAction": "Ver atualização",
+  "appUpdateRetryAction": "Tentar baixar novamente",
+  "appUpdateReadyStatus": "Pronta para instalar",
+  "appUpdateFailedStatus": "Falha no download",
   "updateClose": "Fechar",
   "updateManualInstall": "Instalar manualmente",
   "updateOpenInstaller": "Abrir instalador",
@@ -312,11 +330,12 @@
   "updateSkipVersion": "Ignorar esta versão",
   "updateRemindLater": "Lembrar mais tarde",
   "updateOpenBrowser": "Baixar pelo navegador",
-  "updateNow": "Atualizar agora",
+  "updateNow": "Baixar atualização",
   "updatePreviewBadge": "Pré-lançamento",
   "updateLatestBadge": "Mais recente",
   "updateSelectVersion": "Selecionar versão",
   "updateDownloading": "Baixando atualização…",
+  "updateVerifying": "Verificando atualização…",
   "updateCancelDownload": "Cancelar download",
   "updateDownloadInBackground": "Baixar em segundo plano",
   "updateCheckNetworkError": "Erro de rede: {details}",
@@ -415,7 +434,7 @@
   "conversationKeep": "Manter conversa",
   "conversationTemporaryStatus": "Temporária",
   "conversationTemporaryWarning": "Expira em breve",
-  "conversationTemporaryExplanation": "Ao ativar o modo temporário, uma cápsula do temporizador aparece imediatamente. A contagem começa ao sair da conversa, que é excluída ao fim do prazo escolhido. Desative o modo temporário para mantê-la.",
+  "conversationTemporaryExplanation": "Esta conversa será excluída após uma hora. Cada mensagem reinicia o temporizador. Desative o modo temporário para mantê-la.",
   "conversationEnableTemporary": "Ativar modo temporário",
   "chatLoadingConversation": "Carregando conversa…",
   "chatEmptyConversation": "Envie uma mensagem para iniciar a conversa.",
@@ -529,14 +548,6 @@
   "actionClose": "Fechar",
   "chatEditWarning": "Todas as mensagens abaixo serão perdidas quando você editar e reenviar",
   "chatAttachment": "Anexo",
-  "chatAttachmentTrayExpand": "Expandir anexos",
-  "chatAttachmentTrayCollapse": "Recolher anexos",
-  "chatAttachmentTrayImageCount": "{count, plural, one{{count} imagem} other{{count} imagens}}",
-  "chatAttachmentTrayVideoCount": "{count, plural, one{{count} vídeo} other{{count} vídeos}}",
-  "chatAttachmentTrayAudioCount": "{count, plural, one{{count} arquivo de áudio} other{{count} arquivos de áudio}}",
-  "chatAttachmentTrayFileCount": "{count, plural, one{{count} arquivo} other{{count} arquivos}}",
-  "chatAttachmentTraySelected": "Anexos selecionados · {count}",
-  "chatAttachmentDetails": "Detalhes do anexo",
   "chatMessageHint": "Digite uma mensagem...",
   "chatFullscreenEdit": "Editor em tela cheia",
   "chatStopGeneration": "Parar geração",
@@ -556,56 +567,6 @@
   "chatConfirmRegenerate": "Gerar a resposta novamente?",
   "chatDeleteMessageTitle": "Excluir mensagem",
   "chatDeleteMessageConfirm": "Excluir esta mensagem? Esta ação não pode ser desfeita.",
-  "chatSelectText": "Selecionar texto",
-  "chatToolRead": "Ler",
-  "chatToolWrite": "Escrever",
-  "chatToolRun": "Executar",
-  "chatToolFetch": "Obter",
-  "chatToolUpdateTasks": "Atualizar tarefas",
-  "chatToolViewTasks": "Ver tarefas",
-  "chatTurnSteps": "{count, plural, =1{1 passo} other{{count} passos}}",
-  "@chatTurnSteps": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "chatTurnTokens": "{count, plural, =1{{value} token} other{{value} tokens}}",
-  "@chatTurnTokens": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "value": {
-        "type": "String"
-      }
-    }
-  },
-  "chatTurnToolCalls": "{count, plural, =1{1 chamada de ferramenta} other{{count} chamadas de ferramentas}}",
-  "@chatTurnToolCalls": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "chatTurnMessages": "{count, plural, =1{1 mensagem} other{{count} mensagens}}",
-  "@chatTurnMessages": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "chatTurnThoughts": "{count, plural, =1{1 reflexão} other{{count} reflexões}}",
-  "@chatTurnThoughts": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "chatThinking": "Pensando",
   "chatThinkingComplete": "Pensou",
   "conversationDeleteOne": "Excluir esta conversa? Esta ação não pode ser desfeita.",
@@ -714,19 +675,6 @@
   "chatSavedToPath": "Salvo em: {path}",
   "chatSaveFailed": "Falha ao salvar: {error}",
   "chatSavedToAppFiles": "Salvo nos arquivos do app: {path}",
-  "chatFavorites": "Favoritos",
-  "chatNoFavorites": "Ainda não há favoritos. Marque um modelo com uma estrela para adicioná-lo aqui.",
-  "chatAllProviders": "Todos os provedores",
-  "chatAssistants": "Assistentes",
-  "chatTopics": "Tópicos",
-  "chatManageTopics": "Gerenciar tópicos",
-  "chatAddMenu": "Anexos e configurações",
-  "chatTopicsPinned": "Fixados",
-  "chatTopicsToday": "Hoje",
-  "chatTopicsYesterday": "Ontem",
-  "chatAssistantRail": "Barra lateral de assistentes",
-  "chatAssistantNames": "Nomes dos assistentes",
-  "chatDraftUnavailable": "Conversa indisponível. Copie o texto antes de fechar.",
   "chatSelectModel": "Selecionar um modelo",
   "chatModelFallback": "Modelo",
   "chatNoModelsAvailable": "Nenhum modelo disponível",
@@ -910,6 +858,15 @@
   "chatPreviewClose": "Fechar pré-visualização",
   "actionBack": "Voltar",
   "chatCannotLoadFile": "Não foi possível carregar o arquivo",
+  "chatThinkingNumbered": "Pensando {index}",
+  "@chatThinkingNumbered": {
+    "description": "Label for a numbered reasoning section",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
   "taskFlowUiDiscardTitle": "Descartar as alterações não salvas?",
   "taskFlowUiDiscardBody": "Todas as alterações não salvas serão perdidas se você voltar.",
   "taskFlowUiContinueEditing": "Continuar editando",
@@ -931,6 +888,7 @@
   "taskFlowUiEdit": "Editar",
   "taskFlowUiInput": "Entrada ({label})",
   "taskFlowUiInputHint": "Digite um texto ou link",
+  "taskFlowUiProcessingSteps": "Etapas de processamento",
   "taskFlowUiStart": "Iniciar fluxo de tarefas",
   "taskFlowUiNoInput": "Ainda não há entradas. Toque abaixo para adicionar o URL de um recurso da web.",
   "taskFlowUiAddResource": "Adicionar recurso da web",
@@ -1085,9 +1043,9 @@
   "taskFlowCardRunLatest": "Executar com a configuração mais recente",
   "taskFlowCardRetryOriginal": "Tentar novamente com a configuração original",
   "taskFlowCardContinueExecution": "Continuar esta execução",
-  "taskFlowCardRetryAsNew": "Tentar novamente como nova execução",
-  "taskFlowCheckpointTitle": "Pontos de verificação salvos",
-  "taskFlowCheckpointLastSuccess": "Última etapa concluída: {step}",
+  "taskFlowCardRetryAsNew": "Executar novamente",
+  "taskFlowCheckpointTitle": "Arquivos e resultados salvos",
+  "taskFlowCheckpointLastSuccess": "Resultado da etapa: {step}",
   "@taskFlowCheckpointLastSuccess": {
     "placeholders": {
       "step": {
@@ -1124,7 +1082,7 @@
       }
     }
   },
-  "taskFlowCheckpointMissingFile": "O ponto de verificação salvo “{name}” está indisponível. Você pode tentar novamente como uma nova execução.",
+  "taskFlowCheckpointMissingFile": "O arquivo salvo “{name}” não está disponível. Você pode tentar novamente como uma nova execução.",
   "@taskFlowCheckpointMissingFile": {
     "placeholders": {
       "name": {
@@ -1133,6 +1091,32 @@
     }
   },
   "taskFlowCheckpointUnknownFile": "arquivo",
+  "taskFlowDetails": "Detalhes",
+  "taskFlowDetailsUnavailable": "Este registro de tarefa não está mais disponível.",
+  "taskFlowDetailsProgress": "Etapas e resultados dos itens",
+  "taskFlowDetailsFiles": "Entradas e arquivos salvos",
+  "taskFlowTechnicalDetails": "Detalhes técnicos",
+  "taskFlowTechnicalIds": "ID da execução: {executionId}\nID do fluxo: {flowId}",
+  "@taskFlowTechnicalIds": {
+    "placeholders": {
+      "executionId": {
+        "type": "String"
+      },
+      "flowId": {
+        "type": "String"
+      }
+    }
+  },
+  "taskFlowTechnicalStatus": "Status: {status}",
+  "@taskFlowTechnicalStatus": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "taskFlowDetailsCopied": "Detalhes seguros copiados",
+  "taskFlowDetailsCopySafe": "Copiar detalhes seguros",
   "taskFlowCardDeleteRecord": "Excluir registro do fluxo de tarefas",
   "taskFlowCardDeleteBatchConfirm": "Ao excluir esta execução, as tarefas não concluídas do lote serão canceladas e os registros das subtarefas serão limpos. Excluir?",
   "taskFlowCardDeleteRunningConfirm": "Este fluxo está em execução. Ao excluí-lo, suas tarefas ativas serão canceladas. Excluir?",
@@ -1310,7 +1294,7 @@
   "catcatchSelectMultiple": "(toque para selecionar; é possível selecionar vários)",
   "catcatchWaitingForResources": "Aguardando recursos do fluxo",
   "catcatchDownloadSelected": "Baixar {count} recursos selecionados",
-  "catcatchSelectResources": "Selecione os recursos para baixar",
+  "catcatchSelectResources": "Selecionar recursos",
   "catcatchPossibleSplit": "⚠ Possíveis fluxos separados de áudio e vídeo",
   "catcatchSplitExplanation": "Estes recursos podem ser fluxos de áudio e vídeo separados do mesmo vídeo. Você pode combiná-los ou baixar somente um dos fluxos.",
   "catcatchAudioStream": "🎵 Fluxo de áudio",
@@ -2528,8 +2512,10 @@
   "providerChunkSmart": "Segmentação inteligente (recomendada)",
   "providerChunkFixedDuration": "Segmentos de duração fixa",
   "providerChunkFixedSize": "Segmentos de tamanho fixo",
+  "providerCompressionAuto": "Automático · priorizar sem perdas",
+  "providerCompressionAutoDescription": "Envia o original se couber no limite; tenta FLAC sem perdas se ultrapassar.",
   "providerCompressionTitle": "Codificação de compressão",
-  "providerCompressionHint": "Quando ativada, a alternativa geral primeiro comprime o WAV completo. Se o arquivo codificado ou o corpo da solicitação ainda exceder o limite, o PCM de origem será dividido em segmentos e codificado.",
+  "providerCompressionHint": "Quando ativada, a alternativa geral primeiro comprime o WAV completo. Se o arquivo codificado ou o corpo da solicitação ainda exceder o limite, o PCM de origem será dividido em segmentos e codificado. Os trechos são codificados novamente ao serem enviados para limitar o uso de memória.",
   "providerCompressionMode": "Método de compressão",
   "providerCompressionNone": "Nenhuma (enviar como está)",
   "providerCompressionAdpcm": "ADPCM (compressão de ~4x)",
@@ -4086,6 +4072,13 @@
       }
     }
   },
+  "asrSettingsTooltip": "Configurações",
+  "asrClearTooltip": "Limpar áudios selecionados",
+  "asrClearTitle": "Limpar os áudios selecionados?",
+  "asrClearDescription": "Os áudios selecionados serão removidos desta tarefa. Os arquivos originais serão mantidos.",
+  "asrLongPressToReorder": "Toque e segure para reordenar",
+  "asrCompressionFollowProvider": "Seguir o fornecedor",
+  "asrCompressionTooltip": "Compressão desta tarefa",
   "asrPageTitle": "Transcrição de áudio",
   "clear": "Limpar",
   "configure": "Configurar",
@@ -4255,6 +4248,34 @@
       }
     }
   },
+  "ttsImportText": "Importar texto",
+  "ttsPaste": "Colar texto",
+  "ttsImportTextFiles": "Importar arquivos TXT ou Markdown",
+  "ttsClipboardEmpty": "A área de transferência não contém texto.",
+  "ttsTextImportFailed": "Falha ao importar texto: {details}",
+  "@ttsTextImportFailed": {
+    "placeholders": {
+      "details": {
+        "type": "String"
+      }
+    }
+  },
+  "ttsLongPressToSort": "Toque e segure para arrastar e ordenar",
+  "ttsReplaceText": "Substituir texto",
+  "ttsAppendText": "Adicionar ao final",
+  "ttsReplaceTextConfirm": "Substituir o texto de conversão atual pelos arquivos importados?",
+  "ttsClearDraft": "Limpar rascunho",
+  "ttsClearDraftConfirm": "O título, o texto de conversão, as instruções de voz e os parâmetros personalizados serão limpos. Os áudios salvos não serão excluídos.",
+  "ttsRemoveImportedFile": "Remover arquivo",
+  "ttsKeepCurrentText": "Manter o texto atual",
+  "ttsReplaceAfterPicking": "Confirmar a substituição após escolher os arquivos",
+  "ttsImportTextDescription": "Escolher um ou mais arquivos de texto",
+  "ttsPasteTextDescription": "Adicionar o texto da área de transferência ao final",
+  "ttsTextImportUnsupportedFile": "Tipo de arquivo não compatível. Escolha um arquivo TXT ou Markdown.",
+  "ttsTextImportEmpty": "O arquivo de texto está vazio.",
+  "ttsTextImportInvalidEncoding": "O arquivo não contém UTF-8 válido.",
+  "ttsTextImportTooLarge": "O arquivo ou a seleção excede o limite de 10 MB.",
+  "ttsTextImportReadError": "Não foi possível ler o arquivo. Tente selecioná-lo novamente.",
   "ttsSynthesisConfig": "Configurações de síntese",
   "ttsVoiceAndSoundHelp": "Ajuste a voz e o som",
   "ttsProviderSettingsLead": " em ",
@@ -5216,6 +5237,8 @@
   "platformTutorialPageTitle": "Tutoriais por plataforma",
   "browserRecoveryOpenPage": "Abrir página de recuperação",
   "galleryUnsupportedPreview": "A pré-visualização não é compatível com arquivos .{format}",
+  "errorOperationFailed": "Não foi possível concluir a operação.",
+  "errorOperationFailedTryAgain": "Não foi possível concluir a operação. Tente novamente.",
   "galleryCameraFailed": "Não foi possível tirar uma foto: {error}",
   "galleryPhotoSaved": "Foto salva",
   "galleryUnsupportedImportFormat": "Formato incompatível ignorado: {format}",
@@ -7505,6 +7528,150 @@
   "mermaidWorkspaceCommand": "Comando",
   "mermaidWorkspaceProcessor": "Processador",
   "mermaidWorkspaceReadmodel": "Modelo de leitura",
+  "systemNotificationsTitle": "Notificações do sistema",
+  "systemNotificationsDescription": "Usar notificações do sistema quando o Stroom estiver em segundo plano ou as notificações no aplicativo estiverem desativadas.",
+  "notificationInboxHeading": "Notificações não lidas",
+  "notificationInboxRead": "Lida",
+  "notificationInboxReadAll": "Marcar tudo como lido",
+  "notificationInboxOpenTask": "Abrir tarefa",
+  "notificationConversationReplySuccess": "O assistente respondeu",
+  "notificationConversationReplyFailed": "Falha na resposta",
+  "notificationInboxOpenConversation": "Abrir conversa",
+  "notificationInboxOpenResult": "Abrir resultado",
+  "notificationInboxPreview": "Prévia do fluxo",
+  "notificationInboxNewItems": "Novas notificações",
+  "notificationSettingsInAppSection": "Notificações no aplicativo",
+  "notificationSettingsInAppTitle": "Mostrar atualizações no Stroom",
+  "notificationSettingsInAppDescription": "Mostrar atualizações no app como ilha, bola flutuante e lista não lida.",
+  "notificationGroupSummary": "{typeLabel}: {completedCount} concluídas, {failedCount} com falha",
+  "notificationTaskFlowInterrupted": "Este fluxo foi interrompido e precisa de recuperação manual.",
+  "@notificationGroupSummary": {
+    "placeholders": {
+      "typeLabel": {
+        "type": "String"
+      },
+      "completedCount": {
+        "type": "int"
+      },
+      "failedCount": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationSystemTypeTask": "Tarefa",
+  "notificationSystemTypeSynthesis": "Síntese",
+  "notificationSystemTypeDownload": "Download",
+  "notificationSystemTypeFlow": "Fluxo",
+  "notificationSystemTypeConversation": "Conversa",
+  "notificationSystemTypeUnknown": "Tarefa",
+  "notificationReadArchiveTitle": "Histórico de leitura",
+  "notificationReadArchiveEmpty": "Ainda não há notificações lidas.",
+  "notificationReadArchiveClear": "Limpar histórico",
+  "notificationReadArchiveClearTitle": "Limpar o histórico de leitura?",
+  "notificationReadArchiveClearMessage": "Todos os registros salvos de notificações lidas serão removidos.",
+  "notificationReadArchiveCancel": "Cancelar",
+  "notificationReadArchiveTask": "Tarefa",
+  "notificationReadArchiveSynthesis": "Síntese",
+  "notificationReadArchiveCatCatch": "CatCatch",
+  "notificationReadArchiveTaskFlow": "Fluxo de tarefas",
+  "notificationReadArchiveConversation": "Conversa",
+  "notificationReadArchiveUnknown": "Notificação",
+  "notificationReadArchiveSucceeded": "Concluído",
+  "notificationReadArchiveFailed": "Falhou",
+  "notificationReadArchiveOpen": "Abrir",
+  "notificationReadArchiveOpenUnavailable": "Esta notificação não está mais disponível.",
+  "notificationReadArchiveSavedCount": "{count} notificações salvas",
+  "@notificationReadArchiveSavedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationReadArchiveClearFailed": "Não foi possível limpar o histórico. Tente novamente.",
+  "notificationActiveTaskCount": "{count} tarefas ativas",
+  "@notificationActiveTaskCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "assistantMarketLocalTemplates": "Modelos locais",
+  "assistantImportCurrentSkills": "Competências atuais",
+  "assistantImportNewSkills": "Novas competências",
+  "assistantImportNoSkills": "Sem competências",
+  "chatAttachmentTrayExpand": "Expandir anexos",
+  "chatAttachmentTrayCollapse": "Recolher anexos",
+  "chatAttachmentTrayImageCount": "{count, plural, one{{count} imagem} other{{count} imagens}}",
+  "chatAttachmentTrayVideoCount": "{count, plural, one{{count} vídeo} other{{count} vídeos}}",
+  "chatAttachmentTrayAudioCount": "{count, plural, one{{count} arquivo de áudio} other{{count} arquivos de áudio}}",
+  "chatAttachmentTrayFileCount": "{count, plural, one{{count} arquivo} other{{count} arquivos}}",
+  "chatAttachmentTraySelected": "Anexos selecionados · {count}",
+  "chatAttachmentDetails": "Detalhes do anexo",
+  "chatSelectText": "Selecionar texto",
+  "chatToolRead": "Ler",
+  "chatToolWrite": "Escrever",
+  "chatToolRun": "Executar",
+  "chatToolFetch": "Obter",
+  "chatToolUpdateTasks": "Atualizar tarefas",
+  "chatToolViewTasks": "Ver tarefas",
+  "chatTurnSteps": "{count, plural, =1{1 passo} other{{count} passos}}",
+  "@chatTurnSteps": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatTurnTokens": "{count, plural, =1{{value} token} other{{value} tokens}}",
+  "@chatTurnTokens": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "chatTurnToolCalls": "{count, plural, =1{1 chamada de ferramenta} other{{count} chamadas de ferramentas}}",
+  "@chatTurnToolCalls": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatTurnMessages": "{count, plural, =1{1 mensagem} other{{count} mensagens}}",
+  "@chatTurnMessages": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatTurnThoughts": "{count, plural, =1{1 reflexão} other{{count} reflexões}}",
+  "@chatTurnThoughts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatFavorites": "Favoritos",
+  "chatNoFavorites": "Ainda não há favoritos. Marque um modelo com uma estrela para adicioná-lo aqui.",
+  "chatAllProviders": "Todos os provedores",
+  "chatAssistants": "Assistentes",
+  "chatTopics": "Tópicos",
+  "chatManageTopics": "Gerenciar tópicos",
+  "chatAddMenu": "Anexos e configurações",
+  "chatTopicsPinned": "Fixados",
+  "chatTopicsToday": "Hoje",
+  "chatTopicsYesterday": "Ontem",
+  "chatAssistantRail": "Barra lateral de assistentes",
+  "chatAssistantNames": "Nomes dos assistentes",
+  "chatDraftUnavailable": "Conversa indisponível. Copie o texto antes de fechar.",
   "chatSkills": "Habilidades",
   "chatSkillsClear": "Limpar habilidades selecionadas",
   "skillPickerTitle": "Escolher habilidades",

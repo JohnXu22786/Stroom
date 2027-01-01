@@ -14,7 +14,9 @@ import 'package:stroom/main.dart'
         taskFlowExecutionRestorationProvider;
 import 'package:stroom/providers/background_task_provider.dart';
 import 'package:stroom/services/asr_retry_storage.dart';
+import 'package:stroom/services/notification_service.dart';
 import 'package:stroom/services/storage_service.dart';
+import 'package:stroom/task_flow/models/task_flow_execution.dart';
 import 'package:stroom/task_flow/providers/task_flow_execution_provider.dart';
 
 class _DocumentsDirectory extends PathProviderPlatform {
@@ -130,6 +132,50 @@ void main() {
         container.read(taskFlowExecutionRestoreStatusProvider),
         FlowExecutionRestoreStatus.ready,
       );
+    },
+  );
+
+  test(
+    'startup migrates legacy in-app preference before restoring interruption notices',
+    () async {
+      final service = NotificationService()..onNotificationEvent = null;
+      service.resetNotificationSettingQueueForTesting();
+      addTearDown(() {
+        service.onNotificationEvent = null;
+        service.resetNotificationSettingQueueForTesting();
+      });
+      // Existing installs may have only the pre-split notification setting.
+      SharedPreferences.setMockInitialValues({'notifications_enabled': true});
+
+      final original = TaskFlowExecutionNotifier();
+      final executionId = original.addExecution(
+        flowId: 'flow',
+        flowName: 'Private flow title',
+      );
+      expect(await original.persist(), isTrue);
+      original.dispose();
+
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      await container.read(catcatchStartupProvider.future);
+      expect(
+        container.read(taskFlowExecutionsProvider).single.status,
+        FlowExecutionStatus.interrupted,
+      );
+
+      final notices = <NotificationPayload>[];
+      final announcements = <bool>[];
+      service.onNotificationEvent = (payload, announce) {
+        notices.add(payload);
+        announcements.add(announce);
+        return NotificationEventResult.stored;
+      };
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      expect(notices, hasLength(1));
+      expect(notices.single.targetId, executionId);
+      expect(notices.single.source, NotificationSource.taskFlow);
+      expect(announcements, [false]);
     },
   );
 

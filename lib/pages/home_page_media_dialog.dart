@@ -37,6 +37,8 @@ extension _HomePageMediaDialogExt on _HomePageState {
       _openMediaSelectionDialogs.remove(task.id);
       return;
     }
+    final feedback = StroomFeedback.capture(context);
+    final strings = AppLocalizations.of(context)!;
     final selectableIdentities =
         selectableMedia.map((media) => media.selectionIdentity).toSet();
     final pairedAudio = task.detectedMedia.where(
@@ -89,12 +91,9 @@ extension _HomePageMediaDialogExt on _HomePageState {
               );
           if (started) return true;
           if (context.mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  AppLocalizations.of(context)!.catcatchFlowActionNotStarted,
-                ),
-              ),
+            feedback.show(
+              kind: IslandFeedbackKind.warning,
+              content: Text(strings.catcatchFlowActionNotStarted),
             );
           }
           return ref
@@ -105,13 +104,9 @@ extension _HomePageMediaDialogExt on _HomePageState {
               catcatch_task.TaskStatus.running;
         } catch (error) {
           if (context.mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  AppLocalizations.of(context)!
-                      .catcatchFlowActionFailed(error.toString()),
-                ),
-              ),
+            feedback.show(
+              kind: IslandFeedbackKind.error,
+              content: Text(strings.catcatchFlowActionFailed(error.toString())),
             );
           }
           return false;

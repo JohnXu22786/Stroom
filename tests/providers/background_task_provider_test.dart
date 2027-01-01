@@ -6,6 +6,7 @@ import 'dart:ui' show Locale;
 
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
@@ -19,6 +20,8 @@ import 'package:stroom/providers/background_task_provider.dart';
 import 'package:stroom/providers/locale_provider.dart'
     show appLocalizationsForLocale;
 import 'package:stroom/providers/task_provider.dart';
+import 'package:stroom/services/app_log_service.dart';
+import 'package:stroom/services/operation_log.dart';
 import 'package:stroom/services/asr_retry_storage.dart';
 import 'package:stroom/services/ios_continued_task_service.dart';
 import 'package:stroom/services/notification_service.dart';
@@ -192,6 +195,49 @@ void main() {
   // 初始化绑定，使 path_provider 在测试环境中走 MissingPluginException
   // 回退路径，持久化测试才能真正落盘。
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('task lifecycle log keeps one id and omits task details', () async {
+    final previousDebugPrint = debugPrint;
+    final lines = <String>[];
+    AppLogService.reset();
+    AppLogService.disableFileLogging();
+    OperationLog.resetForTesting();
+    debugPrint = (message, {wrapWidth}) {
+      if (message != null) lines.add(message);
+    };
+    final notifier = BackgroundTaskNotifier();
+    try {
+      final id = notifier.addTask(
+        type: BackgroundTaskType.ocr,
+        title: 'private task title',
+        taskId: 'private task id',
+        startImmediately: false,
+      );
+      expect(notifier.startTaskIfWaiting(id), isTrue);
+      notifier.completeTask(id);
+      await Future<void>.delayed(Duration.zero);
+
+      final operationLines = lines.where((line) => line.contains('Operation '));
+      expect(operationLines, hasLength(3));
+      final start = operationLines.first;
+      final running = operationLines.elementAt(1);
+      final terminal = operationLines.last;
+      final operationId = RegExp(r'id=(op-\d+)').firstMatch(start)![1];
+      expect(start, contains('module=backgroundTask operation=schedule'));
+      expect(running, contains('stage=running'));
+      expect(running, contains('id=$operationId'));
+      expect(terminal, contains('result=success'));
+      expect(terminal, contains('id=$operationId'));
+      expect(lines.join('\n'), isNot(contains('private task title')));
+      expect(lines.join('\n'), isNot(contains('private task id')));
+    } finally {
+      notifier.dispose();
+      await notifier.pendingPersistence;
+      debugPrint = previousDebugPrint;
+      AppLogService.reset();
+      OperationLog.resetForTesting();
+    }
+  });
 
   group('BackgroundTaskNotifier', () {
     // 每个测试使用独立的持久化目录：真实测试环境的所有测试共享
@@ -1043,14 +1089,16 @@ void main() {
         const taskId = 'ocr-running-removal-write-failure';
         SharedPreferences.setMockInitialValues({
           'notifications_enabled': true,
+          'in_app_notifications_enabled': true,
         });
         final notificationService = NotificationService();
         var staleFailureNotifications = 0;
-        notificationService.onInAppNotification = (payload) {
+        notificationService.onNotificationEvent = (payload, _) {
           if (payload.taskId == taskId &&
               payload.type == NotificationType.taskFailed) {
             staleFailureNotifications++;
           }
+          return NotificationEventResult.stored;
         };
 
         final retryData = OcrRetrySnapshot.capture(images: []).toMap();
@@ -1133,7 +1181,7 @@ void main() {
           expect(staleFailureNotifications, 0);
         } finally {
           BackgroundTaskNotifier.debugBeforeTaskSnapshotWrite = null;
-          notificationService.onInAppNotification = null;
+          notificationService.onNotificationEvent = null;
           SharedPreferences.setMockInitialValues({});
           notifier.dispose();
           await notifier.pendingPersistence;
@@ -1153,14 +1201,16 @@ void main() {
           final taskId = 'ocr-removal-stale-failure-${locale.languageCode}';
           SharedPreferences.setMockInitialValues({
             'notifications_enabled': true,
+            'in_app_notifications_enabled': true,
           });
           final notificationService = NotificationService();
           var staleFailureNotifications = 0;
-          notificationService.onInAppNotification = (payload) {
+          notificationService.onNotificationEvent = (payload, _) {
             if (payload.taskId == taskId &&
                 payload.type == NotificationType.taskFailed) {
               staleFailureNotifications++;
             }
+            return NotificationEventResult.stored;
           };
 
           final retryData = OcrRetrySnapshot.capture(images: []).toMap();
@@ -1231,7 +1281,7 @@ void main() {
             expect(staleFailureNotifications, 0);
           } finally {
             BackgroundTaskNotifier.debugBeforeTaskSnapshotWrite = null;
-            notificationService.onInAppNotification = null;
+            notificationService.onNotificationEvent = null;
             SharedPreferences.setMockInitialValues({});
             notifier.dispose();
             await notifier.pendingPersistence;
@@ -19538,25 +19588,30 @@ void main() {
       const apiKey = 'test-notification-ocr-secret-827';
       const ocrTaskId = 'ocr-failure-notification-sanitization';
       const asrTaskId = 'asr-failure-notification-error-preservation';
-      SharedPreferences.setMockInitialValues({'notifications_enabled': true});
+      SharedPreferences.setMockInitialValues({
+        'notifications_enabled': true,
+        'in_app_notifications_enabled': true
+      });
       final notificationService = NotificationService();
       final ocrNotification = Completer<NotificationPayload>();
       final asrNotifications = [
         Completer<NotificationPayload>(),
         Completer<NotificationPayload>(),
       ];
-      notificationService.onInAppNotification = (payload) {
-        if (payload.type != NotificationType.taskFailed) return;
-        if (payload.taskId == ocrTaskId && !ocrNotification.isCompleted) {
-          ocrNotification.complete(payload);
-        } else if (payload.taskId == asrTaskId) {
-          for (final notification in asrNotifications) {
-            if (!notification.isCompleted) {
-              notification.complete(payload);
-              break;
+      notificationService.onNotificationEvent = (payload, _) {
+        if (payload.type == NotificationType.taskFailed) {
+          if (payload.taskId == ocrTaskId && !ocrNotification.isCompleted) {
+            ocrNotification.complete(payload);
+          } else if (payload.taskId == asrTaskId) {
+            for (final notification in asrNotifications) {
+              if (!notification.isCompleted) {
+                notification.complete(payload);
+                break;
+              }
             }
           }
         }
+        return NotificationEventResult.stored;
       };
       final notifier = BackgroundTaskNotifier();
 
@@ -19597,12 +19652,119 @@ void main() {
 
         notifier.failTask(asrTaskId);
         await notifier.pendingPersistence;
-        final repeatedAsrPayload = await asrNotifications.last.future;
-
         expect(notifier.taskById(asrTaskId)!.error, asrError);
-        expect(repeatedAsrPayload.error, isNull);
+        expect(
+          asrNotifications.last.isCompleted,
+          isFalse,
+          reason: 're-reporting the same terminal attempt is deduplicated',
+        );
+
+        notifier.removeTask(asrTaskId);
+        notifier.addTask(
+          type: BackgroundTaskType.asr,
+          title: 'ASR notification error preservation retry',
+          startImmediately: true,
+          taskId: asrTaskId,
+        );
+        notifier.failTask(asrTaskId, error: asrError);
+        await notifier.pendingPersistence;
+        final retryPayload = await asrNotifications.last.future;
+
+        expect(retryPayload.eventId, isNot(asrPayload.eventId));
       } finally {
-        notificationService.onInAppNotification = null;
+        notificationService.onNotificationEvent = null;
+        SharedPreferences.setMockInitialValues({});
+        notifier.dispose();
+        await notifier.pendingPersistence;
+      }
+    });
+
+    test('terminal notifications exclude TaskFlow children and manual cancel',
+        () async {
+      SharedPreferences.setMockInitialValues({
+        'notifications_enabled': true,
+        'in_app_notifications_enabled': true,
+      });
+      final service = NotificationService();
+      final events = <NotificationPayload>[];
+      final observedStandaloneEvents = Completer<void>();
+      service.onNotificationEvent = (payload, _) {
+        events.add(payload);
+        if (events.length == 2 && !observedStandaloneEvents.isCompleted) {
+          observedStandaloneEvents.complete();
+        }
+        return NotificationEventResult.stored;
+      };
+      final notifier = BackgroundTaskNotifier();
+
+      try {
+        final completedId = notifier.addTask(
+          type: BackgroundTaskType.ocr,
+          title: 'Saved OCR result',
+          startImmediately: false,
+          taskId: 'standalone-completed',
+        );
+        notifier.setResult(completedId, 'Saved text');
+        notifier.completeTask(completedId,
+            downloadedFilePath: '/tmp/result.txt');
+
+        final failedId = notifier.addTask(
+          type: BackgroundTaskType.asr,
+          title: 'Final ASR failure',
+          startImmediately: false,
+          taskId: 'standalone-failed',
+        );
+        notifier.failTask(failedId, error: 'Provider request failed');
+
+        final flowId = notifier.addTask(
+          type: BackgroundTaskType.ocr,
+          title: 'Task Flow child',
+          startImmediately: false,
+          taskId: 'flow-ocr-child',
+          flowExecutionId: 'flow-1',
+        );
+        expect(
+          BackgroundTask.fromMap(
+            notifier.taskById(flowId)!.toMap(),
+          ).flowExecutionId,
+          'flow-1',
+          reason: 'flow ownership survives task restoration',
+        );
+        notifier.completeTask(flowId);
+        final chatId = notifier.addTask(
+          type: BackgroundTaskType.chat,
+          title: 'Task Flow chat child',
+          startImmediately: false,
+          taskId: 'flow-chat-child',
+          flowExecutionId: 'flow-1',
+        );
+        notifier.failTask(chatId, error: 'Flow chat failed');
+
+        final cancelledId = notifier.addTask(
+          type: BackgroundTaskType.asr,
+          title: 'Canceled ASR',
+          taskId: 'manual-cancel',
+        );
+        notifier.registerCancellation(cancelledId, () {});
+        notifier.cancelTask(cancelledId);
+
+        await observedStandaloneEvents.future.timeout(
+          const Duration(seconds: 2),
+        );
+        await notifier.pendingPersistence;
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+
+        expect(events.map((event) => event.targetId), [
+          'standalone-completed',
+          'standalone-failed',
+        ]);
+        expect(
+          events.map((event) => event.source),
+          everyElement(NotificationSource.backgroundTask),
+        );
+        expect(events.map((event) => event.success), [true, false]);
+      } finally {
+        service.onNotificationEvent = null;
         SharedPreferences.setMockInitialValues({});
         notifier.dispose();
         await notifier.pendingPersistence;
@@ -19615,14 +19777,16 @@ void main() {
         const taskId = 'running-ocr-batch-removal-no-notification';
         SharedPreferences.setMockInitialValues({
           'notifications_enabled': true,
+          'in_app_notifications_enabled': true,
         });
         final notificationService = NotificationService();
         var failureNotifications = 0;
-        notificationService.onInAppNotification = (payload) {
+        notificationService.onNotificationEvent = (payload, _) {
           if (payload.taskId == taskId &&
               payload.type == NotificationType.taskFailed) {
             failureNotifications++;
           }
+          return NotificationEventResult.stored;
         };
         final notifier = BackgroundTaskNotifier();
         final writeStarted = Completer<void>();
@@ -19663,7 +19827,7 @@ void main() {
           if (!resumeWrite.isCompleted) resumeWrite.complete();
           BackgroundTaskNotifier.debugBeforeTaskSnapshotWrite = null;
           if (removal != null) await removal;
-          notificationService.onInAppNotification = null;
+          notificationService.onNotificationEvent = null;
           SharedPreferences.setMockInitialValues({});
           notifier.dispose();
           await notifier.pendingPersistence;
@@ -19677,14 +19841,16 @@ void main() {
         const taskId = 'overlapping-running-ocr-batch-removal';
         SharedPreferences.setMockInitialValues({
           'notifications_enabled': true,
+          'in_app_notifications_enabled': true,
         });
         final notificationService = NotificationService();
         var failureNotifications = 0;
-        notificationService.onInAppNotification = (payload) {
+        notificationService.onNotificationEvent = (payload, _) {
           if (payload.taskId == taskId &&
               payload.type == NotificationType.taskFailed) {
             failureNotifications++;
           }
+          return NotificationEventResult.stored;
         };
         final notifier = BackgroundTaskNotifier();
         final secondWriteStarted = Completer<void>();
@@ -19727,7 +19893,7 @@ void main() {
           BackgroundTaskNotifier.debugBeforeTaskSnapshotWrite = null;
           if (firstRemoval != null) await firstRemoval;
           if (secondRemoval != null) await secondRemoval;
-          notificationService.onInAppNotification = null;
+          notificationService.onNotificationEvent = null;
           SharedPreferences.setMockInitialValues({});
           notifier.dispose();
           await notifier.pendingPersistence;

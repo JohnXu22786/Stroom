@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:visibility_detector/visibility_detector.dart';
 import 'package:stroom/catcatch/models/catcatch_task.dart' as catcatch;
 import 'package:stroom/catcatch/models/media_resource.dart';
 import 'package:stroom/catcatch/providers/catcatch_provider.dart';
@@ -19,6 +20,10 @@ void main() {
   testWidgets(
     'collapsing a flow preserves nested CatCatch resource selection',
     (tester) async {
+      final detector = VisibilityDetectorController.instance;
+      final interval = detector.updateInterval;
+      detector.updateInterval = Duration.zero;
+      addTearDown(() => detector.updateInterval = interval);
       const media = MediaResource(
         url: 'https://example.com/video.mp4',
         name: 'video',

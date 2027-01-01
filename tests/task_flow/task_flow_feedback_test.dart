@@ -20,6 +20,7 @@ import 'package:stroom/task_flow/models/flow_launch_snapshot.dart';
 import 'package:stroom/task_flow/pages/task_flow_run_page.dart';
 import 'package:stroom/task_flow/providers/task_flow_execution_provider.dart';
 import 'package:stroom/task_flow/services/task_flow_execution_service.dart';
+import 'package:visibility_detector/visibility_detector.dart';
 
 class _FeedbackDocuments extends PathProviderPlatform {
   _FeedbackDocuments(this.path);
@@ -126,6 +127,10 @@ class _Control implements TaskFlowExecutionService {
 }
 
 void main() {
+  setUpAll(() {
+    VisibilityDetectorController.instance.updateInterval = Duration.zero;
+  });
+
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   for (final terminalStatus in [
@@ -331,7 +336,7 @@ void main() {
           '继续此执行',
           '取消流程',
           '取消整个批次',
-          '作为新执行重试'
+          '重新运行'
         ]) {
           expect(find.text(label), findsNothing);
         }
@@ -353,7 +358,7 @@ void main() {
         if (status == FlowExecutionStatus.failed ||
             status == FlowExecutionStatus.interrupted) {
           expect(find.text('继续此执行'), findsOneWidget);
-          expect(find.text('作为新执行重试'), findsOneWidget);
+          expect(find.text('重新运行'), findsOneWidget);
         }
         await tester.pumpWidget(const SizedBox.shrink());
       });
@@ -390,7 +395,7 @@ void main() {
                               status: FlowExecutionStatus.running)
                           : execution)))));
       expect(find.text('无法读取输入文件'), findsOneWidget);
-      expect(find.text('作为新执行重试'), findsOneWidget);
+      expect(find.text('重新运行'), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
     });
   }
