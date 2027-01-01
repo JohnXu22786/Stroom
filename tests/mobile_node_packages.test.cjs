@@ -144,6 +144,38 @@ test('scoped package lifecycle uses the installed JS dependency without scripts'
   assert.deepEqual(await run('status'), missing);
 });
 
+test('recovers an interrupted package replacement before reporting status', async t => {
+  const { run, root, publish } = registry(t);
+  publish('@demo/tool', '1.0.0');
+  const installed = await run('install');
+  const target = path.join(root, '@demo/tool');
+  const interrupted = path.join(root, '@demo', '.install-tool~interrupted');
+  fs.mkdirSync(path.dirname(interrupted), { recursive: true });
+  fs.mkdirSync(interrupted);
+  fs.renameSync(target, path.join(interrupted, 'previous'));
+  fs.mkdirSync(path.join(interrupted, 'next'));
+  fs.writeFileSync(path.join(interrupted, 'next', 'partial.txt'), 'partial');
+
+  assert.deepEqual(await run('status'), installed);
+  assert.equal(fs.existsSync(interrupted), false);
+  assert.equal(fs.existsSync(path.join(target, 'partial.txt')), false);
+
+  const sibling = path.join(root, '@demo', 'tool-other');
+  const siblingStage = path.join(root, '@demo', '.install-tool-other~interrupted');
+  fs.mkdirSync(path.join(siblingStage, 'previous'), { recursive: true });
+  fs.writeFileSync(path.join(siblingStage, 'previous', 'package.json'), JSON.stringify({
+    name: '@demo/tool-other', version: '2.0.0',
+  }));
+  assert.deepEqual(await run('status'), installed);
+  assert.equal(fs.existsSync(siblingStage), true);
+  assert.deepEqual(await run('status', '@demo/tool-other'), {
+    name: '@demo/tool-other', version: '2.0.0',
+    bytes: Buffer.byteLength(JSON.stringify({ name: '@demo/tool-other', version: '2.0.0' })),
+  });
+  assert.equal(fs.existsSync(siblingStage), false);
+  assert.equal(fs.existsSync(sibling), true);
+});
+
 test('failed update preserves previous install and rejects links and nonregistry dependencies', async t => {
   const { run, publish } = registry(t);
   publish('@demo/tool', '1.0.0');
@@ -155,6 +187,40 @@ test('failed update preserves previous install and rejects links and nonregistry
   publish('@demo/tool', '4.0.0', { dep: 'file:../local' });
   await assert.rejects(run('update'), /dependency/i);
   assert.deepEqual(await run('status'), installed);
+});
+
+test('network failures preserve the installed package and a later retry recovers', async t => {
+  const { run, publish } = registry(t);
+  publish('@demo/tool', '1.0.0');
+  const installed = await run('install');
+  publish('@demo/tool', '2.0.0');
+  const registryFetch = global.fetch;
+  let failNext = true;
+  t.mock.method(global, 'fetch', async (url, options) => {
+    if (failNext) {
+      failNext = false;
+      throw Object.assign(new Error('fetch failed'), {
+        cause: Object.assign(new Error('network unavailable'), { code: 'ENETUNREACH' }),
+      });
+    }
+    return registryFetch(url, options);
+  });
+
+  await assert.rejects(run('update'), error => error.cause?.code === 'ENETUNREACH');
+  assert.deepEqual(await run('status'), installed);
+  assert.equal((await run('update')).version, '2.0.0');
+});
+
+test('a corrupt installed manifest can be replaced and read successfully', async t => {
+  const { run, root, publish } = registry(t);
+  publish('@demo/tool', '1.0.0');
+  await run('install');
+  fs.writeFileSync(path.join(root, '@demo', 'tool', 'package.json'), '{broken');
+  await assert.rejects(run('status'), SyntaxError);
+
+  publish('@demo/tool', '2.0.0');
+  assert.equal((await run('install')).version, '2.0.0');
+  assert.equal((await run('status')).version, '2.0.0');
 });
 
 test('rejects paths, unsupported versions, and symlinked scopes', async t => {

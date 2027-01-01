@@ -208,8 +208,17 @@ function handle(request, socket) {
     throw new Error('Invalid request envelope');
   }
   switch (request.method) {
-    case 'runtime.health':
-      return { version: process.version, platform: process.platform, arch: process.arch };
+    case 'runtime.health': {
+      const memory = process.memoryUsage();
+      return {
+        version: process.version,
+        platform: process.platform,
+        arch: process.arch,
+        rssBytes: memory.rss,
+        heapUsedBytes: memory.heapUsed,
+        activeWorkerCount: runningEntries.size,
+      };
+    }
     case 'runtime.start':
       active = true;
       return { started: true };

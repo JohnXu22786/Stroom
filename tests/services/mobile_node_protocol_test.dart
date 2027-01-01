@@ -188,6 +188,32 @@ void main() {
     },
   );
 
+  test('simulates background disconnect and foreground recovery', () async {
+    final directory = await _newBrokerTestDirectory();
+    final broker = _FakeMobileNode();
+    final runtime = MobileNodeRuntime(
+      supportedOverride: true,
+      launcher: broker.start,
+      brokerFileProvider: () async => File('${directory.path}/broker.cjs'),
+    );
+    await runtime.start();
+    expect((await runtime.echo('foreground-before-background'))['value'],
+        'foreground-before-background');
+
+    // Simulate background suspension long enough for the loopback transport to
+    // close, then let the fake native broker reconnect as the app resumes.
+    broker.disconnect();
+    for (var attempt = 0; attempt < 50 && runtime.isRunning; attempt++) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    expect(runtime.isRunning, isFalse);
+    await runtime.start();
+    expect(runtime.isRunning, isTrue);
+    expect((await runtime.echo('foreground-after-background'))['value'],
+        'foreground-after-background');
+    await runtime.shutdown();
+  });
+
   test('coalesces shutdown while the broker is reconnecting', () async {
     final directory = await _newBrokerTestDirectory();
     final broker = _FakeMobileNode();
