@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/widgets/island_feedback.dart';
+import 'package:stroom/feedback/motion.dart';
+import 'package:stroom/feedback/status.dart';
 
 Rect _textRunRect(WidgetTester tester, Finder finder, String text) {
   final paragraph = tester.renderObject<RenderParagraph>(finder);
@@ -57,16 +59,80 @@ Rect _singleLineTextRunRect(WidgetTester tester, Finder finder, String text) {
 }
 
 double _feedbackStatusProgress(WidgetTester tester) {
-  final finder = find.byWidgetPredicate(
-    (widget) =>
-        widget is CustomPaint &&
-        widget.painter.runtimeType.toString().contains('FeedbackStatusPainter'),
+  final finder = find.descendant(
+    of: find.byType(FeedbackMotionIndicator),
+    matching: find.byType(CustomPaint),
   );
   final painter = tester.widget<CustomPaint>(finder).painter as dynamic;
   return painter.progress as double;
 }
 
 void main() {
+  testWidgets('portable status supports scoped actions and registered motion', (
+    tester,
+  ) async {
+    late BuildContext caller;
+    var actions = 0;
+    FeedbackMotion.register(
+        'test.star',
+        (context, progress, size, color, reducedMotion) =>
+            Icon(Icons.star, size: size, color: color));
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(builder: (context) {
+        caller = context;
+        return const SizedBox.shrink();
+      }),
+    ));
+
+    final scope = StroomStatus.capture(caller);
+    late StroomStatusHandle handle;
+    handle = scope.status(
+      message: 'Saved',
+      kind: FeedbackKind.success,
+      action: StatusAction('Undo', () {
+        actions++;
+        handle.success('Saved successfully');
+      }),
+      motion: FeedbackMotion.custom('test.star'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Saved'), findsOneWidget);
+    expect(find.byIcon(Icons.star), findsOneWidget);
+    await tester.tap(find.text('Undo'));
+    await tester.pump();
+    expect(actions, 1);
+    await tester.pumpAndSettle();
+    expect(find.text('Saved successfully'), findsOneWidget);
+    handle.error('Save failed');
+    await tester.pumpAndSettle();
+    expect(find.text('Save failed'), findsOneWidget);
+    handle.dismiss();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('unregistered portable motion falls back to check renderer', (
+    tester,
+  ) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Center(
+        child: FeedbackMotionIndicator(
+          motionId: 'missing.motion',
+          progress: 1,
+          size: 22,
+          color: Colors.green,
+          reducedMotion: true,
+        ),
+      ),
+    ));
+    expect(
+      find.descendant(
+        of: find.byType(FeedbackMotionIndicator),
+        matching: find.byType(CustomPaint),
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('shows and scopes feedback without a Scaffold', (tester) async {
     late BuildContext caller;
     await tester.pumpWidget(
@@ -584,13 +650,7 @@ void main() {
       find.byKey(const ValueKey('island-feedback-surface')),
     );
     final status = tester.getRect(
-      find.byWidgetPredicate(
-        (widget) =>
-            widget is CustomPaint &&
-            widget.painter.runtimeType.toString().contains(
-                  'FeedbackStatusPainter',
-                ),
-      ),
+      find.byType(FeedbackMotionIndicator),
     );
     final closeHitArea = tester.getRect(
       find.byKey(const ValueKey('island-feedback-close')),
@@ -643,13 +703,7 @@ void main() {
         find.byKey(const ValueKey('island-feedback-surface')),
       );
       final status = tester.getRect(
-        find.byWidgetPredicate(
-          (widget) =>
-              widget is CustomPaint &&
-              widget.painter.runtimeType.toString().contains(
-                    'FeedbackStatusPainter',
-                  ),
-        ),
+        find.byType(FeedbackMotionIndicator),
       );
       final closeHitArea = tester.getRect(
         find.byKey(const ValueKey('island-feedback-close')),
