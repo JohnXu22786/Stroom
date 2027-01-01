@@ -167,45 +167,58 @@ jobs:
 
 
   # Builds native arm64 binary on Apple Silicon (ARM64) runner.
-  macos-arm64:
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',macos-arm64,') }}
+  macos:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',macos-arm64,') || contains(format(',{0},', inputs.platforms), ',macos-x64,') }}
     needs: prepare-version
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+        id: checkout
         with:
           ref: ${{ env.TAG }}
       - uses: actions/download-artifact@v4
+        id: build-info
         with:
           name: release-build-info
       - uses: subosito/flutter-action@v2
+        id: flutter
         with:
           flutter-version: 3.47.8
           cache: true
           pub-cache: true
-      - run: flutter create --platforms=macos .
-      - run: flutter pub get
-      - name: Clean SwiftPM cache and artifacts
+      - name: Generate macOS project
+        id: generate
+        run: flutter create --platforms=macos .
+      - name: Resolve Flutter dependencies
+        id: dependencies
+        run: flutter pub get
+      - name: Clean SwiftPM cache and configure CocoaPods
+        id: apple-dependencies
         run: |
           rm -rf ~/Library/Caches/org.swift.swiftpm
           rm -rf ~/Library/Developer/Xcode/DerivedData
-          # Remove stale binary artifacts that cause SwiftPM "already exists" errors
-          # (e.g. mdk-sdk from fvp package — known SwiftPM bug Apple FB10471859)
           find ~/Library/Caches/org.swift.swiftpm -name "*.zip" -delete 2>/dev/null || true
-      - name: Configure CocoaPods
-        run: |
           pod repo add trunk https://github.com/CocoaPods/Specs.git 2>/dev/null || true
       - name: Build macOS arm64
-        run: flutter build macos --release --dart-define-from-file=build-info.json
-        env:
-          FLUTTER_XCODE_ARCHS: arm64
+        id: arm64-build
+        if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',macos-arm64,')) && steps.checkout.outcome == 'success' && steps.build-info.outcome == 'success' && steps.flutter.outcome == 'success' && steps.generate.outcome == 'success' && steps.dependencies.outcome == 'success' && steps.apple-dependencies.outcome == 'success' }}
+        continue-on-error: true
+        run: |
+          flutter clean
+          rm -rf build/macos ~/Library/Developer/Xcode/DerivedData ~/Library/Caches/org.swift.swiftpm
+          FLUTTER_XCODE_ARCHS=arm64 flutter build macos --release --dart-define-from-file=build-info.json
+      - name: Verify macOS arm64 architecture
+        id: arm64-verify
+        if: ${{ !cancelled() && steps.arm64-build.outcome == 'success' }}
+        continue-on-error: true
+        run: lipo build/macos/Build/Products/Release/stroom.app/Contents/MacOS/stroom -verify_arch arm64
       - name: Create macOS arm64 archive
+        id: arm64-package
+        if: ${{ !cancelled() && steps.arm64-verify.outcome == 'success' }}
+        continue-on-error: true
         shell: bash
         run: |
           cd build/macos/Build/Products/Release
-          # 只打包 stroom.app，排除 dSYM、XCFrameworkIntermediates 等构建中间产物
-          # （否则产物约 340MB，其中近一半是调试符号，其余是 app 外的框架副本）。
-          # 1. mdk-sdk 的二进制是 x86_64+arm64 通用二进制，裁剪到目标架构
           ARCH=arm64
           THINNED=0
           for bin in "stroom.app/Contents/Frameworks/mdk.framework/Versions/A/"*.dylib \
@@ -222,63 +235,39 @@ jobs:
           if [ "$THINNED" -eq 0 ]; then
             echo "WARNING: no mdk binaries were thinned (mdk.framework layout may have changed)" >&2
           fi
-          # 2. lipo 修改了二进制，重新签名（CI 为 ad-hoc 签名）。
-          #    第一遍：为所有嵌套代码签名（不带 entitlements）；
-          #    第二遍：为主二进制签名并带上沙盒 entitlements
-          #    （复用仓库签入的 Release.entitlements，Xcode 构建时用的就是它）
           codesign --force --deep --sign - "stroom.app"
           codesign --force --sign - \
             --entitlements "$GITHUB_WORKSPACE/macos/Runner/Release.entitlements" "stroom.app"
-          # 3. ditto 打包时保留 framework 的符号链接/硬链接
-          #    （zip -r 会把链接展开成多份重复二进制，白白多出 ~40MB）
           ditto -c -k --keepParent "stroom.app" "$GITHUB_WORKSPACE/stroom-macos-arm64-release-$TAG.zip"
-      - uses: softprops/action-gh-release@v2
+      - name: Upload macOS arm64 release asset
+        id: arm64-upload
+        if: ${{ !cancelled() && steps.arm64-package.outcome == 'success' }}
+        continue-on-error: true
+        uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.TAG }}
           draft: ${{ github.event_name == 'push' }}
           files: stroom-macos-arm64-release-*.zip
-
-  # x86_64 is cross-compiled on ARM64 via Xcode cross-compilation.
-  # GitHub no longer provides Intel macOS runners (macos-13 removed).
-  macos-x64:
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',macos-x64,') }}
-    needs: prepare-version
-    runs-on: macos-15
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ env.TAG }}
-      - uses: actions/download-artifact@v4
-        with:
-          name: release-build-info
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: 3.47.8
-          cache: true
-          pub-cache: true
-      - run: flutter create --platforms=macos .
-      - run: flutter pub get
-      - name: Clean SwiftPM cache and artifacts
-        run: |
-          rm -rf ~/Library/Caches/org.swift.swiftpm
-          rm -rf ~/Library/Developer/Xcode/DerivedData
-          # Remove stale binary artifacts that cause SwiftPM "already exists" errors
-          # (e.g. mdk-sdk from fvp package — known SwiftPM bug Apple FB10471859)
-          find ~/Library/Caches/org.swift.swiftpm -name "*.zip" -delete 2>/dev/null || true
-      - name: Configure CocoaPods
-        run: |
-          pod repo add trunk https://github.com/CocoaPods/Specs.git 2>/dev/null || true
       - name: Build macOS x64
-        run: flutter build macos --release --dart-define-from-file=build-info.json
-        env:
-          FLUTTER_XCODE_ARCHS: x86_64
+        id: x64-build
+        if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',macos-x64,')) && steps.checkout.outcome == 'success' && steps.build-info.outcome == 'success' && steps.flutter.outcome == 'success' && steps.generate.outcome == 'success' && steps.dependencies.outcome == 'success' && steps.apple-dependencies.outcome == 'success' }}
+        continue-on-error: true
+        run: |
+          flutter clean
+          rm -rf build/macos ~/Library/Developer/Xcode/DerivedData ~/Library/Caches/org.swift.swiftpm
+          FLUTTER_XCODE_ARCHS=x86_64 flutter build macos --release --dart-define-from-file=build-info.json
+      - name: Verify macOS x64 architecture
+        id: x64-verify
+        if: ${{ !cancelled() && steps.x64-build.outcome == 'success' }}
+        continue-on-error: true
+        run: lipo build/macos/Build/Products/Release/stroom.app/Contents/MacOS/stroom -verify_arch x86_64
       - name: Create macOS x64 archive
+        id: x64-package
+        if: ${{ !cancelled() && steps.x64-verify.outcome == 'success' }}
+        continue-on-error: true
         shell: bash
         run: |
           cd build/macos/Build/Products/Release
-          # 只打包 stroom.app，排除 dSYM、XCFrameworkIntermediates 等构建中间产物
-          # （否则产物约 340MB，其中近一半是调试符号，其余是 app 外的框架副本）。
-          # 1. mdk-sdk 的二进制是 x86_64+arm64 通用二进制，裁剪到目标架构
           ARCH=x86_64
           THINNED=0
           for bin in "stroom.app/Contents/Frameworks/mdk.framework/Versions/A/"*.dylib \
@@ -295,21 +284,44 @@ jobs:
           if [ "$THINNED" -eq 0 ]; then
             echo "WARNING: no mdk binaries were thinned (mdk.framework layout may have changed)" >&2
           fi
-          # 2. lipo 修改了二进制，重新签名（CI 为 ad-hoc 签名）。
-          #    第一遍：为所有嵌套代码签名（不带 entitlements）；
-          #    第二遍：为主二进制签名并带上沙盒 entitlements
-          #    （复用仓库签入的 Release.entitlements，Xcode 构建时用的就是它）
           codesign --force --deep --sign - "stroom.app"
           codesign --force --sign - \
             --entitlements "$GITHUB_WORKSPACE/macos/Runner/Release.entitlements" "stroom.app"
-          # 3. ditto 打包时保留 framework 的符号链接/硬链接
-          #    （zip -r 会把链接展开成多份重复二进制，白白多出 ~40MB）
           ditto -c -k --keepParent "stroom.app" "$GITHUB_WORKSPACE/stroom-macos-x64-release-$TAG.zip"
-      - uses: softprops/action-gh-release@v2
+      - name: Upload macOS x64 release asset
+        id: x64-upload
+        if: ${{ !cancelled() && steps.x64-package.outcome == 'success' }}
+        continue-on-error: true
+        uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.TAG }}
           draft: ${{ github.event_name == 'push' }}
           files: stroom-macos-x64-release-*.zip
+      - name: Report macOS build results
+        if: always()
+        env:
+          ARM64_EXPECTED: ${{ github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',macos-arm64,') }}
+          X64_EXPECTED: ${{ github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',macos-x64,') }}
+          ARM64_BUILD: ${{ steps.arm64-build.outcome }}
+          ARM64_VERIFY: ${{ steps.arm64-verify.outcome }}
+          ARM64_PACKAGE: ${{ steps.arm64-package.outcome }}
+          ARM64_UPLOAD: ${{ steps.arm64-upload.outcome }}
+          X64_BUILD: ${{ steps.x64-build.outcome }}
+          X64_VERIFY: ${{ steps.x64-verify.outcome }}
+          X64_PACKAGE: ${{ steps.x64-package.outcome }}
+          X64_UPLOAD: ${{ steps.x64-upload.outcome }}
+        run: |
+          printf 'macOS arm64: build=%s verify=%s package=%s upload=%s\nmacOS x64: build=%s verify=%s package=%s upload=%s\n' \
+            "$ARM64_BUILD" "$ARM64_VERIFY" "$ARM64_PACKAGE" "$ARM64_UPLOAD" \
+            "$X64_BUILD" "$X64_VERIFY" "$X64_PACKAGE" "$X64_UPLOAD" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$ARM64_EXPECTED" = true ]; then
+            test "$ARM64_BUILD" = success && test "$ARM64_VERIFY" = success && \
+              test "$ARM64_PACKAGE" = success && test "$ARM64_UPLOAD" = success || exit 1
+          fi
+          if [ "$X64_EXPECTED" = true ]; then
+            test "$X64_BUILD" = success && test "$X64_VERIFY" = success && \
+              test "$X64_PACKAGE" = success && test "$X64_UPLOAD" = success || exit 1
+          fi
 
   linux-web:
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',linux,') || contains(format(',{0},', inputs.platforms), ',web,') }}
@@ -475,7 +487,7 @@ jobs:
 
   publish-release:
     if: ${{ github.event_name == 'push' }}
-    needs: [windows, macos-arm64, macos-x64, linux-web, ios, android]
+    needs: [windows, macos, linux-web, ios, android]
     runs-on: ubuntu-latest
     steps:
       - name: Publish release after all platform builds succeed
