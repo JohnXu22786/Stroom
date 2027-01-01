@@ -261,9 +261,7 @@ class _StartupDataSafetyBlockPageState
       feedback.dismiss();
       await UpdateDialogPresentation.show(
         context,
-        beforeShow: () async {
-          ref.read(updateProvider.notifier).keepDownloadInForeground();
-        },
+        beforeShow: () => UpdateDialogPresentation.prepareForShow(ref),
       );
     } else {
       feedback.updateText(

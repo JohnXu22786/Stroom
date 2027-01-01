@@ -367,22 +367,7 @@ extension _SettingsPageAboutExt on _SettingsPageState {
     if (!mounted) return;
     await UpdateDialogPresentation.show(
       context,
-      beforeShow: () async {
-        ref.read(updateProvider.notifier).keepDownloadInForeground();
-        if (ref.read(notificationInboxProvider).any(
-              (item) => item.source == NotificationSource.appUpdate,
-            )) {
-          try {
-            await ref
-                .read(notificationInboxProvider.notifier)
-                .removeTarget(NotificationSource.appUpdate, 'app-update');
-          } catch (error) {
-            debugPrint(
-              '[SettingsPage] Could not clear update notification: $error',
-            );
-          }
-        }
-      },
+      beforeShow: () => UpdateDialogPresentation.prepareForShow(ref),
     );
   }
 

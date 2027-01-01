@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../l10n/app_localizations.dart';
+import '../providers/notification_provider.dart';
 import '../providers/update_provider.dart';
+import '../services/notification_service.dart';
 import '../utils/app_version.dart';
 
 import 'constrained_text.dart';
@@ -29,6 +31,51 @@ class UpdateDialogPresentation {
   static Route<void>? _activeRoute;
   static int _nextLease = 0;
   static int? _activeLease;
+
+  /// Prepares one shared dialog entry and retains a validated staged package
+  /// while its matching ready event remains the durable startup reference.
+  static Future<void> prepareForShow(WidgetRef ref) async {
+    final notifier = ref.read(updateProvider.notifier);
+    notifier.keepDownloadInForeground();
+    var restoredReadyPackage = false;
+    for (final payload in ref.read(notificationInboxProvider)) {
+      const suffix = ':updateReady';
+      if (payload.source != NotificationSource.appUpdate ||
+          payload.targetId != 'app-update' ||
+          payload.type != NotificationType.updateReady ||
+          !payload.eventId.endsWith(suffix)) {
+        continue;
+      }
+      final attemptId = payload.eventId.substring(
+        0,
+        payload.eventId.length - suffix.length,
+      );
+      final version = payload.typeLabel.replaceFirst(RegExp(r'^v'), '');
+      final currentAttempt = ref.read(updateProvider).updateAttemptId;
+      if (attemptId.isEmpty ||
+          version.isEmpty ||
+          (currentAttempt != null && currentAttempt != attemptId)) {
+        continue;
+      }
+      restoredReadyPackage = await notifier.restoreCompletedUpdateAttempt(
+        attemptId: attemptId,
+        version: version,
+      );
+      if (restoredReadyPackage) break;
+    }
+    if (!restoredReadyPackage &&
+        ref.read(notificationInboxProvider).any(
+          (item) => item.source == NotificationSource.appUpdate,
+        )) {
+      try {
+        await ref
+            .read(notificationInboxProvider.notifier)
+            .removeTarget(NotificationSource.appUpdate, 'app-update');
+      } catch (error) {
+        debugPrint('[UpdateDialog] Could not clear update notification: $error');
+      }
+    }
+  }
 
   static Future<bool> show(
     BuildContext context, {

@@ -100,54 +100,7 @@ class _ApplicationState extends ConsumerState<Application>
     if (context == null || !context.mounted) return;
     await UpdateDialogPresentation.show(
       context,
-      beforeShow: () async {
-        final notifier = ref.read(updateProvider.notifier);
-        notifier.keepDownloadInForeground();
-        var restoredReadyPackage = false;
-        for (final payload in ref.read(notificationInboxProvider)) {
-          const suffix = ':updateReady';
-          if (payload.source != NotificationSource.appUpdate ||
-              payload.targetId != 'app-update' ||
-              payload.type != NotificationType.updateReady ||
-              !payload.eventId.endsWith(suffix)) {
-            continue;
-          }
-          final attemptId = payload.eventId.substring(
-            0,
-            payload.eventId.length - suffix.length,
-          );
-          final version = payload.typeLabel.replaceFirst(RegExp(r'^v'), '');
-          final current = ref.read(updateProvider);
-          final currentAttempt = current.updateAttemptId;
-          if (attemptId.isEmpty ||
-              version.isEmpty ||
-              (currentAttempt != null && currentAttempt != attemptId)) {
-            continue;
-          }
-          restoredReadyPackage = await notifier.restoreCompletedUpdateAttempt(
-            attemptId: attemptId,
-            version: version,
-          );
-          if (restoredReadyPackage) break;
-        }
-        // A ready event is the durable reference that lets startup retain and
-        // restore its staged package. Keep it until the user installs or
-        // dismisses that update. Other update notices are consumed on open.
-        if (!restoredReadyPackage &&
-            ref.read(notificationInboxProvider).any(
-              (item) => item.source == NotificationSource.appUpdate,
-            )) {
-          try {
-            await ref
-                .read(notificationInboxProvider.notifier)
-                .removeTarget(NotificationSource.appUpdate, 'app-update');
-          } catch (error) {
-            debugPrint(
-              '[Application] Could not clear update notification: $error',
-            );
-          }
-        }
-      },
+      beforeShow: () => UpdateDialogPresentation.prepareForShow(ref),
     );
   }
 
