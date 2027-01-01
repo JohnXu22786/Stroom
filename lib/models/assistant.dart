@@ -144,7 +144,8 @@ class AssistantSettings {
             [],
         reasoningParams: (map['reasoningParams'] as List?)
                 ?.whereType<Map>()
-                .map((p) => ReasoningParam.fromMap(Map<String, dynamic>.from(p)))
+                .map(
+                    (p) => ReasoningParam.fromMap(Map<String, dynamic>.from(p)))
                 .toList() ??
             const [],
         llmParamOverrides: (map['llmParamOverrides'] as Map?)?.map(

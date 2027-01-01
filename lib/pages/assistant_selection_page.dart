@@ -76,10 +76,10 @@ class _RootRouteVisibilityState extends State<RootRouteVisibility>
 
   @override
   Widget build(BuildContext context) => RootRouteVisibilityScope(
-    isVisible: _isVisible,
-    visibility: _visibility,
-    child: widget.child,
-  );
+        isVisible: _isVisible,
+        visibility: _visibility,
+        child: widget.child,
+      );
 
   @override
   void dispose() {
@@ -177,115 +177,114 @@ class AssistantSelectionPage extends ConsumerWidget {
               child: const Center(child: CircularProgressIndicator()),
             )
           : assistants.isEmpty
-          ? Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.smart_toy_outlined,
-                    size: 64,
-                    color: cs.onSurfaceVariant.withValues(alpha: 0.4),
+              ? Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.smart_toy_outlined,
+                        size: 64,
+                        color: cs.onSurfaceVariant.withValues(alpha: 0.4),
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        AppLocalizations.of(context)!.assistantEmptyState,
+                        style: TextStyle(color: cs.onSurfaceVariant),
+                      ),
+                      const SizedBox(height: 16),
+                      FilledButton.icon(
+                        icon: const Icon(Icons.add),
+                        label: ConstrainedText(
+                          AppLocalizations.of(context)!.assistantCreate,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        onPressed: () =>
+                            _showCreateAssistantDialog(context, ref),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 16),
-                  Text(
-                    AppLocalizations.of(context)!.assistantEmptyState,
-                    style: TextStyle(color: cs.onSurfaceVariant),
-                  ),
-                  const SizedBox(height: 16),
-                  FilledButton.icon(
-                    icon: const Icon(Icons.add),
-                    label: ConstrainedText(
-                      AppLocalizations.of(context)!.assistantCreate,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    onPressed: () => _showCreateAssistantDialog(context, ref),
-                  ),
-                ],
-              ),
-            )
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // 与话题页一致的提示文案：新加入的长按拖拽手势需要被发现
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Center(
-                      child: Text(
-                        AppLocalizations.of(context)!.assistantReorderHint,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: cs.onSurfaceVariant.withValues(alpha: 0.5),
+                )
+              : SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // 与话题页一致的提示文案：新加入的长按拖拽手势需要被发现
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Center(
+                          child: Text(
+                            AppLocalizations.of(context)!.assistantReorderHint,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: cs.onSurfaceVariant.withValues(alpha: 0.5),
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                  ),
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      const maxCrossAxisExtent = 220.0;
-                      const crossAxisSpacing = 12.0;
-                      const defaultAspectRatio = 0.85;
-                      final columns = math.max(
-                        1,
-                        (constraints.maxWidth /
-                                (maxCrossAxisExtent + crossAxisSpacing))
-                            .ceil(),
-                      );
-                      final cellWidth =
-                          (constraints.maxWidth -
-                              (columns - 1) * crossAxisSpacing) /
-                          columns;
-                      final textScaler = MediaQuery.textScalerOf(context);
-                      final scaledContentHeight =
-                          56 +
-                          12 +
-                          textScaler.scale(15) * 1.2 +
-                          4 +
-                          textScaler.scale(12) * 1.2 * 2 +
-                          32 +
-                          28 * (textScaler.scale(1) - 1).clamp(0, 1);
-                      final cellHeight = math.max(
-                        cellWidth / defaultAspectRatio,
-                        scaledContentHeight,
-                      );
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          const maxCrossAxisExtent = 220.0;
+                          const crossAxisSpacing = 12.0;
+                          const defaultAspectRatio = 0.85;
+                          final columns = math.max(
+                            1,
+                            (constraints.maxWidth /
+                                    (maxCrossAxisExtent + crossAxisSpacing))
+                                .ceil(),
+                          );
+                          final cellWidth = (constraints.maxWidth -
+                                  (columns - 1) * crossAxisSpacing) /
+                              columns;
+                          final textScaler = MediaQuery.textScalerOf(context);
+                          final scaledContentHeight = 56 +
+                              12 +
+                              textScaler.scale(15) * 1.2 +
+                              4 +
+                              textScaler.scale(12) * 1.2 * 2 +
+                              32 +
+                              28 * (textScaler.scale(1) - 1).clamp(0, 1);
+                          final cellHeight = math.max(
+                            cellWidth / defaultAspectRatio,
+                            scaledContentHeight,
+                          );
 
-                      return DragSortArea(
-                        // Keep the familiar grid proportions at 1× while
-                        // making enough vertical room for enlarged text.
-                        wrap: false,
-                        grid: true,
-                        gridMaxCrossAxisExtent: maxCrossAxisExtent,
-                        gridCrossAxisSpacing: crossAxisSpacing,
-                        gridMainAxisSpacing: 12,
-                        gridChildAspectRatio: cellWidth / cellHeight,
-                        dragDelay: const Duration(milliseconds: 600),
-                        dragHighlightColor: dragHighlightColor,
-                        draggedItemOpacity: 0.88,
-                        values: [for (final a in assistants) a.id],
-                        onReorder: (from, to) => ref
-                            .read(assistantProvider.notifier)
-                            .reorderAssistant(from, to),
-                        itemBuilder: (context, index, id) {
-                          final assistant = assistants[index];
-                          return AssistantCard(
-                            assistant: assistant,
-                            pressHighlightColor: pressHighlightColor,
-                            onTap: () =>
-                                _onAssistantSelected(context, ref, assistant),
-                            // 长按已让给拖拽排序，编辑/删除入口移到卡片右上角 ⋮
-                            onMenu: () =>
-                                _showAssistantMenu(context, ref, assistant),
+                          return DragSortArea(
+                            // Keep the familiar grid proportions at 1× while
+                            // making enough vertical room for enlarged text.
+                            wrap: false,
+                            grid: true,
+                            gridMaxCrossAxisExtent: maxCrossAxisExtent,
+                            gridCrossAxisSpacing: crossAxisSpacing,
+                            gridMainAxisSpacing: 12,
+                            gridChildAspectRatio: cellWidth / cellHeight,
+                            dragDelay: const Duration(milliseconds: 600),
+                            dragHighlightColor: dragHighlightColor,
+                            draggedItemOpacity: 0.88,
+                            values: [for (final a in assistants) a.id],
+                            onReorder: (from, to) => ref
+                                .read(assistantProvider.notifier)
+                                .reorderAssistant(from, to),
+                            itemBuilder: (context, index, id) {
+                              final assistant = assistants[index];
+                              return AssistantCard(
+                                assistant: assistant,
+                                pressHighlightColor: pressHighlightColor,
+                                onTap: () => _onAssistantSelected(
+                                    context, ref, assistant),
+                                // 长按已让给拖拽排序，编辑/删除入口移到卡片右上角 ⋮
+                                onMenu: () =>
+                                    _showAssistantMenu(context, ref, assistant),
+                              );
+                            },
                           );
                         },
-                      );
-                    },
+                      ),
+                    ],
                   ),
-                ],
-              ),
-            ),
+                ),
     );
   }
 
@@ -330,8 +329,8 @@ class AssistantSelectionPage extends ConsumerWidget {
               onEmojiSelected: (e) => setDlgState(() => selectedEmoji = e),
               autofocusName: true,
               nameHint: AppLocalizations.of(context)!.assistantNewNameHint,
-              descriptionHint: AppLocalizations.of(context)!
-                  .assistantNewDescriptionHint,
+              descriptionHint:
+                  AppLocalizations.of(context)!.assistantNewDescriptionHint,
             ),
           ),
           onCancel: () {
@@ -342,9 +341,7 @@ class AssistantSelectionPage extends ConsumerWidget {
             onPressed: () {
               final name = nameController.text.trim();
               if (name.isEmpty) return;
-              ref
-                  .read(assistantProvider.notifier)
-                  .createAssistant(
+              ref.read(assistantProvider.notifier).createAssistant(
                     name: name,
                     prompt: promptController.text.trim(),
                     emoji: selectedEmoji,
