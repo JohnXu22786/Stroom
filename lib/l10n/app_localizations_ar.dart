@@ -30194,12 +30194,12 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String llmSubscriptionGateway(Object name) {
-    return '$name subscription gateway';
+    return 'بوابة اشتراك $name';
   }
 
   @override
   String get llmSubscriptionGatewayGuide =>
-      'Use a trusted server already connected to your account. Check billing there. Enter only the gateway key, never cookies or account tokens.';
+      'اربط الحساب أولاً في OmniRoute أو CLIProxyAPI. أدخل عنوان HTTPS /v1 ومفتاح البوابة فقط. لا تلصق ملفات تعريف الارتباط أو رموز الحساب. احفظ وحدّث النماذج. المعرّفات بلا بادئة لا تؤكد الاشتراك أو الحصة. تحقّق من الفوترة وعطّل التحويل المدفوع في البوابة.';
 
   @override
   String get llmGatewayKey => 'Gateway key';
@@ -30268,16 +30268,16 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   String get llmClaudeCliReady => 'Claude Code is signed in.';
 
   @override
-  String get llmCodingPlan => 'Coding Plan';
+  String get llmCodingPlan => 'خطة البرمجة';
 
   @override
-  String get llmApiRegion => 'API region';
+  String get llmApiRegion => 'منطقة API';
 
   @override
-  String get llmDomesticRegion => 'China';
+  String get llmDomesticRegion => 'الصين';
 
   @override
-  String get llmInternationalRegion => 'International';
+  String get llmInternationalRegion => 'دولي';
 
   @override
   String get llmAccountAdd => 'إضافة حساب';
@@ -30501,17 +30501,17 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
       'فشل في قراءة دليل النموذج، يرجى التحقق من مصادقة الحساب وإعدادات الاتصال.';
 
   @override
-  String get llmAccountSaved => 'Account saved';
+  String get llmAccountSaved => 'تم حفظ الحساب';
 
   @override
-  String get llmAccountOptions => 'Name, models and connection settings';
+  String get llmAccountOptions => 'الاسم والنماذج وإعدادات الاتصال';
 
   @override
-  String get llmAccountCatalogRefreshed => 'Model catalog refreshed';
+  String get llmAccountCatalogRefreshed => 'تم تحديث دليل النماذج';
 
   @override
   String get llmAccountSyncFailed =>
-      'Account saved, but synchronization failed. Check your settings.';
+      'تم حفظ الحساب ولكن تعذرت المزامنة. تحقق من الإعدادات.';
 
   @override
   String get llmAccountUiFindThe =>

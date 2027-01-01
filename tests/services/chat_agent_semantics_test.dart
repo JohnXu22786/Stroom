@@ -359,6 +359,7 @@ Future<void> _waitFor(bool Function() condition, {int timeoutMs = 2000}) async {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   chatAgentSemanticsGroup1();
   chatAgentSemanticsGroup2();
   chatAgentSemanticsGroup3();
