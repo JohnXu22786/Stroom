@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:stroom/l10n/app_localizations.dart';
+import 'package:stroom/feedback/notice.dart';
 import 'package:stroom/services/notification_service.dart';
 import 'package:stroom/widgets/constrained_text.dart';
 
@@ -171,6 +172,84 @@ void main() {
       isTrue,
       reason: '通知 ID 不能为负数（部分 ROM 对负 ID 处理异常）',
     );
+  });
+
+  test('notice adapter and metadata round trip safely', () async {
+    final payload = NotificationPayload(
+      eventId: 'run-1',
+      source: NotificationSource.taskFlow,
+      targetId: 'flow-1',
+      resultId: 'result-1',
+      type: NotificationType.taskCompleted,
+      title: 'Finished',
+      body: 'Your flow finished',
+      typeLabel: 'Flow',
+      actions: [
+        NotificationActionMetadata(
+          action: NotificationActionId.openResult,
+        ),
+      ],
+      motionId: 'check',
+      createdAt: DateTime.fromMillisecondsSinceEpoch(1234),
+    );
+
+    final restored = NotificationPayload.fromJson(payload.toJson());
+    expect(payload.toJson().containsKey('body'), isFalse);
+    expect(restored.body, isNull);
+    expect(restored.motionId, 'check');
+    expect(
+      restored.actions?.map((action) => action.action.name).toList(),
+      ['openResult'],
+    );
+
+    final withUnknownAction = <String, dynamic>{
+      ...payload.toJson(),
+      'actions': [
+        {'action': 'deleteEverything'},
+      ],
+    };
+    expect(NotificationPayload.fromJson(withUnknownAction).actions, isEmpty);
+
+    final legacy = NotificationPayload.fromJson({
+      ...payload.toJson()..remove('body'),
+      'actions': [
+        {'action': 'futureAction', 'placement': 'leading'},
+      ],
+    });
+    expect(legacy.body, isNull);
+    expect(legacy.actions, isEmpty);
+
+    SharedPreferences.setMockInitialValues({
+      'in_app_notifications_enabled': true,
+      'notifications_enabled': false,
+    });
+    NotificationPayload? emitted;
+    NotificationService().onNotificationEvent = (payload, _) {
+      emitted = payload;
+      return NotificationEventResult.stored;
+    };
+    await StroomNotice.notify(
+      NoticeRequest(
+        id: 'notice-2',
+        title: 'Ready',
+        typeLabel: 'Task flow',
+        body: 'A flow finished',
+        target: const NoticeTarget(
+          source: NoticeSource.taskFlow,
+          id: 'flow-2',
+          resultId: 'result-2',
+        ),
+        kind: NoticeKind.taskCompleted,
+        success: true,
+        actions: const [NoticeAction(NoticeActionKind.openResult)],
+        motionId: 'check',
+      ),
+    );
+    expect(emitted?.eventId, 'notice-2');
+    expect(emitted?.source, NotificationSource.taskFlow);
+    expect(emitted?.resultId, 'result-2');
+    expect(emitted?.body, 'A flow finished');
+    expect(emitted?.actions?.single.action, NotificationActionId.openResult);
   });
 
   test('a newer run replaces its OS alert when in-app delivery is disabled',

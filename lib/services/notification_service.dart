@@ -16,6 +16,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../feedback/notice.dart';
 import '../l10n/app_localizations.dart';
 import '../providers/locale_provider.dart';
 
@@ -556,6 +557,7 @@ class NotificationService {
     required String eventId,
     String? resultId,
     required String title,
+    String? body,
     required String typeLabel,
     NotificationTaskKind? taskKind,
     required bool success,
@@ -563,6 +565,8 @@ class NotificationService {
     DateTime? occurredAt,
     int? completedCount,
     int? failedCount,
+    List<NotificationActionMetadata>? actions,
+    String? motionId,
     bool silent = false,
     bool allowSystemNotification = true,
     NotificationType? notificationType,
@@ -581,10 +585,12 @@ class NotificationService {
       source: source,
       targetId: targetId,
       resultId: resultId,
-      type: notificationType ?? (success
-          ? NotificationType.taskCompleted
-          : NotificationType.taskFailed),
+      type: notificationType ??
+          (success
+              ? NotificationType.taskCompleted
+              : NotificationType.taskFailed),
       title: title,
+      body: body,
       typeLabel: typeLabel,
       taskKind: taskKind,
       error: error,
@@ -607,6 +613,8 @@ class NotificationService {
                 ? 0
                 : 1),
       ),
+      actions: actions,
+      motionId: motionId,
     );
 
     if (silent) {
@@ -1320,6 +1328,40 @@ class NotificationService {
   }
 }
 
+/// Stroom adapter for the portable durable-notice request model.
+class StroomNotice {
+  const StroomNotice._();
+
+  static Future<void> notify(NoticeRequest request) =>
+      NotificationService().showNotification(
+        source: NotificationSource.values.byName(request.target.source.name),
+        targetId: request.target.id,
+        eventId: request.id,
+        resultId: request.target.resultId,
+        title: request.title,
+        body: request.body,
+        typeLabel: request.typeLabel,
+        success: request.success,
+        error: request.error,
+        taskKind: request.taskKind == null
+            ? null
+            : NotificationTaskKind.values.byName(request.taskKind!.name),
+        notificationType: NotificationType.values.byName(request.kind.name),
+        actions: request.actions
+            ?.map((action) => NotificationActionMetadata(
+                  action: NotificationActionId.values.byName(action.kind.name),
+                ))
+            .toList(growable: false),
+        motionId: request.motionId,
+        occurredAt: request.occurredAt,
+        completedCount: request.completedCount,
+        failedCount: request.failedCount,
+        silent: request.silent,
+        allowSystemNotification: request.allowSystemNotification,
+        isEventCurrent: request.isEventCurrent,
+      );
+}
+
 // ============================================================================
 // Payload
 // ============================================================================
@@ -1402,7 +1444,10 @@ class NotificationPayload {
   final String? resultId;
   final NotificationType type;
   final String title;
+  final String? body;
   final String typeLabel;
+  final List<NotificationActionMetadata>? actions;
+  final String? motionId;
   final String? error;
   final DateTime? createdAt;
   final int completedCount;
@@ -1417,7 +1462,10 @@ class NotificationPayload {
     this.taskKind,
     required this.type,
     required this.title,
+    this.body,
     required this.typeLabel,
+    this.actions,
+    this.motionId,
     this.error,
     this.createdAt,
     this.completedCount = 0,
@@ -1428,7 +1476,8 @@ class NotificationPayload {
   String get taskId => targetId;
 
   bool get success =>
-      type == NotificationType.taskCompleted || type == NotificationType.updateReady;
+      type == NotificationType.taskCompleted ||
+      type == NotificationType.updateReady;
 
   String get identityKey => '${source.name}:$eventId';
 
@@ -1443,6 +1492,9 @@ class NotificationPayload {
         'type': type.name,
         'title': title,
         'typeLabel': typeLabel,
+        if (actions != null)
+          'actions': actions!.map((action) => action.toJson()).toList(),
+        if (motionId != null) 'motionId': motionId,
         if (taskKind != null) 'taskKind': taskKind!.name,
         'completedCount': completedCount,
         'failedCount': failedCount,
@@ -1472,6 +1524,8 @@ class NotificationPayload {
     final targetId = json['targetId'] ?? json['taskId'];
     final resultId = json['resultId'];
     final title = json['title'];
+    final rawActions = json['actions'];
+    final motionId = json['motionId'];
     final typeLabel = json['typeLabel'];
     final completedCount = json['completedCount'];
     final failedCount = json['failedCount'];
@@ -1480,6 +1534,7 @@ class NotificationPayload {
         targetId is! String ||
         (resultId != null && resultId is! String) ||
         title is! String ||
+        (motionId != null && motionId is! String) ||
         typeLabel is! String ||
         (completedCount != null && completedCount is! int) ||
         (failedCount != null && failedCount is! int) ||
@@ -1494,7 +1549,19 @@ class NotificationPayload {
       resultId: resultId as String?,
       type: type,
       title: title,
+      body: null,
       typeLabel: typeLabel,
+      actions: rawActions is List
+          ? rawActions
+              .whereType<Map>()
+              .where((value) => value.keys.every((key) => key is String))
+              .map((value) => NotificationActionMetadata.fromJson(
+                    Map<String, dynamic>.from(value),
+                  ))
+              .whereType<NotificationActionMetadata>()
+              .toList(growable: false)
+          : null,
+      motionId: motionId as String?,
       completedCount: math.max(
         0,
         completedCount as int? ??
@@ -1515,6 +1582,32 @@ class NotificationPayload {
       ),
       createdAt: DateTime.fromMillisecondsSinceEpoch(createdAt),
     );
+  }
+}
+
+/// Persistable, allowlisted action metadata. Unknown or malformed records are
+/// ignored during restore so older/newer versions can share an inbox safely.
+enum NotificationActionId { openTarget, openResult, retry, share }
+
+class NotificationActionMetadata {
+  final NotificationActionId action;
+
+  const NotificationActionMetadata({
+    required this.action,
+  });
+
+  Map<String, Object?> toJson() => {'action': action.name};
+
+  static NotificationActionMetadata? fromJson(Map<String, dynamic> json) {
+    final actionName = json['action'];
+    if (actionName is! String) {
+      return null;
+    }
+    final action = NotificationActionId.values
+        .where((value) => value.name == actionName)
+        .firstOrNull;
+    if (action == null) return null;
+    return NotificationActionMetadata(action: action);
   }
 }
 
