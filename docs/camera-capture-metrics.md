@@ -1,46 +1,57 @@
 # Camera capture metrics and fixture protocol
 
-## Debug metrics
+## Reading the capture path
 
-`InlineCameraCapture` emits `[CameraMetrics]` records only in debug builds. The
-records contain phase names, front/back lens, JPEG format, preview and delivered
-still dimensions, encoded byte count, elapsed milliseconds, and fallback error
-type. They never include image bytes, source names, filesystem paths, camera
-identifiers, or exception messages.
+The inline camera requests a high-resolution viewfinder preset independently
+of the still size. The patched CameraX and AVFoundation plugins negotiate
+actual sizes with the device. Record fallback sizes separately.
 
-The capture timeline marks shutter feedback, native capture completion, frame
-processing, file save, and review readiness. The return timeline marks the
-preview handoff. `preview_available` means the Flutter camera session finished
-initialization and reported a preview size; it does not claim that the texture
-has presented a real sensor frame.
+Debug builds emit `[CameraMetrics]` events. Keep only phase, timing, lens,
+dimensions, byte count, format and error type in reports. Never log photos,
+paths, identifiers or exception messages.
 
-The Flutter camera API used here does not expose sensor-frame timestamps or
-dropped preview-frame counts. RSS and thermal state also are not available from
-this portable path. Collecting those values, and measuring the first real
-sensor frame, requires platform instrumentation in a separate Android/iOS
-change. The current metrics make those boundaries explicit instead of
-reporting guesses.
+- `preview_available` records session readiness, not the first displayed frame.
+- `shutter_pressed` starts at the accepted Flutter tap. The app calls
+  `takePicture` before scheduling the shutter flash. Neither event measures
+  physical contact or visible feedback.
+- `native_capture_complete` measures elapsed time from the tap to the
+  completed camera request, including plugin overhead. It is not exposure time.
+- `still_bytes_ready`, `still_source_dimensions` and `editable_ready` trace
+  the source and review path. Review uses a bounded decode. Confirmation
+  hands a preview to the composer while final export and import finish.
+  Measure attachment readiness separately and inspect the exported file.
 
-## Repeatable moving-clock protocol
+## Paired device runs
 
-Use the same device, camera, orientation, lighting, and app build for each run.
-Place a clock with a continuously moving seconds hand beside a static grid with
-distinct corner colors. Record at least ten cycles of open, wait for preview,
-press shutter, and inspect the editable still. Repeat for back and front lenses
-and portrait and landscape orientations. Record each visible clock time at the
-press and in the still, plus debug metric phases and dimensions. Keep the clock
-and fixture out of logs and attach only locally reviewed, non-personal fixture
-results to an engineering report.
+Compare baseline and candidate profile builds on the same Android and iOS
+devices. Record device model, OS, revision, lens, orientation, lighting,
+flash setting and thermal state. Run 20 shots per condition for front/back,
+portrait/landscape, 12 MP and 48 MP where supported, bright and low light,
+flash off/on where available, and cold launch versus warm retake. Restart
+for each cold shot. Report unsupported combinations, failures and retries.
+Use separate diagnostic runs for debug logs.
 
-The automated marked-image fixture covers a 12 MP 4:3 still cropped through a
-16:9 preview to a 4:3 delivered image. Existing orientation fixtures cover
-front/back transforms and both EXIF-tagged and already-rotated pixels. A
-physical-device run is still needed to establish press-to-scene timing.
+1. Frame a continuously updating millisecond clock and a grid with four
+   distinct corner markers. Fix distance and zoom. Film both the same clock
+   and the phone's shutter, finger and display together at high frame rate.
+   Record display refresh and recording frame intervals as timing limits.
+2. Read the clock at first contact, release, first visible feedback and
+   editable review. Read that same clock in the final saved scene. Record
+   unreadable samples separately. Compute signed scene offsets in ms as
+   saved minus contact and saved minus release. Preserve negative values.
+3. Report p50 and p95 per condition for both signed offsets and their
+   absolute values (take absolute values before sorting). Use nearest ranks
+   10 and 19 for 20 valid samples. Report contact-to-feedback p95 (target
+   ≤100 ms), release-to-feedback, review and attachment delays separately
+   from native request latency. Never substitute a callback for scene time.
+4. Count distinct moving preview frames per second (target 30 fps). Compare
+   preview, review and export corner positions, crop, rotation and mirroring.
+   Record preview, source and exported pixel sizes and file bytes. Measure
+   idle, peak and post-retake memory with Android Studio or Instruments.
+5. Try rapid double taps, retake, rotate, crop, cancel during export and
+   confirm again. Check that only the intended photo attaches and sending
+   stays blocked while the attachment is pending.
 
-## Dependency path checked
-
-The app requests `camera: ^0.11.3+3`. `pubspec.yaml` overrides
-`camera_android_camerax` and `camera_avfoundation` to their in-repository
-patches (`0.6.30` and `0.9.23+2` respectively), which separate viewfinder and
-still resolution. This unit changes only the Flutter instrumentation and
-fixtures; native plugin behavior remains unchanged.
+The automated 12 MP marked-image and EXIF fixtures exercise geometry.
+Widget and composer tests use fake sessions. Physical timing, delivered
+sensor resolution, sustained frame rate and memory require device runs.

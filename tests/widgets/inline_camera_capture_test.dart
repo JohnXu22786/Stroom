@@ -629,6 +629,51 @@ void main() {
     },
   );
 
+  testWidgets('rapid shutter taps take one photo per retake', (tester) async {
+    final session = _FakeCameraSession();
+    final origin = GlobalKey();
+    final destination = GlobalKey();
+    Future<XFile?>? capture;
+    await tester.pumpWidget(
+      _cameraHarness(
+        originKey: origin,
+        destinationKey: destination,
+        onOpen: (context) {
+          capture = pickPhotoWithStroomCamera(
+            context,
+            systemPicker: () async => null,
+            originKey: origin,
+            captureDestinationKey: destination,
+            testCameraSessions: () async => [session],
+            testPlatform: TargetPlatform.android,
+          );
+        },
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('open-camera')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1));
+    await tester.pump(const Duration(milliseconds: 400));
+    final shutter = find.byKey(const ValueKey('inline-camera-shutter'));
+    final retake = find.byKey(const ValueKey('inline-camera-retake'));
+    for (var shot = 1; shot <= 2; shot++) {
+      await tester.tap(shutter);
+      await tester.tap(shutter);
+      await tester.pump();
+      await _pumpUntilFound(tester, retake);
+      expect(session.captureCalls, shot);
+      await tester.tap(retake);
+      await tester.pump();
+      expect(shutter, findsOneWidget);
+      expect(find.byKey(const ValueKey('inline-camera-confirm')), findsNothing);
+    }
+    expect(session.initializeCalls, 1);
+    Navigator.of(origin.currentContext!).pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(await capture, isNull);
+  });
+
   testWidgets(
     'large still keeps full output dimensions after bounded review decode',
     (tester) async {
