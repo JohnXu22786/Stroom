@@ -4,11 +4,64 @@
 library;
 
 import 'dart:typed_data';
+import 'dart:convert';
+import 'dart:math' as math;
 
 // ignore: deprecated_member_use, avoid_web_libraries_in_flutter
 import 'dart:html' as html;
 
 import 'package:cross_platform_video_thumbnails/cross_platform_video_thumbnails.dart';
+
+/// Extracts one poster and its duration from the same browser video element.
+Future<({Uint8List? bytes, Duration? duration})> generateVideoFrameData(
+  Uint8List videoBytes,
+) async {
+  if (videoBytes.isEmpty) return (bytes: null, duration: null);
+  final blobUrl = await createBlobUrl(videoBytes);
+  if (blobUrl == null || blobUrl.isEmpty) return (bytes: null, duration: null);
+
+  final video = html.VideoElement()
+    ..preload = 'metadata'
+    ..muted = true
+    ..src = blobUrl;
+  try {
+    await video.onLoadedMetadata.first.timeout(const Duration(seconds: 10));
+    final rawDuration = video.duration;
+    final duration = rawDuration.isFinite && rawDuration > 0
+        ? Duration(milliseconds: (rawDuration * 1000).round())
+        : null;
+    Uint8List? frame;
+    if (video.videoWidth > 0 && video.videoHeight > 0) {
+      final maxDimension = 320;
+      final scale = math.min(
+        1.0,
+        maxDimension / math.max(video.videoWidth, video.videoHeight),
+      );
+      final width = math.max(1, (video.videoWidth * scale).round());
+      final height = math.max(1, (video.videoHeight * scale).round());
+      final seekPosition = math.min(1.0, rawDuration * 0.15);
+      if (seekPosition > 0) {
+        video.currentTime = seekPosition;
+        try {
+          await video.onSeeked.first.timeout(const Duration(seconds: 8));
+        } catch (_) {}
+      }
+      final canvas = html.CanvasElement(width: width, height: height);
+      final context = canvas.context2D;
+      context.drawImageScaled(video, 0, 0, width, height);
+      final encoded = canvas.toDataUrl('image/jpeg', 0.78).split(',').last;
+      frame = Uint8List.fromList(base64.decode(encoded));
+    }
+    return (bytes: frame, duration: duration);
+  } catch (_) {
+    return (bytes: null, duration: null);
+  } finally {
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
+    revokeBlobUrl(blobUrl);
+  }
+}
 
 /// Generate a thumbnail from video bytes by creating a blob URL and handing it
 /// to the package's web implementation (HTML5 video element + canvas).
