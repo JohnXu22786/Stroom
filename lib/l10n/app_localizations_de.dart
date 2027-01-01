@@ -1393,8 +1393,7 @@ class AppLocalizationsDe extends AppLocalizations {
       locale: localeName,
       other:
           'Die $count ausgewählten Gespräche löschen? Dies kann nicht rückgängig gemacht werden.',
-      one:
-          'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
+      one: 'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
     );
     return '$_temp0';
   }
@@ -13011,6 +13010,66 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get notificationSettingsInAppDescription =>
       'Aufgabenupdates als Insel, schwebende Kugel und ungelesene Liste in der App anzeigen.';
+
+  @override
+  String get notificationReadArchiveTitle => 'Gelesene Benachrichtigungen';
+
+  @override
+  String get notificationReadArchiveEmpty =>
+      'Noch keine gelesenen Benachrichtigungen.';
+
+  @override
+  String get notificationReadArchiveClear => 'Verlauf löschen';
+
+  @override
+  String get notificationReadArchiveClearTitle => 'Gelesenen Verlauf löschen?';
+
+  @override
+  String get notificationReadArchiveClearMessage =>
+      'Alle gespeicherten Einträge gelesener Benachrichtigungen werden entfernt.';
+
+  @override
+  String get notificationReadArchiveCancel => 'Abbrechen';
+
+  @override
+  String get notificationReadArchiveTask => 'Aufgabe';
+
+  @override
+  String get notificationReadArchiveSynthesis => 'Synthese';
+
+  @override
+  String get notificationReadArchiveCatCatch => 'CatCatch';
+
+  @override
+  String get notificationReadArchiveTaskFlow => 'Aufgabenablauf';
+
+  @override
+  String get notificationReadArchiveConversation => 'Unterhaltung';
+
+  @override
+  String get notificationReadArchiveUnknown => 'Benachrichtigung';
+
+  @override
+  String get notificationReadArchiveSucceeded => 'Erfolgreich';
+
+  @override
+  String get notificationReadArchiveFailed => 'Fehlgeschlagen';
+
+  @override
+  String get notificationReadArchiveOpen => 'Öffnen';
+
+  @override
+  String get notificationReadArchiveOpenUnavailable =>
+      'Diese Benachrichtigung ist nicht mehr verfügbar.';
+
+  @override
+  String notificationReadArchiveSavedCount(int count) {
+    return '$count gespeicherte Benachrichtigungen';
+  }
+
+  @override
+  String get notificationReadArchiveClearFailed =>
+      'Der gelesene Verlauf konnte nicht gelöscht werden. Bitte versuche es erneut.';
 }
 
 /// The translations for German, as used in Germany (`de_DE`).
@@ -14401,8 +14460,7 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
       locale: localeName,
       other:
           'Die $count ausgewählten Gespräche löschen? Dies kann nicht rückgängig gemacht werden.',
-      one:
-          'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
+      one: 'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
     );
     return '$_temp0';
   }
@@ -26019,4 +26077,64 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
   @override
   String get notificationSettingsInAppDescription =>
       'Aufgabenupdates als Insel, schwebende Kugel und ungelesene Liste in der App anzeigen.';
+
+  @override
+  String get notificationReadArchiveTitle => 'Gelesene Benachrichtigungen';
+
+  @override
+  String get notificationReadArchiveEmpty =>
+      'Noch keine gelesenen Benachrichtigungen.';
+
+  @override
+  String get notificationReadArchiveClear => 'Verlauf löschen';
+
+  @override
+  String get notificationReadArchiveClearTitle => 'Gelesenen Verlauf löschen?';
+
+  @override
+  String get notificationReadArchiveClearMessage =>
+      'Alle gespeicherten Einträge gelesener Benachrichtigungen werden entfernt.';
+
+  @override
+  String get notificationReadArchiveCancel => 'Abbrechen';
+
+  @override
+  String get notificationReadArchiveTask => 'Aufgabe';
+
+  @override
+  String get notificationReadArchiveSynthesis => 'Synthese';
+
+  @override
+  String get notificationReadArchiveCatCatch => 'CatCatch';
+
+  @override
+  String get notificationReadArchiveTaskFlow => 'Aufgabenablauf';
+
+  @override
+  String get notificationReadArchiveConversation => 'Unterhaltung';
+
+  @override
+  String get notificationReadArchiveUnknown => 'Benachrichtigung';
+
+  @override
+  String get notificationReadArchiveSucceeded => 'Erfolgreich';
+
+  @override
+  String get notificationReadArchiveFailed => 'Fehlgeschlagen';
+
+  @override
+  String get notificationReadArchiveOpen => 'Öffnen';
+
+  @override
+  String get notificationReadArchiveOpenUnavailable =>
+      'Diese Benachrichtigung ist nicht mehr verfügbar.';
+
+  @override
+  String notificationReadArchiveSavedCount(int count) {
+    return '$count gespeicherte Benachrichtigungen';
+  }
+
+  @override
+  String get notificationReadArchiveClearFailed =>
+      'Der gelesene Verlauf konnte nicht gelöscht werden. Bitte versuche es erneut.';
 }

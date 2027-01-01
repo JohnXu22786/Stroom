@@ -73,7 +73,8 @@ void main() {
       await download;
       await Future<void>.delayed(Duration.zero);
 
-      final operations = lines.where((line) => line.contains('Operation ')).toList();
+      final operations =
+          lines.where((line) => line.contains('Operation ')).toList();
       expect(operations, hasLength(4));
       final ids = operations
           .map((line) => RegExp(r'id=(op-\d+)').firstMatch(line)![1])

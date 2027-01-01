@@ -70,7 +70,7 @@ import 'app_localizations_zh.dart';
 /// property.
 abstract class AppLocalizations {
   AppLocalizations(String locale)
-      : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -93,11 +93,11 @@ abstract class AppLocalizations {
   /// of delegates is preferred or required.
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
-    delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
-  ];
+        delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ];
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
@@ -21327,6 +21327,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Keep task updates in the app as an island, floating ball, and unread list.'**
   String get notificationSettingsInAppDescription;
+
+  /// No description provided for @notificationReadArchiveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Read archive'**
+  String get notificationReadArchiveTitle;
+
+  /// No description provided for @notificationReadArchiveEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No read notifications yet.'**
+  String get notificationReadArchiveEmpty;
+
+  /// No description provided for @notificationReadArchiveClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear archive'**
+  String get notificationReadArchiveClear;
+
+  /// No description provided for @notificationReadArchiveClearTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear read archive?'**
+  String get notificationReadArchiveClearTitle;
+
+  /// No description provided for @notificationReadArchiveClearMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'This removes all saved read notification records.'**
+  String get notificationReadArchiveClearMessage;
+
+  /// No description provided for @notificationReadArchiveCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get notificationReadArchiveCancel;
+
+  /// No description provided for @notificationReadArchiveTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Task'**
+  String get notificationReadArchiveTask;
+
+  /// No description provided for @notificationReadArchiveSynthesis.
+  ///
+  /// In en, this message translates to:
+  /// **'Synthesis'**
+  String get notificationReadArchiveSynthesis;
+
+  /// No description provided for @notificationReadArchiveCatCatch.
+  ///
+  /// In en, this message translates to:
+  /// **'CatCatch'**
+  String get notificationReadArchiveCatCatch;
+
+  /// No description provided for @notificationReadArchiveTaskFlow.
+  ///
+  /// In en, this message translates to:
+  /// **'Task flow'**
+  String get notificationReadArchiveTaskFlow;
+
+  /// No description provided for @notificationReadArchiveConversation.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversation'**
+  String get notificationReadArchiveConversation;
+
+  /// No description provided for @notificationReadArchiveUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Notification'**
+  String get notificationReadArchiveUnknown;
+
+  /// No description provided for @notificationReadArchiveSucceeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Succeeded'**
+  String get notificationReadArchiveSucceeded;
+
+  /// No description provided for @notificationReadArchiveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get notificationReadArchiveFailed;
+
+  /// No description provided for @notificationReadArchiveOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get notificationReadArchiveOpen;
+
+  /// No description provided for @notificationReadArchiveOpenUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This notification is no longer available.'**
+  String get notificationReadArchiveOpenUnavailable;
+
+  /// No description provided for @notificationReadArchiveSavedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} saved notifications'**
+  String notificationReadArchiveSavedCount(int count);
+
+  /// No description provided for @notificationReadArchiveClearFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not clear the read archive. Please try again.'**
+  String get notificationReadArchiveClearFailed;
 }
 
 class _AppLocalizationsDelegate
@@ -21340,16 +21448,16 @@ class _AppLocalizationsDelegate
 
   @override
   bool isSupported(Locale locale) => <String>[
-        'ar',
-        'de',
-        'en',
-        'es',
-        'fr',
-        'ja',
-        'ko',
-        'pt',
-        'zh',
-      ].contains(locale.languageCode);
+    'ar',
+    'de',
+    'en',
+    'es',
+    'fr',
+    'ja',
+    'ko',
+    'pt',
+    'zh',
+  ].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;
