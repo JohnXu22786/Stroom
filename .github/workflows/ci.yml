@@ -71,6 +71,10 @@ jobs:
           cache: true
           pub-cache: true
       - run: flutter pub get
+      - name: Resolve camera plugin test and Pigeon dependencies
+        run: |
+          (cd packages/camera-plugins/camera_android_camerax && flutter pub get)
+          (cd packages/camera-plugins/camera_avfoundation && flutter pub get)
       - name: Run Dart analyzer
         run: flutter analyze --no-fatal-warnings --no-fatal-infos
       - name: Check changed files have tests

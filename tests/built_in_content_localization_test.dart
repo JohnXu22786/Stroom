@@ -2,6 +2,10 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:stroom/services/assistant_catalog_service.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -213,6 +217,7 @@ void main() {
     testWidgets('built-in prompt market renders English, Chinese, and German', (
       tester,
     ) async {
+      SharedPreferences.setMockInitialValues({});
       Future<void> pumpMarket(Locale locale) async {
         await tester.pumpWidget(
           ProviderScope(
@@ -280,7 +285,25 @@ class _PromptMarketLauncher extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => Scaffold(
         body: TextButton(
           key: const Key('open-market'),
-          onPressed: () => showBuiltInPromptSelector(context, ref),
+          onPressed: () => showBuiltInPromptSelector(
+            context,
+            ref,
+            serviceFactory: () => AssistantCatalogService.testing(
+              client: MockClient((_) async => http.Response('''
+schemaVersion: 1
+catalogId: official
+assistants:
+  - id: stroom.example
+    name: Example
+    description: Test assistant
+    emoji: books
+    version: 1.0.0
+    file: example.md
+    format: stroom-markdown-yaml-v1
+''', 200)),
+              addressLookup: (_) async => const ['8.8.8.8'],
+            ),
+          ),
           child: const Text('Open'),
         ),
       );
