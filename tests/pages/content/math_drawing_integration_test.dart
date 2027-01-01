@@ -52,6 +52,7 @@ void main() {
         expect(workspace.options.showScaffold, isFalse);
         expect(workspace.options.persistence.enabled, isFalse);
         expect(workspace.options.presentation.reserveFormulaRow, isTrue);
+        expect(workspace.initialMathematicalMode, isNull);
         expect(
           workspace.options.presentation.labels.fallbackToEnglish,
           isFalse,
@@ -94,18 +95,6 @@ void main() {
         await tester.pumpAndSettle();
         expect(controller.activeView, ViewMode.mode2D);
 
-        await tester.tap(find.byTooltip('公式操作').first);
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('打开数学键盘'));
-        await tester.pumpAndSettle();
-        expect(find.byType(MathKeyboard), findsOneWidget);
-
-        await tester.tap(find.byType(BackButton));
-        await tester.pumpAndSettle();
-        expect(find.byType(StroomMathPage), findsOneWidget);
-        expect(controller.snapshot, isNotNull);
-        expect(find.byType(MathKeyboard), findsNothing);
-
         await tester.tap(find.byType(BackButton));
         await tester.pumpAndSettle();
         expect(controller.snapshot, isNull);
@@ -132,6 +121,57 @@ void main() {
           englishWorkspace.options.presentation.labels.formulaLabel,
           'Formula {index}',
         );
+        final englishError =
+            englishWorkspace.options.presentation.errorBuilder!(
+              tester.element(find.byType(MathDrawingPage)),
+              '公式编辑器加载失败，可切换到源码继续编辑。',
+            ) as Tooltip;
+        expect(
+          englishError.message,
+          'Math editor failed to load. Switch to source mode to continue.',
+        );
+
+        debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: Center(
+                  child: TextButton(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const MathDrawingPage(
+                          initialShowWebView: false,
+                          options: MathWorkspaceOptions(
+                            persistence: MathWorkspacePersistence(
+                              enabled: false,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    child: const Text('Open Math'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Open Math'));
+        await tester.pumpAndSettle();
+        final mathFormulaField = find.byType(MathFormulaField).first;
+        await tester.ensureVisible(mathFormulaField);
+        await tester.tap(mathFormulaField);
+        await tester.pumpAndSettle();
+        expect(find.byType(MathKeyboard), findsOneWidget);
+        await tester.tap(find.byType(BackButton));
+        await tester.pumpAndSettle();
+        expect(find.byType(MathDrawingPage), findsOneWidget);
+        expect(find.byType(MathKeyboard), findsNothing);
+        await tester.tap(find.byType(BackButton));
+        await tester.pumpAndSettle();
+        expect(find.text('Open Math'), findsOneWidget);
       } finally {
         debugDefaultTargetPlatformOverride = null;
       }

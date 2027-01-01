@@ -69,17 +69,26 @@ class _StroomMathPageState extends State<StroomMathPage> {
         child: MathDrawingPage(
           key: _editorKey,
           controller: _controller,
-          initialMathematicalMode: false,
           options: MathWorkspaceOptions(
             persistence: const MathWorkspacePersistence(enabled: false),
             showScaffold: false,
             presentation: MathWorkspacePresentation(
               reserveFormulaRow: true,
               labels: labels,
-              errorBuilder: (context, message) => Tooltip(
-                message: message,
-                child: ConstrainedText(strings.mathParseError, maxLines: 1),
-              ),
+              errorBuilder: (context, message) {
+                const chineseLoadFailure = '公式编辑器加载失败，可切换到源码继续编辑。';
+                final displayMessage = labels.fallbackToEnglish
+                    ? switch (message) {
+                        chineseLoadFailure => 'Math editor failed to load. Switch to source mode to continue.',
+                        '暂不支持此语法，请切换源码' => 'This syntax is not supported. Switch to source mode.',
+                        _ => message,
+                      }
+                    : message;
+                return Tooltip(
+                  message: displayMessage,
+                  child: ConstrainedText(displayMessage, maxLines: 1),
+                );
+              },
             ),
           ),
         ),
