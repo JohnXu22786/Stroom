@@ -813,27 +813,35 @@ void main() {
       () async {
     flow = TaskFlowDefinition(
         id: 'flow', blocks: [TaskFlowBlock(typeKey: BlockType.catcatch)]);
-    late _ManualDownloads downloads;
     final container = make(
         scheduler: TaskFlowScheduler(coreCount: 4),
         downloads: (ref) {
-          downloads = _ManualDownloads(ref);
-          return downloads;
+          return _ManualDownloads(ref);
         });
     final service = container.read(taskFlowExecutionServiceProvider);
     final scheduler = container.read(taskFlowSchedulerProvider);
+    final downloads =
+        container.read(catcatchTasksProvider.notifier) as _ManualDownloads;
     final firstId = (await service.launchFlowMany(
             'flow', [const FlowRunInput(text: 'https://example.com/first')]))
         .single;
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await _waitFor(
+        () =>
+            downloads.idsByUrl.containsKey('https://example.com/first') &&
+            scheduler.holds(firstId),
+        'first CatCatch manual wait');
     final firstTaskId = downloads.idsByUrl['https://example.com/first']!;
     expect(scheduler.holds(firstId), isTrue);
     final secondId = (await service.launchFlowMany(
             'flow', [const FlowRunInput(text: 'https://example.com/second')]))
         .single;
-    await Future<void>.delayed(const Duration(milliseconds: 50));
-    expect(scheduler.queuedCount, 1);
-    await Future<void>.delayed(const Duration(milliseconds: 1100));
+    await _waitFor(() => scheduler.queuedCount == 1, 'second flow queueing');
+    await _waitFor(
+        () =>
+            !scheduler.holds(firstId) &&
+            downloads.idsByUrl.containsKey('https://example.com/second') &&
+            scheduler.holds(secondId),
+        'first wait release and second flow acquisition');
     expect(scheduler.holds(firstId), isFalse);
     expect(
         downloads.idsByUrl.containsKey('https://example.com/second'), isTrue);
@@ -860,24 +868,33 @@ void main() {
       () async {
     flow = TaskFlowDefinition(
         id: 'flow', blocks: [TaskFlowBlock(typeKey: BlockType.catcatch)]);
-    late _ManualDownloads downloads;
     final container = make(
         scheduler: TaskFlowScheduler(coreCount: 4),
         downloads: (ref) {
-          downloads = _ManualDownloads(ref);
-          return downloads;
+          return _ManualDownloads(ref);
         });
     final service = container.read(taskFlowExecutionServiceProvider);
     final scheduler = container.read(taskFlowSchedulerProvider);
+    final downloads =
+        container.read(catcatchTasksProvider.notifier) as _ManualDownloads;
     final confirmId = (await service.launchFlowMany(
             'flow', [const FlowRunInput(text: 'https://example.com/confirm')]))
         .single;
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await _waitFor(
+        () =>
+            downloads.idsByUrl.containsKey('https://example.com/confirm') &&
+            scheduler.holds(confirmId),
+        'confirmation CatCatch wait');
     expect(scheduler.holds(confirmId), isTrue);
     final secondId = (await service.launchFlowMany(
             'flow', [const FlowRunInput(text: 'https://example.com/second')]))
         .single;
-    await Future<void>.delayed(const Duration(milliseconds: 1100));
+    await _waitFor(
+        () =>
+            !scheduler.holds(confirmId) &&
+            downloads.idsByUrl.containsKey('https://example.com/second') &&
+            scheduler.holds(secondId),
+        'confirmation wait release and second flow acquisition');
     final taskId = downloads.idsByUrl['https://example.com/confirm']!;
     expect(scheduler.holds(confirmId), isFalse);
     expect(scheduler.holds(secondId), isTrue);
@@ -897,16 +914,15 @@ void main() {
   test('resuming a paused manual wait keeps the scheduler slot free', () async {
     flow = TaskFlowDefinition(
         id: 'flow', blocks: [TaskFlowBlock(typeKey: BlockType.catcatch)]);
-    late _ManualDownloads downloads;
     final container = make(
         scheduler: TaskFlowScheduler(coreCount: 4),
         downloads: (ref) {
-          downloads = _ManualDownloads(ref);
-          return downloads;
+          return _ManualDownloads(ref);
         });
     final service = container.read(taskFlowExecutionServiceProvider);
     final scheduler = container.read(taskFlowSchedulerProvider);
-    container.read(catcatchTasksProvider);
+    final downloads =
+        container.read(catcatchTasksProvider.notifier) as _ManualDownloads;
     final id = (await service.launchFlowMany(
             'flow', [const FlowRunInput(text: 'https://example.com/first')]))
         .single;
@@ -934,19 +950,22 @@ void main() {
       () async {
     flow = TaskFlowDefinition(
         id: 'flow', blocks: [TaskFlowBlock(typeKey: BlockType.catcatch)]);
-    late _ManualDownloads downloads;
     final container = make(
         scheduler: TaskFlowScheduler(coreCount: 4),
         downloads: (ref) {
-          downloads = _ManualDownloads(ref);
-          return downloads;
+          return _ManualDownloads(ref);
         });
     final service = container.read(taskFlowExecutionServiceProvider);
     final scheduler = container.read(taskFlowSchedulerProvider);
+    final downloads =
+        container.read(catcatchTasksProvider.notifier) as _ManualDownloads;
     final id = (await service.launchFlowMany(
             'flow', [const FlowRunInput(text: 'https://example.com/single')]))
         .single;
-    await Future<void>.delayed(const Duration(milliseconds: 550));
+    await _waitFor(
+        () => downloads.idsByUrl.containsKey('https://example.com/single'),
+        'single-resource CatCatch task');
+    await _waitFor(() => scheduler.holds(id), 'single-resource slot hold');
     expect(scheduler.holds(id), isTrue);
     expect(
         downloads.idsByUrl.containsKey('https://example.com/single'), isTrue);
@@ -957,39 +976,30 @@ void main() {
     test('$stop while CatCatch selection queues prevents selection', () async {
       flow = TaskFlowDefinition(
           id: 'flow', blocks: [TaskFlowBlock(typeKey: BlockType.catcatch)]);
-      late _ManualDownloads downloads;
       final container = make(
           scheduler: TaskFlowScheduler(coreCount: 4),
           downloads: (ref) {
-            downloads = _ManualDownloads(ref);
-            return downloads;
+            return _ManualDownloads(ref);
           });
       final service = container.read(taskFlowExecutionServiceProvider);
       final scheduler = container.read(taskFlowSchedulerProvider);
+      final downloads =
+          container.read(catcatchTasksProvider.notifier) as _ManualDownloads;
       final firstId = (await service.launchFlowMany(
               'flow', [const FlowRunInput(text: 'https://example.com/first')]))
           .single;
-      await Future<void>.delayed(const Duration(milliseconds: 550));
+      await _waitFor(
+          () => downloads.idsByUrl.containsKey('https://example.com/first'),
+          'first CatCatch task');
       final firstTaskId = downloads.idsByUrl['https://example.com/first']!;
-      // A fixed delay can leave the first flow holding its slot on slower
-      // runners. In that state the manual action bypasses the queue and can
-      // complete before the pause/cancel below.
-      final releaseDeadline = DateTime.now().add(const Duration(seconds: 5));
-      while (scheduler.holds(firstId) &&
-          DateTime.now().isBefore(releaseDeadline)) {
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-      }
+      await _waitFor(() => !scheduler.holds(firstId), 'first slot release');
       expect(scheduler.holds(firstId), isFalse,
           reason: 'CatCatch must release its slot while awaiting selection');
       final secondId = (await service.launchFlowMany(
               'flow', [const FlowRunInput(text: 'https://example.com/second')]))
           .single;
-      final secondStartDeadline =
-          DateTime.now().add(const Duration(seconds: 5));
-      while (!scheduler.holds(secondId) &&
-          DateTime.now().isBefore(secondStartDeadline)) {
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-      }
+      await _waitFor(
+          () => scheduler.holds(secondId), 'second slot acquisition');
       expect(scheduler.holds(secondId), isTrue,
           reason: 'the second CatCatch flow must occupy the available slot');
       const media =
