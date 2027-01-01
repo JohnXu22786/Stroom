@@ -118,8 +118,8 @@ Future<void> _tapAndPumpUntilVisible(WidgetTester tester, Finder tapTarget,
     Finder expected, String description) async {
   await tester.runAsync(() => tester.tap(tapTarget));
   for (var attempt = 0; attempt < 100; attempt++) {
-    await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 10)));
+    await tester
+        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
     await tester.pump(const Duration(milliseconds: 10));
     if (expected.evaluate().isNotEmpty) return;
   }
