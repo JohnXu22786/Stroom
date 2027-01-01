@@ -1,0 +1,311 @@
+import 'package:characters/characters.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
+
+import '../models/chat_message.dart';
+import '../utils/format_file_size.dart';
+
+/// Compact attachment card used for non-media files in sent chat messages.
+class SentFileCard extends StatelessWidget {
+  final Attachment attachment;
+  final VoidCallback onTap;
+  final VoidCallback? onMore;
+
+  const SentFileCard({
+    super.key,
+    required this.attachment,
+    required this.onTap,
+    this.onMore,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final availableWidth = LayoutBuilder(
+      builder: (context, constraints) {
+        final maxWidth =
+            constraints.hasBoundedWidth ? constraints.maxWidth : screenWidth;
+        final width =
+            maxWidth < screenWidth * 2 / 3 ? maxWidth : screenWidth * 2 / 3;
+        return UnconstrainedBox(
+          alignment: AlignmentDirectional.centerStart,
+          constrainedAxis: Axis.vertical,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: width),
+            child: _card(context, colors),
+          ),
+        );
+      },
+    );
+    return availableWidth;
+  }
+
+  Widget _card(BuildContext context, ColorScheme colors) {
+    final borderRadius = BorderRadius.circular(12);
+    final sizeLabel = formatFileSize(attachment.fileSize);
+    final card = Material(
+      key: const ValueKey('sent-file-card-surface'),
+      color: colors.surfaceContainerLow,
+      shape: RoundedRectangleBorder(
+        borderRadius: borderRadius,
+        side: BorderSide(color: colors.outlineVariant, width: 0.7),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        borderRadius: borderRadius,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _FileTypeBadge(attachment: attachment, colors: colors),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final nameStyle =
+                            Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                      fontWeight: FontWeight.w500,
+                                      color: colors.onSurface,
+                                    ) ??
+                                const TextStyle(fontWeight: FontWeight.w500);
+                        final sizeStyle = Theme.of(context)
+                                .textTheme
+                                .bodySmall
+                                ?.copyWith(color: colors.onSurfaceVariant) ??
+                            const TextStyle();
+                        final scaler = MediaQuery.textScalerOf(context);
+                        final direction = Directionality.of(context);
+                        final sizePainter = TextPainter(
+                          text:
+                              TextSpan(text: '· $sizeLabel', style: sizeStyle),
+                          maxLines: 1,
+                          textDirection: direction,
+                          textScaler: scaler,
+                        )..layout();
+                        final inlineTitleWidth =
+                            constraints.maxWidth - sizePainter.width - 6;
+                        final inlineTitle = _middleEllipsis(
+                          attachment.fileName,
+                          inlineTitleWidth,
+                          nameStyle,
+                          scaler,
+                          direction,
+                        );
+                        final inline = inlineTitleWidth >= 0 &&
+                            (attachment.fileName == inlineTitle ||
+                                !inlineTitle.startsWith('…'));
+                        final title = inline
+                            ? inlineTitle
+                            : _middleEllipsis(
+                                attachment.fileName,
+                                constraints.maxWidth,
+                                nameStyle,
+                                scaler,
+                                direction,
+                              );
+                        final titleText = Text(
+                          title,
+                          key: const ValueKey('sent-file-name'),
+                          maxLines: 1,
+                          softWrap: false,
+                          overflow: TextOverflow.clip,
+                          style: nameStyle,
+                        );
+                        return Tooltip(
+                          message: attachment.fileName,
+                          triggerMode: TooltipTriggerMode.manual,
+                          child: Semantics(
+                            label: attachment.fileName,
+                            child: ExcludeSemantics(
+                              child: inline
+                                  ? Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Flexible(
+                                          fit: FlexFit.loose,
+                                          child: titleText,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Text('· $sizeLabel',
+                                            maxLines: 1,
+                                            softWrap: false,
+                                            style: sizeStyle),
+                                      ],
+                                    )
+                                  : Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        titleText,
+                                        Text(sizeLabel,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: sizeStyle),
+                                      ],
+                                    ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    final more = onMore;
+    if (more == null) return card;
+    final action = CustomSemanticsAction(
+      label: MaterialLocalizations.of(context).showMenuTooltip,
+    );
+    return Semantics(
+      customSemanticsActions: {action: more},
+      child: GestureDetector(
+        onSecondaryTap: more,
+        child: card,
+      ),
+    );
+  }
+
+  String _middleEllipsis(
+    String value,
+    double maxWidth,
+    TextStyle style,
+    TextScaler textScaler,
+    TextDirection direction,
+  ) {
+    final clusters = value.characters.toList();
+    if (clusters.isEmpty) return value;
+    bool fits(String candidate) {
+      final painter = TextPainter(
+        text: TextSpan(text: candidate, style: style),
+        maxLines: 1,
+        textDirection: direction,
+        textScaler: textScaler,
+      )..layout();
+      final fitsWidth = painter.width <= maxWidth;
+      painter.dispose();
+      return fitsWidth;
+    }
+
+    if (fits(value)) return value;
+
+    final extensionIndex = value.lastIndexOf('.');
+    var suffix = extensionIndex < 0 ? '' : value.substring(extensionIndex);
+    if (extensionIndex >= 0) {
+      final stem = value.substring(0, extensionIndex);
+      final version = RegExp(r'\d{1,4}(?:[-_][^._-]+)*$').firstMatch(stem);
+      if (version != null) {
+        var start = version.start;
+        if (start > 0 && stem[start - 1].toLowerCase() == 'v') start--;
+        suffix = '${stem.substring(start)}$suffix';
+      }
+    }
+    final suffixCount =
+        suffix.characters.length.clamp(0, clusters.length).toInt();
+
+    var startCount = 1;
+    var endCount = suffixCount;
+    var candidate = '${clusters.first}…'
+        '${clusters.skip(clusters.length - endCount).join()}';
+    if (!fits(candidate)) {
+      startCount = 0;
+      while (endCount > 0 &&
+          !fits('…${clusters.skip(clusters.length - endCount).join()}')) {
+        endCount--;
+      }
+      if (endCount == 0) return '…';
+    }
+    var addToStart = true;
+    var startFailed = false;
+    var endFailed = false;
+    while (startCount + endCount < clusters.length) {
+      if (startFailed && endFailed) break;
+      final canAddStart =
+          !startFailed && startCount < clusters.length - endCount;
+      final canAddEnd = !endFailed && endCount < clusters.length - startCount;
+      if (addToStart && !canAddStart || !addToStart && !canAddEnd) {
+        addToStart = !addToStart;
+        continue;
+      }
+      final testStart = startCount + (addToStart ? 1 : 0);
+      final testEnd = endCount + (addToStart ? 0 : 1);
+      candidate = '${clusters.take(testStart).join()}…'
+          '${clusters.skip(clusters.length - testEnd).join()}';
+      if (!fits(candidate)) {
+        if (addToStart) {
+          startFailed = true;
+        } else {
+          endFailed = true;
+        }
+        addToStart = !addToStart;
+        continue;
+      }
+      startCount = testStart;
+      endCount = testEnd;
+      startFailed = false;
+      endFailed = false;
+      addToStart = !addToStart;
+    }
+    return '${clusters.take(startCount).join()}…'
+        '${clusters.skip(clusters.length - endCount).join()}';
+  }
+}
+
+class _FileTypeBadge extends StatelessWidget {
+  final Attachment attachment;
+  final ColorScheme colors;
+
+  const _FileTypeBadge({required this.attachment, required this.colors});
+
+  @override
+  Widget build(BuildContext context) {
+    final extension = attachment.fileName.split('.').last.toLowerCase();
+    final isPdf =
+        extension == 'pdf' || attachment.mimeType == 'application/pdf';
+    if (isPdf) {
+      return Container(
+        width: 30,
+        height: 30,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: colors.errorContainer,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Text(
+          'PDF',
+          style: TextStyle(
+            color: colors.onErrorContainer,
+            fontSize: 9,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.2,
+          ),
+        ),
+      );
+    }
+    final icon = switch (extension) {
+      'doc' || 'docx' || 'odt' => Icons.description_outlined,
+      'xls' || 'xlsx' || 'csv' => Icons.table_chart_outlined,
+      'ppt' || 'pptx' => Icons.slideshow_outlined,
+      'zip' || 'gz' || '7z' || 'rar' => Icons.folder_zip_outlined,
+      'txt' || 'md' || 'rtf' => Icons.article_outlined,
+      _ => Icons.insert_drive_file_outlined,
+    };
+    return SizedBox(
+      width: 30,
+      height: 30,
+      child: Icon(icon, size: 22, color: colors.onSurfaceVariant),
+    );
+  }
+}
