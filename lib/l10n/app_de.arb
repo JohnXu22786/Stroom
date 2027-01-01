@@ -7666,5 +7666,90 @@
   "assistantImportFileSection": "Direkte URL zur Assistentendatei",
   "assistantImportLoadCatalog": "Katalog lesen",
   "assistantImportFileAction": "Assistentendatei importieren",
-  "assistantGoToChat": "Zum Chat"
+  "assistantGoToChat": "Zum Chat",
+  "chatReferenceSearch": "Skills oder Werkzeuge suchen",
+  "chatReferenceNoMatches": "Keine passenden Skills oder Werkzeuge.",
+  "@providerSearchServicesAndTools": {
+    "placeholders": {}
+  },
+  "@providerClearSearch": {
+    "placeholders": {}
+  },
+  "@providerManageGroups": {
+    "placeholders": {}
+  },
+  "@providerSearchGroupSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@providerMcpGroupSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@providerTodoToolTitle": {
+    "placeholders": {}
+  },
+  "@capabilitiesAssistantUsage": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@skillLoadedLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@skillFailedLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "assistantMarketAdded": "Assistent hinzugefügt",
+  "assistantMarketGoToChat": "Zum Chat",
+  "assistantMarketRetry": "Erneut versuchen",
+  "assistantMarketSearchOfficial": "Offizielle Assistenten suchen",
+  "assistantMarketRefreshCatalog": "Katalog aktualisieren",
+  "assistantMarketUnavailable": "Offizielle Assistenten sind nicht verfügbar",
+  "assistantMarketNoMatches": "Keine passenden Assistenten",
+  "assistantMarketPromptPreview": "Prompt-Vorschau",
+  "assistantMarketAddAssistant": "Assistent hinzufügen",
+  "assistantImportPasteLink": "Link einfügen",
+  "assistantImportPasteHelp": "Füge einen HTTPS-Link zu einem Assistenten ein und prüfe die Vorschau vor dem Hinzufügen.",
+  "assistantImportWebLimit": "Die Web-App unterstützt nur den offiziellen Katalog. Direktlinks sind auf dem Desktop und auf Mobilgeräten verfügbar.",
+  "assistantImportPreviewAssistant": "Assistentenvorschau",
+  "assistantImportAlreadyCurrent": "Dieser Assistent hat bereits diese oder eine neuere Version.",
+  "assistantImportReviewUpdate": "Update des Assistenten prüfen",
+  "assistantImportCurrentPrompt": "Aktueller Prompt",
+  "assistantImportNewPrompt": "Neuer Prompt",
+  "assistantImportUpdateAction": "Aktualisieren",
+  "assistantImportUpdateFailed": "Assistent konnte nicht aktualisiert werden. Versuche es erneut.",
+  "assistantImportAdded": "Assistent hinzugefügt",
+  "assistantImportFormatGuide": "Beispiel für das Dateiformat ansehen",
+  "assistantImportFormatTitle": "Dateiformat für Assistenten",
+  "assistantImportStep1Title": "Assistentendatei erstellen",
+  "assistantImportStep1Description": "Erstelle für jeden Assistenten eine Markdown-Datei.",
+  "assistantImportStep2Title": "HTTPS-Link veröffentlichen",
+  "assistantImportStep2Description": "Verwende eine öffentliche HTTPS-URL, die direkt den Dateiinhalt öffnet.",
+  "assistantImportStep3Title": "Update veröffentlichen",
+  "assistantImportStep3Description": "Behalte URL und id bei. Erhöhe version bei jeder Änderung.",
+  "assistantImportExampleCopied": "Beispiel kopiert",
+  "assistantImportCopyExample": "Beispiel kopieren",
+  "assistantImportFullPrompt": "Vollständiger Prompt",
+  "assistantImportSeeFullPrompt": "Vollständigen Prompt anzeigen",
+  "assistantImportSkillsLabel": "Skills",
+  "assistantImportSubscribeTitle": "Updates des Assistenten abonnieren",
+  "assistantImportSubscribeDescription": "Benachrichtige mich bei neuen Versionen. Ich bestätige die Updates selbst.",
+  "assistantMarketCachedFailure": "Aktualisierung fehlgeschlagen. Der gespeicherte Katalog wird angezeigt."
 }

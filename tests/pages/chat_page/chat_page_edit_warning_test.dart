@@ -256,6 +256,9 @@ void main() {
         for (var frame = 0; frame < 12; frame++) {
           await tester.pump(const Duration(milliseconds: 50));
         }
+        await tester.tap(find.byKey(const ValueKey('chat-input-hit-target')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
         expect(find.text('Fixture model'), findsOneWidget);
         expect(tester.takeException(), isNull);
 
@@ -283,7 +286,8 @@ void main() {
         final visible = tester.getRect(viewport);
         expect(visible.bottom, lessThanOrEqualTo(380));
         expect(visible.height, greaterThan(0));
-        expect(tester.getTopLeft(find.text(warning)).dy, closeTo(visible.top, 1));
+        expect(
+            tester.getTopLeft(find.text(warning)).dy, closeTo(visible.top, 1));
         await expectLater(
           find.byType(ChatPage),
           matchesGoldenFile(

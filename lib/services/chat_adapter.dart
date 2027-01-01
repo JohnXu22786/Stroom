@@ -932,7 +932,12 @@ class ChatAdapter {
       manualIds: manualSkillIds,
       loadToolEnabled: tools.any((tool) => tool.name == kLoadSkillToolName),
       initialChars: skillPrompt.length +
-          (tools.where((tool) => tool.name == kLoadSkillToolName).firstOrNull?.description.length ?? 0),
+          (tools
+                  .where((tool) => tool.name == kLoadSkillToolName)
+                  .firstOrNull
+                  ?.description
+                  .length ??
+              0),
     );
     return svc.sendStreamWithTools(
       text,

@@ -221,7 +221,9 @@ void main() {
       expect(restored.content, original.content);
     });
 
-    test('isError: true with null rawRequest/rawResponse does not include them in map', () {
+    test(
+        'isError: true with null rawRequest/rawResponse does not include them in map',
+        () {
       final msg = ChatMessage(
         role: 'assistant',
         content: '错误: Connection failed',
@@ -233,7 +235,9 @@ void main() {
       expect(map.containsKey('rawResponse'), false);
     });
 
-    test('isError: false with rawRequest/rawResponse set still includes them in map', () {
+    test(
+        'isError: false with rawRequest/rawResponse set still includes them in map',
+        () {
       final msg = ChatMessage(
         role: 'assistant',
         content: 'Normal response',
@@ -343,7 +347,9 @@ void main() {
       expect(restored.reasoningSections, ['r1', '', 'r3']);
     });
 
-    test('old data without roundStarts filters empty textSections (backward compat)', () {
+    test(
+        'old data without roundStarts filters empty textSections (backward compat)',
+        () {
       // Old data: textSections with empty entries on disk, but no
       // toolCallRoundStarts field. Old behavior filtered empties; the
       // new code preserves this for old data (only keeps empties when

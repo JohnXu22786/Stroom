@@ -67,15 +67,14 @@ class _BuiltInPromptSelectorDialogState
     if (existing != null) return;
     _creatingPromptIds.add(prompt.id);
     try {
-      final assistant = await ref
-          .read(assistantProvider.notifier)
-          .createBuiltInAssistant(
-            name: prompt.name,
-            prompt: prompt.prompt,
-            emoji: prompt.emoji,
-            description: prompt.description,
-            builtInPromptId: prompt.id,
-          );
+      final assistant =
+          await ref.read(assistantProvider.notifier).createBuiltInAssistant(
+                name: prompt.name,
+                prompt: prompt.prompt,
+                emoji: prompt.emoji,
+                description: prompt.description,
+                builtInPromptId: prompt.id,
+              );
       if (assistant == null) {
         _showAddFailure();
         return;
@@ -281,8 +280,8 @@ class _BuiltInPromptSelectorDialogState
                   child: Row(
                     children: [
                       IconButton(
-                        tooltip: MaterialLocalizations.of(context)
-                            .backButtonTooltip,
+                        tooltip:
+                            MaterialLocalizations.of(context).backButtonTooltip,
                         onPressed: () {
                           final tabs = DefaultTabController.of(context);
                           if (tabs.index == 1) {
@@ -298,7 +297,9 @@ class _BuiltInPromptSelectorDialogState
                           strings.assistantAddTitle,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.headlineSmall
+                          style: Theme.of(context)
+                              .textTheme
+                              .headlineSmall
                               ?.copyWith(fontWeight: FontWeight.w600),
                         ),
                       ),
@@ -410,20 +411,20 @@ class _AssistantSourceTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    mainAxisAlignment: MainAxisAlignment.center,
-    children: [
-      Icon(icon, size: 20),
-      const SizedBox(width: 8),
-      Flexible(
-        child: ConstrainedText(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-      ),
-    ],
-  );
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, size: 20),
+          const SizedBox(width: 8),
+          Flexible(
+            child: ConstrainedText(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      );
 }
 
 class _BuiltInPromptList extends StatelessWidget {
@@ -461,8 +462,8 @@ class _BuiltInPromptList extends StatelessWidget {
     final filtered = prompts.where((prompt) {
       if (normalizedQuery.isNotEmpty &&
           !'${prompt.name} ${prompt.description}'.toLowerCase().contains(
-            normalizedQuery,
-          )) {
+                normalizedQuery,
+              )) {
         return false;
       }
       return category == 'all' || prompt.category == category;
@@ -495,27 +496,26 @@ class _BuiltInPromptList extends StatelessWidget {
           child: ListView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 20),
-            children:
-                [
-                      ('all', strings.builtInPromptCategoryAll),
-                      ('programming', strings.builtInPromptCategoryProgramming),
-                      ('languages', strings.builtInPromptCategoryLanguages),
-                      ('writing', strings.builtInPromptCategoryWriting),
-                      ('learning', strings.builtInPromptCategoryLearning),
-                    ]
-                    .map(
-                      (entry) => Padding(
-                        padding: const EdgeInsetsDirectional.only(end: 8),
-                        child: FilterChip(
-                          label: Text(entry.$2),
-                          selected: category == entry.$1,
-                          onSelected: (_) => onCategoryChanged(entry.$1),
-                          showCheckmark: true,
-                          visualDensity: VisualDensity.compact,
-                        ),
-                      ),
-                    )
-                    .toList(),
+            children: [
+              ('all', strings.builtInPromptCategoryAll),
+              ('programming', strings.builtInPromptCategoryProgramming),
+              ('languages', strings.builtInPromptCategoryLanguages),
+              ('writing', strings.builtInPromptCategoryWriting),
+              ('learning', strings.builtInPromptCategoryLearning),
+            ]
+                .map(
+                  (entry) => Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 8),
+                    child: FilterChip(
+                      label: Text(entry.$2),
+                      selected: category == entry.$1,
+                      onSelected: (_) => onCategoryChanged(entry.$1),
+                      showCheckmark: true,
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ),
+                )
+                .toList(),
           ),
         ),
         Expanded(
@@ -598,9 +598,9 @@ class _BuiltInPromptRow extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: colorScheme.onSurface,
-                    ),
+                          fontWeight: FontWeight.w600,
+                          color: colorScheme.onSurface,
+                        ),
                   ),
                   if (prompt.description.isNotEmpty) ...[
                     const SizedBox(height: 3),
@@ -608,7 +608,9 @@ class _BuiltInPromptRow extends StatelessWidget {
                       prompt.description,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodyMedium
+                      style: Theme.of(context)
+                          .textTheme
+                          .bodyMedium
                           ?.copyWith(color: colorScheme.onSurfaceVariant),
                     ),
                   ],
@@ -754,7 +756,9 @@ class _AssistantImportTabState extends ConsumerState<_AssistantImportTab> {
             kIsWeb
                 ? strings.assistantImportWebLimit
                 : strings.assistantImportPasteHelp,
-            style: Theme.of(context).textTheme.bodyMedium
+            style: Theme.of(context)
+                .textTheme
+                .bodyMedium
                 ?.copyWith(color: colorScheme.onSurfaceVariant),
           ),
           Align(
@@ -959,9 +963,7 @@ class _AssistantImportTabState extends ConsumerState<_AssistantImportTab> {
     setState(() => _loading = true);
     try {
       final importedAssistant = definition.toAssistant();
-      final assistant = ref
-          .read(assistantProvider.notifier)
-          .createAssistant(
+      final assistant = ref.read(assistantProvider.notifier).createAssistant(
             name: importedAssistant.name,
             description: importedAssistant.description,
             emoji: importedAssistant.emoji,
@@ -1073,22 +1075,22 @@ class _AssistantFormatGuideStep extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      CircleAvatar(radius: 13, child: Text(number)),
-      const SizedBox(width: 10),
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: Theme.of(context).textTheme.titleSmall),
-            const SizedBox(height: 2),
-            Text(description),
-          ],
-        ),
-      ),
-    ],
-  );
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          CircleAvatar(radius: 13, child: Text(number)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: Theme.of(context).textTheme.titleSmall),
+                const SizedBox(height: 2),
+                Text(description),
+              ],
+            ),
+          ),
+        ],
+      );
 }
 
 class _DirectAssistantPreview extends StatelessWidget {

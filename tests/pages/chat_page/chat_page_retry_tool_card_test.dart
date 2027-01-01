@@ -19,7 +19,6 @@ import 'package:stroom/pages/chat/widgets/message_action_row.dart'
     show MessageActionRow, UserMessageMenu;
 import 'dart:async';
 
-import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:stroom/pages/chat/render/chat_markdown.dart';
 import 'package:flutter_chat_ui/flutter_chat_ui.dart' show ChatAnimatedList;
@@ -335,14 +334,13 @@ void main() {
     await _pumpLoaded(tester);
     await tester.enterText(find.byType(TextField).last, 'pending request');
     await tester.pump();
-    final send = tester.widget<IconButton>(find.ancestor(
-        of: find.byIcon(Icons.arrow_upward_rounded),
-        matching: find.byType(IconButton)));
-    final create = tester.widget<IconButton>(find.ancestor(
-        of: find.byIcon(CupertinoIcons.square_pencil),
-        matching: find.byType(IconButton)));
+    final send =
+        tester.widget<IconButton>(find.byKey(const ValueKey('chat-send')));
+    final create = tester
+        .widget<InkWell>(find.byKey(const ValueKey('chat-sidebar-new-topic')));
+    // Queue both actions in the same frame, before stream registration.
     send.onPressed!();
-    create.onPressed!();
+    create.onTap!();
     expect(scope.read(activeConversationIdProvider), 'test-conv');
     await _pumpLoaded(tester);
     expect(manager.started, ['test-conv']);
@@ -1035,7 +1033,7 @@ void main() {
     // tool call was still hanging when the user stopped — cancellation not
     // honored — so the partial is never persisted and never enters
     // _history; it lives only in the controller + segment cache).
-    await tester.tap(find.byIcon(Icons.stop_circle_outlined));
+    await tester.tap(find.byKey(const ValueKey('chat-stop')));
     await tester.pump();
     for (int i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 20));
@@ -1231,7 +1229,7 @@ void main() {
     expect(find.byType(ToolCallCard), findsNWidgets(2),
         reason: '停止前 a1 与流式回复各有一张工具卡片');
 
-    await tester.tap(find.byIcon(Icons.stop_circle_outlined));
+    await tester.tap(find.byKey(const ValueKey('chat-stop')));
     await tester.pump();
     for (int i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 20));
@@ -1413,7 +1411,7 @@ void main() {
         '部分回答';
     manager.partialReply = '部分回答';
     await tester.pump();
-    await tester.tap(find.byIcon(Icons.stop_circle_outlined));
+    await tester.tap(find.byKey(const ValueKey('chat-stop')));
     await tester.pump();
     for (int i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 20));

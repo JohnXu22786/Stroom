@@ -7666,5 +7666,90 @@
   "assistantImportFileSection": "アシスタントファイルの直接 URL",
   "assistantImportLoadCatalog": "カタログを読み込む",
   "assistantImportFileAction": "アシスタントファイルをインポート",
-  "assistantGoToChat": "チャットへ移動"
+  "assistantGoToChat": "チャットへ移動",
+  "chatReferenceSearch": "スキルやツールを検索",
+  "chatReferenceNoMatches": "一致するスキルやツールはありません。",
+  "@providerSearchServicesAndTools": {
+    "placeholders": {}
+  },
+  "@providerClearSearch": {
+    "placeholders": {}
+  },
+  "@providerManageGroups": {
+    "placeholders": {}
+  },
+  "@providerSearchGroupSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@providerMcpGroupSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@providerTodoToolTitle": {
+    "placeholders": {}
+  },
+  "@capabilitiesAssistantUsage": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@skillLoadedLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@skillFailedLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "assistantMarketAdded": "アシスタントを追加しました",
+  "assistantMarketGoToChat": "チャットへ",
+  "assistantMarketRetry": "再試行",
+  "assistantMarketSearchOfficial": "公式アシスタントを検索",
+  "assistantMarketRefreshCatalog": "カタログを更新",
+  "assistantMarketUnavailable": "公式アシスタントを利用できません",
+  "assistantMarketNoMatches": "一致するアシスタントがありません",
+  "assistantMarketPromptPreview": "プロンプトのプレビュー",
+  "assistantMarketAddAssistant": "アシスタントを追加",
+  "assistantImportPasteLink": "リンクを貼り付け",
+  "assistantImportPasteHelp": "アシスタントの HTTPS リンクを 1 件貼り付け、追加前にプレビューを確認してください。",
+  "assistantImportWebLimit": "ウェブ版では公式カタログのみ利用できます。直接リンクはデスクトップ版とモバイル版で利用できます。",
+  "assistantImportPreviewAssistant": "アシスタントをプレビュー",
+  "assistantImportAlreadyCurrent": "このアシスタントはすでに同じか新しいバージョンです。",
+  "assistantImportReviewUpdate": "アシスタントの更新内容を確認",
+  "assistantImportCurrentPrompt": "現在のプロンプト",
+  "assistantImportNewPrompt": "新しいプロンプト",
+  "assistantImportUpdateAction": "更新",
+  "assistantImportUpdateFailed": "アシスタントを更新できませんでした。もう一度お試しください。",
+  "assistantImportAdded": "アシスタントを追加しました",
+  "assistantImportFormatGuide": "ファイル形式の例を見る",
+  "assistantImportFormatTitle": "アシスタントのファイル形式",
+  "assistantImportStep1Title": "アシスタントファイルを作成",
+  "assistantImportStep1Description": "アシスタントごとに Markdown ファイルを 1 つ作成してください。",
+  "assistantImportStep2Title": "HTTPS リンクを公開",
+  "assistantImportStep2Description": "ファイルの内容を直接開ける公開 HTTPS URL を使用してください。",
+  "assistantImportStep3Title": "更新を公開",
+  "assistantImportStep3Description": "URL と id は変更せず、変更を公開するときに version を上げてください。",
+  "assistantImportExampleCopied": "例をコピーしました",
+  "assistantImportCopyExample": "例をコピー",
+  "assistantImportFullPrompt": "プロンプト全文",
+  "assistantImportSeeFullPrompt": "プロンプト全文を見る",
+  "assistantImportSkillsLabel": "スキル",
+  "assistantImportSubscribeTitle": "アシスタントの更新を購読",
+  "assistantImportSubscribeDescription": "新しいバージョンの通知を受け取り、更新を自分で確認します。",
+  "assistantMarketCachedFailure": "更新に失敗したため、キャッシュ済みのカタログを表示しています。"
 }

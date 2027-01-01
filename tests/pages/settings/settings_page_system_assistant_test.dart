@@ -13,53 +13,53 @@ import 'package:stroom/providers/update_provider.dart';
 
 /// 预设一个含两个供应商三个模型的 LLM 配置。
 String _llmEntriesJson() => jsonEncode([
-  {
-    'id': 'builtin_llm',
-    'type': 'llm',
-    'name': 'LLM供应商',
-    'configs': [
       {
-        'providerName': 'OpenAI',
-        'host': 'https://api.openai.com/v1',
-        'key': 'sk-test',
-        'endpointType': 'openai',
-        'models': [
-          {'name': 'GPT-4o', 'modelId': 'gpt-4o'},
-          {'name': 'GPT-4o Mini', 'modelId': 'gpt-4o-mini'},
+        'id': 'builtin_llm',
+        'type': 'llm',
+        'name': 'LLM供应商',
+        'configs': [
+          {
+            'providerName': 'OpenAI',
+            'host': 'https://api.openai.com/v1',
+            'key': 'sk-test',
+            'endpointType': 'openai',
+            'models': [
+              {'name': 'GPT-4o', 'modelId': 'gpt-4o'},
+              {'name': 'GPT-4o Mini', 'modelId': 'gpt-4o-mini'},
+            ],
+          },
+          {
+            'providerName': 'Anthropic',
+            'host': 'https://api.anthropic.com/v1',
+            'key': 'sk-ant-test',
+            'endpointType': 'anthropic',
+            'models': [
+              {'name': 'Claude 3', 'modelId': 'claude-3-opus'},
+            ],
+          },
         ],
       },
-      {
-        'providerName': 'Anthropic',
-        'host': 'https://api.anthropic.com/v1',
-        'key': 'sk-ant-test',
-        'endpointType': 'anthropic',
-        'models': [
-          {'name': 'Claude 3', 'modelId': 'claude-3-opus'},
-        ],
-      },
-    ],
-  },
-]);
+    ]);
 
 String _duplicateModelNamesLlmEntriesJson() => jsonEncode([
-  {
-    'id': 'builtin_llm',
-    'type': 'llm',
-    'name': 'LLM供应商',
-    'configs': [
       {
-        'providerName': 'OpenAI',
-        'host': 'https://api.openai.com/v1',
-        'key': 'sk-test',
-        'endpointType': 'openai',
-        'models': [
-          {'name': 'Shared', 'modelId': 'model-a'},
-          {'name': 'Shared', 'modelId': 'model-b'},
+        'id': 'builtin_llm',
+        'type': 'llm',
+        'name': 'LLM供应商',
+        'configs': [
+          {
+            'providerName': 'OpenAI',
+            'host': 'https://api.openai.com/v1',
+            'key': 'sk-test',
+            'endpointType': 'openai',
+            'models': [
+              {'name': 'Shared', 'modelId': 'model-a'},
+              {'name': 'Shared', 'modelId': 'model-b'},
+            ],
+          },
         ],
       },
-    ],
-  },
-]);
+    ]);
 
 /// 在面板（BottomSheet）内部查找 [text]。
 Finder _inSheet(String text) =>
@@ -243,7 +243,8 @@ void main() {
       final defaultPrompt = localizedBuiltInSystemAssistantById(
         kBuiltInTitleAssistantId,
         AppLocalizations.of(tester.element(find.byType(SettingsPage)))!,
-      )!.prompt;
+      )!
+          .prompt;
       expect(_inSheet('当前使用默认提示词'), findsOneWidget);
       expect(
         find.text(defaultPrompt),

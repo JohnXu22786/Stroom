@@ -215,9 +215,8 @@ String? mcpProviderConfigToolName(
 /// name. MCP placeholders and built-in HTTP tools use the configuration row
 /// that owns their settings, not the enclosing provider entry.
 String? mcpConfigIdForToolName(String toolName, ProviderEntriesState state) {
-  final entry = state.entries
-      .where((candidate) => candidate.type == 'mcp')
-      .firstOrNull;
+  final entry =
+      state.entries.where((candidate) => candidate.type == 'mcp').firstOrNull;
   if (entry == null) return null;
   final placeholders = mcpPlaceholderToolNamesByConfigId(entry.configs);
   final matching = entry.configs
@@ -245,13 +244,11 @@ String? mcpConfigIdForToolName(String toolName, ProviderEntriesState state) {
 /// Checks both the MCP master switch and the service's own group/config
 /// switches for the current provider state.
 bool isMcpConfigEnabledById(ProviderEntriesState state, String configId) {
-  final entry = state.entries
-      .where((candidate) => candidate.type == 'mcp')
-      .firstOrNull;
+  final entry =
+      state.entries.where((candidate) => candidate.type == 'mcp').firstOrNull;
   if (entry == null || !entry.enabled) return false;
-  final config = entry.configs
-      .where((candidate) => candidate.id == configId)
-      .firstOrNull;
+  final config =
+      entry.configs.where((candidate) => candidate.id == configId).firstOrNull;
   return config != null && isMcpProviderConfigEnabled(config, state.mcpGroups);
 }
 
@@ -260,9 +257,8 @@ Set<String> mcpToolNamesForConfigIds(
   ProviderEntriesState state,
   Set<String> configIds,
 ) {
-  final entry = state.entries
-      .where((candidate) => candidate.type == 'mcp')
-      .firstOrNull;
+  final entry =
+      state.entries.where((candidate) => candidate.type == 'mcp').firstOrNull;
   if (entry == null || configIds.isEmpty) return const {};
   final placeholders = mcpPlaceholderToolNamesByConfigId(entry.configs);
   return entry.configs
@@ -292,17 +288,18 @@ Set<String> disabledMcpToolNames(ProviderEntriesState state) {
     );
     if (name == null) continue;
     (mcpEntry?.enabled == true &&
-            isMcpProviderConfigEnabled(config, state.mcpGroups)
-        ? active
-        : disabled)
+                isMcpProviderConfigEnabled(config, state.mcpGroups)
+            ? active
+            : disabled)
         .add(name);
   }
   disabled.removeAll(active);
-  if (mcpEntry?.enabled != true || state.mcpGroups
-          .where((group) => group.id == builtinSearchMcpGroupId)
-          .firstOrNull
-          ?.enabled ==
-      false) {
+  if (mcpEntry?.enabled != true ||
+      state.mcpGroups
+              .where((group) => group.id == builtinSearchMcpGroupId)
+              .firstOrNull
+              ?.enabled ==
+          false) {
     disabled.add('web_search');
   }
   if (mcpEntry?.enabled != true) disabled.add('todowrite');

@@ -297,7 +297,8 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('ignores remote defaults and imports skills and publisher metadata', (
+  testWidgets(
+      'ignores remote defaults and imports skills and publisher metadata', (
     tester,
   ) async {
     final container = ProviderContainer(

@@ -1,7 +1,8 @@
 part of 'chat_stream_manager_test.dart';
 
 void chatStreamManagerGroup4() {
-  test('manual receipt survives a response without provider tool calls', () async {
+  test('manual receipt survives a response without provider tool calls',
+      () async {
     SharedPreferences.setMockInitialValues({});
     final manager = ChatStreamManager();
     manager.adapter.forceService(_makeChatService(_MockProvider([

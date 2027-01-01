@@ -12,7 +12,8 @@ import 'package:stroom/models/built_in_prompts.dart';
 import 'package:stroom/pages/assistant/assistant_defaults_tab.dart';
 import 'package:stroom/pages/assistant/assistant_shared.dart'
     as assistant_shared;
-import 'package:stroom/pages/assistant/assistant_shared.dart' show EmojiAvatarButton;
+import 'package:stroom/pages/assistant/assistant_shared.dart'
+    show EmojiAvatarButton;
 import 'package:stroom/pages/assistant_selection_page.dart'
     show
         showAssistantFullEditDialog,
@@ -130,7 +131,8 @@ void main() {
     await tester.pumpWidget(createTestApp());
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    final pageContext = tester.element(find.byType(_AssistantDialogTestHarness));
+    final pageContext =
+        tester.element(find.byType(_AssistantDialogTestHarness));
     final strings = AppLocalizations.of(pageContext)!;
     await tester.tap(find.byIcon(Icons.add));
     await tester.pump(const Duration(milliseconds: 300));
@@ -663,7 +665,8 @@ void main() {
         body: 'Default instructions.',
         defaultAllAssistants: true,
       );
-      final pageContext = tester.element(find.byType(_AssistantDialogTestHarness));
+      final pageContext =
+          tester.element(find.byType(_AssistantDialogTestHarness));
       final strings = AppLocalizations.of(pageContext)!;
       await tester.tap(find.byTooltip(strings.assistantCreateNew));
       await tester.pumpAndSettle();
@@ -699,9 +702,8 @@ void main() {
         tester.element(find.byType(_AssistantDialogTestHarness)),
         listen: false,
       );
-      final saved = container
-          .read(assistantProvider)
-          .firstWhere((assistant) => assistant.name == 'Assistant with skill choices');
+      final saved = container.read(assistantProvider).firstWhere(
+          (assistant) => assistant.name == 'Assistant with skill choices');
       expect(saved.skillIds, isEmpty);
       expect(saved.deniedSkillIds, {kIntelligentUiSkillId, defaultSkill.id});
 
@@ -710,7 +712,8 @@ void main() {
         matching: find.byType(ListTile),
       );
       await tester.tap(
-        find.descendant(of: assistantTile, matching: find.byIcon(Icons.more_vert)),
+        find.descendant(
+            of: assistantTile, matching: find.byIcon(Icons.more_vert)),
       );
       await tester.pumpAndSettle();
       await tester.tap(find.text(strings.imagePreviewEdit));
@@ -720,24 +723,30 @@ void main() {
       await tester.tap(find.text(strings.assistantSkillsTitle));
       await tester.pumpAndSettle();
       expect(
-        tester.widget<SwitchListTile>(
-          find.widgetWithText(SwitchListTile, kIntelligentUiSkillName),
-        ).value,
+        tester
+            .widget<SwitchListTile>(
+              find.widgetWithText(SwitchListTile, kIntelligentUiSkillName),
+            )
+            .value,
         isFalse,
       );
       expect(
-        tester.widget<SwitchListTile>(
-          find.widgetWithText(SwitchListTile, defaultSkill.name),
-        ).value,
+        tester
+            .widget<SwitchListTile>(
+              find.widgetWithText(SwitchListTile, defaultSkill.name),
+            )
+            .value,
         isFalse,
       );
       expect(
-        tester.widget<SwitchListTile>(
-          find.widgetWithText(
-            SwitchListTile,
-            BuiltinSkills.lookup(kChemicalStructureSkillId)!.name,
-          ),
-        ).value,
+        tester
+            .widget<SwitchListTile>(
+              find.widgetWithText(
+                SwitchListTile,
+                BuiltinSkills.lookup(kChemicalStructureSkillId)!.name,
+              ),
+            )
+            .value,
         isTrue,
       );
       await tester.ensureVisible(defaultSkillTile);
@@ -831,7 +840,6 @@ void main() {
         },
       );
     }
-
   });
 
   group('EmojiPicker responsive panel', () {
@@ -1290,7 +1298,8 @@ void main() {
   });
 
   group('assistant sidebar actions and dialogs', () {
-    testWidgets('assistant dialog fixture exposes selection and localized row actions',
+    testWidgets(
+        'assistant dialog fixture exposes selection and localized row actions',
         (tester) async {
       await tester.pumpWidget(createTestApp(assistants: [
         Assistant(name: 'Research', prompt: 'P1', emoji: '📚'),
@@ -1299,7 +1308,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Research'), findsOneWidget);
       expect(find.text('Writing'), findsOneWidget);
-      final l = AppLocalizations.of(tester.element(find.byType(_AssistantDialogTestHarness)))!;
+      final l = AppLocalizations.of(
+          tester.element(find.byType(_AssistantDialogTestHarness)))!;
       expect(find.byTooltip(l.assistantMoreActions), findsNWidgets(2));
       expect(find.byIcon(Icons.check), findsOneWidget);
     });
@@ -1365,7 +1375,8 @@ void main() {
       expect(find.text('英语老师'), findsOneWidget);
     });
 
-    testWidgets('search uses assistant market copy instead of skill picker copy', (
+    testWidgets(
+        'search uses assistant market copy instead of skill picker copy', (
       tester,
     ) async {
       await tester.pumpWidget(createTestApp(assistants: []));
@@ -1380,7 +1391,8 @@ void main() {
       expect(find.text('技能搜索'), findsNothing);
     });
 
-    testWidgets('link import validates HTTPS and shows the format guide', (tester) async {
+    testWidgets('link import validates HTTPS and shows the format guide',
+        (tester) async {
       await tester.pumpWidget(createTestApp(assistants: []));
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.storefront));
@@ -1389,10 +1401,12 @@ void main() {
       await tester.pumpAndSettle();
       final preview = find.widgetWithText(FilledButton, '预览助手');
       expect(tester.widget<FilledButton>(preview).onPressed, isNull);
-      await tester.enterText(find.byType(TextField).last, 'http://example.com/tutor.md');
+      await tester.enterText(
+          find.byType(TextField).last, 'http://example.com/tutor.md');
       await tester.pumpAndSettle();
       expect(tester.widget<FilledButton>(preview).onPressed, isNull);
-      await tester.enterText(find.byType(TextField).last, 'https://example.com/tutor.md');
+      await tester.enterText(
+          find.byType(TextField).last, 'https://example.com/tutor.md');
       await tester.pumpAndSettle();
       expect(tester.widget<FilledButton>(preview).onPressed, isNotNull);
       await tester.tap(find.text('查看文件格式示例'));
@@ -1424,7 +1438,8 @@ void main() {
 
       await tester.tap(find.text('链接导入'));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField).last, 'https://example.com/catalog.json');
+      await tester.enterText(
+          find.byType(TextField).last, 'https://example.com/catalog.json');
       await tester.pumpAndSettle();
       expect(find.text('预览助手'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -1434,7 +1449,8 @@ void main() {
       expect(find.byIcon(Icons.search), findsOneWidget);
     });
 
-    testWidgets('link import controls remain reachable when narrow', (tester) async {
+    testWidgets('link import controls remain reachable when narrow',
+        (tester) async {
       tester.view.physicalSize = const Size(320, 640);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
@@ -1446,7 +1462,8 @@ void main() {
       await tester.tap(find.text('链接导入'));
       await tester.pumpAndSettle();
       expect(find.byType(SingleChildScrollView), findsWidgets);
-      await tester.enterText(find.byType(TextField).last, 'https://example.com/tutor.md');
+      await tester.enterText(
+          find.byType(TextField).last, 'https://example.com/tutor.md');
       await tester.pumpAndSettle();
       final preview = find.text('预览助手');
       await tester.ensureVisible(preview);
@@ -1455,7 +1472,8 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('market search appears before editable prompt preview', (tester) async {
+    testWidgets('market search appears before editable prompt preview',
+        (tester) async {
       await tester.pumpWidget(
         createTestApp(
           assistants: [Assistant(name: '助手1', prompt: 'P1', emoji: '🤖')],
@@ -1573,8 +1591,8 @@ void main() {
 
         // Open the dialog
         await tester.tap(find.byIcon(Icons.storefront));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.article_outlined));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byIcon(Icons.article_outlined));
         await tester.pumpAndSettle();
 
         // Open the detail panel of the first prompt
@@ -1645,7 +1663,8 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text(strings.builtInPromptAddFailed), findsOneWidget);
-      expect(find.widgetWithText(FilledButton, strings.builtInPromptAdd), findsWidgets);
+      expect(find.widgetWithText(FilledButton, strings.builtInPromptAdd),
+          findsWidgets);
 
       await tester.tap(
         find.widgetWithText(FilledButton, strings.builtInPromptAdd).first,
@@ -1669,10 +1688,10 @@ void main() {
         tester.element(find.byType(_AssistantDialogTestHarness)),
       );
       container.read(assistantProvider.notifier).createAssistant(
-        name: '我的通用助手',
-        prompt: 'P1',
-        builtInPromptId: 'general',
-      );
+            name: '我的通用助手',
+            prompt: 'P1',
+            builtInPromptId: 'general',
+          );
       await tester.tap(find.byIcon(Icons.storefront));
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.article_outlined));
@@ -1694,17 +1713,18 @@ void main() {
       expect(assistants.where((a) => a.builtInPromptId == null), hasLength(1));
     });
 
-    testWidgets('tapping an added row previews an explicit copy', (tester) async {
+    testWidgets('tapping an added row previews an explicit copy',
+        (tester) async {
       await tester.pumpWidget(createTestApp(assistants: []));
       await tester.pumpAndSettle();
       final container = ProviderScope.containerOf(
         tester.element(find.byType(_AssistantDialogTestHarness)),
       );
       container.read(assistantProvider.notifier).createAssistant(
-        name: '我的通用助手',
-        prompt: 'P1',
-        builtInPromptId: 'general',
-      );
+            name: '我的通用助手',
+            prompt: 'P1',
+            builtInPromptId: 'general',
+          );
       await tester.tap(find.byIcon(Icons.storefront));
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.article_outlined));
@@ -1730,7 +1750,8 @@ void main() {
       );
     });
 
-    testWidgets('preview keeps retry visible after a failed save', (tester) async {
+    testWidgets('preview keeps retry visible after a failed save',
+        (tester) async {
       var persistCount = 0;
       final notifier = AssistantsNotifier(
         persistOverride: (_) async => ++persistCount > 1,
@@ -1924,7 +1945,8 @@ void main() {
       expect(find.text('保存'), findsOneWidget);
     });
 
-    testWidgets('expanding advanced settings shows model parameters', (tester) async {
+    testWidgets('expanding advanced settings shows model parameters',
+        (tester) async {
       await tester.pumpWidget(
         createTestApp(
           assistants: [
@@ -2068,9 +2090,11 @@ void main() {
         expect(find.byType(TabBar), findsNothing);
         expect(find.text('温度 (Temperature)'), findsNothing);
         expect(
-          tester.getSize(
-            find.byType(assistant_shared.AssistantEditorFields),
-          ).width,
+          tester
+              .getSize(
+                find.byType(assistant_shared.AssistantEditorFields),
+              )
+              .width,
           lessThanOrEqualTo(600),
         );
       },
@@ -2230,8 +2254,10 @@ void main() {
           await tester.pumpAndSettle();
           await tester.tap(find.text(selectionL10n.actionEdit));
           await tester.pumpAndSettle();
-          await tester.ensureVisible(find.text(selectionL10n.assistantDefaultModelTitle).first);
-          await tester.tap(find.text(selectionL10n.assistantDefaultModelTitle).first);
+          await tester.ensureVisible(
+              find.text(selectionL10n.assistantDefaultModelTitle).first);
+          await tester
+              .tap(find.text(selectionL10n.assistantDefaultModelTitle).first);
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 500));
 
@@ -3120,9 +3146,12 @@ void main() {
       // Assistant should be removed
       expect(find.text('要删除的助手'), findsNothing);
       // Should show empty state
-      expect(find.text(AppLocalizations.of(
-        tester.element(find.byType(_AssistantDialogTestHarness)),
-      )!.assistantEmptyState), findsOneWidget);
+      expect(
+          find.text(AppLocalizations.of(
+            tester.element(find.byType(_AssistantDialogTestHarness)),
+          )!
+              .assistantEmptyState),
+          findsOneWidget);
     });
 
     testWidgets('cancelling delete keeps assistant in grid', (tester) async {
@@ -3281,44 +3310,46 @@ class _AssistantDialogTestHarness extends ConsumerWidget {
       body: assistants.isEmpty
           ? Center(child: Text(l.assistantEmptyState))
           : ListView(children: [
-        for (final assistant in assistants)
-          ListTile(
-            title: Text(assistant.name),
-            selected: assistant.id == selectedId,
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (assistant.id == selectedId) const Icon(Icons.check),
-                IconButton(
-              tooltip: l.assistantMoreActions,
-              icon: const Icon(Icons.more_vert),
-              onPressed: () => showContextualActionMenu(
-                context: context,
-                title: assistant.name,
-                actions: [
-                  ContextualAction(
-                    icon: Icons.edit_outlined,
-                    label: l.imagePreviewEdit,
-                    onPressed: () =>
-                        showAssistantFullEditDialog(context, ref, assistant),
+              for (final assistant in assistants)
+                ListTile(
+                  title: Text(assistant.name),
+                  selected: assistant.id == selectedId,
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (assistant.id == selectedId) const Icon(Icons.check),
+                      IconButton(
+                        tooltip: l.assistantMoreActions,
+                        icon: const Icon(Icons.more_vert),
+                        onPressed: () => showContextualActionMenu(
+                          context: context,
+                          title: assistant.name,
+                          actions: [
+                            ContextualAction(
+                              icon: Icons.edit_outlined,
+                              label: l.imagePreviewEdit,
+                              onPressed: () => showAssistantFullEditDialog(
+                                  context, ref, assistant),
+                            ),
+                            if (!assistant.official)
+                              ContextualAction(
+                                icon: Icons.delete_outline,
+                                label: l.fileManagerDelete,
+                                destructive: true,
+                                onPressed: () =>
+                                    showDeleteAssistantConfirmation(
+                                        context, ref, assistant),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                  if (!assistant.official)
-                    ContextualAction(
-                      icon: Icons.delete_outline,
-                      label: l.fileManagerDelete,
-                      destructive: true,
-                      onPressed: () => showDeleteAssistantConfirmation(
-                          context, ref, assistant),
-                    ),
-                ],
-              ),
-            ),
-              ],
-            ),
-            onTap: () => ref.read(selectedAssistantIdProvider.notifier).state =
-                assistant.id,
-          ),
-      ]),
+                  onTap: () => ref
+                      .read(selectedAssistantIdProvider.notifier)
+                      .state = assistant.id,
+                ),
+            ]),
     );
   }
 }

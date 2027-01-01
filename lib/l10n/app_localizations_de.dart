@@ -1438,7 +1438,8 @@ class AppLocalizationsDe extends AppLocalizations {
       locale: localeName,
       other:
           'Die $count ausgewählten Gespräche löschen? Dies kann nicht rückgängig gemacht werden.',
-      one: 'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
+      one:
+          'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
     );
     return '$_temp0';
   }
@@ -13116,10 +13117,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get skillPickerSearch => 'Skills suchen';
 
   @override
-  String get chatReferenceSearch => 'Search skills or tools';
+  String get chatReferenceSearch => 'Skills oder Werkzeuge suchen';
 
   @override
-  String get chatReferenceNoMatches => 'No matching skills or tools.';
+  String get chatReferenceNoMatches => 'Keine passenden Skills oder Werkzeuge.';
 
   @override
   String skillPickerSelected(int count) {
@@ -13641,122 +13642,124 @@ class AppLocalizationsDe extends AppLocalizations {
   String get assistantGoToChat => 'Zum Chat';
 
   @override
-  String get assistantMarketAdded => 'Assistant added';
+  String get assistantMarketAdded => 'Assistent hinzugefügt';
 
   @override
-  String get assistantMarketGoToChat => 'Go to chat';
+  String get assistantMarketGoToChat => 'Zum Chat';
 
   @override
-  String get assistantMarketRetry => 'Retry';
+  String get assistantMarketRetry => 'Erneut versuchen';
 
   @override
-  String get assistantMarketSearchOfficial => 'Search official assistants';
+  String get assistantMarketSearchOfficial => 'Offizielle Assistenten suchen';
 
   @override
-  String get assistantMarketRefreshCatalog => 'Refresh catalog';
+  String get assistantMarketRefreshCatalog => 'Katalog aktualisieren';
 
   @override
   String get assistantMarketUnavailable =>
-      'Official assistants are unavailable';
+      'Offizielle Assistenten sind nicht verfügbar';
 
   @override
-  String get assistantMarketNoMatches => 'No matching assistants';
+  String get assistantMarketNoMatches => 'Keine passenden Assistenten';
 
   @override
-  String get assistantMarketPromptPreview => 'Prompt preview';
+  String get assistantMarketPromptPreview => 'Prompt-Vorschau';
 
   @override
-  String get assistantMarketAddAssistant => 'Add assistant';
+  String get assistantMarketAddAssistant => 'Assistent hinzufügen';
 
   @override
-  String get assistantImportPasteLink => 'Paste link';
+  String get assistantImportPasteLink => 'Link einfügen';
 
   @override
   String get assistantImportPasteHelp =>
-      'Paste one assistant HTTPS link, then preview it before adding.';
+      'Füge einen HTTPS-Link zu einem Assistenten ein und prüfe die Vorschau vor dem Hinzufügen.';
 
   @override
   String get assistantImportWebLimit =>
-      'The web app supports the official catalog only. Direct links are available on desktop and mobile.';
+      'Die Web-App unterstützt nur den offiziellen Katalog. Direktlinks sind auf dem Desktop und auf Mobilgeräten verfügbar.';
 
   @override
-  String get assistantImportPreviewAssistant => 'Preview assistant';
+  String get assistantImportPreviewAssistant => 'Assistentenvorschau';
 
   @override
   String get assistantImportAlreadyCurrent =>
-      'This assistant is already at this version or newer.';
+      'Dieser Assistent hat bereits diese oder eine neuere Version.';
 
   @override
-  String get assistantImportReviewUpdate => 'Review assistant update';
+  String get assistantImportReviewUpdate => 'Update des Assistenten prüfen';
 
   @override
-  String get assistantImportCurrentPrompt => 'Current prompt';
+  String get assistantImportCurrentPrompt => 'Aktueller Prompt';
 
   @override
-  String get assistantImportNewPrompt => 'New prompt';
+  String get assistantImportNewPrompt => 'Neuer Prompt';
 
   @override
-  String get assistantImportUpdateAction => 'Update';
+  String get assistantImportUpdateAction => 'Aktualisieren';
 
   @override
   String get assistantImportUpdateFailed =>
-      'Could not update assistant. Try again.';
+      'Assistent konnte nicht aktualisiert werden. Versuche es erneut.';
 
   @override
-  String get assistantImportAdded => 'Assistant added';
+  String get assistantImportAdded => 'Assistent hinzugefügt';
 
   @override
-  String get assistantImportFormatGuide => 'View file format example';
+  String get assistantImportFormatGuide =>
+      'Beispiel für das Dateiformat ansehen';
 
   @override
-  String get assistantImportFormatTitle => 'Assistant file format';
+  String get assistantImportFormatTitle => 'Dateiformat für Assistenten';
 
   @override
-  String get assistantImportStep1Title => 'Create the assistant file';
+  String get assistantImportStep1Title => 'Assistentendatei erstellen';
 
   @override
   String get assistantImportStep1Description =>
-      'Create one Markdown file for each assistant.';
+      'Erstelle für jeden Assistenten eine Markdown-Datei.';
 
   @override
-  String get assistantImportStep2Title => 'Publish the HTTPS link';
+  String get assistantImportStep2Title => 'HTTPS-Link veröffentlichen';
 
   @override
   String get assistantImportStep2Description =>
-      'Use a public HTTPS URL that opens directly to the file contents.';
+      'Verwende eine öffentliche HTTPS-URL, die direkt den Dateiinhalt öffnet.';
 
   @override
-  String get assistantImportStep3Title => 'Publish an update';
+  String get assistantImportStep3Title => 'Update veröffentlichen';
 
   @override
   String get assistantImportStep3Description =>
-      'Keep the URL and id stable. Increase version when you publish a change.';
+      'Behalte URL und id bei. Erhöhe version bei jeder Änderung.';
 
   @override
-  String get assistantImportExampleCopied => 'Example copied';
+  String get assistantImportExampleCopied => 'Beispiel kopiert';
 
   @override
-  String get assistantImportCopyExample => 'Copy example';
+  String get assistantImportCopyExample => 'Beispiel kopieren';
 
   @override
-  String get assistantImportFullPrompt => 'Full prompt';
+  String get assistantImportFullPrompt => 'Vollständiger Prompt';
 
   @override
-  String get assistantImportSeeFullPrompt => 'See full prompt';
+  String get assistantImportSeeFullPrompt => 'Vollständigen Prompt anzeigen';
 
   @override
   String get assistantImportSkillsLabel => 'Skills';
 
   @override
-  String get assistantImportSubscribeTitle => 'Subscribe to assistant updates';
+  String get assistantImportSubscribeTitle =>
+      'Updates des Assistenten abonnieren';
 
   @override
   String get assistantImportSubscribeDescription =>
-      'Notify me when a new version is available; I will confirm updates.';
+      'Benachrichtige mich bei neuen Versionen. Ich bestätige die Updates selbst.';
 
   @override
   String get assistantMarketCachedFailure =>
-      'Showing the cached catalog; refresh failed.';
+      'Aktualisierung fehlgeschlagen. Der gespeicherte Katalog wird angezeigt.';
 }
 
 /// The translations for German, as used in Germany (`de_DE`).
@@ -15192,7 +15195,8 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
       locale: localeName,
       other:
           'Die $count ausgewählten Gespräche löschen? Dies kann nicht rückgängig gemacht werden.',
-      one: 'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
+      one:
+          'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
     );
     return '$_temp0';
   }
@@ -26870,6 +26874,12 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
   String get skillPickerSearch => 'Skills suchen';
 
   @override
+  String get chatReferenceSearch => 'Skills oder Werkzeuge suchen';
+
+  @override
+  String get chatReferenceNoMatches => 'Keine passenden Skills oder Werkzeuge.';
+
+  @override
   String skillPickerSelected(int count) {
     return '$count ausgewählt';
   }
@@ -27387,4 +27397,124 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
 
   @override
   String get assistantGoToChat => 'Zum Chat';
+
+  @override
+  String get assistantMarketAdded => 'Assistent hinzugefügt';
+
+  @override
+  String get assistantMarketGoToChat => 'Zum Chat';
+
+  @override
+  String get assistantMarketRetry => 'Erneut versuchen';
+
+  @override
+  String get assistantMarketSearchOfficial => 'Offizielle Assistenten suchen';
+
+  @override
+  String get assistantMarketRefreshCatalog => 'Katalog aktualisieren';
+
+  @override
+  String get assistantMarketUnavailable =>
+      'Offizielle Assistenten sind nicht verfügbar';
+
+  @override
+  String get assistantMarketNoMatches => 'Keine passenden Assistenten';
+
+  @override
+  String get assistantMarketPromptPreview => 'Prompt-Vorschau';
+
+  @override
+  String get assistantMarketAddAssistant => 'Assistent hinzufügen';
+
+  @override
+  String get assistantImportPasteLink => 'Link einfügen';
+
+  @override
+  String get assistantImportPasteHelp =>
+      'Füge einen HTTPS-Link zu einem Assistenten ein und prüfe die Vorschau vor dem Hinzufügen.';
+
+  @override
+  String get assistantImportWebLimit =>
+      'Die Web-App unterstützt nur den offiziellen Katalog. Direktlinks sind auf dem Desktop und auf Mobilgeräten verfügbar.';
+
+  @override
+  String get assistantImportPreviewAssistant => 'Assistentenvorschau';
+
+  @override
+  String get assistantImportAlreadyCurrent =>
+      'Dieser Assistent hat bereits diese oder eine neuere Version.';
+
+  @override
+  String get assistantImportReviewUpdate => 'Update des Assistenten prüfen';
+
+  @override
+  String get assistantImportCurrentPrompt => 'Aktueller Prompt';
+
+  @override
+  String get assistantImportNewPrompt => 'Neuer Prompt';
+
+  @override
+  String get assistantImportUpdateAction => 'Aktualisieren';
+
+  @override
+  String get assistantImportUpdateFailed =>
+      'Assistent konnte nicht aktualisiert werden. Versuche es erneut.';
+
+  @override
+  String get assistantImportAdded => 'Assistent hinzugefügt';
+
+  @override
+  String get assistantImportFormatGuide =>
+      'Beispiel für das Dateiformat ansehen';
+
+  @override
+  String get assistantImportFormatTitle => 'Dateiformat für Assistenten';
+
+  @override
+  String get assistantImportStep1Title => 'Assistentendatei erstellen';
+
+  @override
+  String get assistantImportStep1Description =>
+      'Erstelle für jeden Assistenten eine Markdown-Datei.';
+
+  @override
+  String get assistantImportStep2Title => 'HTTPS-Link veröffentlichen';
+
+  @override
+  String get assistantImportStep2Description =>
+      'Verwende eine öffentliche HTTPS-URL, die direkt den Dateiinhalt öffnet.';
+
+  @override
+  String get assistantImportStep3Title => 'Update veröffentlichen';
+
+  @override
+  String get assistantImportStep3Description =>
+      'Behalte URL und id bei. Erhöhe version bei jeder Änderung.';
+
+  @override
+  String get assistantImportExampleCopied => 'Beispiel kopiert';
+
+  @override
+  String get assistantImportCopyExample => 'Beispiel kopieren';
+
+  @override
+  String get assistantImportFullPrompt => 'Vollständiger Prompt';
+
+  @override
+  String get assistantImportSeeFullPrompt => 'Vollständigen Prompt anzeigen';
+
+  @override
+  String get assistantImportSkillsLabel => 'Skills';
+
+  @override
+  String get assistantImportSubscribeTitle =>
+      'Updates des Assistenten abonnieren';
+
+  @override
+  String get assistantImportSubscribeDescription =>
+      'Benachrichtige mich bei neuen Versionen. Ich bestätige die Updates selbst.';
+
+  @override
+  String get assistantMarketCachedFailure =>
+      'Aktualisierung fehlgeschlagen. Der gespeicherte Katalog wird angezeigt.';
 }

@@ -287,12 +287,10 @@ void main() {
         final fadeLeft = fadeRect.left - baselineRect.left;
         final fadeRight = fadeRect.right - baselineRect.left;
         final bandWidth = fadeRect.width * 0.35;
-        final readableLeft = direction == TextDirection.ltr
-            ? fadeLeft
-            : fadeRight - bandWidth;
-        final transparentLeft = direction == TextDirection.ltr
-            ? fadeRight - bandWidth
-            : fadeLeft;
+        final readableLeft =
+            direction == TextDirection.ltr ? fadeLeft : fadeRight - bandWidth;
+        final transparentLeft =
+            direction == TextDirection.ltr ? fadeRight - bandWidth : fadeLeft;
         final readableInk = strongestInkFor(
           baselineKey,
           readableLeft,

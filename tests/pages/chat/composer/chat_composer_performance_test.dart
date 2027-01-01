@@ -72,7 +72,8 @@ void main() {
       expect(find.byIcon(Icons.arrow_upward_rounded), findsOneWidget);
 
       // When text is empty and no attachments, send button should be disabled
-      final sendButton = tester.widget<InkWell>(find.byKey(const ValueKey('chat-send')));
+      final sendButton =
+          tester.widget<InkWell>(find.byKey(const ValueKey('chat-send')));
       expect(sendButton.onTap, isNull);
     });
 

@@ -112,8 +112,7 @@ class RemoteAssistantDefinition {
     );
   }
 
-  Assistant toAssistant() =>
-      Assistant(
+  Assistant toAssistant() => Assistant(
         name: name,
         description: description,
         emoji: emoji,
@@ -300,7 +299,8 @@ List<LocalSkill> _optionalSkills(
   final ids = <String>{};
   final names = <String>{};
   return raw.map((value) {
-    if (value is! Map) throw const FormatException('Each skill must be an object.');
+    if (value is! Map)
+      throw const FormatException('Each skill must be an object.');
     final skill = Map<String, dynamic>.from(value);
     _rejectUnknownKeys(skill, {'id', 'name', 'description', 'body'}, 'skill');
     final id = _requiredString(skill, 'id');
@@ -308,14 +308,21 @@ List<LocalSkill> _optionalSkills(
     final description = _optionalString(skill, 'description') ?? '';
     final body = _requiredString(skill, 'body');
     if (!RegExp(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$').hasMatch(id) ||
-        name.isEmpty || name.length > 120 || name.contains('/') ||
-        name.contains('\\') || description.length > 500 || body.trim().isEmpty ||
-        body.length > 100000 || !ids.add(id) || !names.add(name.toLowerCase())) {
+        name.isEmpty ||
+        name.length > 120 ||
+        name.contains('/') ||
+        name.contains('\\') ||
+        description.length > 500 ||
+        body.trim().isEmpty ||
+        body.length > 100000 ||
+        !ids.add(id) ||
+        !names.add(name.toLowerCase())) {
       throw const FormatException('Invalid or duplicate assistant skill.');
     }
     return LocalSkill(
       id: 'assistant-${sha256.convert(utf8.encode('${sourceKey ?? ''}:$assistantId:$id'))}',
-      name: name, description: description,
+      name: name,
+      description: description,
       body: body.replaceAll('\r\n', '\n').replaceAll('\r', '\n'),
     );
   }).toList(growable: false);
@@ -324,7 +331,11 @@ List<LocalSkill> _optionalSkills(
 Map<String, String> _optionalTextMetadata(Map<String, dynamic> source) {
   final metadata = <String, String>{};
   for (final field in const [
-    'author', 'homepage', 'license', 'language', 'changelog',
+    'author',
+    'homepage',
+    'license',
+    'language',
+    'changelog',
   ]) {
     final value = source[field];
     if (value != null && value is! String) {

@@ -26,13 +26,13 @@ void main() {
             BlendMode.srcIn));
     final pill =
         find.ancestor(of: svg, matching: find.byType(AnimatedContainer)).first;
-    expect(tester.getSize(pill), compact ? const Size(62, 38) : const Size(66, 40));
+    expect(tester.getSize(pill),
+        compact ? const Size(62, 38) : const Size(66, 40));
     final decoration =
         tester.widget<AnimatedContainer>(pill).decoration! as BoxDecoration;
     expect(decoration.color,
         selected ? colors.surfaceContainerHighest : Colors.transparent);
-    expect(decoration.borderRadius,
-        BorderRadius.circular(compact ? 19 : 20));
+    expect(decoration.borderRadius, BorderRadius.circular(compact ? 19 : 20));
   }
 
   Future<void> pumpNavigation(WidgetTester tester, Size size,
@@ -49,9 +49,7 @@ void main() {
       builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(
             disableAnimations: reduced,
-            textScaler: textScale == null
-                ? null
-                : TextScaler.linear(textScale),
+            textScaler: textScale == null ? null : TextScaler.linear(textScale),
             padding: bottomInset == null
                 ? null
                 : EdgeInsets.only(bottom: bottomInset),
@@ -129,9 +127,8 @@ void main() {
     expect(navigationRect.left, closeTo(44.14, .02));
     expect(navigationRect.right, closeTo(345.86, .02));
     expect(navigationRect.bottom, 812);
-    final navigationMaterial = find
-        .ancestor(of: navigation, matching: find.byType(Material))
-        .first;
+    final navigationMaterial =
+        find.ancestor(of: navigation, matching: find.byType(Material)).first;
     final navigationSurface = tester.widget<Material>(navigationMaterial);
     expect(
       navigationSurface.color,
@@ -254,9 +251,8 @@ void main() {
   ) async {
     await pumpNavigation(tester, const Size(320, 640), reduced: true);
     final navigation = find.byKey(const ValueKey('home-bottom-navigation'));
-    final navigationMaterial = find
-        .ancestor(of: navigation, matching: find.byType(Material))
-        .first;
+    final navigationMaterial =
+        find.ancestor(of: navigation, matching: find.byType(Material)).first;
     final colors = Theme.of(tester.element(navigation)).colorScheme;
     expect(colors.brightness, Brightness.dark);
     expect(tester.widget<Material>(navigationMaterial).color,

@@ -183,9 +183,9 @@ class _IntelligentUiBlockState extends State<IntelligentUiBlock> {
       widget.enabled && widget.source.length <= _maxSourceLength;
 
   Widget _sourceFallback(BuildContext context) => SelectableText(
-    widget.source,
-    style: Theme.of(context).textTheme.bodyMedium,
-  );
+        widget.source,
+        style: Theme.of(context).textTheme.bodyMedium,
+      );
 }
 
 const _blockedComponents = <IuiComponent>{

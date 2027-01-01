@@ -13047,10 +13047,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get skillPickerSearch => 'البحث عن المهارات';
 
   @override
-  String get chatReferenceSearch => 'Search skills or tools';
+  String get chatReferenceSearch => 'البحث عن مهارات أو أدوات';
 
   @override
-  String get chatReferenceNoMatches => 'No matching skills or tools.';
+  String get chatReferenceNoMatches => 'لا توجد مهارات أو أدوات مطابقة.';
 
   @override
   String skillPickerSelected(int count) {
@@ -13554,122 +13554,120 @@ class AppLocalizationsAr extends AppLocalizations {
   String get assistantGoToChat => 'الانتقال إلى الدردشة';
 
   @override
-  String get assistantMarketAdded => 'Assistant added';
+  String get assistantMarketAdded => 'تمت إضافة المساعد';
 
   @override
-  String get assistantMarketGoToChat => 'Go to chat';
+  String get assistantMarketGoToChat => 'الانتقال إلى المحادثة';
 
   @override
-  String get assistantMarketRetry => 'Retry';
+  String get assistantMarketRetry => 'إعادة المحاولة';
 
   @override
-  String get assistantMarketSearchOfficial => 'Search official assistants';
+  String get assistantMarketSearchOfficial => 'البحث عن مساعدين رسميين';
 
   @override
-  String get assistantMarketRefreshCatalog => 'Refresh catalog';
+  String get assistantMarketRefreshCatalog => 'تحديث الكتالوج';
 
   @override
-  String get assistantMarketUnavailable =>
-      'Official assistants are unavailable';
+  String get assistantMarketUnavailable => 'المساعدون الرسميون غير متاحين';
 
   @override
-  String get assistantMarketNoMatches => 'No matching assistants';
+  String get assistantMarketNoMatches => 'لا يوجد مساعدون مطابقون';
 
   @override
-  String get assistantMarketPromptPreview => 'Prompt preview';
+  String get assistantMarketPromptPreview => 'معاينة التعليمات';
 
   @override
-  String get assistantMarketAddAssistant => 'Add assistant';
+  String get assistantMarketAddAssistant => 'إضافة مساعد';
 
   @override
-  String get assistantImportPasteLink => 'Paste link';
+  String get assistantImportPasteLink => 'لصق الرابط';
 
   @override
   String get assistantImportPasteHelp =>
-      'Paste one assistant HTTPS link, then preview it before adding.';
+      'الصق رابط HTTPS لمساعد واحد وعاينه قبل إضافته.';
 
   @override
   String get assistantImportWebLimit =>
-      'The web app supports the official catalog only. Direct links are available on desktop and mobile.';
+      'يدعم تطبيق الويب الكتالوج الرسمي فقط. تتوفر الروابط المباشرة على الكمبيوتر والهاتف.';
 
   @override
-  String get assistantImportPreviewAssistant => 'Preview assistant';
+  String get assistantImportPreviewAssistant => 'معاينة المساعد';
 
   @override
   String get assistantImportAlreadyCurrent =>
-      'This assistant is already at this version or newer.';
+      'يستخدم المساعد هذا الإصدار أو إصدارًا أحدث بالفعل.';
 
   @override
-  String get assistantImportReviewUpdate => 'Review assistant update';
+  String get assistantImportReviewUpdate => 'مراجعة تحديث المساعد';
 
   @override
-  String get assistantImportCurrentPrompt => 'Current prompt';
+  String get assistantImportCurrentPrompt => 'التعليمات الحالية';
 
   @override
-  String get assistantImportNewPrompt => 'New prompt';
+  String get assistantImportNewPrompt => 'التعليمات الجديدة';
 
   @override
-  String get assistantImportUpdateAction => 'Update';
+  String get assistantImportUpdateAction => 'تحديث';
 
   @override
   String get assistantImportUpdateFailed =>
-      'Could not update assistant. Try again.';
+      'تعذر تحديث المساعد. حاول مرة أخرى.';
 
   @override
-  String get assistantImportAdded => 'Assistant added';
+  String get assistantImportAdded => 'تمت إضافة المساعد';
 
   @override
-  String get assistantImportFormatGuide => 'View file format example';
+  String get assistantImportFormatGuide => 'عرض مثال على تنسيق الملف';
 
   @override
-  String get assistantImportFormatTitle => 'Assistant file format';
+  String get assistantImportFormatTitle => 'تنسيق ملف المساعد';
 
   @override
-  String get assistantImportStep1Title => 'Create the assistant file';
+  String get assistantImportStep1Title => 'إنشاء ملف المساعد';
 
   @override
-  String get assistantImportStep1Description =>
-      'Create one Markdown file for each assistant.';
+  String get assistantImportStep1Description => 'أنشئ ملف Markdown لكل مساعد.';
 
   @override
-  String get assistantImportStep2Title => 'Publish the HTTPS link';
+  String get assistantImportStep2Title => 'نشر رابط HTTPS';
 
   @override
   String get assistantImportStep2Description =>
-      'Use a public HTTPS URL that opens directly to the file contents.';
+      'استخدم عنوان HTTPS عامًا يفتح محتوى الملف مباشرةً.';
 
   @override
-  String get assistantImportStep3Title => 'Publish an update';
+  String get assistantImportStep3Title => 'نشر تحديث';
 
   @override
   String get assistantImportStep3Description =>
-      'Keep the URL and id stable. Increase version when you publish a change.';
+      'حافظ على عنوان URL وقيمة id وزِد قيمة version عند نشر تغيير.';
 
   @override
-  String get assistantImportExampleCopied => 'Example copied';
+  String get assistantImportExampleCopied => 'تم نسخ المثال';
 
   @override
-  String get assistantImportCopyExample => 'Copy example';
+  String get assistantImportCopyExample => 'نسخ المثال';
 
   @override
-  String get assistantImportFullPrompt => 'Full prompt';
+  String get assistantImportFullPrompt => 'التعليمات الكاملة';
 
   @override
-  String get assistantImportSeeFullPrompt => 'See full prompt';
+  String get assistantImportSeeFullPrompt => 'عرض التعليمات الكاملة';
 
   @override
-  String get assistantImportSkillsLabel => 'Skills';
+  String get assistantImportSkillsLabel => 'المهارات';
 
   @override
-  String get assistantImportSubscribeTitle => 'Subscribe to assistant updates';
+  String get assistantImportSubscribeTitle => 'الاشتراك في تحديثات المساعد';
 
   @override
   String get assistantImportSubscribeDescription =>
-      'Notify me when a new version is available; I will confirm updates.';
+      'أعلمني عند توفر إصدار جديد وسأؤكد التحديثات بنفسي.';
 
   @override
   String get assistantMarketCachedFailure =>
-      'Showing the cached catalog; refresh failed.';
+      'تعذر التحديث. يتم عرض الكتالوج المخزن مؤقتًا.';
 }
 
 /// The translations for Arabic, as used in Saudi Arabia (`ar_SA`).
@@ -26714,6 +26712,12 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   String get skillPickerSearch => 'البحث عن المهارات';
 
   @override
+  String get chatReferenceSearch => 'البحث عن مهارات أو أدوات';
+
+  @override
+  String get chatReferenceNoMatches => 'لا توجد مهارات أو أدوات مطابقة.';
+
+  @override
   String skillPickerSelected(int count) {
     return 'تم اختيار $count';
   }
@@ -27213,4 +27217,120 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String get assistantGoToChat => 'الانتقال إلى الدردشة';
+
+  @override
+  String get assistantMarketAdded => 'تمت إضافة المساعد';
+
+  @override
+  String get assistantMarketGoToChat => 'الانتقال إلى المحادثة';
+
+  @override
+  String get assistantMarketRetry => 'إعادة المحاولة';
+
+  @override
+  String get assistantMarketSearchOfficial => 'البحث عن مساعدين رسميين';
+
+  @override
+  String get assistantMarketRefreshCatalog => 'تحديث الكتالوج';
+
+  @override
+  String get assistantMarketUnavailable => 'المساعدون الرسميون غير متاحين';
+
+  @override
+  String get assistantMarketNoMatches => 'لا يوجد مساعدون مطابقون';
+
+  @override
+  String get assistantMarketPromptPreview => 'معاينة التعليمات';
+
+  @override
+  String get assistantMarketAddAssistant => 'إضافة مساعد';
+
+  @override
+  String get assistantImportPasteLink => 'لصق الرابط';
+
+  @override
+  String get assistantImportPasteHelp =>
+      'الصق رابط HTTPS لمساعد واحد وعاينه قبل إضافته.';
+
+  @override
+  String get assistantImportWebLimit =>
+      'يدعم تطبيق الويب الكتالوج الرسمي فقط. تتوفر الروابط المباشرة على الكمبيوتر والهاتف.';
+
+  @override
+  String get assistantImportPreviewAssistant => 'معاينة المساعد';
+
+  @override
+  String get assistantImportAlreadyCurrent =>
+      'يستخدم المساعد هذا الإصدار أو إصدارًا أحدث بالفعل.';
+
+  @override
+  String get assistantImportReviewUpdate => 'مراجعة تحديث المساعد';
+
+  @override
+  String get assistantImportCurrentPrompt => 'التعليمات الحالية';
+
+  @override
+  String get assistantImportNewPrompt => 'التعليمات الجديدة';
+
+  @override
+  String get assistantImportUpdateAction => 'تحديث';
+
+  @override
+  String get assistantImportUpdateFailed =>
+      'تعذر تحديث المساعد. حاول مرة أخرى.';
+
+  @override
+  String get assistantImportAdded => 'تمت إضافة المساعد';
+
+  @override
+  String get assistantImportFormatGuide => 'عرض مثال على تنسيق الملف';
+
+  @override
+  String get assistantImportFormatTitle => 'تنسيق ملف المساعد';
+
+  @override
+  String get assistantImportStep1Title => 'إنشاء ملف المساعد';
+
+  @override
+  String get assistantImportStep1Description => 'أنشئ ملف Markdown لكل مساعد.';
+
+  @override
+  String get assistantImportStep2Title => 'نشر رابط HTTPS';
+
+  @override
+  String get assistantImportStep2Description =>
+      'استخدم عنوان HTTPS عامًا يفتح محتوى الملف مباشرةً.';
+
+  @override
+  String get assistantImportStep3Title => 'نشر تحديث';
+
+  @override
+  String get assistantImportStep3Description =>
+      'حافظ على عنوان URL وقيمة id وزِد قيمة version عند نشر تغيير.';
+
+  @override
+  String get assistantImportExampleCopied => 'تم نسخ المثال';
+
+  @override
+  String get assistantImportCopyExample => 'نسخ المثال';
+
+  @override
+  String get assistantImportFullPrompt => 'التعليمات الكاملة';
+
+  @override
+  String get assistantImportSeeFullPrompt => 'عرض التعليمات الكاملة';
+
+  @override
+  String get assistantImportSkillsLabel => 'المهارات';
+
+  @override
+  String get assistantImportSubscribeTitle => 'الاشتراك في تحديثات المساعد';
+
+  @override
+  String get assistantImportSubscribeDescription =>
+      'أعلمني عند توفر إصدار جديد وسأؤكد التحديثات بنفسي.';
+
+  @override
+  String get assistantMarketCachedFailure =>
+      'تعذر التحديث. يتم عرض الكتالوج المخزن مؤقتًا.';
 }

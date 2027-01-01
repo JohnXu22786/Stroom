@@ -279,8 +279,8 @@ void main() {
 
     test('Should receive initialized event', () async {
       // Act
-      final Stream<CameraInitializedEvent> eventStream = camera
-          .onCameraInitialized(cameraId);
+      final Stream<CameraInitializedEvent> eventStream =
+          camera.onCameraInitialized(cameraId);
       final streamQueue = StreamQueue<CameraInitializedEvent>(eventStream);
 
       final previewSize = PlatformSize(width: 3840, height: 2160);
@@ -336,8 +336,8 @@ void main() {
 
     test('Should receive device orientation change events', () async {
       // Act
-      final Stream<DeviceOrientationChangedEvent> eventStream = camera
-          .onDeviceOrientationChanged();
+      final Stream<DeviceOrientationChangedEvent> eventStream =
+          camera.onDeviceOrientationChanged();
       final streamQueue = StreamQueue<DeviceOrientationChangedEvent>(
         eventStream,
       );

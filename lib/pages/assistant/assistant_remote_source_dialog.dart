@@ -221,9 +221,7 @@ class _AssistantRemoteSourceDialogState
         );
       }).firstOrNull;
       if (existing == null) {
-        widget.ref
-            .read(assistantProvider.notifier)
-            .createAssistant(
+        widget.ref.read(assistantProvider.notifier).createAssistant(
               name: replacement.name,
               description: replacement.description,
               emoji: replacement.emoji,
@@ -274,8 +272,7 @@ class _AssistantRemoteSourceDialogState
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final strings =
-        AppLocalizations.of(context) ??
+    final strings = AppLocalizations.of(context) ??
         appLocalizationsForLocale(Localizations.maybeLocaleOf(context));
     final urlHint = widget.mode == AssistantRemoteImportMode.directFile
         ? strings.assistantImportDirectFileUrlHint

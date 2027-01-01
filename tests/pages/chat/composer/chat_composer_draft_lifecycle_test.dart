@@ -36,59 +36,61 @@ Widget _composerApp({
   String initialText = '',
   Future<void> Function()? beforeConversationPersistForTesting,
   ValueListenable<bool>? showComposer,
-}) => ProviderScope(
-  overrides: [
-    streamingConversationsProvider.overrideWith((ref) => const {}),
-    conversationsProvider.overrideWith(
-      (ref) => ConversationsNotifier(
-        ref,
-        beforeConversationPersistForTesting:
-            beforeConversationPersistForTesting,
-      ),
-    ),
-    activeConversationIdProvider.overrideWith(
-      (ref) => 'refs-test-conversation',
-    ),
-    providerEntriesProvider.overrideWith((ref) => ProviderEntriesNotifier()),
-  ],
-  child: MaterialApp(
-    theme: ThemeData(
-      useMaterial3: true,
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: const Color(0xFF6AA8E8),
-        brightness: brightness,
-      ),
-    ),
-    supportedLocales: AppLocalizations.supportedLocales,
-    localizationsDelegates: const [
-      AppLocalizations.delegate,
-      GlobalMaterialLocalizations.delegate,
-      GlobalWidgetsLocalizations.delegate,
-      GlobalCupertinoLocalizations.delegate,
-    ],
-    home: Scaffold(
-      body: Align(
-        alignment: Alignment.bottomCenter,
-        child: _ComposerVisibility(
-          showComposer: showComposer,
-          child: ChatComposerWidget(
-            conversationId: 'refs-test-conversation',
-            assistantId: 'assistant-test',
-            skillIds: const [],
-            initialDraftText: initialText,
-            onSend: (text, attachments) async {},
-            onStop: () {},
-            onEnabledToolsChanged: (_) {},
-            modelNames: const ['model-a'],
-            selectedModelIndex: 0,
-            onModelSelected: (_) {},
-            mcpTools: const [],
+}) =>
+    ProviderScope(
+      overrides: [
+        streamingConversationsProvider.overrideWith((ref) => const {}),
+        conversationsProvider.overrideWith(
+          (ref) => ConversationsNotifier(
+            ref,
+            beforeConversationPersistForTesting:
+                beforeConversationPersistForTesting,
+          ),
+        ),
+        activeConversationIdProvider.overrideWith(
+          (ref) => 'refs-test-conversation',
+        ),
+        providerEntriesProvider
+            .overrideWith((ref) => ProviderEntriesNotifier()),
+      ],
+      child: MaterialApp(
+        theme: ThemeData(
+          useMaterial3: true,
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: const Color(0xFF6AA8E8),
+            brightness: brightness,
+          ),
+        ),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.bottomCenter,
+            child: _ComposerVisibility(
+              showComposer: showComposer,
+              child: ChatComposerWidget(
+                conversationId: 'refs-test-conversation',
+                assistantId: 'assistant-test',
+                skillIds: const [],
+                initialDraftText: initialText,
+                onSend: (text, attachments) async {},
+                onStop: () {},
+                onEnabledToolsChanged: (_) {},
+                modelNames: const ['model-a'],
+                selectedModelIndex: 0,
+                onModelSelected: (_) {},
+                mcpTools: const [],
+              ),
+            ),
           ),
         ),
       ),
-    ),
-  ),
-);
+    );
 
 class _ComposerVisibility extends StatelessWidget {
   const _ComposerVisibility({required this.showComposer, required this.child});
@@ -544,9 +546,8 @@ void main() {
                 conversationId: conversationId,
                 assistantId: 'assistant-test',
                 skillIds: const [],
-                initialDraftText: conversationId == nextConversationId
-                    ? ''
-                    : 'old',
+                initialDraftText:
+                    conversationId == nextConversationId ? '' : 'old',
                 onSend: (text, attachments) async {},
                 onStop: () {},
                 onEnabledToolsChanged: (_) {},
@@ -602,8 +603,8 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     final conversations = jsonDecode(prefs.getString('conversations')!) as List;
     final second = conversations.cast<Map>().singleWhere(
-      (conversation) => conversation['id'] == nextConversationId,
-    );
+          (conversation) => conversation['id'] == nextConversationId,
+        );
     expect(second['draftText'], 'second draft');
     selectedConversation.dispose();
   });
@@ -678,7 +679,8 @@ void main() {
     final app = (_composerApp(
       brightness: Brightness.light,
       initialText: 'old',
-    ) as ProviderScope).child;
+    ) as ProviderScope)
+        .child;
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -710,7 +712,8 @@ void main() {
     final app = (_composerApp(
       brightness: Brightness.light,
       initialText: 'old',
-    ) as ProviderScope).child;
+    ) as ProviderScope)
+        .child;
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -750,7 +753,8 @@ void main() {
         delayNextWrite = false;
         await releaseWrite.future;
       },
-    ) as ProviderScope).child;
+    ) as ProviderScope)
+        .child;
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -795,7 +799,8 @@ void main() {
     final app = (_composerApp(
       brightness: Brightness.light,
       initialText: 'old',
-    ) as ProviderScope).child;
+    ) as ProviderScope)
+        .child;
     final showComposer = ValueNotifier(true);
     await tester.pumpWidget(
       ProviderScope(
@@ -834,10 +839,11 @@ void main() {
       final app = (_composerApp(
         brightness: Brightness.light,
         initialText: 'old',
-      ) as ProviderScope).child;
+      ) as ProviderScope)
+          .child;
       final showComposer = ValueNotifier(true);
-      AttachmentStorage.saveFileOverrideForTesting = (fileName, bytes) async =>
-          'attachments/$fileName';
+      AttachmentStorage.saveFileOverrideForTesting =
+          (fileName, bytes) async => 'attachments/$fileName';
       addTearDown(() {
         showComposer.dispose();
         AttachmentStorage.saveFileOverrideForTesting = null;
@@ -898,7 +904,8 @@ void main() {
         final app = (_composerApp(
           brightness: Brightness.light,
           initialText: 'old',
-        ) as ProviderScope).child;
+        ) as ProviderScope)
+            .child;
         await tester.pumpWidget(
           ProviderScope(
             overrides: [

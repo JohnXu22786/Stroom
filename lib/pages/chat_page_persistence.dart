@@ -312,8 +312,7 @@ extension _ChatPagePersistenceExt on _ChatPageState {
     bool allowDuringHistoryModification = false,
   }) async {
     if (_viewingArchive ||
-        (_isModifyingHistory && !allowDuringHistoryModification))
-      return null;
+        (_isModifyingHistory && !allowDuringHistoryModification)) return null;
     // Guard: only block sending if THIS conversation is streaming,
     // not if another conversation happens to be streaming elsewhere.
     String? convId = ref.read(activeConversationIdProvider);
@@ -377,17 +376,17 @@ extension _ChatPagePersistenceExt on _ChatPageState {
             assistantSkills: assistant?.skills ?? const [],
           );
           if (skill == null) {
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
                   content: Text(
                     AppLocalizations.of(context)!.chatSkillsUnavailable,
                   ),
-              ),
-            );
+                ),
+              );
+            }
+            return null;
           }
-          return null;
-        }
           manualSkillNames[id] = skill.name;
           skillContentSnapshots[id] = formatSkillContent(
             skill.id,
@@ -458,11 +457,8 @@ extension _ChatPagePersistenceExt on _ChatPageState {
       );
       if (convId == null) {
         await AppLogService.info('ChatPage', '无活跃对话，创建新对话');
-        ref
-            .read(conversationsProvider.notifier)
-            .createConversation(
-              assistantId:
-                  (ref.read(selectedAssistantProvider) ??
+        ref.read(conversationsProvider.notifier).createConversation(
+              assistantId: (ref.read(selectedAssistantProvider) ??
                       ref.read(assistantProvider).firstOrNull)
                   ?.id,
             );
@@ -578,8 +574,7 @@ extension _ChatPagePersistenceExt on _ChatPageState {
           manualSkillPrompt: manualSkillPrompt,
         );
         await saveFuture;
-        successful =
-            result != null &&
+        successful = result != null &&
             !result.cancelled &&
             !result.failed &&
             result.assistantMessage?.isError != true;

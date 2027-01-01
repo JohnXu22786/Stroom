@@ -96,9 +96,8 @@ Future<void> _save(
   Future<Uint8List> Function() render,
   VoidCallback? onExportStarted,
 ) async {
-  final destination = ask
-      ? await showImageSaveDialog(context)
-      : SaveAction.overwrite;
+  final destination =
+      ask ? await showImageSaveDialog(context) : SaveAction.overwrite;
   if (destination == null ||
       destination == SaveAction.cancel ||
       !context.mounted ||
@@ -127,23 +126,23 @@ class _EditorRoute extends MaterialPageRoute<_Export> {
     this.cameraImageSize,
     this.cameraTransitionDuration,
     this.onExportStarted,
-  ) : imageBytes = bytes,
-      super(
-        allowSnapshotting: false,
-        builder: (context) => action == ImageEditAction.crop
-            ? ExtendedImageEditorPage(
-                imageBytes: bytes,
-                fileName: name,
-                onExport: (render) =>
-                    _save(context, ask, render, onExportStarted),
-              )
-            : ImageEditorPage(
-                imageBytes: bytes,
-                showSaveDialog: ask,
-                onExport: (render) =>
-                    _save(context, ask, render, onExportStarted),
-              ),
-      );
+  )   : imageBytes = bytes,
+        super(
+          allowSnapshotting: false,
+          builder: (context) => action == ImageEditAction.crop
+              ? ExtendedImageEditorPage(
+                  imageBytes: bytes,
+                  fileName: name,
+                  onExport: (render) =>
+                      _save(context, ask, render, onExportStarted),
+                )
+              : ImageEditorPage(
+                  imageBytes: bytes,
+                  showSaveDialog: ask,
+                  onExport: (render) =>
+                      _save(context, ask, render, onExportStarted),
+                ),
+        );
 
   final ImageEditAction action;
   final Uint8List imageBytes;
@@ -157,14 +156,14 @@ class _EditorRoute extends MaterialPageRoute<_Export> {
   @override
   Duration get transitionDuration =>
       cameraSourceRect != null && cameraTransitionDuration != null
-      ? cameraTransitionDuration!
-      : super.transitionDuration;
+          ? cameraTransitionDuration!
+          : super.transitionDuration;
 
   @override
   Duration get reverseTransitionDuration =>
       cameraSourceRect != null && cameraTransitionDuration != null
-      ? cameraTransitionDuration!
-      : super.reverseTransitionDuration;
+          ? cameraTransitionDuration!
+          : super.reverseTransitionDuration;
 
   @override
   bool canTransitionFrom(TransitionRoute<dynamic> previousRoute) => false;

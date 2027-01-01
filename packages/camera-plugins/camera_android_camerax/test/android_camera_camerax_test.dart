@@ -70,22 +70,21 @@ void main() {
     // ImageCapture now always requests an independent highest-size selector.
     PigeonOverrides.resolutionStrategy_highestAvailableStrategy =
         MockResolutionStrategy();
-    PigeonOverrides.resolutionSelector_new =
-        ({
-          AspectRatioStrategy? aspectRatioStrategy,
-          ResolutionStrategy? resolutionStrategy,
-          ResolutionFilter? resolutionFilter,
-        }) {
-          final selector = MockResolutionSelector();
-          when(selector.getAspectRatioStrategy()).thenAnswer(
-            (_) async =>
-                aspectRatioStrategy ??
-                AspectRatioStrategy.ratio_4_3FallbackAutoStrategy,
-          );
-          when(selector.resolutionStrategy).thenReturn(resolutionStrategy);
-          when(selector.resolutionFilter).thenReturn(resolutionFilter);
-          return selector;
-        };
+    PigeonOverrides.resolutionSelector_new = ({
+      AspectRatioStrategy? aspectRatioStrategy,
+      ResolutionStrategy? resolutionStrategy,
+      ResolutionFilter? resolutionFilter,
+    }) {
+      final selector = MockResolutionSelector();
+      when(selector.getAspectRatioStrategy()).thenAnswer(
+        (_) async =>
+            aspectRatioStrategy ??
+            AspectRatioStrategy.ratio_4_3FallbackAutoStrategy,
+      );
+      when(selector.resolutionStrategy).thenReturn(resolutionStrategy);
+      when(selector.resolutionFilter).thenReturn(resolutionFilter);
+      return selector;
+    };
   });
 
   /// Helper method for testing sending/receiving CameraErrorEvents.
@@ -97,13 +96,13 @@ void main() {
     final testCameraStateError = CameraStateStateError.pigeon_detached(
       code: CameraStateErrorCode.doNotDisturbModeEnabled,
     );
-    final Stream<CameraClosingEvent> cameraClosingEventStream = camera
-        .onCameraClosing(cameraId);
+    final Stream<CameraClosingEvent> cameraClosingEventStream =
+        camera.onCameraClosing(cameraId);
     final cameraClosingStreamQueue = StreamQueue<CameraClosingEvent>(
       cameraClosingEventStream,
     );
-    final Stream<CameraErrorEvent> cameraErrorEventStream = camera
-        .onCameraError(cameraId);
+    final Stream<CameraErrorEvent> cameraErrorEventStream =
+        camera.onCameraError(cameraId);
     final cameraErrorStreamQueue = StreamQueue<CameraErrorEvent>(
       cameraErrorEventStream,
     );
@@ -118,8 +117,7 @@ void main() {
 
     final cameraClosingEventSent =
         await cameraClosingStreamQueue.next == CameraClosingEvent(cameraId);
-    final cameraErrorSent =
-        await cameraErrorStreamQueue.next ==
+    final cameraErrorSent = await cameraErrorStreamQueue.next ==
         CameraErrorEvent(
           cameraId,
           'The camera could not be opened because "Do Not Disturb" mode is enabled. Please disable this mode, and try opening the camera again.',
@@ -136,40 +134,35 @@ void main() {
   void setUpOverridesForTestingUseCaseConfiguration(
     MockProcessCameraProvider mockProcessCameraProvider, {
     ResolutionFilter Function({required CameraSize preferredSize})?
-    createWithOnePreferredSizeResolutionFilter,
+        createWithOnePreferredSizeResolutionFilter,
     FallbackStrategy Function({required VideoQuality quality})?
-    lowerQualityOrHigherThanFallbackStrategy,
+        lowerQualityOrHigherThanFallbackStrategy,
     QualitySelector Function({
       required VideoQuality quality,
       FallbackStrategy? fallbackStrategy,
-    })?
-    fromQualitySelector,
+    })? fromQualitySelector,
     Preview Function({
       int? targetRotation,
       CameraIntegerRange? targetFpsRange,
       ResolutionSelector? resolutionSelector,
-    })?
-    newPreview,
+    })? newPreview,
     VideoCapture Function({
       required VideoOutput videoOutput,
       CameraIntegerRange? targetFpsRange,
-    })?
-    withOutputVideoCapture,
+    })? withOutputVideoCapture,
     ImageAnalysis Function({
       ResolutionSelector? resolutionSelector,
       int? outputImageFormat,
       int? targetRotation,
       CameraIntegerRange? targetFpsRange,
-    })?
-    newImageAnalysis,
+    })? newImageAnalysis,
     Analyzer Function({required void Function(Analyzer, ImageProxy) analyze})?
-    newAnalyzer,
+        newAnalyzer,
     Future<Uint8List> Function(
       int imageWidth,
       int imageHeight,
       List<PlaneProxy> planes,
-    )?
-    getNv21BufferImageProxyUtils,
+    )? getNv21BufferImageProxyUtils,
   }) {
     final AspectRatioStrategy ratio_4_3FallbackAutoStrategyAspectRatioStrategy =
         MockAspectRatioStrategy();
@@ -180,19 +173,18 @@ void main() {
     };
     PigeonOverrides.cameraSelector_new =
         ({LensFacing? requireLensFacing, dynamic cameraInfoForFilter}) {
-          switch (requireLensFacing) {
-            case LensFacing.front:
-              return MockCameraSelector();
-            case LensFacing.back:
-            case LensFacing.external:
-            case LensFacing.unknown:
-            case null:
-          }
-
+      switch (requireLensFacing) {
+        case LensFacing.front:
           return MockCameraSelector();
-        };
-    PigeonOverrides.preview_new =
-        newPreview ??
+        case LensFacing.back:
+        case LensFacing.external:
+        case LensFacing.unknown:
+        case null:
+      }
+
+      return MockCameraSelector();
+    };
+    PigeonOverrides.preview_new = newPreview ??
         ({
           int? targetRotation,
           CameraIntegerRange? targetFpsRange,
@@ -211,40 +203,36 @@ void main() {
           ).thenAnswer((_) async => testResolutionInfo);
           return mockPreview;
         };
-    PigeonOverrides.imageCapture_new =
-        ({
-          int? targetRotation,
-          CameraXFlashMode? flashMode,
-          ResolutionSelector? resolutionSelector,
-        }) {
-          final mockImageCapture = MockImageCapture();
-          when(
-            mockImageCapture.resolutionSelector,
-          ).thenReturn(resolutionSelector);
-          return mockImageCapture;
-        };
-    PigeonOverrides.recorder_new =
-        ({
-          int? aspectRatio,
-          int? targetVideoEncodingBitRate,
-          QualitySelector? qualitySelector,
-        }) {
-          final mockRecorder = MockRecorder();
-          when(
-            mockRecorder.getQualitySelector(),
-          ).thenAnswer((_) async => qualitySelector ?? MockQualitySelector());
-          return mockRecorder;
-        };
-    PigeonOverrides.videoCapture_withOutput =
-        withOutputVideoCapture ??
+    PigeonOverrides.imageCapture_new = ({
+      int? targetRotation,
+      CameraXFlashMode? flashMode,
+      ResolutionSelector? resolutionSelector,
+    }) {
+      final mockImageCapture = MockImageCapture();
+      when(
+        mockImageCapture.resolutionSelector,
+      ).thenReturn(resolutionSelector);
+      return mockImageCapture;
+    };
+    PigeonOverrides.recorder_new = ({
+      int? aspectRatio,
+      int? targetVideoEncodingBitRate,
+      QualitySelector? qualitySelector,
+    }) {
+      final mockRecorder = MockRecorder();
+      when(
+        mockRecorder.getQualitySelector(),
+      ).thenAnswer((_) async => qualitySelector ?? MockQualitySelector());
+      return mockRecorder;
+    };
+    PigeonOverrides.videoCapture_withOutput = withOutputVideoCapture ??
         ({
           required VideoOutput videoOutput,
           CameraIntegerRange? targetFpsRange,
         }) {
           return MockVideoCapture();
         };
-    PigeonOverrides.imageAnalysis_new =
-        newImageAnalysis ??
+    PigeonOverrides.imageAnalysis_new = newImageAnalysis ??
         ({
           int? targetRotation,
           CameraIntegerRange? targetFpsRange,
@@ -257,83 +245,77 @@ void main() {
           ).thenReturn(resolutionSelector);
           return mockImageAnalysis;
         };
-    PigeonOverrides.resolutionStrategy_new =
-        ({
-          required CameraSize boundSize,
-          required ResolutionStrategyFallbackRule fallbackRule,
-        }) {
-          final resolutionStrategy = MockResolutionStrategy();
-          when(
-            resolutionStrategy.getBoundSize(),
-          ).thenAnswer((_) async => boundSize);
-          when(
-            resolutionStrategy.getFallbackRule(),
-          ).thenAnswer((_) async => fallbackRule);
-          return resolutionStrategy;
-        };
-    PigeonOverrides.resolutionSelector_new =
-        ({
-          AspectRatioStrategy? aspectRatioStrategy,
-          ResolutionStrategy? resolutionStrategy,
-          ResolutionFilter? resolutionFilter,
-        }) {
-          final mockResolutionSelector = MockResolutionSelector();
-          when(mockResolutionSelector.getAspectRatioStrategy()).thenAnswer(
-            (_) async =>
-                aspectRatioStrategy ??
-                AspectRatioStrategy.ratio_4_3FallbackAutoStrategy,
-          );
-          when(
-            mockResolutionSelector.resolutionStrategy,
-          ).thenReturn(resolutionStrategy);
-          when(
-            mockResolutionSelector.resolutionFilter,
-          ).thenReturn(resolutionFilter);
-          return mockResolutionSelector;
-        };
-    PigeonOverrides.qualitySelector_from =
-        fromQualitySelector ??
+    PigeonOverrides.resolutionStrategy_new = ({
+      required CameraSize boundSize,
+      required ResolutionStrategyFallbackRule fallbackRule,
+    }) {
+      final resolutionStrategy = MockResolutionStrategy();
+      when(
+        resolutionStrategy.getBoundSize(),
+      ).thenAnswer((_) async => boundSize);
+      when(
+        resolutionStrategy.getFallbackRule(),
+      ).thenAnswer((_) async => fallbackRule);
+      return resolutionStrategy;
+    };
+    PigeonOverrides.resolutionSelector_new = ({
+      AspectRatioStrategy? aspectRatioStrategy,
+      ResolutionStrategy? resolutionStrategy,
+      ResolutionFilter? resolutionFilter,
+    }) {
+      final mockResolutionSelector = MockResolutionSelector();
+      when(mockResolutionSelector.getAspectRatioStrategy()).thenAnswer(
+        (_) async =>
+            aspectRatioStrategy ??
+            AspectRatioStrategy.ratio_4_3FallbackAutoStrategy,
+      );
+      when(
+        mockResolutionSelector.resolutionStrategy,
+      ).thenReturn(resolutionStrategy);
+      when(
+        mockResolutionSelector.resolutionFilter,
+      ).thenReturn(resolutionFilter);
+      return mockResolutionSelector;
+    };
+    PigeonOverrides.qualitySelector_from = fromQualitySelector ??
         ({required VideoQuality quality, FallbackStrategy? fallbackStrategy}) {
           return MockQualitySelector();
         };
     GenericsPigeonOverrides.observerNew =
         <T>({required void Function(Observer<T>, T) onChanged}) {
-          return Observer<T>.detached(onChanged: onChanged);
-        };
-    PigeonOverrides.systemServicesManager_new =
-        ({
-          required void Function(SystemServicesManager, String) onCameraError,
-        }) {
-          return MockSystemServicesManager();
-        };
-    PigeonOverrides.deviceOrientationManager_new =
-        ({
-          required void Function(DeviceOrientationManager, String)
+      return Observer<T>.detached(onChanged: onChanged);
+    };
+    PigeonOverrides.systemServicesManager_new = ({
+      required void Function(SystemServicesManager, String) onCameraError,
+    }) {
+      return MockSystemServicesManager();
+    };
+    PigeonOverrides.deviceOrientationManager_new = ({
+      required void Function(DeviceOrientationManager, String)
           onDeviceOrientationChanged,
-        }) {
-          final manager = MockDeviceOrientationManager();
-          when(manager.getUiOrientation()).thenAnswer((_) async {
-            return 'PORTRAIT_UP';
-          });
-          return manager;
-        };
-    PigeonOverrides.aspectRatioStrategy_new =
-        ({
-          required AspectRatio preferredAspectRatio,
-          required AspectRatioStrategyFallbackRule fallbackRule,
-        }) {
-          final mockAspectRatioStrategy = MockAspectRatioStrategy();
-          when(
-            mockAspectRatioStrategy.getFallbackRule(),
-          ).thenAnswer((_) async => fallbackRule);
-          when(
-            mockAspectRatioStrategy.getPreferredAspectRatio(),
-          ).thenAnswer((_) async => preferredAspectRatio);
-          return mockAspectRatioStrategy;
-        };
+    }) {
+      final manager = MockDeviceOrientationManager();
+      when(manager.getUiOrientation()).thenAnswer((_) async {
+        return 'PORTRAIT_UP';
+      });
+      return manager;
+    };
+    PigeonOverrides.aspectRatioStrategy_new = ({
+      required AspectRatio preferredAspectRatio,
+      required AspectRatioStrategyFallbackRule fallbackRule,
+    }) {
+      final mockAspectRatioStrategy = MockAspectRatioStrategy();
+      when(
+        mockAspectRatioStrategy.getFallbackRule(),
+      ).thenAnswer((_) async => fallbackRule);
+      when(
+        mockAspectRatioStrategy.getPreferredAspectRatio(),
+      ).thenAnswer((_) async => preferredAspectRatio);
+      return mockAspectRatioStrategy;
+    };
     PigeonOverrides.resolutionFilter_createWithOnePreferredSize =
         createWithOnePreferredSizeResolutionFilter ??
-        ({required CameraSize preferredSize}) => MockResolutionFilter();
+            ({required CameraSize preferredSize}) => MockResolutionFilter();
     PigeonOverrides.camera2CameraInfo_from = ({required dynamic cameraInfo}) {
       final camera2cameraInfo = MockCamera2CameraInfo();
       when(
@@ -343,33 +325,32 @@ void main() {
     };
     PigeonOverrides.cameraSize_new =
         ({required int width, required int height}) {
-          return CameraSize.pigeon_detached(width: width, height: height);
-        };
+      return CameraSize.pigeon_detached(width: width, height: height);
+    };
     PigeonOverrides.cameraCharacteristics_sensorOrientation =
         MockCameraCharacteristicsKey();
     PigeonOverrides.fallbackStrategy_lowerQualityOrHigherThan =
         lowerQualityOrHigherThanFallbackStrategy ??
-        ({required VideoQuality quality}) {
-          return MockFallbackStrategy();
-        };
+            ({required VideoQuality quality}) {
+              return MockFallbackStrategy();
+            };
     PigeonOverrides.resolutionStrategy_highestAvailableStrategy =
         highestAvailableStrategyResolutionStrategy;
     PigeonOverrides.aspectRatioStrategy_ratio_4_3FallbackAutoStrategy =
         ratio_4_3FallbackAutoStrategyAspectRatioStrategy;
     PigeonOverrides.fallbackStrategy_lowerQualityThan =
         ({required VideoQuality quality}) {
-          return MockFallbackStrategy();
-        };
-    PigeonOverrides.analyzer_new =
-        newAnalyzer ??
+      return MockFallbackStrategy();
+    };
+    PigeonOverrides.analyzer_new = newAnalyzer ??
         ({required void Function(Analyzer, ImageProxy) analyze}) {
           return MockAnalyzer();
         };
     PigeonOverrides.imageProxyUtils_getNv21Buffer =
         getNv21BufferImageProxyUtils ??
-        (int imageWidth, int imageHeight, List<PlaneProxy> planes) {
-          return Future<Uint8List>.value(Uint8List(0));
-        };
+            (int imageWidth, int imageHeight, List<PlaneProxy> planes) {
+              return Future<Uint8List>.value(Uint8List(0));
+            };
   }
 
   /// Set up overrides for testing exposure and focus related controls.
@@ -380,88 +361,86 @@ void main() {
     FocusMeteringActionBuilder Function({
       required MeteringPoint point,
       required MeteringMode mode,
-    })?
-    withModeFocusMeteringActionBuilder,
+    })? withModeFocusMeteringActionBuilder,
     DisplayOrientedMeteringPointFactory Function({
       required dynamic cameraInfo,
       required double width,
       required double height,
-    })?
-    newDisplayOrientedMeteringPointFactory,
+    })? newDisplayOrientedMeteringPointFactory,
   }) {
     PigeonOverrides.displayOrientedMeteringPointFactory_new =
         newDisplayOrientedMeteringPointFactory ??
-        ({
-          required dynamic cameraInfo,
-          required double width,
-          required double height,
-        }) {
-          final mockFactory = MockDisplayOrientedMeteringPointFactory();
-          when(mockFactory.createPoint(any, any)).thenAnswer(
-            (Invocation invocation) async => TestMeteringPoint.detached(
-              x: invocation.positionalArguments[0]! as double,
-              y: invocation.positionalArguments[1]! as double,
-            ),
-          );
-          when(mockFactory.createPointWithSize(any, any, any)).thenAnswer(
-            (Invocation invocation) async => TestMeteringPoint.detached(
-              x: invocation.positionalArguments[0]! as double,
-              y: invocation.positionalArguments[1]! as double,
-              size: invocation.positionalArguments[2]! as double,
-            ),
-          );
-          return mockFactory;
-        };
+            ({
+              required dynamic cameraInfo,
+              required double width,
+              required double height,
+            }) {
+              final mockFactory = MockDisplayOrientedMeteringPointFactory();
+              when(mockFactory.createPoint(any, any)).thenAnswer(
+                (Invocation invocation) async => TestMeteringPoint.detached(
+                  x: invocation.positionalArguments[0]! as double,
+                  y: invocation.positionalArguments[1]! as double,
+                ),
+              );
+              when(mockFactory.createPointWithSize(any, any, any)).thenAnswer(
+                (Invocation invocation) async => TestMeteringPoint.detached(
+                  x: invocation.positionalArguments[0]! as double,
+                  y: invocation.positionalArguments[1]! as double,
+                  size: invocation.positionalArguments[2]! as double,
+                ),
+              );
+              return mockFactory;
+            };
     PigeonOverrides.focusMeteringActionBuilder_withMode =
         withModeFocusMeteringActionBuilder ??
-        ({required MeteringPoint point, required MeteringMode mode}) {
-          final mockBuilder = MockFocusMeteringActionBuilder();
-          var disableAutoCancelCalled = false;
-          when(mockBuilder.disableAutoCancel()).thenAnswer((_) async {
-            disableAutoCancelCalled = true;
-          });
-          final meteringPointsAe = <MeteringPoint>[];
-          final meteringPointsAf = <MeteringPoint>[];
-          final meteringPointsAwb = <MeteringPoint>[];
+            ({required MeteringPoint point, required MeteringMode mode}) {
+              final mockBuilder = MockFocusMeteringActionBuilder();
+              var disableAutoCancelCalled = false;
+              when(mockBuilder.disableAutoCancel()).thenAnswer((_) async {
+                disableAutoCancelCalled = true;
+              });
+              final meteringPointsAe = <MeteringPoint>[];
+              final meteringPointsAf = <MeteringPoint>[];
+              final meteringPointsAwb = <MeteringPoint>[];
 
-          switch (mode) {
-            case MeteringMode.ae:
-              meteringPointsAe.add(point);
-            case MeteringMode.af:
-              meteringPointsAf.add(point);
-            case MeteringMode.awb:
-              meteringPointsAwb.add(point);
-          }
+              switch (mode) {
+                case MeteringMode.ae:
+                  meteringPointsAe.add(point);
+                case MeteringMode.af:
+                  meteringPointsAf.add(point);
+                case MeteringMode.awb:
+                  meteringPointsAwb.add(point);
+              }
 
-          when(mockBuilder.addPointWithMode(any, any)).thenAnswer((
-            Invocation invocation,
-          ) async {
-            switch (invocation.positionalArguments[1]) {
-              case MeteringMode.ae:
-                meteringPointsAe.add(
-                  invocation.positionalArguments.first as MeteringPoint,
-                );
-              case MeteringMode.af:
-                meteringPointsAf.add(
-                  invocation.positionalArguments.first as MeteringPoint,
-                );
-              case MeteringMode.awb:
-                meteringPointsAwb.add(
-                  invocation.positionalArguments.first as MeteringPoint,
-                );
-            }
-          });
+              when(mockBuilder.addPointWithMode(any, any)).thenAnswer((
+                Invocation invocation,
+              ) async {
+                switch (invocation.positionalArguments[1]) {
+                  case MeteringMode.ae:
+                    meteringPointsAe.add(
+                      invocation.positionalArguments.first as MeteringPoint,
+                    );
+                  case MeteringMode.af:
+                    meteringPointsAf.add(
+                      invocation.positionalArguments.first as MeteringPoint,
+                    );
+                  case MeteringMode.awb:
+                    meteringPointsAwb.add(
+                      invocation.positionalArguments.first as MeteringPoint,
+                    );
+                }
+              });
 
-          when(mockBuilder.build()).thenAnswer(
-            (_) async => FocusMeteringAction.pigeon_detached(
-              meteringPointsAe: meteringPointsAe,
-              meteringPointsAf: meteringPointsAf,
-              meteringPointsAwb: meteringPointsAwb,
-              isAutoCancelEnabled: !disableAutoCancelCalled,
-            ),
-          );
-          return mockBuilder;
-        };
+              when(mockBuilder.build()).thenAnswer(
+                (_) async => FocusMeteringAction.pigeon_detached(
+                  meteringPointsAe: meteringPointsAe,
+                  meteringPointsAf: meteringPointsAf,
+                  meteringPointsAwb: meteringPointsAwb,
+                  isAutoCancelEnabled: !disableAutoCancelCalled,
+                ),
+              );
+              return mockBuilder;
+            };
   }
 
   /// Set up overrides for testing setting focus and exposure points.
@@ -475,14 +454,12 @@ void main() {
     FocusMeteringActionBuilder Function({
       required MeteringPoint point,
       required MeteringMode mode,
-    })?
-    withModeFocusMeteringActionBuilder,
+    })? withModeFocusMeteringActionBuilder,
     DisplayOrientedMeteringPointFactory Function({
       required dynamic cameraInfo,
       required double width,
       required double height,
-    })?
-    newDisplayOrientedMeteringPointFactory,
+    })? newDisplayOrientedMeteringPointFactory,
   }) {
     setUpOverridesForExposureAndFocus();
 
@@ -495,22 +472,22 @@ void main() {
           newDisplayOrientedMeteringPointFactory;
     }
 
-    PigeonOverrides.camera2CameraControl_from =
-        ({required CameraControl cameraControl}) =>
-            cameraControl == cameraControlForComparison
+    PigeonOverrides.camera2CameraControl_from = (
+            {required CameraControl cameraControl}) =>
+        cameraControl == cameraControlForComparison
             ? camera2cameraControl
             : Camera2CameraControl.pigeon_detached();
 
     PigeonOverrides.captureRequestOptions_new =
         ({required Map<CaptureRequestKey, Object?> options}) {
-          final mockCaptureRequestOptions = MockCaptureRequestOptions();
-          options.forEach((CaptureRequestKey key, Object? value) {
-            when(
-              mockCaptureRequestOptions.getCaptureRequestOption(key),
-            ).thenAnswer((_) async => value);
-          });
-          return mockCaptureRequestOptions;
-        };
+      final mockCaptureRequestOptions = MockCaptureRequestOptions();
+      options.forEach((CaptureRequestKey key, Object? value) {
+        when(
+          mockCaptureRequestOptions.getCaptureRequestOption(key),
+        ).thenAnswer((_) async => value);
+      });
+      return mockCaptureRequestOptions;
+    };
     PigeonOverrides.captureRequest_controlAELock =
         CaptureRequestKey.pigeon_detached();
   }
@@ -539,8 +516,8 @@ void main() {
       final mockBackCameraInfo = MockCameraInfo();
 
       // Tell plugin to create mock CameraSelectors for testing.
-      PigeonOverrides.processCameraProvider_getInstance = () async =>
-          mockProcessCameraProvider;
+      PigeonOverrides.processCameraProvider_getInstance =
+          () async => mockProcessCameraProvider;
       PigeonOverrides.camera2CameraInfo_from = ({required dynamic cameraInfo}) {
         final camera2cameraInfo = MockCamera2CameraInfo();
         var cameraId = '';
@@ -552,12 +529,11 @@ void main() {
         when(camera2cameraInfo.getCameraId()).thenAnswer((_) async => cameraId);
         return camera2cameraInfo;
       };
-      PigeonOverrides.systemServicesManager_new =
-          ({
-            required void Function(SystemServicesManager, String) onCameraError,
-          }) {
-            return MockSystemServicesManager();
-          };
+      PigeonOverrides.systemServicesManager_new = ({
+        required void Function(SystemServicesManager, String) onCameraError,
+      }) {
+        return MockSystemServicesManager();
+      };
 
       // Mock calls to native platform
       when(mockProcessCameraProvider.getAvailableCameraInfos()).thenAnswer(
@@ -569,8 +545,8 @@ void main() {
       when(mockFrontCameraInfo.sensorRotationDegrees).thenReturn(90);
       when(mockFrontCameraInfo.lensFacing).thenReturn(LensFacing.front);
 
-      final List<CameraDescription> cameraDescriptions = await camera
-          .availableCameras();
+      final List<CameraDescription> cameraDescriptions =
+          await camera.availableCameras();
 
       expect(cameraDescriptions.length, returnData.length);
       for (var i = 0; i < returnData.length; i++) {
@@ -625,122 +601,111 @@ void main() {
       };
       PigeonOverrides.cameraSelector_new =
           ({LensFacing? requireLensFacing, dynamic cameraInfoForFilter}) {
-            switch (requireLensFacing) {
-              case LensFacing.front:
-                return MockCameraSelector();
-              case LensFacing.back:
-              case LensFacing.external:
-              case LensFacing.unknown:
-              case null:
-            }
+        switch (requireLensFacing) {
+          case LensFacing.front:
+            return MockCameraSelector();
+          case LensFacing.back:
+          case LensFacing.external:
+          case LensFacing.unknown:
+          case null:
+        }
 
-            return mockBackCameraSelector;
-          };
-      PigeonOverrides.preview_new =
-          ({
-            int? targetRotation,
-            CameraIntegerRange? targetFpsRange,
-            ResolutionSelector? resolutionSelector,
-          }) {
-            return mockPreview;
-          };
-      PigeonOverrides.imageCapture_new =
-          ({
-            int? targetRotation,
-            CameraXFlashMode? flashMode,
-            ResolutionSelector? resolutionSelector,
-          }) {
-            return mockImageCapture;
-          };
-      PigeonOverrides.recorder_new =
-          ({
-            int? aspectRatio,
-            int? targetVideoEncodingBitRate,
-            QualitySelector? qualitySelector,
-          }) {
-            return mockRecorder;
-          };
-      PigeonOverrides.videoCapture_withOutput =
-          ({
-            required VideoOutput videoOutput,
-            CameraIntegerRange? targetFpsRange,
-          }) {
-            return mockVideoCapture;
-          };
-      PigeonOverrides.imageAnalysis_new =
-          ({
-            int? targetRotation,
-            CameraIntegerRange? targetFpsRange,
-            int? outputImageFormat,
-            ResolutionSelector? resolutionSelector,
-          }) {
-            return mockImageAnalysis;
-          };
-      PigeonOverrides.resolutionStrategy_new =
-          ({
-            required CameraSize boundSize,
-            required ResolutionStrategyFallbackRule fallbackRule,
-          }) {
-            return MockResolutionStrategy();
-          };
-      PigeonOverrides.resolutionSelector_new =
-          ({
-            AspectRatioStrategy? aspectRatioStrategy,
-            ResolutionStrategy? resolutionStrategy,
-            ResolutionFilter? resolutionFilter,
-          }) {
-            return MockResolutionSelector();
-          };
-      PigeonOverrides.qualitySelector_from =
-          ({
-            required VideoQuality quality,
-            FallbackStrategy? fallbackStrategy,
-          }) {
-            return MockQualitySelector();
-          };
+        return mockBackCameraSelector;
+      };
+      PigeonOverrides.preview_new = ({
+        int? targetRotation,
+        CameraIntegerRange? targetFpsRange,
+        ResolutionSelector? resolutionSelector,
+      }) {
+        return mockPreview;
+      };
+      PigeonOverrides.imageCapture_new = ({
+        int? targetRotation,
+        CameraXFlashMode? flashMode,
+        ResolutionSelector? resolutionSelector,
+      }) {
+        return mockImageCapture;
+      };
+      PigeonOverrides.recorder_new = ({
+        int? aspectRatio,
+        int? targetVideoEncodingBitRate,
+        QualitySelector? qualitySelector,
+      }) {
+        return mockRecorder;
+      };
+      PigeonOverrides.videoCapture_withOutput = ({
+        required VideoOutput videoOutput,
+        CameraIntegerRange? targetFpsRange,
+      }) {
+        return mockVideoCapture;
+      };
+      PigeonOverrides.imageAnalysis_new = ({
+        int? targetRotation,
+        CameraIntegerRange? targetFpsRange,
+        int? outputImageFormat,
+        ResolutionSelector? resolutionSelector,
+      }) {
+        return mockImageAnalysis;
+      };
+      PigeonOverrides.resolutionStrategy_new = ({
+        required CameraSize boundSize,
+        required ResolutionStrategyFallbackRule fallbackRule,
+      }) {
+        return MockResolutionStrategy();
+      };
+      PigeonOverrides.resolutionSelector_new = ({
+        AspectRatioStrategy? aspectRatioStrategy,
+        ResolutionStrategy? resolutionStrategy,
+        ResolutionFilter? resolutionFilter,
+      }) {
+        return MockResolutionSelector();
+      };
+      PigeonOverrides.qualitySelector_from = ({
+        required VideoQuality quality,
+        FallbackStrategy? fallbackStrategy,
+      }) {
+        return MockQualitySelector();
+      };
       GenericsPigeonOverrides.observerNew =
           <T>({required void Function(Observer<T>, T) onChanged}) {
-            return Observer<T>.detached(onChanged: onChanged);
-          };
-      PigeonOverrides.systemServicesManager_new =
-          ({
-            required void Function(SystemServicesManager, String) onCameraError,
-          }) {
-            when(
-              mockSystemServicesManager.requestCameraPermissions(any),
-            ).thenAnswer((_) async {
-              cameraPermissionsRequested = true;
-              return null;
-            });
-            return mockSystemServicesManager;
-          };
-      PigeonOverrides.deviceOrientationManager_new =
-          ({
-            required void Function(DeviceOrientationManager, String)
+        return Observer<T>.detached(onChanged: onChanged);
+      };
+      PigeonOverrides.systemServicesManager_new = ({
+        required void Function(SystemServicesManager, String) onCameraError,
+      }) {
+        when(
+          mockSystemServicesManager.requestCameraPermissions(any),
+        ).thenAnswer((_) async {
+          cameraPermissionsRequested = true;
+          return null;
+        });
+        return mockSystemServicesManager;
+      };
+      PigeonOverrides.deviceOrientationManager_new = ({
+        required void Function(DeviceOrientationManager, String)
             onDeviceOrientationChanged,
-          }) {
-            final manager = MockDeviceOrientationManager();
-            when(manager.startListeningForDeviceOrientationChange()).thenAnswer(
-              (_) async {
-                startedListeningForDeviceOrientationChanges = true;
-              },
-            );
-            when(manager.getUiOrientation()).thenAnswer((_) async {
-              return 'PORTRAIT_UP';
-            });
-            return manager;
-          };
-      PigeonOverrides.aspectRatioStrategy_new =
-          ({
-            required AspectRatio preferredAspectRatio,
-            required AspectRatioStrategyFallbackRule fallbackRule,
-          }) {
-            return MockAspectRatioStrategy();
-          };
+      }) {
+        final manager = MockDeviceOrientationManager();
+        when(manager.startListeningForDeviceOrientationChange()).thenAnswer(
+          (_) async {
+            startedListeningForDeviceOrientationChanges = true;
+          },
+        );
+        when(manager.getUiOrientation()).thenAnswer((_) async {
+          return 'PORTRAIT_UP';
+        });
+        return manager;
+      };
+      PigeonOverrides.aspectRatioStrategy_new = ({
+        required AspectRatio preferredAspectRatio,
+        required AspectRatioStrategyFallbackRule fallbackRule,
+      }) {
+        return MockAspectRatioStrategy();
+      };
       PigeonOverrides.resolutionFilter_createWithOnePreferredSize =
           ({required CameraSize preferredSize}) {
-            return MockResolutionFilter();
-          };
+        return MockResolutionFilter();
+      };
       PigeonOverrides.camera2CameraInfo_from = ({required dynamic cameraInfo}) {
         final camera2cameraInfo = MockCamera2CameraInfo();
         when(
@@ -752,14 +717,14 @@ void main() {
       };
       PigeonOverrides.cameraSize_new =
           ({required int width, required int height}) {
-            return MockCameraSize();
-          };
+        return MockCameraSize();
+      };
       PigeonOverrides.cameraCharacteristics_sensorOrientation =
           mockCameraCharacteristicsKey;
       PigeonOverrides.fallbackStrategy_lowerQualityOrHigherThan =
           ({required VideoQuality quality}) {
-            return MockFallbackStrategy();
-          };
+        return MockFallbackStrategy();
+      };
 
       camera.processCameraProvider = mockProcessCameraProvider;
       PigeonOverrides.cameraIntegerRange_new =
@@ -889,9 +854,7 @@ void main() {
         }
 
         final CameraSize? previewSize = await camera
-            .preview!
-            .resolutionSelector!
-            .resolutionStrategy!
+            .preview!.resolutionSelector!.resolutionStrategy!
             .getBoundSize();
         expect(previewSize?.width, equals(expectedBoundSize.width));
         expect(previewSize?.height, equals(expectedBoundSize.height));
@@ -909,9 +872,7 @@ void main() {
         );
 
         final CameraSize? imageAnalysisSize = await camera
-            .imageAnalysis!
-            .resolutionSelector!
-            .resolutionStrategy!
+            .imageAnalysis!.resolutionSelector!.resolutionStrategy!
             .getBoundSize();
         expect(imageAnalysisSize?.width, equals(expectedBoundSize.width));
         expect(imageAnalysisSize?.height, equals(expectedBoundSize.height));
@@ -1037,11 +998,11 @@ void main() {
       CameraSize? lastSetPreferredSize;
       setUpOverridesForTestingUseCaseConfiguration(
         mockProcessCameraProvider,
-        createWithOnePreferredSizeResolutionFilter:
-            ({required CameraSize preferredSize}) {
-              lastSetPreferredSize = preferredSize;
-              return MockResolutionFilter();
-            },
+        createWithOnePreferredSizeResolutionFilter: (
+            {required CameraSize preferredSize}) {
+          lastSetPreferredSize = preferredSize;
+          return MockResolutionFilter();
+        },
       );
 
       when(
@@ -1117,9 +1078,7 @@ void main() {
         );
 
         final CameraSize? imageAnalysisSize = await camera
-            .imageAnalysis!
-            .resolutionSelector!
-            .resolutionStrategy!
+            .imageAnalysis!.resolutionSelector!.resolutionStrategy!
             .getBoundSize();
         expect(
           imageAnalysisSize?.width,
@@ -1218,13 +1177,10 @@ void main() {
           continue;
         }
 
-        final AspectRatioStrategy previewStrategy = await camera
-            .preview!
-            .resolutionSelector!
-            .getAspectRatioStrategy();
+        final AspectRatioStrategy previewStrategy =
+            await camera.preview!.resolutionSelector!.getAspectRatioStrategy();
         final AspectRatioStrategy imageAnalysisStrategy = await camera
-            .imageAnalysis!
-            .resolutionSelector!
+            .imageAnalysis!.resolutionSelector!
             .getAspectRatioStrategy();
 
         // Check aspect ratio.
@@ -1297,117 +1253,106 @@ void main() {
       };
       PigeonOverrides.cameraSelector_new =
           ({LensFacing? requireLensFacing, dynamic cameraInfoForFilter}) {
-            switch (requireLensFacing) {
-              case LensFacing.front:
-                return MockCameraSelector();
-              case LensFacing.back:
-              case LensFacing.external:
-              case LensFacing.unknown:
-              case null:
-            }
+        switch (requireLensFacing) {
+          case LensFacing.front:
+            return MockCameraSelector();
+          case LensFacing.back:
+          case LensFacing.external:
+          case LensFacing.unknown:
+          case null:
+        }
 
-            return mockBackCameraSelector;
-          };
-      PigeonOverrides.preview_new =
-          ({
-            int? targetRotation,
-            CameraIntegerRange? targetFpsRange,
-            ResolutionSelector? resolutionSelector,
-          }) {
-            final testResolutionInfo = ResolutionInfo.pigeon_detached(
-              resolution: MockCameraSize(),
-            );
-            when(
-              mockPreview.getResolutionInfo(),
-            ).thenAnswer((_) async => testResolutionInfo);
-            return mockPreview;
-          };
-      PigeonOverrides.imageCapture_new =
-          ({
-            int? targetRotation,
-            CameraXFlashMode? flashMode,
-            ResolutionSelector? resolutionSelector,
-          }) {
-            return mockImageCapture;
-          };
-      PigeonOverrides.recorder_new =
-          ({
-            int? aspectRatio,
-            int? targetVideoEncodingBitRate,
-            QualitySelector? qualitySelector,
-          }) {
-            return mockRecorder;
-          };
-      PigeonOverrides.videoCapture_withOutput =
-          ({
-            required VideoOutput videoOutput,
-            CameraIntegerRange? targetFpsRange,
-          }) {
-            return mockVideoCapture;
-          };
-      PigeonOverrides.imageAnalysis_new =
-          ({
-            int? targetRotation,
-            CameraIntegerRange? targetFpsRange,
-            int? outputImageFormat,
-            ResolutionSelector? resolutionSelector,
-          }) {
-            return mockImageAnalysis;
-          };
-      PigeonOverrides.resolutionStrategy_new =
-          ({
-            required CameraSize boundSize,
-            required ResolutionStrategyFallbackRule fallbackRule,
-          }) {
-            return MockResolutionStrategy();
-          };
-      PigeonOverrides.resolutionSelector_new =
-          ({
-            AspectRatioStrategy? aspectRatioStrategy,
-            ResolutionStrategy? resolutionStrategy,
-            ResolutionFilter? resolutionFilter,
-          }) {
-            return MockResolutionSelector();
-          };
-      PigeonOverrides.qualitySelector_from =
-          ({
-            required VideoQuality quality,
-            FallbackStrategy? fallbackStrategy,
-          }) {
-            return MockQualitySelector();
-          };
+        return mockBackCameraSelector;
+      };
+      PigeonOverrides.preview_new = ({
+        int? targetRotation,
+        CameraIntegerRange? targetFpsRange,
+        ResolutionSelector? resolutionSelector,
+      }) {
+        final testResolutionInfo = ResolutionInfo.pigeon_detached(
+          resolution: MockCameraSize(),
+        );
+        when(
+          mockPreview.getResolutionInfo(),
+        ).thenAnswer((_) async => testResolutionInfo);
+        return mockPreview;
+      };
+      PigeonOverrides.imageCapture_new = ({
+        int? targetRotation,
+        CameraXFlashMode? flashMode,
+        ResolutionSelector? resolutionSelector,
+      }) {
+        return mockImageCapture;
+      };
+      PigeonOverrides.recorder_new = ({
+        int? aspectRatio,
+        int? targetVideoEncodingBitRate,
+        QualitySelector? qualitySelector,
+      }) {
+        return mockRecorder;
+      };
+      PigeonOverrides.videoCapture_withOutput = ({
+        required VideoOutput videoOutput,
+        CameraIntegerRange? targetFpsRange,
+      }) {
+        return mockVideoCapture;
+      };
+      PigeonOverrides.imageAnalysis_new = ({
+        int? targetRotation,
+        CameraIntegerRange? targetFpsRange,
+        int? outputImageFormat,
+        ResolutionSelector? resolutionSelector,
+      }) {
+        return mockImageAnalysis;
+      };
+      PigeonOverrides.resolutionStrategy_new = ({
+        required CameraSize boundSize,
+        required ResolutionStrategyFallbackRule fallbackRule,
+      }) {
+        return MockResolutionStrategy();
+      };
+      PigeonOverrides.resolutionSelector_new = ({
+        AspectRatioStrategy? aspectRatioStrategy,
+        ResolutionStrategy? resolutionStrategy,
+        ResolutionFilter? resolutionFilter,
+      }) {
+        return MockResolutionSelector();
+      };
+      PigeonOverrides.qualitySelector_from = ({
+        required VideoQuality quality,
+        FallbackStrategy? fallbackStrategy,
+      }) {
+        return MockQualitySelector();
+      };
       GenericsPigeonOverrides.observerNew =
           <T>({required void Function(Observer<T>, T) onChanged}) {
-            return Observer<T>.detached(onChanged: onChanged);
-          };
-      PigeonOverrides.systemServicesManager_new =
-          ({
-            required void Function(SystemServicesManager, String) onCameraError,
-          }) {
-            return MockSystemServicesManager();
-          };
-      PigeonOverrides.deviceOrientationManager_new =
-          ({
-            required void Function(DeviceOrientationManager, String)
+        return Observer<T>.detached(onChanged: onChanged);
+      };
+      PigeonOverrides.systemServicesManager_new = ({
+        required void Function(SystemServicesManager, String) onCameraError,
+      }) {
+        return MockSystemServicesManager();
+      };
+      PigeonOverrides.deviceOrientationManager_new = ({
+        required void Function(DeviceOrientationManager, String)
             onDeviceOrientationChanged,
-          }) {
-            final manager = MockDeviceOrientationManager();
-            when(manager.getUiOrientation()).thenAnswer((_) async {
-              return 'PORTRAIT_UP';
-            });
-            return manager;
-          };
-      PigeonOverrides.aspectRatioStrategy_new =
-          ({
-            required AspectRatio preferredAspectRatio,
-            required AspectRatioStrategyFallbackRule fallbackRule,
-          }) {
-            return MockAspectRatioStrategy();
-          };
+      }) {
+        final manager = MockDeviceOrientationManager();
+        when(manager.getUiOrientation()).thenAnswer((_) async {
+          return 'PORTRAIT_UP';
+        });
+        return manager;
+      };
+      PigeonOverrides.aspectRatioStrategy_new = ({
+        required AspectRatio preferredAspectRatio,
+        required AspectRatioStrategyFallbackRule fallbackRule,
+      }) {
+        return MockAspectRatioStrategy();
+      };
       PigeonOverrides.resolutionFilter_createWithOnePreferredSize =
           ({required CameraSize preferredSize}) {
-            return MockResolutionFilter();
-          };
+        return MockResolutionFilter();
+      };
       PigeonOverrides.camera2CameraInfo_from = ({required dynamic cameraInfo}) {
         when(
           mockCamera2CameraInfo.getCameraCharacteristic(
@@ -1418,14 +1363,14 @@ void main() {
       };
       PigeonOverrides.cameraSize_new =
           ({required int width, required int height}) {
-            return MockCameraSize();
-          };
+        return MockCameraSize();
+      };
       PigeonOverrides.cameraCharacteristics_sensorOrientation =
           mockCameraCharacteristicsKey;
       PigeonOverrides.fallbackStrategy_lowerQualityOrHigherThan =
           ({required VideoQuality quality}) {
-            return MockFallbackStrategy();
-          };
+        return MockFallbackStrategy();
+      };
 
       when(
         mockProcessCameraProvider.bindToLifecycle(
@@ -1503,20 +1448,19 @@ void main() {
       final mockQualitySelector = MockQualitySelector();
       setUpOverridesForTestingUseCaseConfiguration(
         mockProcessCameraProvider,
-        lowerQualityOrHigherThanFallbackStrategy:
-            ({required VideoQuality quality}) {
-              fallbackStrategyVideoQuality = quality;
-              return mockFallbackStrategy;
-            },
-        fromQualitySelector:
-            ({
-              required VideoQuality quality,
-              FallbackStrategy? fallbackStrategy,
-            }) {
-              qualitySelectorVideoQuality = quality;
-              setFallbackStrategy = fallbackStrategy;
-              return mockQualitySelector;
-            },
+        lowerQualityOrHigherThanFallbackStrategy: (
+            {required VideoQuality quality}) {
+          fallbackStrategyVideoQuality = quality;
+          return mockFallbackStrategy;
+        },
+        fromQualitySelector: ({
+          required VideoQuality quality,
+          FallbackStrategy? fallbackStrategy,
+        }) {
+          qualitySelectorVideoQuality = quality;
+          setFallbackStrategy = fallbackStrategy;
+          return mockQualitySelector;
+        },
       );
 
       when(
@@ -1598,21 +1542,20 @@ void main() {
       // UI orientation.
       setUpOverridesForTestingUseCaseConfiguration(
         mockProcessCameraProvider,
-        newPreview:
-            ({
-              int? targetRotation,
-              CameraIntegerRange? targetFpsRange,
-              ResolutionSelector? resolutionSelector,
-            }) {
-              final mockPreview = MockPreview();
-              when(
-                mockPreview.surfaceProducerHandlesCropAndRotation(),
-              ).thenAnswer((_) async => testHandlesCropAndRotation);
-              when(
-                mockPreview.resolutionSelector,
-              ).thenReturn(resolutionSelector);
-              return mockPreview;
-            },
+        newPreview: ({
+          int? targetRotation,
+          CameraIntegerRange? targetFpsRange,
+          ResolutionSelector? resolutionSelector,
+        }) {
+          final mockPreview = MockPreview();
+          when(
+            mockPreview.surfaceProducerHandlesCropAndRotation(),
+          ).thenAnswer((_) async => testHandlesCropAndRotation);
+          when(
+            mockPreview.resolutionSelector,
+          ).thenReturn(resolutionSelector);
+          return mockPreview;
+        },
       );
 
       when(
@@ -1671,40 +1614,37 @@ void main() {
 
       setUpOverridesForTestingUseCaseConfiguration(
         mockProcessCameraProvider,
-        newPreview:
-            ({
-              ResolutionSelector? resolutionSelector,
-              CameraIntegerRange? targetFpsRange,
-              int? targetRotation,
-            }) {
-              targetPreviewFpsRange = targetFpsRange;
-              final mockPreview = MockPreview();
-              final testResolutionInfo = ResolutionInfo.pigeon_detached(
-                resolution: MockCameraSize(),
-              );
-              when(
-                mockPreview.getResolutionInfo(),
-              ).thenAnswer((_) async => testResolutionInfo);
-              return mockPreview;
-            },
-        withOutputVideoCapture:
-            ({
-              CameraIntegerRange? targetFpsRange,
-              required VideoOutput videoOutput,
-            }) {
-              targetVideoCaptureFpsRange = targetFpsRange;
-              return MockVideoCapture();
-            },
-        newImageAnalysis:
-            ({
-              int? outputImageFormat,
-              ResolutionSelector? resolutionSelector,
-              CameraIntegerRange? targetFpsRange,
-              int? targetRotation,
-            }) {
-              targetImageAnalysisFpsRange = targetFpsRange;
-              return MockImageAnalysis();
-            },
+        newPreview: ({
+          ResolutionSelector? resolutionSelector,
+          CameraIntegerRange? targetFpsRange,
+          int? targetRotation,
+        }) {
+          targetPreviewFpsRange = targetFpsRange;
+          final mockPreview = MockPreview();
+          final testResolutionInfo = ResolutionInfo.pigeon_detached(
+            resolution: MockCameraSize(),
+          );
+          when(
+            mockPreview.getResolutionInfo(),
+          ).thenAnswer((_) async => testResolutionInfo);
+          return mockPreview;
+        },
+        withOutputVideoCapture: ({
+          CameraIntegerRange? targetFpsRange,
+          required VideoOutput videoOutput,
+        }) {
+          targetVideoCaptureFpsRange = targetFpsRange;
+          return MockVideoCapture();
+        },
+        newImageAnalysis: ({
+          int? outputImageFormat,
+          ResolutionSelector? resolutionSelector,
+          CameraIntegerRange? targetFpsRange,
+          int? targetRotation,
+        }) {
+          targetImageAnalysisFpsRange = targetFpsRange;
+          return MockImageAnalysis();
+        },
       );
 
       await camera.createCameraWithSettings(
@@ -1784,130 +1724,117 @@ void main() {
       };
       PigeonOverrides.cameraSelector_new =
           ({LensFacing? requireLensFacing, dynamic cameraInfoForFilter}) {
-            switch (requireLensFacing) {
-              case LensFacing.front:
-                return mockFrontCameraSelector;
-              case LensFacing.back:
-              case LensFacing.external:
-              case LensFacing.unknown:
-              case null:
-            }
-            if (cameraInfoForFilter == mockBackCameraInfoOne) {
-              return mockChosenCameraInfoCameraSelector;
-            }
+        switch (requireLensFacing) {
+          case LensFacing.front:
+            return mockFrontCameraSelector;
+          case LensFacing.back:
+          case LensFacing.external:
+          case LensFacing.unknown:
+          case null:
+        }
+        if (cameraInfoForFilter == mockBackCameraInfoOne) {
+          return mockChosenCameraInfoCameraSelector;
+        }
 
-            return mockBackCameraSelector;
-          };
-      PigeonOverrides.systemServicesManager_new =
-          ({
-            required void Function(SystemServicesManager, String) onCameraError,
-          }) {
-            return MockSystemServicesManager();
-          };
-      PigeonOverrides.preview_new =
-          ({
-            int? targetRotation,
-            CameraIntegerRange? targetFpsRange,
-            ResolutionSelector? resolutionSelector,
-          }) {
-            return mockPreview;
-          };
-      PigeonOverrides.imageCapture_new =
-          ({
-            int? targetRotation,
-            CameraXFlashMode? flashMode,
-            ResolutionSelector? resolutionSelector,
-          }) {
-            return mockImageCapture;
-          };
-      PigeonOverrides.recorder_new =
-          ({
-            int? aspectRatio,
-            int? targetVideoEncodingBitRate,
-            QualitySelector? qualitySelector,
-          }) {
-            return mockRecorder;
-          };
-      PigeonOverrides.recorder_new =
-          ({
-            int? aspectRatio,
-            int? targetVideoEncodingBitRate,
-            QualitySelector? qualitySelector,
-          }) {
-            return mockRecorder;
-          };
-      PigeonOverrides.videoCapture_withOutput =
-          ({
-            required VideoOutput videoOutput,
-            CameraIntegerRange? targetFpsRange,
-          }) {
-            return mockVideoCapture;
-          };
-      PigeonOverrides.imageAnalysis_new =
-          ({
-            int? targetRotation,
-            CameraIntegerRange? targetFpsRange,
-            int? outputImageFormat,
-            ResolutionSelector? resolutionSelector,
-          }) {
-            return mockImageAnalysis;
-          };
-      PigeonOverrides.resolutionStrategy_new =
-          ({
-            required CameraSize boundSize,
-            required ResolutionStrategyFallbackRule fallbackRule,
-          }) {
-            return MockResolutionStrategy();
-          };
-      PigeonOverrides.resolutionSelector_new =
-          ({
-            AspectRatioStrategy? aspectRatioStrategy,
-            ResolutionStrategy? resolutionStrategy,
-            ResolutionFilter? resolutionFilter,
-          }) {
-            return MockResolutionSelector();
-          };
-      PigeonOverrides.resolutionSelector_new =
-          ({
-            AspectRatioStrategy? aspectRatioStrategy,
-            ResolutionStrategy? resolutionStrategy,
-            ResolutionFilter? resolutionFilter,
-          }) {
-            return MockResolutionSelector();
-          };
-      PigeonOverrides.qualitySelector_from =
-          ({
-            required VideoQuality quality,
-            FallbackStrategy? fallbackStrategy,
-          }) {
-            return MockQualitySelector();
-          };
+        return mockBackCameraSelector;
+      };
+      PigeonOverrides.systemServicesManager_new = ({
+        required void Function(SystemServicesManager, String) onCameraError,
+      }) {
+        return MockSystemServicesManager();
+      };
+      PigeonOverrides.preview_new = ({
+        int? targetRotation,
+        CameraIntegerRange? targetFpsRange,
+        ResolutionSelector? resolutionSelector,
+      }) {
+        return mockPreview;
+      };
+      PigeonOverrides.imageCapture_new = ({
+        int? targetRotation,
+        CameraXFlashMode? flashMode,
+        ResolutionSelector? resolutionSelector,
+      }) {
+        return mockImageCapture;
+      };
+      PigeonOverrides.recorder_new = ({
+        int? aspectRatio,
+        int? targetVideoEncodingBitRate,
+        QualitySelector? qualitySelector,
+      }) {
+        return mockRecorder;
+      };
+      PigeonOverrides.recorder_new = ({
+        int? aspectRatio,
+        int? targetVideoEncodingBitRate,
+        QualitySelector? qualitySelector,
+      }) {
+        return mockRecorder;
+      };
+      PigeonOverrides.videoCapture_withOutput = ({
+        required VideoOutput videoOutput,
+        CameraIntegerRange? targetFpsRange,
+      }) {
+        return mockVideoCapture;
+      };
+      PigeonOverrides.imageAnalysis_new = ({
+        int? targetRotation,
+        CameraIntegerRange? targetFpsRange,
+        int? outputImageFormat,
+        ResolutionSelector? resolutionSelector,
+      }) {
+        return mockImageAnalysis;
+      };
+      PigeonOverrides.resolutionStrategy_new = ({
+        required CameraSize boundSize,
+        required ResolutionStrategyFallbackRule fallbackRule,
+      }) {
+        return MockResolutionStrategy();
+      };
+      PigeonOverrides.resolutionSelector_new = ({
+        AspectRatioStrategy? aspectRatioStrategy,
+        ResolutionStrategy? resolutionStrategy,
+        ResolutionFilter? resolutionFilter,
+      }) {
+        return MockResolutionSelector();
+      };
+      PigeonOverrides.resolutionSelector_new = ({
+        AspectRatioStrategy? aspectRatioStrategy,
+        ResolutionStrategy? resolutionStrategy,
+        ResolutionFilter? resolutionFilter,
+      }) {
+        return MockResolutionSelector();
+      };
+      PigeonOverrides.qualitySelector_from = ({
+        required VideoQuality quality,
+        FallbackStrategy? fallbackStrategy,
+      }) {
+        return MockQualitySelector();
+      };
       GenericsPigeonOverrides.observerNew =
           <T>({required void Function(Observer<T>, T) onChanged}) {
-            return Observer<T>.detached(onChanged: onChanged);
-          };
-      PigeonOverrides.deviceOrientationManager_new =
-          ({
-            required void Function(DeviceOrientationManager, String)
+        return Observer<T>.detached(onChanged: onChanged);
+      };
+      PigeonOverrides.deviceOrientationManager_new = ({
+        required void Function(DeviceOrientationManager, String)
             onDeviceOrientationChanged,
-          }) {
-            final manager = MockDeviceOrientationManager();
-            when(manager.getUiOrientation()).thenAnswer((_) async {
-              return 'PORTRAIT_UP';
-            });
-            return manager;
-          };
-      PigeonOverrides.aspectRatioStrategy_new =
-          ({
-            required AspectRatio preferredAspectRatio,
-            required AspectRatioStrategyFallbackRule fallbackRule,
-          }) {
-            return MockAspectRatioStrategy();
-          };
+      }) {
+        final manager = MockDeviceOrientationManager();
+        when(manager.getUiOrientation()).thenAnswer((_) async {
+          return 'PORTRAIT_UP';
+        });
+        return manager;
+      };
+      PigeonOverrides.aspectRatioStrategy_new = ({
+        required AspectRatio preferredAspectRatio,
+        required AspectRatioStrategyFallbackRule fallbackRule,
+      }) {
+        return MockAspectRatioStrategy();
+      };
       PigeonOverrides.resolutionFilter_createWithOnePreferredSize =
           ({required CameraSize preferredSize}) {
-            return MockResolutionFilter();
-          };
+        return MockResolutionFilter();
+      };
       PigeonOverrides.camera2CameraInfo_from = ({required dynamic cameraInfo}) {
         var cameraId = '';
         if (cameraInfo == mockBackCameraInfoOne) {
@@ -1929,18 +1856,18 @@ void main() {
       };
       PigeonOverrides.cameraSize_new =
           ({required int width, required int height}) {
-            return MockCameraSize();
-          };
+        return MockCameraSize();
+      };
       PigeonOverrides.cameraCharacteristics_sensorOrientation =
           mockCameraCharacteristicsKey;
       PigeonOverrides.fallbackStrategy_lowerQualityOrHigherThan =
           ({required VideoQuality quality}) {
-            return MockFallbackStrategy();
-          };
+        return MockFallbackStrategy();
+      };
       PigeonOverrides.cameraIntegerRange_new =
           ({required int lower, required int upper}) {
-            return CameraIntegerRange.pigeon_detached(lower: 0, upper: 0);
-          };
+        return CameraIntegerRange.pigeon_detached(lower: 0, upper: 0);
+      };
 
       // Mock calls to native platform
       when(mockProcessCameraProvider.getAvailableCameraInfos()).thenAnswer((
@@ -1958,8 +1885,8 @@ void main() {
         ];
       });
 
-      final List<CameraDescription> cameraDescriptions = await camera
-          .availableCameras();
+      final List<CameraDescription> cameraDescriptions =
+          await camera.availableCameras();
       expect(cameraDescriptions.length, returnData.length);
 
       for (var i = 0; i < returnData.length; i++) {
@@ -2069,12 +1996,12 @@ void main() {
     // as needed.
     setUpOverridesForTestingUseCaseConfiguration(
       mockProcessCameraProvider,
-      newPreview:
-          ({
-            ResolutionSelector? resolutionSelector,
-            int? targetRotation,
-            CameraIntegerRange? targetFpsRange,
-          }) => mockPreview,
+      newPreview: ({
+        ResolutionSelector? resolutionSelector,
+        int? targetRotation,
+        CameraIntegerRange? targetFpsRange,
+      }) =>
+          mockPreview,
     );
 
     // Create and initialize camera.
@@ -2152,22 +2079,21 @@ void main() {
         int? imageAnalysisOutputImageFormat;
         setUpOverridesForTestingUseCaseConfiguration(
           mockProcessCameraProvider,
-          newImageAnalysis:
-              ({
-                ResolutionSelector? resolutionSelector,
-                int? targetRotation,
-                CameraIntegerRange? targetFpsRange,
-                int? outputImageFormat,
-              }) {
-                imageAnalysisOutputImageFormat = outputImageFormat;
-                return mockImageAnalysis;
-              },
-          newPreview:
-              ({
-                ResolutionSelector? resolutionSelector,
-                int? targetRotation,
-                CameraIntegerRange? targetFpsRange,
-              }) => mockPreview,
+          newImageAnalysis: ({
+            ResolutionSelector? resolutionSelector,
+            int? targetRotation,
+            CameraIntegerRange? targetFpsRange,
+            int? outputImageFormat,
+          }) {
+            imageAnalysisOutputImageFormat = outputImageFormat;
+            return mockImageAnalysis;
+          },
+          newPreview: ({
+            ResolutionSelector? resolutionSelector,
+            int? targetRotation,
+            CameraIntegerRange? targetFpsRange,
+          }) =>
+              mockPreview,
         );
 
         // Create and initialize camera.
@@ -2219,87 +2145,87 @@ void main() {
 
     // Tell plugin to create mock/detached objects for testing createCamera
     // as needed.
-    PigeonOverrides.processCameraProvider_getInstance = () =>
-        Future<ProcessCameraProvider>.value(mockProcessCameraProvider);
+    PigeonOverrides.processCameraProvider_getInstance =
+        () => Future<ProcessCameraProvider>.value(mockProcessCameraProvider);
     PigeonOverrides.cameraSelector_new =
         ({LensFacing? requireLensFacing, dynamic cameraInfoForFilter}) {
-          switch (requireLensFacing) {
-            case LensFacing.front:
-              return mockFrontCameraSelector;
-            case _:
-              return mockBackCameraSelector;
-          }
-        };
-    PigeonOverrides.preview_new =
-        ({
-          int? targetRotation,
-          CameraIntegerRange? targetFpsRange,
-          ResolutionSelector? resolutionSelector,
-        }) => mockPreview;
-    PigeonOverrides.imageCapture_new =
-        ({
-          int? targetRotation,
-          CameraXFlashMode? flashMode,
-          ResolutionSelector? resolutionSelector,
-        }) => mockImageCapture;
-    PigeonOverrides.recorder_new =
-        ({
-          int? aspectRatio,
-          int? targetVideoEncodingBitRate,
-          QualitySelector? qualitySelector,
-        }) => MockRecorder();
-    PigeonOverrides.videoCapture_withOutput =
-        ({
-          required VideoOutput videoOutput,
-          CameraIntegerRange? targetFpsRange,
-        }) => MockVideoCapture();
-    PigeonOverrides.imageAnalysis_new =
-        ({
-          int? targetRotation,
-          CameraIntegerRange? targetFpsRange,
-          int? outputImageFormat,
-          ResolutionSelector? resolutionSelector,
-        }) => mockImageAnalysis;
-    PigeonOverrides.resolutionStrategy_new =
-        ({
-          required CameraSize boundSize,
-          required ResolutionStrategyFallbackRule fallbackRule,
-        }) => MockResolutionStrategy();
-    PigeonOverrides.resolutionSelector_new =
-        ({
-          AspectRatioStrategy? aspectRatioStrategy,
-          ResolutionStrategy? resolutionStrategy,
-          ResolutionFilter? resolutionFilter,
-        }) => MockResolutionSelector();
+      switch (requireLensFacing) {
+        case LensFacing.front:
+          return mockFrontCameraSelector;
+        case _:
+          return mockBackCameraSelector;
+      }
+    };
+    PigeonOverrides.preview_new = ({
+      int? targetRotation,
+      CameraIntegerRange? targetFpsRange,
+      ResolutionSelector? resolutionSelector,
+    }) =>
+        mockPreview;
+    PigeonOverrides.imageCapture_new = ({
+      int? targetRotation,
+      CameraXFlashMode? flashMode,
+      ResolutionSelector? resolutionSelector,
+    }) =>
+        mockImageCapture;
+    PigeonOverrides.recorder_new = ({
+      int? aspectRatio,
+      int? targetVideoEncodingBitRate,
+      QualitySelector? qualitySelector,
+    }) =>
+        MockRecorder();
+    PigeonOverrides.videoCapture_withOutput = ({
+      required VideoOutput videoOutput,
+      CameraIntegerRange? targetFpsRange,
+    }) =>
+        MockVideoCapture();
+    PigeonOverrides.imageAnalysis_new = ({
+      int? targetRotation,
+      CameraIntegerRange? targetFpsRange,
+      int? outputImageFormat,
+      ResolutionSelector? resolutionSelector,
+    }) =>
+        mockImageAnalysis;
+    PigeonOverrides.resolutionStrategy_new = ({
+      required CameraSize boundSize,
+      required ResolutionStrategyFallbackRule fallbackRule,
+    }) =>
+        MockResolutionStrategy();
+    PigeonOverrides.resolutionSelector_new = ({
+      AspectRatioStrategy? aspectRatioStrategy,
+      ResolutionStrategy? resolutionStrategy,
+      ResolutionFilter? resolutionFilter,
+    }) =>
+        MockResolutionSelector();
     PigeonOverrides.fallbackStrategy_lowerQualityOrHigherThan =
         ({required VideoQuality quality}) => MockFallbackStrategy();
-    PigeonOverrides.qualitySelector_from =
-        ({required VideoQuality quality, FallbackStrategy? fallbackStrategy}) =>
-            MockQualitySelector();
+    PigeonOverrides.qualitySelector_from = (
+            {required VideoQuality quality,
+            FallbackStrategy? fallbackStrategy}) =>
+        MockQualitySelector();
     GenericsPigeonOverrides.observerNew =
         <T>({required void Function(Observer<T>, T) onChanged}) {
-          return Observer<T>.detached(onChanged: onChanged);
-        };
-    PigeonOverrides.systemServicesManager_new =
-        ({
-          required void Function(SystemServicesManager, String) onCameraError,
-        }) => MockSystemServicesManager();
-    PigeonOverrides.deviceOrientationManager_new =
-        ({
-          required void Function(DeviceOrientationManager, String)
+      return Observer<T>.detached(onChanged: onChanged);
+    };
+    PigeonOverrides.systemServicesManager_new = ({
+      required void Function(SystemServicesManager, String) onCameraError,
+    }) =>
+        MockSystemServicesManager();
+    PigeonOverrides.deviceOrientationManager_new = ({
+      required void Function(DeviceOrientationManager, String)
           onDeviceOrientationChanged,
-        }) {
-          final manager = MockDeviceOrientationManager();
-          when(manager.getUiOrientation()).thenAnswer((_) async {
-            return 'PORTRAIT_UP';
-          });
-          return manager;
-        };
-    PigeonOverrides.aspectRatioStrategy_new =
-        ({
-          required AspectRatio preferredAspectRatio,
-          required AspectRatioStrategyFallbackRule fallbackRule,
-        }) => MockAspectRatioStrategy();
+    }) {
+      final manager = MockDeviceOrientationManager();
+      when(manager.getUiOrientation()).thenAnswer((_) async {
+        return 'PORTRAIT_UP';
+      });
+      return manager;
+    };
+    PigeonOverrides.aspectRatioStrategy_new = ({
+      required AspectRatio preferredAspectRatio,
+      required AspectRatioStrategyFallbackRule fallbackRule,
+    }) =>
+        MockAspectRatioStrategy();
     PigeonOverrides.resolutionFilter_createWithOnePreferredSize =
         ({required CameraSize preferredSize}) => MockResolutionFilter();
     PigeonOverrides.camera2CameraInfo_from = ({required dynamic cameraInfo}) {
@@ -2315,8 +2241,8 @@ void main() {
         MockCameraCharacteristicsKey();
     PigeonOverrides.cameraIntegerRange_new =
         ({required int lower, required int upper}) {
-          return CameraIntegerRange.pigeon_detached(lower: 0, upper: 0);
-        };
+      return CameraIntegerRange.pigeon_detached(lower: 0, upper: 0);
+    };
 
     final testCameraInitializedEvent = CameraInitializedEvent(
       cameraId,
@@ -2373,20 +2299,19 @@ void main() {
     () async {
       var stoppedListeningForDeviceOrientationChange = false;
       final camera = AndroidCameraCameraX();
-      PigeonOverrides.deviceOrientationManager_new =
-          ({
-            required void Function(DeviceOrientationManager, String)
+      PigeonOverrides.deviceOrientationManager_new = ({
+        required void Function(DeviceOrientationManager, String)
             onDeviceOrientationChanged,
-          }) {
-            final mockDeviceOrientationManager = MockDeviceOrientationManager();
-            when(
-              mockDeviceOrientationManager
-                  .stopListeningForDeviceOrientationChange(),
-            ).thenAnswer((_) async {
-              stoppedListeningForDeviceOrientationChange = true;
-            });
-            return mockDeviceOrientationManager;
-          };
+      }) {
+        final mockDeviceOrientationManager = MockDeviceOrientationManager();
+        when(
+          mockDeviceOrientationManager
+              .stopListeningForDeviceOrientationChange(),
+        ).thenAnswer((_) async {
+          stoppedListeningForDeviceOrientationChange = true;
+        });
+        return mockDeviceOrientationManager;
+      };
 
       camera.preview = MockPreview();
       camera.processCameraProvider = MockProcessCameraProvider();
@@ -2406,8 +2331,8 @@ void main() {
   test('onCameraInitialized stream emits CameraInitializedEvents', () async {
     final camera = AndroidCameraCameraX();
     const cameraId = 16;
-    final Stream<CameraInitializedEvent> eventStream = camera
-        .onCameraInitialized(cameraId);
+    final Stream<CameraInitializedEvent> eventStream =
+        camera.onCameraInitialized(cameraId);
     final streamQueue = StreamQueue<CameraInitializedEvent>(eventStream);
     const testEvent = CameraInitializedEvent(
       cameraId,
@@ -2459,16 +2384,15 @@ void main() {
       );
       final streamQueue = StreamQueue<CameraErrorEvent>(eventStream);
 
-      PigeonOverrides.systemServicesManager_new =
-          ({
-            required void Function(SystemServicesManager, String) onCameraError,
-          }) {
-            final mockSystemServicesManager = MockSystemServicesManager();
-            when(
-              mockSystemServicesManager.onCameraError,
-            ).thenReturn(onCameraError);
-            return mockSystemServicesManager;
-          };
+      PigeonOverrides.systemServicesManager_new = ({
+        required void Function(SystemServicesManager, String) onCameraError,
+      }) {
+        final mockSystemServicesManager = MockSystemServicesManager();
+        when(
+          mockSystemServicesManager.onCameraError,
+        ).thenReturn(onCameraError);
+        return mockSystemServicesManager;
+      };
 
       camera.systemServicesManager.onCameraError(
         camera.systemServicesManager,
@@ -2490,8 +2414,8 @@ void main() {
     'onDeviceOrientationChanged stream emits changes in device orientation detected by system services',
     () async {
       final camera = AndroidCameraCameraX();
-      final Stream<DeviceOrientationChangedEvent> eventStream = camera
-          .onDeviceOrientationChanged();
+      final Stream<DeviceOrientationChangedEvent> eventStream =
+          camera.onDeviceOrientationChanged();
       final streamQueue = StreamQueue<DeviceOrientationChangedEvent>(
         eventStream,
       );
@@ -2499,17 +2423,16 @@ void main() {
         DeviceOrientation.portraitDown,
       );
 
-      PigeonOverrides.deviceOrientationManager_new =
-          ({
-            required void Function(DeviceOrientationManager, String)
+      PigeonOverrides.deviceOrientationManager_new = ({
+        required void Function(DeviceOrientationManager, String)
             onDeviceOrientationChanged,
-          }) {
-            final mockDeviceOrientationManager = MockDeviceOrientationManager();
-            when(
-              mockDeviceOrientationManager.onDeviceOrientationChanged,
-            ).thenReturn(onDeviceOrientationChanged);
-            return mockDeviceOrientationManager;
-          };
+      }) {
+        final mockDeviceOrientationManager = MockDeviceOrientationManager();
+        when(
+          mockDeviceOrientationManager.onDeviceOrientationChanged,
+        ).thenReturn(onDeviceOrientationChanged);
+        return mockDeviceOrientationManager;
+      };
 
       camera.deviceOrientationManager.onDeviceOrientationChanged(
         camera.deviceOrientationManager,
@@ -2619,8 +2542,8 @@ void main() {
       // test for expected updates.
       GenericsPigeonOverrides.observerNew =
           <T>({required void Function(Observer<T>, T) onChanged}) {
-            return Observer<T>.detached(onChanged: onChanged);
-          };
+        return Observer<T>.detached(onChanged: onChanged);
+      };
 
       when(
         mockProcessCameraProvider.bindToLifecycle(
@@ -2711,31 +2634,28 @@ void main() {
         const outputPath = '/temp/REC123.mp4';
         GenericsPigeonOverrides.observerNew =
             <T>({required void Function(Observer<T>, T) onChanged}) {
-              return Observer<T>.detached(onChanged: onChanged);
-            };
+          return Observer<T>.detached(onChanged: onChanged);
+        };
         PigeonOverrides.camera2CameraInfo_from =
             ({required dynamic cameraInfo}) => mockCamera2CameraInfo;
-        PigeonOverrides.systemServicesManager_new =
-            ({
-              required void Function(SystemServicesManager, String)
-              onCameraError,
-            }) {
-              final mockSystemServicesManager = MockSystemServicesManager();
-              when(
-                mockSystemServicesManager.getTempFilePath(
-                  camera.videoPrefix,
-                  '.mp4',
-                ),
-              ).thenAnswer((_) async => outputPath);
-              return mockSystemServicesManager;
-            };
-        PigeonOverrides.videoRecordEventListener_new =
-            ({
-              required void Function(VideoRecordEventListener, VideoRecordEvent)
+        PigeonOverrides.systemServicesManager_new = ({
+          required void Function(SystemServicesManager, String) onCameraError,
+        }) {
+          final mockSystemServicesManager = MockSystemServicesManager();
+          when(
+            mockSystemServicesManager.getTempFilePath(
+              camera.videoPrefix,
+              '.mp4',
+            ),
+          ).thenAnswer((_) async => outputPath);
+          return mockSystemServicesManager;
+        };
+        PigeonOverrides.videoRecordEventListener_new = ({
+          required void Function(VideoRecordEventListener, VideoRecordEvent)
               onEvent,
-            }) {
-              return VideoRecordEventListener.pigeon_detached(onEvent: onEvent);
-            };
+        }) {
+          return VideoRecordEventListener.pigeon_detached(onEvent: onEvent);
+        };
         PigeonOverrides.cameraCharacteristics_infoSupportedHardwareLevel =
             MockCameraCharacteristicsKey();
 
@@ -2837,31 +2757,28 @@ void main() {
         const outputPath = '/temp/REC123.mp4';
         GenericsPigeonOverrides.observerNew =
             <T>({required void Function(Observer<T>, T) onChanged}) {
-              return Observer<T>.detached(onChanged: onChanged);
-            };
+          return Observer<T>.detached(onChanged: onChanged);
+        };
         PigeonOverrides.camera2CameraInfo_from =
             ({required dynamic cameraInfo}) => mockCamera2CameraInfo;
-        PigeonOverrides.systemServicesManager_new =
-            ({
-              required void Function(SystemServicesManager, String)
-              onCameraError,
-            }) {
-              final mockSystemServicesManager = MockSystemServicesManager();
-              when(
-                mockSystemServicesManager.getTempFilePath(
-                  camera.videoPrefix,
-                  '.mp4',
-                ),
-              ).thenAnswer((_) async => outputPath);
-              return mockSystemServicesManager;
-            };
-        PigeonOverrides.videoRecordEventListener_new =
-            ({
-              required void Function(VideoRecordEventListener, VideoRecordEvent)
+        PigeonOverrides.systemServicesManager_new = ({
+          required void Function(SystemServicesManager, String) onCameraError,
+        }) {
+          final mockSystemServicesManager = MockSystemServicesManager();
+          when(
+            mockSystemServicesManager.getTempFilePath(
+              camera.videoPrefix,
+              '.mp4',
+            ),
+          ).thenAnswer((_) async => outputPath);
+          return mockSystemServicesManager;
+        };
+        PigeonOverrides.videoRecordEventListener_new = ({
+          required void Function(VideoRecordEventListener, VideoRecordEvent)
               onEvent,
-            }) {
-              return VideoRecordEventListener.pigeon_detached(onEvent: onEvent);
-            };
+        }) {
+          return VideoRecordEventListener.pigeon_detached(onEvent: onEvent);
+        };
         PigeonOverrides.cameraCharacteristics_infoSupportedHardwareLevel =
             MockCameraCharacteristicsKey();
 
@@ -2963,37 +2880,34 @@ void main() {
         const outputPath = '/temp/REC123.mp4';
         GenericsPigeonOverrides.observerNew =
             <T>({required void Function(Observer<T>, T) onChanged}) {
-              return Observer<T>.detached(onChanged: onChanged);
-            };
+          return Observer<T>.detached(onChanged: onChanged);
+        };
         PigeonOverrides.camera2CameraInfo_from =
             ({required dynamic cameraInfo}) => mockCamera2CameraInfo;
-        PigeonOverrides.systemServicesManager_new =
-            ({
-              required void Function(SystemServicesManager, String)
-              onCameraError,
-            }) {
-              final mockSystemServicesManager = MockSystemServicesManager();
-              when(
-                mockSystemServicesManager.getTempFilePath(
-                  camera.videoPrefix,
-                  '.mp4',
-                ),
-              ).thenAnswer((_) async => outputPath);
-              return mockSystemServicesManager;
-            };
-        PigeonOverrides.videoRecordEventListener_new =
-            ({
-              required void Function(VideoRecordEventListener, VideoRecordEvent)
+        PigeonOverrides.systemServicesManager_new = ({
+          required void Function(SystemServicesManager, String) onCameraError,
+        }) {
+          final mockSystemServicesManager = MockSystemServicesManager();
+          when(
+            mockSystemServicesManager.getTempFilePath(
+              camera.videoPrefix,
+              '.mp4',
+            ),
+          ).thenAnswer((_) async => outputPath);
+          return mockSystemServicesManager;
+        };
+        PigeonOverrides.videoRecordEventListener_new = ({
+          required void Function(VideoRecordEventListener, VideoRecordEvent)
               onEvent,
-            }) {
-              return VideoRecordEventListener.pigeon_detached(onEvent: onEvent);
-            };
+        }) {
+          return VideoRecordEventListener.pigeon_detached(onEvent: onEvent);
+        };
         PigeonOverrides.cameraCharacteristics_infoSupportedHardwareLevel =
             MockCameraCharacteristicsKey();
         PigeonOverrides.analyzer_new =
             ({required void Function(Analyzer, ImageProxy) analyze}) {
-              return MockAnalyzer();
-            };
+          return MockAnalyzer();
+        };
 
         const cameraId = 17;
         final imageDataCompleter = Completer<CameraImageData>();
@@ -3070,45 +2984,40 @@ void main() {
         const outputPath = '/temp/REC123.mp4';
         GenericsPigeonOverrides.observerNew =
             <T>({required void Function(Observer<T>, T) onChanged}) {
-              return Observer<T>.detached(onChanged: onChanged);
-            };
+          return Observer<T>.detached(onChanged: onChanged);
+        };
         PigeonOverrides.camera2CameraInfo_from =
             ({required dynamic cameraInfo}) => cameraInfo == initialCameraInfo
-            ? mockCamera2CameraInfo
-            : MockCamera2CameraInfo();
-        PigeonOverrides.systemServicesManager_new =
-            ({
-              required void Function(SystemServicesManager, String)
-              onCameraError,
-            }) {
-              final mockSystemServicesManager = MockSystemServicesManager();
-              when(
-                mockSystemServicesManager.getTempFilePath(
-                  camera.videoPrefix,
-                  '.mp4',
-                ),
-              ).thenAnswer((_) async => outputPath);
-              return mockSystemServicesManager;
-            };
-        PigeonOverrides.deviceOrientationManager_new =
-            ({
-              required void Function(DeviceOrientationManager, String)
+                ? mockCamera2CameraInfo
+                : MockCamera2CameraInfo();
+        PigeonOverrides.systemServicesManager_new = ({
+          required void Function(SystemServicesManager, String) onCameraError,
+        }) {
+          final mockSystemServicesManager = MockSystemServicesManager();
+          when(
+            mockSystemServicesManager.getTempFilePath(
+              camera.videoPrefix,
+              '.mp4',
+            ),
+          ).thenAnswer((_) async => outputPath);
+          return mockSystemServicesManager;
+        };
+        PigeonOverrides.deviceOrientationManager_new = ({
+          required void Function(DeviceOrientationManager, String)
               onDeviceOrientationChanged,
-            }) {
-              final mockDeviceOrientationManager =
-                  MockDeviceOrientationManager();
-              when(
-                mockDeviceOrientationManager.getDefaultDisplayRotation(),
-              ).thenAnswer((_) async => defaultTargetRotation);
-              return mockDeviceOrientationManager;
-            };
-        PigeonOverrides.videoRecordEventListener_new =
-            ({
-              required void Function(VideoRecordEventListener, VideoRecordEvent)
+        }) {
+          final mockDeviceOrientationManager = MockDeviceOrientationManager();
+          when(
+            mockDeviceOrientationManager.getDefaultDisplayRotation(),
+          ).thenAnswer((_) async => defaultTargetRotation);
+          return mockDeviceOrientationManager;
+        };
+        PigeonOverrides.videoRecordEventListener_new = ({
+          required void Function(VideoRecordEventListener, VideoRecordEvent)
               onEvent,
-            }) {
-              return VideoRecordEventListener.pigeon_detached(onEvent: onEvent);
-            };
+        }) {
+          return VideoRecordEventListener.pigeon_detached(onEvent: onEvent);
+        };
         PigeonOverrides.cameraCharacteristics_infoSupportedHardwareLevel =
             MockCameraCharacteristicsKey();
 
@@ -3243,7 +3152,8 @@ void main() {
       verifyNoMoreInteractions(recording);
     });
 
-    test('stopVideoRecording throws a camera exception if '
+    test(
+        'stopVideoRecording throws a camera exception if '
         'no recording is in progress', () async {
       final camera = AndroidCameraCameraX();
       const videoOutputPath = '/test/output/path';
@@ -3257,7 +3167,8 @@ void main() {
       }, throwsA(isA<CameraException>()));
     });
 
-    test('stopVideoRecording throws a camera exception if '
+    test(
+        'stopVideoRecording throws a camera exception if '
         'videoOutputPath is null, and sets recording to null', () async {
       final camera = AndroidCameraCameraX();
       final mockRecording = MockRecording();
@@ -3284,7 +3195,8 @@ void main() {
       expect(camera.recording, null);
     });
 
-    test('calling stopVideoRecording twice stops the recording '
+    test(
+        'calling stopVideoRecording twice stops the recording '
         'and then throws a CameraException', () async {
       final camera = AndroidCameraCameraX();
       final recording = MockRecording();
@@ -3345,7 +3257,8 @@ void main() {
       },
     );
 
-    test('setDescriptionWhileRecording changes the camera description', () async {
+    test('setDescriptionWhileRecording changes the camera description',
+        () async {
       final camera = AndroidCameraCameraX();
       final mockRecording = MockRecording();
       final mockPendingRecording = MockPendingRecording();
@@ -3384,80 +3297,74 @@ void main() {
 
       const outputPath = 'file/output.mp4';
 
-      PigeonOverrides.preview_new =
-          ({
-            ResolutionSelector? resolutionSelector,
-            int? targetRotation,
-            CameraIntegerRange? targetFpsRange,
-          }) {
-            when(
-              mockPreview.setSurfaceProvider(any),
-            ).thenAnswer((_) async => 19);
-            final testResolutionInfo = ResolutionInfo.pigeon_detached(
-              resolution: MockCameraSize(),
-            );
-            when(
-              mockPreview.surfaceProducerHandlesCropAndRotation(),
-            ).thenAnswer((_) async => false);
-            when(mockPreview.resolutionSelector).thenReturn(resolutionSelector);
-            when(
-              mockPreview.getResolutionInfo(),
-            ).thenAnswer((_) async => testResolutionInfo);
-            return mockPreview;
-          };
-      PigeonOverrides.imageCapture_new =
-          ({
-            CameraXFlashMode? flashMode,
-            ResolutionSelector? resolutionSelector,
-            int? targetRotation,
-          }) {
-            return mockImageCapture;
-          };
-      PigeonOverrides.recorder_new =
-          ({
-            int? aspectRatio,
-            QualitySelector? qualitySelector,
-            int? targetVideoEncodingBitRate,
-          }) {
-            when(
-              mockRecorder.prepareRecording(outputPath),
-            ).thenAnswer((_) async => mockPendingRecording);
-            return mockRecorder;
-          };
-      PigeonOverrides.videoCapture_withOutput =
-          ({
-            required VideoOutput videoOutput,
-            CameraIntegerRange? targetFpsRange,
-          }) {
-            return mockVideoCapture;
-          };
-      PigeonOverrides.imageAnalysis_new =
-          ({
-            int? outputImageFormat,
-            ResolutionSelector? resolutionSelector,
-            int? targetRotation,
-            CameraIntegerRange? targetFpsRange,
-          }) {
-            return mockImageAnalysis;
-          };
+      PigeonOverrides.preview_new = ({
+        ResolutionSelector? resolutionSelector,
+        int? targetRotation,
+        CameraIntegerRange? targetFpsRange,
+      }) {
+        when(
+          mockPreview.setSurfaceProvider(any),
+        ).thenAnswer((_) async => 19);
+        final testResolutionInfo = ResolutionInfo.pigeon_detached(
+          resolution: MockCameraSize(),
+        );
+        when(
+          mockPreview.surfaceProducerHandlesCropAndRotation(),
+        ).thenAnswer((_) async => false);
+        when(mockPreview.resolutionSelector).thenReturn(resolutionSelector);
+        when(
+          mockPreview.getResolutionInfo(),
+        ).thenAnswer((_) async => testResolutionInfo);
+        return mockPreview;
+      };
+      PigeonOverrides.imageCapture_new = ({
+        CameraXFlashMode? flashMode,
+        ResolutionSelector? resolutionSelector,
+        int? targetRotation,
+      }) {
+        return mockImageCapture;
+      };
+      PigeonOverrides.recorder_new = ({
+        int? aspectRatio,
+        QualitySelector? qualitySelector,
+        int? targetVideoEncodingBitRate,
+      }) {
+        when(
+          mockRecorder.prepareRecording(outputPath),
+        ).thenAnswer((_) async => mockPendingRecording);
+        return mockRecorder;
+      };
+      PigeonOverrides.videoCapture_withOutput = ({
+        required VideoOutput videoOutput,
+        CameraIntegerRange? targetFpsRange,
+      }) {
+        return mockVideoCapture;
+      };
+      PigeonOverrides.imageAnalysis_new = ({
+        int? outputImageFormat,
+        ResolutionSelector? resolutionSelector,
+        int? targetRotation,
+        CameraIntegerRange? targetFpsRange,
+      }) {
+        return mockImageAnalysis;
+      };
       PigeonOverrides.cameraSelector_new =
           ({LensFacing? requireLensFacing, dynamic cameraInfoForFilter}) {
-            if (cameraInfoForFilter == mockFrontCameraInfo) {
-              return mockFrontCameraSelector;
-            }
-            return mockBackCameraSelector;
-          };
-      PigeonOverrides.deviceOrientationManager_new =
-          ({
-            required void Function(DeviceOrientationManager, String)
+        if (cameraInfoForFilter == mockFrontCameraInfo) {
+          return mockFrontCameraSelector;
+        }
+        return mockBackCameraSelector;
+      };
+      PigeonOverrides.deviceOrientationManager_new = ({
+        required void Function(DeviceOrientationManager, String)
             onDeviceOrientationChanged,
-          }) {
-            final manager = MockDeviceOrientationManager();
-            when(manager.getUiOrientation()).thenAnswer((_) async {
-              return 'PORTRAIT_UP';
-            });
-            return manager;
-          };
+      }) {
+        final manager = MockDeviceOrientationManager();
+        when(manager.getUiOrientation()).thenAnswer((_) async {
+          return 'PORTRAIT_UP';
+        });
+        return manager;
+      };
       PigeonOverrides.camera2CameraInfo_from = ({required dynamic cameraInfo}) {
         final camera2cameraInfo = MockCamera2CameraInfo();
         var cameraId = '';
@@ -3476,28 +3383,26 @@ void main() {
           mockCameraCharacteristicsKey;
       GenericsPigeonOverrides.observerNew =
           <T>({required void Function(Observer<T>, T) onChanged}) {
-            return Observer<T>.detached(onChanged: onChanged);
-          };
-      PigeonOverrides.systemServicesManager_new =
-          ({
-            required void Function(SystemServicesManager, String) onCameraError,
-          }) {
-            final mockSystemServicesManager = MockSystemServicesManager();
-            when(
-              mockSystemServicesManager.getTempFilePath(
-                camera.videoPrefix,
-                '.mp4',
-              ),
-            ).thenAnswer((_) async => outputPath);
-            return mockSystemServicesManager;
-          };
-      PigeonOverrides.videoRecordEventListener_new =
-          ({
-            required void Function(VideoRecordEventListener, VideoRecordEvent)
+        return Observer<T>.detached(onChanged: onChanged);
+      };
+      PigeonOverrides.systemServicesManager_new = ({
+        required void Function(SystemServicesManager, String) onCameraError,
+      }) {
+        final mockSystemServicesManager = MockSystemServicesManager();
+        when(
+          mockSystemServicesManager.getTempFilePath(
+            camera.videoPrefix,
+            '.mp4',
+          ),
+        ).thenAnswer((_) async => outputPath);
+        return mockSystemServicesManager;
+      };
+      PigeonOverrides.videoRecordEventListener_new = ({
+        required void Function(VideoRecordEventListener, VideoRecordEvent)
             onEvent,
-          }) {
-            return VideoRecordEventListener.pigeon_detached(onEvent: onEvent);
-          };
+      }) {
+        return VideoRecordEventListener.pigeon_detached(onEvent: onEvent);
+      };
       PigeonOverrides.cameraCharacteristics_infoSupportedHardwareLevel =
           MockCameraCharacteristicsKey();
 
@@ -3611,7 +3516,8 @@ void main() {
       ).called(1);
     });
 
-    test('setDescriptionWhileRecording does not resume paused preview', () async {
+    test('setDescriptionWhileRecording does not resume paused preview',
+        () async {
       final camera = AndroidCameraCameraX();
       final mockRecording = MockRecording();
       final mockPendingRecording = MockPendingRecording();
@@ -3647,80 +3553,74 @@ void main() {
 
       const outputPath = 'file/output.mp4';
 
-      PigeonOverrides.preview_new =
-          ({
-            ResolutionSelector? resolutionSelector,
-            int? targetRotation,
-            CameraIntegerRange? targetFpsRange,
-          }) {
-            when(
-              mockPreview.setSurfaceProvider(any),
-            ).thenAnswer((_) async => 19);
-            final testResolutionInfo = ResolutionInfo.pigeon_detached(
-              resolution: MockCameraSize(),
-            );
-            when(
-              mockPreview.surfaceProducerHandlesCropAndRotation(),
-            ).thenAnswer((_) async => false);
-            when(mockPreview.resolutionSelector).thenReturn(resolutionSelector);
-            when(
-              mockPreview.getResolutionInfo(),
-            ).thenAnswer((_) async => testResolutionInfo);
-            return mockPreview;
-          };
-      PigeonOverrides.imageCapture_new =
-          ({
-            CameraXFlashMode? flashMode,
-            ResolutionSelector? resolutionSelector,
-            int? targetRotation,
-          }) {
-            return mockImageCapture;
-          };
-      PigeonOverrides.recorder_new =
-          ({
-            int? aspectRatio,
-            QualitySelector? qualitySelector,
-            int? targetVideoEncodingBitRate,
-          }) {
-            when(
-              mockRecorder.prepareRecording(outputPath),
-            ).thenAnswer((_) async => mockPendingRecording);
-            return mockRecorder;
-          };
-      PigeonOverrides.videoCapture_withOutput =
-          ({
-            required VideoOutput videoOutput,
-            CameraIntegerRange? targetFpsRange,
-          }) {
-            return mockVideoCapture;
-          };
-      PigeonOverrides.imageAnalysis_new =
-          ({
-            int? outputImageFormat,
-            ResolutionSelector? resolutionSelector,
-            int? targetRotation,
-            CameraIntegerRange? targetFpsRange,
-          }) {
-            return mockImageAnalysis;
-          };
+      PigeonOverrides.preview_new = ({
+        ResolutionSelector? resolutionSelector,
+        int? targetRotation,
+        CameraIntegerRange? targetFpsRange,
+      }) {
+        when(
+          mockPreview.setSurfaceProvider(any),
+        ).thenAnswer((_) async => 19);
+        final testResolutionInfo = ResolutionInfo.pigeon_detached(
+          resolution: MockCameraSize(),
+        );
+        when(
+          mockPreview.surfaceProducerHandlesCropAndRotation(),
+        ).thenAnswer((_) async => false);
+        when(mockPreview.resolutionSelector).thenReturn(resolutionSelector);
+        when(
+          mockPreview.getResolutionInfo(),
+        ).thenAnswer((_) async => testResolutionInfo);
+        return mockPreview;
+      };
+      PigeonOverrides.imageCapture_new = ({
+        CameraXFlashMode? flashMode,
+        ResolutionSelector? resolutionSelector,
+        int? targetRotation,
+      }) {
+        return mockImageCapture;
+      };
+      PigeonOverrides.recorder_new = ({
+        int? aspectRatio,
+        QualitySelector? qualitySelector,
+        int? targetVideoEncodingBitRate,
+      }) {
+        when(
+          mockRecorder.prepareRecording(outputPath),
+        ).thenAnswer((_) async => mockPendingRecording);
+        return mockRecorder;
+      };
+      PigeonOverrides.videoCapture_withOutput = ({
+        required VideoOutput videoOutput,
+        CameraIntegerRange? targetFpsRange,
+      }) {
+        return mockVideoCapture;
+      };
+      PigeonOverrides.imageAnalysis_new = ({
+        int? outputImageFormat,
+        ResolutionSelector? resolutionSelector,
+        int? targetRotation,
+        CameraIntegerRange? targetFpsRange,
+      }) {
+        return mockImageAnalysis;
+      };
       PigeonOverrides.cameraSelector_new =
           ({LensFacing? requireLensFacing, dynamic cameraInfoForFilter}) {
-            if (cameraInfoForFilter == mockFrontCameraInfo) {
-              return mockFrontCameraSelector;
-            }
-            return mockBackCameraSelector;
-          };
-      PigeonOverrides.deviceOrientationManager_new =
-          ({
-            required void Function(DeviceOrientationManager, String)
+        if (cameraInfoForFilter == mockFrontCameraInfo) {
+          return mockFrontCameraSelector;
+        }
+        return mockBackCameraSelector;
+      };
+      PigeonOverrides.deviceOrientationManager_new = ({
+        required void Function(DeviceOrientationManager, String)
             onDeviceOrientationChanged,
-          }) {
-            final manager = MockDeviceOrientationManager();
-            when(manager.getUiOrientation()).thenAnswer((_) async {
-              return 'PORTRAIT_UP';
-            });
-            return manager;
-          };
+      }) {
+        final manager = MockDeviceOrientationManager();
+        when(manager.getUiOrientation()).thenAnswer((_) async {
+          return 'PORTRAIT_UP';
+        });
+        return manager;
+      };
       PigeonOverrides.camera2CameraInfo_from = ({required dynamic cameraInfo}) {
         final camera2cameraInfo = MockCamera2CameraInfo();
         var cameraId = '';
@@ -3739,28 +3639,26 @@ void main() {
           mockCameraCharacteristicsKey;
       GenericsPigeonOverrides.observerNew =
           <T>({required void Function(Observer<T>, T) onChanged}) {
-            return Observer<T>.detached(onChanged: onChanged);
-          };
-      PigeonOverrides.systemServicesManager_new =
-          ({
-            required void Function(SystemServicesManager, String) onCameraError,
-          }) {
-            final mockSystemServicesManager = MockSystemServicesManager();
-            when(
-              mockSystemServicesManager.getTempFilePath(
-                camera.videoPrefix,
-                '.mp4',
-              ),
-            ).thenAnswer((_) async => outputPath);
-            return mockSystemServicesManager;
-          };
-      PigeonOverrides.videoRecordEventListener_new =
-          ({
-            required void Function(VideoRecordEventListener, VideoRecordEvent)
+        return Observer<T>.detached(onChanged: onChanged);
+      };
+      PigeonOverrides.systemServicesManager_new = ({
+        required void Function(SystemServicesManager, String) onCameraError,
+      }) {
+        final mockSystemServicesManager = MockSystemServicesManager();
+        when(
+          mockSystemServicesManager.getTempFilePath(
+            camera.videoPrefix,
+            '.mp4',
+          ),
+        ).thenAnswer((_) async => outputPath);
+        return mockSystemServicesManager;
+      };
+      PigeonOverrides.videoRecordEventListener_new = ({
+        required void Function(VideoRecordEventListener, VideoRecordEvent)
             onEvent,
-          }) {
-            return VideoRecordEventListener.pigeon_detached(onEvent: onEvent);
-          };
+      }) {
+        return VideoRecordEventListener.pigeon_detached(onEvent: onEvent);
+      };
       PigeonOverrides.cameraCharacteristics_infoSupportedHardwareLevel =
           MockCameraCharacteristicsKey();
 
@@ -3852,14 +3750,13 @@ void main() {
       // Tell plugin to create detached camera state observers and mock systemServicesManager.
       GenericsPigeonOverrides.observerNew =
           <T>({required void Function(Observer<T>, T) onChanged}) {
-            return Observer<T>.detached(onChanged: onChanged);
-          };
-      PigeonOverrides.systemServicesManager_new =
-          ({
-            required void Function(SystemServicesManager, String) onCameraError,
-          }) {
-            return MockSystemServicesManager();
-          };
+        return Observer<T>.detached(onChanged: onChanged);
+      };
+      PigeonOverrides.systemServicesManager_new = ({
+        required void Function(SystemServicesManager, String) onCameraError,
+      }) {
+        return MockSystemServicesManager();
+      };
 
       when(
         mockProcessCameraProvider.isBound(camera.imageCapture),
@@ -3899,23 +3796,21 @@ void main() {
       camera.processCameraProvider = mockProcessCameraProvider;
 
       // Tell plugin to mock call to get current photo orientation and systemServicesManager.
-      PigeonOverrides.deviceOrientationManager_new =
-          ({
-            required void Function(DeviceOrientationManager, String)
+      PigeonOverrides.deviceOrientationManager_new = ({
+        required void Function(DeviceOrientationManager, String)
             onDeviceOrientationChanged,
-          }) {
-            final mockDeviceOrientationManager = MockDeviceOrientationManager();
-            when(
-              mockDeviceOrientationManager.getDefaultDisplayRotation(),
-            ).thenAnswer((_) async => defaultTargetRotation);
-            return mockDeviceOrientationManager;
-          };
-      PigeonOverrides.systemServicesManager_new =
-          ({
-            required void Function(SystemServicesManager, String) onCameraError,
-          }) {
-            return MockSystemServicesManager();
-          };
+      }) {
+        final mockDeviceOrientationManager = MockDeviceOrientationManager();
+        when(
+          mockDeviceOrientationManager.getDefaultDisplayRotation(),
+        ).thenAnswer((_) async => defaultTargetRotation);
+        return mockDeviceOrientationManager;
+      };
+      PigeonOverrides.systemServicesManager_new = ({
+        required void Function(SystemServicesManager, String) onCameraError,
+      }) {
+        return MockSystemServicesManager();
+      };
 
       when(
         mockProcessCameraProvider.isBound(camera.imageCapture),
@@ -3967,12 +3862,11 @@ void main() {
       camera.captureOrientationLocked = true;
 
       // Tell plugin to mock call to get systemServicesManager.
-      PigeonOverrides.systemServicesManager_new =
-          ({
-            required void Function(SystemServicesManager, String) onCameraError,
-          }) {
-            return MockSystemServicesManager();
-          };
+      PigeonOverrides.systemServicesManager_new = ({
+        required void Function(SystemServicesManager, String) onCameraError,
+      }) {
+        return MockSystemServicesManager();
+      };
 
       when(
         mockProcessCameraProvider.isBound(camera.imageCapture),
@@ -4001,12 +3895,11 @@ void main() {
       camera.processCameraProvider = mockProcessCameraProvider;
 
       // Tell plugin to mock call to get current photo orientation and systemServicesManager.
-      PigeonOverrides.systemServicesManager_new =
-          ({
-            required void Function(SystemServicesManager, String) onCameraError,
-          }) {
-            return MockSystemServicesManager();
-          };
+      PigeonOverrides.systemServicesManager_new = ({
+        required void Function(SystemServicesManager, String) onCameraError,
+      }) {
+        return MockSystemServicesManager();
+      };
 
       when(
         mockProcessCameraProvider.isBound(camera.imageCapture),
@@ -4240,8 +4133,8 @@ void main() {
       // Tell plugin to create detached Analyzer for testing.
       PigeonOverrides.analyzer_new =
           ({required void Function(Analyzer, ImageProxy) analyze}) {
-            return Analyzer.pigeon_detached(analyze: analyze);
-          };
+        return Analyzer.pigeon_detached(analyze: analyze);
+      };
 
       // Set directly for test versus calling createCamera.
       camera.processCameraProvider = mockProcessCameraProvider;
@@ -4265,8 +4158,8 @@ void main() {
       ).thenAnswer((_) async => MockLiveCameraState());
 
       final CameraImageData mockCameraImageData = MockCameraImageData();
-      final Stream<CameraImageData> imageStream = camera
-          .onStreamedFrameAvailable(cameraId);
+      final Stream<CameraImageData> imageStream =
+          camera.onStreamedFrameAvailable(cameraId);
       final streamQueue = StreamQueue<CameraImageData>(imageStream);
 
       camera.cameraImageDataStreamController!.add(mockCameraImageData);
@@ -4286,8 +4179,8 @@ void main() {
       // Tell plugin to create detached Analyzer for testing.
       PigeonOverrides.analyzer_new =
           ({required void Function(Analyzer, ImageProxy) analyze}) {
-            return Analyzer.pigeon_detached(analyze: analyze);
-          };
+        return Analyzer.pigeon_detached(analyze: analyze);
+      };
 
       // Set directly for test versus calling createCamera.
       camera.processCameraProvider = mockProcessCameraProvider;
@@ -4302,8 +4195,8 @@ void main() {
       ).thenAnswer((_) async => true);
 
       final CameraImageData mockCameraImageData = MockCameraImageData();
-      final Stream<CameraImageData> imageStream = camera
-          .onStreamedFrameAvailable(cameraId);
+      final Stream<CameraImageData> imageStream =
+          camera.onStreamedFrameAvailable(cameraId);
 
       // Listen to image stream.
       final StreamSubscription<CameraImageData> imageStreamSubscription =
@@ -4311,8 +4204,8 @@ void main() {
 
       // Cancel subscription to image stream.
       await imageStreamSubscription.cancel();
-      final Stream<CameraImageData> imageStream2 = camera
-          .onStreamedFrameAvailable(cameraId);
+      final Stream<CameraImageData> imageStream2 =
+          camera.onStreamedFrameAvailable(cameraId);
 
       // Listen to image stream again.
       final streamQueue = StreamQueue<CameraImageData>(imageStream2);
@@ -4347,12 +4240,12 @@ void main() {
       // Tell plugin to create detached Analyzer for testing.
       PigeonOverrides.analyzer_new =
           ({required void Function(Analyzer, ImageProxy) analyze}) {
-            return Analyzer.pigeon_detached(analyze: analyze);
-          };
+        return Analyzer.pigeon_detached(analyze: analyze);
+      };
       GenericsPigeonOverrides.observerNew =
           <T>({required void Function(Observer<T>, T) onChanged}) {
-            return Observer<T>.detached(onChanged: onChanged);
-          };
+        return Observer<T>.detached(onChanged: onChanged);
+      };
 
       // Set directly for test versus calling createCamera.
       camera.processCameraProvider = mockProcessCameraProvider;
@@ -4386,17 +4279,17 @@ void main() {
 
       final imageDataCompleter = Completer<CameraImageData>();
       final StreamSubscription<CameraImageData>
-      onStreamedFrameAvailableSubscription = camera
-          .onStreamedFrameAvailable(cameraId)
-          .listen((CameraImageData imageData) {
-            imageDataCompleter.complete(imageData);
-          });
+          onStreamedFrameAvailableSubscription = camera
+              .onStreamedFrameAvailable(cameraId)
+              .listen((CameraImageData imageData) {
+        imageDataCompleter.complete(imageData);
+      });
 
       // Test ImageAnalysis use case is bound to ProcessCameraProvider.
       await untilCalled(mockImageAnalysis.setAnalyzer(any));
-      final capturedAnalyzer =
-          verify(mockImageAnalysis.setAnalyzer(captureAny)).captured.single
-              as Analyzer;
+      final capturedAnalyzer = verify(mockImageAnalysis.setAnalyzer(captureAny))
+          .captured
+          .single as Analyzer;
 
       capturedAnalyzer.analyze(MockAnalyzer(), mockImageProxy);
 
@@ -4443,13 +4336,13 @@ void main() {
         newAnalyzer: ({required void Function(Analyzer, ImageProxy) analyze}) {
           return Analyzer.pigeon_detached(analyze: analyze);
         },
-        newImageAnalysis:
-            ({
-              int? outputImageFormat,
-              ResolutionSelector? resolutionSelector,
-              int? targetRotation,
-              CameraIntegerRange? targetFpsRange,
-            }) => mockImageAnalysis,
+        newImageAnalysis: ({
+          int? outputImageFormat,
+          ResolutionSelector? resolutionSelector,
+          int? targetRotation,
+          CameraIntegerRange? targetFpsRange,
+        }) =>
+            mockImageAnalysis,
         getNv21BufferImageProxyUtils:
             (int imageWidth, int imageHeight, List<PlaneProxy> planes) =>
                 Future<Uint8List>.value(testNv21Buffer),
@@ -4478,13 +4371,13 @@ void main() {
       final StreamSubscription<CameraImageData> subscription = camera
           .onStreamedFrameAvailable(cameraId)
           .listen((CameraImageData imageData) {
-            imageDataCompleter.complete(imageData);
-          });
+        imageDataCompleter.complete(imageData);
+      });
 
       await untilCalled(mockImageAnalysis.setAnalyzer(any));
-      final capturedAnalyzer =
-          verify(mockImageAnalysis.setAnalyzer(captureAny)).captured.single
-              as Analyzer;
+      final capturedAnalyzer = verify(mockImageAnalysis.setAnalyzer(captureAny))
+          .captured
+          .single as Analyzer;
       capturedAnalyzer.analyze(MockAnalyzer(), mockImageProxy);
 
       final CameraImageData imageData = await imageDataCompleter.future;
@@ -4514,9 +4407,9 @@ void main() {
       camera.captureOrientationLocked = true;
 
       // Tell plugin to create a detached analyzer for testing purposes.
-      PigeonOverrides.analyzer_new =
-          ({required void Function(Analyzer, ImageProxy) analyze}) =>
-              MockAnalyzer();
+      PigeonOverrides.analyzer_new = (
+              {required void Function(Analyzer, ImageProxy) analyze}) =>
+          MockAnalyzer();
 
       when(
         mockProcessCameraProvider.isBound(mockImageAnalysis),
@@ -4547,20 +4440,19 @@ void main() {
 
       // Tell plugin to create a detached analyzer for testing purposes and mock
       // call to get current photo orientation.
-      PigeonOverrides.analyzer_new =
-          ({required void Function(Analyzer, ImageProxy) analyze}) =>
-              MockAnalyzer();
-      PigeonOverrides.deviceOrientationManager_new =
-          ({
-            required void Function(DeviceOrientationManager, String)
+      PigeonOverrides.analyzer_new = (
+              {required void Function(Analyzer, ImageProxy) analyze}) =>
+          MockAnalyzer();
+      PigeonOverrides.deviceOrientationManager_new = ({
+        required void Function(DeviceOrientationManager, String)
             onDeviceOrientationChanged,
-          }) {
-            final manager = MockDeviceOrientationManager();
-            when(manager.getDefaultDisplayRotation()).thenAnswer((_) async {
-              return defaultTargetRotation;
-            });
-            return manager;
-          };
+      }) {
+        final manager = MockDeviceOrientationManager();
+        when(manager.getDefaultDisplayRotation()).thenAnswer((_) async {
+          return defaultTargetRotation;
+        });
+        return manager;
+      };
 
       when(
         mockProcessCameraProvider.isBound(mockImageAnalysis),
@@ -4680,21 +4572,21 @@ void main() {
       // Tell plugin to create detached Camera2CameraControl and
       // CaptureRequestOptions instances for testing.
       final controlAELockKey = CaptureRequestKey.pigeon_detached();
-      PigeonOverrides.camera2CameraControl_from =
-          ({required CameraControl cameraControl}) =>
-              cameraControl == mockCameraControl
+      PigeonOverrides.camera2CameraControl_from = (
+              {required CameraControl cameraControl}) =>
+          cameraControl == mockCameraControl
               ? mockCamera2CameraControl
               : Camera2CameraControl.pigeon_detached();
       PigeonOverrides.captureRequestOptions_new =
           ({required Map<CaptureRequestKey, Object?> options}) {
-            final mockCaptureRequestOptions = MockCaptureRequestOptions();
-            options.forEach((CaptureRequestKey key, Object? value) {
-              when(
-                mockCaptureRequestOptions.getCaptureRequestOption(key),
-              ).thenAnswer((_) async => value);
-            });
-            return mockCaptureRequestOptions;
-          };
+        final mockCaptureRequestOptions = MockCaptureRequestOptions();
+        options.forEach((CaptureRequestKey key, Object? value) {
+          when(
+            mockCaptureRequestOptions.getCaptureRequestOption(key),
+          ).thenAnswer((_) async => value);
+        });
+        return mockCaptureRequestOptions;
+      };
       PigeonOverrides.captureRequest_controlAELock = controlAELockKey;
 
       // Test auto mode.
@@ -4754,12 +4646,12 @@ void main() {
       MeteringMode? actionBuilderMeteringMode;
       MeteringPoint? actionBuilderMeteringPoint;
       setUpOverridesForExposureAndFocus(
-        withModeFocusMeteringActionBuilder:
-            ({required MeteringMode mode, required MeteringPoint point}) {
-              actionBuilderMeteringMode = mode;
-              actionBuilderMeteringPoint = point;
-              return mockActionBuilder;
-            },
+        withModeFocusMeteringActionBuilder: (
+            {required MeteringMode mode, required MeteringPoint point}) {
+          actionBuilderMeteringMode = mode;
+          actionBuilderMeteringPoint = point;
+          return mockActionBuilder;
+        },
       );
 
       // Verify nothing happens if no current focus and metering action has been
@@ -4850,24 +4742,23 @@ void main() {
         ),
       );
       setUpOverridesForExposureAndFocus(
-        newDisplayOrientedMeteringPointFactory:
-            ({
-              required dynamic cameraInfo,
-              required double width,
-              required double height,
-            }) {
-              final mockFactory = MockDisplayOrientedMeteringPointFactory();
-              when(
-                mockFactory.createPoint(exposurePointX, exposurePointY),
-              ).thenAnswer((_) async => createdMeteringPoint);
-              return mockFactory;
-            },
-        withModeFocusMeteringActionBuilder:
-            ({required MeteringMode mode, required MeteringPoint point}) {
-              actionBuilderMeteringMode = mode;
-              actionBuilderMeteringPoint = point;
-              return mockActionBuilder;
-            },
+        newDisplayOrientedMeteringPointFactory: ({
+          required dynamic cameraInfo,
+          required double width,
+          required double height,
+        }) {
+          final mockFactory = MockDisplayOrientedMeteringPointFactory();
+          when(
+            mockFactory.createPoint(exposurePointX, exposurePointY),
+          ).thenAnswer((_) async => createdMeteringPoint);
+          return mockFactory;
+        },
+        withModeFocusMeteringActionBuilder: (
+            {required MeteringMode mode, required MeteringPoint point}) {
+          actionBuilderMeteringMode = mode;
+          actionBuilderMeteringPoint = point;
+          return mockActionBuilder;
+        },
       );
 
       // Verify current auto-exposure metering point is removed if previously set.
@@ -4951,24 +4842,23 @@ void main() {
         ),
       );
       setUpOverridesForExposureAndFocus(
-        newDisplayOrientedMeteringPointFactory:
-            ({
-              required dynamic cameraInfo,
-              required double width,
-              required double height,
-            }) {
-              final mockFactory = MockDisplayOrientedMeteringPointFactory();
-              when(
-                mockFactory.createPoint(exposurePointX, exposurePointY),
-              ).thenAnswer((_) async => createdMeteringPoint);
-              return mockFactory;
-            },
-        withModeFocusMeteringActionBuilder:
-            ({required MeteringMode mode, required MeteringPoint point}) {
-              actionBuilderMeteringMode = mode;
-              actionBuilderMeteringPoint = point;
-              return mockActionBuilder;
-            },
+        newDisplayOrientedMeteringPointFactory: ({
+          required dynamic cameraInfo,
+          required double width,
+          required double height,
+        }) {
+          final mockFactory = MockDisplayOrientedMeteringPointFactory();
+          when(
+            mockFactory.createPoint(exposurePointX, exposurePointY),
+          ).thenAnswer((_) async => createdMeteringPoint);
+          return mockFactory;
+        },
+        withModeFocusMeteringActionBuilder: (
+            {required MeteringMode mode, required MeteringPoint point}) {
+          actionBuilderMeteringMode = mode;
+          actionBuilderMeteringPoint = point;
+          return mockActionBuilder;
+        },
       );
 
       await camera.setExposurePoint(cameraId, exposurePoint);
@@ -5193,12 +5083,12 @@ void main() {
       MeteringMode? actionBuilderMeteringMode;
       MeteringPoint? actionBuilderMeteringPoint;
       setUpOverridesForExposureAndFocus(
-        withModeFocusMeteringActionBuilder:
-            ({required MeteringMode mode, required MeteringPoint point}) {
-              actionBuilderMeteringMode = mode;
-              actionBuilderMeteringPoint = point;
-              return mockActionBuilder;
-            },
+        withModeFocusMeteringActionBuilder: (
+            {required MeteringMode mode, required MeteringPoint point}) {
+          actionBuilderMeteringMode = mode;
+          actionBuilderMeteringPoint = point;
+          return mockActionBuilder;
+        },
       );
 
       // Verify nothing happens if no current focus and metering action has been
@@ -5289,24 +5179,23 @@ void main() {
         ),
       );
       setUpOverridesForExposureAndFocus(
-        newDisplayOrientedMeteringPointFactory:
-            ({
-              required dynamic cameraInfo,
-              required double width,
-              required double height,
-            }) {
-              final mockFactory = MockDisplayOrientedMeteringPointFactory();
-              when(
-                mockFactory.createPoint(focusPointX, focusPointY),
-              ).thenAnswer((_) async => createdMeteringPoint);
-              return mockFactory;
-            },
-        withModeFocusMeteringActionBuilder:
-            ({required MeteringMode mode, required MeteringPoint point}) {
-              actionBuilderMeteringMode = mode;
-              actionBuilderMeteringPoint = point;
-              return mockActionBuilder;
-            },
+        newDisplayOrientedMeteringPointFactory: ({
+          required dynamic cameraInfo,
+          required double width,
+          required double height,
+        }) {
+          final mockFactory = MockDisplayOrientedMeteringPointFactory();
+          when(
+            mockFactory.createPoint(focusPointX, focusPointY),
+          ).thenAnswer((_) async => createdMeteringPoint);
+          return mockFactory;
+        },
+        withModeFocusMeteringActionBuilder: (
+            {required MeteringMode mode, required MeteringPoint point}) {
+          actionBuilderMeteringMode = mode;
+          actionBuilderMeteringPoint = point;
+          return mockActionBuilder;
+        },
       );
 
       // Verify current auto-exposure metering point is removed if previously set.
@@ -5389,24 +5278,23 @@ void main() {
         ),
       );
       setUpOverridesForExposureAndFocus(
-        newDisplayOrientedMeteringPointFactory:
-            ({
-              required dynamic cameraInfo,
-              required double width,
-              required double height,
-            }) {
-              final mockFactory = MockDisplayOrientedMeteringPointFactory();
-              when(
-                mockFactory.createPoint(focusPointX, focusPointY),
-              ).thenAnswer((_) async => createdMeteringPoint);
-              return mockFactory;
-            },
-        withModeFocusMeteringActionBuilder:
-            ({required MeteringMode mode, required MeteringPoint point}) {
-              actionBuilderMeteringMode = mode;
-              actionBuilderMeteringPoint = point;
-              return mockActionBuilder;
-            },
+        newDisplayOrientedMeteringPointFactory: ({
+          required dynamic cameraInfo,
+          required double width,
+          required double height,
+        }) {
+          final mockFactory = MockDisplayOrientedMeteringPointFactory();
+          when(
+            mockFactory.createPoint(focusPointX, focusPointY),
+          ).thenAnswer((_) async => createdMeteringPoint);
+          return mockFactory;
+        },
+        withModeFocusMeteringActionBuilder: (
+            {required MeteringMode mode, required MeteringPoint point}) {
+          actionBuilderMeteringMode = mode;
+          actionBuilderMeteringPoint = point;
+          return mockActionBuilder;
+        },
       );
 
       await camera.setFocusPoint(cameraId, focusPoint);
@@ -5537,29 +5425,28 @@ void main() {
       setUpOverridesForSettingFocusandExposurePoints(
         mockCameraControl,
         mockCamera2CameraControl,
-        newDisplayOrientedMeteringPointFactory:
-            ({
-              required dynamic cameraInfo,
-              required double width,
-              required double height,
-            }) {
-              final mockFactory = MockDisplayOrientedMeteringPointFactory();
-              when(
-                mockFactory.createPoint(exposurePointX, exposurePointY),
-              ).thenAnswer((_) async {
-                final createdMeteringPoint = MeteringPoint.pigeon_detached();
-                createdMeteringPoints.add(createdMeteringPoint);
-                return createdMeteringPoint;
-              });
-              when(mockFactory.createPointWithSize(0.5, 0.5, 1)).thenAnswer((
-                _,
-              ) async {
-                final createdMeteringPoint = MeteringPoint.pigeon_detached();
-                createdMeteringPoints.add(createdMeteringPoint);
-                return createdMeteringPoint;
-              });
-              return mockFactory;
-            },
+        newDisplayOrientedMeteringPointFactory: ({
+          required dynamic cameraInfo,
+          required double width,
+          required double height,
+        }) {
+          final mockFactory = MockDisplayOrientedMeteringPointFactory();
+          when(
+            mockFactory.createPoint(exposurePointX, exposurePointY),
+          ).thenAnswer((_) async {
+            final createdMeteringPoint = MeteringPoint.pigeon_detached();
+            createdMeteringPoints.add(createdMeteringPoint);
+            return createdMeteringPoint;
+          });
+          when(mockFactory.createPointWithSize(0.5, 0.5, 1)).thenAnswer((
+            _,
+          ) async {
+            final createdMeteringPoint = MeteringPoint.pigeon_detached();
+            createdMeteringPoints.add(createdMeteringPoint);
+            return createdMeteringPoint;
+          });
+          return mockFactory;
+        },
       );
 
       // Make setting focus and metering action successful for test.
@@ -6185,13 +6072,13 @@ void main() {
       camera.captureOrientationLocked = true;
 
       // Tell plugin to create a detached analyzer for testing purposes.
-      PigeonOverrides.analyzer_new =
-          ({required void Function(Analyzer, ImageProxy) analyze}) =>
-              MockAnalyzer();
+      PigeonOverrides.analyzer_new = (
+              {required void Function(Analyzer, ImageProxy) analyze}) =>
+          MockAnalyzer();
       GenericsPigeonOverrides.observerNew =
           <T>({required void Function(Observer<T>, T) onChanged}) {
-            return Observer<T>.detached(onChanged: onChanged);
-          };
+        return Observer<T>.detached(onChanged: onChanged);
+      };
 
       when(
         mockProcessCameraProvider.isBound(mockImageAnalysis),
@@ -6249,34 +6136,32 @@ void main() {
       const outputPath = '/temp/REC123.mp4';
       GenericsPigeonOverrides.observerNew =
           <T>({required void Function(Observer<T>, T) onChanged}) {
-            return Observer<T>.detached(onChanged: onChanged);
-          };
+        return Observer<T>.detached(onChanged: onChanged);
+      };
       GenericsPigeonOverrides.observerNew =
           <T>({required void Function(Observer<T>, T) onChanged}) {
-            return Observer<T>.detached(onChanged: onChanged);
-          };
+        return Observer<T>.detached(onChanged: onChanged);
+      };
       PigeonOverrides.camera2CameraInfo_from =
           ({required dynamic cameraInfo}) => mockCamera2CameraInfo;
-      PigeonOverrides.systemServicesManager_new =
-          ({
-            required void Function(SystemServicesManager, String) onCameraError,
-          }) {
-            final mockSystemServicesManager = MockSystemServicesManager();
-            when(
-              mockSystemServicesManager.getTempFilePath(
-                camera.videoPrefix,
-                '.mp4',
-              ),
-            ).thenAnswer((_) async => outputPath);
-            return mockSystemServicesManager;
-          };
-      PigeonOverrides.videoRecordEventListener_new =
-          ({
-            required void Function(VideoRecordEventListener, VideoRecordEvent)
+      PigeonOverrides.systemServicesManager_new = ({
+        required void Function(SystemServicesManager, String) onCameraError,
+      }) {
+        final mockSystemServicesManager = MockSystemServicesManager();
+        when(
+          mockSystemServicesManager.getTempFilePath(
+            camera.videoPrefix,
+            '.mp4',
+          ),
+        ).thenAnswer((_) async => outputPath);
+        return mockSystemServicesManager;
+      };
+      PigeonOverrides.videoRecordEventListener_new = ({
+        required void Function(VideoRecordEventListener, VideoRecordEvent)
             onEvent,
-          }) {
-            return VideoRecordEventListener.pigeon_detached(onEvent: onEvent);
-          };
+      }) {
+        return VideoRecordEventListener.pigeon_detached(onEvent: onEvent);
+      };
       PigeonOverrides.cameraCharacteristics_infoSupportedHardwareLevel =
           MockCameraCharacteristicsKey();
 
@@ -6357,30 +6242,28 @@ void main() {
       const outputPath = '/temp/REC123.mp4';
       GenericsPigeonOverrides.observerNew =
           <T>({required void Function(Observer<T>, T) onChanged}) {
-            return Observer<T>.detached(onChanged: onChanged);
-          };
+        return Observer<T>.detached(onChanged: onChanged);
+      };
       PigeonOverrides.camera2CameraInfo_from =
           ({required dynamic cameraInfo}) => mockCamera2CameraInfo;
-      PigeonOverrides.systemServicesManager_new =
-          ({
-            required void Function(SystemServicesManager, String) onCameraError,
-          }) {
-            final mockSystemServicesManager = MockSystemServicesManager();
-            when(
-              mockSystemServicesManager.getTempFilePath(
-                camera.videoPrefix,
-                '.mp4',
-              ),
-            ).thenAnswer((_) async => outputPath);
-            return mockSystemServicesManager;
-          };
-      PigeonOverrides.videoRecordEventListener_new =
-          ({
-            required void Function(VideoRecordEventListener, VideoRecordEvent)
+      PigeonOverrides.systemServicesManager_new = ({
+        required void Function(SystemServicesManager, String) onCameraError,
+      }) {
+        final mockSystemServicesManager = MockSystemServicesManager();
+        when(
+          mockSystemServicesManager.getTempFilePath(
+            camera.videoPrefix,
+            '.mp4',
+          ),
+        ).thenAnswer((_) async => outputPath);
+        return mockSystemServicesManager;
+      };
+      PigeonOverrides.videoRecordEventListener_new = ({
+        required void Function(VideoRecordEventListener, VideoRecordEvent)
             onEvent,
-          }) {
-            return VideoRecordEventListener.pigeon_detached(onEvent: onEvent);
-          };
+      }) {
+        return VideoRecordEventListener.pigeon_detached(onEvent: onEvent);
+      };
       PigeonOverrides.cameraCharacteristics_infoSupportedHardwareLevel =
           MockCameraCharacteristicsKey();
 
@@ -6461,30 +6344,28 @@ void main() {
       const outputPath = '/temp/REC123.mp4';
       GenericsPigeonOverrides.observerNew =
           <T>({required void Function(Observer<T>, T) onChanged}) {
-            return Observer<T>.detached(onChanged: onChanged);
-          };
+        return Observer<T>.detached(onChanged: onChanged);
+      };
       PigeonOverrides.camera2CameraInfo_from =
           ({required dynamic cameraInfo}) => mockCamera2CameraInfo;
-      PigeonOverrides.systemServicesManager_new =
-          ({
-            required void Function(SystemServicesManager, String) onCameraError,
-          }) {
-            final mockSystemServicesManager = MockSystemServicesManager();
-            when(
-              mockSystemServicesManager.getTempFilePath(
-                camera.videoPrefix,
-                '.mp4',
-              ),
-            ).thenAnswer((_) async => outputPath);
-            return mockSystemServicesManager;
-          };
-      PigeonOverrides.videoRecordEventListener_new =
-          ({
-            required void Function(VideoRecordEventListener, VideoRecordEvent)
+      PigeonOverrides.systemServicesManager_new = ({
+        required void Function(SystemServicesManager, String) onCameraError,
+      }) {
+        final mockSystemServicesManager = MockSystemServicesManager();
+        when(
+          mockSystemServicesManager.getTempFilePath(
+            camera.videoPrefix,
+            '.mp4',
+          ),
+        ).thenAnswer((_) async => outputPath);
+        return mockSystemServicesManager;
+      };
+      PigeonOverrides.videoRecordEventListener_new = ({
+        required void Function(VideoRecordEventListener, VideoRecordEvent)
             onEvent,
-          }) {
-            return VideoRecordEventListener.pigeon_detached(onEvent: onEvent);
-          };
+      }) {
+        return VideoRecordEventListener.pigeon_detached(onEvent: onEvent);
+      };
       PigeonOverrides.cameraCharacteristics_infoSupportedHardwareLevel =
           MockCameraCharacteristicsKey();
 
@@ -6570,34 +6451,32 @@ void main() {
       const outputPath = '/temp/REC123.mp4';
       PigeonOverrides.analyzer_new =
           ({required void Function(Analyzer, ImageProxy) analyze}) {
-            return Analyzer.pigeon_detached(analyze: analyze);
-          };
+        return Analyzer.pigeon_detached(analyze: analyze);
+      };
       GenericsPigeonOverrides.observerNew =
           <T>({required void Function(Observer<T>, T) onChanged}) {
-            return Observer<T>.detached(onChanged: onChanged);
-          };
+        return Observer<T>.detached(onChanged: onChanged);
+      };
       PigeonOverrides.camera2CameraInfo_from =
           ({required dynamic cameraInfo}) => mockCamera2CameraInfo;
-      PigeonOverrides.systemServicesManager_new =
-          ({
-            required void Function(SystemServicesManager, String) onCameraError,
-          }) {
-            final mockSystemServicesManager = MockSystemServicesManager();
-            when(
-              mockSystemServicesManager.getTempFilePath(
-                camera.videoPrefix,
-                '.mp4',
-              ),
-            ).thenAnswer((_) async => outputPath);
-            return mockSystemServicesManager;
-          };
-      PigeonOverrides.videoRecordEventListener_new =
-          ({
-            required void Function(VideoRecordEventListener, VideoRecordEvent)
+      PigeonOverrides.systemServicesManager_new = ({
+        required void Function(SystemServicesManager, String) onCameraError,
+      }) {
+        final mockSystemServicesManager = MockSystemServicesManager();
+        when(
+          mockSystemServicesManager.getTempFilePath(
+            camera.videoPrefix,
+            '.mp4',
+          ),
+        ).thenAnswer((_) async => outputPath);
+        return mockSystemServicesManager;
+      };
+      PigeonOverrides.videoRecordEventListener_new = ({
+        required void Function(VideoRecordEventListener, VideoRecordEvent)
             onEvent,
-          }) {
-            return VideoRecordEventListener.pigeon_detached(onEvent: onEvent);
-          };
+      }) {
+        return VideoRecordEventListener.pigeon_detached(onEvent: onEvent);
+      };
       PigeonOverrides.cameraCharacteristics_infoSupportedHardwareLevel =
           MockCameraCharacteristicsKey();
 
@@ -6687,34 +6566,32 @@ void main() {
       const outputPath = '/temp/REC123.mp4';
       PigeonOverrides.analyzer_new =
           ({required void Function(Analyzer, ImageProxy) analyze}) {
-            return Analyzer.pigeon_detached(analyze: analyze);
-          };
+        return Analyzer.pigeon_detached(analyze: analyze);
+      };
       GenericsPigeonOverrides.observerNew =
           <T>({required void Function(Observer<T>, T) onChanged}) {
-            return Observer<T>.detached(onChanged: onChanged);
-          };
+        return Observer<T>.detached(onChanged: onChanged);
+      };
       PigeonOverrides.camera2CameraInfo_from =
           ({required dynamic cameraInfo}) => mockCamera2CameraInfo;
-      PigeonOverrides.systemServicesManager_new =
-          ({
-            required void Function(SystemServicesManager, String) onCameraError,
-          }) {
-            final mockSystemServicesManager = MockSystemServicesManager();
-            when(
-              mockSystemServicesManager.getTempFilePath(
-                camera.videoPrefix,
-                '.mp4',
-              ),
-            ).thenAnswer((_) async => outputPath);
-            return mockSystemServicesManager;
-          };
-      PigeonOverrides.videoRecordEventListener_new =
-          ({
-            required void Function(VideoRecordEventListener, VideoRecordEvent)
+      PigeonOverrides.systemServicesManager_new = ({
+        required void Function(SystemServicesManager, String) onCameraError,
+      }) {
+        final mockSystemServicesManager = MockSystemServicesManager();
+        when(
+          mockSystemServicesManager.getTempFilePath(
+            camera.videoPrefix,
+            '.mp4',
+          ),
+        ).thenAnswer((_) async => outputPath);
+        return mockSystemServicesManager;
+      };
+      PigeonOverrides.videoRecordEventListener_new = ({
+        required void Function(VideoRecordEventListener, VideoRecordEvent)
             onEvent,
-          }) {
-            return VideoRecordEventListener.pigeon_detached(onEvent: onEvent);
-          };
+      }) {
+        return VideoRecordEventListener.pigeon_detached(onEvent: onEvent);
+      };
       PigeonOverrides.cameraCharacteristics_infoSupportedHardwareLevel =
           MockCameraCharacteristicsKey();
 
@@ -6796,34 +6673,32 @@ void main() {
       const outputPath = '/temp/REC123.mp4';
       PigeonOverrides.analyzer_new =
           ({required void Function(Analyzer, ImageProxy) analyze}) {
-            return Analyzer.pigeon_detached(analyze: analyze);
-          };
+        return Analyzer.pigeon_detached(analyze: analyze);
+      };
       GenericsPigeonOverrides.observerNew =
           <T>({required void Function(Observer<T>, T) onChanged}) {
-            return Observer<T>.detached(onChanged: onChanged);
-          };
+        return Observer<T>.detached(onChanged: onChanged);
+      };
       PigeonOverrides.camera2CameraInfo_from =
           ({required dynamic cameraInfo}) => mockCamera2CameraInfo;
-      PigeonOverrides.systemServicesManager_new =
-          ({
-            required void Function(SystemServicesManager, String) onCameraError,
-          }) {
-            final mockSystemServicesManager = MockSystemServicesManager();
-            when(
-              mockSystemServicesManager.getTempFilePath(
-                camera.videoPrefix,
-                '.mp4',
-              ),
-            ).thenAnswer((_) async => outputPath);
-            return mockSystemServicesManager;
-          };
-      PigeonOverrides.videoRecordEventListener_new =
-          ({
-            required void Function(VideoRecordEventListener, VideoRecordEvent)
+      PigeonOverrides.systemServicesManager_new = ({
+        required void Function(SystemServicesManager, String) onCameraError,
+      }) {
+        final mockSystemServicesManager = MockSystemServicesManager();
+        when(
+          mockSystemServicesManager.getTempFilePath(
+            camera.videoPrefix,
+            '.mp4',
+          ),
+        ).thenAnswer((_) async => outputPath);
+        return mockSystemServicesManager;
+      };
+      PigeonOverrides.videoRecordEventListener_new = ({
+        required void Function(VideoRecordEventListener, VideoRecordEvent)
             onEvent,
-          }) {
-            return VideoRecordEventListener.pigeon_detached(onEvent: onEvent);
-          };
+      }) {
+        return VideoRecordEventListener.pigeon_detached(onEvent: onEvent);
+      };
       PigeonOverrides.cameraCharacteristics_infoSupportedHardwareLevel =
           MockCameraCharacteristicsKey();
 
@@ -6905,7 +6780,7 @@ void main() {
 
 class TestMeteringPoint extends MeteringPoint {
   TestMeteringPoint.detached({required this.x, required this.y, this.size})
-    : super.pigeon_detached();
+      : super.pigeon_detached();
 
   final double x;
   final double y;

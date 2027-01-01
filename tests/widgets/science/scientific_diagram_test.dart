@@ -311,8 +311,8 @@ void main() {
   testWidgets('compact toolbar reserves the diagram viewport below it', (
     tester,
   ) async {
-    final renderer = ScienceRenderer(
-        (_) async => {'svg': '<svg viewBox="0 0 333 198"><path d="M0 0L333 198"/></svg>'});
+    final renderer = ScienceRenderer((_) async =>
+        {'svg': '<svg viewBox="0 0 333 198"><path d="M0 0L333 198"/></svg>'});
     await tester.pumpWidget(MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       home: Scaffold(

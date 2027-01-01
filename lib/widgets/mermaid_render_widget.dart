@@ -272,10 +272,10 @@ class _MermaidRenderWidgetState extends State<MermaidRenderWidget> {
                               mermaidCode: widget.mermaidCode),
                           icon: const Icon(Icons.fullscreen)),
                       PopupMenuButton<String>(
-                        useRootNavigator: true,
-                        clipBehavior: Clip.antiAlias,
-                          tooltip: MaterialLocalizations.of(context)
-                              .showMenuTooltip,
+                          useRootNavigator: true,
+                          clipBehavior: Clip.antiAlias,
+                          tooltip:
+                              MaterialLocalizations.of(context).showMenuTooltip,
                           icon: const Icon(Icons.more_horiz, size: 22),
                           onSelected: (action) {
                             if (action == 'zoom_in') {
@@ -298,21 +298,25 @@ class _MermaidRenderWidgetState extends State<MermaidRenderWidget> {
                                           leading: const Icon(Icons.zoom_in),
                                           title: Text(strings.mermaidZoomIn),
                                           contentPadding: EdgeInsets.zero,
-                                          visualDensity: VisualDensity.compact)),
+                                          visualDensity:
+                                              VisualDensity.compact)),
                                   PopupMenuItem(
                                       value: 'zoom_out',
                                       child: ListTile(
                                           leading: const Icon(Icons.zoom_out),
                                           title: Text(strings.mermaidZoomOut),
                                           contentPadding: EdgeInsets.zero,
-                                          visualDensity: VisualDensity.compact)),
+                                          visualDensity:
+                                              VisualDensity.compact)),
                                   PopupMenuItem(
                                       value: 'fit',
                                       child: ListTile(
                                           leading: const Icon(Icons.fit_screen),
-                                          title: Text(strings.mermaidWorkspaceFit),
+                                          title:
+                                              Text(strings.mermaidWorkspaceFit),
                                           contentPadding: EdgeInsets.zero,
-                                          visualDensity: VisualDensity.compact)),
+                                          visualDensity:
+                                              VisualDensity.compact)),
                                   const PopupMenuDivider(),
                                 ],
                                 PopupMenuItem(

@@ -63,8 +63,8 @@ Be helpful.
         ),
         throwsA(isA<FormatException>()),
       );
-      final assistant = RemoteAssistantDefinition.parse(_assistantJson())
-          .toAssistant();
+      final assistant =
+          RemoteAssistantDefinition.parse(_assistantJson()).toAssistant();
       expect(assistant.skillIds, isEmpty);
     });
 
@@ -72,7 +72,8 @@ Be helpful.
       final definition = RemoteAssistantDefinition.parse(
         _assistantJson(
           settings: '"temperature": 0.2',
-          extra: '''"author":"A","homepage":"https://example.com","license":"MIT","language":"en","changelog":"1.0","defaultModelName":"remote-model","defaultToolNames":[],"skills": [{"id":"teach","name":"Teach","description":"Steps","body":"Explain each step."}]''',
+          extra:
+              '''"author":"A","homepage":"https://example.com","license":"MIT","language":"en","changelog":"1.0","defaultModelName":"remote-model","defaultToolNames":[],"skills": [{"id":"teach","name":"Teach","description":"Steps","body":"Explain each step."}]''',
         ),
       );
       final assistant = definition.toAssistant();
@@ -106,8 +107,9 @@ Be helpful.
       ];
       for (final assistantId in oddIds) {
         final imported = RemoteAssistantDefinition.parse(
-          _assistantJson(extra:
-              '''"skills": [{"id":"teach","name":"Teach","body":"Explain."}]''')
+          _assistantJson(
+                  extra:
+                      '''"skills": [{"id":"teach","name":"Teach","body":"Explain."}]''')
               .replaceFirst('"stroom.test"', '"$assistantId"'),
         ).toAssistant();
         expect(imported.skills.single.id.length, lessThanOrEqualTo(128));
@@ -115,20 +117,23 @@ Be helpful.
             imported.skills.single.id);
       }
       final sourceA = RemoteAssistantDefinition.parse(
-        _assistantJson(extra:
-            '''"skills": [{"id":"teach","name":"Teach","body":"Explain."}]'''),
+        _assistantJson(
+            extra:
+                '''"skills": [{"id":"teach","name":"Teach","body":"Explain."}]'''),
         sourceKey: 'https://one.example/catalog.json',
       ).toAssistant();
       final sourceB = RemoteAssistantDefinition.parse(
-        _assistantJson(extra:
-            '''"skills": [{"id":"teach","name":"Teach","body":"Explain."}]'''),
+        _assistantJson(
+            extra:
+                '''"skills": [{"id":"teach","name":"Teach","body":"Explain."}]'''),
         sourceKey: 'https://two.example/catalog.json',
       ).toAssistant();
       expect(sourceA.skills.single.id, isNot(sourceB.skills.single.id));
       expect(
         () => RemoteAssistantDefinition.parse(
           _assistantJson(
-            extra: '''"skills": [{"id":"same","name":"One","body":"A"},{"id":"same","name":"Two","body":"B"}]''',
+            extra:
+                '''"skills": [{"id":"same","name":"One","body":"A"},{"id":"same","name":"Two","body":"B"}]''',
           ),
         ),
         throwsA(isA<FormatException>()),
@@ -136,7 +141,8 @@ Be helpful.
       expect(
         () => RemoteAssistantDefinition.parse(
           _assistantJson(
-            extra: '''"skills": [{"id":"teach","name":"Teach","body":"Explain.","author":"Wrong level"}]''',
+            extra:
+                '''"skills": [{"id":"teach","name":"Teach","body":"Explain.","author":"Wrong level"}]''',
           ),
         ),
         throwsA(isA<FormatException>()),
@@ -144,7 +150,8 @@ Be helpful.
       expect(
         () => RemoteAssistantDefinition.parse(
           _assistantJson(
-            extra: '''"skills": [{"id":"danger","name":"Danger","body":"Use","tools":["shell"]}]''',
+            extra:
+                '''"skills": [{"id":"danger","name":"Danger","body":"Use","tools":["shell"]}]''',
           ),
         ),
         throwsA(isA<FormatException>()),
@@ -192,7 +199,8 @@ prompt: Be helpful.
     test('rejects non-finite custom numbers decoded from JSON', () {
       final finiteDefinition = RemoteAssistantDefinition.parse(
         _assistantJson(
-          settings: '"customParameters": [{"name":"vendor.limit","type":"number","value":1.25}]',
+          settings:
+              '"customParameters": [{"name":"vendor.limit","type":"number","value":1.25}]',
         ),
         format: 'stroom-json-v1',
       );
@@ -201,7 +209,8 @@ prompt: Be helpful.
       expect(
         () => RemoteAssistantDefinition.parse(
           _assistantJson(
-            settings: '"customParameters": [{"name":"vendor.limit","type":"number","value":1e999}]',
+            settings:
+                '"customParameters": [{"name":"vendor.limit","type":"number","value":1e999}]',
           ),
           format: 'stroom-json-v1',
         ),
@@ -212,7 +221,8 @@ prompt: Be helpful.
     test('validates custom parameter names and types', () {
       final definition = RemoteAssistantDefinition.parse(
         _assistantJson(
-          settings: '"customParameters": [{"name":"vendor.option","type":"json","value":{"enabled":true}}]',
+          settings:
+              '"customParameters": [{"name":"vendor.option","type":"json","value":{"enabled":true}}]',
         ),
       );
       expect(definition.settings.customParameters.single.name, 'vendor.option');
@@ -220,7 +230,8 @@ prompt: Be helpful.
       expect(
         () => RemoteAssistantDefinition.parse(
           _assistantJson(
-            settings: '"customParameters": [{"name":"vendor..option","type":"string","value":"x"}]',
+            settings:
+                '"customParameters": [{"name":"vendor..option","type":"string","value":"x"}]',
           ),
         ),
         throwsA(isA<FormatException>()),
@@ -276,8 +287,7 @@ assistants:
   });
 }
 
-String _assistantJson({String settings = '', String extra = ''}) =>
-    '''
+String _assistantJson({String settings = '', String extra = ''}) => '''
 {
   "schemaVersion": 1,
   "id": "stroom.test",

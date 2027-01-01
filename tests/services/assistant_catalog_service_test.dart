@@ -516,7 +516,8 @@ prompt: Be helpful.
       },
     );
 
-    test('catalog skill identity survives versioned file path changes', () async {
+    test('catalog skill identity survives versioned file path changes',
+        () async {
       final service = AssistantCatalogService.testing(
         client: MockClient((request) async {
           final version = request.url.path.contains('v1') ? '1.0.0' : '2.0.0';

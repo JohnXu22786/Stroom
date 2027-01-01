@@ -159,9 +159,8 @@ NeutralToolCall normalizeToolCall(Map<String, dynamic> tc) {
   return NeutralToolCall(
     id: tc['id'] as String? ?? '',
     name: tc['name'] as String? ?? 'unknown',
-    argumentsJson: input is Map
-        ? jsonEncode(input)
-        : (input?.toString() ?? '{}'),
+    argumentsJson:
+        input is Map ? jsonEncode(input) : (input?.toString() ?? '{}'),
   );
 }
 
@@ -213,9 +212,8 @@ class RequestAttachmentBudget {
   void reserveCurrentBytes(int bytes, {int currentPayloadBytes = 0}) {
     final remaining = _remainingBytes!;
     _reservedCurrentBytes = bytes.clamp(0, remaining).toInt();
-    _reservedCurrentPayloadBytes = currentPayloadBytes
-        .clamp(0, _reservedCurrentBytes)
-        .toInt();
+    _reservedCurrentPayloadBytes =
+        currentPayloadBytes.clamp(0, _reservedCurrentBytes).toInt();
     _remainingBytes = remaining - _reservedCurrentBytes;
   }
 
@@ -947,8 +945,7 @@ int fixedRequestTextBodyReserve(
       // Tool calls are expanded into provider-specific JSON objects. Reserve
       // each persisted string and arguments map plus ample per-call structure
       // so an older attachment cannot crowd out a tool result on a later turn.
-      bytes +=
-          256 +
+      bytes += 256 +
           _jsonStringUtf8Length(call.id) +
           _jsonStringUtf8Length(call.name) +
           _jsonStringUtf8Length(jsonEncode(call.arguments));
@@ -991,8 +988,7 @@ Future<CurrentMessageFileInputs> preloadCurrentMessageFileInputs(
 
   var remainingFileBytes = maxFileInputBytes ?? maxUnconfiguredFileInputBytes;
   final maxBodyBytes = maxRequestBodyBytes ?? maxUnconfiguredRequestBodyBytes;
-  final currentMessageReserve =
-      reservedFixedBodyBytes ??
+  final currentMessageReserve = reservedFixedBodyBytes ??
       (currentMessageText == null
           ? 0
           : _jsonStringUtf8Length(currentMessageText) + 64);
@@ -1037,9 +1033,8 @@ Future<CurrentMessageFileInputs> preloadCurrentMessageFileInputs(
         // Protect the rendered text and its JSON content-part envelope as one
         // current-turn payload so history cannot consume either portion.
         final bodyBytes = _jsonStringUtf8Length(renderedText) + 128;
-        reservedCurrentAttachmentBodyBytes += bodyBytes
-            .clamp(0, remainingBodyBytes)
-            .toInt();
+        reservedCurrentAttachmentBodyBytes +=
+            bodyBytes.clamp(0, remainingBodyBytes).toInt();
         remainingBodyBytes = bodyBytes >= remainingBodyBytes
             ? 0
             : remainingBodyBytes - bodyBytes;
@@ -1047,9 +1042,8 @@ Future<CurrentMessageFileInputs> preloadCurrentMessageFileInputs(
       continue;
     }
     if (attachment.fileType == 'image') {
-      final imageBodyCapacity = remainingBodyBytes <= 192
-          ? 0
-          : ((remainingBodyBytes - 192) * 3) ~/ 4;
+      final imageBodyCapacity =
+          remainingBodyBytes <= 192 ? 0 : ((remainingBodyBytes - 192) * 3) ~/ 4;
       final imageLimit = minNonNull(maxImageInputBytes, imageBodyCapacity);
       if (imageLimit == 0) {
         imageOutcomes[attachment] = const AttachmentReadOutcome(
@@ -1070,13 +1064,11 @@ Future<CurrentMessageFileInputs> preloadCurrentMessageFileInputs(
       );
       imageOutcomes[attachment] = outcome;
       if (outcome.status == AttachmentReadStatus.ok && outcome.base64 != null) {
-        final bodyBytes =
-            outcome.base64!.length +
+        final bodyBytes = outcome.base64!.length +
             192 +
             _jsonStringUtf8Length(outcome.mimeType ?? attachment.mimeType);
-        reservedCurrentAttachmentBodyBytes += bodyBytes
-            .clamp(0, remainingBodyBytes)
-            .toInt();
+        reservedCurrentAttachmentBodyBytes +=
+            bodyBytes.clamp(0, remainingBodyBytes).toInt();
         remainingBodyBytes = bodyBytes >= remainingBodyBytes
             ? 0
             : remainingBodyBytes - bodyBytes;
@@ -1085,8 +1077,7 @@ Future<CurrentMessageFileInputs> preloadCurrentMessageFileInputs(
       }
       continue;
     }
-    final isFileInput =
-        attachment.fileType != 'image' &&
+    final isFileInput = attachment.fileType != 'image' &&
         attachment.fileType != 'audio' &&
         attachment.fileType != 'video';
     final maxSourceBytes = minNonNull(
@@ -1106,18 +1097,15 @@ Future<CurrentMessageFileInputs> preloadCurrentMessageFileInputs(
         bytes != null &&
         bytes.isNotEmpty) {
       final encodedLength = ((bytes.length + 2) ~/ 3) * 4;
-      final bodyBytes =
-          encodedLength +
+      final bodyBytes = encodedLength +
           192 + // data URI and JSON structure.
           _jsonStringUtf8Length(attachment.fileName) +
           _jsonStringUtf8Length(attachment.mimeType);
-      reservedCurrentAttachmentBodyBytes += bodyBytes
-          .clamp(0, remainingBodyBytes)
-          .toInt();
+      reservedCurrentAttachmentBodyBytes +=
+          bodyBytes.clamp(0, remainingBodyBytes).toInt();
       if (isFileInput) reservedFileInputBytes += bytes.length;
-      remainingBodyBytes = bodyBytes >= remainingBodyBytes
-          ? 0
-          : remainingBodyBytes - bodyBytes;
+      remainingBodyBytes =
+          bodyBytes >= remainingBodyBytes ? 0 : remainingBodyBytes - bodyBytes;
       if (isFileInput) {
         remainingFileBytes = bytes.length >= remainingFileBytes
             ? 0

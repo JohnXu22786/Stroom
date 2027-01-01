@@ -12570,10 +12570,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get skillPickerSearch => '스킬 검색';
 
   @override
-  String get chatReferenceSearch => 'Search skills or tools';
+  String get chatReferenceSearch => '스킬 또는 도구 검색';
 
   @override
-  String get chatReferenceNoMatches => 'No matching skills or tools.';
+  String get chatReferenceNoMatches => '일치하는 스킬이나 도구가 없습니다.';
 
   @override
   String skillPickerSelected(int count) {
@@ -13063,122 +13063,118 @@ class AppLocalizationsKo extends AppLocalizations {
   String get assistantGoToChat => '채팅으로 이동';
 
   @override
-  String get assistantMarketAdded => 'Assistant added';
+  String get assistantMarketAdded => '어시스턴트를 추가했습니다';
 
   @override
-  String get assistantMarketGoToChat => 'Go to chat';
+  String get assistantMarketGoToChat => '채팅으로 이동';
 
   @override
-  String get assistantMarketRetry => 'Retry';
+  String get assistantMarketRetry => '다시 시도';
 
   @override
-  String get assistantMarketSearchOfficial => 'Search official assistants';
+  String get assistantMarketSearchOfficial => '공식 어시스턴트 검색';
 
   @override
-  String get assistantMarketRefreshCatalog => 'Refresh catalog';
+  String get assistantMarketRefreshCatalog => '카탈로그 새로고침';
 
   @override
-  String get assistantMarketUnavailable =>
-      'Official assistants are unavailable';
+  String get assistantMarketUnavailable => '공식 어시스턴트를 사용할 수 없습니다';
 
   @override
-  String get assistantMarketNoMatches => 'No matching assistants';
+  String get assistantMarketNoMatches => '일치하는 어시스턴트가 없습니다';
 
   @override
-  String get assistantMarketPromptPreview => 'Prompt preview';
+  String get assistantMarketPromptPreview => '프롬프트 미리보기';
 
   @override
-  String get assistantMarketAddAssistant => 'Add assistant';
+  String get assistantMarketAddAssistant => '어시스턴트 추가';
 
   @override
-  String get assistantImportPasteLink => 'Paste link';
+  String get assistantImportPasteLink => '링크 붙여넣기';
 
   @override
   String get assistantImportPasteHelp =>
-      'Paste one assistant HTTPS link, then preview it before adding.';
+      '어시스턴트의 HTTPS 링크 하나를 붙여넣고 추가하기 전에 미리보기를 확인하세요.';
 
   @override
   String get assistantImportWebLimit =>
-      'The web app supports the official catalog only. Direct links are available on desktop and mobile.';
+      '웹 앱에서는 공식 카탈로그만 지원합니다. 직접 링크는 데스크톱과 모바일에서 사용할 수 있습니다.';
 
   @override
-  String get assistantImportPreviewAssistant => 'Preview assistant';
+  String get assistantImportPreviewAssistant => '어시스턴트 미리보기';
 
   @override
-  String get assistantImportAlreadyCurrent =>
-      'This assistant is already at this version or newer.';
+  String get assistantImportAlreadyCurrent => '이미 이 버전 또는 더 최신 버전을 사용 중입니다.';
 
   @override
-  String get assistantImportReviewUpdate => 'Review assistant update';
+  String get assistantImportReviewUpdate => '어시스턴트 업데이트 검토';
 
   @override
-  String get assistantImportCurrentPrompt => 'Current prompt';
+  String get assistantImportCurrentPrompt => '현재 프롬프트';
 
   @override
-  String get assistantImportNewPrompt => 'New prompt';
+  String get assistantImportNewPrompt => '새 프롬프트';
 
   @override
-  String get assistantImportUpdateAction => 'Update';
+  String get assistantImportUpdateAction => '업데이트';
 
   @override
-  String get assistantImportUpdateFailed =>
-      'Could not update assistant. Try again.';
+  String get assistantImportUpdateFailed => '어시스턴트를 업데이트하지 못했습니다. 다시 시도하세요.';
 
   @override
-  String get assistantImportAdded => 'Assistant added';
+  String get assistantImportAdded => '어시스턴트를 추가했습니다';
 
   @override
-  String get assistantImportFormatGuide => 'View file format example';
+  String get assistantImportFormatGuide => '파일 형식 예시 보기';
 
   @override
-  String get assistantImportFormatTitle => 'Assistant file format';
+  String get assistantImportFormatTitle => '어시스턴트 파일 형식';
 
   @override
-  String get assistantImportStep1Title => 'Create the assistant file';
+  String get assistantImportStep1Title => '어시스턴트 파일 만들기';
 
   @override
   String get assistantImportStep1Description =>
-      'Create one Markdown file for each assistant.';
+      '어시스턴트마다 Markdown 파일을 하나씩 만드세요.';
 
   @override
-  String get assistantImportStep2Title => 'Publish the HTTPS link';
+  String get assistantImportStep2Title => 'HTTPS 링크 게시';
 
   @override
   String get assistantImportStep2Description =>
-      'Use a public HTTPS URL that opens directly to the file contents.';
+      '파일 내용을 바로 열 수 있는 공개 HTTPS URL을 사용하세요.';
 
   @override
-  String get assistantImportStep3Title => 'Publish an update';
+  String get assistantImportStep3Title => '업데이트 게시';
 
   @override
   String get assistantImportStep3Description =>
-      'Keep the URL and id stable. Increase version when you publish a change.';
+      'URL과 id는 유지하고 변경 사항을 게시할 때 version을 올리세요.';
 
   @override
-  String get assistantImportExampleCopied => 'Example copied';
+  String get assistantImportExampleCopied => '예시를 복사했습니다';
 
   @override
-  String get assistantImportCopyExample => 'Copy example';
+  String get assistantImportCopyExample => '예시 복사';
 
   @override
-  String get assistantImportFullPrompt => 'Full prompt';
+  String get assistantImportFullPrompt => '전체 프롬프트';
 
   @override
-  String get assistantImportSeeFullPrompt => 'See full prompt';
+  String get assistantImportSeeFullPrompt => '전체 프롬프트 보기';
 
   @override
-  String get assistantImportSkillsLabel => 'Skills';
+  String get assistantImportSkillsLabel => '스킬';
 
   @override
-  String get assistantImportSubscribeTitle => 'Subscribe to assistant updates';
+  String get assistantImportSubscribeTitle => '어시스턴트 업데이트 구독';
 
   @override
   String get assistantImportSubscribeDescription =>
-      'Notify me when a new version is available; I will confirm updates.';
+      '새 버전이 나오면 알림을 받고 업데이트를 직접 확인합니다.';
 
   @override
-  String get assistantMarketCachedFailure =>
-      'Showing the cached catalog; refresh failed.';
+  String get assistantMarketCachedFailure => '새로고침에 실패하여 캐시된 카탈로그를 표시합니다.';
 }
 
 /// The translations for Korean, as used in Republic of Korea (`ko_KR`).
@@ -25746,6 +25742,12 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String get skillPickerSearch => '스킬 검색';
 
   @override
+  String get chatReferenceSearch => '스킬 또는 도구 검색';
+
+  @override
+  String get chatReferenceNoMatches => '일치하는 스킬이나 도구가 없습니다.';
+
+  @override
   String skillPickerSelected(int count) {
     return '$count개 선택됨';
   }
@@ -26231,4 +26233,118 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get assistantGoToChat => '채팅으로 이동';
+
+  @override
+  String get assistantMarketAdded => '어시스턴트를 추가했습니다';
+
+  @override
+  String get assistantMarketGoToChat => '채팅으로 이동';
+
+  @override
+  String get assistantMarketRetry => '다시 시도';
+
+  @override
+  String get assistantMarketSearchOfficial => '공식 어시스턴트 검색';
+
+  @override
+  String get assistantMarketRefreshCatalog => '카탈로그 새로고침';
+
+  @override
+  String get assistantMarketUnavailable => '공식 어시스턴트를 사용할 수 없습니다';
+
+  @override
+  String get assistantMarketNoMatches => '일치하는 어시스턴트가 없습니다';
+
+  @override
+  String get assistantMarketPromptPreview => '프롬프트 미리보기';
+
+  @override
+  String get assistantMarketAddAssistant => '어시스턴트 추가';
+
+  @override
+  String get assistantImportPasteLink => '링크 붙여넣기';
+
+  @override
+  String get assistantImportPasteHelp =>
+      '어시스턴트의 HTTPS 링크 하나를 붙여넣고 추가하기 전에 미리보기를 확인하세요.';
+
+  @override
+  String get assistantImportWebLimit =>
+      '웹 앱에서는 공식 카탈로그만 지원합니다. 직접 링크는 데스크톱과 모바일에서 사용할 수 있습니다.';
+
+  @override
+  String get assistantImportPreviewAssistant => '어시스턴트 미리보기';
+
+  @override
+  String get assistantImportAlreadyCurrent => '이미 이 버전 또는 더 최신 버전을 사용 중입니다.';
+
+  @override
+  String get assistantImportReviewUpdate => '어시스턴트 업데이트 검토';
+
+  @override
+  String get assistantImportCurrentPrompt => '현재 프롬프트';
+
+  @override
+  String get assistantImportNewPrompt => '새 프롬프트';
+
+  @override
+  String get assistantImportUpdateAction => '업데이트';
+
+  @override
+  String get assistantImportUpdateFailed => '어시스턴트를 업데이트하지 못했습니다. 다시 시도하세요.';
+
+  @override
+  String get assistantImportAdded => '어시스턴트를 추가했습니다';
+
+  @override
+  String get assistantImportFormatGuide => '파일 형식 예시 보기';
+
+  @override
+  String get assistantImportFormatTitle => '어시스턴트 파일 형식';
+
+  @override
+  String get assistantImportStep1Title => '어시스턴트 파일 만들기';
+
+  @override
+  String get assistantImportStep1Description =>
+      '어시스턴트마다 Markdown 파일을 하나씩 만드세요.';
+
+  @override
+  String get assistantImportStep2Title => 'HTTPS 링크 게시';
+
+  @override
+  String get assistantImportStep2Description =>
+      '파일 내용을 바로 열 수 있는 공개 HTTPS URL을 사용하세요.';
+
+  @override
+  String get assistantImportStep3Title => '업데이트 게시';
+
+  @override
+  String get assistantImportStep3Description =>
+      'URL과 id는 유지하고 변경 사항을 게시할 때 version을 올리세요.';
+
+  @override
+  String get assistantImportExampleCopied => '예시를 복사했습니다';
+
+  @override
+  String get assistantImportCopyExample => '예시 복사';
+
+  @override
+  String get assistantImportFullPrompt => '전체 프롬프트';
+
+  @override
+  String get assistantImportSeeFullPrompt => '전체 프롬프트 보기';
+
+  @override
+  String get assistantImportSkillsLabel => '스킬';
+
+  @override
+  String get assistantImportSubscribeTitle => '어시스턴트 업데이트 구독';
+
+  @override
+  String get assistantImportSubscribeDescription =>
+      '새 버전이 나오면 알림을 받고 업데이트를 직접 확인합니다.';
+
+  @override
+  String get assistantMarketCachedFailure => '새로고침에 실패하여 캐시된 카탈로그를 표시합니다.';
 }

@@ -329,6 +329,12 @@ void main() {
     expect(lastRead(), isNot(manager.completedMessageId));
     await press.up();
     await tester.pumpAndSettle();
+    // Touch previews stay pinned after release until the overlay is dismissed.
+    expect(find.byType(BackdropFilter), findsOneWidget);
+    expect(lastRead(), isNot(manager.completedMessageId));
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    expect(find.byType(BackdropFilter), findsNothing);
     expect(lastRead(), manager.completedMessageId);
     await tester.pump(const Duration(seconds: 1));
   });

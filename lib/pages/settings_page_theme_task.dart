@@ -53,8 +53,7 @@ extension _TemporaryConversationRetentionSettingsExt on _SettingsPageState {
     );
     return LayoutBuilder(
       builder: (context, constraints) {
-        final stackSelection =
-            constraints.maxWidth < 400 ||
+        final stackSelection = constraints.maxWidth < 400 ||
             MediaQuery.textScalerOf(context).scale(14) >= 20;
         return InkWell(
           onTap: _showTemporaryConversationDurationPicker,

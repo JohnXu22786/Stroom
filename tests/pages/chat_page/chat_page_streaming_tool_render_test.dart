@@ -274,7 +274,7 @@ void main() {
                 text: restored ? '\nfull reasoning' : 'heading\n\n');
         await tester.pump();
         if (stop) {
-          await tester.tap(find.byIcon(Icons.stop_circle_outlined));
+          await tester.tap(find.byKey(const ValueKey('chat-stop')));
         } else {
           c.read(streamingTextAppendProvider('test-conv').notifier).state =
               const StreamingTextAppend(
@@ -371,7 +371,7 @@ void main() {
                   hasMarkdownSyntax: false);
         await tester.pump();
         manager.chunks = ['first', 'hello'];
-        await tester.tap(find.byIcon(Icons.stop_circle_outlined));
+        await tester.tap(find.byKey(const ValueKey('chat-stop')));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
         await tester.tap(find.descendant(
@@ -1005,7 +1005,8 @@ void main() {
       expect(
         container.read(conversationsProvider).single.temporaryExpiresAt,
         isNull,
-        reason: 'the countdown stays paused while the temporary chat is visible',
+        reason:
+            'the countdown stays paused while the temporary chat is visible',
       );
 
       final stopped = ChatMessage(
@@ -1036,8 +1037,8 @@ void main() {
           .setTemporaryConversationVisible('test-conv', false);
       final departedConversation = container.read(conversationsProvider).single;
       expect(departedConversation.temporaryExpiresAt, isNotNull);
-      final remaining = departedConversation.temporaryExpiresAt!
-          .difference(DateTime.now());
+      final remaining =
+          departedConversation.temporaryExpiresAt!.difference(DateTime.now());
       expect(remaining.inMinutes, greaterThanOrEqualTo(14));
       expect(remaining.inMinutes, lessThanOrEqualTo(15));
       await tester.pumpWidget(const SizedBox());
@@ -1068,7 +1069,8 @@ void main() {
       expect(find.text('查看详细错误'), findsOneWidget);
       await tester.tap(find.text('查看详细错误'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('raw request and response data'), findsOneWidget);
+      expect(
+          find.textContaining('raw request and response data'), findsOneWidget);
       expect(find.textContaining('provider settings.'), findsOneWidget);
       Navigator.of(tester.element(find.byType(Dialog))).pop();
       await tester.pumpAndSettle();

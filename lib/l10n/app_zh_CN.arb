@@ -7656,5 +7656,100 @@
   "assistantImportFileSection": "助手文件 URL",
   "assistantImportLoadCatalog": "读取目录",
   "assistantImportFileAction": "导入助手文件",
-  "assistantGoToChat": "去聊天"
+  "assistantGoToChat": "去聊天",
+  "chatReferenceSearch": "搜索技能或工具",
+  "chatReferenceNoMatches": "没有匹配的技能或工具。",
+  "providerSearchServicesAndTools": "搜索服务或工具",
+  "@providerSearchServicesAndTools": {
+    "placeholders": {}
+  },
+  "providerClearSearch": "清除搜索",
+  "@providerClearSearch": {
+    "placeholders": {}
+  },
+  "providerManageGroups": "管理分组",
+  "@providerManageGroups": {
+    "placeholders": {}
+  },
+  "providerSearchGroupSummary": "{count} 个工具 · 网页搜索及搜索服务",
+  "@providerSearchGroupSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "providerMcpGroupSummary": "{count} 个服务",
+  "@providerMcpGroupSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "providerTodoToolTitle": "待办事项",
+  "@providerTodoToolTitle": {
+    "placeholders": {}
+  },
+  "capabilitiesAssistantScope": "助手使用范围",
+  "capabilitiesAssistantFollowGlobal": "跟随全局设置",
+  "capabilitiesAssistantEnabled": "仅此助手启用",
+  "capabilitiesAssistantDisabled": "仅此助手关闭",
+  "capabilitiesDisabledGlobally": "已全局关闭",
+  "@skillLoadedLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@skillFailedLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "assistantUpdateSubscription": "订阅此助手的更新",
+  "assistantCheckForUpdates": "检查更新",
+  "assistantRestorePreviousVersion": "恢复上一版本",
+  "assistantUpdatePreferenceSaveFailed": "无法保存更新订阅设置",
+  "assistantRestoreSaveFailed": "无法保存已恢复的助手版本",
+  "assistantPreviousVersionRestored": "已恢复上一版本",
+  "assistantMarketAdded": "助手已添加",
+  "assistantMarketGoToChat": "去聊天",
+  "assistantMarketRetry": "重试",
+  "assistantMarketSearchOfficial": "搜索官方助手",
+  "assistantMarketRefreshCatalog": "刷新目录",
+  "assistantMarketUnavailable": "暂时无法加载官方助手",
+  "assistantMarketNoMatches": "没有匹配的助手",
+  "assistantMarketPromptPreview": "提示词预览",
+  "assistantMarketAddAssistant": "添加助手",
+  "assistantImportPasteLink": "粘贴链接",
+  "assistantImportPasteHelp": "粘贴单个助手的 HTTPS 链接，预览后即可添加。",
+  "assistantImportWebLimit": "网页版仅支持官方助手目录；直接链接导入仅在桌面和移动端可用。",
+  "assistantImportPreviewAssistant": "预览助手",
+  "assistantImportAlreadyCurrent": "此助手已是最新版本。",
+  "assistantImportReviewUpdate": "确认更新助手",
+  "assistantImportCurrentPrompt": "当前提示词",
+  "assistantImportNewPrompt": "新提示词",
+  "assistantImportUpdateAction": "更新",
+  "assistantImportUpdateFailed": "更新助手失败，请重试。",
+  "assistantImportAdded": "助手已添加",
+  "assistantImportFormatGuide": "查看文件格式示例",
+  "assistantImportFormatTitle": "助手文件格式",
+  "assistantImportStep1Title": "创建助手文件",
+  "assistantImportStep1Description": "创建 Markdown 文件，每个文件只包含一个助手。",
+  "assistantImportStep2Title": "发布 HTTPS 链接",
+  "assistantImportStep2Description": "使用公开的 HTTPS 地址；打开链接应直接显示文件内容。",
+  "assistantImportStep3Title": "发布更新",
+  "assistantImportStep3Description": "保持 URL 和 id 不变，修改文件后递增 version。",
+  "assistantImportExampleCopied": "示例已复制",
+  "assistantImportCopyExample": "复制示例",
+  "assistantImportFullPrompt": "完整提示词",
+  "assistantImportSeeFullPrompt": "查看全文",
+  "assistantImportSkillsLabel": "专属技能",
+  "assistantImportSubscribeTitle": "订阅此助手的更新",
+  "assistantImportSubscribeDescription": "有新版本时提醒我，由我确认更新。",
+  "assistantMarketCachedFailure": "离线显示缓存目录，刷新失败。"
 }

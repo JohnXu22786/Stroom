@@ -71,9 +71,7 @@ class _BlockScan {
       // line. Any additional trailing LF still represents a blank block.
       if (lineEnd > 0 && text.codeUnitAt(lineEnd - 1) == 10) lineEnd--;
       while (true) {
-        final newline = lineEnd == 0
-            ? -1
-            : text.lastIndexOf('\n', lineEnd - 1);
+        final newline = lineEnd == 0 ? -1 : text.lastIndexOf('\n', lineEnd - 1);
         final lineStart = newline + 1;
         var blank = true;
         for (var i = lineStart; i < lineEnd; i++) {

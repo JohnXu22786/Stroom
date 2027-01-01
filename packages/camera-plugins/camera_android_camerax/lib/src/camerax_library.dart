@@ -23,8 +23,7 @@ final class GenericsPigeonOverrides {
   /// Overrides [Observer.new].
   static Observer<T> Function<T>({
     required void Function(Observer<T> pigeonInstance, T value) onChanged,
-  })?
-  observerNew;
+  })? observerNew;
 
   /// Sets all overridden ProxyApi class members to null.
   static void reset() {
@@ -55,19 +54,18 @@ void setUpGenerics({BinaryMessenger? pigeonBinaryMessenger}) {
   );
 
   camerax.CameraInfo.pigeon_setUpMessageHandlers(
-    pigeon_newInstance:
-        (
-          int sensorRotationDegrees,
-          camerax.LensFacing lensFacing,
-          camerax.ExposureState exposureState,
-        ) {
-          return CameraInfo.detached(
-            sensorRotationDegrees: sensorRotationDegrees,
-            lensFacing: lensFacing,
-            exposureState: exposureState,
-            pigeon_binaryMessenger: pigeonBinaryMessenger,
-          );
-        },
+    pigeon_newInstance: (
+      int sensorRotationDegrees,
+      camerax.LensFacing lensFacing,
+      camerax.ExposureState exposureState,
+    ) {
+      return CameraInfo.detached(
+        sensorRotationDegrees: sensorRotationDegrees,
+        lensFacing: lensFacing,
+        exposureState: exposureState,
+        pigeon_binaryMessenger: pigeonBinaryMessenger,
+      );
+    },
   );
 }
 
@@ -197,12 +195,12 @@ class Observer<T> extends camerax.Observer {
     required void Function(Observer<T> instance, T value) onChanged,
     // ignore: non_constant_identifier_names
     super.pigeon_binaryMessenger,
-  }) : _genericOnChanged = onChanged,
-       super.pigeon_new(
-         onChanged: (camerax.Observer instance, Object value) {
-           onChanged(instance as Observer<T>, value as T);
-         },
-       );
+  })  : _genericOnChanged = onChanged,
+        super.pigeon_new(
+          onChanged: (camerax.Observer instance, Object value) {
+            onChanged(instance as Observer<T>, value as T);
+          },
+        );
 
   /// Constructs [Observer] without creating the associated native object.
   ///
@@ -212,12 +210,12 @@ class Observer<T> extends camerax.Observer {
     required void Function(Observer<T> instance, T value) onChanged,
     // ignore: non_constant_identifier_names
     super.pigeon_binaryMessenger,
-  }) : _genericOnChanged = onChanged,
-       super.pigeon_detached(
-         onChanged: (camerax.Observer instance, Object value) {
-           onChanged(instance as Observer<T>, value as T);
-         },
-       );
+  })  : _genericOnChanged = onChanged,
+        super.pigeon_detached(
+          onChanged: (camerax.Observer instance, Object value) {
+            onChanged(instance as Observer<T>, value as T);
+          },
+        );
 
   final void Function(Observer<T> instance, T value) _genericOnChanged;
 

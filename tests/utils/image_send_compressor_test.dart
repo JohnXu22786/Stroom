@@ -119,7 +119,8 @@ void main() {
           reason: '带 alpha 的 PNG 降级为 JPEG 后必须可解码');
     });
 
-    test('when quality alone cannot fit, adaptive resizing reaches the budget', () async {
+    test('when quality alone cannot fit, adaptive resizing reaches the budget',
+        () async {
       // Calibrate a tight budget between q60 and q50 to exercise bounded resizing.
       final decoded = img.decodeImage(bigPng)!;
       final q60 =
@@ -209,14 +210,17 @@ void main() {
       expect(decoded.height, 3024);
     });
 
-    test('simultaneous identical inputs share one compression result', () async {
+    test('simultaneous identical inputs share one compression result',
+        () async {
       final results = await Future.wait([
         compressImageForSend(Uint8List.fromList(bigPng), maxBytes: 500 * 1024),
         compressImageForSend(Uint8List.fromList(bigPng), maxBytes: 500 * 1024),
       ]);
       expect(results[0].compressed, isNotNull);
       expect(results[1].compressed, isNotNull);
-      expect(identical(results[0].compressed!.bytes, results[1].compressed!.bytes), isTrue);
+      expect(
+          identical(results[0].compressed!.bytes, results[1].compressed!.bytes),
+          isTrue);
     });
 
     test('空输入 decodable=true 且无压缩结果', () async {

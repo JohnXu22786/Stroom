@@ -505,10 +505,10 @@ class ChatService {
       listSkills: assistantId == null
           ? null
           : () async => [
-              ...await SkillLibrary.instance.list(),
-              ...await CapabilityPermissionStore.instance
-                  .skillsForAssistantId(assistantId),
-            ],
+                ...await SkillLibrary.instance.list(),
+                ...await CapabilityPermissionStore.instance
+                    .skillsForAssistantId(assistantId),
+              ],
     );
   }
 

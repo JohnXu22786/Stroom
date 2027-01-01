@@ -32,20 +32,20 @@ double _naturalWidth(WidgetTester tester, Finder finder) {
 }
 
 Widget _buildGermanThemePage({ThemeData? theme}) => ProviderScope(
-  overrides: [themeProvider.overrideWith((ref) => ThemeNotifier())],
-  child: MaterialApp(
-    theme: theme,
-    locale: const Locale('de', 'DE'),
-    localizationsDelegates: const [
-      AppLocalizations.delegate,
-      GlobalMaterialLocalizations.delegate,
-      GlobalWidgetsLocalizations.delegate,
-      GlobalCupertinoLocalizations.delegate,
-    ],
-    supportedLocales: AppLocalizations.supportedLocales,
-    home: const ThemeDisplaySettingsPage(),
-  ),
-);
+      overrides: [themeProvider.overrideWith((ref) => ThemeNotifier())],
+      child: MaterialApp(
+        theme: theme,
+        locale: const Locale('de', 'DE'),
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: const ThemeDisplaySettingsPage(),
+      ),
+    );
 
 void main() {
   test(
@@ -521,7 +521,8 @@ void main() {
     );
     final hint = AppLocalizations.of(
       tester.element(find.byKey(const Key('language-search-field'))),
-    )!.languageSearchHint;
+    )!
+        .languageSearchHint;
     expect(field.decoration!.hint, isA<ExcludeSemantics>());
     final visualHint =
         (field.decoration!.hint! as ExcludeSemantics).child as ConstrainedText;
@@ -563,9 +564,8 @@ void main() {
       find.byKey(const Key('language-search-field')),
     );
     expect(wideField.decoration!.hint, isA<ExcludeSemantics>());
-    final wideHint =
-        (wideField.decoration!.hint! as ExcludeSemantics).child
-            as ConstrainedText;
+    final wideHint = (wideField.decoration!.hint! as ExcludeSemantics).child
+        as ConstrainedText;
     final wideHintFinder = find.byWidgetPredicate(
       (widget) => widget is ConstrainedText && widget.data == wideHint.data,
     );

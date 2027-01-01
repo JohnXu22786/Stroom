@@ -235,12 +235,14 @@ void main() {
 
       await pumpMarket(const Locale('en', 'US'));
       expect(find.text('Add assistant'), findsOneWidget);
-      expect(find.text('Built-in'), findsOneWidget);
-      expect(find.text('Import'), findsOneWidget);
+      expect(find.text('Official assistants'), findsOneWidget);
+      expect(find.text('Link import'), findsOneWidget);
+      await tester.tap(find.byTooltip('Local templates'));
+      await tester.pumpAndSettle();
       expect(find.text('General Assistant'), findsOneWidget);
       expect(
         find.text(
-          'Browse ready-to-use assistants. Tap one to preview it before adding.',
+          'Search built-in assistants',
         ),
         findsOneWidget,
       );
@@ -248,18 +250,22 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await pumpMarket(const Locale('zh', 'CN'));
       expect(find.text('添加助手'), findsOneWidget);
-      expect(find.text('内置助手'), findsOneWidget);
-      expect(find.text('导入助手'), findsOneWidget);
+      expect(find.text('官方助手'), findsOneWidget);
+      expect(find.text('链接导入'), findsOneWidget);
+      await tester.tap(find.byTooltip('本地模板'));
+      await tester.pumpAndSettle();
       expect(find.text('通用助手'), findsOneWidget);
-      expect(find.text('浏览可直接使用的内置助手，点击条目可预览后再添加。'), findsOneWidget);
+      expect(find.text('搜索内置助手'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await pumpMarket(const Locale('de', 'DE'));
       expect(find.text('Assistent hinzufügen'), findsOneWidget);
+      await tester.tap(find.byTooltip('Lokale Vorlagen'));
+      await tester.pumpAndSettle();
       expect(find.text('Allgemeiner Assistent'), findsOneWidget);
       expect(
         find.text(
-          'Durchsuche fertige Assistenten und sieh sie dir vor dem Hinzufügen an.',
+          'Integrierte Assistenten suchen',
         ),
         findsOneWidget,
       );

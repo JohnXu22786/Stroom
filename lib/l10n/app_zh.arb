@@ -7721,5 +7721,19 @@
   "assistantImportSkillsLabel": "专属技能",
   "assistantImportSubscribeTitle": "订阅此助手的更新",
   "assistantImportSubscribeDescription": "有新版本时提醒我，由我确认更新。",
-  "assistantMarketCachedFailure": "离线显示缓存目录，刷新失败。"
+  "assistantMarketCachedFailure": "离线显示缓存目录，刷新失败。",
+  "@skillLoadedLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@skillFailedLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }
