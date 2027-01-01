@@ -353,27 +353,33 @@ jobs:
           draft: ${{ github.event_name == 'push' }}
           files: stroom-linux-x64-release-*.zip
       - name: Resolve Web dependencies
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',web,') }}
+        id: web-dependencies
+        if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',web,')) }}
         run: flutter pub get
       - name: Test Flutter Web payload filter
-        if: ${{ (github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',web,')) && hashFiles('tools/ci/filter_flutter_web_payload.py') != '' }}
+        id: web-payload-test
+        if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',web,')) && hashFiles('tools/ci/filter_flutter_web_payload.py') != '' }}
         run: python3 -m unittest discover -s tools/ci -p 'test_filter_flutter_web_payload.py' -v
       - name: Test Flutter worker map manifest pruning
-        if: ${{ (github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',web,')) && hashFiles('tools/ci/asset_manifest_tool/bin/prune_web_worker_source_map.dart') != '' }}
+        id: web-worker-test
+        if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',web,')) && hashFiles('tools/ci/asset_manifest_tool/bin/prune_web_worker_source_map.dart') != '' }}
         run: cd tools/ci/asset_manifest_tool && dart pub get && dart run bin/prune_web_worker_source_map.dart --self-test
       - name: Build Web
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',web,') }}
+        id: web-build
+        if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',web,')) }}
         run: flutter build web --release --dart-define-from-file=build-info.json
       - name: Remove unused Flutter Web engine payload
-        if: ${{ (github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',web,')) && hashFiles('tools/ci/filter_flutter_web_payload.py') != '' }}
+        id: web-filter
+        if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',web,')) && hashFiles('tools/ci/filter_flutter_web_payload.py') != '' }}
         run: python3 tools/ci/filter_flutter_web_payload.py build/web
       - name: Create Web archive
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',web,') }}
+        id: web-archive
+        if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',web,')) }}
         run: |
           cd build/web
           zip -r "$GITHUB_WORKSPACE/stroom-web-release-$TAG.zip" .
       - name: Upload Web release asset
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',web,') }}
+        if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',web,')) && steps.web-dependencies.outcome == 'success' && steps.web-build.outcome == 'success' && (steps.web-payload-test.outcome == 'success' || steps.web-payload-test.outcome == 'skipped') && (steps.web-worker-test.outcome == 'success' || steps.web-worker-test.outcome == 'skipped') && (steps.web-filter.outcome == 'success' || steps.web-filter.outcome == 'skipped') && steps.web-archive.outcome == 'success' }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.TAG }}
