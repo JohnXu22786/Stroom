@@ -106,6 +106,7 @@ FUNCTIONAL_SUITES: dict[str, tuple[str, ...]] = {
         "pages/chat/**",
         "pages/chat_page/**",
         "pages/settings/llm_*_test.dart",
+        "qa/llm_param_settings_capture_test.dart",
         "pages/settings/provider_*_test.dart",
         "pages/settings/settings_page_system_assistant_test.dart",
         "pages/settings/topic_selection_page_test.dart",

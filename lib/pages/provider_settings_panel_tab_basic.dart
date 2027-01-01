@@ -151,7 +151,7 @@ extension _ProviderSettingsPanelTabBasicExt on _ProviderSettingsPanelState {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ..._buildOverrideRuleSection(cs),
+          if (!_isLlmType) ..._buildOverrideRuleSection(cs),
           if (_isOcrType) ...[
             _ConstrainedProviderHintField(
               hint: AppLocalizations.of(context)!.providerUseAppDefault,
@@ -609,8 +609,10 @@ extension _ProviderSettingsPanelTabBasicExt on _ProviderSettingsPanelState {
 }
 
 class _ConstrainedProviderHintField extends StatefulWidget {
-  const _ConstrainedProviderHintField(
-      {required this.hint, required this.builder});
+  const _ConstrainedProviderHintField({
+    required this.hint,
+    required this.builder,
+  });
 
   final String hint;
   final Widget Function(BuildContext, MaterialStatesController) builder;
@@ -631,8 +633,6 @@ class _ConstrainedProviderHintFieldState
   }
 
   @override
-  Widget build(BuildContext context) => Semantics(
-        hint: widget.hint,
-        child: widget.builder(context, _hintStates),
-      );
+  Widget build(BuildContext context) =>
+      Semantics(hint: widget.hint, child: widget.builder(context, _hintStates));
 }
