@@ -1,6 +1,6 @@
 # Static MCP project survey
 
-This survey records 30 public MCP server projects as candidates for a student-focused compatibility review. It prioritizes learning references, study and flashcard workflows, research, notes, documents, and study utilities. It includes general-purpose support servers where students may use them, such as file access, Git, databases, search, and browser research.
+This survey records 30 public MCP server projects as candidates for a student-focused compatibility review. It prioritizes learning references, study and flashcard workflows, research, notes, documents, and study utilities. It includes general-purpose support servers where students may use them, such as file access, Git, databases, search, and browser research. A separate [mobile compatibility probe](MOBILE_COMPATIBILITY.md) now documents real pinned npm package coverage in the production mobile install and MCP call path.
 
 ## What the matrix means
 
@@ -32,5 +32,5 @@ The first command regenerates [`MATRIX.md`](MATRIX.md) from [`projects.json`](pr
 
 - Manifests, README files, and one representative entrypoint per project were inspected read-only at the pinned commits. The survey does not exhaustively review every implementation path or transitive lockfile.
 - Versions, dependencies, and build/install hooks are recorded where manifests expose them; absent metadata and tool-level permission uncertainties remain explicitly marked.
-- A later package-level review should pin a release/commit, inspect source and lifecycle scripts, record platform/runtime/native dependencies, review each tool's side effects, and exercise only approved simulator fixtures. No third-party server was installed, launched, or called for this survey.
+- The static survey remains a source/permission inventory; the mobile probe validates only three explicitly pinned package versions and synthetic calls. It does not certify the other surveyed candidates or replace package-level source, lifecycle, platform, and side-effect review.
 - The survey does not recommend auto-installing any package. Student-visible selection and permission declaration/consent/revocation remain separate product requirements.
