@@ -257,7 +257,8 @@ void main() {
       );
     });
 
-    testWidgets('background update becomes an actionable island notice on resume',
+    testWidgets(
+        'background update becomes an actionable island notice on resume',
         (tester) async {
       NotificationService().resetNotificationSettingQueueForTesting();
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
@@ -272,7 +273,8 @@ void main() {
       final container = ProviderScope.containerOf(
         tester.element(find.byType(MaterialApp)),
       );
-      container.read(taskNotificationTargetsReadyProvider.notifier).state = true;
+      container.read(taskNotificationTargetsReadyProvider.notifier).state =
+          true;
       const attemptId = 'background-attempt';
       container.read(updateProvider.notifier).state = const UpdateState(
         updateAvailable: true,
@@ -321,7 +323,8 @@ void main() {
       final container = ProviderScope.containerOf(
         tester.element(find.byType(MaterialApp)),
       );
-      container.read(taskNotificationTargetsReadyProvider.notifier).state = true;
+      container.read(taskNotificationTargetsReadyProvider.notifier).state =
+          true;
       container.read(updateProvider.notifier).state = const UpdateState(
         updateAvailable: true,
         latestVersion: '0.2.14',
@@ -370,7 +373,8 @@ void main() {
         tester.element(find.byType(MaterialApp)),
       );
       container.read(updateProvider.notifier).state = const UpdateState();
-      container.read(taskNotificationTargetsReadyProvider.notifier).state = true;
+      container.read(taskNotificationTargetsReadyProvider.notifier).state =
+          true;
       final payload = NotificationPayload(
         eventId: 'offline-attempt:updateFailed',
         targetId: 'app-update',
