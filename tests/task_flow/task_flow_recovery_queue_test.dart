@@ -183,15 +183,20 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 20));
 
       final operations = lines
-          .where((line) =>
-              line.contains('module=taskFlow operation=execute'))
+          .where((line) => line.contains('module=taskFlow operation=execute'))
           .toList();
-      final paused = operations.singleWhere((line) => line.contains('stage=paused'));
+      final paused =
+          operations.singleWhere((line) => line.contains('stage=paused'));
       final operationId = RegExp(r'id=(op-\d+)').firstMatch(paused)![1];
-      expect(operations.any((line) =>
-          line.contains('stage=start') && line.contains('id=$operationId')), isTrue);
-      expect(operations.any((line) =>
-          line.contains('result=cancelled') && line.contains('id=$operationId')), isTrue);
+      expect(
+          operations.any((line) =>
+              line.contains('stage=start') && line.contains('id=$operationId')),
+          isTrue);
+      expect(
+          operations.any((line) =>
+              line.contains('result=cancelled') &&
+              line.contains('id=$operationId')),
+          isTrue);
       expect(lines.join('\n'), isNot(contains('queued private input')));
     } finally {
       debugPrint = previousDebugPrint;
@@ -260,16 +265,35 @@ void main() {
     expect(notifier.state, isEmpty);
   });
 
-  test('failed submission persistence prevents every dispatch', () async {
-    await File('${dir.path}/task_flows').writeAsString('blocked');
-    await expectLater(
-        container
-            .read(taskFlowExecutionServiceProvider)
-            .launchFlowMany('flow', [const FlowRunInput(text: 'one')]),
-        throwsA(isA<TaskFlowPersistenceException>()));
-    expect(dispatches, isEmpty);
-    expect(container.read(taskFlowExecutionsProvider), isEmpty,
-        reason: 'a rejected launch must not enter later durable snapshots');
+  test('failed submission logs one failure and prevents every dispatch',
+      () async {
+    final previousDebugPrint = debugPrint;
+    final lines = <String>[];
+    AppLogService.reset();
+    AppLogService.disableFileLogging();
+    OperationLog.resetForTesting();
+    debugPrint = (message, {wrapWidth}) {
+      if (message != null) lines.add(message);
+    };
+    try {
+      await File('${dir.path}/task_flows').writeAsString('blocked');
+      await expectLater(
+          container
+              .read(taskFlowExecutionServiceProvider)
+              .launchFlowMany('flow', [const FlowRunInput(text: 'one')]),
+          throwsA(isA<TaskFlowPersistenceException>()));
+      expect(dispatches, isEmpty);
+      expect(container.read(taskFlowExecutionsProvider), isEmpty,
+          reason: 'a rejected launch must not enter later durable snapshots');
+      final failures = lines.where((line) =>
+          line.contains('module=taskFlow operation=execute') &&
+          line.contains('result=failure'));
+      expect(failures, hasLength(1));
+    } finally {
+      debugPrint = previousDebugPrint;
+      AppLogService.reset();
+      OperationLog.resetForTesting();
+    }
   });
   test(
       'snapshot retry preserves launch parameters after original is edited; latest retry is explicit',

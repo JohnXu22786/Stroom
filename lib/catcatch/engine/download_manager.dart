@@ -264,7 +264,7 @@ class DownloadManager {
       // In that case restart from the full response instead of appending it to
       // the existing partial file.
       if (startByte > 0 && response.statusCode == HttpStatus.ok) {
-        operationLog.debug(OperationLogStage.retry);
+        operationLog.warn(OperationLogStage.retry);
         startByte = 0;
       } else if (startByte > 0 &&
           response.statusCode != HttpStatus.partialContent) {
@@ -486,6 +486,10 @@ class DownloadManager {
       onBytes: onBytes,
       cancelToken: cancelToken,
       taskId: taskId,
+      onRetry: (error) => operationLog.warn(
+        OperationLogStage.retry,
+        error: error,
+      ),
     ).then((path) {
       operationLog.success();
       return path;
@@ -516,6 +520,7 @@ class DownloadManager {
     void Function(int totalBytes)? onBytes,
     CancelToken? cancelToken,
     String taskId = '',
+    void Function(Object error)? onRetry,
   }) async {
     final dir = Directory(p.dirname(outputPath));
     if (!await dir.exists()) {
@@ -613,6 +618,7 @@ class DownloadManager {
           cancelToken: cancelToken,
           errors: errors,
           taskId: taskId,
+          onRetry: onRetry,
           onSegmentComplete: (idx) async {
             completedSegments.add(idx);
             final completedCount = completedSegments.length;

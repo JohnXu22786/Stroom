@@ -556,11 +556,6 @@ class TaskFlowExecutionService {
         .toList();
     if (!await _notifier.addExecutions(records)) {
       const failure = TaskFlowPersistenceException('无法保存执行记录，尚未开始运行');
-      final operationLog = OperationLog.start(
-        OperationLogModule.taskFlow,
-        OperationLogAction.execute,
-      );
-      operationLog.fail(failure);
       for (final record in records) {
         _notifier.interruptExecution(record.id, error: '无法保存执行记录，请检查存储后重试');
       }
@@ -1888,11 +1883,13 @@ class TaskFlowExecutionService {
 
   Future<void> _runSaved(String id) async {
     if (!_live(id)) {
+      _operationLogs.remove(id)?.cancel();
       return;
     }
     final original = _execution(id)!;
     final snapshot = original.snapshot;
     if (snapshot == null) {
+      _operationLogs.remove(id)?.fail(StateError('missing flow snapshot'));
       return;
     }
     final operationLog = _operationLogs[id] ??= OperationLog.start(
@@ -1904,24 +1901,30 @@ class TaskFlowExecutionService {
       flow = snapshot.flow;
     } catch (error) {
       _notifier.interruptExecution(id, error: '运行快照无法读取，请使用最新配置重试');
-      await _notifier.persist();
+      _operationLogs.remove(id);
       operationLog.fail(error);
+      await _notifier.persist();
       return;
     }
-    var current = FlowPayload.fromValue(
-      original.inputText,
-      flow.inputType,
-      mimeType: original.inputMimeType,
-      fileName: original.inputFileName,
-    );
+    late FlowPayload current;
     final scheduler = _ref.read(taskFlowSchedulerProvider);
     String? activeStepId;
     try {
+      current = FlowPayload.fromValue(
+        original.inputText,
+        flow.inputType,
+        mimeType: original.inputMimeType,
+        fileName: original.inputFileName,
+      );
       await _reconcileTemporaryArtifacts(id, flow);
-      if (!_live(id)) return;
+      if (!_live(id)) {
+        operationLog.cancel();
+        return;
+      }
       for (var i = 0; i < flow.blocks.length; i++) {
         await _waitUnpaused(id);
         if (!_live(id)) {
+          operationLog.cancel();
           return;
         }
         final step = _execution(id)!.subTasks[i];
@@ -1960,6 +1963,7 @@ class TaskFlowExecutionService {
         _notifier.setExecutionQueued(id, true);
         final weight = TaskFlowScheduler.weightFor(def.typeKey);
         if (!await _ensureBlockSlot(id, scheduler, weight)) {
+          operationLog.cancel();
           return;
         }
         _notifier.setExecutionStatus(id, FlowExecutionStatus.running);
@@ -1968,6 +1972,7 @@ class TaskFlowExecutionService {
           throw const TaskFlowPersistenceException('无法保存步骤启动状态');
         }
         if (!await _ensureBlockSlot(id, scheduler, weight)) {
+          operationLog.cancel();
           return;
         }
         final runner = _ref.read(taskFlowBlockRunnerProvider);
@@ -2054,6 +2059,7 @@ class TaskFlowExecutionService {
           scheduler.release(id);
         }
         if (!_live(id)) {
+          operationLog.cancel();
           return;
         }
         var savedResult = result;
@@ -2118,6 +2124,7 @@ class TaskFlowExecutionService {
       }
       await _waitUnpaused(id);
       if (!_live(id)) {
+        operationLog.cancel();
         return;
       }
       _notifier.completeExecution(id);
@@ -2138,6 +2145,7 @@ class TaskFlowExecutionService {
       return;
     } catch (error) {
       if (!_live(id)) {
+        operationLog.cancel();
         return;
       }
       if (error is TaskFlowPersistenceException) {
