@@ -13061,6 +13061,15 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get notificationReadArchiveOpenUnavailable =>
       'Diese Benachrichtigung ist nicht mehr verfügbar.';
+
+  @override
+  String notificationReadArchiveSavedCount(int count) {
+    return '$count gespeicherte Benachrichtigungen';
+  }
+
+  @override
+  String get notificationReadArchiveClearFailed =>
+      'Der gelesene Verlauf konnte nicht gelöscht werden. Bitte versuche es erneut.';
 }
 
 /// The translations for German, as used in Germany (`de_DE`).
@@ -26119,4 +26128,13 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
   @override
   String get notificationReadArchiveOpenUnavailable =>
       'Diese Benachrichtigung ist nicht mehr verfügbar.';
+
+  @override
+  String notificationReadArchiveSavedCount(int count) {
+    return '$count gespeicherte Benachrichtigungen';
+  }
+
+  @override
+  String get notificationReadArchiveClearFailed =>
+      'Der gelesene Verlauf konnte nicht gelöscht werden. Bitte versuche es erneut.';
 }

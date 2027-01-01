@@ -12997,6 +12997,15 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get notificationReadArchiveOpenUnavailable =>
       'هذا الإشعار لم يعد متاحًا.';
+
+  @override
+  String notificationReadArchiveSavedCount(int count) {
+    return 'عدد الإشعارات المحفوظة: $count';
+  }
+
+  @override
+  String get notificationReadArchiveClearFailed =>
+      'تعذّر مسح سجل الإشعارات المقروءة. يُرجى المحاولة مرة أخرى.';
 }
 
 /// The translations for Arabic, as used in Saudi Arabia (`ar_SA`).
@@ -25991,4 +26000,13 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   @override
   String get notificationReadArchiveOpenUnavailable =>
       'هذا الإشعار لم يعد متاحًا.';
+
+  @override
+  String notificationReadArchiveSavedCount(int count) {
+    return 'عدد الإشعارات المحفوظة: $count';
+  }
+
+  @override
+  String get notificationReadArchiveClearFailed =>
+      'تعذّر مسح سجل الإشعارات المقروءة. يُرجى المحاولة مرة أخرى.';
 }

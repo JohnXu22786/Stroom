@@ -7455,5 +7455,8 @@
   "notificationReadArchiveSucceeded": "Erfolgreich",
   "notificationReadArchiveFailed": "Fehlgeschlagen",
   "notificationReadArchiveOpen": "Öffnen",
-  "notificationReadArchiveOpenUnavailable": "Diese Benachrichtigung ist nicht mehr verfügbar."
+  "notificationReadArchiveOpenUnavailable": "Diese Benachrichtigung ist nicht mehr verfügbar.",
+  "notificationReadArchiveSavedCount": "{count} gespeicherte Benachrichtigungen",
+  "@notificationReadArchiveSavedCount": {"placeholders": {"count": {"type": "int"}}},
+  "notificationReadArchiveClearFailed": "Der gelesene Verlauf konnte nicht gelöscht werden. Bitte versuche es erneut."
 }

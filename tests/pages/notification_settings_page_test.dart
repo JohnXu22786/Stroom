@@ -9,7 +9,7 @@ import 'package:stroom/services/notification_service.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('read archive open action uses the existing typed route',
+  testWidgets('settings entry opens archive and keeps confirmation flow',
       (tester) async {
     SharedPreferences.setMockInitialValues({
       'in_app_notification_read_archive_v1':
@@ -36,34 +36,53 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 
+    final archiveEntry = find.byKey(
+      const ValueKey('notification-read-archive-entry'),
+    );
+    for (var i = 0; i < 20 && archiveEntry.evaluate().isEmpty; i++) {
+      await tester.drag(find.byType(Scrollable), const Offset(0, -180));
+      await tester.pump(const Duration(milliseconds: 80));
+    }
+    await tester.ensureVisible(archiveEntry);
+    await tester.pump();
+    await tester.pump();
+    expect(archiveEntry, findsOneWidget);
+    await tester.tap(archiveEntry);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
     final archiveRow = find.byKey(
       const ValueKey('notification-read-archive-backgroundTask:event-1'),
     );
-    await tester.scrollUntilVisible(archiveRow, 200);
     expect(archiveRow, findsOneWidget);
     await tester.tap(find.byTooltip('Open'));
     await tester.pump();
     expect(
-        find.text('This notification is no longer available.'), findsOneWidget);
+      find.text('This notification is no longer available.'),
+      findsOneWidget,
+    );
 
     acceptOpen = true;
     await tester.tap(find.byTooltip('Open'));
-
     expect(opened?.source, NotificationSource.backgroundTask);
     expect(opened?.eventId, 'event-1');
     expect(opened?.targetId, 'task-1');
 
-    await tester.tap(find.text('Clear archive'));
+    await tester.tap(find.byTooltip('Clear archive'));
     await tester.pumpAndSettle();
     expect(find.text('Clear read archive?'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(archiveRow, findsOneWidget);
 
-    await tester.tap(find.text('Clear archive'));
+    await tester.tap(find.byTooltip('Clear archive'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Clear archive').last);
     await tester.pumpAndSettle();
     expect(find.text('No read notifications yet.'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(archiveEntry, findsOneWidget);
   });
 }

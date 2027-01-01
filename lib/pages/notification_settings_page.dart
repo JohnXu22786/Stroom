@@ -11,6 +11,7 @@ import 'package:permission_handler/permission_handler.dart';
 import '../l10n/app_localizations.dart';
 import '../providers/notification_provider.dart';
 import '../services/notification_service.dart';
+import 'notification_read_archive_page.dart';
 
 import '../widgets/constrained_text.dart';
 
@@ -350,9 +351,7 @@ class _NotificationSettingsPageState
           const SizedBox(height: 8),
           _buildInAppNotificationCard(theme),
           const SizedBox(height: 24),
-          _buildSectionHeader(_strings.notificationReadArchiveTitle, theme),
-          const SizedBox(height: 8),
-          _buildReadArchiveCard(theme),
+          _buildReadArchiveEntry(theme),
           const SizedBox(height: 24),
           _buildSectionHeader(
             _strings.notificationSettingsPlatformGuides,
@@ -368,131 +367,29 @@ class _NotificationSettingsPageState
     );
   }
 
-  Future<void> _clearReadArchive() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(_strings.notificationReadArchiveClearTitle),
-        content: Text(_strings.notificationReadArchiveClearMessage),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(_strings.notificationReadArchiveCancel),
-          ),
-          FilledButton.tonal(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(_strings.notificationReadArchiveClear),
-          ),
-        ],
-      ),
-    );
-    if (confirmed == true && mounted) {
-      await ref.read(notificationReadArchiveProvider.notifier).clear();
-      await ref.read(notificationInboxProvider.notifier).load();
-    }
-  }
-
-  Widget _buildReadArchiveCard(ThemeData theme) {
+  Widget _buildReadArchiveEntry(ThemeData theme) {
     final records = ref.watch(notificationReadArchiveProvider);
-    if (records.isEmpty) {
-      return Card(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Text(
-            _strings.notificationReadArchiveEmpty,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ),
-      );
-    }
     return Card(
-      child: Column(
-        children: [
-          for (var index = 0; index < records.length; index++) ...[
-            if (index > 0) const Divider(height: 1),
-            _buildReadArchiveRow(records[index], theme),
-          ],
-          const Divider(height: 1),
-          Padding(
-            padding:
-                const EdgeInsetsDirectional.only(end: 12, top: 8, bottom: 8),
-            child: Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: TextButton.icon(
-                onPressed: _clearReadArchive,
-                icon: const Icon(Icons.delete_outline),
-                label: Text(_strings.notificationReadArchiveClear),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildReadArchiveRow(
-    NotificationReadRecord record,
-    ThemeData theme,
-  ) {
-    final source = switch (record.source) {
-      NotificationSource.backgroundTask => _strings.notificationReadArchiveTask,
-      NotificationSource.synthesis => _strings.notificationReadArchiveSynthesis,
-      NotificationSource.catCatch => _strings.notificationReadArchiveCatCatch,
-      NotificationSource.taskFlow => _strings.notificationReadArchiveTaskFlow,
-      NotificationSource.conversation =>
-        _strings.notificationReadArchiveConversation,
-      NotificationSource.unknown => _strings.notificationReadArchiveUnknown,
-    };
-    final outcome = record.succeeded
-        ? _strings.notificationReadArchiveSucceeded
-        : _strings.notificationReadArchiveFailed;
-    final localizations = MaterialLocalizations.of(context);
-    final readDate = localizations.formatFullDate(record.readAt);
-    final readTime = localizations.formatTimeOfDay(
-      TimeOfDay.fromDateTime(record.readAt),
-    );
-    return ListTile(
-      key: ValueKey('notification-read-archive-${record.identityKey}'),
-      leading: Icon(
-        record.succeeded ? Icons.check_circle_outline : Icons.error_outline,
-        color: record.succeeded
-            ? theme.colorScheme.primary
-            : theme.colorScheme.error,
-      ),
-      title: Text('$source · $outcome'),
-      subtitle: Text('$readDate · $readTime'),
-      trailing: IconButton(
-        tooltip: _strings.notificationReadArchiveOpen,
-        onPressed: () => _openReadArchiveRecord(record),
-        icon: const Icon(Icons.open_in_new),
-      ),
-    );
-  }
-
-  Future<void> _openReadArchiveRecord(NotificationReadRecord record) async {
-    final feedback = IslandFeedback.capture(context);
-    try {
-      final opened = await NotificationService().resolveNotificationTarget(
-        NotificationTapTarget(
-          eventId: record.eventId,
-          source: record.source,
-          targetId: record.targetId,
+      child: ListTile(
+        key: const ValueKey('notification-read-archive-entry'),
+        leading: Icon(
+          Icons.history,
+          color: theme.colorScheme.onSurfaceVariant,
         ),
-      );
-      if (!opened) {
-        feedback.showText(
-          _strings.notificationReadArchiveOpenUnavailable,
-          kind: IslandFeedbackKind.error,
-        );
-      }
-    } catch (_) {
-      feedback.showText(
-        _strings.notificationReadArchiveOpenUnavailable,
-        kind: IslandFeedbackKind.error,
-      );
-    }
+        title: Text(_strings.notificationReadArchiveTitle),
+        subtitle: Text(
+          records.isEmpty
+              ? _strings.notificationReadArchiveEmpty
+              : _strings.notificationReadArchiveSavedCount(records.length),
+        ),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => Navigator.of(context).push<void>(
+          MaterialPageRoute<void>(
+            builder: (_) => const NotificationReadArchivePage(),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _buildInAppNotificationCard(ThemeData theme) {

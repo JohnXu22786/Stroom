@@ -7439,5 +7439,8 @@
   "notificationReadArchiveSucceeded": "成功",
   "notificationReadArchiveFailed": "失败",
   "notificationReadArchiveOpen": "打开",
-  "notificationReadArchiveOpenUnavailable": "此通知已不再可用。"
+  "notificationReadArchiveOpenUnavailable": "此通知已不再可用。",
+  "notificationReadArchiveSavedCount": "已保存 {count} 条通知",
+  "@notificationReadArchiveSavedCount": {"placeholders": {"count": {"type": "int"}}},
+  "notificationReadArchiveClearFailed": "无法清除已读记录，请重试。"
 }

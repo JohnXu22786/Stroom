@@ -7455,5 +7455,8 @@
   "notificationReadArchiveSucceeded": "Concluído",
   "notificationReadArchiveFailed": "Falhou",
   "notificationReadArchiveOpen": "Abrir",
-  "notificationReadArchiveOpenUnavailable": "Esta notificação não está mais disponível."
+  "notificationReadArchiveOpenUnavailable": "Esta notificação não está mais disponível.",
+  "notificationReadArchiveSavedCount": "{count} notificações salvas",
+  "@notificationReadArchiveSavedCount": {"placeholders": {"count": {"type": "int"}}},
+  "notificationReadArchiveClearFailed": "Não foi possível limpar o histórico. Tente novamente."
 }

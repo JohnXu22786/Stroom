@@ -7439,5 +7439,8 @@
   "notificationReadArchiveSucceeded": "Succeeded",
   "notificationReadArchiveFailed": "Failed",
   "notificationReadArchiveOpen": "Open",
-  "notificationReadArchiveOpenUnavailable": "This notification is no longer available."
+  "notificationReadArchiveOpenUnavailable": "This notification is no longer available.",
+  "notificationReadArchiveSavedCount": "{count} saved notifications",
+  "@notificationReadArchiveSavedCount": {"placeholders": {"count": {"type": "int"}}},
+  "notificationReadArchiveClearFailed": "Could not clear the read archive. Please try again."
 }

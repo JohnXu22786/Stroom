@@ -12557,6 +12557,15 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get notificationReadArchiveOpenUnavailable => '이 알림은 더 이상 사용할 수 없습니다.';
+
+  @override
+  String notificationReadArchiveSavedCount(int count) {
+    return '저장된 알림 $count개';
+  }
+
+  @override
+  String get notificationReadArchiveClearFailed =>
+      '읽은 기록을 지울 수 없습니다. 다시 시도해 주세요.';
 }
 
 /// The translations for Korean, as used in Republic of Korea (`ko_KR`).
@@ -25111,4 +25120,13 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get notificationReadArchiveOpenUnavailable => '이 알림은 더 이상 사용할 수 없습니다.';
+
+  @override
+  String notificationReadArchiveSavedCount(int count) {
+    return '저장된 알림 $count개';
+  }
+
+  @override
+  String get notificationReadArchiveClearFailed =>
+      '읽은 기록을 지울 수 없습니다. 다시 시도해 주세요.';
 }

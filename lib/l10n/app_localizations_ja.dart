@@ -12566,6 +12566,15 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get notificationReadArchiveOpenUnavailable => 'この通知は利用できなくなりました。';
+
+  @override
+  String notificationReadArchiveSavedCount(int count) {
+    return '保存済み通知 $count 件';
+  }
+
+  @override
+  String get notificationReadArchiveClearFailed =>
+      '既読履歴を消去できませんでした。もう一度お試しください。';
 }
 
 /// The translations for Japanese, as used in Japan (`ja_JP`).
@@ -25129,4 +25138,13 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get notificationReadArchiveOpenUnavailable => 'この通知は利用できなくなりました。';
+
+  @override
+  String notificationReadArchiveSavedCount(int count) {
+    return '保存済み通知 $count 件';
+  }
+
+  @override
+  String get notificationReadArchiveClearFailed =>
+      '既読履歴を消去できませんでした。もう一度お試しください。';
 }

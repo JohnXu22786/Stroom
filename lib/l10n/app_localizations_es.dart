@@ -13091,6 +13091,15 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get notificationReadArchiveOpenUnavailable =>
       'Esta notificación ya no está disponible.';
+
+  @override
+  String notificationReadArchiveSavedCount(int count) {
+    return '$count notificaciones guardadas';
+  }
+
+  @override
+  String get notificationReadArchiveClearFailed =>
+      'No se pudo borrar el historial. Inténtalo de nuevo.';
 }
 
 /// The translations for Spanish Castilian, as used in Spain (`es_ES`).
@@ -26181,4 +26190,13 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
   @override
   String get notificationReadArchiveOpenUnavailable =>
       'Esta notificación ya no está disponible.';
+
+  @override
+  String notificationReadArchiveSavedCount(int count) {
+    return '$count notificaciones guardadas';
+  }
+
+  @override
+  String get notificationReadArchiveClearFailed =>
+      'No se pudo borrar el historial. Inténtalo de nuevo.';
 }

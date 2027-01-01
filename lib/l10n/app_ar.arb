@@ -7455,5 +7455,8 @@
   "notificationReadArchiveSucceeded": "نجاح",
   "notificationReadArchiveFailed": "فشل",
   "notificationReadArchiveOpen": "فتح",
-  "notificationReadArchiveOpenUnavailable": "هذا الإشعار لم يعد متاحًا."
+  "notificationReadArchiveOpenUnavailable": "هذا الإشعار لم يعد متاحًا.",
+  "notificationReadArchiveSavedCount": "عدد الإشعارات المحفوظة: {count}",
+  "@notificationReadArchiveSavedCount": {"placeholders": {"count": {"type": "int"}}},
+  "notificationReadArchiveClearFailed": "تعذّر مسح سجل الإشعارات المقروءة. يُرجى المحاولة مرة أخرى."
 }

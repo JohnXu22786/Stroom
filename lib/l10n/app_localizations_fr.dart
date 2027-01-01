@@ -13123,6 +13123,15 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get notificationReadArchiveOpenUnavailable =>
       'Cette notification n’est plus disponible.';
+
+  @override
+  String notificationReadArchiveSavedCount(int count) {
+    return '$count notifications enregistrées';
+  }
+
+  @override
+  String get notificationReadArchiveClearFailed =>
+      'Impossible d’effacer l’historique. Veuillez réessayer.';
 }
 
 /// The translations for French, as used in France (`fr_FR`).
@@ -26243,4 +26252,13 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
   @override
   String get notificationReadArchiveOpenUnavailable =>
       'Cette notification n’est plus disponible.';
+
+  @override
+  String notificationReadArchiveSavedCount(int count) {
+    return '$count notifications enregistrées';
+  }
+
+  @override
+  String get notificationReadArchiveClearFailed =>
+      'Impossible d’effacer l’historique. Veuillez réessayer.';
 }

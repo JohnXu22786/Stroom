@@ -117,10 +117,11 @@ class NotificationReadArchiveNotifier
         }
       });
 
-  Future<void> clear() => _enqueue(() async {
-        await _recoverPendingTransaction();
+  Future<bool> clear() => _enqueue(() async {
+        final recoveredPendingTransaction = await _recoverPendingTransaction();
         await _persist(const []);
         state = const [];
+        return recoveredPendingTransaction;
       });
 
   Future<void> retainTargetsBySource(
@@ -186,22 +187,23 @@ class NotificationReadArchiveNotifier
         state = bounded;
       });
 
-  Future<void> _recoverPendingTransaction() async {
+  Future<bool> _recoverPendingTransaction() async {
     final prefs = await SharedPreferences.getInstance();
     final journal = prefs.getString(_notificationReadTransactionKey);
-    if (journal == null) return;
+    if (journal == null) return false;
     final decoded = jsonDecode(journal);
     if (decoded is! Map ||
         decoded['inbox'] is! String ||
         decoded['archive'] is! String) {
       await _removeJournal(prefs);
-      return;
+      return false;
     }
     await _writeString(
         prefs, _notificationInboxKey, decoded['inbox'] as String);
     await _writeString(
         prefs, _notificationReadArchiveKey, decoded['archive'] as String);
     await _removeJournal(prefs);
+    return true;
   }
 
   Future<void> _removeJournal(SharedPreferences prefs) async {
@@ -221,10 +223,14 @@ class NotificationReadArchiveNotifier
     if (!success) throw StateError('Could not persist notification state.');
   }
 
-  Future<void> _enqueue(Future<void> Function() action) {
+  Future<T> _enqueue<T>(Future<T> Function() action) {
     final previous = _mutationQueue.catchError((_) {});
-    _mutationQueue = previous.then((_) => action());
-    return _mutationQueue;
+    final result = previous.then((_) => action());
+    _mutationQueue = result.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace _) {},
+    );
+    return result;
   }
 
   Future<void> _persist(List<NotificationReadRecord> records) async {

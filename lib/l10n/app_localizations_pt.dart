@@ -13055,6 +13055,15 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get notificationReadArchiveOpenUnavailable =>
       'Esta notificação não está mais disponível.';
+
+  @override
+  String notificationReadArchiveSavedCount(int count) {
+    return '$count notificações salvas';
+  }
+
+  @override
+  String get notificationReadArchiveClearFailed =>
+      'Não foi possível limpar o histórico. Tente novamente.';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -26108,4 +26117,13 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get notificationReadArchiveOpenUnavailable =>
       'Esta notificação não está mais disponível.';
+
+  @override
+  String notificationReadArchiveSavedCount(int count) {
+    return '$count notificações salvas';
+  }
+
+  @override
+  String get notificationReadArchiveClearFailed =>
+      'Não foi possível limpar o histórico. Tente novamente.';
 }

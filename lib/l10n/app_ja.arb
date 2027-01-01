@@ -7455,5 +7455,8 @@
   "notificationReadArchiveSucceeded": "成功",
   "notificationReadArchiveFailed": "失敗",
   "notificationReadArchiveOpen": "開く",
-  "notificationReadArchiveOpenUnavailable": "この通知は利用できなくなりました。"
+  "notificationReadArchiveOpenUnavailable": "この通知は利用できなくなりました。",
+  "notificationReadArchiveSavedCount": "保存済み通知 {count} 件",
+  "@notificationReadArchiveSavedCount": {"placeholders": {"count": {"type": "int"}}},
+  "notificationReadArchiveClearFailed": "既読履歴を消去できませんでした。もう一度お試しください。"
 }

@@ -12237,6 +12237,14 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get notificationReadArchiveOpenUnavailable => '此通知已不再可用。';
+
+  @override
+  String notificationReadArchiveSavedCount(int count) {
+    return '已保存 $count 条通知';
+  }
+
+  @override
+  String get notificationReadArchiveClearFailed => '无法清除已读记录，请重试。';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -24471,4 +24479,12 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get notificationReadArchiveOpenUnavailable => '此通知已不再可用。';
+
+  @override
+  String notificationReadArchiveSavedCount(int count) {
+    return '已保存 $count 条通知';
+  }
+
+  @override
+  String get notificationReadArchiveClearFailed => '无法清除已读记录，请重试。';
 }

@@ -21423,6 +21423,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This notification is no longer available.'**
   String get notificationReadArchiveOpenUnavailable;
+
+  /// No description provided for @notificationReadArchiveSavedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} saved notifications'**
+  String notificationReadArchiveSavedCount(int count);
+
+  /// No description provided for @notificationReadArchiveClearFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not clear the read archive. Please try again.'**
+  String get notificationReadArchiveClearFailed;
 }
 
 class _AppLocalizationsDelegate

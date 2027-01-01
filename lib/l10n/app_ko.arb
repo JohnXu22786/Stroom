@@ -7455,5 +7455,8 @@
   "notificationReadArchiveSucceeded": "성공",
   "notificationReadArchiveFailed": "실패",
   "notificationReadArchiveOpen": "열기",
-  "notificationReadArchiveOpenUnavailable": "이 알림은 더 이상 사용할 수 없습니다."
+  "notificationReadArchiveOpenUnavailable": "이 알림은 더 이상 사용할 수 없습니다.",
+  "notificationReadArchiveSavedCount": "저장된 알림 {count}개",
+  "@notificationReadArchiveSavedCount": {"placeholders": {"count": {"type": "int"}}},
+  "notificationReadArchiveClearFailed": "읽은 기록을 지울 수 없습니다. 다시 시도해 주세요."
 }

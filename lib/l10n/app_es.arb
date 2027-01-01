@@ -7455,5 +7455,8 @@
   "notificationReadArchiveSucceeded": "Correcto",
   "notificationReadArchiveFailed": "Error",
   "notificationReadArchiveOpen": "Abrir",
-  "notificationReadArchiveOpenUnavailable": "Esta notificación ya no está disponible."
+  "notificationReadArchiveOpenUnavailable": "Esta notificación ya no está disponible.",
+  "notificationReadArchiveSavedCount": "{count} notificaciones guardadas",
+  "@notificationReadArchiveSavedCount": {"placeholders": {"count": {"type": "int"}}},
+  "notificationReadArchiveClearFailed": "No se pudo borrar el historial. Inténtalo de nuevo."
 }

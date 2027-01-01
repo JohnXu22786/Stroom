@@ -12888,6 +12888,15 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get notificationReadArchiveOpenUnavailable =>
       'This notification is no longer available.';
+
+  @override
+  String notificationReadArchiveSavedCount(int count) {
+    return '$count saved notifications';
+  }
+
+  @override
+  String get notificationReadArchiveClearFailed =>
+      'Could not clear the read archive. Please try again.';
 }
 
 /// The translations for English, as used in the United States (`en_US`).
@@ -25773,4 +25782,13 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   @override
   String get notificationReadArchiveOpenUnavailable =>
       'This notification is no longer available.';
+
+  @override
+  String notificationReadArchiveSavedCount(int count) {
+    return '$count saved notifications';
+  }
+
+  @override
+  String get notificationReadArchiveClearFailed =>
+      'Could not clear the read archive. Please try again.';
 }

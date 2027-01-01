@@ -7461,5 +7461,8 @@
   "notificationReadArchiveSucceeded": "Réussi",
   "notificationReadArchiveFailed": "Échec",
   "notificationReadArchiveOpen": "Ouvrir",
-  "notificationReadArchiveOpenUnavailable": "Cette notification n’est plus disponible."
+  "notificationReadArchiveOpenUnavailable": "Cette notification n’est plus disponible.",
+  "notificationReadArchiveSavedCount": "{count} notifications enregistrées",
+  "@notificationReadArchiveSavedCount": {"placeholders": {"count": {"type": "int"}}},
+  "notificationReadArchiveClearFailed": "Impossible d’effacer l’historique. Veuillez réessayer."
 }
