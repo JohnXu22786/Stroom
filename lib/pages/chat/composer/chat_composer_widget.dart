@@ -299,6 +299,7 @@ class ChatComposerWidget extends ConsumerStatefulWidget {
   final String? conversationId;
   final String? assistantId;
   final List<String> skillIds;
+  final List<LocalSkill> assistantSkills;
   final String initialDraftText;
   @visibleForTesting
   final Future<XFile?> Function()? testCameraPicker;
@@ -388,6 +389,7 @@ class ChatComposerWidget extends ConsumerStatefulWidget {
     this.conversationId,
     this.assistantId,
     this.skillIds = const [],
+    this.assistantSkills = const [],
     this.initialDraftText = '',
     this.testCameraPicker,
     this.testCameraSessions,

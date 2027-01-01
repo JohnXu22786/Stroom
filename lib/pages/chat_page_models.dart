@@ -732,6 +732,7 @@ extension _ChatPageModelsExt on _ChatPageState {
       conversationId: activeId,
       assistantId: composerAssistant?.id,
       skillIds: composerSkillIds,
+      assistantSkills: composerAssistant?.skills ?? const [],
       initialDraftText: currentDraftText,
       initialDraftAttachments: currentDraftAttachments,
       initialDraftInlineReferences: activeId == null

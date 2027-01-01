@@ -429,7 +429,9 @@ extension _ChatPageStreamingExt on _ChatPageState {
     if (canOfferSkillTool) {
       try {
         final allowedIds = authorizedSkillIds;
-        final skills = (await SkillToolService.availableSkillCatalog())
+        final skills = (await SkillToolService.availableSkillCatalog(
+          assistantSkills: selectedAssistant.skills,
+        ))
             .where((skill) => allowedIds.contains(skill.id))
             .toList(growable: false);
         if (skills.isNotEmpty) {

@@ -24,6 +24,7 @@ class SkillPicker {
     Set<String>? lockedIds,
     String? assistantName,
     String? assistantEmoji,
+    List<LocalSkill> assistantSkills = const [],
     Future<Set<String>?> Function()? onOpenGlobalSettings,
   }) => showDialog<List<String>>(
     context: context,
@@ -34,6 +35,7 @@ class SkillPicker {
       lockedIds: lockedIds,
       assistantName: assistantName,
       assistantEmoji: assistantEmoji,
+      assistantSkills: assistantSkills,
       onOpenGlobalSettings: onOpenGlobalSettings,
     ),
   );
@@ -68,6 +70,7 @@ class _SkillPickerDialog extends StatefulWidget {
   final Set<String>? lockedIds;
   final String? assistantName;
   final String? assistantEmoji;
+  final List<LocalSkill> assistantSkills;
   final Future<Set<String>?> Function()? onOpenGlobalSettings;
   const _SkillPickerDialog({
     required this.initialIds,
@@ -75,6 +78,7 @@ class _SkillPickerDialog extends StatefulWidget {
     this.lockedIds,
     this.assistantName,
     this.assistantEmoji,
+    this.assistantSkills = const [],
     this.onOpenGlobalSettings,
   });
 
@@ -126,6 +130,7 @@ class _SkillPickerDialogState extends State<_SkillPickerDialog> {
         _skills = [
           ...BuiltinSkills.listings,
           ...skills.where((skill) => !BuiltinSkills.contains(skill.id)),
+          ...widget.assistantSkills,
         ];
         // A newly created default-all skill should join this assistant's draft
         // when returning from Manage. Do not apply this on the initial load:
@@ -172,6 +177,45 @@ class _SkillPickerDialogState extends State<_SkillPickerDialog> {
   bool _isGloballyAvailable(LocalSkill skill) =>
       _permissions.allowsSkill(skill.id);
 
+  Future<void> _inspect(LocalSkill skill, AppLocalizations l10n) async {
+    final isAssistantOnly = widget.assistantSkills.any((item) => item.id == skill.id);
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(skill.name),
+        content: SingleChildScrollView(child: SelectableText(skill.body)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(l10n.skillPickerCancel),
+          ),
+          if (isAssistantOnly)
+            FilledButton.tonal(
+              onPressed: () async {
+                final names = (await SkillLibrary.instance.list())
+                    .map((item) => item.name.toLowerCase())
+                    .toSet();
+                var name = '${skill.name} copy';
+                var suffix = 2;
+                while (names.contains(name.toLowerCase())) {
+                  name = '${skill.name} copy $suffix';
+                  suffix++;
+                }
+                await SkillLibrary.instance.create(
+                  name: name,
+                  description: skill.description,
+                  body: skill.body,
+                  defaultAllAssistants: false,
+                );
+                if (dialogContext.mounted) Navigator.pop(dialogContext);
+              },
+              child: Text(l10n.skillDuplicateAction),
+            ),
+        ],
+      ),
+    );
+  }
+
   int get _effectiveSelectedCount => _selected
       .where(
         (id) =>
@@ -208,6 +252,11 @@ class _SkillPickerDialogState extends State<_SkillPickerDialog> {
     final locked = !globallyAvailable || _lockedIds.contains(skill.id);
     return SwitchListTile(
       value: selected && globallyAvailable,
+      secondary: IconButton(
+        tooltip: skill.name,
+        icon: const Icon(Icons.info_outline),
+        onPressed: () => _inspect(skill, l10n),
+      ),
       onChanged: locked
           ? null
           : (value) => setState(() {
@@ -253,6 +302,15 @@ class _SkillPickerDialogState extends State<_SkillPickerDialog> {
         .toList();
     final customSkills = visible
         .where((skill) => !BuiltinSkills.contains(skill.id))
+        .toList();
+    final assistantOwnedIds = widget.assistantSkills
+        .map((skill) => skill.id)
+        .toSet();
+    final assistantOnlySkills = customSkills
+        .where((skill) => assistantOwnedIds.contains(skill.id))
+        .toList();
+    final sharedSkills = customSkills
+        .where((skill) => !assistantOwnedIds.contains(skill.id))
         .toList();
     final missingIds = _selected
         .where((id) => !_skills.any((skill) => skill.id == id))
@@ -441,9 +499,8 @@ class _SkillPickerDialogState extends State<_SkillPickerDialog> {
                                   for (final skill in builtinSkills)
                                     _skillTile(skill, l10n),
                                 ], theme),
-                              if (builtinSkills.isNotEmpty &&
-                                  (customSkills.isNotEmpty ||
-                                      missingIds.isNotEmpty))
+                              if (sharedSkills.isNotEmpty ||
+                                  missingIds.isNotEmpty)
                                 Padding(
                                   padding: const EdgeInsetsDirectional.fromSTEB(
                                     4,
@@ -462,7 +519,31 @@ class _SkillPickerDialogState extends State<_SkillPickerDialog> {
                                     ),
                                   ),
                                 ),
-                              if (customSkills.isNotEmpty ||
+                              if (assistantOnlySkills.isNotEmpty) ...[
+                                Padding(
+                                  padding: const EdgeInsetsDirectional.fromSTEB(
+                                    4,
+                                    16,
+                                    4,
+                                    4,
+                                  ),
+                                  child: Align(
+                                    alignment: AlignmentDirectional.centerStart,
+                                    child: Text(
+                                      '${widget.assistantName ?? l10n.assistantSkillsTitle} · ${l10n.assistantSkillsTitle}',
+                                      style: theme.textTheme.titleSmall
+                                          ?.copyWith(
+                                            color: theme.colorScheme.primary,
+                                          ),
+                                    ),
+                                  ),
+                                ),
+                                _skillGroup([
+                                  for (final skill in assistantOnlySkills)
+                                    _skillTile(skill, l10n),
+                                ], theme),
+                              ],
+                              if (sharedSkills.isNotEmpty ||
                                   missingIds.isNotEmpty)
                                 _skillGroup([
                                   for (final id in missingIds)
@@ -480,7 +561,7 @@ class _SkillPickerDialogState extends State<_SkillPickerDialog> {
                                       controlAffinity:
                                           ListTileControlAffinity.trailing,
                                     ),
-                                  for (final skill in customSkills)
+                                  for (final skill in sharedSkills)
                                     _skillTile(skill, l10n),
                                 ], theme),
                             ],

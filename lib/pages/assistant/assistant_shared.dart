@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:stroom/l10n/app_localizations.dart';
+import '../../models/local_skill.dart';
 
 import 'skill_picker.dart';
 import '../../utils/emojis.dart';
@@ -167,6 +168,7 @@ class AssistantEditorFields extends StatelessWidget {
   final String? nameError;
   final ValueChanged<String>? onNameChanged;
   final List<String> skillIds;
+  final List<LocalSkill> assistantSkills;
   final Set<String> lockedSkillIds;
   final String? assistantName;
   final ValueChanged<List<String>>? onSkillIdsChanged;
@@ -190,6 +192,7 @@ class AssistantEditorFields extends StatelessWidget {
     this.nameError,
     this.onNameChanged,
     this.skillIds = const [],
+    this.assistantSkills = const [],
     this.lockedSkillIds = const {},
     this.assistantName,
     this.onSkillIdsChanged,
@@ -364,6 +367,7 @@ class AssistantEditorFields extends StatelessWidget {
                                           ? assistantName!.trim()
                                           : nameController.text.trim(),
                                   assistantEmoji: selectedEmoji,
+                                  assistantSkills: assistantSkills,
                                   onOpenGlobalSettings:
                                       onOpenGlobalSkillSettings,
                                 );

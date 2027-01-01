@@ -297,7 +297,7 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('persists remote model identity and tool defaults on import', (
+  testWidgets('ignores remote defaults and imports skills and publisher metadata', (
     tester,
   ) async {
     final container = ProviderContainer(
@@ -338,10 +338,13 @@ void main() {
   "name": "Remote defaults",
   "version": "1.0.0",
   "prompt": "Use the supplied defaults.",
+  "settings": {"temperature": 0.1},
   "defaultModelId": "model-xyz",
   "defaultModelName": "Friendly Model",
   "defaultProviderName": "Provider A",
-  "defaultToolNames": ["web_search"]
+  "defaultToolNames": [],
+  "author": "Remote publisher",
+  "skills": [{"id":"intro","name":"Intro","body":"Say hello."}]
 }
 ''';
 
@@ -402,10 +405,14 @@ void main() {
             ),
       ),
     );
-    expect(savedAssistant.defaultModelName, 'Friendly Model | Provider A');
-    expect(savedAssistant.defaultModelId, 'model-xyz');
-    expect(savedAssistant.defaultProviderName, 'Provider A');
-    expect(savedAssistant.defaultToolNames, {'web_search'});
+    expect(savedAssistant.defaultModelName, isNull);
+    expect(savedAssistant.defaultModelId, isNull);
+    expect(savedAssistant.defaultProviderName, isNull);
+    expect(savedAssistant.defaultToolNames, isNull);
+    expect(savedAssistant.settings.temperature, 1.0);
+    expect(savedAssistant.remoteMetadata, {'author': 'Remote publisher'});
+    expect(savedAssistant.skills.single.body, 'Say hello.');
+    expect(savedAssistant.skillIds, [savedAssistant.skills.single.id]);
   });
 
   testWidgets('does not import after the dialog is dismissed during download', (

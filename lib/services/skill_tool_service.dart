@@ -168,7 +168,9 @@ class SkillToolService {
     ...BuiltinSkills.listings,
   ];
 
-  static Future<List<LocalSkillDescriptor>> availableSkillCatalog() async => [
+  static Future<List<LocalSkillDescriptor>> availableSkillCatalog({
+    Iterable<LocalSkill> assistantSkills = const [],
+  }) async => [
     ...await SkillLibrary.instance.catalog(),
     for (final skill in BuiltinSkills.listings)
       LocalSkillDescriptor(
@@ -176,9 +178,18 @@ class SkillToolService {
         name: skill.name,
         description: skill.description,
       ),
+    for (final skill in assistantSkills)
+      LocalSkillDescriptor(id: skill.id, name: skill.name, description: skill.description),
   ];
 
-  static Future<LocalSkill?> skillById(String id) async {
+  static Future<LocalSkill?> skillById(
+    String id, {
+    Iterable<LocalSkill> assistantSkills = const [],
+  }) async {
+    final assistantSkill = assistantSkills
+        .where((skill) => skill.id == id)
+        .firstOrNull;
+    if (assistantSkill != null) return assistantSkill;
     final builtin = BuiltinSkills.lookup(id);
     if (builtin != null) return builtin;
     return SkillLibrary.instance.getById(id);
@@ -293,12 +304,14 @@ class SkillToolRequestBudget {
     required int initialChars,
     required this.maxChars,
     this.isSkillAllowed,
+    this.listSkills,
   }) : _charsUsed = initialChars;
 
   final Set<String> allowedIds;
   final Set<String> manualIds;
   final int maxChars;
   final Future<bool> Function(String id)? isSkillAllowed;
+  final Future<List<LocalSkill>> Function()? listSkills;
   final Set<String> _loadedIds = {};
   final Map<String, String> _loadedContents = {};
   final Map<String, String> _loadedNames = {};
@@ -328,6 +341,7 @@ class SkillToolRequestBudget {
             allowedIds: {...allowedIds, id},
             manualIds: manualIds,
             loadedIds: _loadedIds,
+            listSkills: listSkills,
           );
           if (!loadResult.loaded) {
             result.complete(loadResult.content);

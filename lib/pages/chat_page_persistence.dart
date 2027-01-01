@@ -372,7 +372,10 @@ extension _ChatPagePersistenceExt on _ChatPageState {
             manualSkillNames[id] = preservedManualSkillNames[id] ?? id;
             continue;
           }
-          final skill = await SkillToolService.skillById(id);
+          final skill = await SkillToolService.skillById(
+            id,
+            assistantSkills: assistant?.skills ?? const [],
+          );
           if (skill == null) {
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(

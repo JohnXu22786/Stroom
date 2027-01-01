@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/app_localizations.dart';
-import '../../models/assistant.dart';
 import '../../models/remote_assistant_catalog.dart';
 import '../../providers/assistant_provider.dart';
 import '../../providers/chat_manager_provider.dart';
@@ -10,7 +9,6 @@ import '../../providers/locale_provider.dart' show appLocalizationsForLocale;
 import '../../providers/provider_config.dart';
 import '../../services/assistant_catalog_service.dart';
 import '../../services/assistant_prompt_safety_review.dart';
-import '../../services/chat_adapter.dart' show resolveModelRef;
 import '../../services/assistant_tool_policy.dart';
 import 'assistant_schema_info_dialog.dart';
 
@@ -194,30 +192,16 @@ class _AssistantRemoteSourceDialogState
       if (!_canContinueImport) return;
       final definition = remote.definition;
 
-      final refs = widget.ref.read(providerEntriesProvider);
       final adapter = widget.ref.read(chatStreamManagerProvider).adapter;
-      final models = adapter.availableModels(refs);
-      final defaultModel = resolveModelRef(
-        models: models,
-        modelId: definition.defaultModelId,
-        providerName: definition.defaultProviderName,
-        displayName: definition.defaultModelName,
-      );
-      final defaultTools = supportedAssistantToolNames(refs);
-      final requestedTools = definition.defaultToolNames;
-      if (requestedTools != null && !defaultTools.containsAll(requestedTools)) {
-        final unknown = requestedTools.difference(defaultTools).join(', ');
-        throw FormatException('Unsupported Stroom tool name(s): $unknown');
-      }
-      final validRequestedTools = requestedTools;
 
       if (_reviewSafety) {
+        final refs = widget.ref.read(providerEntriesProvider);
         final review = await AssistantPromptSafetyReview.review(
           adapter: adapter,
           entriesState: refs,
           assistantId: definition.id,
           prompt: definition.prompt,
-          settings: definition.settings.toMap(),
+          settings: definition.toAssistant().settings.toMap(),
         );
         if (!_canContinueImport) return;
         if (!review.approved) {
@@ -227,17 +211,7 @@ class _AssistantRemoteSourceDialogState
         }
       }
 
-      final replacement = Assistant(
-        name: definition.name,
-        description: definition.description,
-        emoji: definition.emoji,
-        prompt: definition.prompt,
-        settings: definition.settings,
-        defaultModelName: defaultModel?.displayName,
-        defaultModelId: defaultModel?.modelId,
-        defaultProviderName: defaultModel?.providerName,
-        defaultToolNames: validRequestedTools,
-      );
+      final replacement = definition.toAssistant();
       final existing = widget.ref.read(assistantProvider).where((assistant) {
         return isSameRemoteAssistantSource(
           assistant,
@@ -255,10 +229,9 @@ class _AssistantRemoteSourceDialogState
               emoji: replacement.emoji,
               prompt: replacement.prompt,
               settings: replacement.settings,
-              defaultModelName: replacement.defaultModelName,
-              defaultModelId: replacement.defaultModelId,
-              defaultProviderName: replacement.defaultProviderName,
-              defaultToolNames: replacement.defaultToolNames,
+              skills: replacement.skills,
+              skillIds: replacement.skillIds,
+              remoteMetadata: replacement.remoteMetadata,
               remoteCatalogUrl: catalogUrl,
               remoteFileUrl: remote.fileUrl,
               remoteAssistantId: definition.id,
