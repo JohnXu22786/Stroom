@@ -8,10 +8,12 @@ import 'package:camera/camera.dart';
 import 'package:image/image.dart' as image;
 import 'package:flutter/foundation.dart'
     show
+        kDebugMode,
         kIsWeb,
         defaultTargetPlatform,
         TargetPlatform,
         compute,
+        debugPrint,
         visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show DeviceOrientation;
@@ -63,6 +65,7 @@ Future<T> initializeCameraWithHighFallback<T>({
   required Future<void> Function(T controller) initialize,
   required Future<void> Function(T controller) dispose,
   required void Function(T controller) onController,
+  void Function(Object error)? onFallback,
 }) async {
   // Keep the live viewfinder responsive; the native camera plugin requests the
   // highest supported still resolution independently.
@@ -71,7 +74,8 @@ Future<T> initializeCameraWithHighFallback<T>({
   try {
     await initialize(controller);
     return controller;
-  } catch (_) {
+  } catch (error) {
+    onFallback?.call(error);
     await dispose(controller);
     controller = create(ResolutionPreset.medium);
     onController(controller);
@@ -681,6 +685,7 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
         if (identical(_controller, controller)) await _disposeController();
         return;
       }
+      _recordPreviewMetrics(controller);
       // Flash varies by camera and platform. A camera that cannot configure a
       // flash must still be usable and switchable.
       try {
@@ -711,6 +716,18 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
       !_finished &&
       !_inactive &&
       generation == _cameraGeneration;
+
+  void _recordPreviewMetrics(InlineCameraSession controller) {
+    _cameraMetric(
+      'preview_available',
+      lens: controller.isBackCamera ? 'back' : 'front',
+      preview: controller.previewSize,
+      format: 'jpeg',
+      preset: controller is _CameraControllerSession
+          ? controller.activePreviewPreset
+          : null,
+    );
+  }
 
   Future<void> _disposeController() async {
     final controller = _controller;
@@ -749,6 +766,7 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
         if (identical(_controller, controller)) await _disposeController();
         return;
       }
+      _recordPreviewMetrics(controller);
       try {
         await controller.setFlashMode(_flash);
       } catch (_) {}
@@ -800,6 +818,13 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
       return;
     }
     final timing = TimelineTask()..start('Inline camera capture');
+    final captureClock = Stopwatch()..start();
+    _cameraMetric(
+      'shutter_pressed',
+      lens: controller.isBackCamera ? 'back' : 'front',
+      preview: controller.previewSize,
+      format: 'jpeg',
+    );
     setState(() {
       _busy = true;
       _takingPicture = true;
@@ -810,6 +835,7 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
           : const Duration(milliseconds: 100);
       if (shutterDuration > Duration.zero) {
         setState(() => _shutterFlash = true);
+        timing.instant('Shutter feedback');
         unawaited(
           Future<void>.delayed(shutterDuration).then((_) {
             if (mounted) setState(() => _shutterFlash = false);
@@ -827,10 +853,27 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
           MediaQuery.orientationOf(context) == Orientation.portrait
           ? 3 / 4
           : 4 / 3;
+      _cameraMetric(
+        'still_bounds_requested',
+        preview: previewSize,
+        bound: '${widget.maxWidth ?? 'none'}x${widget.maxHeight ?? 'none'}',
+      );
       final source = await controller.takePicture();
       timing.instant('Native capture complete');
+      _cameraMetric(
+        'native_capture_complete',
+        elapsedMs: captureClock.elapsedMilliseconds,
+        lens: controller.isBackCamera ? 'back' : 'front',
+        preview: previewSize,
+        format: 'jpeg',
+      );
       if (!mounted || _finishing || _finished) return;
       final original = await source.readAsBytes();
+      _cameraMetric(
+        'still_bytes_ready',
+        byteCount: original.length,
+        format: image.findFormatForData(original).name,
+      );
       if (!mounted || _finishing || _finished) return;
       setState(
         () => _pendingStill = InlineCameraPendingStill(
@@ -843,7 +886,7 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
         ),
       );
       timing.instant('Still bytes ready');
-      final (bytes, imageSize) = await _applyCaptureOptions(
+      final (bytes, originalSize, imageSize) = await _applyCaptureOptions(
         original,
         maxWidth: widget.maxWidth,
         maxHeight: widget.maxHeight,
@@ -856,6 +899,8 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
         synchronousForTest: widget.testCameraSessions != null,
       );
       timing.instant('Frame processed');
+      _cameraMetric('still_source_dimensions', dimensions: originalSize);
+      _cameraMetric('still_bounded', dimensions: imageSize);
       if (!mounted || _finishing || _finished) return;
       final file = await _saveProcessedPhoto(
         bytes,
@@ -863,6 +908,7 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
         synchronousForTest: widget.testCameraSessions != null,
       );
       timing.instant('File saved');
+      _cameraMetric('file_ready', dimensions: imageSize);
       _trackOwnedCaptureFile(file);
       if (!mounted || _finishing || _finished) {
         await _cleanupOwnedCaptureFiles();
@@ -874,6 +920,11 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
         return;
       }
       timing.instant('Review image ready');
+      _cameraMetric(
+        'editable_ready',
+        elapsedMs: captureClock.elapsedMilliseconds,
+        dimensions: imageSize,
+      );
       setState(() {
         _pendingStill = null;
         _takingPicture = false;
@@ -889,6 +940,7 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
         _imageSize = imageSize;
       });
     } catch (error) {
+      _cameraMetric('capture_failed', reason: error.runtimeType.toString());
       await _disposeController();
       if (mounted && !_finished) {
         setState(() {
@@ -900,6 +952,7 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
         });
       }
     } finally {
+      captureClock.stop();
       timing.finish();
     }
   }
@@ -915,6 +968,8 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
       return;
     }
     _editGeneration++;
+    final transitionTiming = TimelineTask()..start('Inline camera return');
+    transitionTiming.instant('Return transition started');
     setState(() {
       _finishing = true;
       _reviewControlsHidden = true;
@@ -937,6 +992,7 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
       }
       final callback = widget.onCapturedPreview;
       if (callback != null) await callback(output);
+      transitionTiming.instant('Return transition preview delivered');
       if (mounted) _finish(confirmed);
     } catch (error) {
       if (mounted) {
@@ -946,6 +1002,8 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
           _error = error;
         });
       }
+    } finally {
+      transitionTiming.finish();
     }
   }
 
@@ -2712,7 +2770,7 @@ Future<XFile?> _applyPickedFileOptions(
     return file;
   }
   final bytes = await file.readAsBytes();
-  final (processedBytes, _) = await _applyCaptureOptions(
+  final (processedBytes, _, _) = await _applyCaptureOptions(
     bytes,
     maxWidth: maxWidth,
     maxHeight: maxHeight,
@@ -2751,7 +2809,7 @@ XFile _testPhotoFile(Uint8List bytes, XFile source, {String? mimeType}) {
   return camera_photo_file.testPhotoFile(bytes, source, mimeType: mimeType);
 }
 
-Future<(Uint8List, Size)> _applyCaptureOptions(
+Future<(Uint8List, Size, Size)> _applyCaptureOptions(
   Uint8List bytes, {
   double? maxWidth,
   double? maxHeight,
@@ -2763,7 +2821,7 @@ Future<(Uint8List, Size)> _applyCaptureOptions(
   int? sensorTurns,
   bool synchronousForTest = false,
 }) async {
-  (Uint8List, Size) process() => _applyCaptureOptionsSync(
+  (Uint8List, Size, Size) process() => _applyCaptureOptionsSync(
     bytes,
     maxWidth: maxWidth,
     maxHeight: maxHeight,
@@ -2778,7 +2836,7 @@ Future<(Uint8List, Size)> _applyCaptureOptions(
   return Isolate.run(process);
 }
 
-(Uint8List, Size) _applyCaptureOptionsSync(
+(Uint8List, Size, Size) _applyCaptureOptionsSync(
   Uint8List bytes, {
   double? maxWidth,
   double? maxHeight,
@@ -2800,6 +2858,7 @@ Future<(Uint8List, Size)> _applyCaptureOptions(
   }
   // JPEG decoding already bakes EXIF. Only correct a remaining axis mismatch.
   final upright = image.bakeOrientation(decoded);
+  final sourceSize = Size(decoded.width.toDouble(), decoded.height.toDouble());
   final turns = _stillTurns(
     Size(upright.width.toDouble(), upright.height.toDouble()),
     previewAspectWidth == null || previewAspectHeight == null
@@ -2859,7 +2918,7 @@ Future<(Uint8List, Size)> _applyCaptureOptions(
   final size = Size(width.toDouble(), height.toDouble());
   final resized = width != framed.width || height != framed.height;
   if (identical(framed, decoded) && !resized && imageQuality == null) {
-    return (bytes, size);
+    return (bytes, sourceSize, size);
   }
   final output = resized
       ? image.copyResize(
@@ -2871,9 +2930,13 @@ Future<(Uint8List, Size)> _applyCaptureOptions(
       : framed;
   if (imageQuality != null ||
       image.findFormatForData(bytes) != image.ImageFormat.png) {
-    return (image.encodeJpg(output, quality: imageQuality ?? 100), size);
+    return (
+      image.encodeJpg(output, quality: imageQuality ?? 100),
+      sourceSize,
+      size,
+    );
   }
-  return (image.encodePng(output, level: 6), size);
+  return (image.encodePng(output, level: 6), sourceSize, size);
 }
 
 @visibleForTesting
@@ -3082,14 +3145,19 @@ class _CameraControllerSession implements InlineCameraSession {
 
   final CameraDescription _description;
   CameraController? _controller;
+  ResolutionPreset _activePreset = ResolutionPreset.high;
 
-  CameraController _createController(ResolutionPreset preset) =>
-      CameraController(
-        _description,
-        preset,
-        enableAudio: false,
-        imageFormatGroup: ImageFormatGroup.jpeg,
-      );
+  String get activePreviewPreset => _activePreset.name;
+
+  CameraController _createController(ResolutionPreset preset) {
+    _activePreset = preset;
+    return CameraController(
+      _description,
+      preset,
+      enableAudio: false,
+      imageFormatGroup: ImageFormatGroup.jpeg,
+    );
+  }
 
   CameraController get _activeController =>
       _controller ??= _createController(ResolutionPreset.high);
@@ -3145,6 +3213,12 @@ class _CameraControllerSession implements InlineCameraSession {
       initialize: (controller) => controller.initialize(),
       dispose: (controller) => controller.dispose(),
       onController: (controller) => _controller = controller,
+      onFallback: (error) => _cameraMetric(
+        'preview_preset_fallback',
+        lens: isBackCamera ? 'back' : 'front',
+        format: 'jpeg',
+        reason: error.runtimeType.toString(),
+      ),
     );
   }
 
@@ -3179,4 +3253,33 @@ class _CameraControllerSession implements InlineCameraSession {
     _controller = null;
     if (controller != null) await controller.dispose();
   }
+}
+
+void _cameraMetric(
+  String event, {
+  String? lens,
+  String? format,
+  String? reason,
+  String? preset,
+  String? bound,
+  Size? preview,
+  Size? dimensions,
+  int? elapsedMs,
+  int? byteCount,
+}) {
+  if (!kDebugMode) return;
+  final fields = <String, Object?>{
+    if (lens != null) 'lens': lens,
+    if (format != null) 'format': format,
+    if (reason != null) 'reason_type': reason,
+    if (preset != null) 'preset': preset,
+    if (bound != null) 'bound': bound,
+    if (preview != null)
+      'preview': '${preview.width.round()}x${preview.height.round()}',
+    if (dimensions != null)
+      'dimensions': '${dimensions.width.round()}x${dimensions.height.round()}',
+    if (elapsedMs != null) 'elapsed_ms': elapsedMs,
+    if (byteCount != null) 'bytes': byteCount,
+  };
+  debugPrint('[CameraMetrics] $event $fields');
 }

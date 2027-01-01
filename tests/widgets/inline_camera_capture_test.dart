@@ -186,6 +186,36 @@ void main() {
     expect(result.width / result.height, 4 / 3);
   });
 
+  test('marked 16:9 preview geometry survives a high megapixel still', () {
+    final still = image.Image(width: 4032, height: 3024);
+    for (final pixel in still) {
+      pixel.setRgb(
+        pixel.x < still.width ~/ 2 ? 230 : 20,
+        pixel.y < still.height ~/ 2 ? 30 : 210,
+        pixel.y < 400 || pixel.y >= 2624 ? 230 : 70,
+      );
+    }
+    final encoded = Uint8List.fromList(image.encodeJpg(still, quality: 85));
+    final result = image.decodeImage(
+      applyInlineCameraFrame(
+        encoded,
+        targetAspectRatio: 4 / 3,
+        previewAspectWidth: 16,
+        previewAspectHeight: 9,
+        maxWidth: 1200,
+        maxHeight: 900,
+      ),
+    )!;
+
+    expect((result.width, result.height), (1200, 900));
+    expect(result.getPixel(100, 100).r, greaterThan(180));
+    expect(result.getPixel(1100, 100).r, lessThan(80));
+    expect(result.getPixel(100, 800).r, greaterThan(180));
+    expect(result.getPixel(1100, 800).r, lessThan(80));
+    expect(result.getPixel(100, 20).b, lessThan(120));
+    expect(result.getPixel(100, 880).b, lessThan(120));
+  });
+
   test('still matches a narrower 9:16 preview before viewport cropping', () {
     final compactStill = Uint8List.fromList(
       image.encodePng(image.Image(width: 960, height: 1280)),
