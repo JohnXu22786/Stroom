@@ -875,9 +875,15 @@ class UpdateNotifier extends StateNotifier<UpdateState> {
     // Check if the URL is a GitHub release page (html_url fallback) rather than a direct download
     // /releases/tag/ indicates a release page, /releases/download/ is a direct asset download
     if (url.contains('/releases/tag/')) {
+      final wasBackground = state.downloadInBackground;
       state = state.copyWith(
         isDownloading: false,
+        downloadInBackground: false,
         downloadError: _localizations().updateNoDirectDownloadLink,
+      );
+      await _notifyBackgroundUpdateFailure(
+        attemptId,
+        wasBackground: wasBackground,
       );
       return;
     }

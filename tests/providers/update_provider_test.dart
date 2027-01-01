@@ -1891,6 +1891,40 @@ void main() {
       expect(events.single.toJson(), isNot(contains('error')));
     });
 
+    test('background release-page fallback emits a typed failure event',
+        () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      SharedPreferences.setMockInitialValues({
+        'in_app_notifications_enabled': true,
+        'notifications_enabled': true,
+      });
+      final service = NotificationService();
+      final events = <NotificationPayload>[];
+      service.onNotificationEvent = (payload, _) {
+        events.add(payload);
+        return NotificationEventResult.stored;
+      };
+      addTearDown(() => service.onNotificationEvent = null);
+      final notifier = UpdateNotifier(dio: dio)
+        ..state = const UpdateState(
+          updateAvailable: true,
+          latestVersion: '0.2.14',
+          downloadUrl:
+              'https://github.com/JohnXu22786/Stroom/releases/tag/v0.2.14',
+        );
+
+      final downloading = notifier.downloadUpdate(downloadDir: tempDir);
+      notifier.downloadInBackground();
+      await downloading;
+
+      expect(notifier.state.isDownloading, false);
+      expect(notifier.state.downloadInBackground, false);
+      expect(events, hasLength(1));
+      expect(events.single.source, NotificationSource.appUpdate);
+      expect(events.single.type, NotificationType.updateFailed);
+      expect(events.single.toJson(), isNot(contains('error')));
+    });
+
     test('background download sends one in-app ready event without OS notice',
         () async {
       SharedPreferences.setMockInitialValues({
