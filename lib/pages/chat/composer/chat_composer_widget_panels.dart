@@ -174,7 +174,7 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
         };
     final storedCustomValues = ref.read(customParamValuesProvider);
     final customParamValues = Map<String, String>.from(
-      storedCustomValues ?? defaultValues(),
+      storedCustomValues ?? widget.resolvedCustomSelections ?? defaultValues(),
     );
     var normalizedJsonValues = false;
     for (final param in widget.customParams.where((p) => p.type == 'json')) {

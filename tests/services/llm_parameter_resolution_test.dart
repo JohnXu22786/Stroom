@@ -6,6 +6,54 @@ import 'package:stroom/services/llm_parameter_resolution.dart';
 
 void main() {
   chatProjectionTests();
+  test(
+      'a local assistant gate follows a model-specific toggle until a chat edit',
+      () {
+    ChatParameterState view(ParameterEdits edits) => ChatParameterState(
+            provider: {},
+            model: {},
+            definitions: [],
+            reasoningDefinitions: [
+              ReasoningParam(
+                  paramName: 'thinking.type',
+                  isReasoningToggle: true,
+                  enabled: true,
+                  onValue: 'enabled',
+                  offValue: 'disabled')
+            ],
+            assistant: AssistantSettings(llmParamOverrides: {
+              'reasoning.enabled': {'enabled': false}
+            }),
+            edits: edits,
+            remembered: '');
+    expect(view({}).thinking, isFalse);
+    expect(
+        view({
+          'thinking.type': {'enabled': true}
+        }).thinking,
+        isTrue);
+  });
+  test('assistant effort visibility and local gate do not select a default',
+      () {
+    ChatParameterState view(String memory) => ChatParameterState(
+        provider: {},
+        model: {},
+        definitions: [],
+        reasoningDefinitions: [],
+        assistant: AssistantSettings(llmParamOverrides: {
+          'reasoning.enabled': {'enabled': false},
+          'reasoning_effort': {
+            'enabled': true,
+            'options': ['max'],
+            'optionOrder': ['max', 'low']
+          }
+        }),
+        edits: {},
+        remembered: memory);
+    expect(view('low').effort, isEmpty);
+    expect(view('max').effort, 'max');
+    expect(view('max').thinking, isFalse);
+  });
   test('sparse values and enabled state inherit independently by layer', () {
     final resolved = resolveLlmParameter(
       parameter: 'temperature',

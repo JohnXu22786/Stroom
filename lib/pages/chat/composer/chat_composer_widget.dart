@@ -72,6 +72,7 @@ class ChatComposerWidget extends ConsumerStatefulWidget {
   final ValueChanged<List<String>>? onModelIdentitiesReordered;
   final List<ReasoningParam> reasoningParams;
   final List<CustomParam> customParams;
+  final Map<String, String>? resolvedCustomSelections;
   final void Function(String, Map<String, dynamic>)? onParameterEdit;
 
   // ── Edit mode support ──
@@ -131,6 +132,7 @@ class ChatComposerWidget extends ConsumerStatefulWidget {
     this.onModelIdentitiesReordered,
     this.reasoningParams = const [],
     this.customParams = const [],
+    this.resolvedCustomSelections,
     this.onParameterEdit,
     this.editingMessageId,
     this.editingMessageText,

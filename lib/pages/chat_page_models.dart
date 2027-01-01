@@ -599,6 +599,7 @@ extension _ChatPageModelsExt on _ChatPageState {
       onModelIdentitiesReordered: _onModelIdentitiesReordered,
       reasoningParams: view.reasoning,
       customParams: view.custom,
+      resolvedCustomSelections: view.selected,
       editingMessageId: _editingMessageId,
       editingMessageText: _editingMessageText,
       editingMessageAttachments: _editingMessageAttachments,

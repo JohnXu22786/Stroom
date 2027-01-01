@@ -181,6 +181,14 @@ class ChatParameterState {
     custom.insertAll(0, userRows);
     final merged = mergeReasoningParams(
         reasoningDefinitions, assistant?.reasoningParams ?? const []);
+    if (findEffortParam(merged) == null &&
+        assistant?.llmParamOverrides.containsKey('reasoning_effort') == true) {
+      merged.add(ReasoningParam(
+          paramName: 'reasoning_effort',
+          isEffortParam: true,
+          enabled: false,
+          options: const ['low', 'medium', 'high', 'xhigh', 'max']));
+    }
     final effortParam = findEffortParam(merged);
     final toggle = merged.where((p) => p.isReasoningToggle).firstOrNull;
     for (final def in merged) {
@@ -193,8 +201,23 @@ class ChatParameterState {
           param.options.firstOrNull ?? (param.type == 'boolean' ? 'true' : ''),
           param.enabled);
       param.enabled = state.enabled == true;
+      if (def == toggle && name != 'reasoning.enabled') {
+        param.enabled = edits[name]?['enabled'] as bool? ??
+            edits['reasoning.enabled']?['enabled'] as bool? ??
+            assistant?.llmParamOverrides[name]?['enabled'] as bool? ??
+            assistant?.llmParamOverrides['reasoning.enabled']?['enabled']
+                as bool? ??
+            param.enabled;
+      }
       reasoning.add(param);
       if (def == effortParam) {
+        final fields = assistant?.llmParamOverrides[name];
+        if (fields?['options'] is List && fields?['optionOrder'] is List) {
+          param.options =
+              (fields!['options'] as List).whereType<String>().toList();
+          param.optionOrder =
+              (fields['optionOrder'] as List).whereType<String>().toList();
+        }
         effortEnabled = param.enabled && param.isUsable;
         if (effortEnabled &&
             remembered.isNotEmpty &&
@@ -211,7 +234,9 @@ class ChatParameterState {
       };
     }
     thinking = toggle == null
-        ? reasoningValues.isNotEmpty
+        ? resolve('reasoning.enabled', null, reasoningValues.isNotEmpty)
+                .enabled ==
+            true
         : reasoning.firstWhere((p) => p.isReasoningToggle).enabled;
   }
 }
