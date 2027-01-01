@@ -7439,5 +7439,21 @@
   "notificationSystemTypeDownload": "Download",
   "notificationSystemTypeFlow": "Fluxo",
   "notificationSystemTypeConversation": "Conversa",
-  "notificationSystemTypeUnknown": "Tarefa"
+  "notificationSystemTypeUnknown": "Tarefa",
+  "notificationReadArchiveTitle": "Histórico de leitura",
+  "notificationReadArchiveEmpty": "Ainda não há notificações lidas.",
+  "notificationReadArchiveClear": "Limpar histórico",
+  "notificationReadArchiveClearTitle": "Limpar o histórico de leitura?",
+  "notificationReadArchiveClearMessage": "Todos os registros salvos de notificações lidas serão removidos.",
+  "notificationReadArchiveCancel": "Cancelar",
+  "notificationReadArchiveTask": "Tarefa",
+  "notificationReadArchiveSynthesis": "Síntese",
+  "notificationReadArchiveCatCatch": "CatCatch",
+  "notificationReadArchiveTaskFlow": "Fluxo de tarefas",
+  "notificationReadArchiveConversation": "Conversa",
+  "notificationReadArchiveUnknown": "Notificação",
+  "notificationReadArchiveSucceeded": "Concluído",
+  "notificationReadArchiveFailed": "Falhou",
+  "notificationReadArchiveOpen": "Abrir",
+  "notificationReadArchiveOpenUnavailable": "Esta notificação não está mais disponível."
 }

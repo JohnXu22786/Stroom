@@ -7445,5 +7445,21 @@
   "notificationSystemTypeFlow": "흐름",
   "notificationSystemTypeConversation": "대화",
   "notificationSystemTypeUnknown": "작업",
-  "notificationTaskFlowInterrupted": "이 흐름이 중단되어 수동 복구가 필요합니다."
+  "notificationTaskFlowInterrupted": "이 흐름이 중단되어 수동 복구가 필요합니다.",
+  "notificationReadArchiveTitle": "읽은 알림 기록",
+  "notificationReadArchiveEmpty": "읽은 알림이 없습니다.",
+  "notificationReadArchiveClear": "기록 지우기",
+  "notificationReadArchiveClearTitle": "읽은 기록을 지울까요?",
+  "notificationReadArchiveClearMessage": "저장된 읽은 알림 기록이 모두 삭제됩니다.",
+  "notificationReadArchiveCancel": "취소",
+  "notificationReadArchiveTask": "작업",
+  "notificationReadArchiveSynthesis": "합성",
+  "notificationReadArchiveCatCatch": "CatCatch",
+  "notificationReadArchiveTaskFlow": "작업 흐름",
+  "notificationReadArchiveConversation": "대화",
+  "notificationReadArchiveUnknown": "알림",
+  "notificationReadArchiveSucceeded": "성공",
+  "notificationReadArchiveFailed": "실패",
+  "notificationReadArchiveOpen": "열기",
+  "notificationReadArchiveOpenUnavailable": "이 알림은 더 이상 사용할 수 없습니다."
 }

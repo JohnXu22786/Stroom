@@ -7445,5 +7445,21 @@
   "notificationSystemTypeFlow": "تدفق",
   "notificationSystemTypeConversation": "محادثة",
   "notificationSystemTypeUnknown": "مهمة",
-  "notificationTaskFlowInterrupted": "توقف هذا التدفق ويلزم استرداده يدويًا."
+  "notificationTaskFlowInterrupted": "توقف هذا التدفق ويلزم استرداده يدويًا.",
+  "notificationReadArchiveTitle": "سجل الإشعارات المقروءة",
+  "notificationReadArchiveEmpty": "لا توجد إشعارات مقروءة بعد.",
+  "notificationReadArchiveClear": "مسح السجل",
+  "notificationReadArchiveClearTitle": "هل تريد مسح سجل الإشعارات المقروءة؟",
+  "notificationReadArchiveClearMessage": "سيؤدي ذلك إلى حذف جميع سجلات الإشعارات المقروءة المحفوظة.",
+  "notificationReadArchiveCancel": "إلغاء",
+  "notificationReadArchiveTask": "مهمة",
+  "notificationReadArchiveSynthesis": "توليف",
+  "notificationReadArchiveCatCatch": "CatCatch",
+  "notificationReadArchiveTaskFlow": "تدفق المهام",
+  "notificationReadArchiveConversation": "محادثة",
+  "notificationReadArchiveUnknown": "إشعار",
+  "notificationReadArchiveSucceeded": "نجاح",
+  "notificationReadArchiveFailed": "فشل",
+  "notificationReadArchiveOpen": "فتح",
+  "notificationReadArchiveOpenUnavailable": "هذا الإشعار لم يعد متاحًا."
 }

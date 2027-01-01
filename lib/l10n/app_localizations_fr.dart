@@ -13070,6 +13070,59 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get notificationSettingsInAppDescription =>
       'Afficher les mises à jour dans l’application sous forme d’îlot, de bulle et de liste non lue.';
+
+  @override
+  String get notificationReadArchiveTitle =>
+      'Historique des notifications lues';
+
+  @override
+  String get notificationReadArchiveEmpty =>
+      'Aucune notification lue pour le moment.';
+
+  @override
+  String get notificationReadArchiveClear => 'Effacer l’historique';
+
+  @override
+  String get notificationReadArchiveClearTitle =>
+      'Effacer l’historique de lecture ?';
+
+  @override
+  String get notificationReadArchiveClearMessage =>
+      'Tous les enregistrements de notifications lues seront supprimés.';
+
+  @override
+  String get notificationReadArchiveCancel => 'Annuler';
+
+  @override
+  String get notificationReadArchiveTask => 'Tâche';
+
+  @override
+  String get notificationReadArchiveSynthesis => 'Synthèse';
+
+  @override
+  String get notificationReadArchiveCatCatch => 'CatCatch';
+
+  @override
+  String get notificationReadArchiveTaskFlow => 'Flux de tâches';
+
+  @override
+  String get notificationReadArchiveConversation => 'Conversation';
+
+  @override
+  String get notificationReadArchiveUnknown => 'Notification';
+
+  @override
+  String get notificationReadArchiveSucceeded => 'Réussi';
+
+  @override
+  String get notificationReadArchiveFailed => 'Échec';
+
+  @override
+  String get notificationReadArchiveOpen => 'Ouvrir';
+
+  @override
+  String get notificationReadArchiveOpenUnavailable =>
+      'Cette notification n’est plus disponible.';
 }
 
 /// The translations for French, as used in France (`fr_FR`).
@@ -26137,4 +26190,57 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
   @override
   String get notificationSettingsInAppDescription =>
       'Afficher les mises à jour dans l’application sous forme d’îlot, de bulle et de liste non lue.';
+
+  @override
+  String get notificationReadArchiveTitle =>
+      'Historique des notifications lues';
+
+  @override
+  String get notificationReadArchiveEmpty =>
+      'Aucune notification lue pour le moment.';
+
+  @override
+  String get notificationReadArchiveClear => 'Effacer l’historique';
+
+  @override
+  String get notificationReadArchiveClearTitle =>
+      'Effacer l’historique de lecture ?';
+
+  @override
+  String get notificationReadArchiveClearMessage =>
+      'Tous les enregistrements de notifications lues seront supprimés.';
+
+  @override
+  String get notificationReadArchiveCancel => 'Annuler';
+
+  @override
+  String get notificationReadArchiveTask => 'Tâche';
+
+  @override
+  String get notificationReadArchiveSynthesis => 'Synthèse';
+
+  @override
+  String get notificationReadArchiveCatCatch => 'CatCatch';
+
+  @override
+  String get notificationReadArchiveTaskFlow => 'Flux de tâches';
+
+  @override
+  String get notificationReadArchiveConversation => 'Conversation';
+
+  @override
+  String get notificationReadArchiveUnknown => 'Notification';
+
+  @override
+  String get notificationReadArchiveSucceeded => 'Réussi';
+
+  @override
+  String get notificationReadArchiveFailed => 'Échec';
+
+  @override
+  String get notificationReadArchiveOpen => 'Ouvrir';
+
+  @override
+  String get notificationReadArchiveOpenUnavailable =>
+      'Cette notification n’est plus disponible.';
 }

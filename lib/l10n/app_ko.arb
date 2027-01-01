@@ -7439,5 +7439,21 @@
   "notificationInboxNewItems": "새 알림",
   "notificationSettingsInAppSection": "앱 내 알림",
   "notificationSettingsInAppTitle": "Stroom에서 작업 업데이트 표시",
-  "notificationSettingsInAppDescription": "작업 업데이트를 앱 내 알림 섬, 플로팅 볼, 읽지 않은 목록으로 표시합니다."
+  "notificationSettingsInAppDescription": "작업 업데이트를 앱 내 알림 섬, 플로팅 볼, 읽지 않은 목록으로 표시합니다.",
+  "notificationReadArchiveTitle": "읽은 알림 기록",
+  "notificationReadArchiveEmpty": "읽은 알림이 없습니다.",
+  "notificationReadArchiveClear": "기록 지우기",
+  "notificationReadArchiveClearTitle": "읽은 기록을 지울까요?",
+  "notificationReadArchiveClearMessage": "저장된 읽은 알림 기록이 모두 삭제됩니다.",
+  "notificationReadArchiveCancel": "취소",
+  "notificationReadArchiveTask": "작업",
+  "notificationReadArchiveSynthesis": "합성",
+  "notificationReadArchiveCatCatch": "CatCatch",
+  "notificationReadArchiveTaskFlow": "작업 흐름",
+  "notificationReadArchiveConversation": "대화",
+  "notificationReadArchiveUnknown": "알림",
+  "notificationReadArchiveSucceeded": "성공",
+  "notificationReadArchiveFailed": "실패",
+  "notificationReadArchiveOpen": "열기",
+  "notificationReadArchiveOpenUnavailable": "이 알림은 더 이상 사용할 수 없습니다."
 }

@@ -7439,5 +7439,21 @@
   "notificationInboxNewItems": "Novas notificações",
   "notificationSettingsInAppSection": "Notificações no aplicativo",
   "notificationSettingsInAppTitle": "Mostrar atualizações no Stroom",
-  "notificationSettingsInAppDescription": "Mostrar atualizações no app como ilha, bola flutuante e lista não lida."
+  "notificationSettingsInAppDescription": "Mostrar atualizações no app como ilha, bola flutuante e lista não lida.",
+  "notificationReadArchiveTitle": "Histórico de leitura",
+  "notificationReadArchiveEmpty": "Ainda não há notificações lidas.",
+  "notificationReadArchiveClear": "Limpar histórico",
+  "notificationReadArchiveClearTitle": "Limpar o histórico de leitura?",
+  "notificationReadArchiveClearMessage": "Todos os registros salvos de notificações lidas serão removidos.",
+  "notificationReadArchiveCancel": "Cancelar",
+  "notificationReadArchiveTask": "Tarefa",
+  "notificationReadArchiveSynthesis": "Síntese",
+  "notificationReadArchiveCatCatch": "CatCatch",
+  "notificationReadArchiveTaskFlow": "Fluxo de tarefas",
+  "notificationReadArchiveConversation": "Conversa",
+  "notificationReadArchiveUnknown": "Notificação",
+  "notificationReadArchiveSucceeded": "Concluído",
+  "notificationReadArchiveFailed": "Falhou",
+  "notificationReadArchiveOpen": "Abrir",
+  "notificationReadArchiveOpenUnavailable": "Esta notificação não está mais disponível."
 }

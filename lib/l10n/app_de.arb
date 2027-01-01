@@ -7439,5 +7439,21 @@
   "notificationInboxNewItems": "Neue Benachrichtigungen",
   "notificationSettingsInAppSection": "App-interne Benachrichtigungen",
   "notificationSettingsInAppTitle": "Aufgabenupdates in Stroom anzeigen",
-  "notificationSettingsInAppDescription": "Aufgabenupdates als Insel, schwebende Kugel und ungelesene Liste in der App anzeigen."
+  "notificationSettingsInAppDescription": "Aufgabenupdates als Insel, schwebende Kugel und ungelesene Liste in der App anzeigen.",
+  "notificationReadArchiveTitle": "Gelesene Benachrichtigungen",
+  "notificationReadArchiveEmpty": "Noch keine gelesenen Benachrichtigungen.",
+  "notificationReadArchiveClear": "Verlauf löschen",
+  "notificationReadArchiveClearTitle": "Gelesenen Verlauf löschen?",
+  "notificationReadArchiveClearMessage": "Alle gespeicherten Einträge gelesener Benachrichtigungen werden entfernt.",
+  "notificationReadArchiveCancel": "Abbrechen",
+  "notificationReadArchiveTask": "Aufgabe",
+  "notificationReadArchiveSynthesis": "Synthese",
+  "notificationReadArchiveCatCatch": "CatCatch",
+  "notificationReadArchiveTaskFlow": "Aufgabenablauf",
+  "notificationReadArchiveConversation": "Unterhaltung",
+  "notificationReadArchiveUnknown": "Benachrichtigung",
+  "notificationReadArchiveSucceeded": "Erfolgreich",
+  "notificationReadArchiveFailed": "Fehlgeschlagen",
+  "notificationReadArchiveOpen": "Öffnen",
+  "notificationReadArchiveOpenUnavailable": "Diese Benachrichtigung ist nicht mehr verfügbar."
 }

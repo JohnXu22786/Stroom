@@ -12189,6 +12189,54 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get notificationSettingsInAppDescription => '在应用内以灵动岛、悬浮球和未读列表显示任务更新。';
+
+  @override
+  String get notificationReadArchiveTitle => '已读记录';
+
+  @override
+  String get notificationReadArchiveEmpty => '暂无已读通知。';
+
+  @override
+  String get notificationReadArchiveClear => '清除记录';
+
+  @override
+  String get notificationReadArchiveClearTitle => '清除已读记录？';
+
+  @override
+  String get notificationReadArchiveClearMessage => '这将删除所有已保存的已读通知记录。';
+
+  @override
+  String get notificationReadArchiveCancel => '取消';
+
+  @override
+  String get notificationReadArchiveTask => '任务';
+
+  @override
+  String get notificationReadArchiveSynthesis => '语音合成';
+
+  @override
+  String get notificationReadArchiveCatCatch => 'CatCatch';
+
+  @override
+  String get notificationReadArchiveTaskFlow => '任务流';
+
+  @override
+  String get notificationReadArchiveConversation => '对话';
+
+  @override
+  String get notificationReadArchiveUnknown => '通知';
+
+  @override
+  String get notificationReadArchiveSucceeded => '成功';
+
+  @override
+  String get notificationReadArchiveFailed => '失败';
+
+  @override
+  String get notificationReadArchiveOpen => '打开';
+
+  @override
+  String get notificationReadArchiveOpenUnavailable => '此通知已不再可用。';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -24375,4 +24423,52 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get notificationSettingsInAppDescription => '在应用内以灵动岛、悬浮球和未读列表显示任务更新。';
+
+  @override
+  String get notificationReadArchiveTitle => '已读记录';
+
+  @override
+  String get notificationReadArchiveEmpty => '暂无已读通知。';
+
+  @override
+  String get notificationReadArchiveClear => '清除记录';
+
+  @override
+  String get notificationReadArchiveClearTitle => '清除已读记录？';
+
+  @override
+  String get notificationReadArchiveClearMessage => '这将删除所有已保存的已读通知记录。';
+
+  @override
+  String get notificationReadArchiveCancel => '取消';
+
+  @override
+  String get notificationReadArchiveTask => '任务';
+
+  @override
+  String get notificationReadArchiveSynthesis => '语音合成';
+
+  @override
+  String get notificationReadArchiveCatCatch => 'CatCatch';
+
+  @override
+  String get notificationReadArchiveTaskFlow => '任务流';
+
+  @override
+  String get notificationReadArchiveConversation => '对话';
+
+  @override
+  String get notificationReadArchiveUnknown => '通知';
+
+  @override
+  String get notificationReadArchiveSucceeded => '成功';
+
+  @override
+  String get notificationReadArchiveFailed => '失败';
+
+  @override
+  String get notificationReadArchiveOpen => '打开';
+
+  @override
+  String get notificationReadArchiveOpenUnavailable => '此通知已不再可用。';
 }

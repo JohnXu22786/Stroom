@@ -12509,6 +12509,54 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get notificationSettingsInAppDescription =>
       '작업 업데이트를 앱 내 알림 섬, 플로팅 볼, 읽지 않은 목록으로 표시합니다.';
+
+  @override
+  String get notificationReadArchiveTitle => '읽은 알림 기록';
+
+  @override
+  String get notificationReadArchiveEmpty => '읽은 알림이 없습니다.';
+
+  @override
+  String get notificationReadArchiveClear => '기록 지우기';
+
+  @override
+  String get notificationReadArchiveClearTitle => '읽은 기록을 지울까요?';
+
+  @override
+  String get notificationReadArchiveClearMessage => '저장된 읽은 알림 기록이 모두 삭제됩니다.';
+
+  @override
+  String get notificationReadArchiveCancel => '취소';
+
+  @override
+  String get notificationReadArchiveTask => '작업';
+
+  @override
+  String get notificationReadArchiveSynthesis => '합성';
+
+  @override
+  String get notificationReadArchiveCatCatch => 'CatCatch';
+
+  @override
+  String get notificationReadArchiveTaskFlow => '작업 흐름';
+
+  @override
+  String get notificationReadArchiveConversation => '대화';
+
+  @override
+  String get notificationReadArchiveUnknown => '알림';
+
+  @override
+  String get notificationReadArchiveSucceeded => '성공';
+
+  @override
+  String get notificationReadArchiveFailed => '실패';
+
+  @override
+  String get notificationReadArchiveOpen => '열기';
+
+  @override
+  String get notificationReadArchiveOpenUnavailable => '이 알림은 더 이상 사용할 수 없습니다.';
 }
 
 /// The translations for Korean, as used in Republic of Korea (`ko_KR`).
@@ -25015,4 +25063,52 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   @override
   String get notificationSettingsInAppDescription =>
       '작업 업데이트를 앱 내 알림 섬, 플로팅 볼, 읽지 않은 목록으로 표시합니다.';
+
+  @override
+  String get notificationReadArchiveTitle => '읽은 알림 기록';
+
+  @override
+  String get notificationReadArchiveEmpty => '읽은 알림이 없습니다.';
+
+  @override
+  String get notificationReadArchiveClear => '기록 지우기';
+
+  @override
+  String get notificationReadArchiveClearTitle => '읽은 기록을 지울까요?';
+
+  @override
+  String get notificationReadArchiveClearMessage => '저장된 읽은 알림 기록이 모두 삭제됩니다.';
+
+  @override
+  String get notificationReadArchiveCancel => '취소';
+
+  @override
+  String get notificationReadArchiveTask => '작업';
+
+  @override
+  String get notificationReadArchiveSynthesis => '합성';
+
+  @override
+  String get notificationReadArchiveCatCatch => 'CatCatch';
+
+  @override
+  String get notificationReadArchiveTaskFlow => '작업 흐름';
+
+  @override
+  String get notificationReadArchiveConversation => '대화';
+
+  @override
+  String get notificationReadArchiveUnknown => '알림';
+
+  @override
+  String get notificationReadArchiveSucceeded => '성공';
+
+  @override
+  String get notificationReadArchiveFailed => '실패';
+
+  @override
+  String get notificationReadArchiveOpen => '열기';
+
+  @override
+  String get notificationReadArchiveOpenUnavailable => '이 알림은 더 이상 사용할 수 없습니다.';
 }
