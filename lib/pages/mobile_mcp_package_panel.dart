@@ -63,6 +63,8 @@ class _PackageActionsState extends State<_PackageActions>
     with AutomaticKeepAliveClientMixin {
   String? _busy;
   String? _failureCode;
+  String? _failedAction;
+  String? _failedLabel;
   MobilePackageStatus? _status;
 
   @override
@@ -85,14 +87,26 @@ class _PackageActionsState extends State<_PackageActions>
       _failureCode = message != null && message.startsWith('MCP_PACKAGE_')
           ? message
           : error.code;
+      if (action != 'status') {
+        _failedAction = action;
+        _failedLabel = label;
+      }
     } catch (_) {
       // Broker errors can contain local paths or private registry details.
       _failureCode = 'unknown';
+      if (action != 'status') {
+        _failedAction = action;
+        _failedLabel = label;
+      }
     }
     if (!mounted) return;
     setState(() {
       _status = result;
-      if (result != null) _failureCode = null;
+      if (result != null) {
+        _failureCode = null;
+        _failedAction = null;
+        _failedLabel = null;
+      }
       _busy = null;
     });
   }
@@ -163,7 +177,16 @@ class _PackageActionsState extends State<_PackageActions>
         TextButton(
             onPressed: () => _run(
                 'status', widget.english ? 'Checking package status' : '读取'),
-            child: Text(widget.english ? 'Retry' : '重试')),
+            child: Text(_failedAction == null
+                ? (widget.english ? 'Retry' : '重试')
+                : (widget.english ? 'Check status' : '重新检查状态'))),
+        if (_failedAction != null)
+          FilledButton.tonal(
+            onPressed: () => _confirm(_failedAction!, _failedLabel!),
+            child: Text(widget.english
+                ? 'Retry ${_failedLabel!.toLowerCase()}'
+                : '重试${_failedLabel!}'),
+          ),
       ]);
     }
     return Column(

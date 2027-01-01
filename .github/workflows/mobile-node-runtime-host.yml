@@ -21,7 +21,7 @@ on:
       - tests/services/mobile_node_protocol_test.dart
       - tests/tools/test_mobile_node_build.py
       - tests/tools/test_report_android_probe.py
-      - test/pages/mobile_mcp_package_panel_test.dart
+      - tests/pages/mobile_mcp_package_panel_test.dart
       - lib/services/mobile_node_runtime.dart
       - assets/mobile-node/**
       - tools/mobile-runtime/**
@@ -51,7 +51,7 @@ on:
       - tests/services/mobile_node_protocol_test.dart
       - tests/tools/test_mobile_node_build.py
       - tests/tools/test_report_android_probe.py
-      - test/pages/mobile_mcp_package_panel_test.dart
+      - tests/pages/mobile_mcp_package_panel_test.dart
       - lib/services/mobile_node_runtime.dart
       - assets/mobile-node/**
       - tools/mobile-runtime/**

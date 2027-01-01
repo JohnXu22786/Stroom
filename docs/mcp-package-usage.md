@@ -1,6 +1,6 @@
 # Managing imported MCP packages
 
-Importing an MCP JSON configuration saves its servers in a disabled group. The import step identifies each server's transport from its `url` or `command` field and does not download or run it. Review is optional: leave AI review enabled to request an advisory review, or turn it off to import without making a model call.
+Importing an MCP JSON configuration saves its servers in a disabled group. The import preview identifies each server's transport from its `url` or `command` field, reports whether that transport is available in the current app build, and flags empty or obvious placeholder values without showing their contents. It shows a server purpose only when the config supplies a description; tool input requirements are available only after connecting to a server that provides tools. Import does not download or run commands. Review is optional: leave AI review enabled to request an advisory review, or turn it off to import without making a model call.
 
 For local `npx` servers on supported mobile platforms, open the saved server and use the package controls to check, install, update, or remove its npm package. Installation downloads the package and dependencies but does not enable the MCP group. Enable the group only after checking that the package is suitable for your device and that you trust its source. Some packages and native dependencies may not support every device.
 

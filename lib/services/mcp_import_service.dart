@@ -70,6 +70,10 @@ class McpImportService {
         throw const FormatException('服务器名称或配置无效');
       }
       final config = Map<String, dynamic>.from(raw);
+      final description = config['description'];
+      if (description != null && description is! String) {
+        throw const FormatException('description must be a string');
+      }
       final env = _stringMap(config['env']);
       final args = config['args'];
       if (args != null && (args is! List || args.any((v) => v is! String))) {
@@ -87,6 +91,7 @@ class McpImportService {
         }
         return McpServerConfig(
           name: name,
+          description: description as String?,
           transportType: McpTransportType.sse,
           url: url,
           env: env,
@@ -98,6 +103,7 @@ class McpImportService {
       }
       return McpServerConfig(
         name: name,
+        description: description as String?,
         transportType: McpTransportType.stdio,
         command: command,
         args: (args as List?)?.cast<String>() ?? const [],
@@ -112,6 +118,74 @@ class McpImportService {
       throw const FormatException('env 和 headers 必须是字符串对象');
     }
     return value.map((k, v) => MapEntry(k.toString(), v as String));
+  }
+
+  /// Returns names of environment/header fields with no configured value or
+  /// an explicit template placeholder. Values are never returned to the UI.
+  static List<String> placeholderFields(McpServerConfig config) {
+    final fields = <String>[];
+    for (final values in [config.env, config.headers]) {
+      for (final entry in values.entries) {
+        if (_looksLikePlaceholder(entry.value, fieldName: entry.key)) {
+          fields.add(entry.key);
+        }
+      }
+    }
+    return fields.toSet().toList(growable: false);
+  }
+
+  /// Returns one-based argument positions that are empty or visibly templated.
+  static List<int> placeholderArgumentPositions(McpServerConfig config) {
+    final args = config.args ?? const <String>[];
+    return [
+      for (var index = 0; index < args.length; index++)
+        if (_looksLikePlaceholder(args[index])) index + 1,
+    ];
+  }
+
+  static bool missingNpxPackage(McpServerConfig config) {
+    if (config.command?.split('/').last != 'npx') return false;
+    final args = config.args ?? const <String>[];
+    for (var index = 0; index < args.length; index++) {
+      final argument = args[index];
+      if (argument == '-p' || argument == '--package') {
+        return index + 1 >= args.length || args[index + 1].startsWith('-');
+      }
+      if (argument.startsWith('--package=') || argument.startsWith('-p=')) {
+        final value = argument.substring(argument.indexOf('=') + 1).trim();
+        return value.isEmpty;
+      }
+    }
+    var index = 0;
+    while (index < args.length &&
+        const {'-y', '--yes', '--silent', '--quiet'}.contains(args[index])) {
+      index++;
+    }
+    // Unknown npx options may precede a valid package name (for example
+    // --registry=<url>). Only report an absent package when no argument
+    // remains after the options we explicitly recognize.
+    return index >= args.length;
+  }
+
+  static bool _looksLikePlaceholder(String value, {String? fieldName}) {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) return true;
+    final upper = trimmed.toUpperCase();
+    final field = fieldName?.trim();
+    return (field != null &&
+            field.isNotEmpty &&
+            trimmed.toLowerCase() == field.toLowerCase()) ||
+        trimmed.toLowerCase() == 'bearer' ||
+        RegExp(r'<[^<>]+>|\{\{[^{}]+\}\}|\$\{[^{}]+\}').hasMatch(trimmed) ||
+        const {
+          'TODO',
+          'CHANGEME',
+          'CHANGE_ME',
+          'REPLACE_ME',
+          'INSERT_HERE',
+        }.contains(upper) ||
+        RegExp(r'^(?:YOUR|REPLACE|INSERT|CHANGE)[_ -].+$').hasMatch(upper) ||
+        RegExp(r'^[A-Z][A-Z0-9_]*(?:_HERE|_YOUR_[A-Z0-9_]+)$').hasMatch(upper);
   }
 
   /// Redacts values and URL path/query/fragment before any external review.

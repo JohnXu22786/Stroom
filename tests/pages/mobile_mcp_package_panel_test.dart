@@ -1,3 +1,5 @@
+// ignore_for_file: invalid_use_of_visible_for_testing_member
+
 import 'dart:async';
 import 'dart:io';
 
@@ -124,10 +126,11 @@ void main() {
     expect(calls, ['status', 'install', 'update', 'remove']);
   });
 
-  testWidgets('busy panel cannot submit twice and retry only refreshes status',
+  testWidgets('busy panel retries a failed install without exposing errors',
       (tester) async {
     final gate = Completer<MobilePackageStatus>();
     final calls = <String>[];
+    var installCount = 0;
     await tester.pumpWidget(MaterialApp(
         locale: const Locale('en'),
         home: Scaffold(
@@ -135,7 +138,11 @@ void main() {
                 spec: 'server',
                 manage: (action, spec) async {
                   calls.add(action);
-                  if (action == 'install') return gate.future;
+                  if (action == 'install') {
+                    installCount++;
+                    if (installCount == 1) return gate.future;
+                    return (version: '1.0.0', bytes: 512);
+                  }
                   return (version: null, bytes: 0);
                 }))));
     await tester.pumpAndSettle();
@@ -149,10 +156,13 @@ void main() {
     gate.completeError(StateError('private data'));
     await tester.pumpAndSettle();
     expect(find.textContaining('private data'), findsNothing);
-    await tester.tap(find.text('Retry'));
+    expect(find.text('Retry install'), findsOneWidget);
+    await tester.tap(find.text('Retry install'));
     await tester.pumpAndSettle();
-    expect(calls, ['status', 'install', 'status']);
-    expect(find.text('Not installed'), findsOneWidget);
+    await tester.tap(find.text('Confirm'));
+    await tester.pumpAndSettle();
+    expect(calls, ['status', 'install', 'install']);
+    expect(find.text('Installed 1.0.0 · 512 B'), findsOneWidget);
   });
 
   testWidgets(
@@ -194,7 +204,7 @@ void main() {
       home: Scaffold(
         body: MobileMcpPackagePanel(
           spec: 'server@latest',
-          manage: (_, __) => status.future,
+          manage: (_, _) => status.future,
         ),
       ),
     ));
@@ -210,7 +220,7 @@ void main() {
       home: Scaffold(
         body: MobileMcpPackagePanel(
           spec: 'server@latest',
-          manage: (_, __) async => throw PlatformException(
+          manage: (_, _) async => throw PlatformException(
               code: 'NODE_BROKER_ERROR', message: 'MCP_PACKAGE_TLS'),
         ),
       ),
@@ -227,7 +237,7 @@ void main() {
       home: Scaffold(
         body: MobileMcpPackagePanel(
           spec: 'server@latest',
-          manage: (_, __) async => throw PlatformException(
+          manage: (_, _) async => throw PlatformException(
               code: 'NODE_BROKER_ERROR', message: 'MCP_PACKAGE_HTTP'),
         ),
       ),
