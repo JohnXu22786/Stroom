@@ -10,6 +10,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/services/directory_cutover_migration.dart';
 import 'package:stroom/utils/directory_store.dart';
+import 'package:stroom/utils/web_file_store.dart';
+import 'package:stroom/services/task_references.dart';
+import 'package:idb_shim/idb_browser.dart' show idbFactoryBrowser;
 
 void main() {
   void nativeTest(String description, FutureOr<void> Function() body) {
@@ -19,6 +22,233 @@ void main() {
       skip: kIsWeb ? 'requires native filesystem' : false,
     );
   }
+
+  test(
+      'reserve missing attachment on native and replay interrupted Web references',
+      () async {
+    final root = kIsWeb ? 'attachments' : 'attachments/attachments';
+    final raw = jsonEncode([
+      {
+        'draftAttachments': [
+          {'storagePath': '$root/source.png', 'fileName': 'photo.png'},
+          {'storagePath': '$root/photo.png', 'missingOriginal': true},
+          {
+            'storagePath': 'attachments/$root/source.png',
+            'missingOriginal': true
+          },
+          {
+            'storagePath': 'attachments/temp_edited/source.png',
+            'missingOriginal': true
+          },
+        ],
+      },
+    ]);
+    // ignore: invalid_use_of_visible_for_testing_member
+    SharedPreferences.setMockInitialValues({'conversations': raw});
+    String? documents;
+    if (kIsWeb) {
+      WebFileStore.enableTestMode();
+      addTearDown(WebFileStore.disableTestMode);
+      await idbFactoryBrowser.deleteDatabase('stroom_directories');
+      addTearDown(() => idbFactoryBrowser.deleteDatabase('stroom_directories'));
+      await WebFileStore.write(
+        '$root/source.png',
+        Uint8List.fromList([42]),
+      );
+    } else {
+      final dir = await Directory.systemTemp.createTemp();
+      addTearDown(() => dir.delete(recursive: true));
+      documents = dir.path;
+      await Directory('$documents/$root').create(recursive: true);
+      await File('$documents/$root/source.png').writeAsBytes([42]);
+    }
+    final plan = await LegacyDirectoryPlans.readAttachments(
+      documentsPath: documents,
+    );
+    expect('attachments/${plan.files.single.path}', '$root/photo (2).png');
+    final prefs = await SharedPreferences.getInstance();
+    void verifyReferences() {
+      final items = jsonDecode(
+        prefs.getString('conversations')!,
+      )[0]['draftAttachments'];
+      expect(items[0]['storagePath'], '$root/photo (2).png');
+      expect(items[2]['storagePath'], 'attachments/$root/source.png');
+      expect(items[3]['storagePath'], 'attachments/temp_edited/source.png');
+      expect(items[1], {
+        'storagePath': '$root/photo.png',
+        'missingOriginal': true,
+      });
+    }
+
+    if (!kIsWeb) {
+      await DirectoryReferenceMigration.rewriteMappings(
+        plan.referenceMappings,
+        documentsPath: documents,
+      );
+      verifyReferences();
+      return;
+    }
+    await WebFileStore.write(
+      'background/tasks.json',
+      utf8.encode('[{"downloadedFilePath":"attachments/source.png"}]'),
+    );
+    await expectLater(
+      DirectoryCutoverCoordinator.migrateWeb(
+        plans: {'attachments': plan},
+        rewriteReferences: (plans, _) async {
+          await DirectoryReferenceMigration.rewriteAll(plans);
+          throw StateError('interrupted');
+        },
+      ),
+      throwsStateError,
+    );
+    expect(prefs.getString('conversations'), isNot(raw));
+    expect(await DirectoryCutoverCoordinator.completed(), isFalse);
+    expect(prefs.getString('conversations'), raw);
+    expect(
+      utf8.decode((await WebFileStore.read('background/tasks.json'))!),
+      contains('source.png'),
+    );
+    // A previous publication may have copied part of the tree already.
+    await DirectoryStore.web('attachments').write(
+      'photo (2).png',
+      Uint8List.fromList([42]),
+      exact: true,
+    );
+    final retry = await LegacyDirectoryPlans.readAttachments();
+    expect(retry.files.single.path, plan.files.single.path);
+    await DirectoryCutoverCoordinator.migrateWeb(
+      plans: {'attachments': retry},
+      rewriteReferences: (plans, _) =>
+          DirectoryReferenceMigration.rewriteAll(plans),
+    );
+    expect(await DirectoryCutoverCoordinator.completed(), isTrue);
+    expect(await DirectoryStore.web('attachments').read('photo (2).png'), [42]);
+    verifyReferences();
+  });
+
+  nativeTest('renamed attachment folders leave missing paths untouched',
+      () async {
+    final dir = await Directory.systemTemp.createTemp();
+    addTearDown(() => dir.delete(recursive: true));
+    await Directory('${dir.path}/attachments/a').create(recursive: true);
+    await File('${dir.path}/attachments/a/source.png').writeAsBytes([42]);
+    final missing = [
+      'attachments/a',
+      'attachments/a/photo.png',
+      'attachments/a/source.png/child'
+    ];
+    // ignore: invalid_use_of_visible_for_testing_member
+    SharedPreferences.setMockInitialValues({
+      'conversations': jsonEncode([
+        {
+          'draftAttachments': [
+            {
+              'storagePath': 'attachments/a/source.png',
+              'fileName': 'photo.png'
+            },
+            for (final path in missing)
+              {'storagePath': path, 'missingOriginal': true},
+          ],
+        },
+      ]),
+    });
+    final plan =
+        await LegacyDirectoryPlans.readAttachments(documentsPath: dir.path);
+    await DirectoryReferenceMigration.rewriteMappings(plan.referenceMappings,
+        documentsPath: dir.path);
+    final prefs = await SharedPreferences.getInstance();
+    final items = jsonDecode(prefs.getString('conversations')!)[0]
+        ['draftAttachments'] as List;
+    expect(items.first['storagePath'], 'attachments/a (2)/photo.png');
+    expect(items.skip(1).map((item) => item['storagePath']), missing);
+  });
+
+  test('fit oversized ASCII stems only after checking the entire name', () {
+    DirectoryMigrationPlan plan(String stem) => DirectoryMigrationPlan.build(
+          root: 'tts_audio',
+          files: [
+            LegacyDirectoryFile(
+              id: 'id',
+              folder: '',
+              fileName: '$stem.wav',
+              legacyStoragePath: 'tts_audio/old.wav',
+              bytes: Uint8List(1),
+              companionBytes: Uint8List(1),
+            ),
+          ],
+        );
+
+    expect(plan('a' * 256).files.single.companionPath, "${'a' * 247}.wav.txt");
+    expect(() => plan("${'a' * 256}?"), throwsArgumentError);
+  });
+
+  test('long Unicode audio names fit duplicate suffixes and companions', () {
+    final plan = DirectoryMigrationPlan.build(
+      root: 'tts_audio',
+      files: [
+        for (var i = 0; i < 2; i++)
+          LegacyDirectoryFile(
+            id: 'id$i',
+            folder: '',
+            fileName: "${'汉' * 90}.wav",
+            legacyStoragePath: 'tts_audio/$i.wav',
+            bytes: Uint8List(1),
+            companionBytes: Uint8List(1),
+          ),
+      ],
+    );
+    expect(plan.files.last.path, endsWith(' (2).wav'));
+    for (final item in plan.files) {
+      expect(DirectoryStore.isValidPath(item.companionPath!), isTrue);
+      expect(item.path, startsWith('汉' * 80));
+    }
+  });
+
+  test('indexed mappings select original specific aliases at scale', () async {
+    expect(
+      TaskReferences('attachments', 'other', 'new').resolved('temp_edited/a'),
+      'temp_edited/a',
+    );
+    // ignore: invalid_use_of_visible_for_testing_member
+    SharedPreferences.setMockInitialValues({
+      'conversations': jsonEncode([
+        for (var i = 0; i < 100; i++)
+          {
+            'draftAttachments': [
+              {
+                'storagePath': 'temp_edited/$i',
+                'missingOriginal': true,
+                'thumbnailPath': 'temp_edited/unknown',
+              },
+              {
+                'storagePath': 'attachments/temp_edited/$i',
+              },
+            ],
+          },
+      ]),
+    });
+    WebFileStore.enableTestMode();
+    addTearDown(WebFileStore.disableTestMode);
+    await DirectoryReferenceMigration.rewriteMappings([
+      const DirectoryReferenceMapping('attachments', 'temp_edited', 'fallback'),
+      for (var i = 0; i < 5000; i++)
+        DirectoryReferenceMapping('attachments', 'temp_edited/$i', 'dest$i'),
+      const DirectoryReferenceMapping('attachments', 'dest0', 'wrong'),
+    ]);
+    final rows = jsonDecode(
+      (await SharedPreferences.getInstance()).getString('conversations')!,
+    ) as List;
+    for (var i = 0; i < rows.length; i++) {
+      expect(rows[i]['draftAttachments'].last['storagePath'],
+          'attachments/temp_edited/$i');
+      expect(rows[i]['draftAttachments'].first, {
+        'storagePath': 'attachments/dest$i',
+        'missingOriginal': true,
+        'thumbnailPath': 'attachments/fallback/unknown',
+      });
+    }
+  });
 
   test(
       'directory cutover allocates stable paths for duplicates and keeps mappings',

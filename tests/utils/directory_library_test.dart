@@ -215,6 +215,42 @@ void main() {
     }
   });
 
+  if (!kIsWeb) {
+    for (final late in [false, true]) {
+      test('native safety unified audio reserves companion, late=$late',
+          () async {
+        DirectoryMode.unified = true;
+        addTearDown(() => DirectoryMode.unified = false);
+        final store = open('files');
+        final source = await File('${base.path}/download').writeAsBytes(bytes);
+        const companion = 'clip.wav.txt';
+        if (!late) await store.write(companion, bytes);
+        var published = false;
+        final subscription = DirectoryStore.invalidations.listen((event) {
+          if (event.path == 'clip.wav') {
+            published |= File('${base.path}/files/clip.wav').existsSync();
+          }
+        });
+        addTearDown(subscription.cancel);
+        final imported = FileManifest.library
+            .importNativeFile(source.path, '', 'clip', 'wav', () {
+          if (late) {
+            File('${base.path}/files/$companion').writeAsBytesSync(bytes);
+          }
+          return false;
+        });
+        if (late) {
+          await expectLater(imported, throwsA(isA<DirectoryConflict>()));
+        } else {
+          expect((await imported).id, 'clip (2).wav');
+        }
+        expect(published, isFalse);
+        expect(await store.read(companion), bytes);
+        expect((await store.scanFiles()).keys, isNot(contains('clip.wav')));
+      });
+    }
+  }
+
   test('committed in-place edit still succeeds when metadata is unavailable',
       () async {
     final store = open('texts');

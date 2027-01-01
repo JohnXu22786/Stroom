@@ -988,7 +988,6 @@ class DirectoryStore {
               }
             },
             replace: replace,
-            publishWithoutReplacement: publishWithoutReplacement,
             reserveCompanion: reserveCompanion,
             standalone: standalone,
             companionWrite:
@@ -1009,18 +1008,20 @@ class DirectoryStore {
   Future<String> importNativeFile(
     String source,
     String path,
-    bool Function() cancelled,
-  ) =>
+    bool Function() cancelled, {
+    bool reserveCompanion = false,
+  }) =>
       _run((s) async {
         if (s.web != null) throw UnsupportedError('Native file import');
-        final target = await s.destination(path, folder: false, exact: false);
+        final target = await s.destination(path,
+            folder: false, reserveCompanion: reserveCompanion);
         await s.stage(target, (temp) async {
           await File(source)
               .openRead()
               .takeWhile((_) => !cancelled())
               .pipe(File(temp).openWrite());
           if (cancelled()) throw StateError('Import cancelled');
-        });
+        }, reserveCompanion: reserveCompanion);
         return target;
       }, write: true, changedPath: path);
 
@@ -1062,11 +1063,19 @@ class DirectoryStore {
         if (s.web != null) {
           await s.changeKeys(source, target, remove: move);
         } else if (move) {
-          final entity =
-              folder ? Directory(s.local(source)) : File(s.local(source));
-          await entity.rename(s.local(target));
+          native_publish.moveDirectoryWithoutReplacement(
+            s.local(source),
+            s.local(target),
+          );
         } else {
-          await s.stage(target, (temp) => s.copyTree(source, temp, folder));
+          final approved = folder
+              ? await s.capture(source, true, strict: false)
+              : {source: await s.stat(source)};
+          late String staged;
+          await s.stage(target, (temp) {
+            staged = temp;
+            return s.copyTree(source, temp, folder);
+          }, verify: () => s.verifyCopies({source: staged}, approved));
         }
         return target;
       }, write: true, changedPath: path, movedFrom: move ? source : null);
@@ -1111,12 +1120,54 @@ class DirectoryStore {
         }
         if (s.web != null) {
           await s.changeKeys(path, null, remove: true);
+        } else if (expectedVersion != null) {
+          await _deleteNativeIfVersion(
+              s.local(path), expectedVersion, expectedBytes);
         } else if (folder) {
           await Directory(s.local(path)).delete(recursive: true);
         } else {
           await File(s.local(path)).delete();
         }
       }, write: true, changedPath: path);
+
+  // Recheck the actual displaced entry, since another writer can swap the
+  // live path after the optimistic version and content checks.
+  Future<void> _deleteNativeIfVersion(
+      String path, String version, Uint8List? bytes) async {
+    final temp =
+        await Directory(p.dirname(path)).createTemp(_Session._temporary);
+    final staged = File(p.join(temp.path, 'candidate'));
+    var displaced = false;
+    try {
+      native_publish.moveDirectoryWithoutReplacement(path, staged.path);
+      displaced = true;
+      if (FileSystemEntity.typeSync(staged.path, followLinks: false) !=
+          FileSystemEntityType.file) {
+        return;
+      }
+      final info = await staged.stat();
+      if (info.type != FileSystemEntityType.file ||
+          '${info.size}:${info.modified.microsecondsSinceEpoch}' != version ||
+          (bytes != null && !await _matchesFile(staged, bytes))) {
+        return;
+      }
+      await staged.delete();
+      displaced = false;
+    } finally {
+      if (displaced) {
+        try {
+          native_publish.moveDirectoryWithoutReplacement(staged.path, path);
+        } catch (_) {
+          throw FileSystemException('Recovery required', temp.path);
+        }
+      }
+      try {
+        await temp.delete();
+      } on FileSystemException {
+        // Only an empty staging directory is eligible for cleanup.
+      }
+    }
+  }
 
   // Include name selection in the critical section, even across instances.
   static Future<void>? _pending;
@@ -1225,14 +1276,20 @@ class _Session {
   Future<DirectoryFileStat> stat(String path) async {
     if (web != null) {
       final value = await web!.getObject('$root/$path');
+      if (value == null) throw DirectoryEntryUnavailable(path);
       return (
         size: blobs.blobByteLength(value)!,
         modified: blobs.libraryFileModified(value),
       );
     }
-    final info = await File(local(path)).stat();
+    final FileStat info;
+    try {
+      info = await File(local(path)).stat();
+    } on PathNotFoundException {
+      throw DirectoryEntryUnavailable(path);
+    }
     if (info.type != FileSystemEntityType.file) {
-      throw StateError('Missing file: $path');
+      throw DirectoryEntryUnavailable(path);
     }
     return (size: info.size, modified: info.modified);
   }
@@ -1464,6 +1521,7 @@ class _Session {
     bool standalone = false,
     bool companionWrite = false,
     Set<String> reserved = const {},
+    Set<String> protectedKeys = const {},
   }) async {
     _validate(path);
     final parent = FolderPathUtils.getParentFolderPath(path);
@@ -1508,7 +1566,10 @@ class _Session {
         if (audio) occupied.add(nameKey(path));
       }
     }
-    occupied.addAll(reserved);
+    bool unavailable(String key) =>
+        occupied.contains(key) ||
+        reserved.contains(key) ||
+        protectedKeys.contains(key);
     var ext = folder ? '' : p.posix.extension(path);
     final name = p.posix.basename(path);
     final stem = name.substring(0, name.length - ext.length).runes.toList();
@@ -1522,10 +1583,10 @@ class _Session {
     var n = 2;
     // An orphan source text belongs to the previous audio, even when
     // the primary was removed outside the app. Never reuse it implicitly.
-    while (occupied.contains(nameKey(candidate)) ||
+    while (unavailable(nameKey(candidate)) ||
         (audioPrimary &&
             (!exact || reserveCompanion) &&
-            occupied.contains(nameKey('$candidate.txt'))) ||
+            unavailable(nameKey('$candidate.txt'))) ||
         (web == null &&
             await FileSystemEntity.type(local(candidate), followLinks: false) !=
                 FileSystemEntityType.notFound)) {
@@ -1556,7 +1617,6 @@ class _Session {
     String path,
     Future<void> Function(String) build, {
     bool replace = false,
-    bool publishWithoutReplacement = false,
     bool reserveCompanion = false,
     bool standalone = false,
     bool companionWrite = false,
@@ -1567,6 +1627,7 @@ class _Session {
   }) async {
     final target = local(path);
     final temp = await Directory(p.dirname(target)).createTemp(_temporary);
+    var committed = false;
     var retainForRecovery = false;
     try {
       final payload = p.join(temp.path, 'payload');
@@ -1593,17 +1654,29 @@ class _Session {
       final release = acquireGuard?.call();
       try {
         if (verify != null) await verify();
-        if (publishWithoutReplacement && entity is File) {
+        if (replace) {
+          await entity.rename(target);
+        } else if (entity is File) {
           native_publish.publishFileWithoutReplacement(entity.path, target);
         } else {
-          await entity.rename(target);
+          native_publish.moveDirectoryWithoutReplacement(entity.path, target);
         }
+        committed = true;
       } finally {
-        release?.call();
+        try {
+          release?.call();
+        } on FileSystemException {
+          if (!committed) rethrow;
+        }
       }
     } finally {
       if (!retainForRecovery) {
-        await temp.delete(recursive: true);
+        try {
+          await temp.delete(recursive: true);
+        } on FileSystemException {
+          // A cleanup error must not roll back committed references.
+          if (!committed) rethrow;
+        }
       }
     }
   }

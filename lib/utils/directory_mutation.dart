@@ -20,6 +20,7 @@ extension DirectoryMutationPlanning on DirectoryStore {
     String? destination, {
     required bool copy,
     required Set<String> protectedSources,
+    Set<String> protectedKeys = const {},
     Set<String> audioPaths = const {},
   }) =>
       _run((session) async {
@@ -75,6 +76,7 @@ extension DirectoryMutationPlanning on DirectoryStore {
             folder: folder,
             reserveCompanion: audio,
             reserved: reserved,
+            protectedKeys: protectedKeys,
           );
           if (companion != null &&
               !DirectoryStore.isValidPath('$available.txt')) {
@@ -82,16 +84,28 @@ extension DirectoryMutationPlanning on DirectoryStore {
           }
           final key = directoryPathKey(destination);
           final occupied = siblings.keys.map(directoryPathKey);
+          bool protected(String name) {
+            while (name.isNotEmpty) {
+              if (reserved.contains(name) || protectedKeys.contains(name)) {
+                return true;
+              }
+              name = _parent(name);
+            }
+            return false;
+          }
+
+          // Replacement displaces only one file. A native movie may own
+          // adjacent notes even when an earlier scan classified it as video.
+          final protectVictim = audio ||
+              (session.web == null &&
+                  _ambiguousAudioVideoContainer(destination));
           if (!folder &&
               companion == null &&
               siblings[destination] == _Kind.file &&
               key != directoryPathKey(source) &&
-              !reserved.contains(key) &&
-              !protectedSources.any(
-                (path) => key.startsWith('${directoryPathKey(path)}/'),
-              ) &&
+              !protected(key) &&
               occupied.where((name) => name == key).length == 1 &&
-              !(audio && occupied.contains('$key.TXT'))) {
+              !(protectVictim && occupied.contains('$key.TXT'))) {
             victim = await session.stat(destination);
           }
         }
@@ -121,6 +135,7 @@ String? _version(DirectoryFileStat? stat) => stat == null
 void _checkFamilyNames(Map<String, _Kind> siblings, String target,
     {required bool folder,
     String? companion,
+    bool reserveCompanion = false,
     Set<String> audioPaths = const {}}) {
   final key = directoryPathKey(target);
   for (final entry in siblings.entries) {
@@ -129,6 +144,9 @@ void _checkFamilyNames(Map<String, _Kind> siblings, String target,
     if (folder) continue;
     if (_audio(target, audioPaths) &&
         name == '$key.TXT' &&
+        (entry.value != _Kind.folder ||
+            reserveCompanion ||
+            companion != null) &&
         entry.key != companion) {
       throw DirectoryConflict(target);
     }
@@ -188,15 +206,37 @@ class DirectoryMutation {
       ? null
       : '$target${companion!.substring(source.length)}';
 
-  Future<void> commit({required bool replace}) => _store._run((session) async {
+  Future<void> commit(
+          {required bool replace,
+          String? companionFingerprint,
+          bool guardCompanionAbsence = false,
+          Future<CatCatchMediaKind> Function(String)? probeMedia,
+          Set<String>? latestAudioPaths}) =>
+      _store._run((session) async {
         if (replace && !canReplace) {
           throw DirectoryConflict(destination ?? source);
         }
         final target = replace ? destination : keepBothPath;
         final family = {source: target};
         if (companion != null) family[companion!] = targetCompanion(target);
-        final knownAudioPaths = <String>{..._audioPaths};
-        if (_sourceIsAudio) {
+        // A refresh during conflict confirmation can identify new audio
+        // neighbors. Recheck both sides under the mutation lock.
+        if (probeMedia != null &&
+            latestAudioPaths != null &&
+            _ambiguousAudioVideoContainer(source) &&
+            latestAudioPaths.contains(source) != _sourceIsAudio) {
+          throw DirectoryEntryUnavailable(source);
+        }
+        final knownAudioPaths = <String>{...(latestAudioPaths ?? _audioPaths)};
+        // An unprobed container may move alone only while both companion
+        // slots remain empty, including during staging and publication.
+        if (replace &&
+            session.web == null &&
+            target != null &&
+            _ambiguousAudioVideoContainer(target)) {
+          knownAudioPaths.add(target);
+        }
+        if (_sourceIsAudio || guardCompanionAbsence) {
           knownAudioPaths.add(source);
           if (target != null && _ambiguousAudioVideoContainer(target)) {
             knownAudioPaths.add(target);
@@ -233,7 +273,12 @@ class DirectoryMutation {
             final key = entry.key == companion && path == target
                 ? targetCompanion(target)!
                 : '$path${entry.key.substring(source.length)}';
-            if (!current.containsKey(key) || current[key] != entry.value) {
+            if (!current.containsKey(key) ||
+                current[key] != entry.value ||
+                (entry.key == companion &&
+                    companionFingerprint != null &&
+                    !await _store._matchesFingerprint(
+                        location, key, companionFingerprint))) {
               throw DirectoryEntryUnavailable(source);
             }
           }
@@ -248,6 +293,7 @@ class DirectoryMutation {
             siblings,
             target,
             folder: isFolder,
+            reserveCompanion: companion != null,
             audioPaths: audioPathsAt(target),
           );
           if (replace) {
@@ -260,8 +306,40 @@ class DirectoryMutation {
           }
         }
 
+        // Standalone notes can become paired while copies are staging or
+        // a destination is being replaced. Inspect the locked session directly.
+        Future<void> checkMedia(String path) async {
+          if (probeMedia == null || session.web != null || target == null) {
+            return;
+          }
+          if (_ambiguousAudioVideoContainer(source)) {
+            await session.require(path, folder: false);
+            final kind = await probeMedia(session.local(path));
+            if (kind == CatCatchMediaKind.other
+                ? !guardCompanionAbsence
+                : (kind == CatCatchMediaKind.audio) != _sourceIsAudio) {
+              throw DirectoryEntryUnavailable(path);
+            }
+            return;
+          }
+          for (final text in [source, target]) {
+            final key = directoryPathKey(text);
+            final siblings = await session.children(_parent(text));
+            for (final entry in siblings.entries) {
+              if (entry.value == _Kind.file &&
+                  directoryPathKey('${entry.key}.txt') == key &&
+                  _ambiguousAudioVideoContainer(entry.key) &&
+                  await probeMedia(session.local(entry.key)) !=
+                      CatCatchMediaKind.video) {
+                throw DirectoryEntryUnavailable(text);
+              }
+            }
+          }
+        }
+
         Future<void> check() async {
           await checkDestination();
+          if (probeMedia != null) await checkMedia(source);
           await verifySource(session, source);
         }
 
@@ -274,12 +352,33 @@ class DirectoryMutation {
           }
           return;
         }
+        Future<void> checkPublished(String path) async {
+          if (probeMedia != null) await checkMedia(path);
+          if (_copy && (guardCompanionAbsence || _sourceIsAudio)) {
+            // The source still exists on copy. A new sidecar can arrive
+            // after staging while the published target is being probed.
+            await verifySource(session, source);
+          }
+          final text = targetCompanion(path);
+          if (_copy && text != null && companionFingerprint != null) {
+            await session.require(text, folder: false);
+            if (!await _store._matchesFingerprint(
+                session, text, companionFingerprint)) {
+              throw DirectoryEntryUnavailable(text);
+            }
+          }
+        }
+
         await session.publishFamily(
           family,
+          approved: _snapshot,
           copy: _copy,
           folder: isFolder,
           victim: replace ? _victim : null,
           check: check,
+          checkPublished: probeMedia != null || (_copy && _sourceIsAudio)
+              ? checkPublished
+              : null,
           verifySource: verifySource,
           audioPaths: knownAudioPaths,
         );
@@ -293,6 +392,7 @@ extension on _Session {
   Future<Map<String, DirectoryFileStat?>> capture(
     String source,
     bool folder, {
+    bool strict = true,
     Set<String> audioPaths = const {},
   }) async {
     await require(source, folder: folder);
@@ -325,7 +425,7 @@ extension on _Session {
     while (pending.isNotEmpty) {
       final path = pending.removeLast();
       result[path] = null;
-      for (final entry in (await children(path, strict: true)).entries) {
+      for (final entry in (await children(path, strict: strict)).entries) {
         switch (entry.value) {
           case _Kind.folder:
             pending.add(entry.key);
@@ -339,15 +439,51 @@ extension on _Session {
     return result;
   }
 
+  // Copies may get new timestamps. Compare exact relative names, entry
+  // types and lengths, including empty directories and audio companions.
+  Future<void> verifyCopies(Map<String, String> staged,
+      Map<String, DirectoryFileStat?> approved) async {
+    final pending = staged.entries.toList();
+    var seen = 0;
+    while (pending.isNotEmpty) {
+      final entry = pending.removeLast();
+      final source = entry.key;
+      final path = entry.value;
+      final expected = approved[source];
+      if (!approved.containsKey(source)) {
+        throw DirectoryEntryUnavailable(source);
+      }
+      final type = await FileSystemEntity.type(path, followLinks: false);
+      if (expected == null) {
+        if (type != FileSystemEntityType.directory) {
+          throw DirectoryEntryUnavailable(source);
+        }
+        await for (final child in Directory(path).list(followLinks: false)) {
+          pending
+              .add(MapEntry('$source/${p.basename(child.path)}', child.path));
+        }
+      } else if (type != FileSystemEntityType.file ||
+          await File(path).length() != expected.size) {
+        throw DirectoryEntryUnavailable(source);
+      }
+      seen++;
+    }
+    if (seen != approved.length) {
+      throw DirectoryEntryUnavailable(staged.keys.first);
+    }
+  }
+
   // Stage copies beside the target. For moves use exclusive rename (including
   // files) so a concurrent creator wins. Hold deletions and replaced files in
   // a private directory until all changes have succeeded.
   Future<void> publishFamily(
     Map<String, String?> family, {
+    required Map<String, DirectoryFileStat?> approved,
     required bool copy,
     required bool folder,
     required DirectoryFileStat? victim,
     required Future<void> Function() check,
+    required Future<void> Function(String)? checkPublished,
     required Future<void> Function(_Session, String) verifySource,
     required Set<String> audioPaths,
   }) async {
@@ -371,6 +507,7 @@ extension on _Session {
         }
       }
       await check();
+      if (copy) await verifyCopies(staged, approved);
       if (victim != null) {
         final backup = p.join(temp.path, 'previous');
         move(local(target!), backup);
@@ -405,6 +542,11 @@ extension on _Session {
         // entry actually moved before releasing a replacement backup.
         await verifySource(this, target);
       }
+      // Validate the actual publication while every displaced entry can
+      // still be restored, even for same-length copies.
+      if (target != null && checkPublished != null) {
+        await checkPublished(target);
+      }
       final source = family.keys.first;
       if (!copy && !folder && _audio(source, audioPaths)) {
         // A companion can arrive after the last live scan. Do not leave
@@ -417,6 +559,7 @@ extension on _Session {
           throw DirectoryEntryUnavailable(source);
         }
       }
+
       if (target != null) {
         _checkFamilyNames(await children(_parent(target)), target,
             folder: folder,

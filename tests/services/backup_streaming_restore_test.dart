@@ -2418,6 +2418,236 @@ void main() {
     },
   );
 
+  for (final stream in [false, true]) {
+    Future<void> restore(Archive archive, BackupSelection selection) async {
+      if (stream) {
+        await BackupService.restoreBackup(
+          await writeArchive(archive, 'legacy.zip'),
+          selection: selection,
+          skipMissingCategories: true,
+        );
+      } else {
+        await BackupService.restoreFromBytesForTest(
+          Uint8List.fromList(ZipEncoder().encode(archive)),
+          selection: selection,
+          skipMissingCategories: true,
+          skipPostRestoreMigration: true,
+        );
+      }
+    }
+
+    test(
+      'converted attachment protects existing task (stream=$stream)',
+      () async {
+        DirectoryMode.enabled = true;
+        WebFileStore.disableTestMode();
+        await writeBackupFile(
+          'task_flows',
+          'executions.json',
+          utf8.encode('[{"inputStoragePath":"attachments/report.pdf"}]'),
+        );
+        await writeBackupFile(
+          'attachments',
+          'report.pdf',
+          Uint8List.fromList([9]),
+        );
+        final archive = buildV2Archive(
+          dataParts: [DataParts.chat],
+          files: {
+            'chat_data.json': utf8.encode(
+              jsonEncode({
+                'conversations': jsonEncode([
+                  {
+                    'id': 'chat',
+                    'messages': [],
+                    'draftAttachments': [
+                      {
+                        'fileName': 'report.pdf',
+                        'storagePath': 'attachments/hash.pdf',
+                      },
+                    ],
+                  },
+                ]),
+              }),
+            ),
+            'attachments/hash.pdf': Uint8List.fromList([1]),
+          },
+        );
+        await expectLater(
+          restore(archive, const BackupSelection(tasks: false)),
+          throwsA(
+            isA<DataManagementPreflightException>().having(
+              (e) => e.toString(),
+              'reason',
+              contains('未选中的聊天或任务附件'),
+            ),
+          ),
+        );
+        expect(await readBackupFile('attachments', 'report.pdf'), [9]);
+      },
+    );
+
+    test('legacy aliases preserve nested task and chat paths (stream=$stream)',
+        () async {
+      DirectoryMode.enabled = true;
+      WebFileStore.disableTestMode();
+      const nested = 'attachments/temp_edited/hash.pdf';
+      final archive = buildV2Archive(
+        dataParts: [DataParts.chat, DataParts.tasks],
+        files: {
+          'chat_data.json': utf8.encode(jsonEncode({
+            'conversations': jsonEncode([
+              {
+                'id': 'chat',
+                'messages': [],
+                'draftAttachments': [
+                  {
+                    'fileName': 'flat.pdf',
+                    'storagePath': 'temp_edited/sub/hash.pdf'
+                  },
+                  {'fileName': 'nested.pdf', 'storagePath': nested},
+                ],
+              },
+            ]),
+          })),
+          'attachments/hash.pdf': Uint8List.fromList([1]),
+          'attachments/temp_edited/hash.pdf': Uint8List.fromList([2]),
+          'task_flow_attachments/temp_edited/hash.pdf': Uint8List.fromList([2]),
+          'background/tasks.json': utf8.encode(jsonEncode([
+            {
+              'id': 'job',
+              'type': 'ocr',
+              'title': 'title',
+              'status': 'completed',
+              'createdAt': DateTime(2026).toIso8601String(),
+              'steps': [],
+              'downloadedFilePath': 'stroom-app-data:/$nested',
+            },
+          ])),
+          for (final key in [
+            'catcatch/tasks.json',
+            'synthesis/tasks.json',
+            'task_flows/flows.json',
+            'task_flows/executions.json',
+          ])
+            key: utf8.encode('[]'),
+        },
+      );
+      await restore(archive, BackupSelection.all);
+      final task = (jsonDecode(
+        utf8.decode((await readBackupFile('background', 'tasks.json'))!),
+      ) as List)
+          .single;
+      const target = 'attachments/temp_edited/nested.pdf';
+      expect(task['downloadedFilePath'], p.join(workDir, target));
+      final prefs = await SharedPreferences.getInstance();
+      final drafts = (jsonDecode(prefs.getString('conversations')!) as List)
+          .single['draftAttachments'];
+      expect(drafts[0]['storagePath'], 'attachments/flat.pdf');
+      expect(drafts[1]['storagePath'], target);
+      expect(await File(p.join(workDir, target)).readAsBytes(), [2]);
+      expect(await readBackupFile('attachments', 'flat.pdf'), [1]);
+    });
+
+    for (final unified in [false, true]) {
+      test(
+        'portable legacy task follows renamed text (stream=$stream, unified=$unified)',
+        () async {
+          DirectoryMode.enabled = true;
+          WebFileStore.disableTestMode();
+          DirectoryMode.unified = unified;
+          final archive = buildV2Archive(
+            dataParts: [DataParts.texts, DataParts.tasks],
+            textFolders: ['hash/sub'],
+            textRecords: [
+              for (final (hash, name) in [('hash', 'note'), ('note', 'other')])
+                {
+                  'id': hash,
+                  'name': name,
+                  'hash': hash,
+                  'format': 'txt',
+                  'createdAt': DateTime(2026).toIso8601String(),
+                  'size': 1,
+                  'folder': '',
+                  'textLength': 1,
+                },
+            ],
+            files: {
+              'texts/note.txt': Uint8List.fromList([3]),
+              'texts/hash.txt': Uint8List.fromList([2]),
+              'background/tasks.json': utf8.encode(
+                jsonEncode([
+                  {
+                    'id': 'job',
+                    'type': 'ocr',
+                    'title': 'title',
+                    // The record ID 'hash' also matches the folder's parent.
+                    'resultFolder': 'hash/sub',
+                    'status': 'completed',
+                    'createdAt': DateTime(2026).toIso8601String(),
+                    'steps': [],
+                    'downloadedFilePath': 'stroom-app-data:/texts/hash.txt',
+                    'outputVersion': 'old',
+                  },
+                ]),
+              ),
+              for (final key in [
+                'catcatch/tasks.json',
+                'synthesis/tasks.json',
+                'task_flows/flows.json',
+                'task_flows/executions.json',
+              ])
+                key: utf8.encode('[]'),
+            },
+          );
+          await restore(archive, BackupSelection.all);
+          final task = (jsonDecode(
+            utf8.decode((await readBackupFile('background', 'tasks.json'))!),
+          ) as List)
+              .single;
+          expect(task['resultFolder'], 'hash/sub');
+          expect(
+            task['downloadedFilePath'],
+            p.join(workDir, unified ? 'files' : 'texts', 'note (2).txt'),
+          );
+          expect(
+            task['outputVersion'],
+            await (await DirectoryMode.store('texts')).version('note (2).txt'),
+          );
+        },
+      );
+    }
+  }
+
+  test(
+    'unclassified publish uses configured unified directory store',
+    () async {
+      DirectoryMode.enabled = true;
+      WebFileStore.disableTestMode();
+      DirectoryMode.unified = true;
+      await Directory('$workDir/isolated').create();
+      DirectoryMode.open = (root) =>
+          DirectoryStore.native(root, documentsPath: '$workDir/isolated');
+      addTearDown(() => DirectoryMode.open = null);
+      const selection = BackupSelection(
+        chatRecordsAndAttachments: false,
+        settings: false,
+        tasks: false,
+        ankiData: false,
+        browserCookies: false,
+      );
+      final store = await DirectoryMode.store('files');
+      await store.write('unknown.bin', Uint8List.fromList([3]), exact: true);
+      final bytes = await BackupService.buildBackupBytesForTest(
+        selection: selection,
+      );
+      final zip = await File('$workDir/full.zip').writeAsBytes(bytes);
+      await store.delete('unknown.bin');
+      await BackupService.restoreBackup(zip.path, selection: selection);
+      expect(await store.read('unknown.bin'), [3]);
+    },
+  );
+
   test('unified streaming legacy conversion allocates shared targets safely',
       () async {
     DirectoryMode.unified = true;

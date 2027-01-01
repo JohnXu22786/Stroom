@@ -101,6 +101,18 @@ class _CompanionRaceStore extends DirectoryStore {
   }
 }
 
+class _CountingStore extends DirectoryStore {
+  _CountingStore(String path) : super.native('files', documentsPath: path);
+
+  final listings = <String>[];
+
+  @override
+  Future<List<DirectoryEntry>> list([String folder = '', int? matchingSize]) {
+    listings.add(folder);
+    return super.list(folder, matchingSize);
+  }
+}
+
 void main() {
   late Directory source;
   late Directory docs;
@@ -177,6 +189,96 @@ void main() {
       expect(await store.read('progress.txt'), [1]);
     },
   );
+
+  test(
+    'batch exchange reserves both export names across mapped folders',
+    () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final bytes = Uint8List.fromList([1]);
+      await store.createFolder('recordings');
+      await store.write('recordings/song.mov', bytes);
+      await store.write('recordings/song.mov.Txt', bytes);
+      final selection = await UnifiedFileExchange.collectSelectionForExport(
+        store: store,
+        snapshot: await store.scanSnapshot(),
+        selectedPaths: ['recordings/song.mov'],
+        audioPaths: ['recordings/song.mov'],
+      );
+      await File('${docs.path}/song.mov').writeAsString('keep');
+      await File('${docs.path}/a.wav').writeAsString('keep');
+      await File('${docs.path}/b.wav.Txt').writeAsString('keep');
+      await File('${docs.path}/c.wav.TXT').writeAsString('keep');
+      await Directory('${docs.path}/nested').create();
+      final result = await UnifiedFileExchange.exportSelection(
+        destinationDirectory: docs.path,
+        archiveFileName: 'batch.zip',
+        audioPaths: selection.audioPaths,
+        files: {
+          ...selection.files,
+          'a.wav.TXT': bytes,
+          'a.wav': bytes,
+          'a (1).wav.txt': bytes,
+          'b.wav': bytes,
+          'b.wav.Txt': bytes,
+          'b (1).wav': bytes,
+          'c.wav': bytes,
+          'nested/a.wav': bytes,
+          'nested/a.wav.txt': bytes,
+        },
+      );
+      expect(result.succeeded, isTrue, reason: result.error?.toString());
+      for (final path in [
+        'song (1).mov',
+        'song (1).mov.Txt',
+        'a (2).wav',
+        'a (2).wav.TXT',
+        'a (1).wav.txt',
+        'b (2).wav',
+        'b (2).wav.Txt',
+        'b (1).wav',
+        'c (1).wav',
+        'nested (1)/a.wav',
+        'nested (1)/a.wav.txt',
+      ]) {
+        expect(await File('${docs.path}/$path').readAsBytes(), bytes);
+      }
+      for (final path in ['a.wav', 'b.wav.Txt', 'c.wav.TXT']) {
+        expect(await File('${docs.path}/$path').readAsString(), 'keep');
+      }
+    },
+  );
+
+  test('batch exchange rejects ambiguous snapshot companions', () async {
+    await store.write('a.wav', Uint8List(1));
+    await store.write('a.wav.txt', Uint8List(1));
+    final snapshot = await store.scanSnapshot();
+    snapshot.files['a.wav.TXT'] = snapshot.files['a.wav.txt']!;
+    await expectLater(
+      UnifiedFileExchange.collectSelectionForExport(
+        store: store,
+        snapshot: snapshot,
+        selectedPaths: ['a.wav'],
+        audioPaths: ['a.wav'],
+      ),
+      throwsStateError,
+    );
+  });
+
+  test('batch exchange lists each import parent only once', () async {
+    final counting = _CountingStore(docs.path);
+    DirectoryMode.open = (_) => counting;
+    final result = await UnifiedFileExchange.importEntries(
+      destinationFolder: '',
+      entries: [
+        for (final parent in ['left', 'right'])
+          for (var i = 0; i < 32; i++)
+            UnifiedImportEntry.file('$parent/$i.wav', Uint8List(1)),
+      ],
+    );
+    expect(result.importedFiles, 64);
+    expect(counting.listings, unorderedEquals(['left', 'right']));
+  });
 
   test('exports mixed trees without replacing existing files', () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.linux;

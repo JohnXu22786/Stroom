@@ -63,10 +63,10 @@ class FolderPathUtils {
   }
 
   /// Native entries may be longer than the display names in legacy manifests.
-  static String? validateEntryName(String name) {
+  static String? validateEntryName(String name, {int maxLength = 255}) {
     final stem = name.split('.').first.trim().toUpperCase();
     if (_reservedWindowsNames.contains(stem)) return '名称不能使用 Windows 保留名称';
-    return _validateName(name, '名称', 255);
+    return _validateName(name, '名称', maxLength);
   }
 
   /// 校验文件夹名是否合法。

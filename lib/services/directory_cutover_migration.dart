@@ -102,11 +102,13 @@ class DirectoryReferenceMapping {
     this.from,
     this.to, {
     this.destinationRoot,
+    this.attachmentSource,
   });
   final String root;
   final String from;
   final String to;
   final String? destinationRoot;
+  final AttachmentSource? attachmentSource;
 }
 
 /// Pure, preflightable conversion from indexed records to ordinary paths.
@@ -144,8 +146,11 @@ class DirectoryMigrationPlan {
   final Map<String, String> folderTargets;
 
   List<DirectoryReferenceMapping> get referenceMappings => [
-        for (final entry in recordTargets.entries)
-          DirectoryReferenceMapping(root, entry.key, entry.value),
+        // Attachment IDs are already rooted storage keys. Treating them as
+        // relative paths would also match a different file one level deeper.
+        if (root != 'attachments')
+          for (final entry in recordTargets.entries)
+            DirectoryReferenceMapping(root, entry.key, entry.value),
         for (final entry in storageTargets.entries)
           DirectoryReferenceMapping(
             root,
@@ -153,9 +158,16 @@ class DirectoryMigrationPlan {
                 ? entry.key.substring(root.length + 1)
                 : entry.key,
             entry.value.first,
+            attachmentSource: root != 'attachments'
+                ? null
+                : entry.key.startsWith('attachments/')
+                    ? AttachmentSource.rooted
+                    : AttachmentSource.legacyEdit,
           ),
-        for (final entry in folderTargets.entries)
-          DirectoryReferenceMapping(root, entry.key, entry.value),
+        // Chat references identify files, never a folder or its descendants.
+        if (root != 'attachments')
+          for (final entry in folderTargets.entries)
+            DirectoryReferenceMapping(root, entry.key, entry.value),
       ];
 
   /// Translate one concrete value only. Shared legacy hashes resolve to the
@@ -213,7 +225,6 @@ class DirectoryMigrationPlan {
         );
       }
       _validateRelative(entry.folder, allowEmpty: true);
-      _validateRelative(entry.fileName, allowEmpty: false);
       if (entry.fileName.contains('/')) {
         throw ArgumentError.value(entry.fileName, 'fileName');
       }
@@ -460,12 +471,30 @@ class DirectoryMigrationPlan {
     final stem = extension.isEmpty
         ? requested
         : requested.substring(0, requested.length - extension.length);
-    var candidate = requested;
+    final bytes = utf8.encode(stem);
+    String fit(String number) {
+      final tail = '$number$extension';
+      var end = (reserveCompanion ? 251 : 255) - utf8.encode(tail).length;
+      // Never split a UTF-8 sequence to make room for a collision suffix.
+      while (end > 0 && end < bytes.length && bytes[end] & 0xc0 == 0x80) {
+        end--;
+      }
+      if (end <= 0) throw ArgumentError.value(requested, 'name');
+      final prefix =
+          end >= bytes.length ? stem : utf8.decode(bytes.sublist(0, end));
+      final candidate = '${tail.isEmpty ? prefix.trimRight() : prefix}$tail';
+      if (!DirectoryStore.isValidPath(candidate)) {
+        throw ArgumentError.value(requested, 'name');
+      }
+      return candidate;
+    }
+
+    var candidate = fit('');
     var suffix = 2;
     while (claimed.contains(_key(candidate)) ||
         (reserveCompanion && claimed.contains(_key('$candidate.txt'))) ||
         (forbidden?.call(candidate) ?? false)) {
-      candidate = '$stem ($suffix)$extension';
+      candidate = fit(' ($suffix)');
       suffix++;
       if (suffix > 100000) throw StateError('Unable to allocate unique name');
     }
@@ -480,7 +509,8 @@ class DirectoryMigrationPlan {
   }
 
   static bool _validName(String name) =>
-      FolderPathUtils.validateEntryName(name) == null;
+      FolderPathUtils.validateEntryName(name, maxLength: name.length) == null &&
+      utf8.decode(utf8.encode(name)) == name;
 }
 
 /// Writes and verifies a plan into a task-owned staging store. It is safe to
@@ -564,12 +594,35 @@ abstract final class DirectoryMigrationStager {
 abstract final class DirectoryCutoverCoordinator {
   static const _marker = '.stroom-directory-cutover-v1.json';
   static const _journal = '.stroom-directory-cutover-journal.json';
+  static const _webJournal = '__stroom_directory_cutover_references_v1__';
   static const _webMarker = '__stroom_directory_cutover_v1__';
 
   static Future<bool> completed({String? documentsPath}) async {
     if (documentsPath == null) {
       final marker = await WebFileStore.read(_webMarker);
-      return marker != null && marker.length == 1 && marker.single == 1;
+      final done = marker != null && marker.length == 1 && marker.single == 1;
+      final journal = await WebFileStore.read(_webJournal);
+      if (journal != null) {
+        // Restore the original display-name sources before rebuilding plans.
+        // Keep the journal until every restore succeeds, even across crashes.
+        if (!done) {
+          final original = jsonDecode(utf8.decode(journal)) as Map;
+          for (final task in DirectoryReferenceMigration._taskFiles) {
+            final value = original[task.path] as String?;
+            if (value != null) {
+              await WebFileStore.write(task.path, base64Decode(value));
+            }
+          }
+          final conversations = original['conversations'] as String?;
+          if (conversations != null &&
+              !await (await SharedPreferences.getInstance())
+                  .setString('conversations', conversations)) {
+            throw StateError('Could not restore conversation references');
+          }
+        }
+        await WebFileStore.delete(_webJournal);
+      }
+      return done;
     }
     final file = File(p.join(documentsPath, _marker));
     if (!await file.exists()) return false;
@@ -730,6 +783,15 @@ abstract final class DirectoryCutoverCoordinator {
         ),
       );
     }
+    final original = <String, String?>{
+      'conversations':
+          (await SharedPreferences.getInstance()).getString('conversations'),
+    };
+    for (final task in DirectoryReferenceMigration._taskFiles) {
+      final bytes = await WebFileStore.read(task.path);
+      if (bytes != null) original[task.path] = base64Encode(bytes);
+    }
+    await WebFileStore.write(_webJournal, utf8.encode(jsonEncode(original)));
     await rewriteReferences(plans, null);
     for (final entry in plans.entries) {
       final staged = DirectoryStore.web(
@@ -769,6 +831,7 @@ abstract final class DirectoryCutoverCoordinator {
     // fails, a later startup can safely rebuild staging and replay the copy.
     await idbFactoryBrowser.deleteDatabase('stroom_directories_migration');
     await WebFileStore.write(_webMarker, Uint8List.fromList([1]));
+    await WebFileStore.delete(_webJournal);
   }
 
   /// Roll back an interrupted native publication before startup opens legacy
@@ -938,13 +1001,19 @@ abstract final class DirectoryReferenceMigration {
     List<DirectoryReferenceMapping> mappings, {
     String? documentsPath,
   }) async {
-    final orderedMappings = [...mappings]
-      ..sort((a, b) => b.from.length.compareTo(a.from.length));
+    if (mappings.isEmpty) return;
+    final references = TaskReferences.indexed([
+      for (final mapping in mappings)
+        TaskReferences(mapping.root, mapping.from, mapping.to,
+            documentsPath: documentsPath,
+            attachmentSource: mapping.attachmentSource,
+            destinationRoot: mapping.destinationRoot),
+    ], documentsPath: documentsPath);
     for (final taskFile in _taskFiles) {
       await _rewriteFile(
         taskFile.path,
         taskFile.kind,
-        orderedMappings,
+        references,
         documentsPath: documentsPath,
       );
     }
@@ -958,18 +1027,7 @@ abstract final class DirectoryReferenceMigration {
       if (conversation is! Map) {
         throw const FormatException('Invalid conversation');
       }
-      final original = _copyJsonMap(conversation);
-      for (final mapping in orderedMappings) {
-        final candidate = _copyJsonMap(original);
-        changed |= TaskReferences(
-          mapping.root,
-          mapping.from,
-          mapping.to,
-          documentsPath: documentsPath,
-          destinationRoot: mapping.destinationRoot,
-        ).conversation(candidate);
-        _mergeMappingChanges(original, candidate, conversation);
-      }
+      changed |= references.conversation(conversation);
     }
     if (changed &&
         !await prefs.setString('conversations', jsonEncode(decoded))) {
@@ -1035,7 +1093,7 @@ abstract final class DirectoryReferenceMigration {
   static Future<void> _rewriteFile(
     String path,
     String kind,
-    List<DirectoryReferenceMapping> mappings, {
+    TaskReferences references, {
     String? documentsPath,
   }) async {
     final String? source;
@@ -1055,26 +1113,14 @@ abstract final class DirectoryReferenceMigration {
     var changed = false;
     for (final row in decoded) {
       if (row is! Map) throw FormatException('Invalid persisted row in $path');
-      final original = _copyJsonMap(row);
-      for (final mapping in mappings) {
-        final candidate = _copyJsonMap(original);
-        final references = TaskReferences(
-          mapping.root,
-          mapping.from,
-          mapping.to,
-          documentsPath: documentsPath,
-          destinationRoot: mapping.destinationRoot,
-        );
-        changed |= switch (kind) {
-          'synthesis' => references.synthesis(candidate),
-          'background' => references.background(candidate),
-          'catcatch' => references.catcatch(candidate),
-          'flow' => references.flow(candidate),
-          'execution' => references.execution(candidate),
-          _ => false,
-        };
-        _mergeMappingChanges(original, candidate, row);
-      }
+      changed |= switch (kind) {
+        'synthesis' => references.synthesis(row),
+        'background' => references.background(row),
+        'catcatch' => references.catcatch(row),
+        'flow' => references.flow(row),
+        'execution' => references.execution(row),
+        _ => false,
+      };
     }
     if (!changed) return;
     final contents = jsonEncode(decoded);
@@ -1085,45 +1131,6 @@ abstract final class DirectoryReferenceMigration {
       );
     } else {
       await AtomicFile.writeString(file, contents);
-    }
-  }
-
-  static Map _copyJsonMap(Map value) => jsonDecode(jsonEncode(value)) as Map;
-
-  /// Merge one mapping's changes from the original row. Every candidate is
-  /// computed from the same original so a new path that happens to equal a
-  /// later legacy key is never rewritten a second time.
-  static void _mergeMappingChanges(Map original, Map candidate, Map current) {
-    for (final key in {...original.keys, ...candidate.keys}) {
-      final before = original[key];
-      final after = candidate[key];
-      final now = current[key];
-      if (before == after) continue;
-      if (before is Map && after is Map && now is Map) {
-        _mergeMappingChanges(before, after, now);
-      } else if (before is List &&
-          after is List &&
-          now is List &&
-          before.length == after.length &&
-          after.length == now.length) {
-        for (var index = 0; index < before.length; index++) {
-          if (before[index] is Map &&
-              after[index] is Map &&
-              now[index] is Map) {
-            _mergeMappingChanges(
-              before[index] as Map,
-              after[index] as Map,
-              now[index] as Map,
-            );
-          }
-        }
-      } else if (now == before) {
-        if (candidate.containsKey(key)) {
-          current[key] = after;
-        } else {
-          current.remove(key);
-        }
-      }
     }
   }
 }
@@ -1247,13 +1254,29 @@ abstract final class LegacyDirectoryPlans {
       'tts_audio',
       result['tts_audio']!,
     );
-    result['attachments'] = DirectoryMigrationPlan.build(
-      root: 'attachments',
-      files: kIsWeb
-          ? await _readWebAttachments()
-          : await _readNativeAttachments(await AppStorage.directory),
-    );
+    result['attachments'] = await readAttachments(
+        documentsPath: kIsWeb ? null : await AppStorage.directory);
     return Map.unmodifiable(result);
+  }
+
+  static Future<DirectoryMigrationPlan> readAttachments(
+      {String? documentsPath}) async {
+    final names = await _attachmentNames(documentsPath);
+    final files = documentsPath == null
+        ? await _readWebAttachments(names)
+        : await _readNativeAttachments(documentsPath, names);
+    final present = {for (final file in files) file.legacyStoragePath};
+    return DirectoryMigrationPlan.build(
+      root: 'attachments',
+      files: files,
+      reservedFileTargets: [
+        for (final key in names.keys)
+          if (key.startsWith('attachments/') &&
+              !present.contains(key) &&
+              DirectoryStore.isValidPath(key.substring('attachments/'.length)))
+            key.substring('attachments/'.length),
+      ],
+    );
   }
 
   static Future<DirectoryMigrationPlan> _includeUnindexedFiles(
@@ -1330,10 +1353,10 @@ abstract final class LegacyDirectoryPlans {
 
   static Future<List<LegacyDirectoryFile>> _readNativeAttachments(
     String documentsPath,
+    Map<String, String> names,
   ) async {
     final root = Directory(p.join(documentsPath, 'attachments'));
     if (!await root.exists()) return const [];
-    final names = await _attachmentNames();
     final result = <LegacyDirectoryFile>[];
     await for (final entity in root.list(recursive: true, followLinks: false)) {
       if (entity is Link) {
@@ -1365,8 +1388,8 @@ abstract final class LegacyDirectoryPlans {
     return result;
   }
 
-  static Future<List<LegacyDirectoryFile>> _readWebAttachments() async {
-    final names = await _attachmentNames();
+  static Future<List<LegacyDirectoryFile>> _readWebAttachments(
+      Map<String, String> names) async {
     final keys = [
       ...await WebFileStore.keysWithPrefix('attachments/'),
       ...await WebFileStore.keysWithPrefix('temp_edited/'),
@@ -1403,7 +1426,12 @@ abstract final class LegacyDirectoryPlans {
         : name;
   }
 
-  static Future<Map<String, String>> _attachmentNames() async {
+  static Future<Map<String, String>> _attachmentNames(
+    String? documentsPath,
+  ) async {
+    final prefix = documentsPath == null
+        ? null
+        : '${p.normalize(documentsPath).replaceAll('\\', '/')}/';
     final raw = (await SharedPreferences.getInstance()).getString(
       'conversations',
     );
@@ -1419,13 +1447,14 @@ abstract final class LegacyDirectoryPlans {
         final name = item['fileName'];
         for (final key in const ['storagePath', 'thumbnailPath']) {
           final path = item[key];
-          if (path is String && name is String && name.isNotEmpty) {
+          if (path is String) {
             final normalized = path.replaceAll('\\', '/');
-            final attachmentIndex = normalized.lastIndexOf('/attachments/');
-            final canonical = attachmentIndex >= 0
-                ? normalized.substring(attachmentIndex + 1)
+            final canonical = prefix != null && normalized.startsWith(prefix)
+                ? normalized.substring(prefix.length)
                 : normalized;
-            names.putIfAbsent(canonical, () => name);
+            if (names[canonical]?.isNotEmpty != true) {
+              names[canonical] = name is String ? name : '';
+            }
           }
         }
       }

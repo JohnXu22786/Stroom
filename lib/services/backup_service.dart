@@ -616,7 +616,7 @@ class BackupService {
 
   static Future<void> _replayWebStoreRollbackJournal(
     String journalId, {
-    bool archiveRestored = false,
+    Set<String>? publishedPaths,
   }) async {
     final journalPrefix = '$_webRestoreRollbackPrefix$journalId/';
     final marker = await WebFileStore.read('${journalPrefix}journal');
@@ -656,13 +656,15 @@ class BackupService {
       entries.add(MapEntry(key, bytes));
     }
 
-    if (hasArchive && !archiveRestored) {
+    final restoredPaths = publishedPaths ?? <String>{};
+    if (hasArchive && publishedPaths == null) {
       final archive = await WebFileStore.read('${journalPrefix}snapshot.zip');
       if (archive == null) {
         throw const FormatException('Missing Web restore rollback snapshot.');
       }
       await _restoreFromBytes(
         archive,
+        publishedPaths: restoredPaths,
         selection: selection,
         skipPostRestoreMigration: true,
         skipMissingCategories: true,
@@ -680,7 +682,10 @@ class BackupService {
       await WebFileStore.write(entry.key, entry.value);
     }
     if (hasArchive && kIsWeb) {
-      await _reconcileRestoredTaskOutputVersions(selection);
+      await _reconcileRestoredTaskOutputVersions(
+        selection,
+        restoredPaths: restoredPaths,
+      );
     }
     await _deleteWebStoreRollbackJournal(journalId);
   }
@@ -2464,6 +2469,7 @@ class BackupService {
             (kIsWeb &&
                 isWebLibraryReference &&
                 const [
+                  'files/',
                   'pictures/',
                   'videos/',
                   'texts/',
@@ -3116,6 +3122,7 @@ class BackupService {
   ///       attachments/ 作为聊天记录和附件的一部分
   static Future<List<String>> _restoreFromBytes(
     Uint8List bytes, {
+    Set<String>? publishedPaths,
     void Function(double progress)? onProgress,
     BackupSelection selection = BackupSelection.all,
     bool skipPostRestoreMigration = false,
@@ -3127,6 +3134,7 @@ class BackupService {
       AttachmentRecovery.duringRestore(
         () => _restoreFromBytesImpl(
           bytes,
+          publishedPaths: publishedPaths,
           selection: selection,
           onProgress: onProgress,
           skipPostRestoreMigration: skipPostRestoreMigration,
@@ -3140,6 +3148,7 @@ class BackupService {
 
   static Future<List<String>> _restoreFromBytesImpl(
     Uint8List bytes, {
+    Set<String>? publishedPaths,
     void Function(double progress)? onProgress,
     BackupSelection selection = BackupSelection.all,
     bool skipPostRestoreMigration = false,
@@ -3266,6 +3275,15 @@ class BackupService {
       stagedEntries
         ..clear()
         ..addAll(converted);
+      await _validateAttachmentRestoreTargets(
+        restoreSelection,
+        converted
+            .where((entry) => entry.subDir == 'attachments')
+            .map((entry) => 'attachments/${entry.fileName}'),
+        entryFingerprint: (_) => null,
+        taskFlowAttachmentKeysToPreserve: taskFlowAttachmentKeys,
+        convertedTargets: true,
+      );
       await _validateLegacySharedNamespaceTargets(
         converted
             .map((entry) => (subDir: entry.subDir, fileName: entry.fileName)),
@@ -3347,7 +3365,17 @@ class BackupService {
         restoreSelection,
         taskFilesToRestore: metadata.taskFilesToReplace,
       );
-      await _reconcileRestoredTaskOutputVersions(restoreSelection);
+      final restoredPaths = publishedPaths ?? <String>{};
+      for (final entry in stagedEntries) {
+        restoredPaths.add(
+          '${DirectoryMode.canonicalRoot(entry.subDir)}/${entry.fileName}',
+        );
+      }
+      await _reconcileRestoredTaskOutputVersions(
+        restoreSelection,
+        restoredPaths: restoredPaths,
+        taskFiles: metadata.taskFilesToReplace,
+      );
 
       // 数据迁移：确保恢复后的数据格式是最新的
       final restoredPartIds = _restoredPartIds(metadata, restoreSelection);
@@ -3388,9 +3416,11 @@ class BackupService {
         Object? rollbackError;
         StackTrace? rollbackStackTrace;
         try {
+          final rollbackPaths = <String>{};
           try {
             await _restoreFromBytes(
               rollbackBytes,
+              publishedPaths: rollbackPaths,
               selection: restoreSelection,
               skipPostRestoreMigration: true,
               skipMissingCategories: true,
@@ -3406,7 +3436,7 @@ class BackupService {
             try {
               await _replayWebStoreRollbackJournal(
                 webStoreJournal,
-                archiveRestored: true,
+                publishedPaths: rollbackPaths,
               );
             } catch (error, stackTrace) {
               rollbackError ??= error;
@@ -3646,6 +3676,15 @@ class BackupService {
               '旧版备份中的媒体文件路径冲突，已取消导入：$error',
             );
           }
+          await _validateAttachmentRestoreTargets(
+            restoreSelection,
+            converted
+                .where((entry) => entry.subDir == 'attachments')
+                .map((entry) => 'attachments/${entry.fileName}'),
+            entryFingerprint: (_) => null,
+            taskFlowAttachmentKeysToPreserve: taskFlowAttachmentKeys,
+            convertedTargets: true,
+          );
           await _validateLegacySharedNamespaceTargets(
             converted.map(
               (entry) => (subDir: entry.subDir, fileName: entry.fileName),
@@ -3771,19 +3810,8 @@ class BackupService {
           for (final entry in stagedEntries) {
             beforeRestoreBinaryPublishForTesting?.call(publishedEntryCount);
             final stagedFile = File(entry.path);
-            if (WebFileStore.isTestMode) {
-              await _publishRestoredEntry(
-                entry.subDir,
-                entry.fileName,
-                await stagedFile.readAsBytes(),
-              );
-            } else if (const {
-              'pictures',
-              'videos',
-              'texts',
-              'tts_audio',
-              'attachments',
-            }.contains(entry.subDir)) {
+            if (WebFileStore.isTestMode ||
+                _directoryRestoreRoots.contains(entry.subDir)) {
               await _publishRestoredEntry(
                 entry.subDir,
                 entry.fileName,
@@ -3803,7 +3831,14 @@ class BackupService {
             restoreSelection,
             taskFilesToRestore: metadata.taskFilesToReplace,
           );
-          await _reconcileRestoredTaskOutputVersions(restoreSelection);
+          await _reconcileRestoredTaskOutputVersions(
+            restoreSelection,
+            restoredPaths: {
+              for (final entry in stagedEntries)
+                '${DirectoryMode.canonicalRoot(entry.subDir)}/${entry.fileName}',
+            },
+            taskFiles: metadata.taskFilesToReplace,
+          );
 
           // 数据迁移：确保恢复后的数据格式是最新的
           // （迁移失败回退场景传 skipPostRestoreMigration=true，保持旧格式。）
@@ -6497,6 +6532,7 @@ class BackupService {
     Iterable<String> archiveEntries, {
     required String? Function(String name) entryFingerprint,
     required Set<String> taskFlowAttachmentKeysToPreserve,
+    bool convertedTargets = false,
   }) async {
     if (!(selection.includeMediaFiles)) return;
 
@@ -6525,7 +6561,7 @@ class BackupService {
         );
         sourcePaths.add(rawArchivePath);
         normalizedSourcePaths.add(archivePath);
-      } else if (selection.chatRecordsAndAttachments &&
+      } else if ((convertedTargets || selection.chatRecordsAndAttachments) &&
           archivePath.startsWith('attachments/')) {
         final relativePath = archivePath.substring('attachments/'.length);
         if (_isSafeRelativeArchivePath(relativePath)) {
@@ -6916,9 +6952,9 @@ class BackupService {
                   ? p.posix.basename(entry.fileName)
                   : p.posix.basename(preferredNames[entry.fileName]!),
               legacyStoragePath: 'attachments/${entry.fileName}',
-              legacyAliases: entry.fileName.startsWith('temp_edited/')
+              legacyAliases: entry.fileName.contains('/')
                   ? const []
-                  : ['temp_edited/${p.posix.basename(entry.fileName)}'],
+                  : ['temp_edited/${entry.fileName}'],
               bytes: entry.bytes,
             ),
         ],
@@ -6950,6 +6986,7 @@ class BackupService {
       ),
     );
     if (referenceMappings.isNotEmpty) {
+      final references = _legacyTaskReferences(referenceMappings);
       for (var index = 0; index < converted.length; index++) {
         final entry = converted[index];
         final kind = switch ('${entry.subDir}/${entry.fileName}') {
@@ -6963,27 +7000,7 @@ class BackupService {
         if (kind == null) continue;
         final decoded = jsonDecode(utf8.decode(entry.bytes));
         if (decoded is! List) continue;
-        for (final row in decoded.whereType<Map>()) {
-          for (final mapping in referenceMappings) {
-            final references = TaskReferences(
-              mapping.root,
-              mapping.from,
-              mapping.to,
-            );
-            switch (kind) {
-              case 'synthesis':
-                references.synthesis(row);
-              case 'background':
-                references.background(row);
-              case 'catcatch':
-                references.catcatch(row);
-              case 'flow':
-                references.flow(row);
-              case 'execution':
-                references.execution(row);
-            }
-          }
-        }
+        _remapLegacyTasks(decoded, kind, references);
         converted[index] = (
           subDir: entry.subDir,
           fileName: entry.fileName,
@@ -7203,6 +7220,79 @@ class BackupService {
     yield path;
   }
 
+  static TaskReferences _legacyTaskReferences(
+    List<DirectoryReferenceMapping> mappings,
+  ) =>
+      TaskReferences.indexed([
+        for (final mapping in mappings)
+          TaskReferences(
+            mapping.root,
+            mapping.from,
+            mapping.to,
+            attachmentSource: mapping.attachmentSource,
+            destinationRoot: DirectoryMode.canonicalRoot(
+              mapping.destinationRoot ?? mapping.root,
+            ),
+          ),
+      ]);
+
+  static void _remapLegacyTasks(
+    List rows,
+    String kind,
+    TaskReferences references,
+  ) {
+    // TaskReferences works on storage keys. Keep portable fields marked until
+    // the normal restore pass resolves them against the destination device.
+    final portable = <(Map, String)>[];
+    void unpack(Object? value) {
+      if (value is List) {
+        value.forEach(unpack);
+      } else if (value is Map) {
+        for (final key in value.keys) {
+          final child = value[key];
+          if (child is String && child.startsWith(_portableAppDataPathPrefix)) {
+            portable.add((value, key as String));
+            value[key] = child.substring(_portableAppDataPathPrefix.length);
+          } else {
+            unpack(child);
+          }
+        }
+      }
+    }
+
+    unpack(rows);
+    for (final row in rows.whereType<Map>()) {
+      switch (kind) {
+        case 'synthesis':
+          references.synthesis(row);
+        case 'background':
+          references.background(row);
+        case 'catcatch':
+          references.catcatch(row);
+        case 'flow':
+          references.flow(row);
+        case 'execution':
+          references.execution(row);
+      }
+    }
+    for (final (map, key) in portable) {
+      map[key] = '$_portableAppDataPathPrefix${map[key]}';
+    }
+  }
+
+  static String _legacyAttachmentKey(String path) {
+    final normalized = path.replaceAll('\\', '/');
+    if (normalized.startsWith('attachments/')) return normalized;
+    // Legacy edited files are archived by basename, even for nested aliases.
+    if (normalized.startsWith('temp_edited/')) {
+      return 'temp_edited/${p.posix.basename(normalized)}';
+    }
+    final index = normalized.lastIndexOf('/attachments/');
+    return index >= 0
+        ? normalized.substring(index + 1)
+        : 'attachments/$normalized';
+  }
+
   static Map<String, String> _legacyAttachmentNames(_RestoreMetadata metadata) {
     final preferredNames = <String, String>{};
     for (final prefs in [metadata.chatPrefs, metadata.v1Prefs]) {
@@ -7218,13 +7308,10 @@ class BackupService {
           for (final key in ['storagePath', 'thumbnailPath']) {
             final path = rawItem[key];
             if (path is! String) continue;
-            final normalized = path.replaceAll('\\', '/');
-            final index = normalized.lastIndexOf('/attachments/');
-            final canonical =
-                index >= 0 ? normalized.substring(index + 1) : normalized;
-            final relative = canonical.startsWith('attachments/')
-                ? canonical.substring('attachments/'.length)
-                : canonical;
+            final canonical = _legacyAttachmentKey(path);
+            final relative = canonical.startsWith('temp_edited/')
+                ? p.posix.basename(canonical)
+                : canonical.substring('attachments/'.length);
             preferredNames.putIfAbsent(relative, () => name);
           }
         }
@@ -7249,8 +7336,11 @@ class BackupService {
   ) {
     final targets = <String, String>{};
     for (final mapping in mappings) {
-      if (mapping.root == 'attachments')
-        targets.putIfAbsent(mapping.from, () => mapping.to);
+      if (mapping.root != 'attachments') continue;
+      final key = mapping.attachmentSource == AttachmentSource.legacyEdit
+          ? mapping.from
+          : 'attachments/${mapping.from}';
+      targets.putIfAbsent(key, () => mapping.to);
     }
     if (targets.isEmpty) return;
     void rewrite(Object? items) {
@@ -7259,14 +7349,7 @@ class BackupService {
         for (final key in ['storagePath', 'thumbnailPath']) {
           final path = item[key];
           if (path is! String) continue;
-          final normalized = path.replaceAll('\\', '/');
-          final index = normalized.lastIndexOf('/attachments/');
-          final canonical =
-              index >= 0 ? normalized.substring(index + 1) : normalized;
-          final relative = canonical.startsWith('attachments/')
-              ? canonical.substring('attachments/'.length)
-              : canonical;
-          final target = targets[relative];
+          final target = targets[_legacyAttachmentKey(path)];
           if (target != null) item[key] = 'attachments/$target';
         }
       }
@@ -7527,9 +7610,9 @@ class BackupService {
                 preferredNames[entry.fileName] ?? entry.fileName,
               ),
               legacyStoragePath: '${entry.subDir}/${entry.fileName}',
-              legacyAliases: [
-                'temp_edited/${p.posix.basename(entry.fileName)}',
-              ],
+              legacyAliases: entry.fileName.contains('/')
+                  ? const []
+                  : ['temp_edited/${entry.fileName}'],
               loadBytes: () => loadPath(entry.path),
             ),
         ],
@@ -7565,6 +7648,7 @@ class BackupService {
     ]);
 
     if (mappings.isNotEmpty) {
+      final references = _legacyTaskReferences(mappings);
       for (var index = 0; index < converted.length; index++) {
         final entry = converted[index];
         final kind = switch ('${entry.subDir}/${entry.fileName}') {
@@ -7578,27 +7662,7 @@ class BackupService {
         if (kind == null) continue;
         final decoded = jsonDecode(utf8.decode(await entry.loadBytes()));
         if (decoded is! List) continue;
-        for (final row in decoded.whereType<Map>()) {
-          for (final mapping in mappings) {
-            final references = TaskReferences(
-              mapping.root,
-              mapping.from,
-              mapping.to,
-            );
-            switch (kind) {
-              case 'synthesis':
-                references.synthesis(row);
-              case 'background':
-                references.background(row);
-              case 'catcatch':
-                references.catcatch(row);
-              case 'flow':
-                references.flow(row);
-              case 'execution':
-                references.execution(row);
-            }
-          }
-        }
+        _remapLegacyTasks(decoded, kind, references);
         final rewritten = Uint8List.fromList(utf8.encode(jsonEncode(decoded)));
         converted[index] = (
           subDir: entry.subDir,
@@ -7611,19 +7675,21 @@ class BackupService {
     return converted;
   }
 
+  static const _directoryRestoreRoots = {
+    'pictures',
+    'videos',
+    'texts',
+    'tts_audio',
+    'attachments',
+    'files',
+  };
+
   static Future<void> _publishRestoredEntry(
     String subDir,
     String fileName,
     Uint8List bytes,
   ) async {
-    if (!(const {
-      'pictures',
-      'videos',
-      'texts',
-      'tts_audio',
-      'attachments',
-      'files',
-    }.contains(subDir))) {
+    if (!_directoryRestoreRoots.contains(subDir)) {
       await writeBackupFile(subDir, fileName, bytes);
       return;
     }
@@ -7740,8 +7806,10 @@ class BackupService {
   /// versions after every selected output and task row has been published so
   /// restored completed tasks still open the file they reference.
   static Future<void> _reconcileRestoredTaskOutputVersions(
-    BackupSelection selection,
-  ) async {
+    BackupSelection selection, {
+    Set<String>? restoredPaths,
+    Set<String>? taskFiles,
+  }) async {
     if (!selection.tasks || !selection.includeMediaFiles) return;
     const files = [
       ('synthesis', 'tasks.json'),
@@ -7750,6 +7818,9 @@ class BackupService {
       ('task_flows', 'executions.json'),
     ];
     for (final (directory, name) in files) {
+      if (taskFiles != null && !taskFiles.contains('$directory/$name')) {
+        continue;
+      }
       final bytes = await readBackupFile(directory, name);
       if (bytes == null) continue;
       Object? decoded;
@@ -7797,25 +7868,27 @@ class BackupService {
                 location = (root: root, relative: path);
               }
             }
-            const portablePrefix = 'stroom-app-data:/';
-            if (location == null && path.startsWith(portablePrefix)) {
-              final parts = path.substring(portablePrefix.length).split('/');
+            if (location == null &&
+                (path.startsWith(_portableAppDataPathPrefix) ||
+                    WebFileStore.isTestMode)) {
+              final parts = (path.startsWith(_portableAppDataPathPrefix)
+                      ? path.substring(_portableAppDataPathPrefix.length)
+                      : path)
+                  .split('/');
               if (parts.length > 1 &&
-                  const {
-                    'pictures',
-                    'videos',
-                    'texts',
-                    'tts_audio',
-                    'attachments',
-                  }.contains(parts.first)) {
+                  _directoryRestoreRoots.contains(parts.first)) {
                 final relative = parts.skip(1).join('/');
                 if (DirectoryStore.isValidPath(relative)) {
                   location = (root: parts.first, relative: relative);
                 }
               }
             }
-            // Never bless a same-name local file in a deselected library.
-            if (location != null &&
+            if (location == null) continue;
+            // Unified containers such as .mov cannot be classified by suffix.
+            // Only rebase references to outputs actually published by this import.
+            final target =
+                '${DirectoryMode.canonicalRoot(location.root)}/${location.relative}';
+            if (restoredPaths?.contains(target) ??
                 _isSelectedWebStoreKey(
                   '${location.root}/${location.relative}',
                   selection,

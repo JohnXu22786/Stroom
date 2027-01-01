@@ -37,9 +37,11 @@ Future<UnifiedTransferResult> showUnifiedTransfer(
   required Iterable<String> sourceFiles,
   String? destinationFolder,
   Set<String> audioPaths = const {},
+  Set<String> Function()? currentAudioPaths,
   Map<String, (bool, String?)>? expectedSources,
   Map<String, Map<String, DirectoryFileStat?>>? expectedFolderTrees,
   Map<String, (String, DirectoryFileStat)?>? expectedCompanions,
+  Map<String, String>? expectedFingerprints,
   bool Function()? canContinue,
   ValueChanged<String>? onMoved,
 }) async {
@@ -86,7 +88,7 @@ Future<UnifiedTransferResult> showUnifiedTransfer(
     if (folder == null || !active()) return result(cancelled: true);
 
     final move = operation == UnifiedDestinationOperation.move;
-    final reserved = {...sources};
+    final reserved = sources.map(directoryPathKey).toSet();
     final pending = <(UnifiedFilePlan, UnifiedConflictPolicy)>[];
     UnifiedConflictAction? remaining;
     for (final source in sources) {
@@ -95,13 +97,25 @@ Future<UnifiedTransferResult> showUnifiedTransfer(
         skipped.add(source);
         continue;
       }
+      // Freeze selected families, but use the latest classification of
+      // neighboring entries after the destination picker and conflict dialogs.
+      final liveAudio = currentAudioPaths?.call() ?? audioPaths;
+      final expectedAudio = files.contains(source) && expectedCompanions != null
+          ? expectedCompanions.containsKey(source)
+          : null;
+      if (expectedAudio != null &&
+          currentAudioPaths != null &&
+          expectedAudio != liveAudio.contains(source)) {
+        throw DirectoryEntryUnavailable(source);
+      }
       final name = p.posix.basename(source);
       final plan = await UnifiedFileOperations.plan(
         move ? UnifiedFileAction.move : UnifiedFileAction.copy,
         source,
         destination: p.posix.join(folder, name),
-        protectedSources: reserved,
-        audioPaths: audioPaths,
+        protectedKeys: reserved,
+        expectedAudio: expectedAudio,
+        audioPaths: liveAudio,
       );
       if (!context.mounted || !active()) return result(cancelled: true);
       final expected = expectedSources?[source];
@@ -114,7 +128,9 @@ Future<UnifiedTransferResult> showUnifiedTransfer(
 
       if (expectedCompanions != null &&
           expectedCompanions.containsKey(source) &&
-          expectedCompanions[source] != plan.companionSnapshot) {
+          (expectedCompanions[source] != plan.companionSnapshot ||
+              expectedFingerprints != null &&
+                  expectedFingerprints[source] != plan.companionFingerprint)) {
         throw DirectoryEntryUnavailable(source);
       }
       if (plan.isFolder && expectedFolderTrees != null) {
@@ -128,7 +144,7 @@ Future<UnifiedTransferResult> showUnifiedTransfer(
           DirectoryFileKindClassifier.matches(
             source,
             DirectoryFileKind.audio,
-            audioPaths: audioPaths,
+            audioPaths: liveAudio,
           );
       var policy = UnifiedConflictPolicy.keepBoth;
       if (plan.hasConflict) {
@@ -136,9 +152,7 @@ Future<UnifiedTransferResult> showUnifiedTransfer(
         // A planned output may also occupy the audio companion path.
         final canReplace = plan.canReplace &&
             !(audio &&
-                reserved
-                    .map(directoryPathKey)
-                    .contains(directoryPathKey('${plan.destination}.txt')));
+                reserved.contains(directoryPathKey('${plan.destination}.txt')));
         var action = remaining;
         if (action == null ||
             action == UnifiedConflictAction.replace && !canReplace) {
@@ -166,9 +180,9 @@ Future<UnifiedTransferResult> showUnifiedTransfer(
       final target = policy == UnifiedConflictPolicy.replace
           ? plan.destination!
           : plan.keepBothPath!;
-      reserved.add(target);
+      reserved.add(directoryPathKey(target));
       if (audio) {
-        reserved.add('$target.txt');
+        reserved.add(directoryPathKey('$target.txt'));
       }
       pending.add((plan, policy));
     }
@@ -176,7 +190,8 @@ Future<UnifiedTransferResult> showUnifiedTransfer(
     for (final (plan, policy) in pending) {
       if (!active()) return result(cancelled: true);
       current = plan.source;
-      completed[plan.source] = (await plan.commit(policy: policy))!;
+      completed[plan.source] = (await plan.commit(
+          policy: policy, currentAudioPaths: currentAudioPaths))!;
       if (move) {
         onMoved?.call(plan.source);
         final companion = plan.companionSnapshot;

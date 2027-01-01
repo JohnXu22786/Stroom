@@ -155,10 +155,7 @@ void validateUserVisibleExportPaths({
   }
 
   for (final filePath in filePaths) {
-    if (directoryPaths.contains(filePath) ||
-        directoryPaths.any(
-          (folderPath) => folderPath.startsWith('$filePath/'),
-        )) {
+    if (directoryPaths.contains(filePath)) {
       throw StateError('Export file conflicts with a folder path: $filePath');
     }
   }
@@ -175,67 +172,80 @@ Future<List<String>> resolveNonClobberingExportPaths({
   Iterable<String> folders = const [],
   required Future<bool> Function(String path) pathExists,
   String Function(String basename, int suffix)? nameForSuffix,
+  Set<String> audioPaths = const {},
+  String Function(String basename, int suffix)? audioNameForSuffix,
 }) async {
   final paths = files.map(_normalizeExportPathSeparators).toList();
   final folderPaths = folders.map(_normalizeExportPathSeparators).toList();
   validateUserVisibleExportPaths(files: paths, folders: folderPaths);
 
-  final inputPaths = paths.map(_exportPathComparisonKey).toSet();
-  final reservedFolderPaths = folderPaths
-      .where((path) => path.isNotEmpty)
-      .map(_exportPathComparisonKey)
-      .toSet();
-  final reserved = <String>{};
-  final resolved = <String>[];
-
-  bool conflictsWithPlannedPath(String candidate, String originalPath) {
-    final candidateKey = _exportPathComparisonKey(candidate);
-    for (final plannedPath in {...inputPaths, ...reserved}) {
-      if (candidateKey == plannedPath &&
-          candidate == originalPath &&
-          inputPaths.contains(plannedPath)) {
-        continue;
-      }
-      if (candidateKey == plannedPath ||
-          candidateKey.startsWith('$plannedPath/') ||
-          plannedPath.startsWith('$candidateKey/')) {
-        return true;
-      }
+  final inputPaths = {
+    for (final path in paths) _exportPathComparisonKey(path): path,
+  };
+  // A suffix only changes the leaf, so every possible ancestor conflict is
+  // represented by the original file parents and explicit folder prefixes.
+  final directories = <String>{};
+  for (final path in [...folderPaths, ...paths.map(p.posix.dirname)]) {
+    var parent = path;
+    while (parent.isNotEmpty &&
+        parent != '.' &&
+        directories.add(_exportPathComparisonKey(parent))) {
+      parent = p.posix.dirname(parent);
     }
-    for (final folderPath in reservedFolderPaths) {
-      if (candidateKey == folderPath ||
-          folderPath.startsWith('$candidateKey/')) {
-        return true;
-      }
-    }
-    return false;
   }
+  final companions = <String, String>{};
+  for (final audio in audioPaths) {
+    final text = inputPaths[_exportPathComparisonKey('$audio.txt')];
+    if (text == null) continue;
+    if (!text.startsWith(audio) || text.length != audio.length + 4) {
+      throw StateError('Ambiguous export companion: $text');
+    }
+    companions[audio] = text;
+  }
+  final paired = companions.values.toSet();
+  final reserved = <String>{};
+  final resolved = <String, String>{};
+
+  bool conflicts(String key, String? original) =>
+      directories.contains(key) ||
+      reserved.contains(key) ||
+      inputPaths[key] != original;
 
   for (final path in paths) {
+    if (paired.contains(path)) continue;
+    final audio = audioPaths.contains(path);
+    final companion = companions[path];
+    final suffixName =
+        audio ? audioNameForSuffix ?? nameForSuffix : nameForSuffix;
+    final textSuffix = companion?.substring(path.length) ?? '.txt';
     final parent = p.posix.dirname(path);
     final basename = p.posix.basename(path);
     final extension = p.posix.extension(basename);
-    final stem = extension.isEmpty
-        ? basename
-        : basename.substring(0, basename.length - extension.length);
-    var candidate = path;
-    var suffix = 1;
-    while (true) {
-      final candidateKey = _exportPathComparisonKey(candidate);
-      final candidatePath = p.joinAll([directory, ...candidate.split('/')]);
-      if (!conflictsWithPlannedPath(candidate, path) &&
-          !await pathExists(candidatePath)) {
-        reserved.add(candidateKey);
-        resolved.add(candidatePath);
-        break;
+    final stem = basename.substring(0, basename.length - extension.length);
+    for (var suffix = 0;; suffix++) {
+      final name = suffix == 0
+          ? basename
+          : suffixName?.call(basename, suffix) ?? '$stem ($suffix)$extension';
+      final candidate = parent == '.' ? name : p.posix.join(parent, name);
+      final key = _exportPathComparisonKey(candidate);
+      final textKey = '$key.txt';
+      if (conflicts(key, candidate == path ? path : null) ||
+          (audio && conflicts(textKey, candidate == path ? companion : null))) {
+        continue;
       }
-      final name =
-          nameForSuffix?.call(basename, suffix) ?? '$stem ($suffix)$extension';
-      candidate = parent == '.' ? name : p.posix.join(parent, name);
-      suffix++;
+      final target = p.joinAll([directory, ...candidate.split('/')]);
+      if (await pathExists(target) ||
+          (audio && await pathExists('$target$textSuffix'))) {
+        continue;
+      }
+      reserved.add(key);
+      if (audio) reserved.add(textKey);
+      resolved[path] = target;
+      if (companion != null) resolved[companion] = '$target$textSuffix';
+      break;
     }
   }
-  return resolved;
+  return [for (final path in paths) resolved[path]!];
 }
 
 /// Creates an export directory beneath [destination], rejecting existing
