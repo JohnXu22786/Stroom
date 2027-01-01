@@ -1,0 +1,18 @@
+[
+  {
+    "id": "legacy-flow-1",
+    "name": "Lecture transcription",
+    "blocks": [
+      {
+        "id": "asr-1",
+        "typeKey": "asr",
+        "params": {"modelIndex": 2, "language": "en"}
+      },
+      {
+        "id": "note-1",
+        "typeKey": "note",
+        "params": {"text": "Keep this study note"}
+      }
+    ]
+  }
+]
