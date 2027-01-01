@@ -5,6 +5,61 @@ import 'package:stroom/pages/provider_settings_panel.dart';
 import 'package:stroom/providers/provider_config.dart';
 
 void main() {
+  testWidgets('ASR compression defaults to auto and saves selected codec', (
+    tester,
+  ) async {
+    ProviderConfigItem? saved;
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: ElevatedButton(
+                onPressed: () async {
+                  saved = await showProviderSettingsPanel(
+                    context: context,
+                    config: ProviderConfigItem(
+                      providerName: 'ASR provider',
+                      host: 'https://api.example.com',
+                      key: 'test-key',
+                    ),
+                    providerType: 'asr',
+                  );
+                },
+                child: const Text('Open provider settings'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open provider settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Parameter settings'));
+    await tester.pumpAndSettle();
+
+    final compression = find.byWidgetPredicate(
+      (widget) => widget is DropdownButton<String> && widget.value == 'auto',
+    );
+    expect(compression, findsOneWidget);
+    await tester.ensureVisible(compression);
+    await tester.pumpAndSettle();
+    await tester.tap(compression);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('FLAC (lossless, ~2x, recommended)').last);
+    await tester.pumpAndSettle();
+    final save = find.text('Save');
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+
+    expect(saved?.typeConfig['compression'], 'flac');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('ASR settings normalize unsupported saved enum values', (
     tester,
   ) async {

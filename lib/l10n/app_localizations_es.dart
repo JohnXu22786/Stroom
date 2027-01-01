@@ -5247,11 +5247,18 @@ class AppLocalizationsEs extends AppLocalizations {
   String get providerChunkFixedSize => 'Trozos de tamaño fijo';
 
   @override
+  String get providerCompressionAuto => 'Automático · priorizar sin pérdida';
+
+  @override
+  String get providerCompressionAutoDescription =>
+      'Envía el original si cabe en el límite; intenta FLAC sin pérdida si lo supera.';
+
+  @override
   String get providerCompressionTitle => 'Codificación de compresión';
 
   @override
   String get providerCompressionHint =>
-      'Cuando está habilitado, el respaldo general primero comprime el WAV completo. Si el archivo codificado o el cuerpo de la solicitud aún supera el límite, el PCM de origen se fragmenta y codifica.';
+      'Cuando está habilitado, el respaldo general primero comprime el WAV completo. Si el archivo codificado o el cuerpo de la solicitud aún supera el límite, el PCM de origen se fragmenta y codifica. Los fragmentos se codifican de nuevo al enviarse para limitar el uso de memoria.';
 
   @override
   String get providerCompressionMode => 'Método de compresión';
@@ -7360,6 +7367,28 @@ class AppLocalizationsEs extends AppLocalizations {
   String ankiSyncSchemaStatus(int schema, int usn, String modified) {
     return 'Versión del esquema $schema · USN $usn · Modificado $modified';
   }
+
+  @override
+  String get asrSettingsTooltip => 'Configuración';
+
+  @override
+  String get asrClearTooltip => 'Borrar el audio seleccionado';
+
+  @override
+  String get asrClearTitle => '¿Borrar el audio seleccionado?';
+
+  @override
+  String get asrClearDescription =>
+      'Se quitará el audio seleccionado de esta tarea. Los archivos originales se conservarán.';
+
+  @override
+  String get asrLongPressToReorder => 'Mantén pulsado para reordenar';
+
+  @override
+  String get asrCompressionFollowProvider => 'Seguir el proveedor';
+
+  @override
+  String get asrCompressionTooltip => 'Compresión de esta tarea';
 
   @override
   String get asrPageTitle => 'Transcripción de audio';
@@ -18284,11 +18313,18 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
   String get providerChunkFixedSize => 'Trozos de tamaño fijo';
 
   @override
+  String get providerCompressionAuto => 'Automático · priorizar sin pérdida';
+
+  @override
+  String get providerCompressionAutoDescription =>
+      'Envía el original si cabe en el límite; intenta FLAC sin pérdida si lo supera.';
+
+  @override
   String get providerCompressionTitle => 'Codificación de compresión';
 
   @override
   String get providerCompressionHint =>
-      'Cuando está habilitado, el respaldo general primero comprime el WAV completo. Si el archivo codificado o el cuerpo de la solicitud aún supera el límite, el PCM de origen se fragmenta y codifica.';
+      'Cuando está habilitado, el respaldo general primero comprime el WAV completo. Si el archivo codificado o el cuerpo de la solicitud aún supera el límite, el PCM de origen se fragmenta y codifica. Los fragmentos se codifican de nuevo al enviarse para limitar el uso de memoria.';
 
   @override
   String get providerCompressionMode => 'Método de compresión';
@@ -20398,6 +20434,28 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
   String ankiSyncSchemaStatus(int schema, int usn, String modified) {
     return 'Versión del esquema $schema · USN $usn · Modificado $modified';
   }
+
+  @override
+  String get asrSettingsTooltip => 'Configuración';
+
+  @override
+  String get asrClearTooltip => 'Borrar el audio seleccionado';
+
+  @override
+  String get asrClearTitle => '¿Borrar el audio seleccionado?';
+
+  @override
+  String get asrClearDescription =>
+      'Se quitará el audio seleccionado de esta tarea. Los archivos originales se conservarán.';
+
+  @override
+  String get asrLongPressToReorder => 'Mantén pulsado para reordenar';
+
+  @override
+  String get asrCompressionFollowProvider => 'Seguir el proveedor';
+
+  @override
+  String get asrCompressionTooltip => 'Compresión de esta tarea';
 
   @override
   String get asrPageTitle => 'Transcripción de audio';
