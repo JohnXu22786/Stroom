@@ -747,12 +747,16 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
         mounted &&
         generation == _pendingAttachmentDraftGeneration &&
         _pendingAttachments.contains(att);
+    final thumbnailIdentity = att.hash.isNotEmpty ? att.hash : att.storagePath;
     try {
       final edited = await previewAndEditImage(
         context,
         imageBytes: imageBytes,
         fileName: att.fileName,
         sourceHeroTag: ValueKey('chat-composer-image-preview-${att.id}'),
+        sourceImage:
+            ChatThumbnailLoader.peek(thumbnailIdentity, size: 256) ??
+            ChatThumbnailLoader.peek(thumbnailIdentity, size: 768),
         onSaving: () {
           if (current()) {
             setState(

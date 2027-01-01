@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
@@ -17,34 +18,35 @@ Future<Uint8List?> previewAndEditImage(
   BuildContext context, {
   required Uint8List imageBytes,
   required String fileName,
+  Uint8List? sourceImage,
   Object? sourceHeroTag,
   VoidCallback? onSaving,
 }) async {
   final reducedMotion = MediaQuery.disableAnimationsOf(context);
-  final action = await Navigator.of(
-    context,
-    rootNavigator: true,
-  ).push<ImageEditAction>(
-    PageRouteBuilder<ImageEditAction>(
-      opaque: true,
-      barrierDismissible: true,
-      barrierColor: Colors.black87,
-      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-      transitionDuration: reducedMotion
-          ? Duration.zero
-          : const Duration(milliseconds: 300),
-      reverseTransitionDuration: reducedMotion
-          ? Duration.zero
-          : const Duration(milliseconds: 260),
-      pageBuilder: (_, _, _) => ImagePreviewDialog(
-        imageData: imageBytes,
-        fileName: fileName,
-        sourceHeroTag: sourceHeroTag,
-      ),
-      transitionsBuilder: (_, animation, _, child) =>
-          FadeTransition(opacity: animation, child: child),
-    ),
-  );
+  final action = await Navigator.of(context, rootNavigator: true)
+      .push<ImageEditAction>(
+        PageRouteBuilder<ImageEditAction>(
+          opaque: true,
+          barrierDismissible: true,
+          barrierColor: Colors.black87,
+          barrierLabel: MaterialLocalizations.of(context)
+              .modalBarrierDismissLabel,
+          transitionDuration: reducedMotion
+              ? Duration.zero
+              : const Duration(milliseconds: 300),
+          reverseTransitionDuration: reducedMotion
+              ? Duration.zero
+              : const Duration(milliseconds: 260),
+          pageBuilder: (_, _, _) => ImagePreviewDialog(
+            imageData: imageBytes,
+            sourceImage: sourceImage,
+            fileName: fileName,
+            sourceHeroTag: sourceHeroTag,
+          ),
+          transitionsBuilder: (_, animation, _, child) =>
+              FadeTransition(opacity: animation, child: child),
+        ),
+      );
   if (action == null || !context.mounted) return null;
 
   final result = await openImageEditor(
@@ -75,6 +77,7 @@ Future<Uint8List?> previewAndEditImage(
 ///   [fileName]    — Display name shown at the bottom of the screen.
 class ImagePreviewDialog extends StatefulWidget {
   final Uint8List? imageData;
+  final Uint8List? sourceImage;
   final String fileName;
   final Object? sourceHeroTag;
 
@@ -82,6 +85,7 @@ class ImagePreviewDialog extends StatefulWidget {
     super.key,
     required this.imageData,
     required this.fileName,
+    this.sourceImage,
     this.sourceHeroTag,
   });
 
@@ -91,6 +95,93 @@ class ImagePreviewDialog extends StatefulWidget {
 
 class _ImagePreviewDialogState extends State<ImagePreviewDialog> {
   bool _fullResolution = false;
+  bool _fullResolutionLoading = false;
+  bool _originalReady = false;
+  int? _decodeWidth;
+  final _transformController = TransformationController();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && widget.imageData != null) _prepareOriginal();
+    });
+    _transformController.addListener(_onTransformChanged);
+  }
+
+  Future<void> _prepareOriginal() async {
+    final bytes = widget.imageData;
+    if (bytes == null || bytes.isEmpty) return;
+    try {
+      if (!_isSvg) {
+        final maxSide = MediaQuery.sizeOf(context);
+        final extent =
+            (maxSide.width > maxSide.height ? maxSide.width : maxSide.height) *
+            MediaQuery.devicePixelRatioOf(context);
+        final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+        final descriptor = await ui.ImageDescriptor.encoded(buffer);
+        final sourceMax = descriptor.width > descriptor.height
+            ? descriptor.width
+            : descriptor.height;
+        final targetMax = extent.round().clamp(1, 4096);
+        final width = sourceMax <= targetMax
+            ? descriptor.width
+            : (descriptor.width * targetMax / sourceMax).round();
+        descriptor.dispose();
+        buffer.dispose();
+        if (!mounted) return;
+        await precacheImage(
+          ResizeImage(MemoryImage(bytes), width: width),
+          context,
+        );
+        _decodeWidth = width;
+      }
+      if (mounted) setState(() => _originalReady = true);
+    } catch (_) {
+      if (mounted) setState(() => _originalReady = true);
+    }
+  }
+
+  Future<void> _showFullResolution() async {
+    final bytes = widget.imageData;
+    if (bytes == null || _fullResolution || _fullResolutionLoading || _isSvg) {
+      return;
+    }
+    _fullResolutionLoading = true;
+    try {
+      await precacheImage(MemoryImage(bytes), context);
+      if (mounted) setState(() => _fullResolution = true);
+    } finally {
+      _fullResolutionLoading = false;
+    }
+  }
+
+  void _onTransformChanged() {
+    if (_transformController.value.getMaxScaleOnAxis() > 1.1) {
+      _showFullResolution();
+    }
+  }
+
+  void _onDoubleTap() {
+    if (_transformController.value.getMaxScaleOnAxis() > 1.1) {
+      _transformController.value = Matrix4.identity();
+      return;
+    }
+    final size = MediaQuery.sizeOf(context);
+    final center = Offset(size.width / 2, size.height / 2);
+    _transformController.value = Matrix4.identity()
+      ..translateByDouble(center.dx, center.dy, 0, 1)
+      ..scaleByDouble(3, 3, 1, 1)
+      ..translateByDouble(-center.dx, -center.dy, 0, 1);
+    _showFullResolution();
+  }
+
+  @override
+  void dispose() {
+    _transformController.removeListener(_onTransformChanged);
+    _transformController.dispose();
+    super.dispose();
+  }
 
   bool get _isSvg => widget.fileName.toLowerCase().endsWith('.svg');
 
@@ -185,8 +276,8 @@ class _ImagePreviewDialogState extends State<ImagePreviewDialog> {
   }
 
   Widget _buildContent(BuildContext context) {
-    final data = widget.imageData;
-    if (data == null || data.isEmpty) {
+    final original = widget.imageData;
+    if (original == null || original.isEmpty) {
       return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -200,6 +291,24 @@ class _ImagePreviewDialogState extends State<ImagePreviewDialog> {
           ],
         ),
       );
+    }
+    final data = _originalReady ? widget.imageData : widget.sourceImage;
+    if (data == null || data.isEmpty) {
+      return _originalReady
+          ? Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.broken_image, size: 48, color: Colors.white54),
+                  SizedBox(height: 8),
+                  Text(
+                    AppLocalizations.of(context)!.imagePreviewLoadFailed,
+                    style: TextStyle(color: Colors.white54),
+                  ),
+                ],
+              ),
+            )
+          : const Center(child: CircularProgressIndicator(color: Colors.white));
     }
 
     if (_isSvg) {
@@ -216,49 +325,41 @@ class _ImagePreviewDialogState extends State<ImagePreviewDialog> {
       );
     }
 
-    // For non-SVG: use ExtendedImage with gesture mode
     final size = MediaQuery.sizeOf(context);
-    final pixelRatio = MediaQuery.devicePixelRatioOf(context);
-    final decodeWidth =
-        ((size.width > size.height ? size.width : size.height) * pixelRatio)
-            .round()
-            .clamp(1, 4096);
-    return ExtendedImage.memory(
-      data,
-      fit: BoxFit.contain,
-      cacheWidth: _fullResolution ? null : decodeWidth,
-      mode: ExtendedImageMode.gesture,
-      onDoubleTap: (state) {
-        final scale = (state.gestureDetails?.totalScale ?? 1) > 1.1 ? 1.0 : 3.0;
-        if (!_fullResolution) setState(() => _fullResolution = true);
-        state.handleDoubleTap(scale: scale);
-      },
-      initGestureConfigHandler: (_) => GestureConfig(
+    final ImageProvider<Object> provider = _fullResolution
+        ? MemoryImage(widget.imageData!) as ImageProvider<Object>
+        : _originalReady && _decodeWidth != null
+        ? ResizeImage(MemoryImage(data), width: _decodeWidth!)
+        : MemoryImage(data) as ImageProvider<Object>;
+    return GestureDetector(
+      onDoubleTap: _onDoubleTap,
+      child: InteractiveViewer(
+        transformationController: _transformController,
         minScale: 0.5,
-        maxScale: 4.0,
-        animationMinScale: 0.5,
-        animationMaxScale: 4.0,
-        initialScale: 1.0,
-        cacheGesture: false,
-      ),
-      loadStateChanged: (state) {
-        if (state.extendedImageLoadState == LoadState.failed) {
-          return Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.broken_image, size: 48, color: Colors.white54),
-                SizedBox(height: 8),
-                Text(
-                  AppLocalizations.of(context)!.imagePreviewLoadFailed,
-                  style: TextStyle(color: Colors.white54),
+        maxScale: 4,
+        child: SizedBox(
+          width: size.width,
+          height: size.height,
+          child: Center(
+            child: AnimatedSwitcher(
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 120),
+              child: Image(
+                key: ValueKey((_originalReady, _fullResolution)),
+                image: provider,
+                fit: BoxFit.contain,
+                gaplessPlayback: true,
+                errorBuilder: (_, _, _) => const Icon(
+                  Icons.broken_image,
+                  size: 48,
+                  color: Colors.white54,
                 ),
-              ],
+              ),
             ),
-          );
-        }
-        return null;
-      },
+          ),
+        ),
+      ),
     );
   }
 }

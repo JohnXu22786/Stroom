@@ -27,6 +27,7 @@ import 'package:stroom/pages/chat/chat_types.dart';
 import 'package:stroom/widgets/chat_attachment_panel.dart';
 import 'package:stroom/widgets/drag_sort_area.dart' show kDragSortDelay;
 import 'package:stroom/widgets/image_preview_dialog.dart';
+import 'package:stroom/utils/chat_thumbnail_loader.dart';
 import 'package:stroom/widgets/inline_camera_capture.dart';
 import 'package:stroom/models/tool_call.dart';
 import 'package:stroom/providers/conversation_provider.dart';

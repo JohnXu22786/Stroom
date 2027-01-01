@@ -17,7 +17,8 @@ extension _ChatPageAttachmentsExt on _ChatPageState {
       onTap: () => _showAttachmentPreview(
         att,
         sourceImage: att.fileType == 'image'
-            ? ChatThumbnailLoader.peek(identity, size: 768)
+            ? ChatThumbnailLoader.peek(identity, size: 768) ??
+                  ChatThumbnailLoader.peek(identity, size: 256)
             : null,
         sourceHeroTag: att.fileType == 'image' ? heroTag : null,
       ),
