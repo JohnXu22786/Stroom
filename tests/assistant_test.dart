@@ -862,6 +862,85 @@ void main() {
       },
     );
 
+    test('update subscription persists and rolls back failed writes', () async {
+      SharedPreferences.setMockInitialValues({});
+      final notifier = AssistantsNotifier();
+      final assistant = notifier.createAssistant(
+        name: 'Remote',
+        prompt: 'Prompt',
+        remoteUpdatePolicy: 'off',
+      );
+
+      expect(await notifier.setRemoteUpdatePolicy(assistant.id, 'notify'), isTrue);
+      expect(notifier.state.single.remoteUpdatePolicy, 'notify');
+      final stored = (jsonDecode(
+        (await SharedPreferences.getInstance()).getString('assistants')!,
+      ) as List).single as Map<String, dynamic>;
+      expect(stored['remoteUpdatePolicy'], 'notify');
+
+      final failing = AssistantsNotifier(persistOverride: (_) async => false);
+      failing.state = [assistant];
+      expect(await failing.setRemoteUpdatePolicy(assistant.id, 'notify'), isFalse);
+      expect(failing.state.single.remoteUpdatePolicy, 'off');
+    });
+
+    test('catalog skill IDs keep enabled and disabled selections on update', () async {
+      SharedPreferences.setMockInitialValues({});
+      final notifier = AssistantsNotifier();
+      const oldEnabled = LocalSkill(
+        id: 'old-version-enabled',
+        name: 'Research',
+        description: 'Research sources',
+        body: 'Old body',
+      );
+      const oldDisabled = LocalSkill(
+        id: 'old-version-disabled',
+        name: 'Writing',
+        description: 'Writing style',
+        body: 'Old writing body',
+      );
+      const nextEnabled = LocalSkill(
+        id: 'stable-enabled',
+        name: 'Research',
+        description: 'Research sources',
+        body: 'Updated body',
+      );
+      const nextDisabled = LocalSkill(
+        id: 'old-version-disabled',
+        name: 'Writing v2',
+        description: 'Writing style',
+        body: 'Updated writing body',
+      );
+      final local = notifier.createAssistant(
+        name: 'Remote',
+        prompt: 'Old prompt',
+        skills: [oldEnabled, oldDisabled],
+        skillIds: [oldEnabled.id],
+        remoteCatalogUrl: 'https://example.com/catalog.json',
+        remoteAssistantId: 'remote',
+        remoteVersion: '1.0.0',
+        remoteFileUrl: 'https://example.com/v1/assistant.json',
+      );
+
+      expect(
+        await notifier.updateRemoteAssistant(
+          localId: local.id,
+          replacement: Assistant(
+            name: 'Remote',
+            prompt: 'New prompt',
+            skills: [nextEnabled, nextDisabled],
+          ),
+          remoteVersion: '2.0.0',
+          remoteFileUrl: 'https://example.com/v2/assistant.json',
+          remoteFormat: 'json',
+          remoteSha256: 'sha-new',
+        ),
+        isTrue,
+      );
+
+      expect(notifier.state.single.skillIds, ['stable-enabled']);
+    });
+
     test('confirmed bundled update applies candidate metadata', () async {
       SharedPreferences.setMockInitialValues({});
       final notifier = AssistantsNotifier();

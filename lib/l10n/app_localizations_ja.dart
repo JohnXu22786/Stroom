@@ -12991,6 +12991,24 @@ class AppLocalizationsJa extends AppLocalizations {
   String get assistantImportAutomaticUpdatesHint => 'インポートしたアシスタントの更新を確認します。';
 
   @override
+  String get assistantUpdateSubscription => 'このアシスタントの更新を購読';
+
+  @override
+  String get assistantCheckForUpdates => '更新を確認';
+
+  @override
+  String get assistantRestorePreviousVersion => '前のバージョンに戻す';
+
+  @override
+  String get assistantUpdatePreferenceSaveFailed => '更新設定を保存できませんでした';
+
+  @override
+  String get assistantRestoreSaveFailed => '前のバージョンへの復元を保存できませんでした';
+
+  @override
+  String get assistantPreviousVersionRestored => '前のバージョンに戻しました';
+
+  @override
   String get assistantImportSafetyReview => '安全性の確認';
 
   @override
@@ -25988,6 +26006,24 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get assistantImportAutomaticUpdatesHint => 'インポートしたアシスタントの更新を確認します。';
+
+  @override
+  String get assistantUpdateSubscription => 'このアシスタントの更新を購読';
+
+  @override
+  String get assistantCheckForUpdates => '更新を確認';
+
+  @override
+  String get assistantRestorePreviousVersion => '前のバージョンに戻す';
+
+  @override
+  String get assistantUpdatePreferenceSaveFailed => '更新設定を保存できませんでした';
+
+  @override
+  String get assistantRestoreSaveFailed => '前のバージョンへの復元を保存できませんでした';
+
+  @override
+  String get assistantPreviousVersionRestored => '前のバージョンに戻しました';
 
   @override
   String get assistantImportSafetyReview => '安全性の確認';

@@ -13529,6 +13529,27 @@ class AppLocalizationsPt extends AppLocalizations {
       'Verificar atualizações dos assistentes importados.';
 
   @override
+  String get assistantUpdateSubscription =>
+      'Receber atualizações deste assistente';
+
+  @override
+  String get assistantCheckForUpdates => 'Verificar atualizações';
+
+  @override
+  String get assistantRestorePreviousVersion => 'Restaurar versão anterior';
+
+  @override
+  String get assistantUpdatePreferenceSaveFailed =>
+      'Não foi possível salvar a preferência de atualização';
+
+  @override
+  String get assistantRestoreSaveFailed =>
+      'Não foi possível salvar a restauração da versão anterior';
+
+  @override
+  String get assistantPreviousVersionRestored => 'Versão anterior restaurada';
+
+  @override
   String get assistantImportSafetyReview => 'Revisão de segurança';
 
   @override
@@ -27066,6 +27087,27 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get assistantImportAutomaticUpdatesHint =>
       'Verificar atualizações dos assistentes importados.';
+
+  @override
+  String get assistantUpdateSubscription =>
+      'Receber atualizações deste assistente';
+
+  @override
+  String get assistantCheckForUpdates => 'Verificar atualizações';
+
+  @override
+  String get assistantRestorePreviousVersion => 'Restaurar versão anterior';
+
+  @override
+  String get assistantUpdatePreferenceSaveFailed =>
+      'Não foi possível salvar a preferência de atualização';
+
+  @override
+  String get assistantRestoreSaveFailed =>
+      'Não foi possível salvar a restauração da versão anterior';
+
+  @override
+  String get assistantPreviousVersionRestored => 'Versão anterior restaurada';
 
   @override
   String get assistantImportSafetyReview => 'Revisão de segurança';

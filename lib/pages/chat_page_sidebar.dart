@@ -527,6 +527,72 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
                       icon: const Icon(Icons.edit_outlined, size: 18),
                       label: Text(l.assistantEditTitle),
                     ),
+                    if (assistant.remoteAssistantId != null || assistant.official) ...[
+                      const SizedBox(height: 4),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                        value: AssistantUpdateService.isSubscribed(assistant),
+                        title: Text(l.assistantUpdateSubscription),
+                        onChanged: (enabled) async {
+                          Navigator.of(context).pop();
+                          final saved = await ref
+                              .read(assistantProvider.notifier)
+                              .setRemoteUpdatePolicy(
+                                assistant.id,
+                                enabled ? 'notify' : 'off',
+                              );
+                          if (!mounted || saved) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                l.assistantUpdatePreferenceSaveFailed,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                      TextButton.icon(
+                        onPressed: () {
+                          Navigator.of(context).pop();
+                          unawaited(
+                            AssistantEntryUpdate(
+                              context,
+                              ref,
+                            ).check(assistant, manual: true),
+                          );
+                        },
+                        icon: const Icon(Icons.refresh, size: 18),
+                        label: Text(l.assistantCheckForUpdates),
+                      ),
+                      if (assistant.previousPrompt != null)
+                        TextButton.icon(
+                          onPressed: () async {
+                            Navigator.of(context).pop();
+                            final saved = await ref
+                                .read(assistantProvider.notifier)
+                                .restoreRemoteAssistant(assistant.id);
+                            if (!mounted) return;
+                            if (!saved) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(l.assistantRestoreSaveFailed),
+                                ),
+                              );
+                              return;
+                            }
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  l.assistantPreviousVersionRestored,
+                                ),
+                              ),
+                            );
+                          },
+                          icon: const Icon(Icons.undo, size: 18),
+                          label: Text(l.assistantRestorePreviousVersion),
+                        ),
+                    ],
                   ],
                 ),
               ),

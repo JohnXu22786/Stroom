@@ -13434,6 +13434,24 @@ class AppLocalizationsAr extends AppLocalizations {
       'التحقق من تحديثات المساعدين المستوردين.';
 
   @override
+  String get assistantUpdateSubscription => 'الاشتراك في تحديثات المساعد';
+
+  @override
+  String get assistantCheckForUpdates => 'التحقق من التحديثات';
+
+  @override
+  String get assistantRestorePreviousVersion => 'استعادة الإصدار السابق';
+
+  @override
+  String get assistantUpdatePreferenceSaveFailed => 'تعذر حفظ تفضيل التحديث';
+
+  @override
+  String get assistantRestoreSaveFailed => 'تعذر حفظ استعادة الإصدار السابق';
+
+  @override
+  String get assistantPreviousVersionRestored => 'تمت استعادة الإصدار السابق';
+
+  @override
   String get assistantImportSafetyReview => 'مراجعة السلامة';
 
   @override
@@ -26874,6 +26892,24 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   @override
   String get assistantImportAutomaticUpdatesHint =>
       'التحقق من تحديثات المساعدين المستوردين.';
+
+  @override
+  String get assistantUpdateSubscription => 'الاشتراك في تحديثات المساعد';
+
+  @override
+  String get assistantCheckForUpdates => 'التحقق من التحديثات';
+
+  @override
+  String get assistantRestorePreviousVersion => 'استعادة الإصدار السابق';
+
+  @override
+  String get assistantUpdatePreferenceSaveFailed => 'تعذر حفظ تفضيل التحديث';
+
+  @override
+  String get assistantRestoreSaveFailed => 'تعذر حفظ استعادة الإصدار السابق';
+
+  @override
+  String get assistantPreviousVersionRestored => 'تمت استعادة الإصدار السابق';
 
   @override
   String get assistantImportSafetyReview => 'مراجعة السلامة';

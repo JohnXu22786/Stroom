@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/models/assistant.dart';
 import 'package:stroom/pages/chat_page.dart';
+import 'package:stroom/providers/assistant_provider.dart';
 import 'package:stroom/providers/conversation_provider.dart';
 
 import 'chat_shell_test.dart' as chat_shell;
@@ -479,6 +480,10 @@ void main() {
             name: 'Research',
             prompt: 'Research',
             description: longDescription,
+            remoteFileUrl: 'https://example.com/research.json',
+            remoteAssistantId: 'research',
+            previousPrompt: 'Previous research prompt',
+            remoteUpdatePolicy: 'off',
           ),
           Assistant(
             id: 'b',
@@ -501,6 +506,9 @@ void main() {
     await tester.tap(details);
     await tester.pumpAndSettle();
     expect(find.text('Edit assistant'), findsOneWidget);
+    expect(find.text('Subscribe to assistant updates'), findsOneWidget);
+    expect(find.text('Check for updates'), findsOneWidget);
+    expect(find.text('Restore previous version'), findsOneWidget);
     expect(find.text('Default model'), findsNothing);
     final fullDescription = find.text(longDescription);
     expect(fullDescription, findsWidgets);
@@ -515,6 +523,42 @@ void main() {
     await tester.longPress(details);
     await tester.pumpAndSettle();
     expect(find.text('Edit assistant'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('assistant update subscription can be toggled in details', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      chat_shell.shell(
+        assistants: [
+          Assistant(
+            id: 'a',
+            name: 'Research',
+            prompt: 'Research',
+            remoteFileUrl: 'https://example.com/research.json',
+            remoteAssistantId: 'research',
+            remoteUpdatePolicy: 'off',
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+    final details = find.ancestor(
+      of: find.byIcon(Icons.chevron_right),
+      matching: find.byType(TextButton),
+    );
+    await tester.tap(details);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(SwitchListTile));
+    await tester.pumpAndSettle();
+
+    final scope = ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
+    expect(scope.read(assistantProvider).first.remoteUpdatePolicy, 'notify');
     expect(tester.takeException(), isNull);
   });
 

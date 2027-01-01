@@ -65,12 +65,26 @@ Assistant? resolveAssistantForSend({
 
 List<String> _mergeAssistantSkillIds(Assistant current, Assistant next) {
   final currentOwned = current.skills.map((skill) => skill.id).toSet();
-  final nextOwned = next.skills.map((skill) => skill.id).toSet();
+  final nextEnabledIds = <String>{};
+  for (final nextSkill in next.skills) {
+    final previousSkill = current.skills
+            .where((skill) => skill.id == nextSkill.id)
+            .firstOrNull ??
+        current.skills
+            .where(
+              (skill) =>
+                  skill.name.toLowerCase() == nextSkill.name.toLowerCase(),
+            )
+            .firstOrNull;
+    if (previousSkill == null || current.skillIds.contains(previousSkill.id)) {
+      nextEnabledIds.add(nextSkill.id);
+    }
+  }
   return {
     ...current.skillIds.where(
-      (id) => !currentOwned.contains(id) || nextOwned.contains(id),
+      (id) => !currentOwned.contains(id),
     ),
-    ...nextOwned.where((id) => !currentOwned.contains(id)),
+    ...nextEnabledIds,
   }.toList();
 }
 
@@ -470,6 +484,25 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
             : assistant.suppressedOfficialVersion,
       );
     }).toList();
+    final saved = await _persist();
+    if (!saved) state = priorState;
+    return saved;
+  }
+
+  /// Persists whether this installed remote assistant is checked on open.
+  Future<bool> setRemoteUpdatePolicy(String localId, String policy) async {
+    if (policy != 'off' && policy != 'notify') {
+      throw ArgumentError.value(policy, 'policy', 'Expected off or notify.');
+    }
+    final priorState = state;
+    if (priorState.every((assistant) => assistant.id != localId)) return false;
+    state = [
+      for (final assistant in state)
+        if (assistant.id == localId)
+          assistant.copyWith(remoteUpdatePolicy: policy)
+        else
+          assistant,
+    ];
     final saved = await _persist();
     if (!saved) state = priorState;
     return saved;

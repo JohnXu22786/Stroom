@@ -22194,6 +22194,42 @@ abstract class AppLocalizations {
   /// **'Check for updates to imported assistants.'**
   String get assistantImportAutomaticUpdatesHint;
 
+  /// No description provided for @assistantUpdateSubscription.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscribe to assistant updates'**
+  String get assistantUpdateSubscription;
+
+  /// No description provided for @assistantCheckForUpdates.
+  ///
+  /// In en, this message translates to:
+  /// **'Check for updates'**
+  String get assistantCheckForUpdates;
+
+  /// No description provided for @assistantRestorePreviousVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore previous version'**
+  String get assistantRestorePreviousVersion;
+
+  /// No description provided for @assistantUpdatePreferenceSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save update preference'**
+  String get assistantUpdatePreferenceSaveFailed;
+
+  /// No description provided for @assistantRestoreSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the restored assistant version'**
+  String get assistantRestoreSaveFailed;
+
+  /// No description provided for @assistantPreviousVersionRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous version restored'**
+  String get assistantPreviousVersionRestored;
+
   /// No description provided for @assistantImportSafetyReview.
   ///
   /// In en, this message translates to:

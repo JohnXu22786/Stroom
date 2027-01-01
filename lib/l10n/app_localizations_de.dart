@@ -13532,6 +13532,29 @@ class AppLocalizationsDe extends AppLocalizations {
       'Nach Updates für importierte Assistenten suchen.';
 
   @override
+  String get assistantUpdateSubscription =>
+      'Updates für diesen Assistenten abonnieren';
+
+  @override
+  String get assistantCheckForUpdates => 'Nach Updates suchen';
+
+  @override
+  String get assistantRestorePreviousVersion =>
+      'Vorherige Version wiederherstellen';
+
+  @override
+  String get assistantUpdatePreferenceSaveFailed =>
+      'Updateeinstellung konnte nicht gespeichert werden';
+
+  @override
+  String get assistantRestoreSaveFailed =>
+      'Die Wiederherstellung konnte nicht gespeichert werden';
+
+  @override
+  String get assistantPreviousVersionRestored =>
+      'Vorherige Version wiederhergestellt';
+
+  @override
   String get assistantImportSafetyReview => 'Sicherheitsprüfung';
 
   @override
@@ -27070,6 +27093,29 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
   @override
   String get assistantImportAutomaticUpdatesHint =>
       'Nach Updates für importierte Assistenten suchen.';
+
+  @override
+  String get assistantUpdateSubscription =>
+      'Updates für diesen Assistenten abonnieren';
+
+  @override
+  String get assistantCheckForUpdates => 'Nach Updates suchen';
+
+  @override
+  String get assistantRestorePreviousVersion =>
+      'Vorherige Version wiederherstellen';
+
+  @override
+  String get assistantUpdatePreferenceSaveFailed =>
+      'Updateeinstellung konnte nicht gespeichert werden';
+
+  @override
+  String get assistantRestoreSaveFailed =>
+      'Die Wiederherstellung konnte nicht gespeichert werden';
+
+  @override
+  String get assistantPreviousVersionRestored =>
+      'Vorherige Version wiederhergestellt';
 
   @override
   String get assistantImportSafetyReview => 'Sicherheitsprüfung';

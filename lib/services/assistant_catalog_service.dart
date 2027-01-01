@@ -178,7 +178,7 @@ class AssistantCatalogService {
     final definition = RemoteAssistantDefinition.parse(
       source,
       format: entry.format,
-      sourceKey: fileUri.toString(),
+      sourceKey: catalogUri.toString(),
     );
     _validateCatalogMatch(entry, definition);
     return DownloadedRemoteAssistant(

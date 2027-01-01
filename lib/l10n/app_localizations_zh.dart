@@ -12663,6 +12663,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get assistantImportAutomaticUpdatesHint => '检查已导入助手的更新。';
 
   @override
+  String get assistantUpdateSubscription => '订阅此助手的更新';
+
+  @override
+  String get assistantCheckForUpdates => '检查更新';
+
+  @override
+  String get assistantRestorePreviousVersion => '恢复上一版本';
+
+  @override
+  String get assistantUpdatePreferenceSaveFailed => '无法保存更新订阅设置';
+
+  @override
+  String get assistantRestoreSaveFailed => '无法保存已恢复的助手版本';
+
+  @override
+  String get assistantPreviousVersionRestored => '已恢复上一版本';
+
+  @override
   String get assistantImportSafetyReview => '安全审查';
 
   @override
