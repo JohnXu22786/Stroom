@@ -34,6 +34,7 @@ Future<ImageEditorResult?> openImageEditor(
   Size? cameraImageSize,
   Duration? cameraTransitionDuration,
   VoidCallback? onExportStarted,
+  bool useRootNavigator = false,
 }) async {
   final route = _EditorRoute(
     action,
@@ -46,7 +47,8 @@ Future<ImageEditorResult?> openImageEditor(
     cameraTransitionDuration,
     onExportStarted,
   );
-  final export = await Navigator.push<_Export>(context, route);
+  final export = await Navigator.of(context, rootNavigator: useRootNavigator)
+      .push<_Export>(route);
   if (export == null) {
     // The route result resolves at pop time, before its reverse animation.
     // Keep the camera owner covered until the editor has fully left.
@@ -217,11 +219,13 @@ class _EditorRoute extends MaterialPageRoute<_Export> {
     }
     final media = MediaQuery.of(context);
     final screen = media.size;
-    const homeNavigationHeight = 64.0;
-    final imageTop = math.min(kToolbarHeight, screen.height * .25);
+    final imageTop = math.min(
+      media.padding.top + kToolbarHeight,
+      screen.height * .25,
+    );
     final imageBottom = math.max(
       imageTop,
-      screen.height - kToolbarHeight - homeNavigationHeight,
+      screen.height - media.padding.bottom - kToolbarHeight,
     );
     final available = Rect.fromLTRB(0, imageTop, screen.width, imageBottom);
     final imageAspect = cameraImageSize == null || cameraImageSize!.height == 0

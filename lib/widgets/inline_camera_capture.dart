@@ -2397,6 +2397,7 @@ Future<Uint8List?> _launchAdvancedEditor(
     cameraTransitionDuration: MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : const Duration(milliseconds: 420),
+    useRootNavigator: true,
     onExportStarted: () => transition = onSaveStarted(),
   );
   await transition;
