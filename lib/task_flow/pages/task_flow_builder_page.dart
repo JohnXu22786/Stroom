@@ -814,7 +814,12 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
       );
     } else {
       _saveFeedback?.dismiss();
-      _saveFeedback = null;
+      _saveFeedback = feedbackScope.show(
+        content: Text(strings.batchDlgSaving),
+        kind: IslandFeedbackKind.progress,
+        // Pin this in-flight operation until its result updates the handle.
+        onAction: () {},
+      );
     }
     var saved = false;
     try {
