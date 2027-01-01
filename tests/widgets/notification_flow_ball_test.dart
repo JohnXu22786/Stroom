@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -16,6 +18,22 @@ NotificationPayload _payload() => NotificationPayload(
       typeLabel: 'OCR',
       createdAt: DateTime.utc(2026, 2, 1),
     );
+
+NotificationPayload _failurePayload() => NotificationPayload(
+      eventId: 'avoidance-test:failure',
+      taskId: 'avoidance-test',
+      type: NotificationType.taskFailed,
+      title: 'Failed',
+      typeLabel: 'OCR',
+      createdAt: DateTime.utc(2026, 2, 1),
+    );
+
+Color _ballShellColor(WidgetTester tester) {
+  final shell = tester.widget<AnimatedContainer>(
+    find.byKey(const ValueKey('notification-ball-shell')),
+  );
+  return (shell.decoration as BoxDecoration).color!;
+}
 
 Future<ProviderContainer> _pumpOverlay(WidgetTester tester) async {
   tester.view.physicalSize = const Size(400, 800);
@@ -160,11 +178,127 @@ void main() {
     expect(avoidedRect.top, isNot(originalRect.top));
 
     final gesture = await tester.startGesture(tester.getCenter(ball));
-    await gesture.up();
+    await gesture.cancel();
     await tester.pump(const Duration(milliseconds: 300));
     final preferences = await SharedPreferences.getInstance();
     expect(preferences.getDouble('in_app_notification_ball_y'), .72);
     NotificationAvoidanceRegistry.instance.report(obstacleKey, null);
     await tester.pump();
+  });
+
+  testWidgets('ball softens after idle and wakes on pointer interaction',
+      (tester) async {
+    final container = await _pumpOverlay(tester);
+    await container.read(notificationInboxProvider.notifier).add(_payload());
+    await tester.pump();
+
+    final normalColor = _ballShellColor(tester);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(_ballShellColor(tester), isNot(normalColor));
+
+    final ball = find.byKey(const ValueKey('notification-ball-reception'));
+    final gesture = await tester.startGesture(tester.getCenter(ball));
+    await tester.pump();
+    expect(_ballShellColor(tester), normalColor);
+    await gesture.cancel();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(_ballShellColor(tester), isNot(normalColor));
+  });
+
+  testWidgets('error notification does not soften while idle', (tester) async {
+    final container = await _pumpOverlay(tester);
+    await container
+        .read(notificationInboxProvider.notifier)
+        .add(_failurePayload());
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 6));
+
+    final colorScheme =
+        Theme.of(tester.element(find.byType(MaterialApp))).colorScheme;
+    expect(_ballShellColor(tester), colorScheme.primaryContainer);
+  });
+
+  testWidgets('re-enabled notifications resume the idle timer', (tester) async {
+    final container = await _pumpOverlay(tester);
+    container.read(inAppNotificationsEnabledProvider.notifier).state = true;
+    await tester.pump();
+    await container.read(notificationInboxProvider.notifier).add(_payload());
+    await tester.pump();
+    container.read(inAppNotificationsEnabledProvider.notifier).state = false;
+    await tester.pump();
+    expect(find.byKey(const ValueKey('notification-ball-shell')), findsNothing);
+
+    container.read(inAppNotificationsEnabledProvider.notifier).state = true;
+    await tester.pump();
+    expect(
+        find.byKey(const ValueKey('notification-ball-shell')), findsOneWidget);
+    final awakeColor = _ballShellColor(tester);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(_ballShellColor(tester), isNot(awakeColor));
+  });
+
+  testWidgets('focus and hover wake the ball, then release after reopen',
+      (tester) async {
+    final container = await _pumpOverlay(tester);
+    await container.read(notificationInboxProvider.notifier).add(_payload());
+    await tester.pump();
+    final focusable = tester.widget<Focus>(
+      find.byKey(const ValueKey('notification-ball-focus')),
+    );
+    focusable.focusNode!.requestFocus();
+    await tester.pump();
+    expect(focusable.focusNode!.hasFocus, isTrue);
+    final focusedShell = tester.widget<AnimatedContainer>(
+      find.byKey(const ValueKey('notification-ball-shell')),
+    );
+    final focusedBorder =
+        (focusedShell.decoration as BoxDecoration).border! as Border;
+    expect(focusedBorder.top.width, 2);
+    final normalColor = _ballShellColor(tester);
+    await tester.pump(const Duration(seconds: 6));
+    expect(_ballShellColor(tester), normalColor);
+
+    final ball = find.byKey(const ValueKey('notification-ball-reception'));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: tester.getCenter(ball));
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('notification-banner-panel')),
+      findsOneWidget,
+    );
+    await mouse.moveTo(Offset.zero);
+    await mouse.removePointer();
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.keyboard_arrow_up));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+    expect(
+        find.byKey(const ValueKey('notification-ball-shell')), findsOneWidget);
+    final awakeColor = _ballShellColor(tester);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(_ballShellColor(tester), isNot(awakeColor));
+
+    final reopenedFocus = tester.widget<Focus>(
+      find.byKey(const ValueKey('notification-ball-focus')),
+    );
+    reopenedFocus.focusNode!.requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('notification-banner-panel')),
+      findsOneWidget,
+    );
   });
 }

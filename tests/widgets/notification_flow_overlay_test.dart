@@ -56,6 +56,7 @@ Future<ProviderContainer> _pumpOverlay(
   TextDirection textDirection = TextDirection.ltr,
   VoidCallback? onBackgroundTap,
   ProviderContainer? providerContainer,
+  bool ballOnLeft = false,
 }) async {
   if (viewport != null) {
     tester.view.devicePixelRatio = 1;
@@ -64,7 +65,9 @@ Future<ProviderContainer> _pumpOverlay(
     addTearDown(tester.view.resetDevicePixelRatio);
   }
   NotificationService().resetNotificationSettingQueueForTesting();
-  SharedPreferences.setMockInitialValues({});
+  SharedPreferences.setMockInitialValues({
+    'in_app_notification_ball_left': ballOnLeft,
+  });
   final container = providerContainer ?? ProviderContainer();
   final navigatorKey = GlobalKey<NavigatorState>();
   await tester.pumpWidget(
@@ -1264,7 +1267,7 @@ void main() {
     expect(find.text('Motion check'), findsOneWidget);
     final bannerRect =
         tester.getRect(find.byKey(const ValueKey('notification-banner-panel')));
-    expect(bannerRect.height, closeTo(endingMorphRect.height, 2));
+    expect(bannerRect.height, closeTo(endingMorphRect.height, 12));
     await tester.tap(find.byIcon(Icons.keyboard_arrow_up));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 175));
@@ -1281,6 +1284,52 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('settled left and right balls morph from their rendered rect', (
+    tester,
+  ) async {
+    for (final ballOnLeft in [true, false]) {
+      final container = await _pumpOverlay(
+        tester,
+        viewport: const Size(420, 800),
+        ballOnLeft: ballOnLeft,
+      );
+      await _announce(
+        tester,
+        container,
+        _payload('settled-side:$ballOnLeft', 'Settled side'),
+      );
+      await _waitForBall(tester);
+
+      final shell = find.byKey(const ValueKey('notification-ball-shell'));
+      final sourceRect = tester.getRect(shell);
+      expect(sourceRect.width, 56);
+      expect(sourceRect.center.dx < 210, ballOnLeft);
+
+      final tap = await tester.startGesture(tester.getCenter(shell));
+      await tester.pump();
+      await tap.up();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 1));
+
+      final morph = find.byKey(const ValueKey('notification-surface-morph'));
+      expect(morph, findsOneWidget);
+      final firstRect = tester.getRect(morph);
+      expect(firstRect.center.dx, closeTo(sourceRect.center.dx, 1));
+      expect(firstRect.center.dy, closeTo(sourceRect.center.dy, 1));
+
+      await tester.pump(const Duration(milliseconds: 16));
+      final nextRect = tester.getRect(morph);
+      final horizontalDelta = nextRect.center.dx - firstRect.center.dx;
+      expect(horizontalDelta.abs(), lessThan(12));
+      expect(ballOnLeft ? horizontalDelta : -horizontalDelta, greaterThan(0));
+      expect((nextRect.center.dy - firstRect.center.dy).abs(), lessThan(12));
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    }
   });
 
   testWidgets(

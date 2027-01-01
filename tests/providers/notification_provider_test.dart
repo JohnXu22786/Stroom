@@ -73,6 +73,17 @@ class _RejectInboxWriteStore extends InMemorySharedPreferencesStore {
   }
 }
 
+class _RejectJournalRemovalStore extends InMemorySharedPreferencesStore {
+  _RejectJournalRemovalStore.withData(Map<String, Object> data)
+      : super.withData(data);
+
+  @override
+  Future<bool> remove(String key) async {
+    if (key == 'flutter.in_app_notification_read_txn_v1') return false;
+    return super.remove(key);
+  }
+}
+
 NotificationPayload _notification(String eventId, String taskId) =>
     NotificationPayload(
       eventId: eventId,
@@ -294,6 +305,238 @@ void main() {
       container.read(notificationInboxProvider).map((item) => item.eventId),
       ['task-b:failed:200'],
     );
+    expect(
+      container
+          .read(notificationReadArchiveProvider)
+          .map((item) => item.eventId),
+      ['task-a:completed:100'],
+    );
+  });
+
+  test('failed inbox write does not leave a read archive record', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = _RejectInboxWriteStore.withData({});
+    SharedPreferencesStorePlatform.instance = store;
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final inbox = container.read(notificationInboxProvider.notifier);
+    await inbox.add(_notification('event-to-read', 'task-to-read'));
+    store.rejectInboxWrites = true;
+
+    await expectLater(inbox.markRead('event-to-read'), throwsStateError);
+
+    expect(container.read(notificationInboxProvider), hasLength(1));
+    expect(container.read(notificationReadArchiveProvider), isEmpty);
+    expect(
+      (await store.getAll())
+          .containsKey('flutter.in_app_notification_read_archive_v1'),
+      isFalse,
+    );
+  });
+
+  test('startup replays an interrupted read transaction before loading',
+      () async {
+    final inboxSnapshot =
+        jsonEncode([_notification('pending-read', 'task-1').toJson()]);
+    final archiveSnapshot = jsonEncode([
+      {
+        'eventId': 'pending-read',
+        'source': 'backgroundTask',
+        'targetId': 'task-1',
+        'succeeded': true,
+        'readAt': DateTime.utc(2026, 2, 1).millisecondsSinceEpoch,
+      },
+    ]);
+    SharedPreferences.setMockInitialValues({
+      'in_app_notification_events_v1': inboxSnapshot,
+      'in_app_notification_read_archive_v1': '[]',
+      'in_app_notification_read_txn_v1': jsonEncode({
+        'inbox': '[]',
+        'archive': archiveSnapshot,
+      }),
+    });
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+
+    await container.read(notificationInboxProvider.notifier).load();
+
+    expect(container.read(notificationInboxProvider), isEmpty);
+    expect(
+      container.read(notificationReadArchiveProvider).single.eventId,
+      'pending-read',
+    );
+    expect(
+      (await SharedPreferences.getInstance())
+          .containsKey('in_app_notification_read_txn_v1'),
+      isFalse,
+    );
+  });
+
+  test('clearing resolves a pending read transaction before removing history',
+      () async {
+    final archiveSnapshot = jsonEncode([
+      {
+        'eventId': 'pending-read',
+        'source': 'backgroundTask',
+        'targetId': 'task-1',
+        'succeeded': true,
+        'readAt': DateTime.utc(2026, 2, 1).millisecondsSinceEpoch,
+      },
+    ]);
+    SharedPreferences.setMockInitialValues({
+      'in_app_notification_events_v1':
+          jsonEncode([_notification('pending-read', 'task-1').toJson()]),
+      'in_app_notification_read_archive_v1': '[]',
+      'in_app_notification_read_txn_v1': jsonEncode({
+        'inbox': '[]',
+        'archive': archiveSnapshot,
+      }),
+    });
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+
+    await container.read(notificationReadArchiveProvider.notifier).clear();
+
+    final prefs = await SharedPreferences.getInstance();
+    expect(container.read(notificationReadArchiveProvider), isEmpty);
+    expect(prefs.getString('in_app_notification_read_archive_v1'), '[]');
+    expect(prefs.containsKey('in_app_notification_read_txn_v1'), isFalse);
+    expect(prefs.getString('in_app_notification_events_v1'), '[]');
+  });
+
+  test('clear does not proceed when a pending journal cannot be removed',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final archiveSnapshot = jsonEncode([
+      {
+        'eventId': 'pending-read',
+        'source': 'backgroundTask',
+        'targetId': 'task-1',
+        'succeeded': true,
+        'readAt': DateTime.utc(2026, 2, 1).millisecondsSinceEpoch,
+      },
+    ]);
+    final store = _RejectJournalRemovalStore.withData({
+      'flutter.in_app_notification_events_v1': '[]',
+      'flutter.in_app_notification_read_archive_v1': '[]',
+      'flutter.in_app_notification_read_txn_v1': jsonEncode({
+        'inbox': '[]',
+        'archive': archiveSnapshot,
+      }),
+    });
+    SharedPreferencesStorePlatform.instance = store;
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+
+    await expectLater(
+      container.read(notificationReadArchiveProvider.notifier).clear(),
+      throwsStateError,
+    );
+    expect(
+      jsonDecode(
+        (await store.getAll())['flutter.in_app_notification_read_archive_v1']!
+            as String,
+      ),
+      hasLength(1),
+    );
+  });
+
+  test('marking read archives minimal metadata and clear removes it', () async {
+    SharedPreferences.setMockInitialValues({});
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final inbox = container.read(notificationInboxProvider.notifier);
+    final payload = _notification('archive-event', 'archive-task');
+    await inbox.add(payload);
+
+    await inbox.markRead(payload.eventId);
+
+    final archive = container.read(notificationReadArchiveProvider);
+    expect(archive, hasLength(1));
+    expect(archive.single.eventId, payload.eventId);
+    expect(archive.single.targetId, payload.targetId);
+    expect(archive.single.source, payload.source);
+    expect(archive.single.succeeded, isTrue);
+    final stored = (await SharedPreferences.getInstance())
+        .getString('in_app_notification_read_archive_v1')!;
+    expect(stored, isNot(contains(payload.title)));
+    expect(stored, isNot(contains(payload.error!)));
+
+    await container.read(notificationReadArchiveProvider.notifier).clear();
+    expect(container.read(notificationReadArchiveProvider), isEmpty);
+  });
+
+  test('archive rejects paths and URLs as notification identifiers', () async {
+    SharedPreferences.setMockInitialValues({});
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final inbox = container.read(notificationInboxProvider.notifier);
+    final payload = NotificationPayload(
+      eventId: 'https://example.test/private',
+      targetId: '/private/task-result.txt',
+      type: NotificationType.taskFailed,
+      title: 'Private file task',
+      typeLabel: 'OCR',
+      error: '/private/task-result.txt',
+    );
+    await inbox.add(payload);
+
+    await inbox.markRead(payload.eventId);
+
+    expect(container.read(notificationReadArchiveProvider), isEmpty);
+    final stored = (await SharedPreferences.getInstance())
+        .getString('in_app_notification_read_archive_v1');
+    expect(jsonDecode(stored!), isEmpty);
+  });
+
+  test('read archive prunes targets that no longer exist', () async {
+    SharedPreferences.setMockInitialValues({});
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final inbox = container.read(notificationInboxProvider.notifier);
+    final payload = _notification('deleted-event', 'deleted-task');
+    await inbox.add(payload);
+    await inbox.markRead(payload.eventId);
+
+    await inbox.retainTargetsBySource({
+      NotificationSource.backgroundTask: <String>{},
+      NotificationSource.synthesis: <String>{},
+      NotificationSource.catCatch: <String>{},
+      NotificationSource.taskFlow: <String>{},
+      NotificationSource.conversation: <String>{},
+    });
+
+    expect(container.read(notificationReadArchiveProvider), isEmpty);
+  });
+
+  test('archive does not backfill unread rows and retains only latest 100',
+      () async {
+    final rows = List.generate(
+      101,
+      (index) => NotificationPayload(
+        eventId: 'event-$index',
+        targetId: 'task-$index',
+        type: NotificationType.taskCompleted,
+        title: 'Task $index completed',
+        typeLabel: 'OCR',
+        createdAt: DateTime.utc(2026, 2, 1).add(Duration(seconds: index)),
+      ).toJson(),
+    );
+    SharedPreferences.setMockInitialValues({
+      'in_app_notification_events_v1': jsonEncode(rows),
+    });
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final inbox = container.read(notificationInboxProvider.notifier);
+
+    await inbox.load();
+    expect(container.read(notificationReadArchiveProvider), isEmpty);
+    await inbox.markAllRead();
+
+    final archive = container.read(notificationReadArchiveProvider);
+    expect(archive, hasLength(100));
+    expect(archive.map((item) => item.eventId), contains('event-100'));
+    expect(archive.map((item) => item.eventId), isNot(contains('event-0')));
   });
 
   test('arrival during inbox pruning survives load persistence', () async {
