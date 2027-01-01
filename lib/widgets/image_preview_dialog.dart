@@ -24,8 +24,7 @@ Future<int?> _initialDecodeWidth(BuildContext context, Uint8List bytes) async {
     buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
     descriptor = await ui.ImageDescriptor.encoded(buffer);
     final extent =
-        ((size.width > size.height ? size.width : size.height) *
-                pixelRatio)
+        ((size.width > size.height ? size.width : size.height) * pixelRatio)
             .round()
             .clamp(1, 4096);
     final imageExtent = math.max(descriptor.width, descriptor.height);
@@ -362,10 +361,13 @@ class _ImagePreviewDialogState extends State<ImagePreviewDialog> {
     // A composer preview always has its original in memory. If no cached
     // thumbnail was supplied, paint that image immediately while the bounded
     // provider warms; picker flows must not wait on an indeterminate spinner.
-    final data = _originalReady && !_originalFailed
-        ? widget.imageData
-        : (widget.sourceImage ??
-              (_decodeWidth == null ? null : widget.imageData));
+    final originalReady = _originalReady && !_originalFailed;
+    final data = _isSvg
+        ? (originalReady ? widget.imageData : widget.sourceImage)
+        : (originalReady
+              ? widget.imageData
+              : (widget.sourceImage ??
+                    (_decodeWidth == null ? null : widget.imageData)));
     if (data == null || data.isEmpty) {
       return _originalFailed
           ? Center(
@@ -384,7 +386,8 @@ class _ImagePreviewDialogState extends State<ImagePreviewDialog> {
           : const Center(child: CircularProgressIndicator(color: Colors.white));
     }
 
-    final showingRasterSource = _originalFailed && widget.sourceImage != null;
+    final showingRasterSource =
+        _isSvg && !originalReady && widget.sourceImage != null;
     if (_isSvg && !showingRasterSource) {
       return InteractiveViewer(
         minScale: 0.5,
