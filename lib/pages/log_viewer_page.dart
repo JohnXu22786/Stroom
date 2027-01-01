@@ -103,8 +103,8 @@ class _LogViewerPageState extends State<LogViewerPage>
     final generation = ++_fileLoadGeneration;
     setState(() => _isLoading = true);
     try {
-      final drained = drainResult ??
-          (drain ? await AppLogService.flushBestEffort() : null);
+      final drained =
+          drainResult ?? (drain ? await AppLogService.flushBestEffort() : null);
       final files = await AppLogService.listLogFiles();
       if (!mounted || generation != _fileLoadGeneration) return;
       setState(() {
@@ -156,8 +156,7 @@ class _LogViewerPageState extends State<LogViewerPage>
     try {
       await AppLogService.flushBestEffort();
       if (!mounted) return;
-      final AppLogPolicy policy = _policy ??
-          await AppLogService.getPolicy();
+      final AppLogPolicy policy = _policy ?? await AppLogService.getPolicy();
       final storageUsage = await AppLogService.getStorageUsage();
       if (!mounted) return;
       final updatedPolicy = await showDialog<AppLogPolicy>(
@@ -269,7 +268,7 @@ class _LogViewerPageState extends State<LogViewerPage>
               ? IslandFeedbackKind.success
               : IslandFeedbackKind.warning,
     );
-      await _refreshPage(drain: false);
+    await _refreshPage(drain: false);
   }
 
   /// 导出日志文件：复制文件路径到剪贴板，方便用户用系统资源管理器打开。

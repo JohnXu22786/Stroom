@@ -257,9 +257,7 @@ class _StartupAppState extends ConsumerState<StartupApp>
         if (defaultTargetPlatform == TargetPlatform.android ||
             defaultTargetPlatform == TargetPlatform.iOS) {
           SystemNavigator.pop();
-        } else if (Platform.isWindows ||
-            Platform.isMacOS ||
-            Platform.isLinux) {
+        } else if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) {
           exit(0);
         }
       } catch (e) {

@@ -1027,7 +1027,8 @@ void main() {
         await DesktopAppService.instance.quitApplication();
       });
 
-      final destroyIndex = mocks['window_manager']!.calls
+      final destroyIndex = mocks['window_manager']!
+          .calls
           .indexWhere((call) => call.method == 'destroy');
       expect(events, ['flush', 'exit']);
       expect(destroyIndex, greaterThanOrEqualTo(0));
