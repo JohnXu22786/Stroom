@@ -1703,6 +1703,7 @@ extension _ConversationsNotifierPersistenceExt on ConversationsNotifier {
   }
 
   Future<bool> _persistCoreResult() async {
+    if (!_loadHasRun) return false;
     final operation = OperationLog.start(
       OperationLogModule.storage,
       OperationLogAction.conversationPersist,
@@ -2026,34 +2027,6 @@ extension _ConversationsNotifierPersistenceExt on ConversationsNotifier {
   }
 
   Future<bool> _persistSnapshot(
-    List<Conversation> snapshot,
-    int requestGeneration, {
-    String? preserveNewerConversationsJson,
-  }) async {
-    final operation = OperationLog.start(
-      OperationLogModule.storage,
-      OperationLogAction.conversationPersist,
-    );
-    try {
-      final persisted = await _persistSnapshotImpl(
-        snapshot,
-        requestGeneration,
-        preserveNewerConversationsJson: preserveNewerConversationsJson,
-      );
-      if (persisted) {
-        operation.success();
-      } else {
-        operation
-            .fail(StateError('conversation snapshot persistence incomplete'));
-      }
-      return persisted;
-    } catch (error) {
-      operation.fail(error);
-      rethrow;
-    }
-  }
-
-  Future<bool> _persistSnapshotImpl(
     List<Conversation> snapshot,
     int requestGeneration, {
     String? preserveNewerConversationsJson,
