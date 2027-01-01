@@ -504,6 +504,32 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ocrImageQualitySettings => 'Image quality settings';
 
   @override
+  String get ocrImageQualityAutomatic => 'Automatic · lossless first';
+
+  @override
+  String get ocrImageQualityCustom => 'Custom…';
+
+  @override
+  String get ocrImageCustomDimension => 'Maximum edge (pixels)';
+
+  @override
+  String get ocrImageCustomQuality => 'Compression quality';
+
+  @override
+  String get ocrImageCustomProcessingHint =>
+      'Adjust the maximum edge and compression quality';
+
+  @override
+  String get ocrImageQualityNewImportsOnly =>
+      'Applies to newly imported images only';
+
+  @override
+  String get ocrImageProcessingDefault => 'Default image processing';
+
+  @override
+  String get ocrImageProcessingFollowProvider => 'Follow provider default';
+
+  @override
   String get ocrImageQualityStandard => 'Standard quality';
 
   @override
@@ -523,7 +549,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ocrReorderAction => 'Reorder';
 
   @override
+  String get ocrListView => 'List view';
+
+  @override
+  String get ocrGridView => 'Grid view';
+
+  @override
+  String get ocrLongPressToReorder => 'Long press and drag to reorder';
+
+  @override
   String get ocrClearAction => 'Clear';
+
+  @override
+  String get ocrRemoveImage => 'Remove image';
 
   @override
   String ocrLegacyModelHint(Object modelId) {
@@ -783,6 +821,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get ocrRequestSizeHelp =>
       'Adjust the request size in provider defaults or model overrides, or choose a different image quality. After changing quality, clear and import the images again.';
+
+  @override
+  String get ocrShrinkCopiesAndRetry => 'Create smaller copies and retry';
 
   @override
   String get ocrUsePerImageMode => 'Use per-image recognition';
@@ -13339,6 +13380,32 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   String get ocrImageQualitySettings => 'Image quality settings';
 
   @override
+  String get ocrImageQualityAutomatic => 'Automatic · lossless first';
+
+  @override
+  String get ocrImageQualityCustom => 'Custom…';
+
+  @override
+  String get ocrImageCustomDimension => 'Maximum edge (pixels)';
+
+  @override
+  String get ocrImageCustomQuality => 'Compression quality';
+
+  @override
+  String get ocrImageCustomProcessingHint =>
+      'Adjust the maximum edge and compression quality';
+
+  @override
+  String get ocrImageQualityNewImportsOnly =>
+      'Applies to newly imported images only';
+
+  @override
+  String get ocrImageProcessingDefault => 'Default image processing';
+
+  @override
+  String get ocrImageProcessingFollowProvider => 'Follow provider default';
+
+  @override
   String get ocrImageQualityStandard => 'Standard quality';
 
   @override
@@ -13358,7 +13425,19 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   String get ocrReorderAction => 'Reorder';
 
   @override
+  String get ocrListView => 'List view';
+
+  @override
+  String get ocrGridView => 'Grid view';
+
+  @override
+  String get ocrLongPressToReorder => 'Long press and drag to reorder';
+
+  @override
   String get ocrClearAction => 'Clear';
+
+  @override
+  String get ocrRemoveImage => 'Remove image';
 
   @override
   String ocrLegacyModelHint(Object modelId) {
@@ -13618,6 +13697,9 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   @override
   String get ocrRequestSizeHelp =>
       'Adjust the request size in provider defaults or model overrides, or choose a different image quality. After changing quality, clear and import the images again.';
+
+  @override
+  String get ocrShrinkCopiesAndRetry => 'Create smaller copies and retry';
 
   @override
   String get ocrUsePerImageMode => 'Use per-image recognition';

@@ -486,6 +486,30 @@ class AppLocalizationsJa extends AppLocalizations {
   String get ocrImageQualitySettings => '画質設定';
 
   @override
+  String get ocrImageQualityAutomatic => '自動 · ロスレス優先';
+
+  @override
+  String get ocrImageQualityCustom => 'カスタム…';
+
+  @override
+  String get ocrImageCustomDimension => '長辺の上限（ピクセル）';
+
+  @override
+  String get ocrImageCustomQuality => '圧縮品質';
+
+  @override
+  String get ocrImageCustomProcessingHint => '長辺と圧縮品質を調整';
+
+  @override
+  String get ocrImageQualityNewImportsOnly => '今後新しく読み込む画像にのみ適用';
+
+  @override
+  String get ocrImageProcessingDefault => '画像処理の既定値';
+
+  @override
+  String get ocrImageProcessingFollowProvider => 'プロバイダーの既定値に従う';
+
+  @override
   String get ocrImageQualityStandard => '標準品質';
 
   @override
@@ -504,7 +528,19 @@ class AppLocalizationsJa extends AppLocalizations {
   String get ocrReorderAction => '再注文';
 
   @override
+  String get ocrListView => 'リスト表示';
+
+  @override
+  String get ocrGridView => 'グリッド表示';
+
+  @override
+  String get ocrLongPressToReorder => '長押ししてドラッグで並べ替え';
+
+  @override
   String get ocrClearAction => 'クリア';
+
+  @override
+  String get ocrRemoveImage => '画像を削除';
 
   @override
   String ocrLegacyModelHint(Object modelId) {
@@ -752,6 +788,9 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get ocrRequestSizeHelp =>
       'プロバイダーのデフォルトまたはモデルのオーバーライドでリクエスト サイズを調整するか、別の画質を選択します。画質を変更した後、画像をクリアして再度インポートしてください。';
+
+  @override
+  String get ocrShrinkCopiesAndRetry => '縮小コピーを作成して再試行';
 
   @override
   String get ocrUsePerImageMode => '画像ごとの認識を使用する';
@@ -13001,6 +13040,30 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get ocrImageQualitySettings => '画質設定';
 
   @override
+  String get ocrImageQualityAutomatic => '自動 · ロスレス優先';
+
+  @override
+  String get ocrImageQualityCustom => 'カスタム…';
+
+  @override
+  String get ocrImageCustomDimension => '長辺の上限（ピクセル）';
+
+  @override
+  String get ocrImageCustomQuality => '圧縮品質';
+
+  @override
+  String get ocrImageCustomProcessingHint => '長辺と圧縮品質を調整';
+
+  @override
+  String get ocrImageQualityNewImportsOnly => '今後新しく読み込む画像にのみ適用';
+
+  @override
+  String get ocrImageProcessingDefault => '画像処理の既定値';
+
+  @override
+  String get ocrImageProcessingFollowProvider => 'プロバイダーの既定値に従う';
+
+  @override
   String get ocrImageQualityStandard => '標準品質';
 
   @override
@@ -13019,7 +13082,19 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get ocrReorderAction => '再注文';
 
   @override
+  String get ocrListView => 'リスト表示';
+
+  @override
+  String get ocrGridView => 'グリッド表示';
+
+  @override
+  String get ocrLongPressToReorder => '長押ししてドラッグで並べ替え';
+
+  @override
   String get ocrClearAction => 'クリア';
+
+  @override
+  String get ocrRemoveImage => '画像を削除';
 
   @override
   String ocrLegacyModelHint(Object modelId) {
@@ -13267,6 +13342,9 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   @override
   String get ocrRequestSizeHelp =>
       'プロバイダーのデフォルトまたはモデルのオーバーライドでリクエスト サイズを調整するか、別の画質を選択します。画質を変更した後、画像をクリアして再度インポートしてください。';
+
+  @override
+  String get ocrShrinkCopiesAndRetry => '縮小コピーを作成して再試行';
 
   @override
   String get ocrUsePerImageMode => '画像ごとの認識を使用する';

@@ -70,7 +70,7 @@ import 'app_localizations_zh.dart';
 /// property.
 abstract class AppLocalizations {
   AppLocalizations(String locale)
-      : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -93,11 +93,11 @@ abstract class AppLocalizations {
   /// of delegates is preferred or required.
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
-    delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
-  ];
+        delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ];
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
@@ -949,6 +949,54 @@ abstract class AppLocalizations {
   /// **'Image quality settings'**
   String get ocrImageQualitySettings;
 
+  /// No description provided for @ocrImageQualityAutomatic.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic · lossless first'**
+  String get ocrImageQualityAutomatic;
+
+  /// No description provided for @ocrImageQualityCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom…'**
+  String get ocrImageQualityCustom;
+
+  /// No description provided for @ocrImageCustomDimension.
+  ///
+  /// In en, this message translates to:
+  /// **'Maximum edge (pixels)'**
+  String get ocrImageCustomDimension;
+
+  /// No description provided for @ocrImageCustomQuality.
+  ///
+  /// In en, this message translates to:
+  /// **'Compression quality'**
+  String get ocrImageCustomQuality;
+
+  /// No description provided for @ocrImageCustomProcessingHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Adjust the maximum edge and compression quality'**
+  String get ocrImageCustomProcessingHint;
+
+  /// No description provided for @ocrImageQualityNewImportsOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Applies to newly imported images only'**
+  String get ocrImageQualityNewImportsOnly;
+
+  /// No description provided for @ocrImageProcessingDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Default image processing'**
+  String get ocrImageProcessingDefault;
+
+  /// No description provided for @ocrImageProcessingFollowProvider.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow provider default'**
+  String get ocrImageProcessingFollowProvider;
+
   /// No description provided for @ocrImageQualityStandard.
   ///
   /// In en, this message translates to:
@@ -985,11 +1033,35 @@ abstract class AppLocalizations {
   /// **'Reorder'**
   String get ocrReorderAction;
 
+  /// No description provided for @ocrListView.
+  ///
+  /// In en, this message translates to:
+  /// **'List view'**
+  String get ocrListView;
+
+  /// No description provided for @ocrGridView.
+  ///
+  /// In en, this message translates to:
+  /// **'Grid view'**
+  String get ocrGridView;
+
+  /// No description provided for @ocrLongPressToReorder.
+  ///
+  /// In en, this message translates to:
+  /// **'Long press and drag to reorder'**
+  String get ocrLongPressToReorder;
+
   /// No description provided for @ocrClearAction.
   ///
   /// In en, this message translates to:
   /// **'Clear'**
   String get ocrClearAction;
+
+  /// No description provided for @ocrRemoveImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove image'**
+  String get ocrRemoveImage;
 
   /// No description provided for @ocrLegacyModelHint.
   ///
@@ -1374,6 +1446,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Adjust the request size in provider defaults or model overrides, or choose a different image quality. After changing quality, clear and import the images again.'**
   String get ocrRequestSizeHelp;
+
+  /// No description provided for @ocrShrinkCopiesAndRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Create smaller copies and retry'**
+  String get ocrShrinkCopiesAndRetry;
 
   /// No description provided for @ocrUsePerImageMode.
   ///
@@ -21340,16 +21418,16 @@ class _AppLocalizationsDelegate
 
   @override
   bool isSupported(Locale locale) => <String>[
-        'ar',
-        'de',
-        'en',
-        'es',
-        'fr',
-        'ja',
-        'ko',
-        'pt',
-        'zh',
-      ].contains(locale.languageCode);
+    'ar',
+    'de',
+    'en',
+    'es',
+    'fr',
+    'ja',
+    'ko',
+    'pt',
+    'zh',
+  ].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;

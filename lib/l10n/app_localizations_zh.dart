@@ -468,6 +468,30 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ocrImageQualitySettings => '图片画质设置';
 
   @override
+  String get ocrImageQualityAutomatic => '自动 · 无损优先';
+
+  @override
+  String get ocrImageQualityCustom => '自定义…';
+
+  @override
+  String get ocrImageCustomDimension => '最长边（像素）';
+
+  @override
+  String get ocrImageCustomQuality => '压缩质量';
+
+  @override
+  String get ocrImageCustomProcessingHint => '调整最长边和压缩质量';
+
+  @override
+  String get ocrImageQualityNewImportsOnly => '仅影响之后新导入的图片';
+
+  @override
+  String get ocrImageProcessingDefault => '图片处理默认';
+
+  @override
+  String get ocrImageProcessingFollowProvider => '跟随供应商默认';
+
+  @override
   String get ocrImageQualityStandard => '标准画质';
 
   @override
@@ -486,7 +510,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ocrReorderAction => '排序';
 
   @override
+  String get ocrListView => '列表视图';
+
+  @override
+  String get ocrGridView => '网格视图';
+
+  @override
+  String get ocrLongPressToReorder => '长按拖动排序';
+
+  @override
   String get ocrClearAction => '清空';
+
+  @override
+  String get ocrRemoveImage => '移除图片';
 
   @override
   String ocrLegacyModelHint(Object modelId) {
@@ -731,6 +767,9 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get ocrRequestSizeHelp =>
       '可在供应商默认设置或模型覆盖值中调整请求大小，也可以切换图片画质。更改画质后，请清空并重新导入图片。';
+
+  @override
+  String get ocrShrinkCopiesAndRetry => '确认缩小副本并重试';
 
   @override
   String get ocrUsePerImageMode => '改用逐张识别';
@@ -12654,6 +12693,30 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get ocrImageQualitySettings => '图片画质设置';
 
   @override
+  String get ocrImageQualityAutomatic => '自动 · 无损优先';
+
+  @override
+  String get ocrImageQualityCustom => '自定义…';
+
+  @override
+  String get ocrImageCustomDimension => '最长边（像素）';
+
+  @override
+  String get ocrImageCustomQuality => '压缩质量';
+
+  @override
+  String get ocrImageCustomProcessingHint => '调整最长边和压缩质量';
+
+  @override
+  String get ocrImageQualityNewImportsOnly => '仅影响之后新导入的图片';
+
+  @override
+  String get ocrImageProcessingDefault => '图片处理默认';
+
+  @override
+  String get ocrImageProcessingFollowProvider => '跟随供应商默认';
+
+  @override
   String get ocrImageQualityStandard => '标准画质';
 
   @override
@@ -12672,7 +12735,19 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get ocrReorderAction => '排序';
 
   @override
+  String get ocrListView => '列表视图';
+
+  @override
+  String get ocrGridView => '网格视图';
+
+  @override
+  String get ocrLongPressToReorder => '长按拖动排序';
+
+  @override
   String get ocrClearAction => '清空';
+
+  @override
+  String get ocrRemoveImage => '移除图片';
 
   @override
   String ocrLegacyModelHint(Object modelId) {
@@ -12917,6 +12992,9 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   @override
   String get ocrRequestSizeHelp =>
       '可在供应商默认设置或模型覆盖值中调整请求大小，也可以切换图片画质。更改画质后，请清空并重新导入图片。';
+
+  @override
+  String get ocrShrinkCopiesAndRetry => '确认缩小副本并重试';
 
   @override
   String get ocrUsePerImageMode => '改用逐张识别';

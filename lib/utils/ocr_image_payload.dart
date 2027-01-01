@@ -229,6 +229,32 @@ OcrImagePayload applyOcrImageImportQualitySync(
   return prepareOcrImagePayloadSync(encoded);
 }
 
+/// Re-encodes PNG pixels with a stronger DEFLATE level without changing pixel
+/// values. Other formats are returned byte-for-byte because this package has
+/// no lossless JPEG or WebP optimizer.
+Future<OcrImagePayload> compactOcrImagePayloadLosslessly(
+  OcrImagePayload payload,
+) async {
+  if (payload.format != 'png') return payload;
+  OcrImagePayload compact() {
+    final decoded = img.decodePng(payload.bytes);
+    if (decoded == null) return payload;
+    final bytes = img.encodePng(decoded, level: 9);
+    if (bytes.length >= payload.bytes.length) return payload;
+    return OcrImagePayload(
+      bytes: Uint8List.fromList(bytes),
+      format: 'png',
+      width: payload.width,
+      height: payload.height,
+    );
+  }
+  try {
+    return await Isolate.run(compact);
+  } catch (_) {
+    return compact();
+  }
+}
+
 /// Synchronous core shared by the background and fallback paths.
 OcrImagePayload prepareOcrImagePayloadSync(
   Uint8List bytes, {

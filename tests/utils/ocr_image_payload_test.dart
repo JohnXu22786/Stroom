@@ -367,4 +367,17 @@ void main() {
       expect(prepared.height, 2200);
     });
   });
+
+  test('lossless PNG compaction reduces bytes without changing pixels', () async {
+    final image = img.Image(width: 256, height: 256, numChannels: 4)
+      ..clear(img.ColorRgba8(230, 240, 250, 180));
+    final source = prepareOcrImagePayloadSync(
+      Uint8List.fromList(img.encodePng(image, level: 1)),
+    );
+    final compact = await compactOcrImagePayloadLosslessly(source);
+
+    expect(compact.bytes.length, lessThan(source.bytes.length));
+    expect(img.decodePng(compact.bytes)!.getPixel(0, 0),
+        img.decodePng(source.bytes)!.getPixel(0, 0));
+  });
 }

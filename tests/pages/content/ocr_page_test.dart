@@ -240,6 +240,9 @@ ProviderEntry _createOcrEntry({
   bool withModels = true,
   int? providerBudgetBytes,
   int? modelBudgetBytes,
+  String? imageProcessingMode,
+  int? imageMaxDimension,
+  int? imageQuality,
 }) {
   return ProviderEntry(
     id: 'test_ocr',
@@ -253,6 +256,11 @@ ProviderEntry _createOcrEntry({
         typeConfig: {
           if (providerBudgetBytes != null)
             'requestSizeBudgetBytes': providerBudgetBytes,
+          if (imageProcessingMode != null)
+            'ocrImageProcessingMode': imageProcessingMode,
+          if (imageMaxDimension != null)
+            'ocrImageMaxDimension': imageMaxDimension,
+          if (imageQuality != null) 'ocrImageQuality': imageQuality,
         },
         models: withModels
             ? [
@@ -530,6 +538,60 @@ void main() {
     TextManifest.invalidateCache();
   });
 
+  testWidgets('OCR list view is available from image settings', (tester) async {
+    await tester.pumpWidget(
+      _buildTestApp(
+        testImages: [
+          _createValidOcrTestImage(),
+          _createValidOcrTestImage(),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('ocr_page_settings')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('列表视图'));
+    await tester.pumpAndSettle();
+    expect(find.text('长按拖动排序'), findsOneWidget);
+    expect(find.byType(ReorderableListView), findsOneWidget);
+  });
+
+  testWidgets('task custom mode starts from provider custom settings', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _buildTestApp(
+        entries: [
+          _createOcrEntry(
+            imageProcessingMode: 'custom',
+            imageMaxDimension: 1800,
+            imageQuality: 88,
+          ),
+        ],
+        testImages: [_createValidOcrTestImage()],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('ocr_page_settings')));
+    await tester.pumpAndSettle();
+    expect(find.text('跟随供应商默认'), findsOneWidget);
+    expect(find.text('自定义…'), findsOneWidget);
+    await tester.tap(find.text('自定义…'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(
+        find.byKey(const Key('ocr_task_image_custom_dimension')),
+      ).controller?.text,
+      '1800',
+    );
+    expect(
+      tester.widget<TextField>(
+        find.byKey(const Key('ocr_task_image_custom_quality')),
+      ).controller?.text,
+      '88',
+    );
+  });
+
   testWidgets('OCR source buttons grow for large text scaling', (
     tester,
   ) async {
@@ -578,6 +640,8 @@ void main() {
       ),
     );
   });
+
+
 
   for (final gallery in [false, true]) {
     testWidgets(
@@ -5721,7 +5785,7 @@ void main() {
       }
 
       await pickFromSystemGallery();
-      expect(calls.single, (maxWidth: 2048, maxHeight: 2048, quality: 90));
+      expect(calls.single, (maxWidth: null, maxHeight: null, quality: null));
 
       await tester.tap(find.byKey(const Key('ocr_page_settings')));
       await tester.pumpAndSettle();
@@ -5775,12 +5839,12 @@ void main() {
           );
           await tester.pumpAndSettle();
 
-          if (original) {
-            await tester.tap(find.byKey(const Key('ocr_page_settings')));
-            await tester.pumpAndSettle();
-            await tester.tap(find.text('原图 / 高细节'));
-            await tester.pumpAndSettle();
-          }
+          await tester.tap(find.byKey(const Key('ocr_page_settings')));
+          await tester.pumpAndSettle();
+          await tester.tap(
+            find.text(original ? '原图 / 高细节' : '标准画质'),
+          );
+          await tester.pumpAndSettle();
           await tester.tap(find.text('相册选择'));
           await tester.pumpAndSettle();
           await tester.tap(find.text('从应用相册选择'));
@@ -5875,6 +5939,11 @@ void main() {
           },
         ),
       );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('ocr_page_settings')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('标准画质'));
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('相册选择'));
@@ -6547,7 +6616,12 @@ void main() {
 
       await tester.tap(find.text('开始识别'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
+      await _pumpUntil(
+        tester,
+        () => find.byKey(const Key('ocr_shrink_copies_and_retry'))
+            .evaluate()
+            .isNotEmpty,
+      );
 
       final warning = tester.widget<Text>(find.textContaining('当前 JSON 请求约为'));
       expect(warning.data, contains('0.00300026 MiB 配置值。'));
@@ -6834,9 +6908,10 @@ void main() {
 
         await tester.tap(find.text('开始识别'));
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 300));
-
-        expect(find.textContaining('当前 JSON 请求约为'), findsOneWidget);
+        await _pumpUntil(
+          tester,
+          () => find.textContaining('当前 JSON 请求约为').evaluate().isNotEmpty,
+        );
         expect(
           find.byKey(const Key('ocr_switch_to_per_image')),
           findsOneWidget,
@@ -6846,8 +6921,10 @@ void main() {
 
         await tester.tap(find.byKey(const Key('ocr_switch_to_per_image')));
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 300));
-        expect(find.textContaining('当前 JSON 请求约为'), findsOneWidget);
+        await _pumpUntil(
+          tester,
+          () => find.textContaining('当前 JSON 请求约为').evaluate().isNotEmpty,
+        );
         expect(find.byKey(const Key('ocr_switch_to_per_image')), findsNothing);
 
         await tester.tap(find.text('知道了'));
@@ -6885,7 +6962,12 @@ void main() {
 
         await tester.tap(find.text('开始识别'));
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 300));
+        await _pumpUntil(
+          tester,
+          () => find.textContaining('供应商默认设置或模型覆盖值')
+              .evaluate()
+              .isNotEmpty,
+        );
         expect(find.textContaining('供应商默认设置或模型覆盖值'), findsOneWidget);
         await tester.tap(find.text('知道了'));
         await tester.pump();
@@ -6895,7 +6977,10 @@ void main() {
 
         await tester.tap(find.text('开始识别'));
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 300));
+        await _pumpUntil(
+          tester,
+          () => find.textContaining('当前 JSON 请求约为').evaluate().isNotEmpty,
+        );
         expect(find.textContaining('当前 JSON 请求约为'), findsOneWidget);
         expect(find.text('知道了'), findsOneWidget);
         await tester.tap(find.text('知道了'));
@@ -6904,6 +6989,45 @@ void main() {
         expect(taskNotifier.tasksForTest, isEmpty);
       },
     );
+
+    testWidgets('oversized request offers a confirmed smaller copy retry', (
+      tester,
+    ) async {
+      final taskNotifier = _InspectableBackgroundTaskNotifier();
+      await tester.pumpWidget(
+        _buildTestApp(
+          entries: [_createOcrEntry(providerBudgetBytes: 1)],
+          testImages: [_createValidOcrTestImage()],
+          backgroundTasksNotifier: taskNotifier,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('开始识别'));
+      await tester.pump();
+      await _pumpUntil(
+        tester,
+        () => find.byKey(const Key('ocr_shrink_copies_and_retry'))
+            .evaluate()
+            .isNotEmpty,
+      );
+
+      await tester.tap(find.byKey(const Key('ocr_shrink_copies_and_retry')));
+      await tester.pump();
+      await _pumpUntil(
+        tester,
+        () => find.textContaining('当前 JSON 请求约为').evaluate().isNotEmpty,
+      );
+      expect(
+        tester.widget<TextButton>(
+          find.byKey(const Key('ocr_shrink_copies_and_retry')),
+        ).onPressed,
+        isNull,
+      );
+      await tester.tap(find.text('知道了'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(taskNotifier.tasksForTest, isEmpty);
+    });
   });
 
   // ====================================================================
