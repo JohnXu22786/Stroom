@@ -273,17 +273,16 @@ final notificationAnnouncementPayloadProvider =
 /// The debug lab uses the same delivery path in its isolated container.
 final notificationAnnouncerProvider =
     Provider<void Function(NotificationPayload)>(
-      (ref) => (payload) {
-        ref
-            .read(notificationAnnouncementPayloadProvider.notifier)
-            .state = NotificationAnnouncement(
-          payload: payload,
-          receivedAt: DateTime.now(),
-        );
-        final provider = notificationAnnouncementProvider.notifier;
-        ref.read(provider).state++;
-      },
+  (ref) => (payload) {
+    ref.read(notificationAnnouncementPayloadProvider.notifier).state =
+        NotificationAnnouncement(
+      payload: payload,
+      receivedAt: DateTime.now(),
     );
+    final provider = notificationAnnouncementProvider.notifier;
+    ref.read(provider).state++;
+  },
+);
 
 /// Settings preview state is kept outside the inbox so sample data can never
 /// be persisted or accidentally invoke a task action.

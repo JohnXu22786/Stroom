@@ -72,7 +72,7 @@ class NotificationFlowOverlay extends ConsumerStatefulWidget {
   static Widget debugPreview({
     required GlobalKey<NavigatorState> navigatorKey,
     required void Function(NotificationPayload, NotificationActionId)
-    onSampleAction,
+        onSampleAction,
     required Widget child,
   }) {
     if (!kDebugMode) return child;
