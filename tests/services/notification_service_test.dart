@@ -202,6 +202,25 @@ void main() {
       ['openResult'],
     );
 
+    final malformedOptionalMotion = <String, dynamic>{
+      ...payload.toJson(),
+      'motionId': 42,
+      'actions': [
+        {'action': 'retry'},
+        {'action': 'retry'},
+        {'action': 'unknown'},
+        {'action': 'share'},
+        {'action': 'openTarget'},
+      ],
+    };
+    final safelyRestored =
+        NotificationPayload.fromJson(malformedOptionalMotion);
+    expect(safelyRestored.motionId, isNull);
+    expect(
+      safelyRestored.actions?.map((action) => action.action).toList(),
+      [NotificationActionId.retry, NotificationActionId.share],
+    );
+
     final withUnknownAction = <String, dynamic>{
       ...payload.toJson(),
       'actions': [

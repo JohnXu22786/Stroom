@@ -39,16 +39,27 @@ bool _isBackgroundLifecycleState(AppLifecycleState state) =>
     state == AppLifecycleState.paused ||
     state == AppLifecycleState.hidden;
 
+NotificationPayload? _representativeStatusPayload(
+  List<NotificationPayload> items, {
+  NotificationPayload? preferred,
+}) {
+  final fallback = preferred ?? items.firstOrNull;
+  if (fallback == null) return null;
+  return items.firstWhere((item) => !item.success, orElse: () => fallback);
+}
+
 /// App-local notification surface: island entrance, persistent floating ball,
 /// and one expandable banner backed by the persisted unread inbox.
 class NotificationFlowOverlay extends ConsumerStatefulWidget {
   final GlobalKey<NavigatorState> navigatorKey;
   final bool hasActiveTaskProgress;
+  final Future<bool> Function(NotificationPayload payload)? onShareNotification;
 
   const NotificationFlowOverlay({
     super.key,
     required this.navigatorKey,
     this.hasActiveTaskProgress = false,
+    this.onShareNotification,
   });
 
   @override
@@ -405,13 +416,7 @@ class _NotificationFlowOverlayState
     final arrivedItems = _previewActive && _previewPayload != null
         ? <NotificationPayload>[_previewPayload!]
         : ref.read(notificationInboxProvider);
-    final latest = arrivedItems.firstOrNull;
-    final statusPayload = latest == null
-        ? null
-        : arrivedItems.firstWhere(
-            (item) => !item.success,
-            orElse: () => latest,
-          );
+    final statusPayload = _representativeStatusPayload(arrivedItems);
     _storedCount = arrivedItems.length;
     if (_animationDuration == Duration.zero) {
       _ballReception.value = 1;
@@ -1174,12 +1179,42 @@ class _NotificationFlowOverlayState
     }
   }
 
-  Future<void> _openResult(NotificationPayload payload, String path) async {
+  String? _currentResultPath(NotificationPayload payload) =>
+      switch (payload.source) {
+        NotificationSource.backgroundTask => ref
+            .read(backgroundTasksProvider)
+            .where((task) => task.id == payload.targetId)
+            .where((task) =>
+                task.status == TaskStatus.completed && payload.success)
+            .firstOrNull
+            ?.downloadedFilePath,
+        NotificationSource.synthesis => ref
+            .read(taskListProvider)
+            .where((task) => task.id == payload.targetId)
+            .where((task) =>
+                task.status == TaskStatus.completed && payload.success)
+            .firstOrNull
+            ?.downloadedFilePath,
+        NotificationSource.catCatch => ref
+            .read(catcatchTasksProvider)
+            .where((task) => task.id == payload.targetId)
+            .where((task) =>
+                task.status == catcatch.TaskStatus.completed && payload.success)
+            .firstOrNull
+            ?.downloadedFilePath,
+        _ => null,
+      };
+
+  Future<void> _openResult(NotificationPayload payload) async {
     if (_openingAction || _previewActive) return;
     _beginOpeningAction();
     try {
+      final path = _currentResultPath(payload);
       final target = widget.navigatorKey.currentState?.overlay?.context;
-      if (target == null || !await openFile(path, target) || !mounted) {
+      if (path == null ||
+          target == null ||
+          !await openFile(path, target) ||
+          !mounted) {
         _showActionError();
         return;
       }
@@ -1192,6 +1227,33 @@ class _NotificationFlowOverlayState
       }
     } catch (_) {
       _showActionError();
+    } finally {
+      _finishOpeningAction();
+    }
+  }
+
+  Future<bool> _shareNotification(NotificationPayload payload) async {
+    final share = widget.onShareNotification;
+    if (_openingAction || _previewActive || share == null) return false;
+    _beginOpeningAction();
+    try {
+      if (_currentResultPath(payload) == null) {
+        _showActionError();
+        return false;
+      }
+      final shared = await share(payload);
+      if (!shared || !mounted) return false;
+      await ref
+          .read(notificationInboxProvider.notifier)
+          .markRead(payload.eventId, source: payload.source);
+      if (mounted && ref.read(notificationInboxProvider).isNotEmpty) {
+        setState(() => _mode = _OverlayMode.ball);
+        _wakeBall();
+      }
+      return true;
+    } catch (_) {
+      _showActionError();
+      return false;
     } finally {
       _finishOpeningAction();
     }
@@ -1215,6 +1277,7 @@ class _NotificationFlowOverlayState
         NotificationSource.backgroundTask,
         NotificationSource.synthesis,
         NotificationSource.catCatch,
+        NotificationSource.taskFlow,
       }.contains(payload.source);
       if (!taskResult) {
         await ref
@@ -1244,6 +1307,7 @@ class _NotificationFlowOverlayState
   }
 
   Future<void> _markRead(NotificationPayload payload) async {
+    if (_openingAction) return;
     if (_previewActive) return _hidePreview();
     try {
       await ref
@@ -1677,11 +1741,10 @@ class _NotificationFlowOverlayState
                         child: Transform.scale(
                           key: const ValueKey('notification-flight-icon-scale'),
                           scale: iconScale,
-                          child: Icon(
-                            items.first.success
-                                ? Icons.check
-                                : Icons.priority_high,
-                            color: colorScheme.primary,
+                          child: _flightStatusIndicator(
+                            _representativeStatusPayload(items)!,
+                            t,
+                            colorScheme,
                           ),
                         ),
                       ),
@@ -2119,6 +2182,28 @@ class _NotificationFlowOverlayState
     );
   }
 
+  Widget _flightStatusIndicator(
+    NotificationPayload payload,
+    double progress,
+    ColorScheme colorScheme,
+  ) {
+    final motionId = payload.motionId;
+    if (FeedbackMotion.rendererFor(motionId) == null) {
+      return Icon(
+        payload.success ? Icons.check : Icons.priority_high,
+        color: colorScheme.primary,
+      );
+    }
+    return FeedbackMotionIndicator(
+      motionId: motionId,
+      progress: progress,
+      size: 24,
+      color: _notificationStatusColor(colorScheme, payload.success),
+      reducedMotion: MediaQuery.disableAnimationsOf(context),
+      success: payload.success,
+    );
+  }
+
   Widget _buildIsland(
     List<NotificationPayload> items,
     ColorScheme colorScheme,
@@ -2131,9 +2216,10 @@ class _NotificationFlowOverlayState
         (_draggingIsland || _openingAction) && _interactionFrozenPayload != null
             ? _interactionFrozenPayload!
             : _islandLatestPayload ?? items.first;
-    final statusPayload = _islandLatestPayload != null
-        ? latest
-        : items.firstWhere((item) => !item.success, orElse: () => latest);
+    final statusPayload = _representativeStatusPayload(
+      items,
+      preferred: _islandLatestPayload != null ? latest : null,
+    )!;
     final failures = items.where((e) => !e.success).length;
     final groupedCount = items
         .where((item) =>
@@ -2396,18 +2482,28 @@ class _NotificationFlowOverlayState
                                 'notification-ball-status-opacity'),
                             opacity: statusOpacity,
                             child: IgnorePointer(
-                              child: CustomPaint(
-                                key: const ValueKey('notification-ball-status'),
-                                size: const Size.square(24),
-                                painter: _StatusPainter(
-                                  _notificationStatusColor(
-                                    colorScheme,
-                                    payload.success,
-                                  ),
-                                  payload.success,
-                                  statusProgress,
-                                ),
-                              ),
+                              child: FeedbackMotion.rendererFor(
+                                          payload.motionId) ==
+                                      null
+                                  ? CustomPaint(
+                                      key: const ValueKey(
+                                          'notification-ball-status'),
+                                      size: const Size.square(24),
+                                      painter: _StatusPainter(
+                                        _notificationStatusColor(
+                                            colorScheme, payload.success),
+                                        payload.success,
+                                        statusProgress,
+                                      ),
+                                    )
+                                  : _StatusIcon(
+                                      key: const ValueKey(
+                                          'notification-ball-status'),
+                                      payload: payload,
+                                      size: 24,
+                                      animate: false,
+                                      progress: statusProgress,
+                                    ),
                             ),
                           ),
                       ],
@@ -2648,6 +2744,9 @@ class _NotificationFlowOverlayState
                     _NotificationRow(
                       key: ValueKey(item.identityKey),
                       payload: item,
+                      onShare: widget.onShareNotification == null
+                          ? null
+                          : _shareNotification,
                       isPreview: _previewActive,
                       collapse: single ? collapse : null,
                       hideHeader: hideCollapseHeader &&
@@ -2662,7 +2761,7 @@ class _NotificationFlowOverlayState
                           : null,
                       onOpenTask: () => _openTask(item),
                       onRetry: (page) => _openTask(item, page),
-                      onOpenResult: (path) => _openResult(item, path),
+                      onOpenResult: () => _openResult(item),
                       onRead: () => _markRead(item),
                     ),
                 ],
@@ -2780,9 +2879,10 @@ class _NotificationFlowOverlayState
 
 class _NotificationRow extends ConsumerWidget {
   final NotificationPayload payload;
+  final Future<bool> Function(NotificationPayload payload)? onShare;
   final bool isPreview;
   final VoidCallback onOpenTask;
-  final ValueChanged<String> onOpenResult;
+  final VoidCallback onOpenResult;
   final ValueChanged<Widget> onRetry;
   final VoidCallback onRead;
   final Widget? collapse;
@@ -2792,6 +2892,7 @@ class _NotificationRow extends ConsumerWidget {
   const _NotificationRow({
     super.key,
     required this.payload,
+    this.onShare,
     required this.isPreview,
     required this.onOpenTask,
     required this.onOpenResult,
@@ -2840,10 +2941,14 @@ class _NotificationRow extends ConsumerWidget {
         : strings.conversationNew;
     final taskFlowReady = ref.watch(taskFlowExecutionRestoreStatusProvider) ==
         FlowExecutionRestoreStatus.ready;
+    final flowExecutions = ref.watch(taskFlowExecutionsProvider);
     final flowManaged = taskFlowReady &&
-        ref
-            .watch(taskFlowExecutionsProvider)
-            .any((f) => f.subTasks.any((s) => s.subTaskId == payload.targetId));
+        flowExecutions.any(
+          (flow) =>
+              flow.subTasks.any((step) => step.subTaskId == payload.targetId),
+        );
+    final flowTargetAvailable = taskFlowReady &&
+        flowExecutions.any((flow) => flow.id == payload.targetId);
     final result = switch (payload.source) {
       NotificationSource.backgroundTask
           when backgroundTask?.status == TaskStatus.completed &&
@@ -2919,43 +3024,86 @@ class _NotificationRow extends ConsumerWidget {
       }
     }
 
-    final action = TextButton(
-      style: TextButton.styleFrom(
-        alignment: AlignmentDirectional.centerStart,
-        foregroundColor: theme.colorScheme.primary,
-        minimumSize: const Size(48, 48),
-        padding: EdgeInsets.zero,
-        textStyle: theme.textTheme.labelLarge?.copyWith(
-          fontWeight: FontWeight.w500,
+    final targetAvailable = switch (payload.source) {
+      NotificationSource.backgroundTask => backgroundTask != null,
+      NotificationSource.synthesis => synthesisTask != null,
+      NotificationSource.catCatch => catCatchTask != null,
+      NotificationSource.conversation => conversationTitle != null,
+      NotificationSource.taskFlow => flowTargetAvailable,
+      NotificationSource.appUpdate => true,
+      NotificationSource.unknown => false,
+    };
+    final defaultAction = payload.actions == null;
+    final actionIds = <NotificationActionId>[];
+    if (defaultAction) {
+      actionIds.add(retry
+          ? NotificationActionId.retry
+          : result != null
+              ? NotificationActionId.openResult
+              : NotificationActionId.openTarget);
+    } else {
+      for (final metadata in payload.actions!) {
+        if (actionIds.length == 2 || actionIds.contains(metadata.action)) {
+          continue;
+        }
+        final eligible = switch (metadata.action) {
+          NotificationActionId.openTarget => targetAvailable,
+          NotificationActionId.openResult => result != null,
+          NotificationActionId.retry => retry,
+          NotificationActionId.share => onShare != null && result != null,
+        };
+        if (eligible) actionIds.add(metadata.action);
+      }
+    }
+    final actionButtons = actionIds.map((id) {
+      final label = switch (id) {
+        NotificationActionId.openTarget =>
+          payload.source == NotificationSource.appUpdate
+              ? strings.appUpdateOpenAction
+              : payload.source == NotificationSource.conversation
+                  ? strings.notificationInboxOpenConversation
+                  : strings.notificationInboxOpenTask,
+        NotificationActionId.openResult =>
+          payload.source == NotificationSource.synthesis
+              ? strings.unifiedTaskPlayAudio
+              : payload.source == NotificationSource.catCatch
+                  ? strings.unifiedTaskOpenFile
+                  : strings.notificationInboxOpenResult,
+        NotificationActionId.retry =>
+          payload.source == NotificationSource.appUpdate
+              ? payload.type == NotificationType.updateVerificationFailed
+                  ? strings.appUpdateVerificationRetryAction
+                  : strings.appUpdateRetryAction
+              : strings.unifiedTaskRetry,
+        NotificationActionId.share =>
+          MaterialLocalizations.of(context).shareButtonLabel,
+      };
+      return TextButton(
+        key: ValueKey('notification-action-${id.name}-${payload.identityKey}'),
+        style: TextButton.styleFrom(
+          alignment: AlignmentDirectional.centerStart,
+          foregroundColor: theme.colorScheme.primary,
+          minimumSize: const Size(48, 48),
+          padding: EdgeInsets.zero,
+          textStyle:
+              theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w500),
         ),
-      ),
-      onPressed: isPreview
-          ? null
-          : retry
-              ? openRetry
-              : result != null
-                  ? () => onOpenResult(result)
-                  : onOpenTask,
-      child: Text(
-        retry
-            ? payload.source == NotificationSource.appUpdate
-                ? payload.type == NotificationType.updateVerificationFailed
-                    ? strings.appUpdateVerificationRetryAction
-                    : strings.appUpdateRetryAction
-                : strings.unifiedTaskRetry
-            : payload.source == NotificationSource.appUpdate
-                ? strings.appUpdateOpenAction
-                : payload.source == NotificationSource.conversation
-                    ? strings.notificationInboxOpenConversation
-                    : result == null
-                        ? strings.notificationInboxOpenTask
-                        : payload.source == NotificationSource.synthesis
-                            ? strings.unifiedTaskPlayAudio
-                            : payload.source == NotificationSource.catCatch
-                                ? strings.unifiedTaskOpenFile
-                                : strings.notificationInboxOpenResult,
-      ),
-    );
+        onPressed: isPreview
+            ? null
+            : switch (id) {
+                NotificationActionId.openTarget => onOpenTask,
+                NotificationActionId.openResult =>
+                  result == null ? null : onOpenResult,
+                NotificationActionId.retry => openRetry,
+                NotificationActionId.share => result == null || onShare == null
+                    ? null
+                    : () async {
+                        await onShare!(payload);
+                      },
+              },
+        child: Text(label),
+      );
+    }).toList(growable: false);
     final read = TextButton(
       key: ValueKey('notification-read-${payload.identityKey}'),
       onPressed: onRead,
@@ -3009,6 +3157,14 @@ class _NotificationRow extends ConsumerWidget {
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
                         ),
+                        if (payload.body?.trim().isNotEmpty == true)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text(
+                              payload.body!,
+                              style: theme.textTheme.bodyMedium,
+                            ),
+                          ),
                       ],
                     ),
                   ),
@@ -3027,7 +3183,7 @@ class _NotificationRow extends ConsumerWidget {
                         padding: const EdgeInsetsDirectional.only(start: 33),
                         child: Align(
                           alignment: AlignmentDirectional.centerStart,
-                          child: action,
+                          child: Wrap(spacing: 16, children: actionButtons),
                         ),
                       ),
                       Align(
@@ -3045,7 +3201,7 @@ class _NotificationRow extends ConsumerWidget {
                         padding: const EdgeInsetsDirectional.only(start: 33),
                         child: Align(
                           alignment: AlignmentDirectional.centerStart,
-                          child: action,
+                          child: Wrap(spacing: 16, children: actionButtons),
                         ),
                       ),
                     ),
@@ -3088,16 +3244,34 @@ class _StatusIcon extends StatelessWidget {
     if (progress != null) {
       final statusProgress =
           ((progress! - 252 / 662) / (410 / 662)).clamp(0.0, 1.0) / 1.3;
-      return CustomPaint(
-        size: Size.square(size),
-        painter: _StatusPainter(color, payload.success, statusProgress),
-      );
+      return FeedbackMotion.rendererFor(payload.motionId) == null
+          ? CustomPaint(
+              size: Size.square(size),
+              painter: _StatusPainter(color, payload.success, statusProgress),
+            )
+          : FeedbackMotionIndicator(
+              motionId: payload.motionId,
+              progress: statusProgress,
+              size: size,
+              color: color,
+              reducedMotion: MediaQuery.disableAnimationsOf(context),
+              success: payload.success,
+            );
     }
     if (!animate) {
-      return CustomPaint(
-        size: Size.square(size),
-        painter: _StatusPainter(color, payload.success, 1),
-      );
+      return FeedbackMotion.rendererFor(payload.motionId) == null
+          ? CustomPaint(
+              size: Size.square(size),
+              painter: _StatusPainter(color, payload.success, 1),
+            )
+          : FeedbackMotionIndicator(
+              motionId: payload.motionId,
+              progress: 1,
+              size: size,
+              color: color,
+              reducedMotion: MediaQuery.disableAnimationsOf(context),
+              success: payload.success,
+            );
     }
     return TweenAnimationBuilder<double>(
       key: ValueKey(payload.identityKey),
@@ -3107,10 +3281,19 @@ class _StatusIcon extends StatelessWidget {
       tween: Tween(begin: 0, end: 1),
       builder: (_, t, child) => Transform.scale(
         scale: 1 + .11 * math.sin(math.pi * ((t - .72) / .28).clamp(0, 1)),
-        child: CustomPaint(
-          size: Size.square(size),
-          painter: _StatusPainter(color, payload.success, t),
-        ),
+        child: FeedbackMotion.rendererFor(payload.motionId) == null
+            ? CustomPaint(
+                size: Size.square(size),
+                painter: _StatusPainter(color, payload.success, t),
+              )
+            : FeedbackMotionIndicator(
+                motionId: payload.motionId,
+                progress: t,
+                size: size,
+                color: color,
+                reducedMotion: MediaQuery.disableAnimationsOf(context),
+                success: payload.success,
+              ),
       ),
     );
   }

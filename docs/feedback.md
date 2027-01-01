@@ -73,7 +73,7 @@ StroomFeedback.status(
 );
 ```
 
-Renderer keys are stable identifiers, not serialized widget configuration. Register during host/app setup, before feedback using that key is displayed. Keys cannot be replaced after registration. The example rotates and scales with the status animation progress, and becomes still when reduced motion is enabled. A notice can carry an optional motion ID too, but the current shared notification overlay does not render custom notice motion.
+Renderer keys are stable identifiers, not serialized widget configuration. Register during host/app setup, before feedback using that key is displayed. Keys cannot be replaced after registration. The example rotates and scales with the status animation progress, and becomes still when reduced motion is enabled. A durable notice can carry the same optional motion ID. The shared notification flow uses the existing entrance progress to render registered custom motion on the island, floating ball reception, and inbox row. Unknown or unregistered IDs fall back to the standard success or failure mark, and an invalid optional stored ID does not discard the notice. The shared transition carries the current representative notice through island flight without swapping to a generic glyph. A displayed row continues to use its existing entrance progress across rebuilds.
 
 ## Durable notices
 
@@ -102,13 +102,14 @@ await StroomFeedback.notify(
 
 ### Actions and placement
 
-Actions are allowlisted metadata for hosts that consume the event action list, ordered leading-first (left-to-right in the usual LTR layout). The trailing “read” affordance remains owned by the shared notification UI. The current shared overlay derives its built-in open/retry controls from source and task state instead of rendering this metadata list; the portable API does not accept arbitrary button widgets or layout coordinates.
+Actions are allowlisted metadata for the shared notification flow, ordered leading-first (left-to-right in the usual LTR layout). The leading actions appear at the lower left of each inbox row; the trailing “read” control remains reserved at the lower right. They use localized Material text buttons and wrap or stack when width or text scale requires it. No widget, coordinate, callback, or file path is persisted.
 
-- `openTarget` opens the stable target when that source has a registered resolver.
-- `openResult` opens a completed local result when the source host can resolve one. For synthesis and local task results, this can use `target.id` and does not require `resultId`; use `resultId` when a source needs a distinct result key.
-- `retry` is available only for source states that have a retry handler. `share` is optional: the current shared overlay has no share handler, so sharing stays hidden unless a host adds one.
+- `openTarget` opens the stable target when the source and current task state have a registered resolver.
+- `openResult` opens a completed local result only after the host resolves it from current task state. The action never trusts a path stored in the notice. For synthesis and local task results, `target.id` can identify the task without `resultId`; use `resultId` when a source needs a distinct result key.
+- `retry` is shown only for a current source state with a retry handler.
+- `share` is optional. A host can pass `onShareNotification` to `NotificationFlowOverlay`; that adapter receives the typed payload, must resolve current safe result data itself, and returns whether sharing succeeded. The control is hidden unless the host supplies the adapter and a completed result is available. The built-in app does not currently configure a share adapter.
 
-Omit `actions` (`null`) to leave action metadata unspecified; pass an empty list to record no explicit action metadata. Supply at most two actions; `NoticeRequest` rejects more. The current shared overlay still owns its trailing read control and derives its built-in open/retry controls from the source and current task state; it does not turn this metadata list into arbitrary buttons. Hosts must validate the target when handling a tap, so do not treat a notice as proof that a target still exists.
+Omit `actions` (`null`) to retain the legacy source-derived primary action. Pass an empty list to show no leading action. An explicit list is de-duplicated and limited to two eligible actions; unavailable actions are hidden. Restored action metadata is filtered and capped at two as well. `NoticeRequest` rejects more than two actions. The shared UI owns the trailing read control and validates current target, result, and retry eligibility both when it renders and when a tap is dispatched. A failed or stale action leaves the event unread. Successful result, retry, and share actions mark only that event read. Target navigation follows the typed resolver: task routes retain their established read behavior while the destination is queued, and immediately accepted non-task destinations mark only their event read.
 
 ### Delivery and lifecycle
 

@@ -12,14 +12,20 @@ import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/providers/task_provider.dart';
 import 'package:stroom/providers/task_provider_shared.dart';
 import 'package:stroom/services/notification_service.dart';
+import 'package:stroom/feedback/motion.dart';
 import 'package:stroom/widgets/notification_flow_overlay.dart';
 import 'package:stroom/widgets/island_feedback.dart';
+import 'package:stroom/task_flow/models/task_flow_execution.dart';
+import 'package:stroom/task_flow/providers/task_flow_execution_provider.dart';
 
 NotificationPayload _payload(String eventId, String title,
         {NotificationType type = NotificationType.taskCompleted,
         NotificationSource source = NotificationSource.backgroundTask,
         String typeLabel = 'OCR',
-        NotificationTaskKind? taskKind = NotificationTaskKind.ocr}) =>
+        NotificationTaskKind? taskKind = NotificationTaskKind.ocr,
+        List<NotificationActionMetadata>? actions,
+        String? body,
+        String? motionId}) =>
     NotificationPayload(
       eventId: eventId,
       source: source,
@@ -27,6 +33,9 @@ NotificationPayload _payload(String eventId, String title,
       taskId: eventId.split(':').first,
       type: type,
       title: title,
+      body: body,
+      actions: actions,
+      motionId: motionId,
       typeLabel: typeLabel,
       createdAt: DateTime.utc(2026, 2, 1),
     );
@@ -62,6 +71,7 @@ Future<ProviderContainer> _pumpOverlay(
   VoidCallback? onBackgroundTap,
   ProviderContainer? providerContainer,
   bool ballOnLeft = false,
+  Future<bool> Function(NotificationPayload payload)? onShareNotification,
 }) async {
   if (viewport != null) {
     tester.view.devicePixelRatio = 1;
@@ -101,7 +111,10 @@ Future<ProviderContainer> _pumpOverlay(
               fit: StackFit.expand,
               children: [
                 child ?? const SizedBox.shrink(),
-                NotificationFlowOverlay(navigatorKey: navigatorKey),
+                NotificationFlowOverlay(
+                  navigatorKey: navigatorKey,
+                  onShareNotification: onShareNotification,
+                ),
               ],
             ),
           ),
@@ -911,6 +924,193 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+      'explicit actions preserve order and empty actions hide leading controls',
+      (tester) async {
+    const taskId = 'explicit-actions-task';
+    final container = await _pumpOverlay(
+      tester,
+      providerContainer: ProviderContainer(
+        overrides: [
+          backgroundTasksProvider.overrideWith(
+            (ref) => _FixedCompletedTaskNotifier(
+              taskId: taskId,
+              outputPath: '/tmp/explicit-actions-output.txt',
+            ),
+          ),
+        ],
+      ),
+    );
+    final payload = _payload(
+      '$taskId:1',
+      'Explicit action title',
+      source: NotificationSource.backgroundTask,
+      actions: const [
+        NotificationActionMetadata(action: NotificationActionId.openTarget),
+        NotificationActionMetadata(action: NotificationActionId.openResult),
+      ],
+      body: 'Live result detail',
+    );
+    await _announce(tester, container, payload);
+    await _waitForBall(tester);
+    await tester.tap(find.byIcon(Icons.notifications_active));
+    await tester.pumpAndSettle();
+    expect(find.text('Live result detail'), findsOneWidget);
+    expect(find.text('Open task'), findsOneWidget);
+    expect(find.text('Open result'), findsOneWidget);
+    expect(find.text('Read'), findsOneWidget);
+    final firstActionRect = tester.getRect(find.text('Open task'));
+    final secondActionRect = tester.getRect(find.text('Open result'));
+    expect(secondActionRect.left - firstActionRect.right,
+        greaterThanOrEqualTo(16));
+
+    final emptyContainer = await _pumpOverlay(tester);
+    await _announce(
+      tester,
+      emptyContainer,
+      _payload('empty-actions:1', 'No leading action', actions: const []),
+    );
+    await _waitForBall(tester);
+    await tester.tap(find.byIcon(Icons.notifications_active));
+    await tester.pumpAndSettle();
+    expect(find.text('Open task'), findsNothing);
+    expect(find.text('Read'), findsOneWidget);
+  });
+
+  testWidgets('task flow target action checks the execution id',
+      (tester) async {
+    final container = await _pumpOverlay(tester);
+    container.read(taskFlowExecutionRestoreStatusProvider.notifier).state =
+        FlowExecutionRestoreStatus.ready;
+    container.read(taskFlowExecutionsProvider.notifier).state = [
+      TaskFlowExecution(id: 'flow-target', flowId: 'flow', flowName: 'Flow'),
+    ];
+    await _announce(
+      tester,
+      container,
+      _payload(
+        'flow-target:1',
+        'Flow finished',
+        source: NotificationSource.taskFlow,
+        taskKind: null,
+        actions: const [
+          NotificationActionMetadata(action: NotificationActionId.openTarget),
+        ],
+      ),
+    );
+    await _waitForBall(tester);
+    await tester.tap(find.byIcon(Icons.notifications_active));
+    await tester.pumpAndSettle();
+    expect(find.text('Open task'), findsOneWidget);
+  });
+
+  testWidgets(
+      'share action uses the injected host adapter and reads only its event',
+      (tester) async {
+    const taskId = 'share-actions-task';
+    NotificationPayload? sharedPayload;
+    final container = await _pumpOverlay(
+      tester,
+      providerContainer: ProviderContainer(
+        overrides: [
+          backgroundTasksProvider.overrideWith(
+            (ref) => _FixedCompletedTaskNotifier(
+              taskId: taskId,
+              outputPath: '/tmp/share-actions-output.txt',
+            ),
+          ),
+        ],
+      ),
+      onShareNotification: (payload) async {
+        sharedPayload = payload;
+        return true;
+      },
+    );
+    final payload = _payload(
+      '$taskId:1',
+      'Share result',
+      actions: const [
+        NotificationActionMetadata(action: NotificationActionId.share),
+      ],
+    );
+    await _announce(tester, container, payload);
+    await _waitForBall(tester);
+    await tester.tap(find.byIcon(Icons.notifications_active));
+    await tester.pumpAndSettle();
+    final share = find.text('Share');
+    expect(share, findsOneWidget);
+    await tester.tap(share);
+    await tester.pumpAndSettle();
+    expect(sharedPayload?.eventId, payload.eventId);
+    expect(container.read(notificationInboxProvider), isEmpty);
+  });
+
+  testWidgets('share action rechecks the current task result at dispatch',
+      (tester) async {
+    const taskId = 'stale-share-task';
+    var shareInvoked = false;
+    final container = await _pumpOverlay(
+      tester,
+      providerContainer: ProviderContainer(
+        overrides: [
+          backgroundTasksProvider.overrideWith(
+            (ref) => _FixedCompletedTaskNotifier(
+              taskId: taskId,
+              outputPath: '/tmp/stale-share-output.txt',
+            ),
+          ),
+        ],
+      ),
+      onShareNotification: (_) async {
+        shareInvoked = true;
+        return true;
+      },
+    );
+    final payload = _payload(
+      '$taskId:1',
+      'Stale share result',
+      actions: const [
+        NotificationActionMetadata(action: NotificationActionId.share),
+      ],
+    );
+    await _announce(tester, container, payload);
+    await _waitForBall(tester);
+    await tester.tap(find.byIcon(Icons.notifications_active));
+    await tester.pumpAndSettle();
+    final shareButton = tester.widget<TextButton>(
+      find
+          .ancestor(of: find.text('Share'), matching: find.byType(TextButton))
+          .first,
+    );
+    expect(shareButton.onPressed, isNotNull);
+    container.read(backgroundTasksProvider.notifier).state = [];
+    shareButton.onPressed!();
+    await tester.pumpAndSettle();
+    expect(shareInvoked, isFalse);
+    expect(container.read(notificationInboxProvider), contains(payload));
+  });
+
+  testWidgets('registered notice motion renders on island and banner',
+      (tester) async {
+    FeedbackMotion.register(
+        'test.notice.star',
+        (context, progress, size, color, reducedMotion) => SizedBox(
+            key: const ValueKey('test-notice-motion'),
+            width: size,
+            height: size));
+    final container = await _pumpOverlay(tester);
+    await _announce(
+      tester,
+      container,
+      _payload('motion:1', 'Animated notice', motionId: 'test.notice.star'),
+    );
+    await _waitForIsland(tester);
+    expect(find.byKey(const ValueKey('test-notice-motion')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('notification-island-surface')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('test-notice-motion')), findsOneWidget);
+  });
+
   testWidgets('open banner appends new rows without moving existing rows',
       (tester) async {
     final container = await _pumpOverlay(tester);
@@ -1371,6 +1571,32 @@ void main() {
     expect(impactOpacity, lessThan(lateApproachOpacity));
     expect(impactOpacity, 0);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('custom notice motion persists through island flight',
+      (tester) async {
+    FeedbackMotion.register(
+      'test.flight.star',
+      (context, progress, size, color, reducedMotion) => Icon(
+        Icons.star,
+        key: const ValueKey('test-flight-star'),
+        size: size,
+        color: color,
+      ),
+    );
+    final container = await _pumpOverlay(tester);
+    await _announce(
+      tester,
+      container,
+      _payload('flight-star:1', 'Star result', motionId: 'test.flight.star'),
+    );
+    await _waitForIsland(tester);
+    expect(find.byKey(const ValueKey('test-flight-star')), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(milliseconds: 380));
+    expect(find.byKey(const ValueKey('notification-flight-shell')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('test-flight-star')), findsOneWidget);
   });
 
   testWidgets('failure arrival draws its error status in the ball', (
