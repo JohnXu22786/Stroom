@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../models/assistant.dart';
 import '../../models/built_in_prompts.dart';
 import '../../providers/assistant_provider.dart';
-import '../../services/assistant_catalog_service.dart'
-    show kDefaultAssistantCatalogUrl;
-import 'assistant_remote_source_dialog.dart';
+import '../../services/assistant_catalog_service.dart';
+import '../../services/assistant_update_service.dart';
+import 'assistant_official_market_tab.dart';
 
 import '../../widgets/constrained_text.dart';
 
@@ -18,17 +20,22 @@ void showBuiltInPromptSelector(
   BuildContext context,
   WidgetRef ref, {
   Future<void> Function(Assistant assistant)? onGoToChat,
+  AssistantCatalogService Function()? serviceFactory,
 }) {
   showDialog(
     context: context,
-    builder: (ctx) => _BuiltInPromptSelectorDialog(onGoToChat: onGoToChat),
+    builder: (ctx) => _BuiltInPromptSelectorDialog(
+      onGoToChat: onGoToChat,
+      serviceFactory: serviceFactory,
+    ),
   );
 }
 
 class _BuiltInPromptSelectorDialog extends ConsumerStatefulWidget {
   final Future<void> Function(Assistant assistant)? onGoToChat;
+  final AssistantCatalogService Function()? serviceFactory;
 
-  const _BuiltInPromptSelectorDialog({this.onGoToChat});
+  const _BuiltInPromptSelectorDialog({this.onGoToChat, this.serviceFactory});
 
   @override
   ConsumerState<_BuiltInPromptSelectorDialog> createState() =>
@@ -73,6 +80,8 @@ class _BuiltInPromptSelectorDialogState
         _showAddFailure();
         return;
       }
+      if (!mounted) return;
+      if (widget.onGoToChat != null) Navigator.of(context).pop();
       _showAddedFeedback(assistant);
     } catch (_) {
       _showAddFailure();
@@ -87,8 +96,11 @@ class _BuiltInPromptSelectorDialogState
 
   /// Opens the detail panel for a prompt. Tapping the small card no longer
   /// imports the prompt directly — the user reviews it here first.
-  void _showPromptDetail(BuiltInPrompt prompt, {Assistant? existing}) {
-    showDialog(
+  Future<void> _showPromptDetail(
+    BuiltInPrompt prompt, {
+    Assistant? existing,
+  }) async {
+    await showDialog(
       context: context,
       builder: (ctx) => _PromptDetailDialog(
         prompt: prompt,
@@ -125,6 +137,8 @@ class _BuiltInPromptSelectorDialogState
               return true;
             }
             Navigator.of(ctx).pop();
+            if (!mounted) return true;
+            if (widget.onGoToChat != null) Navigator.of(context).pop();
             _showAddedFeedback(assistant);
             return true;
           } catch (_) {
@@ -151,6 +165,7 @@ class _BuiltInPromptSelectorDialogState
       _showPromptDetail(prompt, existing: existing);
       return;
     }
+    Navigator.of(context).pop();
     Navigator.of(context).pop();
     onGoToChat(existing);
   }
@@ -184,17 +199,72 @@ class _BuiltInPromptSelectorDialogState
     );
   }
 
+  void _showLocalTemplates() {
+    final strings = AppLocalizations.of(context)!;
+    final prompts = localizedBuiltInPrompts(strings);
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, updateDialog) {
+          final existing = <String, Assistant>{};
+          for (final assistant in ref.watch(assistantProvider)) {
+            final id = assistant.builtInPromptId;
+            if (id != null) existing.putIfAbsent(id, () => assistant);
+          }
+          return Dialog(
+            child: SizedBox(
+              width: 640,
+              height: MediaQuery.sizeOf(context).height * .8,
+              child: Column(
+                children: [
+                  ListTile(
+                    title: Text(strings.assistantMarketLocalTemplates),
+                    trailing: IconButton(
+                      tooltip: strings.builtInPromptClose,
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ),
+                  Expanded(
+                    child: _BuiltInPromptList(
+                      prompts: prompts,
+                      existingAssistants: existing,
+                      query: _query,
+                      category: _category,
+                      searchController: _searchController,
+                      onQueryChanged: (value) {
+                        setState(() => _query = value);
+                        updateDialog(() {});
+                      },
+                      onCategoryChanged: (value) {
+                        setState(() => _category = value);
+                        updateDialog(() {});
+                      },
+                      creatingPromptIds: _creatingPromptIds,
+                      onPromptTap: (prompt, {existing}) async {
+                        await _showPromptDetail(prompt, existing: existing);
+                        updateDialog(() {});
+                      },
+                      onPromptAdd: (prompt) async {
+                        await _importPrompt(prompt);
+                        updateDialog(() {});
+                      },
+                      onPromptOpenExisting: _openExisting,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final strings = AppLocalizations.of(context)!;
-    final prompts = localizedBuiltInPrompts(strings);
-    final assistants = ref.watch(assistantProvider);
-    final existingAssistants = <String, Assistant>{};
-    for (final assistant in assistants) {
-      final id = assistant.builtInPromptId;
-      if (id != null) existingAssistants.putIfAbsent(id, () => assistant);
-    }
     final size = MediaQuery.sizeOf(context);
     final panelHeight = (size.height - 48).clamp(0.0, 900.0).toDouble();
     final panelWidth = (size.width - 48).clamp(0.0, 720.0).toDouble();
@@ -231,6 +301,11 @@ class _BuiltInPromptSelectorDialogState
                           style: Theme.of(context).textTheme.headlineSmall
                               ?.copyWith(fontWeight: FontWeight.w600),
                         ),
+                      ),
+                      IconButton(
+                        tooltip: strings.assistantMarketLocalTemplates,
+                        onPressed: _showLocalTemplates,
+                        icon: const Icon(Icons.article_outlined),
                       ),
                       IconButton(
                         tooltip: strings.builtInPromptClose,
@@ -283,34 +358,13 @@ class _BuiltInPromptSelectorDialogState
                 Expanded(
                   child: TabBarView(
                     children: [
-                      _BuiltInPromptList(
-                        prompts: prompts,
-                        existingAssistants: existingAssistants,
-                        query: _query,
-                        category: _category,
-                        searchController: _searchController,
-                        onQueryChanged: (query) =>
-                            setState(() => _query = query),
-                        onCategoryChanged: (category) =>
-                            setState(() => _category = category),
-                        creatingPromptIds: _creatingPromptIds,
-                        onPromptTap: _showPromptDetail,
-                        onPromptAdd: _importPrompt,
-                        onPromptOpenExisting: _openExisting,
+                      OfficialAssistantMarketTab(
+                        onGoToChat: widget.onGoToChat,
+                        serviceFactory: widget.serviceFactory,
                       ),
                       _AssistantImportTab(
-                        onImport: (url, autoUpdate, reviewSafety, directFile) =>
-                            showAssistantRemoteSourceDialog(
-                              context,
-                              ref,
-                              initialUrl: url,
-                              initialAutoUpdate: autoUpdate,
-                              initialReviewSafety: reviewSafety,
-                              autoLoadCatalog: false,
-                              mode: directFile
-                                  ? AssistantRemoteImportMode.directFile
-                                  : AssistantRemoteImportMode.catalog,
-                            ),
+                        onGoToChat: widget.onGoToChat,
+                        serviceFactory: widget.serviceFactory,
                       ),
                     ],
                   ),
@@ -604,27 +658,24 @@ class _BuiltInPromptRow extends StatelessWidget {
   }
 }
 
-class _AssistantImportTab extends StatefulWidget {
-  final void Function(
-    String url,
-    bool autoUpdate,
-    bool reviewSafety,
-    bool directFile,
-  )
-  onImport;
+class _AssistantImportTab extends ConsumerStatefulWidget {
+  final Future<void> Function(Assistant assistant)? onGoToChat;
+  final AssistantCatalogService Function()? serviceFactory;
 
-  const _AssistantImportTab({required this.onImport});
+  const _AssistantImportTab({this.onGoToChat, this.serviceFactory});
 
   @override
-  State<_AssistantImportTab> createState() => _AssistantImportTabState();
+  ConsumerState<_AssistantImportTab> createState() =>
+      _AssistantImportTabState();
 }
 
-class _AssistantImportTabState extends State<_AssistantImportTab> {
-  final _urlController = TextEditingController(
-    text: kDefaultAssistantCatalogUrl,
-  );
-  bool _autoUpdate = false;
-  bool _reviewSafety = false;
+class _AssistantImportTabState extends ConsumerState<_AssistantImportTab> {
+  final _urlController = TextEditingController();
+  DownloadedRemoteAssistant? _preview;
+  String? _previewUrl;
+  String? _error;
+  bool _loading = false;
+  bool _subscribedToUpdates = false;
 
   @override
   void dispose() {
@@ -636,102 +687,507 @@ class _AssistantImportTabState extends State<_AssistantImportTab> {
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context)!;
     final colorScheme = Theme.of(context).colorScheme;
+    final uri = Uri.tryParse(_urlController.text.trim());
+    final validUrl =
+        !kIsWeb && uri != null && uri.scheme == 'https' && uri.host.isNotEmpty;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            strings.assistantImportTab,
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: 12),
-          Text(
-            strings.assistantImportHint,
-            style: Theme.of(context).textTheme.bodyLarge
-                ?.copyWith(color: colorScheme.onSurfaceVariant),
-          ),
-          const SizedBox(height: 20),
           TextField(
             controller: _urlController,
             keyboardType: TextInputType.url,
             textInputAction: TextInputAction.done,
-            onChanged: (_) => setState(() {}),
+            onChanged: (_) => setState(() {
+              _preview = null;
+              _previewUrl = null;
+              _error = null;
+            }),
             decoration: InputDecoration(
               label: ConstrainedText(
-                strings.assistantImportUrlLabel,
+                strings.assistantImportDirectFileUrlLabel,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
               hintText: 'https://',
-              border: const OutlineInputBorder(),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
               suffixIcon: IconButton(
-                tooltip: strings.assistantImportUrlLabel,
-                onPressed: () {
-                  _urlController.clear();
-                  setState(() {});
-                },
-                icon: const Icon(Icons.close),
+                tooltip: _urlController.text.trim().isEmpty
+                    ? strings.assistantImportPasteLink
+                    : MaterialLocalizations.of(context).deleteButtonTooltip,
+                onPressed: _urlController.text.trim().isEmpty
+                    ? () async {
+                        final data = await Clipboard.getData('text/plain');
+                        final pasted = data?.text?.trim();
+                        if (pasted == null || pasted.isEmpty || !mounted) {
+                          return;
+                        }
+                        _urlController.text = pasted;
+                        setState(() {
+                          _preview = null;
+                          _previewUrl = null;
+                          _error = null;
+                        });
+                      }
+                    : () {
+                        _urlController.clear();
+                        setState(() {
+                          _preview = null;
+                          _previewUrl = null;
+                          _error = null;
+                        });
+                      },
+                icon: Icon(
+                  _urlController.text.trim().isEmpty
+                      ? Icons.content_paste
+                      : Icons.close,
+                ),
               ),
             ),
           ),
-          const SizedBox(height: 12),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(strings.assistantImportAutomaticUpdates),
-            subtitle: Text(strings.assistantImportAutomaticUpdatesHint),
-            value: _autoUpdate,
-            onChanged: (value) => setState(() => _autoUpdate = value),
-          ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(strings.assistantImportSafetyReview),
-            subtitle: Text(strings.assistantImportSafetyReviewHint),
-            value: _reviewSafety,
-            onChanged: (value) => setState(() => _reviewSafety = value),
-          ),
-          FilledButton.icon(
-            onPressed: _urlController.text.trim().isEmpty
-                ? null
-                : () => widget.onImport(
-                    _urlController.text.trim(),
-                    _autoUpdate,
-                    _reviewSafety,
-                    false,
-                  ),
-            icon: const Icon(Icons.link),
-            label: ConstrainedText(
-              strings.assistantImportLoadCatalog,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
           const SizedBox(height: 8),
-          const Divider(height: 24),
           Text(
-            strings.assistantImportFileSection,
-            style: Theme.of(context).textTheme.labelLarge,
+            kIsWeb
+                ? strings.assistantImportWebLimit
+                : strings.assistantImportPasteHelp,
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(color: colorScheme.onSurfaceVariant),
           ),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: _urlController.text.trim().isEmpty
-                ? null
-                : () => widget.onImport(
-                    _urlController.text.trim(),
-                    _autoUpdate,
-                    _reviewSafety,
-                    true,
-                  ),
-            icon: const Icon(Icons.upload_file),
-            label: ConstrainedText(
-              strings.assistantImportFileAction,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(
+              onPressed: () => _showFormatGuide(context),
+              child: Text(strings.assistantImportFormatGuide),
             ),
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 8),
+            Text(_error!, style: TextStyle(color: colorScheme.error)),
+          ],
+          if (_preview != null &&
+              _previewUrl == _urlController.text.trim()) ...[
+            const SizedBox(height: 16),
+            _DirectAssistantPreview(
+              remote: _preview!,
+              subscribeToUpdates: _subscribedToUpdates,
+              onSubscribeChanged: (value) =>
+                  setState(() => _subscribedToUpdates = value),
+            ),
+          ],
+          const SizedBox(height: 8),
+          FilledButton(
+            onPressed: !validUrl || _loading
+                ? null
+                : (_preview == null ? _previewAssistant : _addAssistant),
+            child: _loading
+                ? const SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Text(
+                    _preview == null
+                        ? strings.assistantImportPreviewAssistant
+                        : strings.assistantMarketAddAssistant,
+                  ),
           ),
         ],
       ),
+    );
+  }
+
+  Future<void> _previewAssistant() async {
+    if (_loading) return;
+    final url = _urlController.text.trim();
+    setState(() {
+      _loading = true;
+      _error = null;
+      _preview = null;
+    });
+    final service = widget.serviceFactory?.call() ?? AssistantCatalogService();
+    try {
+      final remote = await service.fetchDirectAssistant(url);
+      if (mounted && url == _urlController.text.trim()) {
+        setState(() {
+          _preview = remote;
+          _previewUrl = url;
+        });
+      }
+    } catch (error) {
+      if (mounted) setState(() => _error = '$error');
+    } finally {
+      service.close();
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _addAssistant() async {
+    final strings = AppLocalizations.of(context)!;
+    final remote = _preview;
+    if (remote == null ||
+        _previewUrl != _urlController.text.trim() ||
+        _loading) {
+      return;
+    }
+    final definition = remote.definition;
+    final existing = ref
+        .read(assistantProvider)
+        .where(
+          (assistant) => isSameRemoteAssistantSource(
+            assistant,
+            assistantId: definition.id,
+            catalogUrl: null,
+            fileUrl: remote.fileUrl,
+          ),
+        )
+        .firstOrNull;
+    if (existing != null) {
+      final comparison = existing.remoteVersion == null
+          ? null
+          : AssistantUpdateService.compareVersions(
+              existing.remoteVersion!,
+              definition.version,
+            );
+      if (comparison == null || comparison >= 0) {
+        setState(() => _error = strings.assistantImportAlreadyCurrent);
+        return;
+      }
+      final update = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(strings.assistantImportReviewUpdate),
+          content: SizedBox(
+            width: 520,
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('${existing.remoteVersion} → ${definition.version}'),
+                  const SizedBox(height: 12),
+                  Text(
+                    strings.assistantImportCurrentPrompt,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  SelectableText(existing.prompt),
+                  const SizedBox(height: 12),
+                  Text(
+                    '${strings.assistantImportCurrentSkills} (${existing.skills.length})',
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  if (existing.skills.isEmpty)
+                    Text(strings.assistantImportNoSkills)
+                  else
+                    for (final skill in existing.skills) ...[
+                      Text(
+                        skill.name,
+                        style: Theme.of(context).textTheme.labelLarge,
+                      ),
+                      SelectableText(skill.body),
+                    ],
+                  const SizedBox(height: 12),
+                  Text(
+                    strings.assistantImportNewPrompt,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  SelectableText(definition.prompt),
+                  const SizedBox(height: 12),
+                  Text(
+                    '${strings.assistantImportNewSkills} (${definition.skills.length})',
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  if (definition.skills.isEmpty)
+                    Text(strings.assistantImportNoSkills)
+                  else
+                    for (final skill in definition.skills) ...[
+                      Text(
+                        skill.name,
+                        style: Theme.of(context).textTheme.labelLarge,
+                      ),
+                      SelectableText(skill.body),
+                    ],
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(strings.actionCancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(strings.assistantImportUpdateAction),
+            ),
+          ],
+        ),
+      );
+      if (update != true || !mounted) return;
+      final replacement = definition.toAssistant();
+      setState(() => _loading = true);
+      final saved = await ref
+          .read(assistantProvider.notifier)
+          .refreshRemoteAssistantSource(
+            localId: existing.id,
+            replacement: replacement,
+            remoteVersion: definition.version,
+            remoteFileUrl: remote.fileUrl,
+            remoteFormat: remote.format,
+            remoteSha256: remote.sha256,
+            remoteExtensions: definition.extensions,
+          );
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        if (saved) {
+          _preview = null;
+          _previewUrl = null;
+        }
+        if (!saved) {
+          _error = strings.assistantImportUpdateFailed;
+        }
+      });
+      if (saved) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(strings.assistantImportUpdateAction)),
+        );
+      }
+      return;
+    }
+    setState(() => _loading = true);
+    try {
+      final importedAssistant = definition.toAssistant();
+      final assistant = ref
+          .read(assistantProvider.notifier)
+          .createAssistant(
+            name: importedAssistant.name,
+            description: importedAssistant.description,
+            emoji: importedAssistant.emoji,
+            prompt: importedAssistant.prompt,
+            skills: importedAssistant.skills,
+            skillIds: importedAssistant.skillIds,
+            remoteMetadata: importedAssistant.remoteMetadata,
+            remoteFileUrl: remote.fileUrl,
+            remoteAssistantId: definition.id,
+            remoteVersion: definition.version,
+            remoteFormat: remote.format,
+            remoteSha256: remote.sha256,
+            remoteUpdatePolicy: _subscribedToUpdates ? 'notify' : 'off',
+            remoteExtensions: definition.extensions,
+          );
+      if (mounted) {
+        setState(() => _loading = false);
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(strings.assistantImportAdded)));
+        if (widget.onGoToChat != null) {
+          Navigator.of(context).pop();
+          await widget.onGoToChat!(assistant);
+        }
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = '$error';
+        });
+      }
+    }
+  }
+
+  void _showFormatGuide(BuildContext context) {
+    final strings = AppLocalizations.of(context)!;
+    const example =
+        '---\nschemaVersion: 1\nid: example.tutor\nname: Study tutor\nversion: "1.0.0"\ndescription: Guide students through problems\nemoji: "📚"\nskills:\n  - id: example.hinting\n    name: Hinting\n    description: Give one hint at a time\n    body: |\n      Ask the student to explain their thinking. Give one small hint and wait.\n---\nAsk the student to explain their thinking. Give one hint at a time.';
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(strings.assistantImportFormatTitle),
+        content: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _AssistantFormatGuideStep(
+                number: '1',
+                title: strings.assistantImportStep1Title,
+                description: strings.assistantImportStep1Description,
+              ),
+              const SizedBox(height: 10),
+              _AssistantFormatGuideStep(
+                number: '2',
+                title: strings.assistantImportStep2Title,
+                description: strings.assistantImportStep2Description,
+              ),
+              const SizedBox(height: 10),
+              _AssistantFormatGuideStep(
+                number: '3',
+                title: strings.assistantImportStep3Title,
+                description: strings.assistantImportStep3Description,
+              ),
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const SelectableText(example),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton.icon(
+            onPressed: () {
+              Clipboard.setData(const ClipboardData(text: example));
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(strings.assistantImportExampleCopied)),
+              );
+            },
+            icon: const Icon(Icons.copy),
+            label: Text(strings.assistantImportCopyExample),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(strings.builtInPromptClose),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AssistantFormatGuideStep extends StatelessWidget {
+  final String number;
+  final String title;
+  final String description;
+
+  const _AssistantFormatGuideStep({
+    required this.number,
+    required this.title,
+    required this.description,
+  });
+
+  @override
+  Widget build(BuildContext context) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      CircleAvatar(radius: 13, child: Text(number)),
+      const SizedBox(width: 10),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: Theme.of(context).textTheme.titleSmall),
+            const SizedBox(height: 2),
+            Text(description),
+          ],
+        ),
+      ),
+    ],
+  );
+}
+
+class _DirectAssistantPreview extends StatelessWidget {
+  final DownloadedRemoteAssistant remote;
+  final bool subscribeToUpdates;
+  final ValueChanged<bool> onSubscribeChanged;
+
+  const _DirectAssistantPreview({
+    required this.remote,
+    required this.subscribeToUpdates,
+    required this.onSubscribeChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context)!;
+    final definition = remote.definition;
+    final skills = definition.skills;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: Text(definition.emoji, style: const TextStyle(fontSize: 28)),
+          title: Text(definition.name),
+          subtitle: Text(
+            '${Uri.parse(remote.fileUrl).host} · v${definition.version}',
+          ),
+        ),
+        if (definition.description.isNotEmpty) Text(definition.description),
+        const SizedBox(height: 12),
+        Text(
+          strings.assistantMarketPromptPreview,
+          style: Theme.of(context).textTheme.titleSmall,
+        ),
+        const SizedBox(height: 8),
+        Text(definition.prompt, maxLines: 4, overflow: TextOverflow.ellipsis),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton(
+            onPressed: () => showDialog<void>(
+              context: context,
+              builder: (context) => AlertDialog(
+                title: Text(strings.assistantImportFullPrompt),
+                content: SizedBox(
+                  width: 520,
+                  child: SingleChildScrollView(
+                    child: SelectableText(definition.prompt),
+                  ),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: Text(strings.builtInPromptClose),
+                  ),
+                ],
+              ),
+            ),
+            child: Text(strings.assistantImportSeeFullPrompt),
+          ),
+        ),
+        if (skills.isNotEmpty)
+          ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            title: Text(
+              '${strings.assistantImportSkillsLabel} (${skills.length})',
+            ),
+            children: [
+              for (final skill in skills)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(skill.name),
+                  subtitle: Text(skill.description),
+                  onTap: () => showDialog<void>(
+                    context: context,
+                    builder: (context) => AlertDialog(
+                      title: Text(skill.name),
+                      content: SingleChildScrollView(
+                        child: SelectableText(skill.body),
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.of(context).pop(),
+                          child: Text(strings.builtInPromptClose),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(strings.assistantImportSubscribeTitle),
+          subtitle: Text(strings.assistantImportSubscribeDescription),
+          value: subscribeToUpdates,
+          onChanged: onSubscribeChanged,
+        ),
+      ],
     );
   }
 }

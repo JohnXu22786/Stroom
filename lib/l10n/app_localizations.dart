@@ -454,14 +454,38 @@ abstract class AppLocalizations {
   /// No description provided for @assistantBuiltInTab.
   ///
   /// In en, this message translates to:
-  /// **'Built-in'**
+  /// **'Official assistants'**
   String get assistantBuiltInTab;
 
   /// No description provided for @assistantImportTab.
   ///
   /// In en, this message translates to:
-  /// **'Import'**
+  /// **'Link import'**
   String get assistantImportTab;
+
+  /// No description provided for @assistantMarketLocalTemplates.
+  ///
+  /// In en, this message translates to:
+  /// **'Local templates'**
+  String get assistantMarketLocalTemplates;
+
+  /// No description provided for @assistantImportCurrentSkills.
+  ///
+  /// In en, this message translates to:
+  /// **'Current skills'**
+  String get assistantImportCurrentSkills;
+
+  /// No description provided for @assistantImportNewSkills.
+  ///
+  /// In en, this message translates to:
+  /// **'New skills'**
+  String get assistantImportNewSkills;
+
+  /// No description provided for @assistantImportNoSkills.
+  ///
+  /// In en, this message translates to:
+  /// **'No skills'**
+  String get assistantImportNoSkills;
 
   /// No description provided for @assistantBuiltInHint.
   ///
@@ -22229,6 +22253,222 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Go to chat'**
   String get assistantGoToChat;
+
+  /// No description provided for @assistantMarketAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Assistant added'**
+  String get assistantMarketAdded;
+
+  /// No description provided for @assistantMarketGoToChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to chat'**
+  String get assistantMarketGoToChat;
+
+  /// No description provided for @assistantMarketRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get assistantMarketRetry;
+
+  /// No description provided for @assistantMarketSearchOfficial.
+  ///
+  /// In en, this message translates to:
+  /// **'Search official assistants'**
+  String get assistantMarketSearchOfficial;
+
+  /// No description provided for @assistantMarketRefreshCatalog.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh catalog'**
+  String get assistantMarketRefreshCatalog;
+
+  /// No description provided for @assistantMarketUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Official assistants are unavailable'**
+  String get assistantMarketUnavailable;
+
+  /// No description provided for @assistantMarketNoMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching assistants'**
+  String get assistantMarketNoMatches;
+
+  /// No description provided for @assistantMarketPromptPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Prompt preview'**
+  String get assistantMarketPromptPreview;
+
+  /// No description provided for @assistantMarketAddAssistant.
+  ///
+  /// In en, this message translates to:
+  /// **'Add assistant'**
+  String get assistantMarketAddAssistant;
+
+  /// No description provided for @assistantImportPasteLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste link'**
+  String get assistantImportPasteLink;
+
+  /// No description provided for @assistantImportPasteHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste one assistant HTTPS link, then preview it before adding.'**
+  String get assistantImportPasteHelp;
+
+  /// No description provided for @assistantImportWebLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'The web app supports the official catalog only. Direct links are available on desktop and mobile.'**
+  String get assistantImportWebLimit;
+
+  /// No description provided for @assistantImportPreviewAssistant.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview assistant'**
+  String get assistantImportPreviewAssistant;
+
+  /// No description provided for @assistantImportAlreadyCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'This assistant is already at this version or newer.'**
+  String get assistantImportAlreadyCurrent;
+
+  /// No description provided for @assistantImportReviewUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Review assistant update'**
+  String get assistantImportReviewUpdate;
+
+  /// No description provided for @assistantImportCurrentPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Current prompt'**
+  String get assistantImportCurrentPrompt;
+
+  /// No description provided for @assistantImportNewPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'New prompt'**
+  String get assistantImportNewPrompt;
+
+  /// No description provided for @assistantImportUpdateAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Update'**
+  String get assistantImportUpdateAction;
+
+  /// No description provided for @assistantImportUpdateFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not update assistant. Try again.'**
+  String get assistantImportUpdateFailed;
+
+  /// No description provided for @assistantImportAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Assistant added'**
+  String get assistantImportAdded;
+
+  /// No description provided for @assistantImportFormatGuide.
+  ///
+  /// In en, this message translates to:
+  /// **'View file format example'**
+  String get assistantImportFormatGuide;
+
+  /// No description provided for @assistantImportFormatTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Assistant file format'**
+  String get assistantImportFormatTitle;
+
+  /// No description provided for @assistantImportStep1Title.
+  ///
+  /// In en, this message translates to:
+  /// **'Create the assistant file'**
+  String get assistantImportStep1Title;
+
+  /// No description provided for @assistantImportStep1Description.
+  ///
+  /// In en, this message translates to:
+  /// **'Create one Markdown file for each assistant.'**
+  String get assistantImportStep1Description;
+
+  /// No description provided for @assistantImportStep2Title.
+  ///
+  /// In en, this message translates to:
+  /// **'Publish the HTTPS link'**
+  String get assistantImportStep2Title;
+
+  /// No description provided for @assistantImportStep2Description.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a public HTTPS URL that opens directly to the file contents.'**
+  String get assistantImportStep2Description;
+
+  /// No description provided for @assistantImportStep3Title.
+  ///
+  /// In en, this message translates to:
+  /// **'Publish an update'**
+  String get assistantImportStep3Title;
+
+  /// No description provided for @assistantImportStep3Description.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the URL and id stable. Increase version when you publish a change.'**
+  String get assistantImportStep3Description;
+
+  /// No description provided for @assistantImportExampleCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Example copied'**
+  String get assistantImportExampleCopied;
+
+  /// No description provided for @assistantImportCopyExample.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy example'**
+  String get assistantImportCopyExample;
+
+  /// No description provided for @assistantImportFullPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Full prompt'**
+  String get assistantImportFullPrompt;
+
+  /// No description provided for @assistantImportSeeFullPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'See full prompt'**
+  String get assistantImportSeeFullPrompt;
+
+  /// No description provided for @assistantImportSkillsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Skills'**
+  String get assistantImportSkillsLabel;
+
+  /// No description provided for @assistantImportSubscribeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscribe to assistant updates'**
+  String get assistantImportSubscribeTitle;
+
+  /// No description provided for @assistantImportSubscribeDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Notify me when a new version is available; I will confirm updates.'**
+  String get assistantImportSubscribeDescription;
+
+  /// No description provided for @assistantMarketCachedFailure.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing the cached catalog; refresh failed.'**
+  String get assistantMarketCachedFailure;
 }
 
 class _AppLocalizationsDelegate
