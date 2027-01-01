@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:stroom/pages/llm_param_settings_widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/pages/llm_model_config_shared.dart';
@@ -85,6 +86,13 @@ void main() {
         isTrue,
         reason: 'The title and add action must reflow or fit without overlap.',
       );
+      final row = find.byWidgetPredicate((widget) =>
+          widget is LlmParamSettingRow && widget.title == 'response_mode');
+      tester
+          .widget<IconButton>(
+              find.descendant(of: row, matching: find.byType(IconButton)).first)
+          .onPressed!();
+      await tester.pump();
       final optionHint = strings.providerOptionExampleHint(
         'low, enabled, true, max',
       );
@@ -154,6 +162,13 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     final strings = AppLocalizations.of(tester.element(find.byType(Dialog)))!;
+    final row = find.byWidgetPredicate((widget) =>
+        widget is LlmParamSettingRow && widget.title == 'reasoning_effort');
+    tester
+        .widget<IconButton>(
+            find.descendant(of: row, matching: find.byType(IconButton)).first)
+        .onPressed!();
+    await tester.pump();
     final labels = tester.widgetList<ConstrainedText>(
       find.byType(ConstrainedText),
     );
@@ -165,7 +180,8 @@ void main() {
       labels.map((label) => label.data),
       contains(strings.providerParamDefaultValueLabel),
     );
-    expect(find.byType(TextFormField), findsNWidgets(2));
+    expect(find.descendant(of: row, matching: find.byType(TextFormField)),
+        findsNWidgets(2));
 
     expect(tester.takeException(), isNull);
   });

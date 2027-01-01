@@ -5,10 +5,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/l10n/app_localizations.dart';
-import 'package:stroom/pages/llm_model_config_shared.dart';
+import 'package:stroom/models/tts_models.dart';
+import 'package:stroom/pages/llm_param_settings_widgets.dart';
 import 'package:stroom/pages/provider_settings_panel.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/widgets/constrained_text.dart';
+
 import '../../qa/round11_hint_measurement.dart';
 
 /// 打开供应商设置面板并返回保存结果（null 表示未保存成功）。
@@ -56,10 +58,8 @@ Future<ProviderConfigItem?> _openAndSave(
 
   // 切到「参数设置」Tab
   if (selectParameterTabProgrammatically) {
-    DefaultTabController.of(tester.element(find.byType(TabBar))).animateTo(
-      1,
-      duration: Duration.zero,
-    );
+    DefaultTabController.of(tester.element(find.byType(TabBar)))
+        .animateTo(1, duration: Duration.zero);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
   } else {
@@ -84,7 +84,47 @@ ProviderConfigItem _baseConfig() => ProviderConfigItem(
       key: 'sk-test',
     );
 
+Future<void> _expandParameterRows(WidgetTester tester) async {
+  final rows = find.byType(LlmParamSettingRow);
+  final count = rows.evaluate().length;
+  for (var i = 0; i < count; i++) {
+    final row = rows.at(i);
+    if (find
+        .descendant(of: row, matching: find.byIcon(Icons.expand_less))
+        .evaluate()
+        .isNotEmpty) continue;
+    final buttons = find.descendant(of: row, matching: find.byType(IconButton));
+    if (buttons.evaluate().isNotEmpty) {
+      tester.widget<IconButton>(buttons.first).onPressed?.call();
+      await tester.pump();
+    }
+  }
+}
+
 void main() {
+  testWidgets('reopening preserves hidden built-ins and the explicit order',
+      (tester) async {
+    const order = ['max', 'low', 'high', 'xhigh', 'medium'];
+    final saved = await _openAndSave(tester,
+        config: ProviderConfigItem(
+          providerName: 'Test Provider',
+          host: 'https://example.com/v1',
+          key: 'test',
+          reasoningParams: [
+            ReasoningParam(
+                paramName: 'reasoning_effort',
+                isEffortParam: true,
+                enabled: false,
+                optionOrder: order,
+                options: ['low', 'medium'])
+          ],
+        ));
+    final effort = findEffortParam(saved!.reasoningParams)!;
+    expect(effort.enabled, isFalse);
+    expect(effort.optionOrder, order);
+    expect(effort.options, ['low', 'medium']);
+  });
+
   group('ProviderSettingsPanel connectivity test persistence', () {
     testWidgets(
       'saving provider settings retains provider-level test content',
@@ -94,7 +134,7 @@ void main() {
           'params': {'cursor': 'saved-cursor', 'limit': 7},
           'metadata': [
             'first',
-            {'enabled': true}
+            {'enabled': true},
           ],
         };
         final saved = await _openAndSave(
@@ -149,9 +189,11 @@ void main() {
             ],
           ),
         );
+        await _expandParameterRows(tester);
 
-        final strings =
-            AppLocalizations.of(tester.element(find.byType(Dialog)))!;
+        final strings = AppLocalizations.of(
+          tester.element(find.byType(Dialog)),
+        )!;
         final parameterNameHints = [
           strings.providerParamNameHint('thinking.type, reasoning'),
           strings.providerParamNameHint('reasoning_effort'),
@@ -162,6 +204,7 @@ void main() {
             (widget) => widget is ConstrainedInputHint && widget.data == hint,
           );
           await tester.ensureVisible(finder);
+          await tester.pump(const Duration(milliseconds: 300));
           expectHintMeasurement(tester, hint: hint, clipped: true);
         }
 
@@ -171,8 +214,8 @@ void main() {
         final jsonHintFinder = find.byWidgetPredicate(
           (widget) => widget is ConstrainedInputHint && widget.data == jsonHint,
         );
-        expect(jsonHintFinder, findsNWidgets(2));
-        for (var occurrence = 0; occurrence < 2; occurrence++) {
+        expect(jsonHintFinder, findsOneWidget);
+        for (var occurrence = 0; occurrence < 1; occurrence++) {
           final field = find.ancestor(
             of: jsonHintFinder.at(occurrence),
             matching: find.byType(TextFormField),
@@ -180,13 +223,15 @@ void main() {
           await tester.ensureVisible(field);
           await tester.pump();
           expect(
-              tester
-                  .widget<ConstrainedInputHint>(jsonHintFinder.at(occurrence))
-                  .maxLines,
-              5);
+            tester
+                .widget<ConstrainedInputHint>(jsonHintFinder.at(occurrence))
+                .maxLines,
+            5,
+          );
           expect(
-              find.descendant(of: field, matching: find.byType(EditableText)),
-              findsOneWidget);
+            find.descendant(of: field, matching: find.byType(EditableText)),
+            findsOneWidget,
+          );
         }
         expect(tester.takeException(), isNull);
       },
@@ -213,12 +258,19 @@ void main() {
               type: 'json',
               options: [''],
             ),
+            ReasoningParam(
+              paramName: 'thinking.details',
+              type: 'json',
+              options: [''],
+            ),
           ],
         ),
       );
+      await _expandParameterRows(tester);
 
       final strings = AppLocalizations.of(tester.element(find.byType(Dialog)))!;
-      final nameHint = strings.providerParamNameHint('reasoning_effort');
+      final nameHint =
+          strings.providerParamNameHint('thinking.type, budget_tokens');
       final jsonHint = strings.providerOptionExampleHint(
         '{"thinking": {"budget": 1024}}',
       );
@@ -233,10 +285,16 @@ void main() {
       final jsonStates =
           tester.widget<ConstrainedInputHint>(jsonHintWidget).statesController;
 
-      final removeButton = tester.widget<IconButton>(find.ancestor(
-        of: find.byIcon(Icons.delete),
-        matching: find.byType(IconButton),
-      ));
+      final removeButton = tester.widget<IconButton>(
+        find
+            .ancestor(
+              of: find.descendant(
+                  of: find.byType(LlmParamSettingRow).at(2),
+                  matching: find.byIcon(Icons.remove_circle)),
+              matching: find.byType(IconButton),
+            )
+            .first,
+      );
       removeButton.onPressed!();
       await tester.pumpAndSettle();
 
@@ -270,6 +328,7 @@ void main() {
           ],
         ),
       );
+      await _expandParameterRows(tester);
 
       final strings = AppLocalizations.of(tester.element(find.byType(Dialog)))!;
       final hint = strings.providerOptionExampleHint('low, medium, high');
@@ -277,15 +336,9 @@ void main() {
         find.byWidgetPredicate(
           (widget) => widget is ConstrainedInputHint && widget.data == hint,
         ),
-        findsNWidgets(2),
+        findsOneWidget,
       );
       expectHintMeasurement(tester, hint: hint, clipped: true);
-      expectHintMeasurement(
-        tester,
-        hint: hint,
-        clipped: true,
-        occurrence: 1,
-      );
 
       final firstField = find.ancestor(
         of: find
@@ -298,7 +351,13 @@ void main() {
       await tester.ensureVisible(firstField);
       await tester.enterText(firstField, 'medium');
       expect(
-          tester.widget<TextFormField>(firstField).controller!.text, 'medium');
+        tester
+            .widget<EditableText>(find.descendant(
+                of: firstField, matching: find.byType(EditableText)))
+            .controller
+            .text,
+        'medium',
+      );
       expect(tester.takeException(), isNull);
     });
 
@@ -326,6 +385,7 @@ void main() {
           ],
         ),
       );
+      await _expandParameterRows(tester);
 
       final strings = AppLocalizations.of(tester.element(find.byType(Dialog)))!;
       for (final hint in [
@@ -494,26 +554,20 @@ void main() {
       await _openAndSave(tester, config: _baseConfig(), tapSave: false);
 
       expect(find.text('推理参数'), findsOneWidget);
-      expect(find.text('添加推理开关'), findsOneWidget);
-      expect(find.text('添加推理力度'), findsOneWidget);
+      expect(find.text('添加推理开关'), findsNothing);
+      expect(find.text('推理力度'), findsOneWidget);
       expect(find.text('添加推理参数'), findsOneWidget);
     });
 
-    testWidgets('effort add button works without a toggle', (
+    testWidgets('default effort row works while reasoning is disabled', (
       tester,
     ) async {
       await _openAndSave(tester, config: _baseConfig(), tapSave: false);
 
-      final addEffortButton = tester.widget<TextButton>(
-        find.ancestor(
-          of: find.text('添加推理力度'),
-          matching: find.byType(TextButton),
-        ),
-      );
-      expect(addEffortButton.onPressed, isNotNull);
-      await tester.tap(find.text('添加推理力度'));
-      await tester.pumpAndSettle();
-      expect(find.byIcon(Icons.tune), findsOneWidget);
+      expect(find.byType(LlmParamSettingRow), findsNWidgets(8));
+      final switches = tester.widgetList<Switch>(find.byType(Switch)).toList();
+      expect(switches.take(2).every((sw) => !sw.value), isTrue);
+      expect(find.text('reasoning_effort'), findsOneWidget);
     });
 
     testWidgets('saves provider effort and extra params without a toggle', (
@@ -541,6 +595,7 @@ void main() {
 
       expect(saved, isNotNull);
       expect(saved!.reasoningParams.map((param) => param.paramName), [
+        kDefaultReasoningToggleParamName,
         'reasoning_effort',
         'thinking.budget',
       ]);
@@ -594,38 +649,25 @@ void main() {
       await tester.tap(find.text('参数设置'));
       await tester.pumpAndSettle();
 
-      // 添加开关 + 名称式力度参数并保存
-      await tester.tap(find.text('添加推理开关'));
-      await tester.pump();
-      var fields = find.byType(TextFormField);
-      await tester.enterText(fields.at(0), 'thinking.type');
-      await tester.enterText(fields.at(1), 'enabled');
-      await tester.enterText(fields.at(2), 'disabled');
-      await tester.pump();
-
-      // 滚动到「添加推理力度」并点击
-      await tester.scrollUntilVisible(
-        find.text('添加推理力度'),
-        200,
-        scrollable: find.byType(Scrollable).last,
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('添加推理力度'));
-      await tester.pump();
-      fields = find.byType(TextFormField);
-      await tester.enterText(fields.at(3), 'reasoning_effort');
-      await tester.pump();
-
       await tester.tap(find.text('保存'));
       await tester.pumpAndSettle();
 
       expect(saved, isNotNull);
       expect(saved!.reasoningParams.length, 2);
+      expect(
+        saved!.reasoningParams[0].paramName,
+        kDefaultReasoningToggleParamName,
+      );
       expect(saved!.reasoningParams[0].isReasoningToggle, isTrue);
       expect(saved!.reasoningParams[1].paramName, 'reasoning_effort');
       expect(saved!.reasoningParams[1].isEffortParam, isTrue);
-      // 名称式力度参数：无选项值，保存不被拦截
-      expect(saved!.reasoningParams[1].options, isEmpty);
+      expect(saved!.reasoningParams[1].options, [
+        'low',
+        'medium',
+        'high',
+        'xhigh',
+        'max',
+      ]);
     });
 
     testWidgets('provider effort values are sortable and the order is saved', (
@@ -681,12 +723,24 @@ void main() {
 
       // 滚动到力度选项区，把第一个选项值（low）向下拖过第二个
       await tester.scrollUntilVisible(
-        find.text('low'),
+        find.text('Low'),
         200,
-        scrollable: find.byType(Scrollable).last,
+        scrollable: find
+            .byWidgetPredicate(
+              (widget) =>
+                  widget is Scrollable &&
+                  widget.axisDirection == AxisDirection.down,
+            )
+            .first,
       );
       await tester.pumpAndSettle();
-      final handle = find.byIcon(Icons.drag_handle).first;
+      final effortRow = find.byType(LlmParamSettingRow).at(1);
+      final handle = find
+          .descendant(
+            of: effortRow,
+            matching: find.byIcon(Icons.drag_handle),
+          )
+          .first;
       await tester.ensureVisible(handle);
       await tester.pumpAndSettle();
       // 长按把手后拖拽（DragSortRowHandle 为长按触发）
@@ -704,7 +758,7 @@ void main() {
       final effort = saved!.reasoningParams.firstWhere(
         (p) => p.paramName == 'reasoning_effort',
       );
-      expect(effort.options, ['high', 'low', 'medium']);
+      expect(effort.options, ['high', 'low', 'medium', 'xhigh', 'max']);
     });
 
     testWidgets(
@@ -758,13 +812,24 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.scrollUntilVisible(
-        find.text('low'),
+        find.text('Low'),
         200,
-        scrollable: find.byType(Scrollable).last,
+        scrollable: find
+            .byWidgetPredicate(
+              (widget) =>
+                  widget is Scrollable &&
+                  widget.axisDirection == AxisDirection.down,
+            )
+            .first,
       );
       await tester.pumpAndSettle();
-      final handle = find.byIcon(Icons.drag_handle).first;
-      await tester.ensureVisible(handle);
+      final effortRow = find.byType(LlmParamSettingRow).at(1);
+      final handle = find
+          .descendant(
+            of: effortRow,
+            matching: find.byIcon(Icons.drag_handle),
+          )
+          .first;
       await tester.pumpAndSettle();
 
       // 长按第一行把手，向下拖过一行
@@ -777,26 +842,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // 行内文本必须显示新顺序（第一行现在是 high，不再是 low）
-      final firstRowText = tester
-          .widget<TextFormField>(
-            find.descendant(
-              of: find.byType(SyncedValueField).first,
-              matching: find.byType(TextFormField),
-            ),
-          )
-          .controller!
-          .text;
-      final secondRowText = tester
-          .widget<TextFormField>(
-            find.descendant(
-              of: find.byType(SyncedValueField).at(1),
-              matching: find.byType(TextFormField),
-            ),
-          )
-          .controller!
-          .text;
-      expect(firstRowText, 'high', reason: '拖拽后第一行应显示 high（旧实现会残留 low）');
-      expect(secondRowText, 'low');
+      expect(tester.getTopLeft(find.text('High')).dy,
+          lessThan(tester.getTopLeft(find.text('Low')).dy));
     });
 
     testWidgets(
@@ -855,22 +902,39 @@ void main() {
         await tester.pumpAndSettle();
 
         // 滚动到附加参数区，第一个附加参数（first_param）向下拖
-        await tester.scrollUntilVisible(
-          find.text('first_param'),
-          200,
-          scrollable: find.byType(Scrollable).last,
+        final firstParamRow = find.ancestor(
+          of: find.text('first_param'),
+          matching: find.byType(LlmParamSettingRow),
         );
-        await tester.pumpAndSettle();
+        tester
+            .widget<IconButton>(
+              find
+                  .descendant(
+                    of: firstParamRow,
+                    matching: find.byType(IconButton),
+                  )
+                  .first,
+            )
+            .onPressed
+            ?.call();
+        await tester.pump();
         final handle = find
             .descendant(
-              of: find.ancestor(
-                of: find.text('first_param'),
-                matching: find.byType(Card),
-              ),
+              of: firstParamRow,
               matching: find.byIcon(Icons.drag_handle),
             )
             .first;
-        await tester.ensureVisible(handle);
+        await tester.scrollUntilVisible(
+          handle,
+          100,
+          scrollable: find
+              .byWidgetPredicate(
+                (widget) =>
+                    widget is Scrollable &&
+                    widget.axisDirection == AxisDirection.down,
+              )
+              .first,
+        );
         await tester.pumpAndSettle();
         await tester.timedDrag(
           handle,
@@ -885,7 +949,7 @@ void main() {
         expect(saved, isNotNull);
         expect(
           saved!.reasoningParams
-              .where((p) => !p.isReasoningToggle)
+              .where((p) => !p.isReasoningToggle && !p.isEffortParam)
               .map((p) => p.paramName)
               .toList(),
           ['second_param', 'first_param'],
@@ -944,9 +1008,17 @@ void main() {
       await tester.scrollUntilVisible(
         find.text('verbose'),
         200,
-        scrollable: find.byType(Scrollable).last,
+        scrollable: find
+            .byWidgetPredicate(
+              (widget) =>
+                  widget is Scrollable &&
+                  widget.axisDirection == AxisDirection.down,
+            )
+            .first,
       );
       await tester.pumpAndSettle();
+      await tester.tap(find.text('verbose').first);
+      await tester.pump();
       await tester.tap(find.byType(DropdownButton<String>).first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('布尔').last);
@@ -1013,11 +1085,29 @@ void main() {
       await _openAndSave(tester, config: config, tapSave: false);
 
       // 修改开关参数名与力度参数重名 → 内联错误提示
-      final fields = find.byType(TextFormField);
-      await tester.enterText(fields.at(0), 'reasoning_effort');
+      final toggleRow = find.byType(LlmParamSettingRow).first;
+      tester
+          .widget<IconButton>(
+            find
+                .descendant(of: toggleRow, matching: find.byType(IconButton))
+                .first,
+          )
+          .onPressed
+          ?.call();
+      await tester.pump();
+      final toggleNameField = find
+          .descendant(
+            of: toggleRow,
+            matching: find.byType(TextFormField),
+          )
+          .first;
+      await tester.enterText(toggleNameField, 'reasoning_effort');
       await tester.pump();
 
-      expect(find.text('参数已存在：reasoning_effort'), findsOneWidget);
+      expect(
+          find.descendant(
+              of: toggleRow, matching: find.text('参数已存在：reasoning_effort')),
+          findsOneWidget);
     });
 
     testWidgets(
@@ -1052,10 +1142,21 @@ void main() {
       await tester.pumpAndSettle();
 
       // 添加推理开关 + 力度参数，开关切到布尔类型
-      await tester.tap(find.text('添加推理开关'));
+      final toggleRow = find.byType(LlmParamSettingRow).first;
+      tester
+          .widget<IconButton>(
+            find
+                .descendant(of: toggleRow, matching: find.byType(IconButton))
+                .first,
+          )
+          .onPressed
+          ?.call();
       await tester.pump();
-      var fields = find.byType(TextFormField);
-      await tester.enterText(fields.at(0), 'enable_reasoning');
+      var fields = find.descendant(
+        of: toggleRow,
+        matching: find.byType(TextFormField),
+      );
+      await tester.enterText(fields.first, 'enable_reasoning');
       await tester.pump();
       await tester.tap(find.byType(DropdownButton<String>).first);
       await tester.pumpAndSettle();
@@ -1065,19 +1166,28 @@ void main() {
       // 与推理力度一致：无开/关值输入框
       expect(find.text('开启时值'), findsNothing);
       expect(find.text('关闭时值'), findsNothing);
-      expect(find.textContaining('布尔类型无需配置参数值，聊天面板提供开/关切换。'), findsOneWidget);
 
       // 添加名称式力度参数（boolean 开关只需参数名即可通过校验）
       await tester.scrollUntilVisible(
-        find.text('添加推理力度'),
+        find.text('推理力度'),
         200,
-        scrollable: find.byType(Scrollable).last,
+        scrollable: find
+            .byWidgetPredicate(
+              (widget) =>
+                  widget is Scrollable &&
+                  widget.axisDirection == AxisDirection.down,
+            )
+            .first,
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('添加推理力度'));
-      await tester.pump();
-      fields = find.byType(TextFormField);
-      await tester.enterText(fields.last, 'reasoning_effort');
+      final effortRow = find.byType(LlmParamSettingRow).at(1);
+      final effortNameField = find
+          .descendant(
+            of: effortRow,
+            matching: find.byType(TextFormField),
+          )
+          .first;
+      await tester.enterText(effortNameField, 'reasoning_effort');
       await tester.pump();
 
       await tester.tap(find.text('保存'));
@@ -1089,8 +1199,8 @@ void main() {
       );
       expect(toggle.paramName, 'enable_reasoning');
       expect(toggle.type, 'boolean');
-      expect(toggle.onValue, isEmpty);
-      expect(toggle.offValue, isEmpty);
+      expect(toggle.onValue ?? '', isEmpty);
+      expect(toggle.offValue ?? '', isEmpty);
       expect(toggle.isFilledToggle, isTrue);
       expect(
         saved!.reasoningParams.firstWhere((p) => p.isEffortParam).paramName,

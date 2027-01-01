@@ -1579,7 +1579,8 @@ void main() {
       expect(prefs.getBool('update_accept_pre_release'), false);
     });
 
-    test('preview preference preserves progress and verified installer', () async {
+    test('preview preference preserves progress and verified installer',
+        () async {
       SharedPreferences.setMockInitialValues({});
       final notifier = UpdateNotifier(dio: _createMockDio('v0.2.14'));
       notifier.state = const UpdateState(
@@ -1753,7 +1754,8 @@ void main() {
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     });
 
-    test('verification failure clears the active verification status', () async {
+    test('verification failure clears the active verification status',
+        () async {
       dio.interceptors.add(InterceptorsWrapper(
         onRequest: (options, handler) {
           handler.resolve(
@@ -1794,8 +1796,7 @@ void main() {
       expect(notifier.state.isDownloading, false);
     });
 
-    test(
-        'downloadUpdate completes the package and waits for user installation',
+    test('downloadUpdate completes the package and waits for user installation',
         () async {
       dio.interceptors.add(InterceptorsWrapper(
         onRequest: (options, handler) {
@@ -2295,7 +2296,8 @@ void main() {
       expect(requestCount, 2);
     });
 
-    test('cancelDownload before cleanup completes prevents the request', () async {
+    test('cancelDownload before cleanup completes prevents the request',
+        () async {
       var requestCount = 0;
       dio.interceptors.add(InterceptorsWrapper(
         onRequest: (options, handler) {
@@ -2795,8 +2797,7 @@ void main() {
       expect(notifier.state.latestVersion, '0.2.16');
     });
 
-    test('manual pre-release versions retain skipped releases',
-        () async {
+    test('manual pre-release versions retain skipped releases', () async {
       SharedPreferences.setMockInitialValues({
         'update_skipped_version': '0.2.15-alpha',
       });

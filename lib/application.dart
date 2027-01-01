@@ -239,8 +239,8 @@ class _ApplicationState extends ConsumerState<Application>
             accepted.complete(false);
             return;
           }
-          final attemptId =
-              payload.eventId.substring(0, payload.eventId.length - typeSuffix.length);
+          final attemptId = payload.eventId
+              .substring(0, payload.eventId.length - typeSuffix.length);
           final version = payload.typeLabel.replaceFirst(RegExp(r'^v'), '');
           final notifier = ref.read(updateProvider.notifier);
           var update = ref.read(updateProvider);

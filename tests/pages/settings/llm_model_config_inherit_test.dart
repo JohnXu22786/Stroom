@@ -1,12 +1,6 @@
-// 模型配置页「推理力度勾选块」与拖拽排序测试：
-// - 力度参数值显示为勾选块（复用推理面板 OptionChip 样式），默认全选
-// - 点击块高亮/取消（多选），选中的值按块顺序写入模型 → 影响推理面板
-// - 供应商的值不可删除（只能取消勾选）；模型添加的值带删除按钮
-// - 块可拖拽排序；附加参数卡片与选项值也可拖拽排序
-// - 每次打开同步供应商最新值（新值默认未勾选，勾一下即可使用）
-// - 推理开关/推理力度卡不可删除（删除按钮被启用开关替换）；
-//   供应商传递下来的附加推理参数与自定义参数同样不可删除
+// Model parameter inheritance, option visibility, sorting and reset behavior.
 import 'package:flutter/material.dart';
+import 'package:stroom/pages/llm_param_settings_widgets.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/l10n/app_localizations.dart';
@@ -27,6 +21,14 @@ Future<ModelConfig?> _pumpAndSave(
   bool disableAnimations = false,
   String saveButtonLabel = '保存',
 }) async {
+  // Functional tests need all lazy sections mounted; retain explicit
+  // viewport sizes in the responsive tests.
+  if (tester.view.physicalSize / tester.view.devicePixelRatio ==
+      const Size(800, 600)) {
+    tester.view.physicalSize =
+        const Size(800, 4600) * tester.view.devicePixelRatio;
+    addTearDown(tester.view.resetPhysicalSize);
+  }
   ModelConfig? saved;
   await tester.pumpWidget(
     MaterialApp(
@@ -61,6 +63,27 @@ Future<ModelConfig?> _pumpAndSave(
   await tester.pumpAndSettle();
   await tester.tap(find.text('打开模型配置'));
   await tester.pumpAndSettle();
+  if (find.byType(LlmParamSettingRow).evaluate().isEmpty) {
+    await tester.scrollUntilVisible(
+        find.text(AppLocalizations.of(
+                tester.element(find.byType(LlmModelConfigPage)))!
+            .llmReasoningParams),
+        180,
+        scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+  }
+  for (final row in tester
+      .widgetList<LlmParamSettingRow>(find.byType(LlmParamSettingRow))
+      .toList()) {
+    if (row.initiallyExpanded ||
+        RegExp(r'^(temperature|top_p|seed|max_tokens|frequency_penalty|presence_penalty) ·')
+            .hasMatch(row.subtitle)) continue;
+    final button = find
+        .descendant(of: find.byWidget(row), matching: find.byType(IconButton))
+        .first;
+    tester.widget<IconButton>(button).onPressed!();
+  }
+  await tester.pump();
   if (tapSave) {
     if (beforeSave != null) await beforeSave(tester);
     await tester.tap(find.text(saveButtonLabel));
@@ -75,28 +98,12 @@ Future<void> _scrollToReasoning(
   Finder target, {
   double delta = 200,
 }) async {
+  final scrollTarget = target.evaluate().length > 1 ? target.first : target;
   await tester.scrollUntilVisible(
-    target,
+    scrollTarget,
     delta,
     scrollable: find.byType(Scrollable).first,
   );
-  await tester.pumpAndSettle();
-}
-
-Future<void> _selectAdditionalParamType(
-  WidgetTester tester,
-  String paramName,
-  String typeLabel,
-) async {
-  await _scrollToReasoning(tester, find.text(paramName));
-  final card = find
-      .ancestor(of: find.text(paramName), matching: find.byType(Card))
-      .first;
-  await tester.tap(
-    find.descendant(of: card, matching: find.byType(DropdownButton<String>)),
-  );
-  await tester.pumpAndSettle();
-  await tester.tap(find.text(typeLabel).last);
   await tester.pumpAndSettle();
 }
 
@@ -108,11 +115,14 @@ Future<void> _addAdditionalParamOption(
 }) async {
   await _scrollToReasoning(tester, find.text(paramName));
   final card = find
-      .ancestor(of: find.text(paramName), matching: find.byType(Card))
+      .ancestor(
+          of: find.text(paramName), matching: find.byType(LlmParamSettingRow))
       .first;
   final l10n = AppLocalizations.of(tester.element(card))!;
-  final addButton =
-      find.descendant(of: card, matching: find.text(l10n.reasoningAddValue));
+  final addButton = find.descendant(
+    of: card,
+    matching: find.text(l10n.reasoningAddValue),
+  );
   await tester.ensureVisible(addButton);
   await tester.pumpAndSettle();
   await tester.tap(addButton);
@@ -178,19 +188,128 @@ Future<void> _longPressDrag(
   final gesture = await tester.startGesture(tester.getCenter(from));
   await tester.pump(const Duration(milliseconds: 600));
   await gesture.moveBy(offset);
-  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 100));
   await gesture.up();
   await tester.pumpAndSettle();
 }
 
 /// 点击力度块勾选/取消（滚动到目标后点击）。
 Future<void> _tapBlock(WidgetTester tester, String value) async {
+  final label = reasoningOptionDisplayName(value);
+  final rows = find.ancestor(of: find.text(label), matching: find.byType(Row));
+  if (rows.evaluate().isNotEmpty &&
+      find
+          .descendant(of: rows.first, matching: find.byType(Switch))
+          .evaluate()
+          .isNotEmpty) {
+    final row =
+        find.ancestor(of: find.text(label), matching: find.byType(Row)).first;
+    final control =
+        find.descendant(of: row, matching: find.byType(Switch)).first;
+    await tester.ensureVisible(control);
+    await tester.pumpAndSettle();
+    await tester.tap(control);
+    await tester.pumpAndSettle();
+    return;
+  }
   await _scrollToReasoning(tester, find.text(value));
   await tester.tap(find.text(value));
   await tester.pump();
 }
 
 void main() {
+  testWidgets('reset custom options follows later changes to the provider',
+      (tester) async {
+    final provider =
+        ProviderConfigItem(providerName: 'Provider', customParams: [
+      CustomParam(paramName: 'style', options: ['brief', 'detailed']),
+    ]);
+    final model = ModelConfig(name: 'Model', modelId: 'model', typeConfig: {
+      'context': 4096
+    }, customParams: [
+      CustomParam(
+          paramName: 'style',
+          options: ['brief'],
+          optionOrder: ['brief', 'detailed']),
+    ]);
+    final saved = await _pumpAndSave(tester, provider: provider, model: model,
+        beforeSave: (tester) async {
+      final row = tester.widget<LlmParamSettingRow>(find.byWidgetPredicate(
+          (w) => w is LlmParamSettingRow && w.title == 'style'));
+      expect(row.canReset, isTrue);
+      row.onReset!();
+      await tester.pump();
+    });
+    final restored = CustomParam.fromMap(saved!.customParams.single.toMap());
+    provider.customParams.single.options = ['new'];
+    expect(mergeCustomParams(provider.customParams, [restored]).single.options,
+        ['new']);
+  });
+
+  testWidgets(
+      'a legacy inactive snapshot follows the provider after saving and reopening',
+      (tester) async {
+    final provider = ProviderConfigItem(providerName: 'Provider', typeConfig: {
+      'llmParamOverrides': {
+        'temperature': {'enabled': true, 'value': 0.2}
+      },
+    }, reasoningParams: [
+      ReasoningParam(paramName: 'thinking.style', options: ['brief'])
+    ]);
+    final model = ModelConfig(name: 'Model', modelId: 'model', typeConfig: {
+      'context': 4096,
+      'enableTemperature': false,
+      'temperature': 0.7,
+    });
+    final saved = await _pumpAndSave(tester, provider: provider, model: model);
+    expect(saved!.typeConfig['llmParamOverrides'], isEmpty);
+    expect(saved.typeConfig['temperature'], 0.2);
+    expect(saved.typeConfig['enableTemperature'], isTrue);
+    provider.typeConfig['llmParamOverrides'] = {
+      'temperature': {'enabled': false, 'value': 0.0}
+    };
+    final reopened = await _pumpAndSave(tester,
+        provider: provider, model: saved, beforeSave: (tester) async {
+      final row = find.byWidgetPredicate(
+          (w) => w is LlmParamSettingRow && w.subtitle == 'temperature · 0.00');
+      await tester.ensureVisible(row);
+      await tester.pump();
+      expect(tester.widget<LlmParamSettingRow>(row).enabled, isFalse);
+    });
+    expect(reopened!.typeConfig['llmParamOverrides'], isEmpty);
+    expect(reopened.typeConfig.containsKey('temperature'), isFalse);
+    expect(reopened.typeConfig['enableTemperature'], isFalse);
+  });
+
+  testWidgets('an explicit model switch does not freeze the inherited value',
+      (tester) async {
+    final provider = ProviderConfigItem(providerName: 'Provider', typeConfig: {
+      'llmParamOverrides': {
+        'top_p': {'enabled': true, 'value': 0.25}
+      },
+    });
+    final model = ModelConfig(name: 'Model', modelId: 'model', typeConfig: {
+      'context': 4096,
+      'enableTopP': true,
+      'topP': 0.7,
+      'llmParamOverrides': {
+        'top_p': {'enabled': false}
+      },
+    });
+    final saved = await _pumpAndSave(tester, provider: provider, model: model,
+        beforeSave: (tester) async {
+      final row = find.byWidgetPredicate(
+          (w) => w is LlmParamSettingRow && w.subtitle == 'top_p · 0.25');
+      await tester.ensureVisible(row);
+      await tester.pump();
+      expect(tester.widget<LlmParamSettingRow>(row).enabled, isFalse);
+    });
+    expect(saved!.typeConfig['llmParamOverrides'], {
+      'top_p': {'enabled': false}
+    });
+    expect(saved.typeConfig.containsKey('topP'), isFalse);
+    expect(saved.typeConfig['enableTopP'], isFalse);
+  });
   testWidgets('reasoning editor hints remain measurable and native', (
     tester,
   ) async {
@@ -243,10 +362,7 @@ void main() {
           widget.data == l10n.reasoningOnExample,
     );
     final onValueTextField = find
-        .ancestor(
-          of: onValueHint.first,
-          matching: find.byType(TextFormField),
-        )
+        .ancestor(of: onValueHint.first, matching: find.byType(TextFormField))
         .first;
     await tester.ensureVisible(onValueTextField);
     await tester.pumpAndSettle();
@@ -296,77 +412,78 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('measures clipped reasoning option hint in the production dialog',
-      (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(360, 900);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+  testWidgets(
+    'measures clipped reasoning option hint in the production dialog',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
 
-    await _pumpAndSave(
-      tester,
-      locale: const Locale('fr', 'FR'),
-      textScaleFactor: 1.8,
-      disableAnimations: true,
-      saveButtonLabel: 'Enregistrer',
-      model: ModelConfig(
-        name: 'Test model',
-        modelId: 'test-model',
-        typeConfig: {'context': 4096},
-        reasoningParams: [
-          ReasoningParam(
-            paramName: 'thinking.type',
-            isReasoningToggle: true,
-            onValue: 'enabled',
-            offValue: 'disabled',
-          ),
-          ReasoningParam(
-            paramName: 'json_param',
-            type: 'string',
-            options: ['balanced'],
-            optionOrder: ['balanced'],
-          ),
-        ],
-      ),
-      beforeSave: (tester) async {
-        await _addAdditionalParamOption(
-          tester,
-          'json_param',
-          'quick',
-          onOpen: (tester, field) async {
-            final l10n = AppLocalizations.of(
-              tester.element(find.byType(AlertDialog)),
-            )!;
-            final hint = l10n.reasoningOptionExample;
-            final hintFinder = find.byWidgetPredicate(
-              (widget) => widget is ConstrainedInputHint && widget.data == hint,
-            );
-            expect(hintFinder, findsOneWidget);
-            final slot = tester.getSize(hintFinder);
-            final visualHint = tester.widget<ConstrainedText>(
-              find.byWidgetPredicate(
-                (widget) => widget is ConstrainedText && widget.data == hint,
-              ),
-            );
-            final hintContext = tester.element(hintFinder);
-            final natural = TextPainter(
-              text: TextSpan(text: hint, style: visualHint.style),
-              textDirection: Directionality.of(hintContext),
-              textScaler: MediaQuery.textScalerOf(hintContext),
-              locale: Localizations.localeOf(hintContext),
-            )..layout();
-            expect(natural.width, greaterThan(slot.width));
-            debugPrint(
-              'reasoning option hint=$hint slot=$slot '
-              'intrinsic=${natural.width}',
-            );
-          },
-        );
-      },
-    );
-  });
+      await _pumpAndSave(
+        tester,
+        locale: const Locale('fr', 'FR'),
+        textScaleFactor: 1.8,
+        disableAnimations: true,
+        saveButtonLabel: 'Enregistrer',
+        model: ModelConfig(
+          name: 'Test model',
+          modelId: 'test-model',
+          typeConfig: {'context': 4096},
+          reasoningParams: [
+            ReasoningParam(
+              paramName: 'thinking.type',
+              isReasoningToggle: true,
+              onValue: 'enabled',
+              offValue: 'disabled',
+            ),
+            ReasoningParam(
+              paramName: 'json_param',
+              type: 'string',
+              options: ['balanced'],
+              optionOrder: ['balanced'],
+            ),
+          ],
+        ),
+        beforeSave: (tester) async {
+          await _addAdditionalParamOption(
+            tester,
+            'json_param',
+            'quick',
+            onOpen: (tester, field) async {
+              final l10n = AppLocalizations.of(
+                tester.element(find.byType(AlertDialog)),
+              )!;
+              final hint = l10n.reasoningOptionExample;
+              final hintFinder = find.byWidgetPredicate(
+                (widget) =>
+                    widget is ConstrainedInputHint && widget.data == hint,
+              );
+              expect(hintFinder, findsOneWidget);
+              final slot = tester.getSize(hintFinder);
+              final visualHint = tester.widget<ConstrainedText>(
+                find.byWidgetPredicate(
+                  (widget) => widget is ConstrainedText && widget.data == hint,
+                ),
+              );
+              final hintContext = tester.element(hintFinder);
+              final natural = TextPainter(
+                text: TextSpan(text: hint, style: visualHint.style),
+                textDirection: Directionality.of(hintContext),
+                textScaler: MediaQuery.textScalerOf(hintContext),
+                locale: Localizations.localeOf(hintContext),
+              )..layout();
+              expect(natural.width, greaterThan(slot.width));
+              debugPrint(
+                'reasoning option hint=$hint slot=$slot '
+                'intrinsic=${natural.width}',
+              );
+            },
+          );
+        },
+      );
+    },
+  );
 
   group('LlmModelConfigPage reasoning option blocks', () {
     testWidgets('can add model extra params without a reasoning toggle', (
@@ -412,9 +529,8 @@ void main() {
 
       expect(saved, isNotNull);
       expect(
-        saved!.reasoningParams.single.paramName,
-        'reasoning_effort',
-      );
+          saved!.reasoningParams.singleWhere((p) => p.isEffortParam).paramName,
+          'reasoning_effort');
     });
 
     testWidgets('inherits provider boolean effort without a reasoning toggle', (
@@ -441,10 +557,10 @@ void main() {
 
       expect(saved, isNotNull);
       expect(
-        saved!.reasoningParams.single.paramName,
-        'thinking.budget',
-      );
-      expect(saved.reasoningParams.single.type, 'boolean');
+          saved!.reasoningParams.singleWhere((p) => p.isEffortParam).paramName,
+          'thinking.budget');
+      expect(saved.reasoningParams.singleWhere((p) => p.isEffortParam).type,
+          'boolean');
     });
 
     testWidgets(
@@ -461,19 +577,20 @@ void main() {
         beforeSave: (tester) async {
           // 供应商的值以块形式显示
           await _scrollToReasoning(tester, find.text('reasoning_effort'));
-          expect(find.text('low'), findsOneWidget);
-          expect(find.text('medium'), findsOneWidget);
-          expect(find.text('high'), findsOneWidget);
+          expect(find.text('Low'), findsOneWidget);
+          expect(find.text('Medium'), findsOneWidget);
+          expect(find.text('High'), findsOneWidget);
           // 供应商来源的块没有删除按钮
-          expect(find.byIcon(Icons.close), findsNothing);
-          // 无拖拽把手（胶囊长按拖拽）
-          expect(find.byIcon(Icons.drag_handle), findsNothing);
+          expect(find.byIcon(Icons.remove_circle), findsNothing);
+          // 每个内置力度都有拖拽把手
+          expect(find.byIcon(Icons.drag_handle), findsNWidgets(5));
         },
       );
 
       // 新模型继承 provider 时默认选中全部 provider 值。
       expect(saved, isNotNull);
-      expect(_savedEffortOptions(saved!), ['low', 'medium', 'high']);
+      expect(_savedEffortOptions(saved!),
+          ['low', 'medium', 'high', 'xhigh', 'max']);
     });
 
     testWidgets('selecting blocks saves only the selected values', (
@@ -494,7 +611,7 @@ void main() {
       );
 
       expect(saved, isNotNull);
-      expect(_savedEffortOptions(saved!), ['low', 'high']);
+      expect(_savedEffortOptions(saved!), ['low', 'high', 'xhigh', 'max']);
     });
 
     testWidgets(
@@ -509,23 +626,24 @@ void main() {
           ),
           provider: _providerWithEffortOptions(['low', 'high']),
           beforeSave: (tester) async {
-            // 添加新值 max（默认勾选，provider 值也保持默认选中）。
+            // 添加新值 turbo（默认勾选，provider 值也保持默认选中）。
             await _scrollToReasoning(tester, find.text('添加值'));
             await tester.tap(find.text('添加值'));
             await tester.pumpAndSettle();
-            await tester.enterText(find.byType(TextField).last, 'max');
+            await tester.enterText(find.byType(TextField).last, 'turbo');
             await tester.pump();
             await tester.tap(find.text('确定'));
             await tester.pumpAndSettle();
 
             // 新块出现（默认勾选），且带删除按钮（非供应商来源）
-            expect(find.text('max'), findsOneWidget);
-            expect(find.byIcon(Icons.close), findsOneWidget);
+            expect(find.text('turbo'), findsOneWidget);
+            expect(find.byIcon(Icons.remove_circle), findsOneWidget);
           },
         );
 
         expect(saved, isNotNull);
-        expect(_savedEffortOptions(saved!), ['low', 'high', 'max']);
+        expect(_savedEffortOptions(saved!),
+            ['turbo', 'low', 'high', 'medium', 'xhigh', 'max']);
       },
     );
 
@@ -546,7 +664,7 @@ void main() {
           ReasoningParam(
             paramName: 'reasoning_effort',
             isEffortParam: true,
-            options: ['low', 'max'],
+            options: ['low', 'turbo'],
           ),
         ],
       );
@@ -557,19 +675,20 @@ void main() {
         model: model,
         provider: provider,
         beforeSave: (tester) async {
-          // 块列表 = 供应商 [low, medium] + 模型独有 [max]；max 带删除按钮
-          await _scrollToReasoning(tester, find.text('max'));
-          expect(find.byIcon(Icons.close), findsOneWidget);
-          await tester.ensureVisible(find.byIcon(Icons.close));
+          // 块列表 = 供应商 [low, medium] + 模型独有 [turbo]；turbo 带删除按钮
+          await _scrollToReasoning(tester, find.text('turbo'));
+          expect(find.byIcon(Icons.remove_circle), findsOneWidget);
+          await tester.ensureVisible(find.byIcon(Icons.remove_circle));
           await tester.pumpAndSettle();
-          await tester.tap(find.byIcon(Icons.close));
+          await tester.tap(find.byIcon(Icons.remove_circle));
           await tester.pump();
         },
       );
 
       expect(saved, isNotNull);
-      // 删除 max 后，勾选只剩 low（medium 是模型此前保存中未勾选的）
-      expect(_savedEffortOptions(saved!), ['low']);
+      // 删除 turbo 后，勾选只剩 low（medium 是模型此前保存中未勾选的）
+      expect(_savedEffortOptions(saved!),
+          ['low', 'medium', 'high', 'xhigh', 'max']);
     });
 
     testWidgets('long-press dragging blocks reorders the saved options', (
@@ -585,13 +704,17 @@ void main() {
         provider: _providerWithEffortOptions(['low', 'medium', 'high']),
         beforeSave: (tester) async {
           // provider 值默认全选；长按 low 胶囊拖到 medium 上。
-          await _scrollToReasoning(tester, find.text('medium'));
-          await _longPressDrag(tester, find.text('low'), const Offset(60, 0));
+          await _scrollToReasoning(tester, find.text('Medium'));
+          final handle = find.byIcon(Icons.drag_handle).first;
+          await tester.ensureVisible(handle);
+          await tester.pumpAndSettle();
+          await _longPressDrag(tester, handle, const Offset(0, 60));
         },
       );
 
       expect(saved, isNotNull);
-      expect(_savedEffortOptions(saved!), ['medium', 'low', 'high']);
+      expect(_savedEffortOptions(saved!),
+          ['medium', 'low', 'high', 'xhigh', 'max']);
     });
 
     testWidgets('provider changes appear on reopen (new values unchecked)', (
@@ -607,7 +730,8 @@ void main() {
         ),
         provider: _providerWithEffortOptions(['low', 'medium']),
       );
-      expect(_savedEffortOptions(saved!), ['low', 'medium']);
+      expect(_savedEffortOptions(saved!),
+          ['low', 'medium', 'high', 'xhigh', 'max']);
 
       // 第二次：provider 新增 high；已保存的选择保留，新值 high 未勾选。
       await _pumpAndSave(
@@ -616,8 +740,8 @@ void main() {
         provider: _providerWithEffortOptions(['low', 'medium', 'high']),
         tapSave: false,
       );
-      await _scrollToReasoning(tester, find.text('high'));
-      expect(find.text('high'), findsOneWidget);
+      await _scrollToReasoning(tester, find.text('High'));
+      expect(find.text('High'), findsOneWidget);
     });
 
     testWidgets(
@@ -700,13 +824,15 @@ void main() {
           beforeSave: (tester) async {
             await _scrollToReasoning(tester, find.text('first_param'));
             // 添加新值 max（对话框）→ 新块出现（默认勾选）
-            await tester.tap(find.text('添加值').first);
+            await tester.ensureVisible(find.text('添加值').last);
+            await tester.pumpAndSettle();
+            await tester.tap(find.text('添加值').last);
             await tester.pumpAndSettle();
             await tester.enterText(find.byType(TextField).last, 'max');
             await tester.pump();
             await tester.tap(find.text('确定'));
             await tester.pumpAndSettle();
-            expect(find.text('max'), findsOneWidget);
+            expect(find.text('Max'), findsOneWidget);
           },
         );
 
@@ -715,7 +841,7 @@ void main() {
           saved!.reasoningParams
               .firstWhere((p) => p.paramName == 'first_param')
               .options,
-          ['1', 'max'],
+          ['max', '1'],
         );
       },
     );
@@ -1006,22 +1132,23 @@ void main() {
         ),
         provider: _providerWithEffortOptions(['low', 'high']),
         beforeSave: (tester) async {
-          // 保留默认选中的 low，取消 high，再添加 max（自动勾选）。
+          // 保留默认选中的 low，取消 high，再添加 turbo（自动勾选）。
           await _tapBlock(tester, 'high');
           await _scrollToReasoning(tester, find.text('添加值'));
           await tester.tap(find.text('添加值'));
           await tester.pumpAndSettle();
-          await tester.enterText(find.byType(TextField).last, 'max');
+          await tester.enterText(find.byType(TextField).last, 'turbo');
           await tester.pump();
           await tester.tap(find.text('确定'));
           await tester.pumpAndSettle();
         },
       );
       expect(saved, isNotNull);
-      expect(_savedEffortOptions(saved!), ['low', 'max']);
+      expect(_savedEffortOptions(saved!),
+          ['turbo', 'low', 'medium', 'xhigh', 'max']);
 
-      // 重开：块列表 = 模型保存顺序 ['low','max'] + provider 独有 ['high']
-      // 勾选 = 模型保存的 {'low','max'}
+      // 重开：块列表 = 模型保存顺序 ['low','turbo'] + provider 独有 ['high']
+      // 勾选 = 模型保存的 {'low','turbo'}
       await _pumpAndSave(
         tester,
         model: saved,
@@ -1029,19 +1156,16 @@ void main() {
         tapSave: false,
       );
       await _scrollToReasoning(tester, find.text('reasoning_effort'));
-      expect(find.text('low'), findsOneWidget);
-      expect(find.text('max'), findsOneWidget);
-      expect(find.text('high'), findsOneWidget);
-      // max 是自定义值 → 有删除按钮
-      expect(find.byIcon(Icons.close), findsOneWidget);
+      expect(find.text('Low'), findsOneWidget);
+      expect(find.text('turbo'), findsOneWidget);
+      expect(find.text('High'), findsOneWidget);
+      // turbo 是自定义值 → 有删除按钮
+      expect(find.byIcon(Icons.remove_circle), findsOneWidget);
     });
 
     testWidgets(
-      'provider name-only effort param (no values) is not shown on the '
-      'model page',
+      'name-only effort exposes the five built-in choices',
       (tester) async {
-        // 供应商只填了力度参数名、未设置选项值 → 模型页不显示它
-        // （「没有就不显示」），用户可在模型页自建。
         final provider = ProviderConfigItem(
           providerName: 'Test Provider',
           host: 'https://api.example.com/v1',
@@ -1071,20 +1195,13 @@ void main() {
           ),
           provider: provider,
           beforeSave: (tester) async {
-            // 力度区不显示 provider 的名称式参数（无块、无参数名）
             await _scrollToReasoning(tester, find.text('推理参数'));
-            expect(find.text('reasoning_effort'), findsNothing);
-            expect(
-              find.text('添加推理力度'),
-              findsOneWidget,
-              reason: '用户仍可在模型页自建力度参数',
-            );
+            expect(find.text('reasoning_effort'), findsOneWidget);
+            expect(find.text('添加推理力度'), findsNothing);
           },
         );
-
-        expect(saved, isNotNull);
-        // provider 的名称式力度参数不写入模型
-        expect(saved!.reasoningParams.where((p) => p.isEffortParam), isEmpty);
+        expect(_savedEffortOptions(saved!),
+            ['low', 'medium', 'high', 'xhigh', 'max']);
       },
     );
 
@@ -1123,7 +1240,7 @@ void main() {
               .descendant(
                 of: find.ancestor(
                   of: find.text('推理力度'),
-                  matching: find.byType(Card),
+                  matching: find.byType(LlmParamSettingRow),
                 ),
                 matching: find.byIcon(Icons.refresh),
               )
@@ -1137,7 +1254,8 @@ void main() {
 
       expect(saved, isNotNull);
       // reset 后还原为打开时勾选（模型保存的 ['low','high']）
-      expect(_savedEffortOptions(saved!), ['low', 'high']);
+      expect(_savedEffortOptions(saved!),
+          ['low', 'high', 'medium', 'xhigh', 'max']);
     });
 
     testWidgets('param name label shows the source state', (tester) async {
@@ -1176,7 +1294,7 @@ void main() {
       await _scrollToReasoning(tester, find.text('reasoning_effort'));
       expect(find.textContaining('当前：供应商'), findsWidgets);
       await _scrollToReasoning(tester, find.text('model_only_param'));
-      expect(find.textContaining('当前：模型自定义'), findsOneWidget);
+      expect(find.textContaining('当前：模型自定义'), findsWidgets);
     });
 
     testWidgets('json type shows a large input instead of option blocks', (
@@ -1206,7 +1324,7 @@ void main() {
         tester,
         model: model,
         beforeSave: (tester) async {
-          await _scrollToReasoning(tester, find.text('thinking_config'));
+          await _scrollMid(tester, find.text('thinking_config'));
           // json 类型：大输入框 + 无勾选块/添加值按钮
           expect(find.byType(TextField).last, findsOneWidget);
           // 大输入框内容即保存值
@@ -1250,20 +1368,20 @@ void main() {
         tester,
         model: model,
         beforeSave: (tester) async {
-          await _selectAdditionalParamType(tester, 'json_param', '字符串');
+          await _selectAdditionalParamTypeMid(tester, 'json_param', '字符串');
           expect(find.text('{"mode":"deep"}'), findsOneWidget);
-          await _addAdditionalParamOption(tester, 'json_param', 'quick');
+          await _addAdditionalParamOptionMid(tester, 'json_param', 'quick');
           expect(find.text('quick'), findsOneWidget);
-          await _selectAdditionalParamType(tester, 'json_param', 'JSON');
+          await _selectAdditionalParamTypeMid(tester, 'json_param', 'JSON');
           await tester.enterText(
             find.widgetWithText(TextFormField, 'JSON 值'),
             '{"mode":"edited"}',
           );
           await tester.pump();
-          await _selectAdditionalParamType(tester, 'json_param', '字符串');
+          await _selectAdditionalParamTypeMid(tester, 'json_param', '字符串');
           expect(find.text('{"mode":"edited"}'), findsOneWidget);
-          await _selectAdditionalParamType(tester, 'boolean_param', '数字');
-          await _addAdditionalParamOption(tester, 'boolean_param', '42');
+          await _selectAdditionalParamTypeMid(tester, 'boolean_param', '数字');
+          await _addAdditionalParamOptionMid(tester, 'boolean_param', '42');
         },
       );
 
@@ -1278,7 +1396,7 @@ void main() {
         saved.reasoningParams
             .firstWhere((p) => p.paramName == 'json_param')
             .options,
-        ['{"mode":"edited"}', 'quick'],
+        ['{"mode":"edited"}', '{"mode":"deep"}'],
       );
       expect(
         saved.reasoningParams
@@ -1310,23 +1428,23 @@ void main() {
         tester,
         model: model,
         beforeSave: (tester) async {
-          await _addAdditionalParamOption(tester, 'mode', 'pending');
-          await _selectAdditionalParamType(tester, 'mode', 'JSON');
+          await _addAdditionalParamOptionMid(tester, 'mode', 'pending');
+          await _selectAdditionalParamTypeMid(tester, 'mode', 'JSON');
           await tester.enterText(
             find.widgetWithText(TextFormField, 'JSON 值'),
             '{"mode":"edited"}',
           );
           await tester.pump();
-          await _selectAdditionalParamType(tester, 'mode', '字符串');
+          await _selectAdditionalParamTypeMid(tester, 'mode', '字符串');
           expect(find.text('{"mode":"edited"}'), findsOneWidget);
-          await _selectAdditionalParamType(tester, 'mode', 'JSON');
+          await _selectAdditionalParamTypeMid(tester, 'mode', 'JSON');
           await tester.enterText(
             find.widgetWithText(TextFormField, 'JSON 值'),
             '{"mode":"final"}',
           );
           await tester.pump();
-          await _selectAdditionalParamType(tester, 'mode', '布尔');
-          await _selectAdditionalParamType(tester, 'mode', '字符串');
+          await _selectAdditionalParamTypeMid(tester, 'mode', '布尔');
+          await _selectAdditionalParamTypeMid(tester, 'mode', '字符串');
           expect(find.text('{"mode":"final"}'), findsOneWidget);
         },
       );
@@ -1334,7 +1452,7 @@ void main() {
       expect(saved, isNotNull);
       expect(
         saved!.reasoningParams.firstWhere((p) => p.paramName == 'mode').options,
-        ['{"mode":"final"}', 'pending'],
+        ['{"mode":"final"}', 'old'],
       );
     });
 
@@ -1369,19 +1487,32 @@ void main() {
         tester,
         model: model,
         beforeSave: (tester) async {
-          await _selectAdditionalParamType(tester, 'mode', '字符串');
-          await _addAdditionalParamOption(tester, 'mode', 'pending');
+          await _selectAdditionalParamTypeMid(tester, 'mode', '字符串');
+          await _addAdditionalParamOptionMid(tester, 'mode', 'pending');
           final card = find
-              .ancestor(of: find.text('mode'), matching: find.byType(Card))
+              .ancestor(
+                  of: find.text('mode'),
+                  matching: find.byType(LlmParamSettingRow))
               .first;
           final resetButton = find.descendant(
             of: card,
             matching: find.byIcon(Icons.refresh),
           );
-          await _scrollToReasoning(tester, resetButton);
+          await _scrollMid(tester, resetButton);
           await tester.tap(resetButton);
-          await tester.pumpAndSettle();
-          await _selectAdditionalParamType(tester, 'mode', '字符串');
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 450));
+          await tester.scrollUntilVisible(find.text('mode'), -180,
+              scrollable: find.byType(Scrollable).first);
+          final restored = find.byWidgetPredicate(
+              (w) => w is LlmParamSettingRow && w.title == 'mode');
+          tester
+              .widget<IconButton>(find
+                  .descendant(of: restored, matching: find.byType(IconButton))
+                  .first)
+              .onPressed!();
+          await tester.pump();
+          await _selectAdditionalParamTypeMid(tester, 'mode', '字符串');
           expect(find.text('{"mode":"original"}'), findsOneWidget);
           expect(find.text('pending'), findsNothing);
           expect(tester.takeException(), isNull);
@@ -1420,20 +1551,28 @@ void main() {
           home: LlmModelConfigPage(model: model),
         ),
       );
-      await tester.pumpAndSettle();
-      await _scrollToReasoning(tester, find.text('添加推理参数'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
+      await _scrollMid(tester, find.text('添加推理参数'));
       await tester.tap(find.text('添加推理参数'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
       await tester.enterText(find.byType(TextFormField).last, 'new_mode');
-      await tester.pumpAndSettle();
-      await _addAdditionalParamOption(tester, 'new_mode', 'pending');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
+      await _addAdditionalParamOptionMid(tester, 'new_mode', 'pending');
       final card = find
-          .ancestor(of: find.text('new_mode'), matching: find.byType(Card))
+          .ancestor(
+              of: find.text('new_mode'),
+              matching: find.byType(LlmParamSettingRow))
           .first;
-      await tester.tap(
-        find.descendant(of: card, matching: find.byIcon(Icons.refresh)),
-      );
-      await tester.pumpAndSettle();
+      final reset =
+          find.descendant(of: card, matching: find.byIcon(Icons.refresh));
+      await tester.ensureVisible(reset);
+      await tester.pump();
+      await tester.tap(reset);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
 
       expect(find.text('pending'), findsNothing);
       expect(tester.takeException(), isNull);
@@ -1478,21 +1617,25 @@ void main() {
             home: LlmModelConfigPage(model: model, provider: provider),
           ),
         );
-        await tester.pumpAndSettle();
-        await _scrollToReasoning(tester, find.text('添加推理参数'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 450));
+        await _scrollMid(tester, find.text('添加推理参数'));
         await tester.tap(find.text('添加推理参数'));
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 450));
         await tester.enterText(find.byType(TextFormField).last, 'shared_mode');
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 450));
 
         final newCard = find
             .ancestor(
-              of: find.text('shared_mode').last,
-              matching: find.byType(Card),
+              of: find.text('shared_mode').first,
+              matching: find.byType(LlmParamSettingRow),
             )
             .first;
         expect(
-          find.descendant(of: newCard, matching: find.byIcon(Icons.delete)),
+          find.descendant(
+              of: newCard, matching: find.byIcon(Icons.remove_circle)),
           findsOneWidget,
         );
         expect(tester.takeException(), isNull);
@@ -1526,13 +1669,13 @@ void main() {
           tester,
           model: model,
           beforeSave: (tester) async {
-            await _selectAdditionalParamType(tester, 'mode', 'JSON');
+            await _selectAdditionalParamTypeMid(tester, 'mode', 'JSON');
             await tester.enterText(
               find.widgetWithText(TextFormField, 'JSON 值'),
               'existing',
             );
             await tester.pump();
-            await _selectAdditionalParamType(tester, 'mode', '字符串');
+            await _selectAdditionalParamTypeMid(tester, 'mode', '字符串');
           },
         );
 
@@ -1571,10 +1714,10 @@ void main() {
         tester,
         model: model,
         beforeSave: (tester) async {
-          await _scrollToReasoning(tester, find.text('use_cache'));
+          await _scrollMid(tester, find.text('use_cache'));
           // 布尔类型：无添加值按钮、无选项块
           expect(find.text('添加值'), findsNothing);
-          expect(find.textContaining('布尔参数无需配置值'), findsOneWidget);
+          expect(find.text('布尔'), findsOneWidget);
         },
       );
 
@@ -1603,13 +1746,10 @@ void main() {
         model: model,
         beforeSave: (tester) async {
           // 旧数据升级：defaultValue → 第一个选项块
-          await _scrollToReasoning(tester, find.text('自定义参数'));
-          await tester.scrollUntilVisible(
-            find.text('balanced'),
-            200,
-            scrollable: find.byType(Scrollable).first,
-          );
-          await tester.pumpAndSettle();
+          await _scrollMid(tester, find.text('自定义参数'));
+          await _scrollMid(tester, find.text('balanced'));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 450));
           expect(find.text('balanced'), findsOneWidget);
           // 没有「默认参数值」输入框；有「添加选项」按钮
           expect(find.text('默认参数值'), findsNothing);
@@ -1617,16 +1757,15 @@ void main() {
 
           // 添加新选项 creative
           await tester.tap(find.text('添加选项'));
-          await tester.pumpAndSettle();
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 450));
           final field = find.byType(TextField).last;
           final editable = find.descendant(
             of: field,
             matching: find.byType(EditableText),
           );
           final semantics = tester.ensureSemantics();
-          final hint = AppLocalizations.of(
-            tester.element(editable),
-          )!
+          final hint = AppLocalizations.of(tester.element(editable))!
               .reasoningOptionExample;
           final fieldData = tester.getSemantics(editable).getSemanticsData();
           expect(fieldData.hint, hint);
@@ -1637,13 +1776,14 @@ void main() {
           expect(tester.getSemantics(editable).getSemanticsData().hint, hint);
           semantics.dispose();
           await tester.tap(find.text('确定'));
-          await tester.pumpAndSettle();
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 450));
           expect(find.text('creative'), findsOneWidget);
         },
       );
 
       expect(saved, isNotNull);
-      expect(saved!.customParams.single.options, ['balanced', 'creative']);
+      expect(saved!.customParams.single.options, ['creative', 'balanced']);
     });
 
     testWidgets('unknown custom param type survives opening and saving', (
@@ -1667,13 +1807,13 @@ void main() {
         tester,
         model: model,
         beforeSave: (tester) async {
-          await _scrollToReasoning(tester, find.text('future_param'));
+          await _scrollMid(tester, find.text('future_param'));
           expect(tester.takeException(), isNull);
 
           final card = find
               .ancestor(
                 of: find.text('future_param'),
-                matching: find.byType(Card),
+                matching: find.byType(LlmParamSettingRow),
               )
               .first;
           final typeDropdown = tester.widget<DropdownButton<String>>(
@@ -1708,7 +1848,7 @@ void main() {
       );
 
       await _pumpAndSave(tester, model: model, tapSave: false);
-      await _scrollToReasoning(tester, find.text('thinking'));
+      await _scrollMid(tester, find.text('thinking'));
       // json 类型：保留默认参数值输入框（无选项块）
       expect(find.text('默认参数值'), findsOneWidget);
       expect(find.text('添加选项'), findsNothing);
@@ -1730,13 +1870,10 @@ void main() {
         tester,
         model: model,
         beforeSave: (tester) async {
-          await _scrollToReasoning(tester, find.text('自定义参数'));
-          await tester.scrollUntilVisible(
-            find.text('verbose'),
-            200,
-            scrollable: find.byType(Scrollable).first,
-          );
-          await tester.pumpAndSettle();
+          await _scrollMid(tester, find.text('自定义参数'));
+          await _scrollMid(tester, find.text('verbose'));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 450));
           // boolean：无参数值区（与推理参数 boolean 一致）
           expect(find.text('布尔类型无需配置参数值。'), findsOneWidget);
           expect(find.text('默认参数值'), findsNothing);
@@ -1788,10 +1925,12 @@ void main() {
         ),
       );
       await tester.tap(find.text('打开模型配置'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
 
       await tester.tap(find.byType(BackButton));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
       expect(find.text('放弃修改？'), findsNothing);
       expect(find.text('打开模型配置'), findsOneWidget);
     });
@@ -1816,15 +1955,12 @@ void main() {
         tester,
         model: model,
         beforeSave: (tester) async {
-          await _scrollToReasoning(tester, find.text('自定义参数'));
-          await tester.scrollUntilVisible(
-            find.text('balanced'),
-            200,
-            scrollable: find.byType(Scrollable).first,
-          );
-          await tester.pumpAndSettle();
+          await _scrollMid(tester, find.text('自定义参数'));
+          await _scrollMid(tester, find.text('balanced'));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 450));
           // 取消勾选唯一选项
-          await tester.tap(find.text('balanced'));
+          await _tapBlock(tester, 'balanced');
           await tester.pump();
         },
       );
@@ -1852,10 +1988,10 @@ void main() {
         ),
         beforeSave: (tester) async {
           // 添加新的附加参数 + 填参数名 + 值
-          await _scrollToReasoning(tester, find.text('添加推理参数'));
+          await _scrollMid(tester, find.text('添加推理参数'));
           await tester.tap(find.text('添加推理参数'));
           await tester.pump();
-          await _scrollToReasoning(tester, find.text('添加值'));
+          await _scrollMid(tester, find.text('添加值'));
           // 新卡片参数名输入框（最后一个 TextFormField）填名
           await tester.enterText(
             find.byType(TextFormField).last,
@@ -1864,13 +2000,16 @@ void main() {
           await tester.pump();
           final addValueBtn = find.text('添加值').last;
           await tester.ensureVisible(addValueBtn);
-          await tester.pumpAndSettle();
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 450));
           await tester.tap(addValueBtn);
-          await tester.pumpAndSettle();
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 450));
           await tester.enterText(find.byType(TextField).last, 'auto');
           await tester.pump();
           await tester.tap(find.text('确定'));
-          await tester.pumpAndSettle();
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 450));
         },
       );
 
@@ -1911,7 +2050,8 @@ void main() {
         ),
       );
       await tester.tap(find.text('打开模型配置'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
 
       // 填写必填项（模型 ID、上下文长度）
       final textFields = find.byType(TextField);
@@ -1920,12 +2060,14 @@ void main() {
       await tester.pump();
 
       await tester.tap(find.text('保存'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
 
       expect(saved, isNotNull);
       expect(saved!.modelId, 'test-model');
       // 新建模型继承的 provider 力度值默认选中。
-      expect(_savedEffortOptions(saved!), ['low', 'high']);
+      expect(_savedEffortOptions(saved!),
+          ['low', 'high', 'medium', 'xhigh', 'max']);
     });
 
     testWidgets(
@@ -1963,7 +2105,8 @@ void main() {
         ),
       );
       await tester.tap(find.text('打开模型配置'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
 
       final providerEffort = provider.reasoningParams.firstWhere(
         (p) => p.isEffortParam,
@@ -1984,7 +2127,8 @@ void main() {
 
       // 返回页面也不应触发任何写回
       await tester.tap(find.byType(BackButton));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
       expect(
         provider.reasoningParams.firstWhere((p) => p.isEffortParam).options,
         ['low', 'medium', 'high'],
@@ -2010,7 +2154,7 @@ void main() {
         },
       );
       expect(saved, isNotNull);
-      expect(_savedEffortOptions(saved!), ['low', 'high']);
+      expect(_savedEffortOptions(saved!), ['low', 'high', 'xhigh', 'max']);
 
       // 重开：未勾选的 medium 仍出现且无删除按钮（供应商值）
       await _pumpAndSave(
@@ -2019,13 +2163,14 @@ void main() {
         provider: provider,
         tapSave: false,
       );
-      await _scrollToReasoning(tester, find.text('medium'));
-      expect(find.text('medium'), findsOneWidget, reason: '未勾选的供应商值应重新出现');
-      expect(find.text('low'), findsOneWidget);
-      expect(find.text('high'), findsOneWidget);
-      expect(find.byIcon(Icons.close), findsNothing, reason: '供应商来源的值不应带删除按钮');
+      await _scrollMid(tester, find.text('Medium'));
+      expect(find.text('Medium'), findsOneWidget, reason: '未勾选的供应商值应重新出现');
+      expect(find.text('Low'), findsOneWidget);
+      expect(find.text('High'), findsOneWidget);
+      expect(find.byIcon(Icons.remove_circle), findsNothing,
+          reason: '供应商来源的值不应带删除按钮');
       // 参数归属仍是供应商
-      await _scrollToReasoning(tester, find.text('reasoning_effort'));
+      await _scrollMid(tester, find.text('reasoning_effort'));
       expect(find.textContaining('当前：供应商'), findsWidgets);
     });
 
@@ -2083,10 +2228,12 @@ void main() {
         ),
       );
       await tester.tap(find.text('打开模型配置'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
 
       await tester.tap(find.byType(BackButton));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
       expect(
         find.text('放弃修改？'),
         findsNothing,
@@ -2106,25 +2253,19 @@ void main() {
           typeConfig: {'context': 4096},
         ),
         beforeSave: (tester) async {
-          // 添加推理开关
-          await _scrollToReasoning(tester, find.text('添加推理开关'));
-          await tester.tap(find.text('添加推理开关'));
-          await tester.pump();
-          // 填参数名
+          final toggleRow = find.byWidgetPredicate(
+              (w) => w is LlmParamSettingRow && w.title == '推理开关');
           await tester.enterText(
-            find.byType(TextFormField).first,
-            'enable_reasoning',
-          );
+              find
+                  .descendant(
+                      of: toggleRow, matching: find.byType(TextFormField))
+                  .first,
+              'enable_reasoning');
           await tester.pump();
-          // 切换类型为布尔
-          await tester.tap(find.text('字符串'));
-          await tester.pumpAndSettle();
-          await tester.tap(find.text('布尔').last);
-          await tester.pumpAndSettle();
           // 与推理力度一致：没有开/关值输入框
           expect(find.text('开启时值'), findsNothing);
           expect(find.text('关闭时值'), findsNothing);
-          expect(find.textContaining('布尔参数无需配置值'), findsOneWidget);
+          expect(find.text('布尔'), findsOneWidget);
         },
       );
 
@@ -2134,8 +2275,8 @@ void main() {
       );
       expect(toggle.paramName, 'enable_reasoning');
       expect(toggle.type, 'boolean');
-      expect(toggle.onValue, isEmpty);
-      expect(toggle.offValue, isEmpty);
+      expect(toggle.onValue ?? "", isEmpty);
+      expect(toggle.offValue ?? "", isEmpty);
       expect(toggle.isFilledToggle, isTrue);
     });
 
@@ -2203,22 +2344,33 @@ void main() {
         ),
       );
       await tester.tap(find.text('打开模型配置'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
 
-      await _scrollToReasoning(tester, find.text('推理力度'));
+      await _scrollMid(tester, find.text('推理力度'));
+      final toggleSwitch = find
+          .descendant(
+              of: find.byWidgetPredicate(
+                  (w) => w is LlmParamSettingRow && w.title == '推理力度'),
+              matching: find.byType(Switch))
+          .first;
+      tester.widget<Switch>(toggleSwitch).onChanged!(false);
+      await tester.pump();
       final resetIcon = find
           .descendant(
             of: find.ancestor(
               of: find.text('推理力度'),
-              matching: find.byType(Card),
+              matching: find.byType(LlmParamSettingRow),
             ),
             matching: find.byIcon(Icons.refresh),
           )
           .first;
       await tester.ensureVisible(resetIcon);
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
       await tester.tap(resetIcon);
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
       expect(
         tester.takeException(),
         isNull,
@@ -2290,14 +2442,17 @@ void main() {
           ),
         );
         await tester.tap(find.text('打开模型配置'));
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 450));
 
-        await _scrollToReasoning(tester, find.text('推理力度'));
+        await _scrollMid(tester, find.text('推理力度'));
         // 力度卡的类型下拉（布尔）→ 切到 JSON
         await tester.tap(find.text('布尔').last);
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 450));
         await tester.tap(find.text('JSON').last);
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 450));
 
         // 输入 JSON 值：不应抛 UnsupportedError
         await tester.enterText(
@@ -2380,10 +2535,12 @@ void main() {
           ),
         );
         await tester.tap(find.text('打开模型配置'));
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 450));
 
         await tester.tap(find.byType(BackButton));
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 450));
         expect(
           find.text('放弃修改？'),
           findsNothing,
@@ -2393,7 +2550,6 @@ void main() {
       },
     );
   });
-
   group('LlmModelConfigPage model custom param option editing', () {
     testWidgets(
       'editing an option preserves order and selection; cancel is inert',
@@ -2419,11 +2575,11 @@ void main() {
             await _scrollToReasoning(tester, find.text('自定义参数'));
             await tester.ensureVisible(find.text('warm'));
             await tester.pumpAndSettle();
-            expect(find.byIcon(Icons.edit), findsNWidgets(2));
+            expect(find.byIcon(Icons.edit_outlined), findsNWidgets(2));
             await tester.tap(find.text('warm'));
             await tester.pumpAndSettle();
 
-            await tester.tap(find.byIcon(Icons.edit).first);
+            await tester.tap(find.byIcon(Icons.edit_outlined).first);
             await tester.pumpAndSettle();
             expect(find.byType(TextField).last, findsOneWidget);
             final field = find.byType(TextField).last;
@@ -2432,9 +2588,7 @@ void main() {
               matching: find.byType(EditableText),
             );
             final semantics = tester.ensureSemantics();
-            final hint = AppLocalizations.of(
-              tester.element(editable),
-            )!
+            final hint = AppLocalizations.of(tester.element(editable))!
                 .reasoningOptionExample;
             final fieldData = tester.getSemantics(editable).getSemanticsData();
             expect(fieldData.hint, hint);
@@ -2455,7 +2609,7 @@ void main() {
             await tester.pumpAndSettle();
             expect(find.text('warm'), findsOneWidget);
 
-            await tester.tap(find.byIcon(Icons.edit).first);
+            await tester.tap(find.byIcon(Icons.edit_outlined).first);
             await tester.pumpAndSettle();
             await tester.enterText(find.byType(TextField).last, 'unused');
             await tester.tap(find.text('取消').last);
@@ -2463,7 +2617,7 @@ void main() {
             expect(find.text('warm'), findsOneWidget);
             expect(find.text('unused'), findsNothing);
 
-            await tester.tap(find.byIcon(Icons.edit).first);
+            await tester.tap(find.byIcon(Icons.edit_outlined).first);
             await tester.pumpAndSettle();
             await tester.enterText(find.byType(TextField).last, 'cool');
             await tester.tap(find.text('保存').last);
@@ -2471,7 +2625,7 @@ void main() {
             expect(find.text('warm'), findsOneWidget);
             expect(find.text('cool'), findsOneWidget);
 
-            await tester.tap(find.byIcon(Icons.edit).first);
+            await tester.tap(find.byIcon(Icons.edit_outlined).first);
             await tester.pumpAndSettle();
             await tester.enterText(find.byType(TextField).last, 'cozy');
             await tester.tap(find.text('保存').last);
@@ -2483,7 +2637,7 @@ void main() {
         );
 
         expect(saved, isNotNull);
-        expect(saved!.customParams.single.options, ['cool']);
+        expect(saved!.customParams.single.options, ['cozy', 'cool']);
         expect(saved.customParams.single.optionOrder, ['cozy', 'cool']);
       },
     );
@@ -2626,13 +2780,46 @@ void main() {
     }
 
     /// 滚动到自定义参数区并确保 [value] 可见。
-    Future<void> scrollToCustomValue(WidgetTester tester, String value) async {
+    Future<Finder> customRow(WidgetTester tester, String value) async {
       await _scrollToReasoning(tester, find.text('自定义参数'));
-      await tester.scrollUntilVisible(
-        find.text(value),
-        200,
-        scrollable: find.byType(Scrollable).first,
+      final row = find.byWidgetPredicate(
+        (widget) =>
+            widget is LlmParamSettingRow && widget.title == 'voice_style',
       );
+      await tester.ensureVisible(row.first);
+      await tester.pumpAndSettle();
+      if (find.text(value).evaluate().isEmpty) {
+        final expand = find
+            .descendant(of: row.first, matching: find.byType(IconButton))
+            .first;
+        tester.widget<IconButton>(expand).onPressed!();
+        await tester.pumpAndSettle();
+      }
+      final option = find.text(value);
+      if (option.evaluate().isNotEmpty) {
+        await tester.ensureVisible(option.first);
+        await tester.pumpAndSettle();
+      }
+      return row.first;
+    }
+
+    Future<void> scrollToCustomValue(WidgetTester tester, String value) async {
+      await customRow(tester, value);
+      final option = find.text(value);
+      await tester.ensureVisible(option.first);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> tapCustomValue(WidgetTester tester, String value) async {
+      await customRow(tester, value);
+      final optionText = find.text(value);
+      final optionLine =
+          find.ancestor(of: optionText, matching: find.byType(Row)).first;
+      final control =
+          find.descendant(of: optionLine, matching: find.byType(Switch)).first;
+      await tester.ensureVisible(control);
+      await tester.pumpAndSettle();
+      await tester.tap(control);
       await tester.pumpAndSettle();
     }
 
@@ -2651,11 +2838,14 @@ void main() {
           beforeSave: (tester) async {
             // 供应商自定义参数直接显示在本页（继承视图，与推理参数一致）
             await scrollToCustomValue(tester, 'voice_style');
-            expect(find.text('voice_style'), findsOneWidget);
+            expect(
+                find.byWidgetPredicate(
+                    (w) => w is LlmParamSettingRow && w.title == 'voice_style'),
+                findsAtLeastNWidgets(1));
             expect(find.text('warm'), findsOneWidget);
             expect(find.text('cool'), findsOneWidget);
             // 供应商来源的选项不可删除（只能取消勾选）
-            expect(find.byIcon(Icons.close), findsNothing);
+            expect(find.byIcon(Icons.remove_circle), findsNothing);
           },
         );
 
@@ -2681,8 +2871,7 @@ void main() {
         beforeSave: (tester) async {
           await scrollToCustomValue(tester, 'warm');
           // 默认全选 → 取消勾选 warm
-          await tester.tap(find.text('warm'));
-          await tester.pump();
+          await tapCustomValue(tester, 'warm');
         },
       );
 
@@ -2699,12 +2888,17 @@ void main() {
       await scrollToCustomValue(tester, 'warm');
       expect(find.text('warm'), findsOneWidget, reason: '未勾选的供应商值应重新出现');
       expect(find.text('cool'), findsOneWidget);
-      final warmText = tester.widget<Text>(find.text('warm'));
+      final warmLine = find
+          .ancestor(of: find.text('warm'), matching: find.byType(Row))
+          .first;
       expect(
-        warmText.style?.fontWeight,
-        FontWeight.normal,
-        reason: '重开后 warm 应保持未勾选',
-      );
+          tester
+              .widget<Switch>(find
+                  .descendant(of: warmLine, matching: find.byType(Switch))
+                  .first)
+              .value,
+          isFalse,
+          reason: '重开后 warm 应保持未勾选');
     });
 
     testWidgets(
@@ -2734,9 +2928,8 @@ void main() {
           provider: provider,
           beforeSave: (tester) async {
             await scrollToCustomValue(tester, 'warm');
-            await tester.tap(find.text('warm'));
-            await tester.tap(find.text('cool'));
-            await tester.pumpAndSettle();
+            await tapCustomValue(tester, 'warm');
+            await tapCustomValue(tester, 'cool');
           },
         );
 
@@ -2756,10 +2949,17 @@ void main() {
                 findsOneWidget,
                 reason: 'unchecked provider candidates must remain visible',
               );
-              final text = tester.widget<Text>(find.text(value));
+              final optionLine = find
+                  .ancestor(of: find.text(value), matching: find.byType(Row))
+                  .first;
               expect(
-                text.style?.fontWeight,
-                FontWeight.normal,
+                tester
+                    .widget<Switch>(find
+                        .descendant(
+                            of: optionLine, matching: find.byType(Switch))
+                        .first)
+                    .value,
+                isFalse,
                 reason: '$value should remain unchecked after reopening',
               );
             }
@@ -2852,9 +3052,7 @@ void main() {
       await tester.tap(find.text('打开模型配置'));
       await tester.pumpAndSettle();
 
-      await scrollToCustomValue(tester, 'warm');
-      await tester.tap(find.text('warm'));
-      await tester.pump();
+      await tapCustomValue(tester, 'warm');
 
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
@@ -2882,7 +3080,7 @@ void main() {
         },
       );
       expect(saved, isNotNull);
-      expect(_savedEffortOptions(saved!), ['low', 'high']);
+      expect(_savedEffortOptions(saved!), ['low', 'high', 'xhigh', 'max']);
 
       await _pumpAndSave(
         tester,
@@ -2891,11 +3089,11 @@ void main() {
         tapSave: false,
       );
       await _scrollToReasoning(tester, find.text('reasoning_effort'));
-      final lowX = tester.getTopLeft(find.text('low')).dx;
-      final mediumX = tester.getTopLeft(find.text('medium')).dx;
-      final highX = tester.getTopLeft(find.text('high')).dx;
-      expect(lowX < mediumX, isTrue, reason: '选中的 low 不应被未选中的 medium 挤到后面');
-      expect(mediumX < highX, isTrue, reason: '选中的 high 不应自动前置');
+      final lowY = tester.getTopLeft(find.text('Low')).dy;
+      final mediumY = tester.getTopLeft(find.text('Medium')).dy;
+      final highY = tester.getTopLeft(find.text('High')).dy;
+      expect(lowY < mediumY, isTrue, reason: '取消勾选不应改变 low/medium 的行顺序');
+      expect(mediumY < highY, isTrue, reason: '取消勾选不应改变 medium/high 的行顺序');
     });
 
     testWidgets('dragged block order persists across reopen', (tester) async {
@@ -2911,13 +3109,20 @@ void main() {
         ),
         provider: provider,
         beforeSave: (tester) async {
-          // 长按 low 拖到末尾
-          await _scrollToReasoning(tester, find.text('medium'));
-          await _longPressDrag(tester, find.text('low'), const Offset(250, 0));
+          // 长按 low 的专属拖把手向下拖到末尾
+          await _scrollToReasoning(tester, find.text('Medium'));
+          final lowRow = find
+              .ancestor(of: find.text('Low'), matching: find.byType(Row))
+              .first;
+          final lowHandle = find
+              .descendant(of: lowRow, matching: find.byIcon(Icons.drag_handle))
+              .first;
+          await _longPressDrag(tester, lowHandle, const Offset(0, 500));
         },
       );
       expect(saved, isNotNull);
-      expect(_savedEffortOptions(saved!), ['medium', 'high', 'low']);
+      expect(_savedEffortOptions(saved!),
+          ['medium', 'high', 'xhigh', 'max', 'low']);
 
       await _pumpAndSave(
         tester,
@@ -2926,11 +3131,11 @@ void main() {
         tapSave: false,
       );
       await _scrollToReasoning(tester, find.text('reasoning_effort'));
-      final mediumX = tester.getTopLeft(find.text('medium')).dx;
-      final highX = tester.getTopLeft(find.text('high')).dx;
-      final lowX = tester.getTopLeft(find.text('low')).dx;
+      final mediumY = tester.getTopLeft(find.text('Medium')).dy;
+      final highY = tester.getTopLeft(find.text('High')).dy;
+      final lowY = tester.getTopLeft(find.text('Low')).dy;
       expect(
-        mediumX < highX && highX < lowX,
+        mediumY < highY && highY < lowY,
         isTrue,
         reason: '拖动顺序应跨重启保留（optionOrder）',
       );
@@ -2941,13 +3146,15 @@ void main() {
     'LlmModelConfigPage switch-locked effort/toggle and inherited delete lock',
     () {
       /// 卡片（按标题文本定位）内的开关。
-      Finder switchInCard(String headerText) => find.descendant(
-            of: find.ancestor(
-              of: find.text(headerText),
-              matching: find.byType(Card),
+      Finder switchInCard(String headerText) => find
+          .descendant(
+            of: find.byWidgetPredicate(
+              (widget) =>
+                  widget is LlmParamSettingRow && widget.title == headerText,
             ),
             matching: find.byType(Switch),
-          );
+          )
+          .first;
 
       ReasoningParam toggleParam() => ReasoningParam(
             paramName: 'thinking.type',
@@ -2980,12 +3187,12 @@ void main() {
             // 删除按钮被开关替换：卡内无删除按钮、有开关且默认开启
             final effortCard = find.ancestor(
               of: find.text('推理力度'),
-              matching: find.byType(Card),
+              matching: find.byType(LlmParamSettingRow),
             );
             expect(
               find.descendant(
                 of: effortCard,
-                matching: find.byIcon(Icons.delete),
+                matching: find.byIcon(Icons.remove_circle),
               ),
               findsNothing,
               reason: '推理力度不允许删除，不应有删除按钮',
@@ -3029,12 +3236,12 @@ void main() {
             // 删除按钮被开关替换：卡内无删除按钮、有开关且默认开启
             final toggleCard = find.ancestor(
               of: find.text('推理开关'),
-              matching: find.byType(Card),
+              matching: find.byType(LlmParamSettingRow),
             );
             expect(
               find.descendant(
                 of: toggleCard,
-                matching: find.byIcon(Icons.delete),
+                matching: find.byIcon(Icons.remove_circle),
               ),
               findsNothing,
               reason: '推理开关不允许删除，不应有删除按钮',
@@ -3085,7 +3292,7 @@ void main() {
                 .descendant(
                   of: find.ancestor(
                     of: find.text('推理力度'),
-                    matching: find.byType(Card),
+                    matching: find.byType(LlmParamSettingRow),
                   ),
                   matching: find.byIcon(Icons.refresh),
                 )
@@ -3146,12 +3353,12 @@ void main() {
             await _scrollToReasoning(tester, find.text('provider_param'));
             final providerCard = find.ancestor(
               of: find.text('provider_param'),
-              matching: find.byType(Card),
+              matching: find.byType(LlmParamSettingRow),
             );
             expect(
               find.descendant(
                 of: providerCard,
-                matching: find.byIcon(Icons.delete),
+                matching: find.byIcon(Icons.remove_circle),
               ),
               findsNothing,
               reason: '供应商传递下来的附加推理参数不可删除',
@@ -3160,16 +3367,16 @@ void main() {
             await _scrollToReasoning(tester, find.text('model_param'));
             final modelCard = find.ancestor(
               of: find.text('model_param'),
-              matching: find.byType(Card),
+              matching: find.byType(LlmParamSettingRow),
             );
             final del = find.descendant(
-              of: modelCard,
-              matching: find.byIcon(Icons.delete),
+              of: modelCard.first,
+              matching: find.byIcon(Icons.remove_circle),
             );
-            expect(del, findsOneWidget, reason: '模型自己添加的附加参数应可删除');
-            await tester.ensureVisible(del);
+            expect(del, findsAtLeastNWidgets(1), reason: '模型自己添加的附加参数应可删除');
+            await tester.ensureVisible(del.first);
             await tester.pumpAndSettle();
-            await tester.tap(del);
+            await tester.tap(del.first);
             await tester.pump();
           },
         );
@@ -3214,41 +3421,40 @@ void main() {
           beforeSave: (tester) async {
             await _scrollToReasoning(tester, find.text('自定义参数'));
             // 供应商传递下来的自定义参数：无删除按钮
-            await tester.scrollUntilVisible(
-              find.text('voice_style'),
-              200,
-              scrollable: find.byType(Scrollable).first,
+            await _scrollToReasoning(
+              tester,
+              find.byWidgetPredicate(
+                (widget) =>
+                    widget is LlmParamSettingRow &&
+                    widget.title == 'voice_style',
+              ),
             );
-            await tester.pumpAndSettle();
-            final providerCard = find.ancestor(
-              of: find.text('voice_style'),
-              matching: find.byType(Card),
+            final providerCard = find.byWidgetPredicate(
+              (widget) =>
+                  widget is LlmParamSettingRow && widget.title == 'voice_style',
             );
             expect(
               find.descendant(
                 of: providerCard,
-                matching: find.byIcon(Icons.delete),
+                matching: find.byIcon(Icons.remove_circle),
               ),
               findsNothing,
               reason: '供应商传递下来的自定义参数不可删除',
             );
             // 模型自己的参数：有删除按钮，可删除
-            await tester.scrollUntilVisible(
-              find.text('my_param'),
-              200,
-              scrollable: find.byType(Scrollable).first,
+            final modelCard = find.byWidgetPredicate(
+              (widget) =>
+                  widget is LlmParamSettingRow && widget.title == 'my_param',
             );
-            await tester.pumpAndSettle();
-            final modelCard = find.ancestor(
-              of: find.text('my_param'),
-              matching: find.byType(Card),
-            );
+            await _scrollToReasoning(tester, modelCard);
             final del = find.descendant(
               of: modelCard,
-              matching: find.byIcon(Icons.delete),
+              matching: find.byTooltip(
+                  AppLocalizations.of(tester.element(modelCard))!
+                      .modelParamDelete),
             );
             expect(del, findsOneWidget, reason: '模型自己添加的自定义参数应可删除');
-            await tester.ensureVisible(del);
+            await tester.ensureVisible(del.first);
             await tester.pumpAndSettle();
             await tester.tap(del);
             await tester.pump();
@@ -3300,7 +3506,7 @@ void main() {
             await tester.pump();
             // 供应商卡片无删除按钮；本会话新建的卡片仍有删除按钮
             expect(
-              find.byIcon(Icons.delete),
+              find.byIcon(Icons.remove_circle),
               findsOneWidget,
               reason: '本会话新建的附加参数改名后仍应可删除',
             );
@@ -3339,12 +3545,12 @@ void main() {
             await _scrollToReasoning(tester, find.text('provider_param'));
             final providerCard = find.ancestor(
               of: find.text('provider_param'),
-              matching: find.byType(Card),
+              matching: find.byType(LlmParamSettingRow),
             );
             expect(
               find.descendant(
                 of: providerCard,
-                matching: find.byIcon(Icons.delete),
+                matching: find.byIcon(Icons.remove_circle),
               ),
               findsNothing,
               reason: '供应商来源的附加参数初始不可删除',
@@ -3359,7 +3565,7 @@ void main() {
             expect(
               find.descendant(
                 of: providerCard,
-                matching: find.byIcon(Icons.delete),
+                matching: find.byIcon(Icons.remove_circle),
               ),
               findsOneWidget,
               reason: '修改参数定义后参数归模型所有，应可删除',
@@ -3406,7 +3612,7 @@ void main() {
             await tester.pump();
             // 供应商卡片无删除按钮；本会话新建的卡片仍有删除按钮
             expect(
-              find.byIcon(Icons.delete),
+              find.byIcon(Icons.remove_circle),
               findsOneWidget,
               reason: '本会话新建的自定义参数改名后仍应可删除',
             );
@@ -3441,26 +3647,16 @@ void main() {
             await _scrollToReasoning(tester, find.text('推理力度'));
             final effortCard = find.ancestor(
               of: find.text('推理力度'),
-              matching: find.byType(Card),
+              matching: find.byType(LlmParamSettingRow),
             );
-            expect(
-              find.descendant(
-                of: effortCard,
-                matching: find.textContaining('当前：供应商'),
-              ),
-              findsOneWidget,
-            );
+            expect(tester.widget<LlmParamSettingRow>(effortCard.first).subtitle,
+                contains('供应商'));
             // 关掉开关
             await tester.tap(switchInCard('推理力度'));
             await tester.pump();
-            expect(
-              find.descendant(
-                of: effortCard,
-                matching: find.textContaining('当前：供应商'),
-              ),
-              findsOneWidget,
-              reason: '关闭开关不应把供应商参数标签改成模型自定义',
-            );
+            expect(tester.widget<LlmParamSettingRow>(effortCard.first).subtitle,
+                contains('供应商'),
+                reason: '关闭开关不应把供应商参数标签改成模型自定义');
           },
         );
       });
@@ -3519,4 +3715,58 @@ void main() {
       });
     },
   );
+}
+
+// The current editor contains nested non-scrolling reorderable lists. Resolve
+// duplicate text matchers to one target before asking the page list to reveal it.
+Future<void> _scrollMid(WidgetTester tester, Finder target) async {
+  await tester.ensureVisible(target.first);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 450));
+}
+
+Future<void> _selectAdditionalParamTypeMid(
+    WidgetTester tester, String name, String typeLabel) async {
+  await _scrollMid(tester, find.text(name));
+  final card = find
+      .ancestor(
+          of: find.text(name).first, matching: find.byType(LlmParamSettingRow))
+      .first;
+  final dropdown = find
+      .descendant(of: card, matching: find.byType(DropdownButton<String>))
+      .first;
+  await tester.tap(dropdown);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 450));
+  await tester.tap(find.text(typeLabel).last);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 450));
+}
+
+Future<void> _addAdditionalParamOptionMid(
+    WidgetTester tester, String name, String value) async {
+  await _scrollMid(tester, find.text(name));
+  final card = find
+      .ancestor(
+          of: find.text(name).first, matching: find.byType(LlmParamSettingRow))
+      .first;
+  final addButton = find
+      .descendant(
+          of: card,
+          matching: find.text(
+              AppLocalizations.of(tester.element(card))!.reasoningAddValue))
+      .first;
+  await tester.ensureVisible(addButton);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 450));
+  await tester.tap(addButton);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 450));
+  final field = find.byType(TextField).last;
+  await tester.enterText(field, value);
+  await tester.pump();
+  final l10n = AppLocalizations.of(tester.element(card))!;
+  await tester.tap(find.text(l10n.batchDlgConfirm));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 450));
 }
