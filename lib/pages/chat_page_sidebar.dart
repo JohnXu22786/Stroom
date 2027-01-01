@@ -437,13 +437,12 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
           label: l.imagePreviewEdit,
           onPressed: () => widget.onEdit(assistant),
         ),
-        if (!assistant.official)
-          ContextualAction(
-            icon: Icons.delete_outline,
-            label: l.fileManagerDelete,
-            destructive: true,
-            onPressed: () => widget.onDeleteAssistant(assistant),
-          ),
+        ContextualAction(
+          icon: Icons.delete_outline,
+          label: l.fileManagerDelete,
+          destructive: true,
+          onPressed: () => widget.onDeleteAssistant(assistant),
+        ),
       ],
     );
   }

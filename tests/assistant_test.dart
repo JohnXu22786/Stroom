@@ -574,7 +574,7 @@ void main() {
     });
 
     test(
-      'cannot delete official assistants but can delete custom assistants',
+      'deletes official and custom assistants',
       () async {
         SharedPreferences.setMockInitialValues({});
         final notifier = AssistantsNotifier();
@@ -595,15 +595,19 @@ void main() {
           ]),
         );
 
-        notifier.deleteAssistant('official-local-id');
+        expect(await notifier.deleteAssistant('official-local-id'), isTrue);
         expect(notifier.state.map((assistant) => assistant.id), [
-          'official-local-id',
           'custom-id',
         ]);
-        notifier.deleteAssistant('custom-id');
-        expect(notifier.state.map((assistant) => assistant.id), [
-          'official-local-id',
-        ]);
+        final persisted = jsonDecode(
+          (await SharedPreferences.getInstance()).getString('assistants')!,
+        ) as List;
+        expect(
+          Assistant.fromMap(Map<String, dynamic>.from(persisted.single)).id,
+          'custom-id',
+        );
+        expect(await notifier.deleteAssistant('custom-id'), isTrue);
+        expect(notifier.state, isEmpty);
       },
     );
     test('recovers valid rows and backs up malformed assistant data', () async {
