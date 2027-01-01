@@ -5329,11 +5329,18 @@ class AppLocalizationsFr extends AppLocalizations {
   String get providerChunkFixedSize => 'Segments de taille fixe';
 
   @override
+  String get providerCompressionAuto => 'Automatique · sans perte en priorité';
+
+  @override
+  String get providerCompressionAutoDescription =>
+      'Envoie l’original s’il respecte la limite ; essaie le FLAC sans perte si elle est dépassée.';
+
+  @override
   String get providerCompressionTitle => 'Encodage de compression';
 
   @override
   String get providerCompressionHint =>
-      'Lorsque cette option est activée, le mécanisme de repli général compresse d’abord le fichier WAV entier. Si le fichier encodé ou le corps de la requête dépasse toujours la limite, le PCM source est découpé en segments puis encodé.';
+      'Lorsque cette option est activée, le mécanisme de repli général compresse d’abord le fichier WAV entier. Si le fichier encodé ou le corps de la requête dépasse toujours la limite, le PCM source est découpé en segments puis encodé. Les segments sont réencodés lors de l’envoi afin de limiter l’utilisation de la mémoire.';
 
   @override
   String get providerCompressionMode => 'Méthode de compression';
@@ -7450,6 +7457,28 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get asrSettingsTooltip => 'Paramètres';
+
+  @override
+  String get asrClearTooltip => 'Effacer les fichiers audio sélectionnés';
+
+  @override
+  String get asrClearTitle => 'Effacer les fichiers audio sélectionnés ?';
+
+  @override
+  String get asrClearDescription =>
+      'Les fichiers sélectionnés seront retirés de cette tâche. Les originaux sont conservés.';
+
+  @override
+  String get asrLongPressToReorder => 'Appuyez longuement pour réorganiser';
+
+  @override
+  String get asrCompressionFollowProvider => 'Suivre le fournisseur';
+
+  @override
+  String get asrCompressionTooltip => 'Compression de cette tâche';
+
+  @override
   String get asrPageTitle => 'Transcription audio';
 
   @override
@@ -7755,6 +7784,81 @@ class AppLocalizationsFr extends AppLocalizations {
   String ttsTextLimitWarning(int limit) {
     return 'Le texte dépasse la limite (maximum $limit caractères)';
   }
+
+  @override
+  String get ttsImportText => 'Importer du texte';
+
+  @override
+  String get ttsPaste => 'Coller le texte';
+
+  @override
+  String get ttsImportTextFiles => 'Importer des fichiers TXT ou Markdown';
+
+  @override
+  String get ttsClipboardEmpty => 'Le presse-papiers ne contient aucun texte.';
+
+  @override
+  String ttsTextImportFailed(String details) {
+    return 'Échec de l’importation du texte : $details';
+  }
+
+  @override
+  String get ttsLongPressToSort =>
+      'Appuyez longuement pour faire glisser et trier';
+
+  @override
+  String get ttsReplaceText => 'Remplacer le texte';
+
+  @override
+  String get ttsAppendText => 'Ajouter à la fin';
+
+  @override
+  String get ttsReplaceTextConfirm =>
+      'Remplacer le texte de conversion actuel par les fichiers importés ?';
+
+  @override
+  String get ttsClearDraft => 'Effacer le brouillon';
+
+  @override
+  String get ttsClearDraftConfirm =>
+      'Le titre, le texte, les instructions vocales et les paramètres personnalisés seront effacés. Les fichiers audio enregistrés ne seront pas supprimés.';
+
+  @override
+  String get ttsRemoveImportedFile => 'Retirer le fichier';
+
+  @override
+  String get ttsKeepCurrentText => 'Conserver le texte actuel';
+
+  @override
+  String get ttsReplaceAfterPicking =>
+      'Confirmer le remplacement après le choix des fichiers';
+
+  @override
+  String get ttsImportTextDescription =>
+      'Choisir un ou plusieurs fichiers texte';
+
+  @override
+  String get ttsPasteTextDescription =>
+      'Ajouter le texte du presse-papiers à la fin';
+
+  @override
+  String get ttsTextImportUnsupportedFile =>
+      'Type de fichier non pris en charge. Choisissez un fichier TXT ou Markdown.';
+
+  @override
+  String get ttsTextImportEmpty => 'Le fichier texte est vide.';
+
+  @override
+  String get ttsTextImportInvalidEncoding =>
+      'Le fichier ne contient pas de texte UTF-8 valide.';
+
+  @override
+  String get ttsTextImportTooLarge =>
+      'Le fichier ou la sélection dépasse la limite de 10 Mo.';
+
+  @override
+  String get ttsTextImportReadError =>
+      'Impossible de lire le fichier. Réessayez.';
 
   @override
   String get ttsSynthesisConfig => 'Paramètres de synthèse';
@@ -18533,11 +18637,18 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
   String get providerChunkFixedSize => 'Segments de taille fixe';
 
   @override
+  String get providerCompressionAuto => 'Automatique · sans perte en priorité';
+
+  @override
+  String get providerCompressionAutoDescription =>
+      'Envoie l’original s’il respecte la limite ; essaie le FLAC sans perte si elle est dépassée.';
+
+  @override
   String get providerCompressionTitle => 'Encodage de compression';
 
   @override
   String get providerCompressionHint =>
-      'Lorsque cette option est activée, le mécanisme de repli général compresse d’abord le fichier WAV entier. Si le fichier encodé ou le corps de la requête dépasse toujours la limite, le PCM source est découpé en segments puis encodé.';
+      'Lorsque cette option est activée, le mécanisme de repli général compresse d’abord le fichier WAV entier. Si le fichier encodé ou le corps de la requête dépasse toujours la limite, le PCM source est découpé en segments puis encodé. Les segments sont réencodés lors de l’envoi afin de limiter l’utilisation de la mémoire.';
 
   @override
   String get providerCompressionMode => 'Méthode de compression';
@@ -20654,6 +20765,28 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
   }
 
   @override
+  String get asrSettingsTooltip => 'Paramètres';
+
+  @override
+  String get asrClearTooltip => 'Effacer les fichiers audio sélectionnés';
+
+  @override
+  String get asrClearTitle => 'Effacer les fichiers audio sélectionnés ?';
+
+  @override
+  String get asrClearDescription =>
+      'Les fichiers sélectionnés seront retirés de cette tâche. Les originaux sont conservés.';
+
+  @override
+  String get asrLongPressToReorder => 'Appuyez longuement pour réorganiser';
+
+  @override
+  String get asrCompressionFollowProvider => 'Suivre le fournisseur';
+
+  @override
+  String get asrCompressionTooltip => 'Compression de cette tâche';
+
+  @override
   String get asrPageTitle => 'Transcription audio';
 
   @override
@@ -20959,6 +21092,81 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
   String ttsTextLimitWarning(int limit) {
     return 'Le texte dépasse la limite (maximum $limit caractères)';
   }
+
+  @override
+  String get ttsImportText => 'Importer du texte';
+
+  @override
+  String get ttsPaste => 'Coller le texte';
+
+  @override
+  String get ttsImportTextFiles => 'Importer des fichiers TXT ou Markdown';
+
+  @override
+  String get ttsClipboardEmpty => 'Le presse-papiers ne contient aucun texte.';
+
+  @override
+  String ttsTextImportFailed(String details) {
+    return 'Échec de l’importation du texte : $details';
+  }
+
+  @override
+  String get ttsLongPressToSort =>
+      'Appuyez longuement pour faire glisser et trier';
+
+  @override
+  String get ttsReplaceText => 'Remplacer le texte';
+
+  @override
+  String get ttsAppendText => 'Ajouter à la fin';
+
+  @override
+  String get ttsReplaceTextConfirm =>
+      'Remplacer le texte de conversion actuel par les fichiers importés ?';
+
+  @override
+  String get ttsClearDraft => 'Effacer le brouillon';
+
+  @override
+  String get ttsClearDraftConfirm =>
+      'Le titre, le texte, les instructions vocales et les paramètres personnalisés seront effacés. Les fichiers audio enregistrés ne seront pas supprimés.';
+
+  @override
+  String get ttsRemoveImportedFile => 'Retirer le fichier';
+
+  @override
+  String get ttsKeepCurrentText => 'Conserver le texte actuel';
+
+  @override
+  String get ttsReplaceAfterPicking =>
+      'Confirmer le remplacement après le choix des fichiers';
+
+  @override
+  String get ttsImportTextDescription =>
+      'Choisir un ou plusieurs fichiers texte';
+
+  @override
+  String get ttsPasteTextDescription =>
+      'Ajouter le texte du presse-papiers à la fin';
+
+  @override
+  String get ttsTextImportUnsupportedFile =>
+      'Type de fichier non pris en charge. Choisissez un fichier TXT ou Markdown.';
+
+  @override
+  String get ttsTextImportEmpty => 'Le fichier texte est vide.';
+
+  @override
+  String get ttsTextImportInvalidEncoding =>
+      'Le fichier ne contient pas de texte UTF-8 valide.';
+
+  @override
+  String get ttsTextImportTooLarge =>
+      'Le fichier ou la sélection dépasse la limite de 10 Mo.';
+
+  @override
+  String get ttsTextImportReadError =>
+      'Impossible de lire le fichier. Réessayez.';
 
   @override
   String get ttsSynthesisConfig => 'Paramètres de synthèse';

@@ -5005,11 +5005,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String get providerChunkFixedSize => '固定大小切块';
 
   @override
+  String get providerCompressionAuto => '自动 · 无损优先';
+
+  @override
+  String get providerCompressionAutoDescription => '优先保留原音频，超出限制时尝试无损 FLAC。';
+
+  @override
   String get providerCompressionTitle => '压缩编码';
 
   @override
   String get providerCompressionHint =>
-      '启用后，通用兜底会先压缩完整 WAV；若编码文件或请求体仍超限，再切分源 PCM 并逐块编码。';
+      '启用后，通用兜底会先压缩完整 WAV；若编码文件或请求体仍超限，再切分源 PCM 并逐块编码。为限制内存占用，分片会在发送时重新编码。';
 
   @override
   String get providerCompressionMode => '压缩方式';
@@ -6985,6 +6991,27 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get asrSettingsTooltip => '设置';
+
+  @override
+  String get asrClearTooltip => '清空所选音频';
+
+  @override
+  String get asrClearTitle => '清空已选音频？';
+
+  @override
+  String get asrClearDescription => '将从本次任务中移除已选音频，原始音频仍会保留。';
+
+  @override
+  String get asrLongPressToReorder => '长按拖动排序';
+
+  @override
+  String get asrCompressionFollowProvider => '跟随供应商';
+
+  @override
+  String get asrCompressionTooltip => '本次压缩设置';
+
+  @override
   String get asrPageTitle => '音频转写';
 
   @override
@@ -7273,6 +7300,71 @@ class AppLocalizationsZh extends AppLocalizations {
   String ttsTextLimitWarning(int limit) {
     return '文字超出限制（最多 $limit 字）';
   }
+
+  @override
+  String get ttsImportText => '导入文本';
+
+  @override
+  String get ttsPaste => '粘贴文本';
+
+  @override
+  String get ttsImportTextFiles => '导入 TXT 或 Markdown 文件';
+
+  @override
+  String get ttsClipboardEmpty => '剪贴板中没有文本。';
+
+  @override
+  String ttsTextImportFailed(String details) {
+    return '文本导入失败：$details';
+  }
+
+  @override
+  String get ttsLongPressToSort => '长按拖动排序';
+
+  @override
+  String get ttsReplaceText => '替换正文';
+
+  @override
+  String get ttsAppendText => '追加到末尾';
+
+  @override
+  String get ttsReplaceTextConfirm => '要用导入的文件替换当前转换文本吗？';
+
+  @override
+  String get ttsClearDraft => '清空草稿';
+
+  @override
+  String get ttsClearDraftConfirm => '将清空标题、转换文本、语气指令和自定义参数值，不会删除已保存的音频文件。';
+
+  @override
+  String get ttsRemoveImportedFile => '移除文件';
+
+  @override
+  String get ttsKeepCurrentText => '保留当前正文';
+
+  @override
+  String get ttsReplaceAfterPicking => '选择文件后确认替换';
+
+  @override
+  String get ttsImportTextDescription => '选择一个或多个文本文件';
+
+  @override
+  String get ttsPasteTextDescription => '将剪贴板文本追加到末尾';
+
+  @override
+  String get ttsTextImportUnsupportedFile => '不支持此文件类型，请选择 TXT 或 Markdown 文件。';
+
+  @override
+  String get ttsTextImportEmpty => '文本文件为空。';
+
+  @override
+  String get ttsTextImportInvalidEncoding => '文件不是有效的 UTF-8 编码。';
+
+  @override
+  String get ttsTextImportTooLarge => '文件或所选文件总大小超过 10 MB 上限。';
+
+  @override
+  String get ttsTextImportReadError => '无法读取文件，请重新选择。';
 
   @override
   String get ttsSynthesisConfig => '合成配置';
@@ -17316,11 +17408,17 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get providerChunkFixedSize => '固定大小切块';
 
   @override
+  String get providerCompressionAuto => '自动 · 无损优先';
+
+  @override
+  String get providerCompressionAutoDescription => '优先保留原音频，超出限制时尝试无损 FLAC。';
+
+  @override
   String get providerCompressionTitle => '压缩编码';
 
   @override
   String get providerCompressionHint =>
-      '启用后，通用兜底会先压缩完整 WAV；若编码文件或请求体仍超限，再切分源 PCM 并逐块编码。';
+      '启用后，通用兜底会先压缩完整 WAV；若编码文件或请求体仍超限，再切分源 PCM 并逐块编码。为限制内存占用，分片会在发送时重新编码。';
 
   @override
   String get providerCompressionMode => '压缩方式';
@@ -19296,6 +19394,27 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   }
 
   @override
+  String get asrSettingsTooltip => '设置';
+
+  @override
+  String get asrClearTooltip => '清空所选音频';
+
+  @override
+  String get asrClearTitle => '清空已选音频？';
+
+  @override
+  String get asrClearDescription => '将从本次任务中移除已选音频，原始音频仍会保留。';
+
+  @override
+  String get asrLongPressToReorder => '长按拖动排序';
+
+  @override
+  String get asrCompressionFollowProvider => '跟随供应商';
+
+  @override
+  String get asrCompressionTooltip => '本次压缩设置';
+
+  @override
   String get asrPageTitle => '音频转写';
 
   @override
@@ -19584,6 +19703,71 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String ttsTextLimitWarning(int limit) {
     return '文字超出限制（最多 $limit 字）';
   }
+
+  @override
+  String get ttsImportText => '导入文本';
+
+  @override
+  String get ttsPaste => '粘贴文本';
+
+  @override
+  String get ttsImportTextFiles => '导入 TXT 或 Markdown 文件';
+
+  @override
+  String get ttsClipboardEmpty => '剪贴板中没有文本。';
+
+  @override
+  String ttsTextImportFailed(String details) {
+    return '文本导入失败：$details';
+  }
+
+  @override
+  String get ttsLongPressToSort => '长按拖动排序';
+
+  @override
+  String get ttsReplaceText => '替换正文';
+
+  @override
+  String get ttsAppendText => '追加到末尾';
+
+  @override
+  String get ttsReplaceTextConfirm => '要用导入的文件替换当前转换文本吗？';
+
+  @override
+  String get ttsClearDraft => '清空草稿';
+
+  @override
+  String get ttsClearDraftConfirm => '将清空标题、转换文本、语气指令和自定义参数值，不会删除已保存的音频文件。';
+
+  @override
+  String get ttsRemoveImportedFile => '移除文件';
+
+  @override
+  String get ttsKeepCurrentText => '保留当前正文';
+
+  @override
+  String get ttsReplaceAfterPicking => '选择文件后确认替换';
+
+  @override
+  String get ttsImportTextDescription => '选择一个或多个文本文件';
+
+  @override
+  String get ttsPasteTextDescription => '将剪贴板文本追加到末尾';
+
+  @override
+  String get ttsTextImportUnsupportedFile => '不支持此文件类型，请选择 TXT 或 Markdown 文件。';
+
+  @override
+  String get ttsTextImportEmpty => '文本文件为空。';
+
+  @override
+  String get ttsTextImportInvalidEncoding => '文件不是有效的 UTF-8 编码。';
+
+  @override
+  String get ttsTextImportTooLarge => '文件或所选文件总大小超过 10 MB 上限。';
+
+  @override
+  String get ttsTextImportReadError => '无法读取文件，请重新选择。';
 
   @override
   String get ttsSynthesisConfig => '合成配置';

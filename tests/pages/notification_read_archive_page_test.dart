@@ -92,7 +92,6 @@ void main() {
     expect(tester.getSize(clearAction).width, greaterThanOrEqualTo(48));
   });
 
-
   testWidgets('app update read records stay private and render generically',
       (tester) async {
     SharedPreferences.setMockInitialValues({

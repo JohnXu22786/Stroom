@@ -546,7 +546,7 @@ void main() {
           host: host,
           uploadMethod: AudioUploadMethod.multipart,
           maxFileSizeBytes: 64 * 1024,
-          compression: 'flac',
+          compression: 'auto',
           fallbackMethod: 'generic',
         ),
         dio: testDio(adapter),
@@ -563,6 +563,37 @@ void main() {
       final bodyStr = adapter.requests.first['bodyString'] as String;
       // The compressed file is sent as audio.flac.
       expect(bodyStr, contains('audio.flac'));
+    });
+
+    test('specific base64 fallback uses auto FLAC for the full request budget',
+        () async {
+      final adapter = _RouteAdapter();
+      adapter.onPost('/audio/transcriptions', (options, bodyBytes) {
+        return ok('compressed specific ok');
+      });
+      final service = AsrService(
+        config: const AsrConfig(
+          apiKey: 'k',
+          host: host,
+          uploadMethod: AudioUploadMethod.multipart,
+          maxFileSizeBytes: 64 * 1024,
+          compression: 'auto',
+          fallbackMethod: 'specific',
+        ),
+        dio: testDio(adapter),
+      );
+
+      final result = await service.transcribe(
+        audioBytes: _buildWav(seconds: 10),
+        audioFormat: 'wav',
+      );
+
+      expect(result.text, 'compressed specific ok');
+      expect(adapter.requests, hasLength(1));
+      expect(
+        adapter.requests.single['bodyString'],
+        contains('audio.flac'),
+      );
     });
 
     test(
@@ -832,16 +863,20 @@ void main() {
         );
 
         expect(result.text, 'generic saved it');
-        // The oversized base64 attempt is rejected locally, then the generic
-        // FLAC fallback fits in one multipart request.
+        // Specific fallback reuses the selected FLAC encoding and its full
+        // request fits the Base64 JSON budget.
         expect(adapter.requests.length, 1);
         expect(
           adapter.requests.single['contentType'],
-          contains('multipart/form-data'),
+          contains('application/json'),
         );
-        expect(
+        final specificBody = jsonDecode(
           adapter.requests.single['bodyString'] as String,
-          contains('audio.flac'),
+        ) as Map<String, dynamic>;
+        expect(
+          _indexOfSequence(
+              base64Decode(specificBody['file'] as String), 'fLaC'.codeUnits),
+          isNonNegative,
         );
         expect(
           (adapter.requests.single['bodyBytes'] as Uint8List).length,
@@ -880,7 +915,7 @@ void main() {
             apiKey: 'k',
             host: host,
             uploadMethod: AudioUploadMethod.multipart,
-            maxFileSizeBytes: base64BodyBytes,
+            maxFileSizeBytes: base64BodyBytes + 20,
             compression: 'flac',
             chunking: 'fixedSize',
             fallbackMethod: 'all',
@@ -904,10 +939,10 @@ void main() {
           ],
         );
 
-        expect(adapter.requests, hasLength(10));
+        expect(adapter.requests, hasLength(8));
         expect(
           result.text,
-          List.generate(9, (index) => 'generic chunk ${index + 2}').join(' '),
+          List.generate(7, (index) => 'generic chunk ${index + 2}').join(' '),
         );
         expect(result.text, isNot(contains('stale prior-plan transcript')));
       },
@@ -967,7 +1002,7 @@ void main() {
             apiKey: 'k',
             host: host,
             uploadMethod: AudioUploadMethod.multipart,
-            maxFileSizeBytes: base64BodyBytes,
+            maxFileSizeBytes: base64BodyBytes + 20,
             compression: 'flac',
             chunking: 'fixedSize',
             fallbackMethod: 'all',
@@ -980,19 +1015,25 @@ void main() {
           audioFormat: 'wav',
         );
 
-        expect(adapter.requests, hasLength(10));
+        expect(adapter.requests, hasLength(8));
         final specificRequest = adapter.requests.first;
         expect(specificRequest['contentType'], contains('application/json'));
         expect(
           (specificRequest['bodyBytes'] as Uint8List).length,
-          base64BodyBytes,
+          lessThanOrEqualTo(base64BodyBytes + 20),
         );
         final specificBody = jsonDecode(specificRequest['bodyString'] as String)
             as Map<String, dynamic>;
-        expect(base64Decode(specificBody['file'] as String), audioBytes);
+        expect(
+          _indexOfSequence(
+            base64Decode(specificBody['file'] as String),
+            'fLaC'.codeUnits,
+          ),
+          isNonNegative,
+        );
 
         final genericRequests = adapter.requests.skip(1).toList();
-        expect(genericRequests, hasLength(9));
+        expect(genericRequests, hasLength(7));
         for (final request in genericRequests) {
           expect(request['contentType'], contains('multipart/form-data'));
           final requestBytes = request['bodyBytes'] as Uint8List;
@@ -1003,11 +1044,11 @@ void main() {
         expect(
           result.text,
           List.generate(
-            9,
+            7,
             (index) => 'generic chunk ${index + 2}',
           ).join(' '),
         );
-        _expectChunkCoverage(result, 9, 1);
+        _expectChunkCoverage(result, 7, 1);
       },
     );
 
@@ -1380,7 +1421,7 @@ void main() {
             apiKey: 'k',
             host: host,
             uploadMethod: AudioUploadMethod.multipart,
-            maxFileSizeBytes: base64BodyBytes,
+            maxFileSizeBytes: base64BodyBytes + 20,
             compression: 'flac',
             chunking: 'fixedSize',
             fallbackMethod: 'all',
@@ -1455,7 +1496,7 @@ void main() {
             apiKey: 'k',
             host: host,
             uploadMethod: AudioUploadMethod.multipart,
-            maxFileSizeBytes: base64BodyBytes,
+            maxFileSizeBytes: base64BodyBytes + 20,
             compression: 'flac',
             chunking: 'fixedSize',
             fallbackMethod: 'all',
@@ -1875,13 +1916,9 @@ void main() {
         }
 
         expect(thrown, isA<Exception>());
-        expect(thrown.toString(), contains('400'));
+        expect(thrown.toString(), contains('Base64 与 JSON'));
         expect(thrown.toString(), contains('单个 PCM 帧'));
-        expect(adapter.requests, hasLength(1));
-        expect(
-          adapter.requests.single['contentType'],
-          contains('application/json'),
-        );
+        expect(adapter.requests, isEmpty);
       },
     );
 
@@ -2571,5 +2608,22 @@ void main() {
         expect(adapter.requests, hasLength(1));
       },
     );
+    test('automatic compression preserves audio when request fits budget',
+        () async {
+      final adapter = _RouteAdapter();
+      adapter.onPost(
+          '/audio/transcriptions', (options, bodyBytes) => ok('kept original'));
+      var compressionStarted = false;
+      final service = AsrService.forTesting(
+        config: const AsrConfig(apiKey: 'k', host: host, compression: 'auto'),
+        dio: testDio(adapter),
+        beforeCompression: (_) => compressionStarted = true,
+      );
+      final result = await service.transcribe(
+          audioBytes: _buildWav(seconds: 1), audioFormat: 'wav');
+      expect(result.text, 'kept original');
+      expect(compressionStarted, isFalse);
+      expect(adapter.requests, hasLength(1));
+    });
   });
 }
