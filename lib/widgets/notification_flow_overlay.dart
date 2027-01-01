@@ -1071,13 +1071,12 @@ class _NotificationFlowOverlayState
     if (!mounted) return;
     final deferredCount = _deferredIslandAnnouncements.length;
     _flushDeferredIslandAnnouncements();
-    if (deferredCount > 0) {
-      setState(() {
-        if (_mode == _OverlayMode.banner || (_morphActive && _morphToBanner)) {
-          _newItemsCount += deferredCount;
-        }
-      });
-    }
+    // A silent replacement also needs a frame after releasing the snapshot.
+    setState(() {
+      if (_mode == _OverlayMode.banner || (_morphActive && _morphToBanner)) {
+        _newItemsCount += deferredCount;
+      }
+    });
   }
 
   List<NotificationPayload> _orderedBannerItems(
@@ -1259,6 +1258,97 @@ class _NotificationFlowOverlayState
     }
   }
 
+  void _retryCatCatch(NotificationPayload payload) {
+    if (!mounted ||
+        _openingAction ||
+        _pendingReads > 0 ||
+        _previewActive ||
+        !ref.read(notificationInboxProvider).contains(payload)) {
+      return;
+    }
+    final task = ref
+        .read(catcatchTasksProvider)
+        .where((item) => item.id == payload.targetId)
+        .firstOrNull;
+    if (task == null ||
+        task.status != catcatch.TaskStatus.failed ||
+        task.groupParentId != null) {
+      return;
+    }
+    final notifier = ref.read(catcatchTasksProvider.notifier);
+    if (task.isGroupTask) {
+      notifier.retryFailedGroupTasks(task.id);
+    } else {
+      notifier.retryTask(task.id);
+    }
+    unawaited(_markRead(payload));
+  }
+
+  int _pendingReads = 0;
+
+  bool _hasCustomTarget(NotificationPayload payload) {
+    final id = payload.targetId;
+    return switch (payload.source) {
+      NotificationSource.backgroundTask =>
+        ref.read(backgroundTasksProvider).any((item) => item.id == id),
+      NotificationSource.synthesis =>
+        ref.read(taskListProvider).any((item) => item.id == id),
+      NotificationSource.catCatch =>
+        ref.read(catcatchTasksProvider).any((item) => item.id == id),
+      NotificationSource.conversation =>
+        ref.read(conversationsProvider).any((item) => item.id == id),
+      NotificationSource.taskFlow =>
+        ref.read(taskFlowExecutionRestoreStatusProvider) ==
+                FlowExecutionRestoreStatus.ready &&
+            ref.read(taskFlowExecutionsProvider).any((item) => item.id == id),
+      NotificationSource.appUpdate => id == 'app-update',
+      NotificationSource.unknown => false,
+    };
+  }
+
+  Future<bool> _runCustomNotificationAction(
+    NotificationPayload payload,
+    String actionId,
+  ) async {
+    if (!mounted ||
+        _openingAction ||
+        _pendingReads > 0 ||
+        _previewActive ||
+        !ref.read(notificationInboxProvider).contains(payload) ||
+        payload.actions?.any((entry) => entry.customId == actionId) != true ||
+        !_hasCustomTarget(payload) ||
+        _customLabel(context, actionId) == null) {
+      return false;
+    }
+    final target = _customTarget(payload);
+    _beginOpeningAction();
+    try {
+      final succeeded = await NoticeActionRegistry.invoke(
+        actionId,
+        target,
+        payload.identityKey,
+      );
+      if (!succeeded ||
+          !mounted ||
+          !ref.read(notificationInboxProvider).contains(payload)) {
+        return false;
+      }
+      await ref.read(notificationInboxProvider.notifier).markRead(
+            payload.eventId,
+            source: payload.source,
+          );
+      if (mounted && ref.read(notificationInboxProvider).isNotEmpty) {
+        setState(() => _mode = _OverlayMode.ball);
+        _wakeBall();
+      }
+      return true;
+    } catch (_) {
+      return false;
+    } finally {
+      _finishOpeningAction();
+    }
+  }
+
   Future<void> _openTypedTarget(NotificationPayload payload) async {
     try {
       final accepted = await NotificationService().resolveNotificationTarget(
@@ -1307,22 +1397,24 @@ class _NotificationFlowOverlayState
   }
 
   Future<void> _markRead(NotificationPayload payload) async {
-    if (_openingAction) return;
     if (_previewActive) return _hidePreview();
-    try {
-      await ref
-          .read(notificationInboxProvider.notifier)
-          .markRead(payload.eventId, source: payload.source);
-    } catch (_) {
-      _showActionError();
-    }
+    await _readNotifications(() => ref
+        .read(notificationInboxProvider.notifier)
+        .markRead(payload.eventId, source: payload.source));
   }
 
-  Future<void> _markAllRead() async {
+  Future<void> _markAllRead() => _readNotifications(
+      () => ref.read(notificationInboxProvider.notifier).markAllRead());
+
+  Future<void> _readNotifications(Future<void> Function() read) async {
+    if (_openingAction) return;
+    _pendingReads++;
     try {
-      await ref.read(notificationInboxProvider.notifier).markAllRead();
+      await read();
     } catch (_) {
       _showActionError();
+    } finally {
+      _pendingReads--;
     }
   }
 
@@ -2747,6 +2839,7 @@ class _NotificationFlowOverlayState
                       onShare: widget.onShareNotification == null
                           ? null
                           : _shareNotification,
+                      onCustomAction: _runCustomNotificationAction,
                       isPreview: _previewActive,
                       collapse: single ? collapse : null,
                       hideHeader: hideCollapseHeader &&
@@ -2761,6 +2854,7 @@ class _NotificationFlowOverlayState
                           : null,
                       onOpenTask: () => _openTask(item),
                       onRetry: (page) => _openTask(item, page),
+                      onCatCatchRetry: () => _retryCatCatch(item),
                       onOpenResult: () => _openResult(item),
                       onRead: () => _markRead(item),
                     ),
@@ -2877,13 +2971,31 @@ class _NotificationFlowOverlayState
   }
 }
 
+NoticeTarget _customTarget(NotificationPayload payload) => NoticeTarget(
+      source: NoticeSource.values.byName(payload.source.name),
+      id: payload.targetId,
+      resultId: payload.resultId,
+    );
+
+String? _customLabel(BuildContext context, String id) {
+  try {
+    final label = NoticeActionRegistry.lookup(id)?.labelBuilder(context);
+    return label == null || label.trim().isEmpty ? null : label;
+  } catch (_) {
+    return null;
+  }
+}
+
 class _NotificationRow extends ConsumerWidget {
   final NotificationPayload payload;
   final Future<bool> Function(NotificationPayload payload)? onShare;
+  final Future<bool> Function(NotificationPayload payload, String actionId)
+      onCustomAction;
   final bool isPreview;
   final VoidCallback onOpenTask;
   final VoidCallback onOpenResult;
   final ValueChanged<Widget> onRetry;
+  final VoidCallback onCatCatchRetry;
   final VoidCallback onRead;
   final Widget? collapse;
   final bool animateStatus;
@@ -2893,10 +3005,12 @@ class _NotificationRow extends ConsumerWidget {
     super.key,
     required this.payload,
     this.onShare,
+    required this.onCustomAction,
     required this.isPreview,
     required this.onOpenTask,
     required this.onOpenResult,
     required this.onRetry,
+    required this.onCatCatchRetry,
     required this.onRead,
     this.collapse,
     required this.animateStatus,
@@ -3006,15 +3120,7 @@ class _NotificationRow extends ConsumerWidget {
           final task = synthesisTask;
           if (task != null) onRetry(TTSCreatePage(retryTask: task));
         case NotificationSource.catCatch:
-          final task = catCatchTask;
-          if (task == null) return;
-          final notifier = ref.read(catcatchTasksProvider.notifier);
-          if (task.isGroupTask) {
-            notifier.retryFailedGroupTasks(task.id);
-          } else {
-            notifier.retryTask(task.id);
-          }
-          onRead();
+          onCatCatchRetry();
         case NotificationSource.taskFlow:
         case NotificationSource.conversation:
         case NotificationSource.appUpdate:
@@ -3034,28 +3140,50 @@ class _NotificationRow extends ConsumerWidget {
       NotificationSource.unknown => false,
     };
     final defaultAction = payload.actions == null;
-    final actionIds = <NotificationActionId>[];
+    final actionEntries = <NotificationActionMetadata>[];
+    final customLabels = <String, String>{};
     if (defaultAction) {
-      actionIds.add(retry
-          ? NotificationActionId.retry
-          : result != null
-              ? NotificationActionId.openResult
-              : NotificationActionId.openTarget);
+      actionEntries.add(NotificationActionMetadata(
+        action: retry
+            ? NotificationActionId.retry
+            : result != null
+                ? NotificationActionId.openResult
+                : NotificationActionId.openTarget,
+      ));
     } else {
+      final seen = <String>{};
       for (final metadata in payload.actions!) {
-        if (actionIds.length == 2 || actionIds.contains(metadata.action)) {
+        if (actionEntries.length == 2 || !seen.add(metadata.id)) continue;
+        final action = metadata.action;
+        final customId = metadata.customId;
+        if (customId != null) {
+          if (isPreview ||
+              !targetAvailable ||
+              (payload.source == NotificationSource.appUpdate &&
+                  payload.targetId != 'app-update') ||
+              !NoticeActionRegistry.isEligible(
+                  customId, _customTarget(payload))) {
+            continue;
+          }
+          final label = _customLabel(context, customId);
+          if (label != null) {
+            customLabels[customId] = label;
+            actionEntries.add(metadata);
+          }
           continue;
         }
-        final eligible = switch (metadata.action) {
+        final eligible = switch (action) {
           NotificationActionId.openTarget => targetAvailable,
           NotificationActionId.openResult => result != null,
           NotificationActionId.retry => retry,
           NotificationActionId.share => onShare != null && result != null,
+          NotificationActionId.custom => false,
         };
-        if (eligible) actionIds.add(metadata.action);
+        if (eligible) actionEntries.add(metadata);
       }
     }
-    final actionButtons = actionIds.map((id) {
+    final actionButtons = actionEntries.map((metadata) {
+      final id = metadata.action;
       final label = switch (id) {
         NotificationActionId.openTarget =>
           payload.source == NotificationSource.appUpdate
@@ -3077,9 +3205,11 @@ class _NotificationRow extends ConsumerWidget {
               : strings.unifiedTaskRetry,
         NotificationActionId.share =>
           MaterialLocalizations.of(context).shareButtonLabel,
+        NotificationActionId.custom => customLabels[metadata.customId]!,
       };
       return TextButton(
-        key: ValueKey('notification-action-${id.name}-${payload.identityKey}'),
+        key: ValueKey(
+            'notification-action-${metadata.customId ?? id.name}-${payload.identityKey}'),
         style: TextButton.styleFrom(
           alignment: AlignmentDirectional.centerStart,
           foregroundColor: theme.colorScheme.primary,
@@ -3100,6 +3230,8 @@ class _NotificationRow extends ConsumerWidget {
                     : () async {
                         await onShare!(payload);
                       },
+                NotificationActionId.custom => () =>
+                    onCustomAction(payload, metadata.customId!),
               },
         child: Text(label),
       );

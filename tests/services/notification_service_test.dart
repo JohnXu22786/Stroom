@@ -218,7 +218,11 @@ void main() {
     expect(safelyRestored.motionId, isNull);
     expect(
       safelyRestored.actions?.map((action) => action.action).toList(),
-      [NotificationActionId.retry, NotificationActionId.share],
+      [
+        NotificationActionId.retry,
+        NotificationActionId.share,
+        NotificationActionId.openTarget,
+      ],
     );
 
     final withUnknownAction = <String, dynamic>{
@@ -228,6 +232,24 @@ void main() {
       ],
     };
     expect(NotificationPayload.fromJson(withUnknownAction).actions, isEmpty);
+
+    final customActions = NotificationPayload.fromJson({
+      ...payload.toJson(),
+      'actions': [
+        {'customId': 'synthesis:open-result'},
+        {'customId': 'synthesis:open-result'},
+        {'customId': 'builtin:read'},
+        {'customId': 'synthesis:ambiguous', 'action': 'retry'},
+        {'customId': '/tmp/private.txt'},
+        {'customId': 'invalid'},
+        {'customId': 'invalid', 'action': 'openTarget'},
+      ],
+    });
+    expect(customActions.actions?.map((action) => action.id),
+        ['synthesis:open-result']);
+    expect(customActions.toJson()['actions'], [
+      {'customId': 'synthesis:open-result'},
+    ]);
 
     final legacy = NotificationPayload.fromJson({
       ...payload.toJson()..remove('body'),

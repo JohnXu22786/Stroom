@@ -15,6 +15,7 @@ import 'package:stroom/providers/task_provider.dart';
 import 'package:stroom/providers/task_provider_shared.dart';
 import 'package:stroom/services/notification_service.dart';
 import 'package:stroom/feedback/motion.dart';
+import 'package:stroom/feedback/notice.dart';
 import 'package:stroom/widgets/notification_flow_overlay.dart';
 import 'package:stroom/widgets/island_feedback.dart';
 import 'package:stroom/task_flow/models/task_flow_execution.dart';
@@ -1092,6 +1093,270 @@ void main() {
     expect(container.read(notificationInboxProvider), contains(payload));
   });
 
+  test('registration rejects invalid, duplicate and reserved action IDs', () {
+    void register(String id) => NoticeActionRegistry.register(
+          NoticeActionRegistration(
+            id: id,
+            sources: const {NoticeSource.taskFlow},
+            labelBuilder: (_) => 'Action',
+            canHandle: (_) => true,
+            handler: (_) async => true,
+          ),
+        );
+    register('test:unique');
+    for (final id in [
+      'test:unique',
+      'invalid',
+      'builtin:read',
+      'builtin:retry'
+    ]) {
+      expect(() => register(id), throwsArgumentError);
+    }
+  });
+
+  testWidgets('custom actions recheck, serialize triggers, and read on success',
+      (tester) async {
+    var eligible = true;
+    var label = 'Custom one';
+    var firstCalls = 0;
+    final firstGate = Completer<bool>();
+    final allowedSources = {NoticeSource.taskFlow};
+    NoticeActionRegistry.register(NoticeActionRegistration(
+      id: 'test:custom-one',
+      sources: allowedSources,
+      labelBuilder: (_) => label,
+      canHandle: (_) => eligible,
+      handler: (_) {
+        firstCalls++;
+        return firstGate.future;
+      },
+    ));
+    allowedSources.add(NoticeSource.conversation);
+    expect(
+      NoticeActionRegistry.isEligible(
+        'test:custom-one',
+        const NoticeTarget(source: NoticeSource.conversation, id: 'other'),
+      ),
+      isFalse,
+    );
+    var secondCalls = 0;
+    final secondGate = Completer<bool>();
+    NoticeActionRegistry.register(NoticeActionRegistration(
+      id: 'test:custom-two',
+      sources: const {NoticeSource.taskFlow},
+      labelBuilder: (_) => 'Custom two',
+      canHandle: (_) => true,
+      handler: (_) async {
+        secondCalls++;
+        return secondGate.future;
+      },
+    ));
+    NoticeActionRegistry.register(NoticeActionRegistration(
+      id: 'test:custom-error',
+      sources: const {NoticeSource.taskFlow},
+      labelBuilder: (_) => 'Custom error',
+      canHandle: (_) => true,
+      handler: (_) async => throw StateError('action failed'),
+    ));
+    final container = await _pumpOverlay(tester);
+    container.read(taskFlowExecutionRestoreStatusProvider.notifier).state =
+        FlowExecutionRestoreStatus.ready;
+    container.read(taskFlowExecutionsProvider.notifier).state = [
+      TaskFlowExecution(id: 'custom-actions', flowId: 'flow', flowName: 'Flow'),
+    ];
+    final payload = _payload(
+      'custom-actions:1',
+      'Custom actions',
+      source: NotificationSource.taskFlow,
+      taskKind: null,
+      actions: const [
+        NotificationActionMetadata(action: NotificationActionId.openTarget),
+        NotificationActionMetadata.custom('test:custom-one'),
+        NotificationActionMetadata.custom('test:custom-two'),
+      ],
+    );
+    await _announce(tester, container, payload);
+    await _waitForBall(tester);
+    await tester.tap(find.byIcon(Icons.notifications_active));
+    await tester.pumpAndSettle();
+    expect(find.text('Open task'), findsOneWidget);
+    expect(find.text('Custom one'), findsOneWidget);
+    expect(find.text('Custom two'), findsNothing);
+
+    eligible = false;
+    final custom = tester.widget<TextButton>(
+      find.ancestor(
+          of: find.text('Custom one'), matching: find.byType(TextButton)),
+    );
+    custom.onPressed!();
+    await tester.pumpAndSettle();
+    expect(firstCalls, 0);
+    expect(container.read(notificationInboxProvider), contains(payload));
+
+    eligible = true;
+    // Add a fresh event so the first handler can be exercised with a delayed
+    // completion; the registry blocks a second invocation for this event.
+    final next = _payload(
+      'custom-actions:2',
+      'Custom actions again',
+      source: NotificationSource.taskFlow,
+      taskKind: null,
+      actions: const [NotificationActionMetadata.custom('test:custom-one')],
+    );
+    await _announce(tester, container, next);
+    await tester.pumpAndSettle();
+    final nextButton = tester.widget<TextButton>(
+      find.ancestor(
+          of: find.text('Custom one'), matching: find.byType(TextButton)),
+    );
+    label = '';
+    nextButton.onPressed!();
+    expect(firstCalls, 0);
+    label = 'Custom one';
+    final flows = container.read(taskFlowExecutionsProvider);
+    container.read(taskFlowExecutionsProvider.notifier).state = [];
+    nextButton.onPressed!();
+    await tester.pumpAndSettle();
+    expect(firstCalls, 0);
+    expect(find.text('Custom one'), findsNothing);
+    container.read(taskFlowExecutionsProvider.notifier).state = flows;
+    await tester.pumpAndSettle();
+    custom.onPressed!(); // A callback from the superseded event.
+    expect(firstCalls, 0);
+    nextButton.onPressed!();
+    nextButton.onPressed!();
+    await tester.pump();
+    expect(firstCalls, 1);
+    firstGate.complete(true);
+    await tester.pumpAndSettle();
+    expect(container.read(notificationInboxProvider), isNot(contains(next)));
+    expect(secondCalls, 0);
+
+    final failed = _payload(
+      'custom-actions:3',
+      'Custom action error',
+      source: NotificationSource.taskFlow,
+      taskKind: null,
+      actions: const [
+        NotificationActionMetadata.custom('test:custom-error'),
+        NotificationActionMetadata.custom('test:custom-two'),
+      ],
+    );
+    await _announce(tester, container, failed);
+    await _waitForBall(tester);
+    await tester.tap(find.byIcon(Icons.notifications_active));
+    await tester.pumpAndSettle();
+    final failedButton = tester.widget<TextButton>(
+      find.ancestor(
+        of: find.text('Custom error'),
+        matching: find.byType(TextButton),
+      ),
+    );
+    failedButton.onPressed!();
+    await tester.pumpAndSettle();
+    expect(container.read(notificationInboxProvider), contains(failed));
+
+    await tester.tap(find.text('Custom two'));
+    expect(secondCalls, 1);
+    final replacement = _payload(
+      'custom-actions:4',
+      'Silent replacement',
+      source: NotificationSource.taskFlow,
+      taskKind: null,
+      actions: const [NotificationActionMetadata.custom('test:custom-one')],
+    );
+    await container.read(notificationInboxProvider.notifier).add(replacement);
+    await tester.pumpAndSettle();
+    secondGate.complete(true);
+    await tester.pumpAndSettle();
+    expect(container.read(notificationInboxProvider), [replacement]);
+    expect(find.text('Custom one'), findsOneWidget);
+    expect(find.text('Custom two'), findsNothing);
+  });
+
+  testWidgets('cold restore shows registered actions and reads only its event',
+      (tester) async {
+    var handled = 0;
+    NoticeActionRegistry.register(NoticeActionRegistration(
+      id: 'test:cold-action',
+      sources: const {NoticeSource.taskFlow},
+      labelBuilder: (_) => 'Registered custom',
+      canHandle: (target) => target.id == 'restore-flow',
+      handler: (_) async {
+        handled++;
+        return true;
+      },
+    ));
+    NoticeActionRegistry.register(NoticeActionRegistration(
+      id: 'test:cold-action-two',
+      sources: const {NoticeSource.taskFlow},
+      labelBuilder: (_) => 'Registered custom two',
+      canHandle: (target) => target.id == 'restore-flow',
+      handler: (_) async => true,
+    ));
+    NoticeActionRegistry.register(NoticeActionRegistration(
+      id: 'test:bad-label',
+      sources: const {NoticeSource.taskFlow},
+      labelBuilder: (_) => throw StateError('label failed'),
+      canHandle: (_) => true,
+      handler: (_) async => true,
+    ));
+    final registered = _payload(
+      'restore-flow:1',
+      'Restored registered action',
+      source: NotificationSource.taskFlow,
+      taskKind: null,
+      actions: const [
+        NotificationActionMetadata.custom('future:missing'),
+        NotificationActionMetadata.custom('test:bad-label'),
+        NotificationActionMetadata.custom('test:cold-action'),
+        NotificationActionMetadata.custom('test:cold-action-two'),
+      ],
+    );
+    final unknown = _payload(
+      'restore-event-2',
+      'Restored unknown action',
+      source: NotificationSource.taskFlow,
+      taskKind: null,
+      actions: const [NotificationActionMetadata.custom('future:missing')],
+    );
+    final container = await _pumpOverlay(
+      tester,
+      brightness: Brightness.dark,
+      viewport: const Size(360, 760),
+      textDirection: TextDirection.rtl,
+      textScale: 1.25,
+    );
+    final beforeRestart = ProviderContainer();
+    final inbox = beforeRestart.read(notificationInboxProvider.notifier);
+    await inbox.add(registered);
+    await inbox.add(unknown);
+    beforeRestart.dispose();
+    container.read(taskFlowExecutionRestoreStatusProvider.notifier).state =
+        FlowExecutionRestoreStatus.ready;
+    container.read(taskFlowExecutionsProvider.notifier).state = [
+      TaskFlowExecution(id: 'restore-flow', flowId: 'flow', flowName: 'Flow'),
+      TaskFlowExecution(
+          id: 'restore-event-2', flowId: 'flow', flowName: 'Flow'),
+    ];
+    await container.read(notificationInboxProvider.notifier).load();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.notifications_active));
+    await tester.pumpAndSettle();
+    expect(find.text('Registered custom'), findsOneWidget);
+    expect(find.text('Registered custom two'), findsOneWidget);
+    expect(find.text('future:missing'), findsNothing);
+    await tester.ensureVisible(find.text('Registered custom'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Registered custom'));
+    await tester.pumpAndSettle();
+    expect(handled, 1);
+    expect(
+      container.read(notificationInboxProvider).map((item) => item.eventId),
+      ['restore-event-2'],
+    );
+  });
+
   testWidgets('registered notice motion renders on island and banner',
       (tester) async {
     FeedbackMotion.register(
@@ -1140,6 +1405,14 @@ void main() {
 
   testWidgets('failed CatCatch group notification retries failed children',
       (tester) async {
+    final gate = Completer<bool>();
+    NoticeActionRegistry.register(NoticeActionRegistration(
+      id: 'test:cat-async',
+      sources: const {NoticeSource.catCatch},
+      labelBuilder: (_) => 'Check group',
+      canHandle: (_) => true,
+      handler: (_) => gate.future,
+    ));
     late _TrackingCatCatchNotifier catCatchNotifier;
     final group = catcatch.CatCatchTask(
       id: 'group-parent',
@@ -1183,12 +1456,24 @@ void main() {
         targetId: 'group-parent',
         type: NotificationType.taskFailed,
         title: 'CatCatch group: one failed',
+        actions: const [
+          NotificationActionMetadata.custom('test:cat-async'),
+          NotificationActionMetadata(action: NotificationActionId.retry),
+        ],
         typeLabel: 'CatCatch',
       ),
     );
     await _waitForBall(tester);
     await tester.tap(find.byIcon(Icons.notifications_active));
     await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Check group'));
+    await tester.tap(find.text('Retry'));
+    await tester.pump();
+    expect(catCatchNotifier.retriedGroupId, isNull);
+    gate.complete(false);
+    await tester.pumpAndSettle();
+    expect(container.read(notificationInboxProvider), hasLength(1));
 
     await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();

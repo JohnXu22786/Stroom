@@ -109,7 +109,37 @@ Actions are allowlisted metadata for the shared notification flow, ordered leadi
 - `retry` is shown only for a current source state with a retry handler.
 - `share` is optional. A host can pass `onShareNotification` to `NotificationFlowOverlay`; that adapter receives the typed payload, must resolve current safe result data itself, and returns whether sharing succeeded. The control is hidden unless the host supplies the adapter and a completed result is available. The built-in app does not currently configure a share adapter.
 
-Omit `actions` (`null`) to retain the legacy source-derived primary action. Pass an empty list to show no leading action. An explicit list is de-duplicated and limited to two eligible actions; unavailable actions are hidden. Restored action metadata is filtered and capped at two as well. `NoticeRequest` rejects more than two actions. The shared UI owns the trailing read control and validates current target, result, and retry eligibility both when it renders and when a tap is dispatched. A failed or stale action leaves the event unread. Successful result, retry, and share actions mark only that event read. Target navigation follows the typed resolver: task routes retain their established read behavior while the destination is queued, and immediately accepted non-task destinations mark only their event read.
+Hosts can add a source-specific action by registering it once during app setup. IDs use a stable namespace (`owner:action-name`), and labels are built with the active locale when the row is rendered. Eligibility is checked both for display and again before the handler runs. Return `true` only after the operation succeeds; false or a thrown error keeps the event unread.
+
+Here the host supplies a live `synthesisResults` map keyed by task ID and an `openSynthesisResult` function returning `Future<bool>`. Register once, then emit the notice for the corresponding task attempt.
+
+```dart
+NoticeActionRegistry.register(NoticeActionRegistration(
+  id: 'synthesis:open-result',
+  sources: const {NoticeSource.synthesis},
+  labelBuilder: (context) =>
+      AppLocalizations.of(context)!.notificationInboxOpenResult,
+  canHandle: (target) =>
+      target.id.isNotEmpty && synthesisResults.containsKey(target.id),
+  handler: (target) async {
+    final result = synthesisResults[target.id];
+    if (result == null) return false;
+    return await openSynthesisResult(result);
+  },
+));
+
+await StroomFeedback.notify(
+  id: 'synthesis-42',
+  title: 'Audio synthesis finished',
+  target: const NoticeTarget(source: NoticeSource.synthesis, id: 'run-42'),
+  kind: NoticeKind.taskCompleted,
+  actions: const [NoticeAction.custom('synthesis:open-result')],
+);
+```
+
+Registration rejects malformed IDs, reserved built-in IDs, empty source sets, and duplicate IDs. Persisted notices contain only the custom action ID, never the callback or target-derived data. After a cold restore, an unknown or currently ineligible ID is hidden until a matching registration and target are available. A per-event guard prevents concurrent double invocation.
+
+Omit `actions` (`null`) to retain the legacy source-derived primary action. Pass an empty list to show no leading action. An explicit list is de-duplicated and limited to two eligible actions; unavailable actions are hidden. Restored metadata is de-duplicated, then filtered and capped at two eligible buttons by the shared UI. `NoticeRequest` rejects more than two actions. The shared UI owns the trailing read control and validates current target, result, and retry eligibility both when it renders and when a tap is dispatched. A failed or stale action leaves the event unread. Successful result, retry, and share actions mark only that event read. Target navigation follows the typed resolver: task routes retain their established read behavior while the destination is queued, and immediately accepted non-task destinations mark only their event read.
 
 ### Delivery and lifecycle
 
