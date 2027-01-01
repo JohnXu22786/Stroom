@@ -1362,11 +1362,16 @@ class _NotificationFlowOverlayState
     ref.listen(longRunningProgressProvider, (previous, next) {
       final enabled = ref.read(inAppNotificationsEnabledProvider);
       if (next.isNotEmpty && enabled) {
-        _progressExitTimer?.cancel();
-        _progressExitTimer = null;
-        final keepBanner =
+        final closingProgressBanner =
             _mode == _OverlayMode.banner && _progressBannerClosing;
+        final previousTaskIds = previous?.map((operation) => operation.id).toSet() ??
+            const <String>{};
+        final hasNewTask =
+            next.any((operation) => !previousTaskIds.contains(operation.id));
+        final keepBanner = closingProgressBanner && hasNewTask;
         if (_mode == _OverlayMode.hidden || _progressExit || keepBanner) {
+          _progressExitTimer?.cancel();
+          _progressExitTimer = null;
           setState(() {
             _mode = keepBanner ? _OverlayMode.banner : _OverlayMode.ball;
             _progressExit = false;

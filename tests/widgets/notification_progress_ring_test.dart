@@ -441,6 +441,40 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('progress samples do not cancel a progress-only banner collapse',
+      (tester) async {
+    final container = await _pumpProgressOverlay(tester);
+    final notifier =
+        container.read(longRunningProgressNotifierProvider.notifier);
+    notifier.startAsr(
+      'transcription',
+      startedAt: DateTime.now().subtract(const Duration(seconds: 3)),
+    );
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.tap(find.byKey(const ValueKey('notification-ball-shell')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.keyboard_arrow_up));
+
+    for (var sample = 0; sample < 7; sample++) {
+      notifier.setPhase(
+        'transcription',
+        LongRunningOperationPhase.uploading,
+        progress: .3 + sample * .05,
+      );
+      await tester.pump(const Duration(milliseconds: 233));
+    }
+
+    expect(
+      find.byKey(const ValueKey('notification-banner-panel')),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const ValueKey('notification-ball-progress-ring')),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   for (final brightness in Brightness.values) {
     testWidgets('notification handoff in $brightness leaves no idle timer',
         (tester) async {
