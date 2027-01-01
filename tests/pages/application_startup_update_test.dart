@@ -23,6 +23,39 @@ class _OfflineUpdateNotifier extends UpdateNotifier {
   }
 }
 
+class _ReadyRestoreUpdateNotifier extends UpdateNotifier {
+  bool restoreCalled = false;
+
+  @override
+  Future<void> checkForUpdate({bool silent = false, bool manual = true}) async {
+    state = const UpdateState(
+      updateAvailable: true,
+      latestVersion: '0.2.14',
+    );
+  }
+
+  @override
+  Future<void> cleanupStaleInstallerFiles({
+    Map<String, String> resumableAttempts = const {},
+  }) async {}
+
+  @override
+  Future<bool> restoreCompletedUpdateAttempt({
+    required String attemptId,
+    required String version,
+  }) async {
+    restoreCalled = true;
+    state = UpdateState(
+      updateAvailable: true,
+      latestVersion: version,
+      downloadComplete: true,
+      downloadedFilePath: '/tmp/staged-update.zip',
+      updateAttemptId: attemptId,
+    );
+    return true;
+  }
+}
+
 /// Creates a mock [Dio] that returns the given [jsonResponse] wrapped in
 /// a list (matching the [/releases] array response from the unified endpoint).
 Dio _createMockDio(String jsonResponse, {int statusCode = 200}) {
@@ -125,7 +158,8 @@ Future<void> _pumpThroughStartup(WidgetTester tester,
     {required Dio dio,
     UpdateNotifier? updateNotifier,
     int dataFormatVersion = 2,
-    Map<String, Object>? extraPrefs}) async {
+    Map<String, Object>? extraPrefs,
+    Future<void> Function(ProviderContainer)? beforeStartupReady}) async {
   final prefs = <String, Object>{
     'data_format_version': dataFormatVersion,
     localePreferenceKey: 'zh_CN',
@@ -154,6 +188,13 @@ Future<void> _pumpThroughStartup(WidgetTester tester,
   }
   expect(localeLoaded, isTrue, reason: 'saved app locale should load');
 
+  if (beforeStartupReady != null) {
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(MaterialApp)),
+    );
+    await beforeStartupReady(container);
+  }
+
   startupReadyNotifier.value = true;
   await tester.pump();
   // Process post-frame callback → _performStartupChecks starts
@@ -180,6 +221,42 @@ void main() {
   });
 
   group('Application - Startup Update Check', () {
+    testWidgets(
+        'startup restores a ready package before keeping its event for resume',
+        (tester) async {
+      NotificationService().resetNotificationSettingQueueForTesting();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      final notifier = _ReadyRestoreUpdateNotifier();
+      await _pumpThroughStartup(
+        tester,
+        dio: _createMockDio(_githubRelease('v0.2.14')),
+        updateNotifier: notifier,
+        beforeStartupReady: (container) =>
+            container.read(notificationInboxProvider.notifier).add(
+                  NotificationPayload(
+                    eventId: 'persisted-ready:updateReady',
+                    targetId: 'app-update',
+                    source: NotificationSource.appUpdate,
+                    type: NotificationType.updateReady,
+                    title: '更新已就绪',
+                    typeLabel: 'v0.2.14',
+                    createdAt: DateTime.now(),
+                  ),
+                ),
+      );
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(MaterialApp)),
+      );
+      expect(notifier.restoreCalled, isTrue);
+      expect(container.read(updateProvider).downloadComplete, isTrue);
+      expect(find.text('打开安装包'), findsOneWidget);
+      expect(
+        container.read(notificationInboxProvider).single.eventId,
+        'persisted-ready:updateReady',
+      );
+    });
+
     testWidgets('background update becomes an actionable island notice on resume',
         (tester) async {
       NotificationService().resetNotificationSettingQueueForTesting();

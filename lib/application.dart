@@ -101,8 +101,42 @@ class _ApplicationState extends ConsumerState<Application>
     await UpdateDialogPresentation.show(
       context,
       beforeShow: () async {
-        ref.read(updateProvider.notifier).keepDownloadInForeground();
-        if (ref.read(notificationInboxProvider).any(
+        final notifier = ref.read(updateProvider.notifier);
+        notifier.keepDownloadInForeground();
+        var restoredReadyPackage = false;
+        for (final payload in ref.read(notificationInboxProvider)) {
+          const suffix = ':updateReady';
+          if (payload.source != NotificationSource.appUpdate ||
+              payload.targetId != 'app-update' ||
+              payload.type != NotificationType.updateReady ||
+              !payload.eventId.endsWith(suffix)) {
+            continue;
+          }
+          final attemptId = payload.eventId.substring(
+            0,
+            payload.eventId.length - suffix.length,
+          );
+          final version = payload.typeLabel.replaceFirst(RegExp(r'^v'), '');
+          final current = ref.read(updateProvider);
+          final currentAttempt = current.updateAttemptId;
+          if (attemptId.isEmpty ||
+              version.isEmpty ||
+              (current.latestVersion != null &&
+                  current.latestVersion != version) ||
+              (currentAttempt != null && currentAttempt != attemptId)) {
+            continue;
+          }
+          restoredReadyPackage = await notifier.restoreCompletedUpdateAttempt(
+            attemptId: attemptId,
+            version: version,
+          );
+          if (restoredReadyPackage) break;
+        }
+        // A ready event is the durable reference that lets startup retain and
+        // restore its staged package. Keep it until the user installs or
+        // dismisses that update. Other update notices are consumed on open.
+        if (!restoredReadyPackage &&
+            ref.read(notificationInboxProvider).any(
               (item) => item.source == NotificationSource.appUpdate,
             )) {
           try {
@@ -756,6 +790,17 @@ class _ApplicationState extends ConsumerState<Application>
       final oldAttempt = previous?.updateAttemptId;
       final newAttempt = next.updateAttemptId;
       if (newAttempt != null && oldAttempt != newAttempt) {
+        final hasMatchingReadyEvent = next.downloadComplete &&
+            ref.read(notificationInboxProvider).any(
+                  (payload) =>
+                      payload.source == NotificationSource.appUpdate &&
+                      payload.targetId == 'app-update' &&
+                      payload.type == NotificationType.updateReady &&
+                      payload.eventId == '$newAttempt:updateReady' &&
+                      payload.typeLabel.replaceFirst(RegExp(r'^v'), '') ==
+                          next.latestVersion,
+                );
+        if (hasMatchingReadyEvent) return;
         unawaited(
           ref
               .read(notificationInboxProvider.notifier)
