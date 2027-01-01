@@ -1,3 +1,5 @@
+// ignore_for_file: invalid_use_of_visible_for_testing_member, invalid_use_of_protected_member
+
 import 'dart:convert';
 import 'dart:io';
 
@@ -52,10 +54,10 @@ void main() {
       () async {
     final prefs = await SharedPreferences.getInstance();
     final conversationFixture = await File(
-      'test/fixtures/legacy_upgrade/conversations_v0.json',
+      'tests/fixtures/legacy_upgrade/conversations_v0.json',
     ).readAsString();
     final providerFixture = await File(
-      'test/fixtures/legacy_upgrade/chat_configs_v0.json',
+      'tests/fixtures/legacy_upgrade/chat_configs_v0.json',
     ).readAsString();
     await prefs.setString('conversations', conversationFixture);
     await prefs.setString('chat_configs', providerFixture);
@@ -140,7 +142,7 @@ void main() {
     );
     await flowsDirectory.create(recursive: true);
     final flowFixture = await File(
-      'test/fixtures/legacy_upgrade/flows_v0.json',
+      'tests/fixtures/legacy_upgrade/flows_v0.json',
     ).readAsString();
     final flowFile = File(
       '${flowsDirectory.path}${Platform.pathSeparator}flows.json',
@@ -214,7 +216,7 @@ void main() {
     );
 
     final validFixture = await File(
-      'test/fixtures/legacy_upgrade/conversations_v0.json',
+      'tests/fixtures/legacy_upgrade/conversations_v0.json',
     ).readAsString();
     await prefs.setString('conversations', validFixture);
     final retry = await DataMigrationService.migrateDataFormatIfNeeded(
@@ -229,7 +231,7 @@ void main() {
     final firstOpen = AnkiDatabase(basePath: fixtureDirectory.path);
     await firstOpen.open();
     final legacyRow = jsonDecode(
-      await File('test/fixtures/legacy_upgrade/anki_note_schema11.json')
+      await File('tests/fixtures/legacy_upgrade/anki_note_schema11.json')
           .readAsString(),
     ) as Map<String, dynamic>;
     await firstOpen.db.insert('notes', legacyRow);
