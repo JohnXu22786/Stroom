@@ -240,11 +240,15 @@ test('broker authenticates both loopback peers and serves lifecycle plus UTF-8 r
   });
 
   await Promise.race([host.brokerAuthenticated, childExited]);
-  assert.deepEqual((await host.request('runtime.health')).result, {
+  const health = (await host.request('runtime.health')).result;
+  assert.deepEqual({ version: health.version, platform: health.platform, arch: health.arch }, {
     version: process.version,
     platform: process.platform,
     arch: process.arch,
   });
+  assert.ok(health.rssBytes > 0);
+  assert.ok(health.heapUsedBytes > 0);
+  assert.equal(health.activeWorkerCount, 0);
   const value = '交易 🙂 café';
   assert.deepEqual((await host.request('runtime.echo', { value })).result, { value });
   assert.deepEqual((await host.request('runtime.stop')).result, { stopped: true });
@@ -255,7 +259,7 @@ test('broker authenticates both loopback peers and serves lifecycle plus UTF-8 r
   assert.equal(code, 0);
 });
 
-test('broker starts a Node MCP worker, exchanges UTF-8 JSON lines, and stops it', { timeout: 10000 }, async t => {
+test('broker starts a Node MCP worker, exchanges UTF-8 JSON lines, and stops it', { timeout: 60000 }, async t => {
   const token = crypto.randomBytes(32).toString('hex');
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'stroom-mobile-mcp-'));
   const stagedBroker = path.join(directory, 'broker.cjs');
@@ -519,6 +523,68 @@ const ready: string = await Promise.resolve('typescript ready');
   );
   assert.doesNotMatch(diagnosedStartup.error, /private|data\/user/);
   assert.equal((await host.nextEvent('diagnosed worker exit')).id, diagnosedId);
+
+  const runtimeCrash = path.join(packageRoot, 'runtime-crash.cjs');
+  fs.writeFileSync(runtimeCrash, `
+    process.stdin.once('data', () => setImmediate(() => { throw new Error('worker crash'); }));
+  `);
+  const crashingStart = await host.request('mcp.start', {
+    serverId: serverId(), command: 'node', args: [runtimeCrash], env: {}, packageRoot,
+  });
+  assert.ok(crashingStart.result, crashingStart.error);
+  const crashingId = crashingStart.result.serverId;
+  await host.request('mcp.write', { serverId: crashingId, line: 'crash now' });
+  assert.equal((await host.nextEvent('runtime worker crash')).type, 'error');
+  assert.equal((await host.nextEvent('runtime worker exit')).id, crashingId);
+  const recoveredStart = await host.request('mcp.start', {
+    serverId: serverId(), command: 'node', args: [fixture], env: {}, packageRoot,
+  });
+  assert.ok(recoveredStart.result, recoveredStart.error);
+  const recoveredId = recoveredStart.result.serverId;
+  await host.request('mcp.write', {
+    serverId: recoveredId,
+    line: JSON.stringify({ jsonrpc: '2.0', id: 90, method: 'echo', params: { value } }),
+  });
+  const recoveredResponse = await host.nextEvent('recovered worker response');
+  assert.equal(recoveredResponse.id, recoveredId);
+  assert.equal(JSON.parse(recoveredResponse.value).params.value, value);
+  await host.request('mcp.stop', { serverId: recoveredId });
+  assert.equal((await host.nextEvent('recovered worker exit')).id, recoveredId);
+
+  const soakStart = await host.request('mcp.start', {
+    serverId: serverId(), command: 'node', args: [fixture], env: {}, packageRoot,
+  });
+  assert.ok(soakStart.result, soakStart.error);
+  const soakId = soakStart.result.serverId;
+  const beforeSoak = (await host.request('runtime.health')).result;
+  for (let index = 0; index < 512; index++) {
+    const payload = `soak-${index}`;
+    await host.request('mcp.write', {
+      serverId: soakId,
+      line: JSON.stringify({ jsonrpc: '2.0', id: index, method: 'echo', params: { value: payload } }),
+    });
+    const event = await host.nextEvent(`soak response ${index}`);
+    assert.equal(event.id, soakId);
+    assert.equal(JSON.parse(event.value).params.value, payload);
+  }
+  const peakSoak = (await host.request('runtime.health')).result;
+  assert.equal(peakSoak.activeWorkerCount, 1);
+  assert.ok(peakSoak.rssBytes > 0);
+  assert.ok(peakSoak.heapUsedBytes > 0);
+  await host.request('mcp.stop', { serverId: soakId });
+  assert.equal((await host.nextEvent('soak worker exit')).id, soakId);
+  const afterSoak = (await host.request('runtime.health')).result;
+  assert.equal(afterSoak.activeWorkerCount, 0);
+  console.log(JSON.stringify({
+    workerSoakMessages: 512,
+    rssBytesBefore: beforeSoak.rssBytes,
+    rssBytesDuring: peakSoak.rssBytes,
+    rssBytesAfter: afterSoak.rssBytes,
+    heapUsedBytesBefore: beforeSoak.heapUsedBytes,
+    heapUsedBytesDuring: peakSoak.heapUsedBytes,
+    heapUsedBytesAfter: afterSoak.heapUsedBytes,
+    workersAfterCleanup: afterSoak.activeWorkerCount,
+  }));
 
   const unapprovedCodeFailure = path.join(packageRoot, 'console-error-private-code.cjs');
   fs.writeFileSync(unapprovedCodeFailure, `
