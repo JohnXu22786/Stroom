@@ -37,11 +37,13 @@ void _mockStartupValidationWorkerAsset() {
   });
 }
 
-void main() {
+void main(
+    {void Function(Map<String, Object>) setInitialPreferences =
+        SharedPreferences.setMockInitialValues}) {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({});
+    setInitialPreferences({});
     AppStorage.resetCache();
     // 迁移前备份需要可用的存储（JSON 测试模式）：
     // checkAndMigrate 在备份失败时会取消迁移（生产安全策略）。
@@ -80,7 +82,7 @@ void main() {
 
   group('StartupCheckService - version sentinel', () {
     test('returns null when no part is ahead of current version', () async {
-      SharedPreferences.setMockInitialValues({
+      setInitialPreferences({
         'data_format_versions': jsonEncode({
           for (final part in DataParts.all)
             part: DataParts.currentVersions[part],
@@ -91,7 +93,7 @@ void main() {
     });
 
     test('describes parts whose stored version is ahead', () async {
-      SharedPreferences.setMockInitialValues({
+      setInitialPreferences({
         'data_format_versions': jsonEncode({
           'chat': 99, // 超前（当前 chat v1）
           'settings': 1, // 正常
@@ -108,7 +110,7 @@ void main() {
 
     test('returns null when version record is unreadable (fail-open)',
         () async {
-      SharedPreferences.setMockInitialValues({
+      setInitialPreferences({
         'data_format_versions': 'not-json{{{',
       });
       final ahead = await StartupCheckService.checkVersionAhead();
@@ -747,7 +749,7 @@ void main() {
     test('validateDataFormats detects nested non-Map entries in test mode',
         () async {
       // provider_entries has voices list containing non-Map entry 'not_a_map'
-      SharedPreferences.setMockInitialValues({
+      setInitialPreferences({
         'data_format_version': 1,
         'provider_entries': jsonEncode([
           {
