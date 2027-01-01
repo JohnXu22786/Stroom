@@ -80,7 +80,7 @@ void main() {
       expect(body['reasoning'], {'effort': 'xhigh', 'summary': 'concise'});
     });
 
-    test('selected effort does not synthesize an unspecified summary', () {
+    test('selected effort requests an automatic summary by default', () {
       final provider = OpenAICompatibleChatProvider(
         baseUrl: 'https://api.example.test/v1/responses',
         apiKey: 'key',
@@ -93,7 +93,7 @@ void main() {
         reasoningEffort: 'high',
       );
 
-      expect(body['reasoning'], {'effort': 'high'});
+      expect(body['reasoning'], {'effort': 'high', 'summary': 'auto'});
     });
 
     test('keeps an explicitly disabled summary sibling', () {
@@ -159,7 +159,7 @@ void main() {
       );
 
       await provider.chat(messages, reasoning: true, reasoningEffort: 'low');
-      expect(adapter.body?['reasoning'], {'effort': 'low'});
+      expect(adapter.body?['reasoning'], {'effort': 'low', 'summary': 'auto'});
     });
 
     test('streaming HTTP request encodes effort and tools together', () async {
