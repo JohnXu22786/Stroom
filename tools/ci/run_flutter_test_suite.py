@@ -306,6 +306,7 @@ FUNCTIONAL_SUITES: dict[str, tuple[str, ...]] = {
         "widgets/notification_flow_ball_test.dart",
         "widgets/notification_ball_avoidance_test.dart",
         "widgets/notification_obstacle_tracking_test.dart",
+        "widgets/notification_lifecycle_stress_test.dart",
         "widgets/island_feedback_test.dart",
         "widgets/transient_feedback_policy_test.dart",
         "widgets/notification_flow_capture_test.dart",
@@ -455,7 +456,9 @@ def discover_and_validate() -> dict[str, list[str]]:
             continue
         functional_suite = matches[0]
         is_ui_test = is_feature_ui_test(path)
-        if functional_suite == "chat-ai-ui" and not is_ui_test:
+        if path == "widgets/notification_lifecycle_stress_test.dart":
+            group = "application-shared"
+        elif functional_suite == "chat-ai-ui" and not is_ui_test:
             group = FUNCTIONAL_TO_CI_GROUP["chat-ai-core"]
         elif (
             functional_suite != "component-integrations"
