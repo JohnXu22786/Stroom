@@ -1,9 +1,14 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../l10n/app_localizations.dart';
+import '../providers/notification_provider.dart';
 import '../providers/update_provider.dart';
+import '../services/notification_service.dart';
+import '../utils/app_version.dart';
 
 import 'constrained_text.dart';
 
@@ -12,15 +17,7 @@ import 'constrained_text.dart';
 ///
 /// Shows update version info, release notes, and action buttons.
 ///
-/// # Behavior
-/// - 发现新版本: Shows version info + "跳过此版本"/"稍后提醒"/"立即更新" buttons.
-/// - 立即更新: Downloads the update and auto-installs immediately.
-///   During download, a prominent progress bar is shown in the button area.
-///   The dialog cannot be dismissed (back button / barrier tap) while
-///   downloading or installing to prevent accidental interruption.
-///   After download, the installer opens automatically on desktop.
-///   The dialog stays open — the user closes it manually via 关闭 button.
-/// - If auto-install fails, a fallback "手动安装" button is shown.
+/// Downloading and installer actions remain explicit and cancellable.
 class UpdateDialog extends ConsumerStatefulWidget {
   const UpdateDialog({super.key});
 
@@ -28,8 +25,107 @@ class UpdateDialog extends ConsumerStatefulWidget {
   ConsumerState<UpdateDialog> createState() => _UpdateDialogState();
 }
 
+/// Shares one modal lease across startup and Settings entry points.
+class UpdateDialogPresentation {
+  static bool _isOpen = false;
+  static Route<void>? _activeRoute;
+  static int _nextLease = 0;
+  static int? _activeLease;
+
+  /// Prepares one shared dialog entry and retains a validated staged package
+  /// while its matching ready event remains the durable startup reference.
+  static Future<void> prepareForShow(WidgetRef ref) async {
+    final notifier = ref.read(updateProvider.notifier);
+    notifier.keepDownloadInForeground();
+    var restoredReadyPackage = false;
+    for (final payload in ref.read(notificationInboxProvider)) {
+      const suffix = ':updateReady';
+      if (payload.source != NotificationSource.appUpdate ||
+          payload.targetId != 'app-update' ||
+          payload.type != NotificationType.updateReady ||
+          !payload.eventId.endsWith(suffix)) {
+        continue;
+      }
+      final attemptId = payload.eventId.substring(
+        0,
+        payload.eventId.length - suffix.length,
+      );
+      final version = payload.typeLabel.replaceFirst(RegExp(r'^v'), '');
+      final currentAttempt = ref.read(updateProvider).updateAttemptId;
+      if (attemptId.isEmpty ||
+          version.isEmpty ||
+          (currentAttempt != null && currentAttempt != attemptId)) {
+        continue;
+      }
+      restoredReadyPackage = await notifier.restoreCompletedUpdateAttempt(
+        attemptId: attemptId,
+        version: version,
+      );
+      if (restoredReadyPackage) break;
+    }
+    if (!restoredReadyPackage &&
+        ref.read(notificationInboxProvider).any(
+          (item) => item.source == NotificationSource.appUpdate,
+        )) {
+      try {
+        await ref
+            .read(notificationInboxProvider.notifier)
+            .removeTarget(NotificationSource.appUpdate, 'app-update');
+      } catch (error) {
+        debugPrint('[UpdateDialog] Could not clear update notification: $error');
+      }
+    }
+  }
+
+  static Future<bool> show(
+    BuildContext context, {
+    Future<void> Function()? beforeShow,
+  }) async {
+    if (_isOpen && _activeRoute != null && !_activeRoute!.isActive) {
+      _isOpen = false;
+      _activeRoute = null;
+      _activeLease = null;
+    }
+    if (_isOpen || !context.mounted) return false;
+    final lease = ++_nextLease;
+    _activeLease = lease;
+    _isOpen = true;
+    try {
+      await beforeShow?.call();
+      if (!context.mounted) return false;
+      final navigator = Navigator.of(context, rootNavigator: true);
+      final route = DialogRoute<void>(
+        context: context,
+        builder: (_) => const UpdateDialog(),
+        barrierDismissible: true,
+        barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+        themes: InheritedTheme.capture(from: context, to: navigator.context),
+      );
+      _activeRoute = route;
+      await navigator.push<void>(route);
+      return true;
+    } finally {
+      if (_activeLease == lease) {
+        _isOpen = false;
+        _activeRoute = null;
+        _activeLease = null;
+      }
+    }
+  }
+}
+
 class _UpdateDialogState extends ConsumerState<UpdateDialog> {
   final ScrollController _releaseNotesController = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        ref.read(updateProvider.notifier).bringDownloadToForeground();
+      }
+    });
+  }
 
   /// Whether the download URL points to a GitHub release page (not a direct asset).
   /// When true, the "立即更新" button is replaced with "前往浏览器下载".
@@ -50,6 +146,33 @@ class _UpdateDialogState extends ConsumerState<UpdateDialog> {
     final state = ref.watch(updateProvider);
     final cs = Theme.of(context).colorScheme;
     final strings = AppLocalizations.of(context)!;
+    final ready = state.downloadComplete &&
+        state.downloadError == null &&
+        !state.isInstalling;
+    final headerTitle = state.isInstalling
+        ? strings.updateInstalling
+        : state.isVerifying
+            ? strings.updateVerifying
+        : state.isDownloading
+            ? strings.updateDownloading
+            : state.downloadError != null
+                ? strings.appUpdateFailedTitle
+                : ready
+                    ? strings.appUpdateReadyTitle
+                    : strings.updateDialogTitle;
+    final headerIcon = state.isInstalling
+        ? Icons.system_update_alt
+        : state.isVerifying
+            ? Icons.fact_check
+        : state.downloadError != null
+            ? Icons.error_outline
+            : ready
+                ? Icons.check
+                : state.isDownloading
+                    ? Icons.downloading
+                    : Icons.system_update_alt;
+    final availableWidth = MediaQuery.sizeOf(context).width - 48;
+    final dialogWidth = math.min(520.0, availableWidth.clamp(0.0, 520.0));
 
     // Prevent dialog dismissal during download or install.
     // The user must not accidentally dismiss the dialog while
@@ -59,45 +182,92 @@ class _UpdateDialogState extends ConsumerState<UpdateDialog> {
 
     return PopScope(
       canPop: canPop,
-      child: AlertDialog(
-        title: Row(
+      child: Center(
+        child: SizedBox(
+          width: dialogWidth,
+          child: AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(vertical: 24),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
+        actionsPadding: const EdgeInsets.fromLTRB(24, 12, 24, 20),
+        actionsAlignment: MainAxisAlignment.center,
+        title: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.system_update, color: cs.primary),
-            SizedBox(width: 8),
-            Expanded(child: Text(strings.updateDialogTitle)),
+            Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                color: state.downloadError != null
+                    ? cs.errorContainer
+                    : cs.primaryContainer,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                headerIcon,
+                color: state.downloadError != null
+                    ? cs.onErrorContainer
+                    : cs.onPrimaryContainer,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              headerTitle,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
           ],
         ),
+        contentPadding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
         content: SingleChildScrollView(
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                '${strings.updateLatestVersionLabel}: ${state.latestVersion ?? ''}',
+                'v${appVersion.replaceFirst(RegExp(r'^v'), '')} → '
+                'v${(state.latestVersion ?? '').replaceFirst(RegExp(r'^v'), '')}',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      color: state.downloadError != null
+                          ? cs.error
+                          : cs.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
               ),
-              if (state.releaseNotes != null &&
+              if (!state.isDownloading &&
+                  !state.downloadComplete &&
+                  state.downloadError == null &&
+                  state.releaseNotes != null &&
                   state.releaseNotes!.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                Text(
-                  strings.updateReleaseNotesLabel,
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 16),
                 ConstrainedBox(
                   constraints: BoxConstraints(
-                    maxHeight: MediaQuery.sizeOf(context).height * 0.42,
+                    maxHeight: MediaQuery.sizeOf(context).height * 0.24,
                   ),
-                  child: Scrollbar(
-                    controller: _releaseNotesController,
-                    thumbVisibility: true,
-                    child: SingleChildScrollView(
-                      controller: _releaseNotesController,
-                      child: Text(state.releaseNotes!),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: cs.surfaceContainerLow,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Scrollbar(
+                        controller: _releaseNotesController,
+                        thumbVisibility: true,
+                        child: SingleChildScrollView(
+                          controller: _releaseNotesController,
+                          child: _buildReleaseNotes(
+                            state.releaseNotes!,
+                            Theme.of(context),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
               ],
-              // Installing state — shown briefly while the app auto-installs
+              // Installing state while the explicit installer action runs.
               if (state.isInstalling) ...[
                 const SizedBox(height: 16),
                 Container(
@@ -161,7 +331,7 @@ class _UpdateDialogState extends ConsumerState<UpdateDialog> {
                   ],
                 ),
               ],
-              // Download complete section (shown briefly before auto-close triggers)
+              // Download complete state stays actionable until the user closes it.
               if (state.downloadComplete && !state.isInstalling) ...[
                 const SizedBox(height: 12),
                 Row(
@@ -183,7 +353,48 @@ class _UpdateDialogState extends ConsumerState<UpdateDialog> {
           ),
         ),
         actions: _buildActions(state),
+          ),
+        ),
       ),
+    );
+  }
+
+  Widget _buildReleaseNotes(String markdown, ThemeData theme) {
+    final children = <Widget>[];
+    for (final sourceLine in markdown.split('\n')) {
+      final line = sourceLine.trimRight();
+      if (line.trim().isEmpty) {
+        children.add(const SizedBox(height: 6));
+        continue;
+      }
+      final heading = RegExp(r'^#{1,6}\s+(.*)$').firstMatch(line.trim());
+      final bullet = RegExp(r'^\s*[-*+]\s+(.*)$').firstMatch(line);
+      if (heading != null) {
+        children.add(Text(
+          heading.group(1)!,
+          style: theme.textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ));
+      } else if (bullet != null) {
+        children.add(Padding(
+          padding: const EdgeInsetsDirectional.only(start: 8),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('•  '),
+              Expanded(child: Text(bullet.group(1)!)),
+            ],
+          ),
+        ));
+      } else {
+        children.add(Text(line));
+      }
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: children,
     );
   }
 
@@ -194,58 +405,43 @@ class _UpdateDialogState extends ConsumerState<UpdateDialog> {
     // During download, keep cancellation and background actions fixed below progress.
     if (state.isDownloading) {
       return [
-        TextButton(
-          onPressed: notifier.cancelDownload,
-          child: ConstrainedText(
-            strings.updateCancelDownload,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+        _actionColumn(
+          primary: FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+            onPressed: () {
+              notifier.downloadInBackground();
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (context.mounted) Navigator.of(context).pop();
+              });
+            },
+            child: ConstrainedText(strings.updateDownloadInBackground, maxLines: 1),
           ),
-        ),
-        FilledButton(
-          onPressed: () {
-            notifier.downloadInBackground();
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (context.mounted) Navigator.of(context).pop();
-            });
-          },
-          child: ConstrainedText(
-            strings.updateDownloadInBackground,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+          secondary: TextButton(
+            onPressed: notifier.cancelDownload,
+            child: ConstrainedText(strings.updateCancelDownload, maxLines: 1),
           ),
         ),
       ];
     }
 
-    // During auto-install, no action buttons needed (auto-proceeding)
+    // Keep the action area stable while an explicit installer opens.
     if (state.isInstalling) {
       return [];
     }
 
-    // After download complete: if auto-install failed (downloadError set),
-    // show the fallback manual install button.
+    // A completed package remains available for an explicit open action.
     if (state.downloadComplete) {
       if (state.downloadError != null) {
         return [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: ConstrainedText(
-              strings.updateClose,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+          _actionColumn(
+            primary: FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+              onPressed: notifier.retryInstall,
+              child: ConstrainedText(strings.updateManualInstall, maxLines: 1),
             ),
-          ),
-          FilledButton(
-            onPressed: () {
-              // Retry installing the already-downloaded APK file
-              // with visual feedback (isInstalling state).
-              notifier.retryInstall();
-            },
-            child: ConstrainedText(
-              strings.updateManualInstall,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+            secondary: TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: ConstrainedText(strings.updateRemindLater, maxLines: 1),
             ),
           ),
         ];
@@ -254,47 +450,54 @@ class _UpdateDialogState extends ConsumerState<UpdateDialog> {
       // The "打开安装包" button allows the user to manually re-open the
       // installer if they accidentally closed it without installing.
       return [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: ConstrainedText(
-            strings.updateClose,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+        _actionColumn(
+          primary: FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+            onPressed: notifier.retryInstall,
+            child: ConstrainedText(strings.updateOpenInstaller, maxLines: 1),
           ),
-        ),
-        FilledButton(
-          onPressed: () {
-            // Re-open the installer (same as manual install fallback)
-            notifier.retryInstall();
-          },
-          child: ConstrainedText(
-            strings.updateOpenInstaller,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+          secondary: TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: ConstrainedText(strings.updateRemindLater, maxLines: 1),
           ),
         ),
       ];
     }
 
-    // After download error that is non-recoverable (html fallback), show close only
+    // A release-page fallback cannot be retried as a direct package download.
     if (state.downloadError != null) {
       final isNonRecoverable = _isHtmlUrlFallback;
       return [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: ConstrainedText(
-            strings.updateClose,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-        if (!isNonRecoverable)
-          FilledButton(
-            onPressed: () => notifier.downloadUpdate(),
-            child: ConstrainedText(
-              strings.updateRetryDownload,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+        if (isNonRecoverable)
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: ConstrainedText(strings.updateClose, maxLines: 1),
+          )
+        else
+          _actionColumn(
+            primary: FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+              onPressed: () async {
+                final attemptId = state.updateAttemptId;
+                final version = state.latestVersion;
+                if (state.downloadUrl != null) {
+                  await notifier.downloadUpdate();
+                  return;
+                }
+                if (attemptId == null || version == null) return;
+                final canRetry = await notifier.retryFailedUpdate(
+                  attemptId: attemptId,
+                  version: version,
+                );
+                if (!canRetry && context.mounted) {
+                  Navigator.of(context).pop();
+                }
+              },
+              child: ConstrainedText(strings.updateRetryDownload, maxLines: 1),
+            ),
+            secondary: TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: ConstrainedText(strings.updateClose, maxLines: 1),
             ),
           ),
       ];
@@ -305,6 +508,7 @@ class _UpdateDialogState extends ConsumerState<UpdateDialog> {
       return _buildInitialActions(
         state,
         primaryAction: FilledButton(
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
           onPressed: () => _openInBrowser(state.downloadUrl!),
           child: ConstrainedText(
             strings.updateOpenBrowser,
@@ -318,13 +522,11 @@ class _UpdateDialogState extends ConsumerState<UpdateDialog> {
     // Initial state with direct download URL: show all action buttons
     return _buildInitialActions(
       state,
-      primaryAction: FilledButton(
+      primaryAction: FilledButton.icon(
+        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
         onPressed: () => notifier.downloadUpdate(),
-        child: ConstrainedText(
-          strings.updateNow,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
+        icon: const Icon(Icons.download),
+        label: ConstrainedText(strings.updateNow, maxLines: 1),
       ),
     );
   }
@@ -356,50 +558,33 @@ class _UpdateDialogState extends ConsumerState<UpdateDialog> {
         overflow: TextOverflow.ellipsis,
       ),
     );
-
-    final viewportWidth = MediaQuery.sizeOf(context).width;
-    final textScale = MediaQuery.textScalerOf(context).scale(1);
-    if (viewportWidth >= 600 && textScale <= 1.2) {
-      return [skipAction, remindAction, primaryAction];
-    }
-
-    if (viewportWidth < 360 || textScale > 1.2) {
-      return [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SizedBox(width: double.infinity, child: skipAction),
-            SizedBox(width: double.infinity, child: remindAction),
-            const SizedBox(height: 4),
-            SizedBox(width: double.infinity, child: primaryAction),
-          ],
-        ),
-      ];
-    }
-
     return [
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              Expanded(child: skipAction),
-              Expanded(child: remindAction),
-            ],
-          ),
-          const SizedBox(height: 4),
-          SizedBox(width: double.infinity, child: primaryAction),
-        ],
+      _actionColumn(
+        primary: primaryAction,
+        secondary: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          runAlignment: WrapAlignment.center,
+          spacing: 4,
+          children: [skipAction, remindAction],
+        ),
       ),
     ];
   }
 
+  Widget _actionColumn({required Widget primary, required Widget secondary}) =>
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(width: double.infinity, child: primary),
+          const SizedBox(height: 4),
+          Align(alignment: Alignment.center, child: secondary),
+        ],
+      );
+
   /// Builds the download progress card shown in the actions area.
   Widget _buildDownloadProgress(UpdateState state) {
     final cs = Theme.of(context).colorScheme;
-    final strings = AppLocalizations.of(context)!;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(14),
@@ -412,21 +597,6 @@ class _UpdateDialogState extends ConsumerState<UpdateDialog> {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            children: [
-              Icon(Icons.download, size: 18, color: cs.primary),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  strings.updateDownloading,
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: cs.onSurface,
-                  ),
-                ),
-              ),
-            ],
-          ),
           const SizedBox(height: 10),
           ClipRRect(
             borderRadius: BorderRadius.circular(8),
@@ -443,11 +613,13 @@ class _UpdateDialogState extends ConsumerState<UpdateDialog> {
           Align(
             alignment: Alignment.center,
             child: Text(
-              switch (state.downloadTotalBytes) {
-                final int total when total > 0 =>
-                  '${_formatBytes(state.downloadReceivedBytes)} / ${_formatBytes(total)}  ·  ${(state.downloadProgress * 100).toInt()}%',
-                _ => _formatBytes(state.downloadReceivedBytes),
-              },
+              state.isVerifying
+                  ? AppLocalizations.of(context)!.updateVerifying
+                  : switch (state.downloadTotalBytes) {
+                      final int total when total > 0 =>
+                        '${_formatBytes(state.downloadReceivedBytes)} / ${_formatBytes(total)}  ·  ${(state.downloadProgress * 100).toInt()}%',
+                      _ => _formatBytes(state.downloadReceivedBytes),
+                    },
               style: TextStyle(
                 fontWeight: FontWeight.w600,
                 color: cs.primary,

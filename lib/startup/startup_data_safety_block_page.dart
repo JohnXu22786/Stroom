@@ -10,6 +10,7 @@ import 'package:flutter/services.dart' show SystemNavigator;
 import '../l10n/app_localizations.dart';
 import '../providers/update_provider.dart';
 import '../services/backup_service.dart';
+import '../services/app_log_service.dart';
 import '../widgets/constrained_text.dart';
 import '../widgets/update_dialog.dart';
 import 'startup_sequence_controller.dart';
@@ -37,6 +38,17 @@ class StartupDataSafetyBlockPage extends ConsumerStatefulWidget {
 
 class _StartupDataSafetyBlockPageState
     extends ConsumerState<StartupDataSafetyBlockPage> {
+  void _exitApplication() {
+    final onExit = widget.onExit;
+    if (onExit != null) {
+      onExit();
+      return;
+    }
+    unawaited(AppLogService.flushBestEffort().then((_) {
+      SystemNavigator.pop();
+    }));
+  }
+
   bool _exporting = false;
   bool _loadingRollback = false;
   bool _rollbackLookupComplete = false;
@@ -259,10 +271,9 @@ class _StartupDataSafetyBlockPageState
       );
     } else if (state.updateAvailable) {
       feedback.dismiss();
-      showDialog(
-        context: context,
-        barrierDismissible: true,
-        builder: (context) => const UpdateDialog(),
+      await UpdateDialogPresentation.show(
+        context,
+        beforeShow: () => UpdateDialogPresentation.prepareForShow(ref),
       );
     } else {
       feedback.updateText(
@@ -363,8 +374,7 @@ class _StartupDataSafetyBlockPageState
                               ),
                             ),
                             FilledButton.icon(
-                              onPressed:
-                                  widget.onExit ?? () => SystemNavigator.pop(),
+                              onPressed: _exitApplication,
                               icon: const Icon(Icons.exit_to_app),
                               label: ConstrainedText(
                                 l10n.startupSafetyExitButton,

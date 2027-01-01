@@ -148,6 +148,59 @@ actions have a clear label and operable touch target. The island is capped at
 440 dp on wide desktop windows and adapts to available safe width on narrow
 screens.
 
+### Durable in-app notifications use the shared notification system
+
+Use `NotificationService` and `NotificationFlowOverlay` for notifications that
+must remain available in the inbox. The shared overlay supplies the configured
+notification island, its ball state, expansion, and action presentation. Do not
+build a feature-specific banner, island, floating ball, or second notification
+queue. `IslandFeedback` remains the API for brief local feedback and does not
+create a durable notification.
+
+Add a typed event source and result type, then emit through a feature-facing
+service method with a stable target and a unique event ID for each operation.
+For example, app updates use `NotificationSource.appUpdate` and
+`NotificationService().updateReady(attemptId: attemptId, version: version)` or
+`updateFailed(attemptId: attemptId, version: version, error: error)` for a
+network failure, or `updateVerificationFailed(...)` when package validation
+fails. The
+attempt ID prevents a late result from a superseded operation from being
+announced; one stable app-update target lets a newer terminal result replace
+the older inbox item. Validate the target again when routing an action.
+
+App-update messages are in-app only and respect the existing in-app
+notification setting even when system notifications are enabled. A background
+result is stored without a foreground announcement. When the app resumes, the
+shared overlay opens its island first and collapses it to the floating ball
+after the normal three-second dwell. Cancellation is not a terminal failure
+and must not create an event. Persisted app-update events keep a stable target
+across cold starts; ready events restore and validate their saved package,
+while failed events restore safe localized retry state. A new attempt removes
+the older event. Actions open the existing update dialog for explicit install
+or retry; they do not install automatically. Keep source-specific copy
+localized while leaving placement, animation, and interaction to the shared
+overlay.
+### Formal notification flow
+
+Formal task notifications use a separate in-app flow and local inbox. Grouping
+is presentation-only: distinct successful events remain distinct inbox records
+and can still be read separately. Keep the island visible for its 3-second
+dwell, preserve the remaining dwell when the app is hidden or the surface is
+temporarily covered, and respect reduced-motion settings. Failures interrupt
+routine success feedback so an error is not hidden behind confirmations.
+
+Keep the local formal history bounded to 100 records and let users read one or
+all records. Retain typed event identity when grouping or retrying, and avoid
+creating duplicate records for the same event. A persistent ball becomes idle
+after 5 seconds and softens its shell background and shadow over 220 ms; this
+idle treatment does not change notification dwell or history.
+
+For long-running work, show typed progress only after 2 seconds and only when
+the source surface is no longer active. Limit progress updates to 5 per second
+and update the existing event in place instead of adding a stream of duplicate
+history entries. Reduced motion applies to notification entrance, flight, and
+idle transitions.
+
 #### Floating notification ball avoidance
 
 The persistent notification ball uses measured, currently visible page controls

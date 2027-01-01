@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/models/assistant.dart';
 import 'package:stroom/models/built_in_prompts.dart';
+import 'package:stroom/models/tts_models.dart';
 import 'package:stroom/pages/assistant/assistant_defaults_tab.dart';
 import 'package:stroom/pages/assistant/assistant_shared.dart'
     as assistant_shared;
@@ -16,7 +17,9 @@ import 'package:stroom/providers/assistant_provider.dart';
 import 'package:stroom/utils/emojis.dart'
     show EmojiCategories, EmojiCategoryType;
 import 'package:stroom/widgets/constrained_text.dart';
+
 import '../qa/round11_hint_measurement.dart';
+
 import 'package:stroom/widgets/llm/assistant_avatar.dart';
 
 /// Creates a test app wrapped in ProviderScope with optional overrides.
@@ -243,10 +246,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(field);
     await tester.pump();
-    expect(
-      tester.widget<ConstrainedText>(hintFinder).style!.color,
-      Colors.red,
-    );
+    expect(tester.widget<ConstrainedText>(hintFinder).style!.color, Colors.red);
     await tester.enterText(field, '1');
     await tester.pump();
     final erroredHint = tester.getSemantics(editable).getSemanticsData().hint;
@@ -258,10 +258,9 @@ void main() {
     );
     expect(
       tester
-          .widget<EditableText>(find.descendant(
-            of: field,
-            matching: find.byType(EditableText),
-          ))
+          .widget<EditableText>(
+            find.descendant(of: field, matching: find.byType(EditableText)),
+          )
           .controller
           .text,
       '1',
@@ -788,16 +787,24 @@ void main() {
           final caret = render.getLocalRectForCaret(
             editable.widget.controller.selection.extent,
           );
-          final viewport = tester.getRect(find.ancestor(
-            of: prompt,
-            matching: find.byType(SingleChildScrollView),
-          ));
-          expect(viewport.height,
-              greaterThanOrEqualTo(render.preferredLineHeight));
-          expect(render.localToGlobal(caret.topLeft).dy,
-              greaterThanOrEqualTo(viewport.top));
-          expect(render.localToGlobal(caret.bottomLeft).dy,
-              lessThanOrEqualTo(viewport.bottom));
+          final viewport = tester.getRect(
+            find.ancestor(
+              of: prompt,
+              matching: find.byType(SingleChildScrollView),
+            ),
+          );
+          expect(
+            viewport.height,
+            greaterThanOrEqualTo(render.preferredLineHeight),
+          );
+          expect(
+            render.localToGlobal(caret.topLeft).dy,
+            greaterThanOrEqualTo(viewport.top),
+          );
+          expect(
+            render.localToGlobal(caret.bottomLeft).dy,
+            lessThanOrEqualTo(viewport.bottom),
+          );
           expect(viewport.bottom, lessThanOrEqualTo(size.height - keyboard));
         }
         tester.platformDispatcher.clearTextScaleFactorTestValue();
@@ -938,8 +945,9 @@ void main() {
       expect(find.text('保存'), findsOneWidget);
     });
 
-    testWidgets('large text on a medium window keeps the form scrollable',
-        (tester) async {
+    testWidgets('large text on a medium window keeps the form scrollable', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(800, 560);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
@@ -1118,40 +1126,40 @@ void main() {
     });
 
     testWidgets(
-        'scaled assistant description stays readable in dark reduced motion', (
-      tester,
-    ) async {
-      tester.view.physicalSize = const Size(320, 640);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
+      'scaled assistant description stays readable in dark reduced motion',
+      (tester) async {
+        tester.view.physicalSize = const Size(320, 640);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
 
-      const description =
-          'Un assistant qui aide à organiser les idées, comparer les options '
-          'et préparer des réponses claires pour chaque situation.';
-      await tester.pumpWidget(
-        createTestApp(
-          locale: const Locale('fr'),
-          textScaleFactor: 2,
-          darkMode: true,
-          disableAnimations: true,
-          assistants: [
-            Assistant(
-              name: 'Assistant de démonstration',
-              prompt: 'P1',
-              emoji: '🤖',
-              description: description,
-            ),
-          ],
-        ),
-      );
-      await tester.pump(const Duration(milliseconds: 100));
-      await tester.pumpAndSettle();
+        const description =
+            'Un assistant qui aide à organiser les idées, comparer les options '
+            'et préparer des réponses claires pour chaque situation.';
+        await tester.pumpWidget(
+          createTestApp(
+            locale: const Locale('fr'),
+            textScaleFactor: 2,
+            darkMode: true,
+            disableAnimations: true,
+            assistants: [
+              Assistant(
+                name: 'Assistant de démonstration',
+                prompt: 'P1',
+                emoji: '🤖',
+                description: description,
+              ),
+            ],
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.pumpAndSettle();
 
-      expect(tester.takeException(), isNull);
-      expect(find.byType(assistant_shared.AssistantCard), findsOneWidget);
-      expect(find.byTooltip('Plus d’actions'), findsOneWidget);
-    });
+        expect(tester.takeException(), isNull);
+        expect(find.byType(assistant_shared.AssistantCard), findsOneWidget);
+        expect(find.byTooltip('Plus d’actions'), findsOneWidget);
+      },
+    );
 
     testWidgets('wide screen shows more columns than narrow screen', (
       tester,
@@ -1673,6 +1681,58 @@ void main() {
       expect(find.text('保存'), findsOneWidget);
     });
 
+    testWidgets(
+      'assistant reasoning controls persist sparse overrides only after edits',
+      (tester) async {
+        await tester.pumpWidget(
+          createTestApp(
+            assistants: [
+              Assistant(
+                name: '推理助手',
+                prompt: 'P1',
+                emoji: '🤖',
+                settings: AssistantSettings(
+                  reasoningParams: [
+                    ReasoningParam(
+                      paramName: 'reasoning_effort',
+                      isEffortParam: true,
+                      enabled: false,
+                      options: const ['low', 'high'],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byIcon(Icons.more_vert).first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('编辑'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('参数设置'));
+        await tester.pumpAndSettle();
+        expect(find.text('推理开关'), findsWidgets);
+        expect(find.text('推理力度'), findsOneWidget);
+        expect(find.textContaining('reasoning_effort · Low, High'),
+            findsOneWidget);
+        await tester.tap(find.text('保存'));
+        await tester.pumpAndSettle();
+        final saved = tester.element(find.byType(AssistantSelectionPage));
+        final state = ProviderScope.containerOf(saved)
+            .read(assistantProvider)
+            .single
+            .settings;
+        expect(state.reasoningParams.single.paramName, 'reasoning_effort');
+        expect(
+          state.llmParamOverrides,
+          isEmpty,
+          reason:
+              'opening and saving must not pin inherited assistant settings',
+        );
+      },
+    );
+
     testWidgets('switching to 参数设置 tab shows model parameters', (tester) async {
       await tester.pumpWidget(
         createTestApp(
@@ -1771,7 +1831,7 @@ void main() {
 
         expect(
           find.textContaining('Wenn aktiviert, haben Assistentenparameter'),
-          findsOneWidget,
+          findsNothing,
         );
         expect(find.text('Benutzerdefinierte Parameter'), findsOneWidget);
         expect(find.text(parameterName), findsOneWidget);
@@ -2855,7 +2915,9 @@ void main() {
       expect(find.text('参数设置'), findsOneWidget);
     });
 
-    testWidgets('info box is shown in 参数设置 tab', (tester) async {
+    testWidgets(
+        '参数设置 shows inheritance on each row without a misleading off hint',
+        (tester) async {
       await tester.pumpWidget(
         createTestApp(
           assistants: [Assistant(name: '助手测试', prompt: 'P1', emoji: '🤖')],
@@ -2878,11 +2940,9 @@ void main() {
       await tester.tap(find.text('参数设置'));
       await tester.pumpAndSettle();
 
-      // The info box text should now be visible
-      expect(find.text('启用时助手参数会覆盖模型参数；关闭时使用模型参数。'), findsOneWidget);
-
-      // The info icon should be visible
-      expect(find.byIcon(Icons.info_outline), findsOneWidget);
+      expect(find.text('启用时助手参数会覆盖模型参数；关闭时使用模型参数。'), findsNothing);
+      expect(find.textContaining('top_p · 1.0'), findsOneWidget);
+      expect(find.textContaining('max_tokens · 65536'), findsOneWidget);
     });
 
     testWidgets('combined dialog save button updates assistant', (

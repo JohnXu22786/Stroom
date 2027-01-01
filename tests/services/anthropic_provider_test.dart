@@ -181,11 +181,11 @@ void main() {
       expect(body['stream'], isTrue);
     });
 
-    test('max_tokens 必填：未传时兜底 4096', () {
+    test('max_tokens 必填：未传时兜底 65536', () {
       final body = provider.buildBody([
         {'role': 'user', 'content': 'hi'},
       ], model: 'claude-3-5-sonnet');
-      expect(body['max_tokens'], 4096);
+      expect(body['max_tokens'], 65536);
       expect(body['model'], 'claude-3-5-sonnet');
       expect(body['messages'], hasLength(1));
       expect(body['stream'], isFalse);

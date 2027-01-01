@@ -509,6 +509,32 @@ class AppLocalizationsDe extends AppLocalizations {
   String get ocrImageQualitySettings => 'Bildqualität';
 
   @override
+  String get ocrImageQualityAutomatic => 'Automatisch · verlustfrei zuerst';
+
+  @override
+  String get ocrImageQualityCustom => 'Benutzerdefiniert…';
+
+  @override
+  String get ocrImageCustomDimension => 'Längste Seite (Pixel)';
+
+  @override
+  String get ocrImageCustomQuality => 'Komprimierungsqualität';
+
+  @override
+  String get ocrImageCustomProcessingHint =>
+      'Maximale Kantenlänge und Komprimierungsqualität anpassen';
+
+  @override
+  String get ocrImageQualityNewImportsOnly =>
+      'Gilt nur für neu importierte Bilder';
+
+  @override
+  String get ocrImageProcessingDefault => 'Bildverarbeitung als Standard';
+
+  @override
+  String get ocrImageProcessingFollowProvider => 'Anbietervorgabe verwenden';
+
+  @override
   String get ocrImageQualityStandard => 'Standardqualität';
 
   @override
@@ -529,7 +555,19 @@ class AppLocalizationsDe extends AppLocalizations {
   String get ocrReorderAction => 'Neu anordnen';
 
   @override
+  String get ocrListView => 'Listenansicht';
+
+  @override
+  String get ocrGridView => 'Rasteransicht';
+
+  @override
+  String get ocrLongPressToReorder => 'Zum Sortieren lange drücken und ziehen';
+
+  @override
   String get ocrClearAction => 'Leeren';
+
+  @override
+  String get ocrRemoveImage => 'Bild entfernen';
 
   @override
   String ocrLegacyModelHint(Object modelId) {
@@ -793,6 +831,10 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get ocrRequestSizeHelp =>
       'Passe die Anforderungsgröße in den Anbieter-Standardeinstellungen oder Modellüberschreibungen an oder wähle eine andere Bildqualität. Nach einer Qualitätsänderung musst du die Bilder leeren und erneut importieren.';
+
+  @override
+  String get ocrShrinkCopiesAndRetry =>
+      'Kleinere Kopien erstellen und erneut versuchen';
 
   @override
   String get ocrUsePerImageMode => 'Erkennung pro Bild verwenden';
@@ -1109,6 +1151,33 @@ class AppLocalizationsDe extends AppLocalizations {
   String get updateDownloadComplete => 'Download abgeschlossen';
 
   @override
+  String get appUpdateReadyTitle => 'Update bereit';
+
+  @override
+  String get appUpdateFailedTitle => 'Update fehlgeschlagen';
+
+  @override
+  String get appUpdateVerificationFailedTitle => 'Updateprüfung fehlgeschlagen';
+
+  @override
+  String get appUpdateVerificationRetryAction => 'Erneut herunterladen';
+
+  @override
+  String get appUpdateVerificationFailedStatus => 'Prüfung fehlgeschlagen';
+
+  @override
+  String get appUpdateOpenAction => 'Update ansehen';
+
+  @override
+  String get appUpdateRetryAction => 'Download erneut versuchen';
+
+  @override
+  String get appUpdateReadyStatus => 'Installationsbereit';
+
+  @override
+  String get appUpdateFailedStatus => 'Download fehlgeschlagen';
+
+  @override
   String get updateClose => 'Schließen';
 
   @override
@@ -1130,7 +1199,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get updateOpenBrowser => 'Im Browser herunterladen';
 
   @override
-  String get updateNow => 'Jetzt aktualisieren';
+  String get updateNow => 'Update herunterladen';
 
   @override
   String get updatePreviewBadge => 'Vorabversion';
@@ -1143,6 +1212,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get updateDownloading => 'Update wird heruntergeladen…';
+
+  @override
+  String get updateVerifying => 'Update wird überprüft…';
 
   @override
   String get updateCancelDownload => 'Download abbrechen';
@@ -1393,8 +1465,7 @@ class AppLocalizationsDe extends AppLocalizations {
       locale: localeName,
       other:
           'Die $count ausgewählten Gespräche löschen? Dies kann nicht rückgängig gemacht werden.',
-      one:
-          'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
+      one: 'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
     );
     return '$_temp0';
   }
@@ -13011,6 +13082,66 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get notificationSettingsInAppDescription =>
       'Aufgabenupdates als Insel, schwebende Kugel und ungelesene Liste in der App anzeigen.';
+
+  @override
+  String get notificationReadArchiveTitle => 'Gelesene Benachrichtigungen';
+
+  @override
+  String get notificationReadArchiveEmpty =>
+      'Noch keine gelesenen Benachrichtigungen.';
+
+  @override
+  String get notificationReadArchiveClear => 'Verlauf löschen';
+
+  @override
+  String get notificationReadArchiveClearTitle => 'Gelesenen Verlauf löschen?';
+
+  @override
+  String get notificationReadArchiveClearMessage =>
+      'Alle gespeicherten Einträge gelesener Benachrichtigungen werden entfernt.';
+
+  @override
+  String get notificationReadArchiveCancel => 'Abbrechen';
+
+  @override
+  String get notificationReadArchiveTask => 'Aufgabe';
+
+  @override
+  String get notificationReadArchiveSynthesis => 'Synthese';
+
+  @override
+  String get notificationReadArchiveCatCatch => 'CatCatch';
+
+  @override
+  String get notificationReadArchiveTaskFlow => 'Aufgabenablauf';
+
+  @override
+  String get notificationReadArchiveConversation => 'Unterhaltung';
+
+  @override
+  String get notificationReadArchiveUnknown => 'Benachrichtigung';
+
+  @override
+  String get notificationReadArchiveSucceeded => 'Erfolgreich';
+
+  @override
+  String get notificationReadArchiveFailed => 'Fehlgeschlagen';
+
+  @override
+  String get notificationReadArchiveOpen => 'Öffnen';
+
+  @override
+  String get notificationReadArchiveOpenUnavailable =>
+      'Diese Benachrichtigung ist nicht mehr verfügbar.';
+
+  @override
+  String notificationReadArchiveSavedCount(int count) {
+    return '$count gespeicherte Benachrichtigungen';
+  }
+
+  @override
+  String get notificationReadArchiveClearFailed =>
+      'Der gelesene Verlauf konnte nicht gelöscht werden. Bitte versuche es erneut.';
 }
 
 /// The translations for German, as used in Germany (`de_DE`).
@@ -13517,6 +13648,32 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
   String get ocrImageQualitySettings => 'Bildqualität';
 
   @override
+  String get ocrImageQualityAutomatic => 'Automatisch · verlustfrei zuerst';
+
+  @override
+  String get ocrImageQualityCustom => 'Benutzerdefiniert…';
+
+  @override
+  String get ocrImageCustomDimension => 'Längste Seite (Pixel)';
+
+  @override
+  String get ocrImageCustomQuality => 'Komprimierungsqualität';
+
+  @override
+  String get ocrImageCustomProcessingHint =>
+      'Maximale Kantenlänge und Komprimierungsqualität anpassen';
+
+  @override
+  String get ocrImageQualityNewImportsOnly =>
+      'Gilt nur für neu importierte Bilder';
+
+  @override
+  String get ocrImageProcessingDefault => 'Bildverarbeitung als Standard';
+
+  @override
+  String get ocrImageProcessingFollowProvider => 'Anbietervorgabe verwenden';
+
+  @override
   String get ocrImageQualityStandard => 'Standardqualität';
 
   @override
@@ -13537,7 +13694,19 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
   String get ocrReorderAction => 'Neu anordnen';
 
   @override
+  String get ocrListView => 'Listenansicht';
+
+  @override
+  String get ocrGridView => 'Rasteransicht';
+
+  @override
+  String get ocrLongPressToReorder => 'Zum Sortieren lange drücken und ziehen';
+
+  @override
   String get ocrClearAction => 'Leeren';
+
+  @override
+  String get ocrRemoveImage => 'Bild entfernen';
 
   @override
   String ocrLegacyModelHint(Object modelId) {
@@ -13801,6 +13970,10 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
   @override
   String get ocrRequestSizeHelp =>
       'Passe die Anforderungsgröße in den Anbieter-Standardeinstellungen oder Modellüberschreibungen an oder wähle eine andere Bildqualität. Nach einer Qualitätsänderung musst du die Bilder leeren und erneut importieren.';
+
+  @override
+  String get ocrShrinkCopiesAndRetry =>
+      'Kleinere Kopien erstellen und erneut versuchen';
 
   @override
   String get ocrUsePerImageMode => 'Erkennung pro Bild verwenden';
@@ -14117,6 +14290,33 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
   String get updateDownloadComplete => 'Download abgeschlossen';
 
   @override
+  String get appUpdateReadyTitle => 'Update bereit';
+
+  @override
+  String get appUpdateFailedTitle => 'Update fehlgeschlagen';
+
+  @override
+  String get appUpdateVerificationFailedTitle => 'Updateprüfung fehlgeschlagen';
+
+  @override
+  String get appUpdateVerificationRetryAction => 'Erneut herunterladen';
+
+  @override
+  String get appUpdateVerificationFailedStatus => 'Prüfung fehlgeschlagen';
+
+  @override
+  String get appUpdateOpenAction => 'Update ansehen';
+
+  @override
+  String get appUpdateRetryAction => 'Download erneut versuchen';
+
+  @override
+  String get appUpdateReadyStatus => 'Installationsbereit';
+
+  @override
+  String get appUpdateFailedStatus => 'Download fehlgeschlagen';
+
+  @override
   String get updateClose => 'Schließen';
 
   @override
@@ -14138,7 +14338,7 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
   String get updateOpenBrowser => 'Im Browser herunterladen';
 
   @override
-  String get updateNow => 'Jetzt aktualisieren';
+  String get updateNow => 'Update herunterladen';
 
   @override
   String get updatePreviewBadge => 'Vorabversion';
@@ -14151,6 +14351,9 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
 
   @override
   String get updateDownloading => 'Update wird heruntergeladen…';
+
+  @override
+  String get updateVerifying => 'Update wird überprüft…';
 
   @override
   String get updateCancelDownload => 'Download abbrechen';
@@ -14401,8 +14604,7 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
       locale: localeName,
       other:
           'Die $count ausgewählten Gespräche löschen? Dies kann nicht rückgängig gemacht werden.',
-      one:
-          'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
+      one: 'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
     );
     return '$_temp0';
   }
@@ -26019,4 +26221,64 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
   @override
   String get notificationSettingsInAppDescription =>
       'Aufgabenupdates als Insel, schwebende Kugel und ungelesene Liste in der App anzeigen.';
+
+  @override
+  String get notificationReadArchiveTitle => 'Gelesene Benachrichtigungen';
+
+  @override
+  String get notificationReadArchiveEmpty =>
+      'Noch keine gelesenen Benachrichtigungen.';
+
+  @override
+  String get notificationReadArchiveClear => 'Verlauf löschen';
+
+  @override
+  String get notificationReadArchiveClearTitle => 'Gelesenen Verlauf löschen?';
+
+  @override
+  String get notificationReadArchiveClearMessage =>
+      'Alle gespeicherten Einträge gelesener Benachrichtigungen werden entfernt.';
+
+  @override
+  String get notificationReadArchiveCancel => 'Abbrechen';
+
+  @override
+  String get notificationReadArchiveTask => 'Aufgabe';
+
+  @override
+  String get notificationReadArchiveSynthesis => 'Synthese';
+
+  @override
+  String get notificationReadArchiveCatCatch => 'CatCatch';
+
+  @override
+  String get notificationReadArchiveTaskFlow => 'Aufgabenablauf';
+
+  @override
+  String get notificationReadArchiveConversation => 'Unterhaltung';
+
+  @override
+  String get notificationReadArchiveUnknown => 'Benachrichtigung';
+
+  @override
+  String get notificationReadArchiveSucceeded => 'Erfolgreich';
+
+  @override
+  String get notificationReadArchiveFailed => 'Fehlgeschlagen';
+
+  @override
+  String get notificationReadArchiveOpen => 'Öffnen';
+
+  @override
+  String get notificationReadArchiveOpenUnavailable =>
+      'Diese Benachrichtigung ist nicht mehr verfügbar.';
+
+  @override
+  String notificationReadArchiveSavedCount(int count) {
+    return '$count gespeicherte Benachrichtigungen';
+  }
+
+  @override
+  String get notificationReadArchiveClearFailed =>
+      'Der gelesene Verlauf konnte nicht gelöscht werden. Bitte versuche es erneut.';
 }

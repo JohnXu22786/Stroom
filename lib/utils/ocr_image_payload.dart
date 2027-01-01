@@ -199,7 +199,9 @@ OcrImagePayload applyOcrImageImportQualitySync(
   final width = math.max(1, (oriented.width * scale).round());
   final height = math.max(1, (oriented.height * scale).round());
   final resized = width != oriented.width || height != oriented.height;
-  if (!resized && imageQuality == null) return payload;
+  // JPEG has no alpha channel. Keep transparent documents as PNG.
+  final useJpeg = imageQuality != null && !oriented.hasAlpha;
+  if (!resized && !useJpeg) return payload;
 
   final working = resized
       ? img.copyResize(
@@ -210,16 +212,9 @@ OcrImagePayload applyOcrImageImportQualitySync(
         )
       : oriented;
   final Uint8List encoded;
-  if (imageQuality != null) {
-    // Preserve transparent document backgrounds when encoding to JPEG.
-    final flattened = img.Image(
-      width: working.width,
-      height: working.height,
-      numChannels: 3,
-    )..clear(img.ColorRgb8(255, 255, 255));
-    img.compositeImage(flattened, working);
+  if (useJpeg) {
     encoded = Uint8List.fromList(img.encodeJpg(
-      flattened,
+      working,
       quality: imageQuality,
       chroma: img.JpegChroma.yuv420,
     ));
@@ -227,6 +222,33 @@ OcrImagePayload applyOcrImageImportQualitySync(
     encoded = Uint8List.fromList(img.encodePng(working, level: 6));
   }
   return prepareOcrImagePayloadSync(encoded);
+}
+
+/// Re-encodes PNG pixels with a stronger DEFLATE level without changing pixel
+/// values. Other formats are returned byte-for-byte because this package has
+/// no lossless JPEG or WebP optimizer.
+Future<OcrImagePayload> compactOcrImagePayloadLosslessly(
+  OcrImagePayload payload,
+) async {
+  if (payload.format != 'png') return payload;
+  OcrImagePayload compact() {
+    final decoded = img.decodePng(payload.bytes);
+    if (decoded == null) return payload;
+    final bytes = img.encodePng(decoded, level: 9);
+    if (bytes.length >= payload.bytes.length) return payload;
+    return OcrImagePayload(
+      bytes: Uint8List.fromList(bytes),
+      format: 'png',
+      width: payload.width,
+      height: payload.height,
+    );
+  }
+
+  try {
+    return await Isolate.run(compact);
+  } catch (_) {
+    return compact();
+  }
 }
 
 /// Synchronous core shared by the background and fallback paths.

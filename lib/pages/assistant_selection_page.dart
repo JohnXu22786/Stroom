@@ -12,7 +12,8 @@ import '../models/assistant.dart';
 import '../providers/assistant_provider.dart';
 import '../providers/chat_manager_provider.dart';
 import '../providers/provider_config.dart';
-import '../services/chat_adapter.dart' show resolveModelRef;
+import '../services/chat_adapter.dart' show AvailableModel, resolveModelRef;
+import '../services/llm_parameter_resolution.dart' show resolveLlmParameter;
 import '../widgets/code_editor_field.dart';
 import '../widgets/drag_sort_area.dart';
 import 'assistant/assistant_defaults_tab.dart';
@@ -272,16 +273,10 @@ class AssistantSelectionPage extends ConsumerWidget {
                                 assistant: assistant,
                                 pressHighlightColor: pressHighlightColor,
                                 onTap: () => _onAssistantSelected(
-                                  context,
-                                  ref,
-                                  assistant,
-                                ),
+                                    context, ref, assistant),
                                 // 长按已让给拖拽排序，编辑/删除入口移到卡片右上角 ⋮
-                                onMenu: () => _showAssistantMenu(
-                                  context,
-                                  ref,
-                                  assistant,
-                                ),
+                                onMenu: () =>
+                                    _showAssistantMenu(context, ref, assistant),
                               );
                             },
                           );

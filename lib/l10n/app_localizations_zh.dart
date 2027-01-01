@@ -468,6 +468,30 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ocrImageQualitySettings => '图片画质设置';
 
   @override
+  String get ocrImageQualityAutomatic => '自动 · 无损优先';
+
+  @override
+  String get ocrImageQualityCustom => '自定义…';
+
+  @override
+  String get ocrImageCustomDimension => '最长边（像素）';
+
+  @override
+  String get ocrImageCustomQuality => '压缩质量';
+
+  @override
+  String get ocrImageCustomProcessingHint => '调整最长边和压缩质量';
+
+  @override
+  String get ocrImageQualityNewImportsOnly => '仅影响之后新导入的图片';
+
+  @override
+  String get ocrImageProcessingDefault => '图片处理默认';
+
+  @override
+  String get ocrImageProcessingFollowProvider => '跟随供应商默认';
+
+  @override
   String get ocrImageQualityStandard => '标准画质';
 
   @override
@@ -486,7 +510,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ocrReorderAction => '排序';
 
   @override
+  String get ocrListView => '列表视图';
+
+  @override
+  String get ocrGridView => '网格视图';
+
+  @override
+  String get ocrLongPressToReorder => '长按拖动排序';
+
+  @override
   String get ocrClearAction => '清空';
+
+  @override
+  String get ocrRemoveImage => '移除图片';
 
   @override
   String ocrLegacyModelHint(Object modelId) {
@@ -731,6 +767,9 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get ocrRequestSizeHelp =>
       '可在供应商默认设置或模型覆盖值中调整请求大小，也可以切换图片画质。更改画质后，请清空并重新导入图片。';
+
+  @override
+  String get ocrShrinkCopiesAndRetry => '确认缩小副本并重试';
 
   @override
   String get ocrUsePerImageMode => '改用逐张识别';
@@ -1021,6 +1060,33 @@ class AppLocalizationsZh extends AppLocalizations {
   String get updateDownloadComplete => '下载完成';
 
   @override
+  String get appUpdateReadyTitle => '更新已就绪';
+
+  @override
+  String get appUpdateFailedTitle => '更新失败';
+
+  @override
+  String get appUpdateVerificationFailedTitle => '更新校验失败';
+
+  @override
+  String get appUpdateVerificationRetryAction => '重新下载';
+
+  @override
+  String get appUpdateVerificationFailedStatus => '校验失败';
+
+  @override
+  String get appUpdateOpenAction => '查看更新';
+
+  @override
+  String get appUpdateRetryAction => '重试下载';
+
+  @override
+  String get appUpdateReadyStatus => '可以安装';
+
+  @override
+  String get appUpdateFailedStatus => '下载失败';
+
+  @override
   String get updateClose => '关闭';
 
   @override
@@ -1042,7 +1108,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get updateOpenBrowser => '前往浏览器下载';
 
   @override
-  String get updateNow => '立即更新';
+  String get updateNow => '下载更新';
 
   @override
   String get updatePreviewBadge => '预览版';
@@ -1055,6 +1121,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get updateDownloading => '正在下载更新...';
+
+  @override
+  String get updateVerifying => '正在验证更新…';
 
   @override
   String get updateCancelDownload => '取消下载';
@@ -12189,6 +12258,62 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get notificationSettingsInAppDescription => '在应用内以灵动岛、悬浮球和未读列表显示任务更新。';
+
+  @override
+  String get notificationReadArchiveTitle => '已读记录';
+
+  @override
+  String get notificationReadArchiveEmpty => '暂无已读通知。';
+
+  @override
+  String get notificationReadArchiveClear => '清除记录';
+
+  @override
+  String get notificationReadArchiveClearTitle => '清除已读记录？';
+
+  @override
+  String get notificationReadArchiveClearMessage => '这将删除所有已保存的已读通知记录。';
+
+  @override
+  String get notificationReadArchiveCancel => '取消';
+
+  @override
+  String get notificationReadArchiveTask => '任务';
+
+  @override
+  String get notificationReadArchiveSynthesis => '语音合成';
+
+  @override
+  String get notificationReadArchiveCatCatch => 'CatCatch';
+
+  @override
+  String get notificationReadArchiveTaskFlow => '任务流';
+
+  @override
+  String get notificationReadArchiveConversation => '对话';
+
+  @override
+  String get notificationReadArchiveUnknown => '通知';
+
+  @override
+  String get notificationReadArchiveSucceeded => '成功';
+
+  @override
+  String get notificationReadArchiveFailed => '失败';
+
+  @override
+  String get notificationReadArchiveOpen => '打开';
+
+  @override
+  String get notificationReadArchiveOpenUnavailable => '此通知已不再可用。';
+
+  @override
+  String notificationReadArchiveSavedCount(int count) {
+    return '已保存 $count 条通知';
+  }
+
+  @override
+  String get notificationReadArchiveClearFailed => '无法清除已读记录，请重试。';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -12654,6 +12779,30 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get ocrImageQualitySettings => '图片画质设置';
 
   @override
+  String get ocrImageQualityAutomatic => '自动 · 无损优先';
+
+  @override
+  String get ocrImageQualityCustom => '自定义…';
+
+  @override
+  String get ocrImageCustomDimension => '最长边（像素）';
+
+  @override
+  String get ocrImageCustomQuality => '压缩质量';
+
+  @override
+  String get ocrImageCustomProcessingHint => '调整最长边和压缩质量';
+
+  @override
+  String get ocrImageQualityNewImportsOnly => '仅影响之后新导入的图片';
+
+  @override
+  String get ocrImageProcessingDefault => '图片处理默认';
+
+  @override
+  String get ocrImageProcessingFollowProvider => '跟随供应商默认';
+
+  @override
   String get ocrImageQualityStandard => '标准画质';
 
   @override
@@ -12672,7 +12821,19 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get ocrReorderAction => '排序';
 
   @override
+  String get ocrListView => '列表视图';
+
+  @override
+  String get ocrGridView => '网格视图';
+
+  @override
+  String get ocrLongPressToReorder => '长按拖动排序';
+
+  @override
   String get ocrClearAction => '清空';
+
+  @override
+  String get ocrRemoveImage => '移除图片';
 
   @override
   String ocrLegacyModelHint(Object modelId) {
@@ -12917,6 +13078,9 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   @override
   String get ocrRequestSizeHelp =>
       '可在供应商默认设置或模型覆盖值中调整请求大小，也可以切换图片画质。更改画质后，请清空并重新导入图片。';
+
+  @override
+  String get ocrShrinkCopiesAndRetry => '确认缩小副本并重试';
 
   @override
   String get ocrUsePerImageMode => '改用逐张识别';
@@ -13207,6 +13371,33 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get updateDownloadComplete => '下载完成';
 
   @override
+  String get appUpdateReadyTitle => '更新已就绪';
+
+  @override
+  String get appUpdateFailedTitle => '更新失败';
+
+  @override
+  String get appUpdateVerificationFailedTitle => '更新校验失败';
+
+  @override
+  String get appUpdateVerificationRetryAction => '重新下载';
+
+  @override
+  String get appUpdateVerificationFailedStatus => '校验失败';
+
+  @override
+  String get appUpdateOpenAction => '查看更新';
+
+  @override
+  String get appUpdateRetryAction => '重新下载';
+
+  @override
+  String get appUpdateReadyStatus => '可以安装';
+
+  @override
+  String get appUpdateFailedStatus => '下载失败';
+
+  @override
   String get updateClose => '关闭';
 
   @override
@@ -13228,7 +13419,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get updateOpenBrowser => '前往浏览器下载';
 
   @override
-  String get updateNow => '立即更新';
+  String get updateNow => '下载更新';
 
   @override
   String get updatePreviewBadge => '预览版';
@@ -13241,6 +13432,9 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get updateDownloading => '正在下载更新...';
+
+  @override
+  String get updateVerifying => '正在验证更新…';
 
   @override
   String get updateCancelDownload => '取消下载';
@@ -24375,4 +24569,60 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get notificationSettingsInAppDescription => '在应用内以灵动岛、悬浮球和未读列表显示任务更新。';
+
+  @override
+  String get notificationReadArchiveTitle => '已读记录';
+
+  @override
+  String get notificationReadArchiveEmpty => '暂无已读通知。';
+
+  @override
+  String get notificationReadArchiveClear => '清除记录';
+
+  @override
+  String get notificationReadArchiveClearTitle => '清除已读记录？';
+
+  @override
+  String get notificationReadArchiveClearMessage => '这将删除所有已保存的已读通知记录。';
+
+  @override
+  String get notificationReadArchiveCancel => '取消';
+
+  @override
+  String get notificationReadArchiveTask => '任务';
+
+  @override
+  String get notificationReadArchiveSynthesis => '语音合成';
+
+  @override
+  String get notificationReadArchiveCatCatch => 'CatCatch';
+
+  @override
+  String get notificationReadArchiveTaskFlow => '任务流';
+
+  @override
+  String get notificationReadArchiveConversation => '对话';
+
+  @override
+  String get notificationReadArchiveUnknown => '通知';
+
+  @override
+  String get notificationReadArchiveSucceeded => '成功';
+
+  @override
+  String get notificationReadArchiveFailed => '失败';
+
+  @override
+  String get notificationReadArchiveOpen => '打开';
+
+  @override
+  String get notificationReadArchiveOpenUnavailable => '此通知已不再可用。';
+
+  @override
+  String notificationReadArchiveSavedCount(int count) {
+    return '已保存 $count 条通知';
+  }
+
+  @override
+  String get notificationReadArchiveClearFailed => '无法清除已读记录，请重试。';
 }

@@ -490,6 +490,30 @@ class AppLocalizationsKo extends AppLocalizations {
   String get ocrImageQualitySettings => '이미지 품질 설정';
 
   @override
+  String get ocrImageQualityAutomatic => '자동 · 무손실 우선';
+
+  @override
+  String get ocrImageQualityCustom => '맞춤…';
+
+  @override
+  String get ocrImageCustomDimension => '최대 변 길이(픽셀)';
+
+  @override
+  String get ocrImageCustomQuality => '압축 품질';
+
+  @override
+  String get ocrImageCustomProcessingHint => '최대 변 길이와 압축 품질 조정';
+
+  @override
+  String get ocrImageQualityNewImportsOnly => '새로 가져오는 이미지에만 적용';
+
+  @override
+  String get ocrImageProcessingDefault => '이미지 처리 기본값';
+
+  @override
+  String get ocrImageProcessingFollowProvider => '공급자 기본값 따르기';
+
+  @override
   String get ocrImageQualityStandard => '표준 품질';
 
   @override
@@ -509,7 +533,19 @@ class AppLocalizationsKo extends AppLocalizations {
   String get ocrReorderAction => '순서 변경';
 
   @override
+  String get ocrListView => '목록 보기';
+
+  @override
+  String get ocrGridView => '격자 보기';
+
+  @override
+  String get ocrLongPressToReorder => '길게 눌러 드래그하여 정렬';
+
+  @override
   String get ocrClearAction => '지우기';
+
+  @override
+  String get ocrRemoveImage => '이미지 제거';
 
   @override
   String ocrLegacyModelHint(Object modelId) {
@@ -764,6 +800,9 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get ocrRequestSizeHelp =>
       '제공업체 기본값이나 모델 재정의에서 요청 크기를 조정하거나 다른 이미지 품질을 선택하세요. 품질을 변경한 뒤에는 이미지를 지우고 다시 가져오세요.';
+
+  @override
+  String get ocrShrinkCopiesAndRetry => '축소 복사본을 만들어 다시 시도';
 
   @override
   String get ocrUsePerImageMode => '이미지별 인식 사용';
@@ -1061,6 +1100,33 @@ class AppLocalizationsKo extends AppLocalizations {
   String get updateDownloadComplete => '다운로드 완료';
 
   @override
+  String get appUpdateReadyTitle => '업데이트 준비 완료';
+
+  @override
+  String get appUpdateFailedTitle => '업데이트 실패';
+
+  @override
+  String get appUpdateVerificationFailedTitle => '업데이트 검증 실패';
+
+  @override
+  String get appUpdateVerificationRetryAction => '다시 다운로드';
+
+  @override
+  String get appUpdateVerificationFailedStatus => '검증 실패';
+
+  @override
+  String get appUpdateOpenAction => '업데이트 보기';
+
+  @override
+  String get appUpdateRetryAction => '다운로드 다시 시도';
+
+  @override
+  String get appUpdateReadyStatus => '설치할 수 있습니다';
+
+  @override
+  String get appUpdateFailedStatus => '다운로드 실패';
+
+  @override
   String get updateClose => '닫기';
 
   @override
@@ -1082,7 +1148,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get updateOpenBrowser => '브라우저에서 다운로드';
 
   @override
-  String get updateNow => '지금 업데이트';
+  String get updateNow => '업데이트 다운로드';
 
   @override
   String get updatePreviewBadge => '프리뷰';
@@ -1095,6 +1161,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get updateDownloading => '업데이트 다운로드 중…';
+
+  @override
+  String get updateVerifying => '업데이트 확인 중…';
 
   @override
   String get updateCancelDownload => '다운로드 취소';
@@ -12509,6 +12578,63 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get notificationSettingsInAppDescription =>
       '작업 업데이트를 앱 내 알림 섬, 플로팅 볼, 읽지 않은 목록으로 표시합니다.';
+
+  @override
+  String get notificationReadArchiveTitle => '읽은 알림 기록';
+
+  @override
+  String get notificationReadArchiveEmpty => '읽은 알림이 없습니다.';
+
+  @override
+  String get notificationReadArchiveClear => '기록 지우기';
+
+  @override
+  String get notificationReadArchiveClearTitle => '읽은 기록을 지울까요?';
+
+  @override
+  String get notificationReadArchiveClearMessage => '저장된 읽은 알림 기록이 모두 삭제됩니다.';
+
+  @override
+  String get notificationReadArchiveCancel => '취소';
+
+  @override
+  String get notificationReadArchiveTask => '작업';
+
+  @override
+  String get notificationReadArchiveSynthesis => '합성';
+
+  @override
+  String get notificationReadArchiveCatCatch => 'CatCatch';
+
+  @override
+  String get notificationReadArchiveTaskFlow => '작업 흐름';
+
+  @override
+  String get notificationReadArchiveConversation => '대화';
+
+  @override
+  String get notificationReadArchiveUnknown => '알림';
+
+  @override
+  String get notificationReadArchiveSucceeded => '성공';
+
+  @override
+  String get notificationReadArchiveFailed => '실패';
+
+  @override
+  String get notificationReadArchiveOpen => '열기';
+
+  @override
+  String get notificationReadArchiveOpenUnavailable => '이 알림은 더 이상 사용할 수 없습니다.';
+
+  @override
+  String notificationReadArchiveSavedCount(int count) {
+    return '저장된 알림 $count개';
+  }
+
+  @override
+  String get notificationReadArchiveClearFailed =>
+      '읽은 기록을 지울 수 없습니다. 다시 시도해 주세요.';
 }
 
 /// The translations for Korean, as used in Republic of Korea (`ko_KR`).
@@ -12996,6 +13122,30 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String get ocrImageQualitySettings => '이미지 품질 설정';
 
   @override
+  String get ocrImageQualityAutomatic => '자동 · 무손실 우선';
+
+  @override
+  String get ocrImageQualityCustom => '맞춤…';
+
+  @override
+  String get ocrImageCustomDimension => '최대 변 길이(픽셀)';
+
+  @override
+  String get ocrImageCustomQuality => '압축 품질';
+
+  @override
+  String get ocrImageCustomProcessingHint => '최대 변 길이와 압축 품질 조정';
+
+  @override
+  String get ocrImageQualityNewImportsOnly => '새로 가져오는 이미지에만 적용';
+
+  @override
+  String get ocrImageProcessingDefault => '이미지 처리 기본값';
+
+  @override
+  String get ocrImageProcessingFollowProvider => '공급자 기본값 따르기';
+
+  @override
   String get ocrImageQualityStandard => '표준 품질';
 
   @override
@@ -13015,7 +13165,19 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String get ocrReorderAction => '순서 변경';
 
   @override
+  String get ocrListView => '목록 보기';
+
+  @override
+  String get ocrGridView => '격자 보기';
+
+  @override
+  String get ocrLongPressToReorder => '길게 눌러 드래그하여 정렬';
+
+  @override
   String get ocrClearAction => '지우기';
+
+  @override
+  String get ocrRemoveImage => '이미지 제거';
 
   @override
   String ocrLegacyModelHint(Object modelId) {
@@ -13270,6 +13432,9 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   @override
   String get ocrRequestSizeHelp =>
       '제공업체 기본값이나 모델 재정의에서 요청 크기를 조정하거나 다른 이미지 품질을 선택하세요. 품질을 변경한 뒤에는 이미지를 지우고 다시 가져오세요.';
+
+  @override
+  String get ocrShrinkCopiesAndRetry => '축소 복사본을 만들어 다시 시도';
 
   @override
   String get ocrUsePerImageMode => '이미지별 인식 사용';
@@ -13567,6 +13732,33 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String get updateDownloadComplete => '다운로드 완료';
 
   @override
+  String get appUpdateReadyTitle => '업데이트 준비 완료';
+
+  @override
+  String get appUpdateFailedTitle => '업데이트 실패';
+
+  @override
+  String get appUpdateVerificationFailedTitle => '업데이트 검증 실패';
+
+  @override
+  String get appUpdateVerificationRetryAction => '다시 다운로드';
+
+  @override
+  String get appUpdateVerificationFailedStatus => '검증 실패';
+
+  @override
+  String get appUpdateOpenAction => '업데이트 보기';
+
+  @override
+  String get appUpdateRetryAction => '다운로드 다시 시도';
+
+  @override
+  String get appUpdateReadyStatus => '설치할 수 있습니다';
+
+  @override
+  String get appUpdateFailedStatus => '다운로드 실패';
+
+  @override
   String get updateClose => '닫기';
 
   @override
@@ -13588,7 +13780,7 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String get updateOpenBrowser => '브라우저에서 다운로드';
 
   @override
-  String get updateNow => '지금 업데이트';
+  String get updateNow => '업데이트 다운로드';
 
   @override
   String get updatePreviewBadge => '프리뷰';
@@ -13601,6 +13793,9 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get updateDownloading => '업데이트 다운로드 중…';
+
+  @override
+  String get updateVerifying => '업데이트 확인 중…';
 
   @override
   String get updateCancelDownload => '다운로드 취소';
@@ -25015,4 +25210,61 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   @override
   String get notificationSettingsInAppDescription =>
       '작업 업데이트를 앱 내 알림 섬, 플로팅 볼, 읽지 않은 목록으로 표시합니다.';
+
+  @override
+  String get notificationReadArchiveTitle => '읽은 알림 기록';
+
+  @override
+  String get notificationReadArchiveEmpty => '읽은 알림이 없습니다.';
+
+  @override
+  String get notificationReadArchiveClear => '기록 지우기';
+
+  @override
+  String get notificationReadArchiveClearTitle => '읽은 기록을 지울까요?';
+
+  @override
+  String get notificationReadArchiveClearMessage => '저장된 읽은 알림 기록이 모두 삭제됩니다.';
+
+  @override
+  String get notificationReadArchiveCancel => '취소';
+
+  @override
+  String get notificationReadArchiveTask => '작업';
+
+  @override
+  String get notificationReadArchiveSynthesis => '합성';
+
+  @override
+  String get notificationReadArchiveCatCatch => 'CatCatch';
+
+  @override
+  String get notificationReadArchiveTaskFlow => '작업 흐름';
+
+  @override
+  String get notificationReadArchiveConversation => '대화';
+
+  @override
+  String get notificationReadArchiveUnknown => '알림';
+
+  @override
+  String get notificationReadArchiveSucceeded => '성공';
+
+  @override
+  String get notificationReadArchiveFailed => '실패';
+
+  @override
+  String get notificationReadArchiveOpen => '열기';
+
+  @override
+  String get notificationReadArchiveOpenUnavailable => '이 알림은 더 이상 사용할 수 없습니다.';
+
+  @override
+  String notificationReadArchiveSavedCount(int count) {
+    return '저장된 알림 $count개';
+  }
+
+  @override
+  String get notificationReadArchiveClearFailed =>
+      '읽은 기록을 지울 수 없습니다. 다시 시도해 주세요.';
 }

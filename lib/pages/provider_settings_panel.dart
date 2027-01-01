@@ -191,6 +191,9 @@ class _ProviderSettingsPanelState extends State<_ProviderSettingsPanel>
   String? _maxFileSizeError;
   late final TextEditingController _maxFileSizeController;
   late final TextEditingController _ocrRequestSizeBudgetController;
+  late final TextEditingController _ocrImageMaxDimensionController;
+  late final TextEditingController _ocrImageQualityController;
+  String _ocrImageProcessingMode = 'automatic';
 
   // ASR preprocessing & chunking
   String _preprocessing = 'none'; // 'none' | 'resampleMono'
@@ -333,6 +336,17 @@ class _ProviderSettingsPanelState extends State<_ProviderSettingsPanel>
       for (final param in _reasoningParams) param: param.copy(),
     };
     final ocrRequestBudget = c.typeConfig['requestSizeBudgetBytes'];
+    final imageMode = c.typeConfig['ocrImageProcessingMode'];
+    _ocrImageProcessingMode =
+        const {'original', 'standard', 'custom'}.contains(imageMode)
+            ? imageMode as String
+            : 'automatic';
+    _ocrImageMaxDimensionController = TextEditingController(
+      text: c.typeConfig['ocrImageMaxDimension']?.toString() ?? '2048',
+    );
+    _ocrImageQualityController = TextEditingController(
+      text: c.typeConfig['ocrImageQuality']?.toString() ?? '90',
+    );
     _ocrRequestSizeBudgetController = TextEditingController(
       text: _isOcrType && ocrRequestBudget is num
           ? (ocrRequestBudget / (1024 * 1024)).toString().replaceFirst(
@@ -404,6 +418,8 @@ class _ProviderSettingsPanelState extends State<_ProviderSettingsPanel>
     _seedController.dispose();
     _maxFileSizeController.dispose();
     _ocrRequestSizeBudgetController.dispose();
+    _ocrImageMaxDimensionController.dispose();
+    _ocrImageQualityController.dispose();
     _maxTokensHintStates.dispose();
     _seedHintStates.dispose();
     for (final states in _reasoningValueHintStates.values) {

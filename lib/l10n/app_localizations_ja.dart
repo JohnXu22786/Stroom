@@ -486,6 +486,30 @@ class AppLocalizationsJa extends AppLocalizations {
   String get ocrImageQualitySettings => '画質設定';
 
   @override
+  String get ocrImageQualityAutomatic => '自動 · ロスレス優先';
+
+  @override
+  String get ocrImageQualityCustom => 'カスタム…';
+
+  @override
+  String get ocrImageCustomDimension => '長辺の上限（ピクセル）';
+
+  @override
+  String get ocrImageCustomQuality => '圧縮品質';
+
+  @override
+  String get ocrImageCustomProcessingHint => '長辺と圧縮品質を調整';
+
+  @override
+  String get ocrImageQualityNewImportsOnly => '今後新しく読み込む画像にのみ適用';
+
+  @override
+  String get ocrImageProcessingDefault => '画像処理の既定値';
+
+  @override
+  String get ocrImageProcessingFollowProvider => 'プロバイダーの既定値に従う';
+
+  @override
   String get ocrImageQualityStandard => '標準品質';
 
   @override
@@ -504,7 +528,19 @@ class AppLocalizationsJa extends AppLocalizations {
   String get ocrReorderAction => '再注文';
 
   @override
+  String get ocrListView => 'リスト表示';
+
+  @override
+  String get ocrGridView => 'グリッド表示';
+
+  @override
+  String get ocrLongPressToReorder => '長押ししてドラッグで並べ替え';
+
+  @override
   String get ocrClearAction => 'クリア';
+
+  @override
+  String get ocrRemoveImage => '画像を削除';
 
   @override
   String ocrLegacyModelHint(Object modelId) {
@@ -752,6 +788,9 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get ocrRequestSizeHelp =>
       'プロバイダーのデフォルトまたはモデルのオーバーライドでリクエスト サイズを調整するか、別の画質を選択します。画質を変更した後、画像をクリアして再度インポートしてください。';
+
+  @override
+  String get ocrShrinkCopiesAndRetry => '縮小コピーを作成して再試行';
 
   @override
   String get ocrUsePerImageMode => '画像ごとの認識を使用する';
@@ -1048,6 +1087,33 @@ class AppLocalizationsJa extends AppLocalizations {
   String get updateDownloadComplete => 'ダウンロード完了';
 
   @override
+  String get appUpdateReadyTitle => '更新の準備ができました';
+
+  @override
+  String get appUpdateFailedTitle => 'アップデートに失敗しました';
+
+  @override
+  String get appUpdateVerificationFailedTitle => 'アップデートの検証に失敗しました';
+
+  @override
+  String get appUpdateVerificationRetryAction => '再ダウンロード';
+
+  @override
+  String get appUpdateVerificationFailedStatus => '検証に失敗しました';
+
+  @override
+  String get appUpdateOpenAction => '更新を表示';
+
+  @override
+  String get appUpdateRetryAction => 'ダウンロードを再試行';
+
+  @override
+  String get appUpdateReadyStatus => 'インストールできます';
+
+  @override
+  String get appUpdateFailedStatus => 'ダウンロードに失敗しました';
+
+  @override
   String get updateClose => '閉じる';
 
   @override
@@ -1069,7 +1135,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get updateOpenBrowser => 'ブラウザでダウンロード';
 
   @override
-  String get updateNow => '今すぐアップデートしてください';
+  String get updateNow => '更新をダウンロード';
 
   @override
   String get updatePreviewBadge => 'プレビュー';
@@ -1082,6 +1148,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get updateDownloading => 'アップデートをダウンロード中…';
+
+  @override
+  String get updateVerifying => 'アップデートを検証中…';
 
   @override
   String get updateCancelDownload => 'ダウンロードをキャンセル';
@@ -12518,6 +12587,63 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get notificationSettingsInAppDescription =>
       'タスクの更新をアプリ内の島、フローティングボール、未読リストに表示します。';
+
+  @override
+  String get notificationReadArchiveTitle => '既読履歴';
+
+  @override
+  String get notificationReadArchiveEmpty => '既読の通知はありません。';
+
+  @override
+  String get notificationReadArchiveClear => '履歴を消去';
+
+  @override
+  String get notificationReadArchiveClearTitle => '既読履歴を消去しますか？';
+
+  @override
+  String get notificationReadArchiveClearMessage => '保存された既読通知の記録をすべて削除します。';
+
+  @override
+  String get notificationReadArchiveCancel => 'キャンセル';
+
+  @override
+  String get notificationReadArchiveTask => 'タスク';
+
+  @override
+  String get notificationReadArchiveSynthesis => '音声合成';
+
+  @override
+  String get notificationReadArchiveCatCatch => 'CatCatch';
+
+  @override
+  String get notificationReadArchiveTaskFlow => 'タスクフロー';
+
+  @override
+  String get notificationReadArchiveConversation => '会話';
+
+  @override
+  String get notificationReadArchiveUnknown => '通知';
+
+  @override
+  String get notificationReadArchiveSucceeded => '成功';
+
+  @override
+  String get notificationReadArchiveFailed => '失敗';
+
+  @override
+  String get notificationReadArchiveOpen => '開く';
+
+  @override
+  String get notificationReadArchiveOpenUnavailable => 'この通知は利用できなくなりました。';
+
+  @override
+  String notificationReadArchiveSavedCount(int count) {
+    return '保存済み通知 $count 件';
+  }
+
+  @override
+  String get notificationReadArchiveClearFailed =>
+      '既読履歴を消去できませんでした。もう一度お試しください。';
 }
 
 /// The translations for Japanese, as used in Japan (`ja_JP`).
@@ -13001,6 +13127,30 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get ocrImageQualitySettings => '画質設定';
 
   @override
+  String get ocrImageQualityAutomatic => '自動 · ロスレス優先';
+
+  @override
+  String get ocrImageQualityCustom => 'カスタム…';
+
+  @override
+  String get ocrImageCustomDimension => '長辺の上限（ピクセル）';
+
+  @override
+  String get ocrImageCustomQuality => '圧縮品質';
+
+  @override
+  String get ocrImageCustomProcessingHint => '長辺と圧縮品質を調整';
+
+  @override
+  String get ocrImageQualityNewImportsOnly => '今後新しく読み込む画像にのみ適用';
+
+  @override
+  String get ocrImageProcessingDefault => '画像処理の既定値';
+
+  @override
+  String get ocrImageProcessingFollowProvider => 'プロバイダーの既定値に従う';
+
+  @override
   String get ocrImageQualityStandard => '標準品質';
 
   @override
@@ -13019,7 +13169,19 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get ocrReorderAction => '再注文';
 
   @override
+  String get ocrListView => 'リスト表示';
+
+  @override
+  String get ocrGridView => 'グリッド表示';
+
+  @override
+  String get ocrLongPressToReorder => '長押ししてドラッグで並べ替え';
+
+  @override
   String get ocrClearAction => 'クリア';
+
+  @override
+  String get ocrRemoveImage => '画像を削除';
 
   @override
   String ocrLegacyModelHint(Object modelId) {
@@ -13267,6 +13429,9 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   @override
   String get ocrRequestSizeHelp =>
       'プロバイダーのデフォルトまたはモデルのオーバーライドでリクエスト サイズを調整するか、別の画質を選択します。画質を変更した後、画像をクリアして再度インポートしてください。';
+
+  @override
+  String get ocrShrinkCopiesAndRetry => '縮小コピーを作成して再試行';
 
   @override
   String get ocrUsePerImageMode => '画像ごとの認識を使用する';
@@ -13563,6 +13728,33 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get updateDownloadComplete => 'ダウンロード完了';
 
   @override
+  String get appUpdateReadyTitle => '更新の準備ができました';
+
+  @override
+  String get appUpdateFailedTitle => 'アップデートに失敗しました';
+
+  @override
+  String get appUpdateVerificationFailedTitle => 'アップデートの検証に失敗しました';
+
+  @override
+  String get appUpdateVerificationRetryAction => '再ダウンロード';
+
+  @override
+  String get appUpdateVerificationFailedStatus => '検証に失敗しました';
+
+  @override
+  String get appUpdateOpenAction => '更新を表示';
+
+  @override
+  String get appUpdateRetryAction => 'ダウンロードを再試行';
+
+  @override
+  String get appUpdateReadyStatus => 'インストールできます';
+
+  @override
+  String get appUpdateFailedStatus => 'ダウンロードに失敗しました';
+
+  @override
   String get updateClose => '閉じる';
 
   @override
@@ -13584,7 +13776,7 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get updateOpenBrowser => 'ブラウザでダウンロード';
 
   @override
-  String get updateNow => '今すぐアップデートしてください';
+  String get updateNow => '更新をダウンロード';
 
   @override
   String get updatePreviewBadge => 'プレビュー';
@@ -13597,6 +13789,9 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get updateDownloading => 'アップデートをダウンロード中…';
+
+  @override
+  String get updateVerifying => 'アップデートを検証中…';
 
   @override
   String get updateCancelDownload => 'ダウンロードをキャンセル';
@@ -25033,4 +25228,61 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   @override
   String get notificationSettingsInAppDescription =>
       'タスクの更新をアプリ内の島、フローティングボール、未読リストに表示します。';
+
+  @override
+  String get notificationReadArchiveTitle => '既読履歴';
+
+  @override
+  String get notificationReadArchiveEmpty => '既読の通知はありません。';
+
+  @override
+  String get notificationReadArchiveClear => '履歴を消去';
+
+  @override
+  String get notificationReadArchiveClearTitle => '既読履歴を消去しますか？';
+
+  @override
+  String get notificationReadArchiveClearMessage => '保存された既読通知の記録をすべて削除します。';
+
+  @override
+  String get notificationReadArchiveCancel => 'キャンセル';
+
+  @override
+  String get notificationReadArchiveTask => 'タスク';
+
+  @override
+  String get notificationReadArchiveSynthesis => '音声合成';
+
+  @override
+  String get notificationReadArchiveCatCatch => 'CatCatch';
+
+  @override
+  String get notificationReadArchiveTaskFlow => 'タスクフロー';
+
+  @override
+  String get notificationReadArchiveConversation => '会話';
+
+  @override
+  String get notificationReadArchiveUnknown => '通知';
+
+  @override
+  String get notificationReadArchiveSucceeded => '成功';
+
+  @override
+  String get notificationReadArchiveFailed => '失敗';
+
+  @override
+  String get notificationReadArchiveOpen => '開く';
+
+  @override
+  String get notificationReadArchiveOpenUnavailable => 'この通知は利用できなくなりました。';
+
+  @override
+  String notificationReadArchiveSavedCount(int count) {
+    return '保存済み通知 $count 件';
+  }
+
+  @override
+  String get notificationReadArchiveClearFailed =>
+      '既読履歴を消去できませんでした。もう一度お試しください。';
 }
