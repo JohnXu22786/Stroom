@@ -10,10 +10,42 @@ extension _CustomParamsExt on _LlmModelConfigPageState {
   // 自定义参数
   // ===================================================================
 
+  void _restoreCustomParam(int index, CustomParam upstream) {
+    setState(() {
+      final param = _customParams[index];
+      final name = upstream.paramName.trim();
+      param
+        ..type = upstream.type
+        ..inheritOptions = true
+        ..typeDefaultOverridden = false
+        ..defaultValue = upstream.defaultValue
+        ..options = List.of(upstream.options)
+        ..optionOrder = List.of(upstream.optionOrder);
+      if (param.type != 'boolean' &&
+          param.type != 'json' &&
+          param.options.isEmpty &&
+          param.defaultValue.isNotEmpty) {
+        param.options.add(param.defaultValue);
+        param.defaultValue = '';
+      }
+      _customParamBlockValues[param] =
+          {...param.optionOrder, ...param.options}.toList();
+      _customParamSelectedValues[param] = param.options.toSet();
+      _customParamEnabled[param] =
+          readLlmParamOverrides(widget.provider!.typeConfig)[name]?['enabled']
+                  as bool? ??
+              true;
+      _editedCustomParamEnabled.remove(param);
+      _resetLlmParamFields.addAll({'$name.enabled', '$name.value'});
+      _validateJsonField(index, param);
+    });
+  }
+
   void _addCustomParam() {
     setState(() {
       final param = CustomParam(paramName: '', defaultValue: '');
       _customParams.insert(0, param);
+      _customParamEnabled[param] = false;
       // 注册勾选块状态（新参数：空勾选集合 + 空块列表）
       _customParamSelectedValues[param] = {};
       _customParamBlockValues[param] = [];
@@ -31,7 +63,9 @@ extension _CustomParamsExt on _LlmModelConfigPageState {
 
   void _removeCustomParam(int index) {
     setState(() {
-      _customParams.removeAt(index);
+      final removed = _customParams.removeAt(index);
+      _editedCustomParamEnabled.remove(removed);
+      _initialLlmParamOverrides.remove(removed.paramName.trim());
       _jsonErrors.remove(index);
       // Shift indices after removal
       final newErrors = <int, String?>{};

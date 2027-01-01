@@ -50,7 +50,11 @@ extension _SaveExt on _LlmModelConfigPageState {
 
     // 验证自定义参数：参数名和值（选项或默认值）不能为空，参数名不能
     // 重复，且 JSON 类型的默认值必须是合法 JSON
-    final seenNames = <String>{};
+    final existingNames = [
+      ...?widget.provider?.customParams,
+      ...?widget.model?.customParams
+    ].map((p) => p.paramName.trim()).toSet();
+    final seenNames = <String>{...llmBuiltinNames.difference(existingNames)};
     for (int i = 0; i < _customParams.length; i++) {
       final param = _customParams[i];
       final name = param.paramName.trim();
@@ -236,6 +240,110 @@ extension _SaveExt on _LlmModelConfigPageState {
     typeConfig['enablePresencePenalty'] = _enablePresencePenalty;
     typeConfig['enableMaxTokens'] = _enableMaxTokens;
     typeConfig['enableSeed'] = _enableSeed;
+
+    final overrideChanges = <String, Map<String, dynamic>>{};
+    void change(String name, String field, dynamic value) {
+      overrideChanges.putIfAbsent(name, () => <String, dynamic>{})[field] =
+          value;
+    }
+
+    // Preserve an existing legacy model's effective choices when it first
+    // enters the sparse override format. New models begin with an empty layer.
+    if (widget.model != null &&
+        !hasLlmParamOverrideLayer(widget.model!.typeConfig)) {
+      for (final entry in const <(String, String, String)>[
+        ('temperature', 'enableTemperature', 'temperature'),
+        ('top_p', 'enableTopP', 'topP'),
+        ('frequency_penalty', 'enableFrequencyPenalty', 'frequencyPenalty'),
+        ('presence_penalty', 'enablePresencePenalty', 'presencePenalty'),
+        ('max_tokens', 'enableMaxTokens', 'maxTokens'),
+        ('seed', 'enableSeed', 'seed'),
+      ]) {
+        final old = widget.model!.typeConfig;
+        if (old[entry.$2] != true) continue;
+        if (old.containsKey(entry.$2)) {
+          change(entry.$1, 'enabled', old[entry.$2]);
+        }
+        if (old.containsKey(entry.$3)) {
+          change(entry.$1, 'value', old[entry.$3]);
+        }
+      }
+    }
+    if (widget.model != null &&
+        !hasLlmParamOverrideLayer(widget.model!.typeConfig)) {
+      for (final param in widget.model!.customParams) {
+        if (param.paramName.trim().isNotEmpty &&
+            !(widget.provider?.customParams
+                    .any((p) => p.paramName == param.paramName) ??
+                false)) {
+          change(param.paramName, 'enabled', true);
+        }
+      }
+      for (final param in widget.model!.reasoningParams) {
+        if (param.paramName.trim().isNotEmpty &&
+            _upstreamReasoning(param)?.enabled != param.enabled) {
+          change(param.paramName, 'enabled', param.enabled);
+        }
+      }
+    }
+    for (final param in _customParams) {
+      if (param.paramName.trim().isNotEmpty &&
+          !_initialCustomParams.contains(param) &&
+          !_initialLlmParamOverrides.containsKey(param.paramName)) {
+        change(param.paramName, 'enabled', _customParamEnabled[param] ?? false);
+      }
+    }
+    for (final param in _editedCustomParamEnabled) {
+      if (param.paramName.trim().isNotEmpty) {
+        change(param.paramName, 'enabled', _customParamEnabled[param] ?? false);
+      }
+    }
+    for (final param in _reasoningParams) {
+      if (param.paramName.trim().isNotEmpty &&
+          (!_initialReasoningParams.contains(param) ||
+              _editedLlmParamFields.contains('${param.paramName}.enabled') ||
+              _initialParamSnapshots[param]?.enabled != param.enabled)) {
+        change(param.paramName, 'enabled', param.enabled);
+      }
+    }
+    for (final marker in _editedLlmParamFields) {
+      final split = marker.lastIndexOf('.');
+      final name = marker.substring(0, split);
+      final field = marker.substring(split + 1);
+      final value = switch (name) {
+        'temperature' => field == 'enabled' ? _enableTemperature : _temperature,
+        'top_p' => field == 'enabled' ? _enableTopP : _topP,
+        'frequency_penalty' =>
+          field == 'enabled' ? _enableFrequencyPenalty : _frequencyPenalty,
+        'presence_penalty' =>
+          field == 'enabled' ? _enablePresencePenalty : _presencePenalty,
+        'max_tokens' => field == 'enabled'
+            ? _enableMaxTokens
+            : int.tryParse(_maxTokensController.text.trim()),
+        'seed' => field == 'enabled'
+            ? _enableSeed
+            : int.tryParse(_seedController.text.trim()),
+        _ => null,
+      };
+      if (value != null) change(name, field, value);
+    }
+    typeConfig[kLlmParamOverridesKey] = mergeLlmParamOverrides(
+      _initialLlmParamOverrides,
+      overrideChanges,
+    );
+    final mergedOverrides =
+        typeConfig[kLlmParamOverridesKey] as Map<String, dynamic>;
+    for (final marker in _resetLlmParamFields) {
+      if (_editedLlmParamFields.contains(marker)) continue;
+      final split = marker.lastIndexOf('.');
+      final name = marker.substring(0, split);
+      final field = marker.substring(split + 1);
+      final entry = mergedOverrides[name];
+      if (entry is Map) {
+        entry.remove(field);
+        if (entry.isEmpty) mergedOverrides.remove(name);
+      }
+    }
 
     // Parse optional maxTokens
     final maxTokensStr = _maxTokensController.text.trim();
