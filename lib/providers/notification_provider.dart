@@ -255,6 +255,20 @@ final notificationInboxProvider =
 /// ball and do not replay their original island entrance on every launch.
 final notificationAnnouncementProvider = StateProvider<int>((ref) => 0);
 
+class NotificationAnnouncement {
+  final NotificationPayload payload;
+  final DateTime receivedAt;
+
+  const NotificationAnnouncement({
+    required this.payload,
+    required this.receivedAt,
+  });
+}
+
+/// The exact foreground event associated with the announcement counter.
+final notificationAnnouncementPayloadProvider =
+    StateProvider<NotificationAnnouncement?>((ref) => null);
+
 /// Settings preview state is kept outside the inbox so sample data can never
 /// be persisted or accidentally invoke a task action.
 final notificationPreviewProvider = StateProvider<bool>((ref) => false);

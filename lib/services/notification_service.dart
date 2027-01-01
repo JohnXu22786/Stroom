@@ -428,6 +428,7 @@ class NotificationService {
     required String taskId,
     required String title,
     required String typeLabel,
+    NotificationTaskKind? taskKind,
     required bool success,
     String? error,
     String? eventId,
@@ -441,6 +442,7 @@ class NotificationService {
             '${NotificationSource.backgroundTask.name}:$taskId:${success ? "completed" : "failed"}',
         title: title,
         typeLabel: typeLabel,
+        taskKind: taskKind,
         success: success,
         error: error,
         occurredAt: occurredAt,
@@ -451,6 +453,7 @@ class NotificationService {
     required String taskId,
     required String title,
     required String typeLabel,
+    NotificationTaskKind? taskKind = NotificationTaskKind.synthesis,
     required bool success,
     String? error,
     DateTime? occurredAt,
@@ -462,6 +465,7 @@ class NotificationService {
             '$taskId:${success ? "completed" : "failed"}:${occurredAt?.microsecondsSinceEpoch ?? DateTime.now().microsecondsSinceEpoch}',
         title: title,
         typeLabel: typeLabel,
+        taskKind: taskKind,
         success: success,
         error: error,
         occurredAt: occurredAt,
@@ -553,6 +557,7 @@ class NotificationService {
     String? resultId,
     required String title,
     required String typeLabel,
+    NotificationTaskKind? taskKind,
     required bool success,
     String? error,
     DateTime? occurredAt,
@@ -581,6 +586,7 @@ class NotificationService {
           : NotificationType.taskFailed),
       title: title,
       typeLabel: typeLabel,
+      taskKind: taskKind,
       error: error,
       createdAt: eventTime,
       completedCount: math.max(
@@ -1340,6 +1346,18 @@ enum NotificationSource {
   unknown,
 }
 
+/// Stable work kinds used to group foreground task results across locales.
+enum NotificationTaskKind {
+  ocr,
+  asr,
+  audioSeparation,
+  chat,
+  synthesis,
+  taskFlow,
+  catCatch,
+  conversation,
+}
+
 class NotificationTapTarget {
   final String? eventId;
   final NotificationSource source;
@@ -1379,6 +1397,7 @@ typedef NotificationNavigationResolver = Future<bool> Function(
 class NotificationPayload {
   final String eventId;
   final NotificationSource source;
+  final NotificationTaskKind? taskKind;
   final String targetId;
   final String? resultId;
   final NotificationType type;
@@ -1395,6 +1414,7 @@ class NotificationPayload {
     String? targetId,
     this.resultId,
     this.source = NotificationSource.backgroundTask,
+    this.taskKind,
     required this.type,
     required this.title,
     required this.typeLabel,
@@ -1423,6 +1443,7 @@ class NotificationPayload {
         'type': type.name,
         'title': title,
         'typeLabel': typeLabel,
+        if (taskKind != null) 'taskKind': taskKind!.name,
         'completedCount': completedCount,
         'failedCount': failedCount,
         'createdAt': timestamp.millisecondsSinceEpoch,
@@ -1442,6 +1463,12 @@ class NotificationPayload {
             (value) => value.name == sourceName,
             orElse: () => NotificationSource.unknown,
           );
+    final taskKindName = json['taskKind'];
+    final taskKind = taskKindName is String
+        ? NotificationTaskKind.values
+            .where((value) => value.name == taskKindName)
+            .firstOrNull
+        : null;
     final targetId = json['targetId'] ?? json['taskId'];
     final resultId = json['resultId'];
     final title = json['title'];
@@ -1462,6 +1489,7 @@ class NotificationPayload {
     return NotificationPayload(
       eventId: eventId,
       source: source,
+      taskKind: taskKind,
       targetId: targetId,
       resultId: resultId as String?,
       type: type,

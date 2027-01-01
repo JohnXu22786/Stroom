@@ -20,6 +20,7 @@ import '../providers/conversation_provider.dart';
 import '../providers/notification_provider.dart';
 import '../providers/task_provider.dart';
 import '../services/notification_service.dart';
+import 'constrained_text.dart';
 import 'island_feedback.dart';
 import 'notification_ball_avoidance.dart';
 
@@ -62,6 +63,7 @@ class _NotificationFlowOverlayState
   static const _islandHeight = 48.0;
   static const _islandWidth = 224.0;
   static const _islandDwell = Duration(seconds: 3);
+  static const _islandGroupWindow = Duration(seconds: 3);
   static const _flightDuration = Duration(milliseconds: 480);
   static const _sideKey = 'in_app_notification_ball_left';
   static const _verticalKey = 'in_app_notification_ball_y';
@@ -109,6 +111,16 @@ class _NotificationFlowOverlayState
   bool _pendingIsland = false;
   int _storedCount = 0;
   final _burst = Stopwatch();
+  DateTime? _islandGroupStartedAt;
+  NotificationSource? _islandGroupSource;
+  NotificationTaskKind? _islandGroupTaskKind;
+  String? _islandGroupTypeLabel;
+  List<NotificationPayload>? _interactionFrozenItems;
+  NotificationPayload? _islandLatestPayload;
+  NotificationPayload? _interactionFrozenPayload;
+  final List<NotificationAnnouncement> _deferredIslandAnnouncements = [];
+  final List<String> _recentAnnouncementIdentityKeys = [];
+  final Set<String> _islandGroupTargetKeys = {};
   bool _paused = false;
   final Set<String> _pendingAppUpdateResumeEvents = <String>{};
   Timer? _dwellTimer;
@@ -334,8 +346,11 @@ class _NotificationFlowOverlayState
       type: NotificationType.taskCompleted,
       title: strings.notificationTaskCompletedTitle('ASR'),
       typeLabel: 'ASR',
+      taskKind: NotificationTaskKind.asr,
       createdAt: DateTime.now(),
     );
+    _clearIslandGroup();
+    _islandLatestPayload = _previewPayload;
     _newItemsCount = 0;
     _openIsland();
   }
@@ -349,6 +364,8 @@ class _NotificationFlowOverlayState
     _pendingIsland = false;
     _previewActive = false;
     _previewPayload = null;
+    _islandLatestPayload = null;
+    _clearIslandGroup();
     _dwellTimer?.cancel();
     _dwellTimer = null;
     _mode = ref.read(notificationInboxProvider).isEmpty
@@ -457,6 +474,9 @@ class _NotificationFlowOverlayState
     }
     final freshIsland = _mode != _OverlayMode.island;
     if (freshIsland) {
+      if (_deferredIslandAnnouncements.isNotEmpty) {
+        _islandGroupStartedAt = null;
+      }
       _burst.reset();
       _hasBall =
           _mode == _OverlayMode.ball && !_previewActive && _storedCount > 0;
@@ -474,6 +494,7 @@ class _NotificationFlowOverlayState
       _dragOffset = Offset.zero;
       if (freshIsland) _islandEntry.forward(from: 0);
     });
+    _flushDeferredIslandAnnouncements();
     if (!freshIsland) _resumeDwellTimer();
   }
 
@@ -487,6 +508,8 @@ class _NotificationFlowOverlayState
     _ballHeld = false;
     _ballFocusNode.unfocus();
     _pendingIsland = false;
+    _clearIslandGroup();
+    _islandLatestPayload = null;
     _islandEntry.stop();
     _islandEntry.value = 1;
     _surfaceMorph.stop();
@@ -813,6 +836,93 @@ class _NotificationFlowOverlayState
     _openIsland();
   }
 
+  void _recordIslandAnnouncement(NotificationAnnouncement announcement) {
+    final payload = announcement.payload;
+    if (payload.identityKey.isEmpty ||
+        _recentAnnouncementIdentityKeys.contains(payload.identityKey)) {
+      return;
+    }
+    _recentAnnouncementIdentityKeys.add(payload.identityKey);
+    if (_recentAnnouncementIdentityKeys.length > 100) {
+      _recentAnnouncementIdentityKeys.removeAt(0);
+    }
+    _islandLatestPayload = payload;
+
+    if (!payload.success ||
+        payload.source == NotificationSource.unknown ||
+        payload.taskKind == null ||
+        payload.targetId.isEmpty) {
+      _clearIslandGroup();
+      return;
+    }
+    final elapsed = _islandGroupStartedAt == null
+        ? null
+        : announcement.receivedAt.difference(_islandGroupStartedAt!);
+    final sameGroup = elapsed != null &&
+        !elapsed.isNegative &&
+        elapsed <= _islandGroupWindow &&
+        payload.source == _islandGroupSource &&
+        payload.taskKind == _islandGroupTaskKind;
+    if (!sameGroup) {
+      _clearIslandGroup();
+      _islandGroupStartedAt = announcement.receivedAt;
+      _islandGroupSource = payload.source;
+      _islandGroupTaskKind = payload.taskKind;
+      _islandGroupTypeLabel = payload.typeLabel;
+      _islandGroupTargetKeys.add(_groupTargetKey(payload));
+    } else {
+      _islandGroupTargetKeys.add(_groupTargetKey(payload));
+    }
+  }
+
+  void _clearIslandGroup() {
+    _islandGroupStartedAt = null;
+    _islandGroupSource = null;
+    _islandGroupTaskKind = null;
+    _islandGroupTypeLabel = null;
+    _islandGroupTargetKeys.clear();
+  }
+
+  String _groupTargetKey(NotificationPayload payload) =>
+      '${payload.source.name}:${payload.targetId}';
+
+  void _flushDeferredIslandAnnouncements() {
+    if (_deferredIslandAnnouncements.isEmpty) return;
+    final announcements = List<NotificationAnnouncement>.of(
+      _deferredIslandAnnouncements,
+    );
+    _deferredIslandAnnouncements.clear();
+    for (final announcement in announcements) {
+      _recordIslandAnnouncement(announcement);
+    }
+  }
+
+  void _beginOpeningAction() {
+    _interactionFrozenItems = List<NotificationPayload>.of(
+      _previewActive && _previewPayload != null
+          ? <NotificationPayload>[_previewPayload!]
+          : ref.read(notificationInboxProvider),
+    );
+    _interactionFrozenPayload = _islandLatestPayload;
+    _openingAction = true;
+  }
+
+  void _finishOpeningAction() {
+    _openingAction = false;
+    _interactionFrozenItems = null;
+    _interactionFrozenPayload = null;
+    if (!mounted) return;
+    final deferredCount = _deferredIslandAnnouncements.length;
+    _flushDeferredIslandAnnouncements();
+    if (deferredCount > 0) {
+      setState(() {
+        if (_mode == _OverlayMode.banner || (_morphActive && _morphToBanner)) {
+          _newItemsCount += deferredCount;
+        }
+      });
+    }
+  }
+
   List<NotificationPayload> _orderedBannerItems(
     List<NotificationPayload> items,
   ) {
@@ -830,6 +940,12 @@ class _NotificationFlowOverlayState
   }
 
   void _startIslandDrag() {
+    _interactionFrozenItems = List<NotificationPayload>.of(
+      _previewActive && _previewPayload != null
+          ? <NotificationPayload>[_previewPayload!]
+          : ref.read(notificationInboxProvider),
+    );
+    _interactionFrozenPayload = _islandLatestPayload;
     _draggingIsland = true;
     _pauseDwellTimer();
   }
@@ -858,10 +974,14 @@ class _NotificationFlowOverlayState
         velocity.dx * toTarget.dx + velocity.dy * toTarget.dy > 0;
     final nearBall = toTarget.distance < 120;
     _draggingIsland = false;
+    _interactionFrozenItems = null;
+    _interactionFrozenPayload = null;
     if (nearBall || flingTowardBall) {
       _fly();
       return;
     }
+    _pendingIsland = false;
+    _flushDeferredIslandAnnouncements();
     setState(() => _dragOffset = Offset.zero);
     _resumeDwellTimer();
     _refreshDeferredFeedback();
@@ -869,25 +989,18 @@ class _NotificationFlowOverlayState
 
   Future<void> _openTask(NotificationPayload payload, [Widget? retry]) async {
     if (_openingAction || _previewActive) return;
-    _openingAction = true;
-    if (retry == null &&
-        {
-          NotificationSource.backgroundTask,
-          NotificationSource.synthesis,
-          NotificationSource.catCatch,
-        }.contains(payload.source)) {
-      await _openTypedTarget(payload);
-      _openingAction = false;
-      return;
-    }
+    _beginOpeningAction();
     if (retry == null) {
-      await _openTypedTarget(payload);
-      _openingAction = false;
+      try {
+        await _openTypedTarget(payload);
+      } finally {
+        _finishOpeningAction();
+      }
       return;
     }
     final navigator = widget.navigatorKey.currentState;
     if (navigator == null) {
-      _openingAction = false;
+      _finishOpeningAction();
       return;
     }
     try {
@@ -905,13 +1018,13 @@ class _NotificationFlowOverlayState
     } catch (_) {
       _showActionError();
     } finally {
-      _openingAction = false;
+      _finishOpeningAction();
     }
   }
 
   Future<void> _openResult(NotificationPayload payload, String path) async {
     if (_openingAction || _previewActive) return;
-    _openingAction = true;
+    _beginOpeningAction();
     try {
       final target = widget.navigatorKey.currentState?.overlay?.context;
       if (target == null || !await openFile(path, target) || !mounted) {
@@ -928,7 +1041,7 @@ class _NotificationFlowOverlayState
     } catch (_) {
       _showActionError();
     } finally {
-      _openingAction = false;
+      _finishOpeningAction();
     }
   }
 
@@ -1007,9 +1120,13 @@ class _NotificationFlowOverlayState
     final media = MediaQuery.of(context);
     final size = media.size;
     final bottomInset = media.viewInsets.bottom;
-    final items = _previewActive && _previewPayload != null
+    final liveItems = _previewActive && _previewPayload != null
         ? <NotificationPayload>[_previewPayload!]
         : inbox;
+    final items =
+        (_draggingIsland || _openingAction) && _interactionFrozenItems != null
+            ? _interactionFrozenItems!
+            : liveItems;
     final morphItems =
         _morphActive && _morphToBanner ? (_morphItems ?? items) : items;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
@@ -1026,6 +1143,9 @@ class _NotificationFlowOverlayState
         _cancelSurfaceMorph();
         _cancelBallStatus();
         _dwellTimer?.cancel();
+        _clearIslandGroup();
+        _islandLatestPayload = null;
+        _deferredIslandAnnouncements.clear();
         setState(() => _mode = _OverlayMode.hidden);
       } else if (enabled && inbox.isNotEmpty && _mode == _OverlayMode.hidden) {
         setState(() => _mode = _OverlayMode.ball);
@@ -1043,9 +1163,23 @@ class _NotificationFlowOverlayState
       if (next <= _seenAnnouncement) return;
       _seenAnnouncement = next;
       if (_previewActive) return;
+      final announcement = ref.read(notificationAnnouncementPayloadProvider);
+      if (_openingAction) {
+        if (announcement != null) {
+          _deferredIslandAnnouncements.add(announcement);
+        }
+        return;
+      }
       if (_mode == _OverlayMode.banner || (_morphActive && _morphToBanner)) {
         setState(() => _newItemsCount++);
       } else {
+        if (announcement != null) {
+          if (_draggingIsland || _draggingBall) {
+            _deferredIslandAnnouncements.add(announcement);
+          } else {
+            _recordIslandAnnouncement(announcement);
+          }
+        }
         _queueIslandReminder();
       }
     });
@@ -1078,8 +1212,15 @@ class _NotificationFlowOverlayState
         _cancelBallStatus();
         _pendingIsland = false;
         _storedCount = 0;
+        _clearIslandGroup();
+        _islandLatestPayload = null;
         setState(() => _mode = _OverlayMode.hidden);
         _refreshDeferredFeedback();
+      } else if (!_previewActive &&
+          _islandLatestPayload != null &&
+          !next.any((item) =>
+              item.identityKey == _islandLatestPayload!.identityKey)) {
+        _islandLatestPayload = next.firstOrNull;
       } else if (!_previewActive &&
           previous?.isEmpty == true &&
           next.isNotEmpty) {
@@ -1308,6 +1449,10 @@ class _NotificationFlowOverlayState
                     },
                     onPanCancel: () {
                       _draggingIsland = _draggingBall = false;
+                      _interactionFrozenItems = null;
+                      _interactionFrozenPayload = null;
+                      _pendingIsland = false;
+                      _flushDeferredIslandAnnouncements();
                       setState(() => _dragOffset = Offset.zero);
                       _resumeDwellTimer();
                       _refreshDeferredFeedback();
@@ -1651,17 +1796,44 @@ class _NotificationFlowOverlayState
     double detailOpacity = 1,
     double? entryProgress,
   }) {
-    final latest = items.first;
-    final statusPayload = items.firstWhere(
-      (item) => !item.success,
-      orElse: () => latest,
-    );
+    final latest =
+        (_draggingIsland || _openingAction) && _interactionFrozenPayload != null
+            ? _interactionFrozenPayload!
+            : _islandLatestPayload ?? items.first;
+    final statusPayload = _islandLatestPayload != null
+        ? latest
+        : items.firstWhere((item) => !item.success, orElse: () => latest);
     final failures = items.where((e) => !e.success).length;
-    final title =
-        items.length < 3 ? latest.title : strings.notificationInboxHeading;
-    final counter = items.length == 2
-        ? '+1'
-        : '${items.length}${failures > 0 ? " · ! $failures" : ""}';
+    final groupedCount = items
+        .where((item) =>
+            item.success &&
+            item.source == _islandGroupSource &&
+            item.taskKind == _islandGroupTaskKind &&
+            _islandGroupTargetKeys.contains(_groupTargetKey(item)))
+        .map(_groupTargetKey)
+        .toSet()
+        .length;
+    final groupedTitle = groupedCount > 1 && latest.success
+        ? strings.notificationTaskCompletedBody(
+            '${_islandGroupTypeLabel!} × $groupedCount')
+        : null;
+    final title = groupedTitle ??
+        (!latest.success
+            ? latest.source == NotificationSource.appUpdate
+                ? latest.title
+                : strings.notificationBannerTaskFailedHeading
+            : _islandLatestPayload != null || items.length < 3
+                ? latest.title
+                : strings.notificationInboxHeading);
+    final counter = items.length <= 1
+        ? ''
+        : groupedCount > 1
+            ? (items.length > groupedCount
+                ? '${items.length}${failures > 0 ? " · ! $failures" : ""}'
+                : '')
+            : items.length == 2
+                ? '+1${failures > 0 ? " · ! $failures" : ""}'
+                : '${items.length}${failures > 0 ? " · ! $failures" : ""}';
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: LayoutBuilder(
@@ -1696,26 +1868,80 @@ class _NotificationFlowOverlayState
               ),
               SizedBox(width: items.length >= 3 ? 10 * detailOpacity : 10),
               Expanded(
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        color: colorScheme.onSurface,
-                        fontWeight: FontWeight.w600,
+                child: AnimatedSwitcher(
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 180),
+                  layoutBuilder: (currentChild, previousChildren) => Stack(
+                    alignment: Alignment.centerLeft,
+                    fit: StackFit.passthrough,
+                    clipBehavior: Clip.hardEdge,
+                    children: [
+                      if (previousChildren.isNotEmpty) previousChildren.last,
+                      if (currentChild != null) currentChild,
+                    ],
+                  ),
+                  transitionBuilder: (child, animation) => SlideTransition(
+                    position: animation.drive(
+                      Tween<Offset>(
+                        begin: const Offset(0, .35),
+                        end: Offset.zero,
                       ),
+                    ),
+                    child: FadeTransition(opacity: animation, child: child),
+                  ),
+                  child: ConstrainedText(
+                    title,
+                    key: ValueKey(title),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          color: colorScheme.onSurface,
+                          fontWeight: FontWeight.w600,
+                        ),
+                  ),
                 ),
               ),
-              if (items.length > 1)
+              if (counter.isNotEmpty)
                 Opacity(
                   opacity: detailOpacity,
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 72),
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
-                      child: Text(
-                        counter,
-                        style: Theme.of(context).textTheme.labelLarge,
+                      child: AnimatedSwitcher(
+                        duration: MediaQuery.disableAnimationsOf(context)
+                            ? Duration.zero
+                            : const Duration(milliseconds: 180),
+                        layoutBuilder: (currentChild, previousChildren) =>
+                            Stack(
+                          alignment: Alignment.center,
+                          fit: StackFit.passthrough,
+                          clipBehavior: Clip.hardEdge,
+                          children: [
+                            if (previousChildren.isNotEmpty)
+                              previousChildren.last,
+                            if (currentChild != null) currentChild,
+                          ],
+                        ),
+                        transitionBuilder: (child, animation) =>
+                            SlideTransition(
+                          position: animation.drive(
+                            Tween<Offset>(
+                              begin: const Offset(0, .35),
+                              end: Offset.zero,
+                            ),
+                          ),
+                          child: FadeTransition(
+                            opacity: animation,
+                            child: child,
+                          ),
+                        ),
+                        child: Text(
+                          counter,
+                          key: ValueKey(counter),
+                          style: Theme.of(context).textTheme.labelLarge,
+                        ),
                       ),
                     ),
                   ),

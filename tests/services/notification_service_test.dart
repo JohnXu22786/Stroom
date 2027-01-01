@@ -497,6 +497,7 @@ void main() {
     final restoredPayload = NotificationPayload.fromJson({
       'eventId': 'legacy-reply',
       'source': 'conversation',
+      'taskKind': 'conversation',
       'targetId': 'legacy-chat',
       'type': 'taskCompleted',
       'title': 'Private title',
@@ -505,6 +506,8 @@ void main() {
     });
     expect(restoredPayload.completedCount, 0);
     expect(restoredPayload.failedCount, 0);
+    expect(restoredPayload.taskKind, NotificationTaskKind.conversation);
+    expect(restoredPayload.toJson()['taskKind'], 'conversation');
   });
 
   test('typed producers keep same event IDs isolated by source', () async {
