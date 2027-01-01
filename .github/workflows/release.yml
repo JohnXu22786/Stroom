@@ -325,9 +325,16 @@ jobs:
           fi
 
   linux-web:
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',linux,') || contains(format(',{0},', inputs.platforms), ',web,') }}
+    # Manual rebuilds skip draft creation. Require a valid version, even when
+    # this job's indirect draft dependency was skipped.
+    if: >-
+      ${{ !cancelled() && needs.prepare-version.result == 'success' &&
+          (github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' ||
+           contains(format(',{0},', inputs.platforms), ',linux,') ||
+           contains(format(',{0},', inputs.platforms), ',web,')) }}
     needs: prepare-version
-    runs-on: ubuntu-latest
+    # QuickJS at the pinned revision requires the pre-C23 strrchr API.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
@@ -370,12 +377,17 @@ jobs:
           fi
           zip -r "$GITHUB_WORKSPACE/stroom-linux-x64-release-$TAG.zip" .
       - name: Upload Linux release asset
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',linux,') }}
+        if: ${{ github.event_name == 'push' }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.TAG }}
           draft: ${{ github.event_name == 'push' }}
           files: stroom-linux-x64-release-*.zip
+      - name: Attach rebuilt Linux archive without changing release status
+        if: ${{ github.event_name == 'workflow_dispatch' && (inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',linux,')) }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" "stroom-linux-x64-release-$TAG.zip"
       - name: Resolve Web dependencies
         id: web-dependencies
         if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',web,')) }}
