@@ -50,6 +50,43 @@ void main() {
         home: home,
       );
 
+  group('LogViewerPage buffered drain', () {
+    for (final brightness in Brightness.values) {
+      testWidgets('drains on open and refresh in $brightness', (tester) async {
+        SharedPreferences.setMockInitialValues({});
+        WebFileStore.enableTestMode();
+        AppLogService.reset();
+        AppLogService.enableFileLogging();
+        addTearDown(AppLogService.reset);
+        final writes = <String>[];
+        AppLogService.debugFlushEntriesWriter = (lines) async {
+          writes.addAll(lines);
+          return true;
+        };
+
+        unawaited(AppLogService.info('test', 'before open'));
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData(brightness: brightness),
+            locale: const Locale('en', 'US'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: const LogViewerPage(),
+          ),
+        );
+        await tester.pump();
+        expect(writes.single, contains('before open'));
+
+        unawaited(AppLogService.info('test', 'before refresh'));
+        await tester.tap(find.byTooltip('Refresh'));
+        await tester.pump();
+        expect(writes, hasLength(2));
+        expect(writes.last, contains('before refresh'));
+        await tester.pumpWidget(const SizedBox());
+      });
+    }
+  });
+
   group('LogViewerPage localization', () {
     testWidgets('shows current-hour log content in the viewer', (
       tester,
