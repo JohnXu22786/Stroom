@@ -1646,7 +1646,14 @@ class _NotificationFlowOverlayState
                 final width =
                     56 + (islandWidth - 56) * math.pow(1 - approach, 4);
                 final shellFade = ((t - .72) / .18).clamp(0.0, 1.0);
-                final shellOpacity = 1 - Curves.easeIn.transform(shellFade);
+                // Fade before the incoming glyph can cover a live task ring.
+                // A drag can start much closer to the ball than a timed flight.
+                final clearance = displayProgress.isNotEmpty && _hasBall
+                    ? ((center - end).distance / _ballSize - .45)
+                        .clamp(0.0, 1.0)
+                    : 1.0;
+                final shellOpacity = (1 - Curves.easeIn.transform(shellFade)) *
+                    Curves.easeInOut.transform(clearance);
                 final iconScale = t < .84
                     ? 1 + .04 * Curves.easeOutCubic.transform(t / .84)
                     : 1.04 -
@@ -2321,6 +2328,7 @@ class _NotificationFlowOverlayState
                           ? Duration.zero
                           : const Duration(milliseconds: 200),
                       builder: (context, value, _) => CustomPaint(
+                        size: Size.infinite,
                         painter: _ProgressRingPainter(
                           colorScheme.onPrimaryContainer,
                           progress.last.progress == null ? null : value,
@@ -2349,8 +2357,6 @@ class _NotificationFlowOverlayState
                           ((rawProgress - .66) / .34).clamp(0.0, 1.0),
                         );
                     final statusPayload = _ballStatusPayload;
-                    final showStatus =
-                        statusPayload != null && !_ballStatus.isCompleted;
                     return Stack(
                       alignment: Alignment.center,
                       children: [
@@ -2364,11 +2370,11 @@ class _NotificationFlowOverlayState
                                 : const Duration(milliseconds: 140),
                             child: Icon(
                               key: ValueKey(
-                                !showStatus && progress.isNotEmpty
+                                progress.isNotEmpty
                                     ? 'progress-${progress.last.id}-${progress.last.title.name}'
                                     : 'notification-bell',
                               ),
-                              !showStatus && progress.isNotEmpty
+                              progress.isNotEmpty
                                   ? _progressIcon(progress.last.title)
                                   : Icons.notifications_active,
                               color: _ballIdle

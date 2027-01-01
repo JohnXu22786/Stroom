@@ -263,6 +263,13 @@ void main() {
     final ring = find.byKey(
       const ValueKey('notification-ball-progress-ring'),
     );
+    final paint = find.descendant(of: ring, matching: find.byType(CustomPaint));
+    void expectVisibleRing() {
+      expect(tester.getSize(paint).shortestSide, greaterThanOrEqualTo(48));
+      expect(tester.getRect(paint), tester.getRect(ring));
+    }
+
+    expectVisibleRing();
     final ringRect = tester.getRect(ring);
     await tester.pump(const Duration(milliseconds: 700));
     await tester.pump(const Duration(seconds: 3));
@@ -275,6 +282,16 @@ void main() {
     );
     expect(anticipationShell.transform.getMaxScaleOnAxis(), greaterThan(1));
     expect(tester.getRect(ring), ringRect);
+    expectVisibleRing();
+    expect(
+      tester
+          .widget<Opacity>(
+            find.byKey(const ValueKey('notification-flight-shell-opacity')),
+          )
+          .opacity,
+      0,
+      reason: 'The arriving glyph must not obscure the task icon and ring.',
+    );
     await tester.pump(const Duration(milliseconds: 100));
     expect(
       tester
@@ -287,6 +304,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
 
     expect(ring, findsOneWidget);
+    expectVisibleRing();
     expect(find.byKey(const ValueKey('notification-ball-reception')),
         findsOneWidget);
     expect(find.byKey(const ValueKey('notification-ball-task-count')),
@@ -324,9 +342,15 @@ void main() {
         );
     container.read(notificationAnnouncementProvider.notifier).state++;
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 700));
+    await tester.pump(const Duration(seconds: 3));
     await tester.pump(const Duration(milliseconds: 500));
-    await tester.pump(const Duration(milliseconds: 1250));
-
+    await tester.pump(const Duration(milliseconds: 1050));
+    expect(
+        find.byKey(const ValueKey('notification-ball-status')), findsOneWidget);
+    expect(find.byIcon(Icons.notifications_active), findsNothing);
+    expect(find.byIcon(Icons.mic_none), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 250));
     expect(find.byIcon(Icons.mic_none), findsOneWidget);
     expect(find.byIcon(Icons.notifications_active), findsNothing);
     expect(tester.takeException(), isNull);
