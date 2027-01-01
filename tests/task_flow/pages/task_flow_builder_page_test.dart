@@ -154,6 +154,7 @@ void main() {
     retrySave.complete(true);
     await tester.pumpAndSettle();
     expect(find.text('Other page'), findsOneWidget);
+    expect(find.text('任务流已更新'), findsNothing);
     expect(flows.getFlow(flow.id)?.name, 'Updated');
     expect(flows.writes, 3);
   });

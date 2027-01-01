@@ -814,10 +814,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
       );
     } else {
       _saveFeedback?.dismiss();
-      _saveFeedback = feedbackScope.show(
-        content: Text(strings.batchDlgSaving),
-        kind: IslandFeedbackKind.progress,
-      );
+      _saveFeedback = null;
     }
     var saved = false;
     try {
@@ -831,22 +828,46 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
     _failedSave = saved ? null : flow;
     setState(() => _isSaving = false);
     if (!saved) {
-      _saveFeedback?.update(
-        content: Text(strings.taskFlowUiSaveFailed),
-        kind: IslandFeedbackKind.error,
-        actionLabel: strings.taskFlowUiRetry,
-        onAction: () {
+      if (saveRoute?.isCurrent == true) {
+        void retry() {
           if (mounted && saveRoute?.isCurrent == true) _retrySaveFlow();
-        },
-      );
+        }
+
+        if (isRetry && _saveFeedback != null) {
+          _saveFeedback!.update(
+            content: Text(strings.taskFlowUiSaveFailed),
+            kind: IslandFeedbackKind.error,
+            actionLabel: strings.taskFlowUiRetry,
+            onAction: retry,
+          );
+        } else {
+          _saveFeedback = feedbackScope.show(
+            content: Text(strings.taskFlowUiSaveFailed),
+            kind: IslandFeedbackKind.error,
+            actionLabel: strings.taskFlowUiRetry,
+            onAction: retry,
+          );
+        }
+      }
       return;
     }
-    _saveFeedback?.update(
-      content: Text(
-        _isEditing ? strings.taskFlowUiUpdated : strings.taskFlowUiCreated,
-      ),
-      kind: IslandFeedbackKind.success,
+    final successMessage = Text(
+      _isEditing ? strings.taskFlowUiUpdated : strings.taskFlowUiCreated,
     );
+    if (saveRoute?.isCurrent == true && _saveFeedback != null) {
+      _saveFeedback!.update(
+        content: successMessage,
+        kind: IslandFeedbackKind.success,
+      );
+    } else if (saveRoute?.isCurrent == true) {
+      _saveFeedback = feedbackScope.show(
+        content: successMessage,
+        kind: IslandFeedbackKind.success,
+      );
+    } else {
+      _saveFeedback?.dismiss();
+      _saveFeedback = null;
+    }
     _isEditing = true;
 
     _initialName = flow.name;
