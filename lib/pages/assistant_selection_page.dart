@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:stroom/widgets/island_feedback.dart';
 
 import '../models/assistant.dart';
+import '../models/tts_models.dart' show ReasoningParam, findEffortParam;
 import '../providers/assistant_provider.dart';
 import '../providers/chat_manager_provider.dart';
 import '../providers/provider_config.dart';

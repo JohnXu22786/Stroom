@@ -135,6 +135,11 @@ void showAssistantFullEditDialog(
     seed: assistant.settings.seed,
     enableSeed: assistant.settings.enableSeed,
     customParameters: List.from(assistant.settings.customParameters),
+    reasoningParams: assistant.settings.reasoningParams.map((p) => p.copy()).toList(),
+    llmParamOverrides: {
+      for (final entry in assistant.settings.llmParamOverrides.entries)
+        entry.key: Map<String, dynamic>.from(entry.value),
+    },
     defaultModelName: assistant.defaultModelName,
     defaultModelId: assistant.defaultModelId,
     defaultProviderName: assistant.defaultProviderName,
@@ -294,6 +299,8 @@ void showAssistantFullEditDialog(
                   clearSeed: seedController.text.trim().isEmpty,
                   enableSeed: vars.enableSeed,
                   customParameters: vars.customParameters,
+                  reasoningParams: vars.reasoningParams,
+                  llmParamOverrides: vars.llmParamOverrides,
                 );
 
             // Update conversation defaults (default model + default tools).

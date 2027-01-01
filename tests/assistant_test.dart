@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 import 'package:stroom/models/assistant.dart';
+import 'package:stroom/models/tts_models.dart';
 import 'package:stroom/models/built_in_prompts.dart';
 import 'package:stroom/models/remote_assistant_catalog.dart';
 import 'package:stroom/providers/assistant_provider.dart';
@@ -15,7 +16,7 @@ import 'package:stroom/services/assistant_update_service.dart';
 class _FailingAssistantCorruptBackupStore
     extends InMemorySharedPreferencesStore {
   _FailingAssistantCorruptBackupStore(Map<String, Object> data)
-      : super.withData(data);
+    : super.withData(data);
 
   @override
   Future<bool> setValue(String valueType, String key, Object value) {
@@ -55,6 +56,14 @@ void main() {
           CustomParameter(name: 'top_k', type: 'number', value: 40),
           CustomParameter(name: 'verbose', type: 'boolean', value: true),
         ],
+        reasoningParams: [
+          ReasoningParam(
+            paramName: 'reasoning_effort',
+            isEffortParam: true,
+            enabled: false,
+            options: const ['low', 'high'],
+          ),
+        ],
         llmParamOverrides: {
           'temperature': {'enabled': false},
           'my_option': {'value': 'custom'},
@@ -75,6 +84,8 @@ void main() {
       expect(restored.customParameters.length, 2);
       expect(restored.customParameters[0].name, 'top_k');
       expect(restored.customParameters[1].name, 'verbose');
+      expect(restored.reasoningParams.single.paramName, 'reasoning_effort');
+      expect(restored.reasoningParams.single.options, ['low', 'high']);
       expect(restored.llmParamOverrides['temperature']?['enabled'], false);
       expect(restored.llmParamOverrides['my_option']?['value'], 'custom');
     });
@@ -828,10 +839,9 @@ void main() {
       expect(restored.remoteSha256, 'sha-old');
       expect(restored.remoteExtensions, {'owner': 'old'});
       expect(restored.defaultModelName, 'new local model');
-      expect(
-        Assistant.fromMap(restored.toMap()).remoteExtensions,
-        {'owner': 'old'},
-      );
+      expect(Assistant.fromMap(restored.toMap()).remoteExtensions, {
+        'owner': 'old',
+      });
     });
 
     test('updateAssistantDefaults stores the absolute model identity', () {
@@ -918,7 +928,8 @@ void main() {
       expect(
         updated.defaultToolNames,
         isNull,
-        reason: 'clearDefaultToolNames 使助手回到"从未配置"（null）状态，'
+        reason:
+            'clearDefaultToolNames 使助手回到"从未配置"（null）状态，'
             '新话题重新自动启用全部工具',
       );
     });
@@ -1138,7 +1149,8 @@ void main() {
       expect(
         restored.defaultToolNames,
         isNotNull,
-        reason: '配置过但全关（空集合）必须与"从未配置"（null）区分，'
+        reason:
+            '配置过但全关（空集合）必须与"从未配置"（null）区分，'
             '否则新话题会退回自动启用全部工具',
       );
       expect(restored.defaultToolNames, isEmpty);
@@ -1366,9 +1378,7 @@ void main() {
       },
     );
 
-    test(
-        'migration creates default assistant when none exists and migrates conversations',
-        () async {
+    test('migration creates default assistant when none exists and migrates conversations', () async {
       SharedPreferences.setMockInitialValues({localePreferenceKey: 'zh_CN'});
       final prefs = await SharedPreferences.getInstance();
 
@@ -1393,15 +1403,15 @@ void main() {
       // Verify the default assistant was created in prefs
       final assistantsJson = prefs.getString('assistants');
       expect(assistantsJson, isNotNull);
-      final assistants =
-          (jsonDecode(assistantsJson!) as List).cast<Map<String, dynamic>>();
+      final assistants = (jsonDecode(assistantsJson!) as List)
+          .cast<Map<String, dynamic>>();
       expect(assistants.length, 1);
       expect(assistants[0]['name'], '通用助手');
 
       // Verify conversations have the new assistant's ID
       final conversationsJson = prefs.getString('conversations');
-      final conversations =
-          (jsonDecode(conversationsJson!) as List).cast<Map<String, dynamic>>();
+      final conversations = (jsonDecode(conversationsJson!) as List)
+          .cast<Map<String, dynamic>>();
       expect(conversations[0]['assistantId'], assistants[0]['id']);
       expect(conversations[1]['assistantId'], assistants[0]['id']);
 
@@ -1442,8 +1452,8 @@ void main() {
         await migrateConversationsFromPrefs(prefs);
 
         final assistantsJson = prefs.getString('assistants');
-        final assistants =
-            (jsonDecode(assistantsJson!) as List).cast<Map<String, dynamic>>();
+        final assistants = (jsonDecode(assistantsJson!) as List)
+            .cast<Map<String, dynamic>>();
         expect(assistants.length, 1);
         expect(assistants[0]['name'], '通用助手');
         expect(assistants[0]['emoji'], '🤖');
@@ -1482,8 +1492,8 @@ void main() {
 
         // Verify only ONE assistant exists (no duplicate)
         final assistantsJson = prefs.getString('assistants');
-        final assistants =
-            (jsonDecode(assistantsJson!) as List).cast<Map<String, dynamic>>();
+        final assistants = (jsonDecode(assistantsJson!) as List)
+            .cast<Map<String, dynamic>>();
         expect(assistants.length, 1);
         expect(assistants[0]['id'], existingAssistantId);
         expect(assistants[0]['name'], existingAssistant.name);
