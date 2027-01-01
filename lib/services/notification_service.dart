@@ -436,6 +436,7 @@ class NotificationService {
     required String taskId,
     required String title,
     required String typeLabel,
+    NotificationTaskKind? taskKind,
     required bool success,
     String? error,
     String? eventId,
@@ -449,6 +450,7 @@ class NotificationService {
             '${NotificationSource.backgroundTask.name}:$taskId:${success ? "completed" : "failed"}',
         title: title,
         typeLabel: typeLabel,
+        taskKind: taskKind,
         success: success,
         error: error,
         occurredAt: occurredAt,
@@ -459,6 +461,7 @@ class NotificationService {
     required String taskId,
     required String title,
     required String typeLabel,
+    NotificationTaskKind? taskKind = NotificationTaskKind.synthesis,
     required bool success,
     String? error,
     DateTime? occurredAt,
@@ -470,10 +473,87 @@ class NotificationService {
             '$taskId:${success ? "completed" : "failed"}:${occurredAt?.microsecondsSinceEpoch ?? DateTime.now().microsecondsSinceEpoch}',
         title: title,
         typeLabel: typeLabel,
+        taskKind: taskKind,
         success: success,
         error: error,
         occurredAt: occurredAt,
       );
+
+  /// Announces a completed background update through the existing in-app
+  /// notification island and inbox. App updates never use OS notifications.
+  Future<void> updateReady({
+    required String attemptId,
+    required String version,
+    bool Function()? isAttemptCurrent,
+  }) =>
+      _showAppUpdateNotification(
+        attemptId: attemptId,
+        version: version,
+        type: NotificationType.updateReady,
+        success: true,
+        isAttemptCurrent: isAttemptCurrent,
+      );
+
+  /// Announces a failed background download or validation through the same
+  /// typed app-update event path.
+  Future<void> updateFailed({
+    required String attemptId,
+    required String version,
+    required String error,
+    bool Function()? isAttemptCurrent,
+  }) =>
+      _showAppUpdateNotification(
+        attemptId: attemptId,
+        version: version,
+        type: NotificationType.updateFailed,
+        success: false,
+        error: error,
+        isAttemptCurrent: isAttemptCurrent,
+      );
+
+  Future<void> updateVerificationFailed({
+    required String attemptId,
+    required String version,
+    required String error,
+    bool Function()? isAttemptCurrent,
+  }) =>
+      _showAppUpdateNotification(
+        attemptId: attemptId,
+        version: version,
+        type: NotificationType.updateVerificationFailed,
+        success: false,
+        error: error,
+        isAttemptCurrent: isAttemptCurrent,
+      );
+
+  Future<void> _showAppUpdateNotification({
+    required String attemptId,
+    required String version,
+    required NotificationType type,
+    required bool success,
+    String? error,
+    bool Function()? isAttemptCurrent,
+  }) async {
+    final strings = appLocalizationsForLocale(_localeOverride);
+    final title = switch (type) {
+      NotificationType.updateReady => strings.appUpdateReadyTitle,
+      NotificationType.updateVerificationFailed =>
+        strings.appUpdateVerificationFailedTitle,
+      _ => strings.appUpdateFailedTitle,
+    };
+    await showNotification(
+      source: NotificationSource.appUpdate,
+      targetId: 'app-update',
+      eventId: '$attemptId:${type.name}',
+      title: title,
+      typeLabel: 'v$version',
+      success: success,
+      notificationType: type,
+      error: error,
+      allowSystemNotification: false,
+      isEventCurrent: isAttemptCurrent,
+    );
+  }
 
   /// Shared notification entry point for typed event producers.
   ///
@@ -485,16 +565,21 @@ class NotificationService {
     String? resultId,
     required String title,
     required String typeLabel,
+    NotificationTaskKind? taskKind,
     required bool success,
     String? error,
     DateTime? occurredAt,
     int? completedCount,
     int? failedCount,
     bool silent = false,
+    bool allowSystemNotification = true,
+    NotificationType? notificationType,
     bool Function()? isEventCurrent,
   }) async {
     final inAppEnabled = await isInAppEnabled;
-    final systemEnabled = await isEnabled;
+    final systemEnabled = source != NotificationSource.appUpdate &&
+        allowSystemNotification &&
+        await isEnabled;
     if (!inAppEnabled && !systemEnabled) return;
     if (!_isNotificationEventCurrent(source, targetId, isEventCurrent)) return;
 
@@ -504,22 +589,31 @@ class NotificationService {
       source: source,
       targetId: targetId,
       resultId: resultId,
-      type: success
+      type: notificationType ?? (success
           ? NotificationType.taskCompleted
-          : NotificationType.taskFailed,
+          : NotificationType.taskFailed),
       title: title,
       typeLabel: typeLabel,
+      taskKind: taskKind,
       error: error,
       createdAt: eventTime,
       completedCount: math.max(
         0,
         completedCount ??
-            (source == NotificationSource.conversation || !success ? 0 : 1),
+            (source == NotificationSource.conversation ||
+                    source == NotificationSource.appUpdate ||
+                    !success
+                ? 0
+                : 1),
       ),
       failedCount: math.max(
         0,
         failedCount ??
-            (source == NotificationSource.conversation || success ? 0 : 1),
+            (source == NotificationSource.conversation ||
+                    source == NotificationSource.appUpdate ||
+                    success
+                ? 0
+                : 1),
       ),
     );
 
@@ -911,6 +1005,7 @@ class NotificationService {
         NotificationSource.taskFlow => strings.notificationSystemTypeFlow,
         NotificationSource.conversation =>
           strings.notificationSystemTypeConversation,
+        NotificationSource.appUpdate => strings.updateDialogTitle,
         NotificationSource.unknown => strings.notificationSystemTypeUnknown,
       };
 
@@ -1253,7 +1348,13 @@ class NotificationService {
 // Payload
 // ============================================================================
 
-enum NotificationType { taskCompleted, taskFailed }
+enum NotificationType {
+  taskCompleted,
+  taskFailed,
+  updateReady,
+  updateFailed,
+  updateVerificationFailed,
+}
 
 enum NotificationEventResult { stored, duplicate, persistenceFailed }
 
@@ -1265,7 +1366,20 @@ enum NotificationSource {
   catCatch,
   taskFlow,
   conversation,
+  appUpdate,
   unknown,
+}
+
+/// Stable work kinds used to group foreground task results across locales.
+enum NotificationTaskKind {
+  ocr,
+  asr,
+  audioSeparation,
+  chat,
+  synthesis,
+  taskFlow,
+  catCatch,
+  conversation,
 }
 
 class NotificationTapTarget {
@@ -1307,6 +1421,7 @@ typedef NotificationNavigationResolver = Future<bool> Function(
 class NotificationPayload {
   final String eventId;
   final NotificationSource source;
+  final NotificationTaskKind? taskKind;
   final String targetId;
   final String? resultId;
   final NotificationType type;
@@ -1323,6 +1438,7 @@ class NotificationPayload {
     String? targetId,
     this.resultId,
     this.source = NotificationSource.backgroundTask,
+    this.taskKind,
     required this.type,
     required this.title,
     required this.typeLabel,
@@ -1335,7 +1451,8 @@ class NotificationPayload {
   /// Backwards-compatible accessor for background task producers and UI.
   String get taskId => targetId;
 
-  bool get success => type == NotificationType.taskCompleted;
+  bool get success =>
+      type == NotificationType.taskCompleted || type == NotificationType.updateReady;
 
   String get identityKey => '${source.name}:$eventId';
 
@@ -1350,6 +1467,7 @@ class NotificationPayload {
         'type': type.name,
         'title': title,
         'typeLabel': typeLabel,
+        if (taskKind != null) 'taskKind': taskKind!.name,
         'completedCount': completedCount,
         'failedCount': failedCount,
         'createdAt': timestamp.millisecondsSinceEpoch,
@@ -1369,6 +1487,12 @@ class NotificationPayload {
             (value) => value.name == sourceName,
             orElse: () => NotificationSource.unknown,
           );
+    final taskKindName = json['taskKind'];
+    final taskKind = taskKindName is String
+        ? NotificationTaskKind.values
+            .where((value) => value.name == taskKindName)
+            .firstOrNull
+        : null;
     final targetId = json['targetId'] ?? json['taskId'];
     final resultId = json['resultId'];
     final title = json['title'];
@@ -1389,6 +1513,7 @@ class NotificationPayload {
     return NotificationPayload(
       eventId: eventId,
       source: source,
+      taskKind: taskKind,
       targetId: targetId,
       resultId: resultId as String?,
       type: type,

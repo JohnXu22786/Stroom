@@ -11,7 +11,7 @@ import 'package:flutter/foundation.dart'
         defaultTargetPlatform,
         TargetPlatform;
 import 'package:flutter/services.dart' show MethodChannel, PlatformException;
-import 'package:flutter/widgets.dart' show Locale;
+import 'package:flutter/widgets.dart' show AppLifecycleState, Locale;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -19,7 +19,12 @@ import 'package:shared_preferences_platform_interface/shared_preferences_platfor
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/providers/locale_provider.dart';
 import 'package:stroom/providers/update_provider.dart';
+import 'package:stroom/services/notification_service.dart';
 import 'package:stroom/startup/startup_update_recovery.dart';
+
+final _validUpdateZipBytes = ZipEncoder().encode(
+  Archive()..addFile(ArchiveFile('payload.bin', 3, <int>[1, 2, 3])),
+)!;
 
 class _RejectPendingRestartWriteStore extends InMemorySharedPreferencesStore {
   _RejectPendingRestartWriteStore() : super.empty();
@@ -885,6 +890,103 @@ void main() {
       expect(chinese.state.error, '检查更新失败：HTTP 503');
     });
 
+    test('restored update failures reject the installed version', () {
+      UpdateNotifier.debugAppVersionOverride = '0.2.14';
+      addTearDown(() => UpdateNotifier.debugAppVersionOverride = null);
+      final notifier = UpdateNotifier(dio: _createFailingDio());
+
+      expect(
+        notifier.restoreFailedUpdateAttempt(
+          attemptId: 'stale-attempt',
+          version: 'v0.2.14',
+          verificationFailed: false,
+        ),
+        false,
+      );
+      expect(notifier.state.updateAttemptId, isNull);
+      expect(notifier.state.downloadError, isNull);
+      expect(
+        notifier.restoreFailedUpdateAttempt(
+          attemptId: 'older-attempt',
+          version: '0.2.13',
+          verificationFailed: false,
+        ),
+        false,
+      );
+      expect(notifier.state.updateAttemptId, isNull);
+
+      UpdateNotifier.debugAppVersionOverride = '0.2.13';
+      final staleUrlNotifier = UpdateNotifier(dio: _createFailingDio())
+        ..state = const UpdateState(
+          updateAvailable: true,
+          latestVersion: '0.2.15',
+          downloadUrl: 'https://example.com/other-version.zip',
+          error: 'offline',
+        );
+      expect(
+        staleUrlNotifier.restoreFailedUpdateAttempt(
+          attemptId: 'stale-attempt',
+          version: '0.2.14',
+          verificationFailed: false,
+        ),
+        true,
+      );
+      expect(staleUrlNotifier.state.latestVersion, '0.2.14');
+      expect(staleUrlNotifier.state.downloadUrl, isNull);
+    });
+
+    test('failed restored retry preserves verification status while offline',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      UpdateNotifier.debugAppVersionOverride = '0.2.13';
+      addTearDown(() => UpdateNotifier.debugAppVersionOverride = null);
+      final notifier = UpdateNotifier(dio: _createFailingDio())
+        ..state = const UpdateState(
+          updateAvailable: true,
+          latestVersion: '0.2.14',
+          updateAttemptId: 'cold-attempt',
+          downloadError: 'Update verification failed',
+        );
+
+      expect(
+        await notifier.retryFailedUpdate(
+          attemptId: 'cold-attempt',
+          version: '0.2.14',
+        ),
+        true,
+      );
+      expect(notifier.state.updateAttemptId, 'cold-attempt');
+      expect(notifier.state.downloadError, 'Update verification failed');
+      expect(notifier.state.downloadUrl, isNull);
+    });
+
+    test('restored update failure refreshes its exact release before retry',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      UpdateNotifier.debugAppVersionOverride = '0.2.13';
+      addTearDown(() => UpdateNotifier.debugAppVersionOverride = null);
+      final notifier = UpdateNotifier(
+        dio: _createMockDio(_githubRelease('v0.2.14')),
+      )..state = const UpdateState(
+          updateAvailable: true,
+          latestVersion: '0.2.14',
+          updateAttemptId: 'cold-attempt',
+          downloadError: 'download failed',
+        );
+
+      expect(
+        await notifier.retryFailedUpdate(
+          attemptId: 'cold-attempt',
+          version: '0.2.14',
+        ),
+        true,
+      );
+      expect(notifier.state.updateAttemptId, isNot('cold-attempt'));
+      expect(notifier.state.latestVersion, '0.2.14');
+      expect(notifier.state.downloadUrl, contains('/releases/tag/v0.2.14'));
+      expect(notifier.state.downloadError, isNotNull);
+    });
+
     test('localizes download errors and preserves exception details', () async {
       SharedPreferences.setMockInitialValues({});
       final english = UpdateNotifier(
@@ -956,7 +1058,7 @@ void main() {
       expect(notifier.state.error, isNull);
     });
 
-    test('skipped version is not shown again', () async {
+    test('manual check still exposes a skipped release', () async {
       SharedPreferences.setMockInitialValues({
         'update_skipped_version': '0.2.14',
       });
@@ -965,8 +1067,43 @@ void main() {
 
       await notifier.checkForUpdate();
 
-      expect(notifier.state.updateAvailable, false);
+      expect(notifier.state.updateAvailable, true);
+      expect(notifier.state.latestVersion, '0.2.14');
       expect(notifier.state.isChecking, false);
+    });
+
+    test('automatic check does not fall back below a skipped latest release',
+        () async {
+      SharedPreferences.setMockInitialValues({
+        'update_skipped_version': '0.2.15',
+      });
+      final releases = _githubReleases([
+        ('v0.2.15', false, 'Skipped release', '2024-07-25T10:00:00Z'),
+        ('v0.2.14', false, 'Older release', '2024-07-20T10:00:00Z'),
+      ]);
+      final notifier = UpdateNotifier(dio: _createMockDioForList(releases));
+
+      await notifier.checkForUpdate(manual: false);
+
+      expect(notifier.state.updateAvailable, false);
+      expect(notifier.state.availableVersions, isNull);
+    });
+
+    test('automatic skipped check uses the selected stable release', () async {
+      SharedPreferences.setMockInitialValues({
+        'update_skipped_version': '0.2.15',
+      });
+      final releases = _githubReleases([
+        ('v0.2.16-rc.1', true, 'Hidden prerelease', '2024-07-27T10:00:00Z'),
+        ('v0.2.15', false, 'Skipped stable release', '2024-07-25T10:00:00Z'),
+        ('v0.2.14', false, 'Older stable release', '2024-07-20T10:00:00Z'),
+      ]);
+      final notifier = UpdateNotifier(dio: _createMockDioForList(releases));
+
+      await notifier.checkForUpdate(manual: false);
+
+      expect(notifier.state.updateAvailable, false);
+      expect(notifier.state.availableVersions, isNull);
     });
 
     test('sets error on HTTP failure', () async {
@@ -1442,6 +1579,37 @@ void main() {
       expect(prefs.getBool('update_accept_pre_release'), false);
     });
 
+    test('preview preference preserves progress and verified installer', () async {
+      SharedPreferences.setMockInitialValues({});
+      final notifier = UpdateNotifier(dio: _createMockDio('v0.2.14'));
+      notifier.state = const UpdateState(
+        latestVersion: '0.5.8',
+        downloadUrl: 'https://example.com/update.zip',
+        updateAvailable: true,
+        isDownloading: true,
+        downloadProgress: 0.42,
+        downloadReceivedBytes: 42,
+        updateAttemptId: 'active-attempt',
+      );
+      await notifier.setAcceptPreRelease(true);
+      await notifier.checkForUpdate();
+      expect(notifier.state.acceptPreRelease, isTrue);
+      expect(notifier.state.isDownloading, isTrue);
+      expect(notifier.state.downloadProgress, 0.42);
+      expect(notifier.state.latestVersion, '0.5.8');
+      expect(notifier.state.updateAttemptId, 'active-attempt');
+
+      notifier.state = notifier.state.copyWith(
+        isDownloading: false,
+        downloadComplete: true,
+        downloadedFilePath: '/tmp/verified-installer.zip',
+      );
+      await notifier.checkForUpdate();
+      expect(notifier.state.downloadComplete, isTrue);
+      expect(notifier.state.downloadedFilePath, '/tmp/verified-installer.zip');
+      expect(notifier.state.latestVersion, '0.5.8');
+    });
+
     test('loadAcceptPreRelease loads persisted true from SharedPreferences',
         () async {
       SharedPreferences.setMockInitialValues({
@@ -1585,6 +1753,31 @@ void main() {
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     });
 
+    test('verification failure clears the active verification status', () async {
+      dio.interceptors.add(InterceptorsWrapper(
+        onRequest: (options, handler) {
+          handler.resolve(
+            Response(
+              requestOptions: options,
+              statusCode: 200,
+              data: ResponseBody.fromBytes(const <int>[], 200),
+            ),
+          );
+        },
+      ));
+      final notifier = UpdateNotifier(dio: dio)
+        ..state = const UpdateState(
+          latestVersion: '0.5.8',
+          downloadUrl: 'https://example.com/update.zip',
+        );
+
+      await notifier.downloadUpdate(downloadDir: tempDir);
+
+      expect(notifier.state.isDownloading, isFalse);
+      expect(notifier.state.isVerifying, isFalse);
+      expect(notifier.state.downloadError, isNotNull);
+    });
+
     tearDown(() {
       // Clean up temp directory
       try {
@@ -1602,7 +1795,7 @@ void main() {
     });
 
     test(
-        'downloadUpdate sets isDownloading, completes download, and auto-installs',
+        'downloadUpdate completes the package and waits for user installation',
         () async {
       dio.interceptors.add(InterceptorsWrapper(
         onRequest: (options, handler) {
@@ -1611,7 +1804,7 @@ void main() {
             Response(
               requestOptions: options,
               statusCode: 200,
-              data: ResponseBody.fromBytes(<int>[1, 2, 3], 200),
+              data: ResponseBody.fromBytes(_validUpdateZipBytes, 200),
             ),
           );
         },
@@ -1628,12 +1821,203 @@ void main() {
       await notifier.downloadUpdate(downloadDir: tempDir);
 
       expect(notifier.state.isDownloading, false);
-      // On test environment (iOS override), auto-install may fail gracefully
-      // but download itself should be complete
       expect(notifier.state.downloadComplete, true);
       expect(notifier.state.downloadedFilePath, isNotNull);
-      // downloadError might be set due to auto-install failure in test environment
-      // but that is acceptable - the key is download completed
+      expect(notifier.state.isInstalling, false);
+      expect(notifier.state.downloadError, isNull);
+    });
+
+    test('empty staged package fails before publication', () async {
+      dio.interceptors.add(InterceptorsWrapper(onRequest: (options, handler) {
+        handler.resolve(Response(
+          requestOptions: options,
+          statusCode: 200,
+          data: ResponseBody.fromBytes([], 200),
+        ));
+      }));
+      final notifier = UpdateNotifier(dio: dio)
+        ..state = const UpdateState(
+          updateAvailable: true,
+          latestVersion: '0.2.14',
+          downloadUrl: 'https://example.com/update.zip',
+        );
+
+      await notifier.downloadUpdate(downloadDir: tempDir);
+
+      expect(notifier.state.downloadComplete, false);
+      expect(notifier.state.downloadError, isNotNull);
+      expect(Directory(tempDir).listSync(), isEmpty);
+    });
+
+    test('invalid zip is not published and emits a verification failure',
+        () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      SharedPreferences.setMockInitialValues({
+        'in_app_notifications_enabled': true,
+        'notifications_enabled': true,
+      });
+      final events = <NotificationPayload>[];
+      NotificationService().onNotificationEvent = (payload, _) {
+        events.add(payload);
+        return NotificationEventResult.stored;
+      };
+      dio.interceptors.add(InterceptorsWrapper(onRequest: (options, handler) {
+        handler.resolve(Response(
+          requestOptions: options,
+          statusCode: 200,
+          data: ResponseBody.fromBytes(
+            utf8.encode('<html>not a zip</html>'),
+            200,
+          ),
+        ));
+      }));
+      final notifier = UpdateNotifier(dio: dio)
+        ..state = const UpdateState(
+          updateAvailable: true,
+          latestVersion: '0.2.14',
+          downloadUrl: 'https://example.com/update.zip',
+        );
+
+      final downloading = notifier.downloadUpdate(downloadDir: tempDir);
+      notifier.downloadInBackground();
+      await downloading;
+
+      expect(notifier.state.downloadComplete, false);
+      expect(notifier.state.downloadInBackground, false);
+      expect(notifier.state.downloadError, isNotNull);
+      expect(Directory(tempDir).listSync(), isEmpty);
+      expect(events, hasLength(1));
+      expect(events.single.type, NotificationType.updateVerificationFailed);
+      expect(events.single.toJson(), isNot(contains('error')));
+    });
+
+    test('background release-page fallback emits a typed failure event',
+        () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      SharedPreferences.setMockInitialValues({
+        'in_app_notifications_enabled': true,
+        'notifications_enabled': true,
+      });
+      final service = NotificationService();
+      final events = <NotificationPayload>[];
+      service.onNotificationEvent = (payload, _) {
+        events.add(payload);
+        return NotificationEventResult.stored;
+      };
+      addTearDown(() => service.onNotificationEvent = null);
+      final notifier = UpdateNotifier(dio: dio)
+        ..state = const UpdateState(
+          updateAvailable: true,
+          latestVersion: '0.2.14',
+          downloadUrl:
+              'https://github.com/JohnXu22786/Stroom/releases/tag/v0.2.14',
+        );
+
+      final downloading = notifier.downloadUpdate(downloadDir: tempDir);
+      notifier.downloadInBackground();
+      await downloading;
+
+      expect(notifier.state.isDownloading, false);
+      expect(notifier.state.downloadInBackground, false);
+      expect(events, hasLength(1));
+      expect(events.single.source, NotificationSource.appUpdate);
+      expect(events.single.type, NotificationType.updateFailed);
+      expect(events.single.toJson(), isNot(contains('error')));
+    });
+
+    test('background download sends one in-app ready event without OS notice',
+        () async {
+      SharedPreferences.setMockInitialValues({
+        'in_app_notifications_enabled': true,
+        'notifications_enabled': true,
+      });
+      final service = NotificationService();
+      final events = <NotificationPayload>[];
+      service
+        ..onNotificationEvent = (payload, announce) {
+          events.add(payload);
+          expect(announce, isFalse);
+          return NotificationEventResult.stored;
+        }
+        ..onInAppNotification = (_) => fail('Background completion replayed');
+      TestWidgetsFlutterBinding.ensureInitialized()
+          .handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      addTearDown(() {
+        service
+          ..onNotificationEvent = null
+          ..onInAppNotification = null;
+        TestWidgetsFlutterBinding.ensureInitialized()
+            .handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      });
+      dio.interceptors.add(InterceptorsWrapper(onRequest: (options, handler) {
+        handler.resolve(Response(
+          requestOptions: options,
+          statusCode: 200,
+          data: ResponseBody.fromBytes(_validUpdateZipBytes, 200),
+        ));
+      }));
+      final notifier = UpdateNotifier(dio: dio)
+        ..state = const UpdateState(
+          updateAvailable: true,
+          latestVersion: '0.2.14',
+          downloadUrl: 'https://example.com/update.zip',
+        );
+
+      final downloading = notifier.downloadUpdate(downloadDir: tempDir);
+      notifier.downloadInBackground();
+      await downloading;
+
+      expect(notifier.state.downloadComplete, true);
+      expect(events, hasLength(1));
+      expect(events.single.source, NotificationSource.appUpdate);
+      expect(events.single.type, NotificationType.updateReady);
+    });
+
+    test('pending downloaded package restores across a cold startup', () async {
+      UpdateNotifier.debugAppVersionOverride = '0.2.13';
+      addTearDown(() => UpdateNotifier.debugAppVersionOverride = null);
+      dio.interceptors.add(InterceptorsWrapper(onRequest: (options, handler) {
+        handler.resolve(Response(
+          requestOptions: options,
+          statusCode: 200,
+          data: ResponseBody.fromBytes(_validUpdateZipBytes, 200),
+        ));
+      }));
+      final notifier = UpdateNotifier(dio: dio)
+        ..state = const UpdateState(
+          updateAvailable: true,
+          latestVersion: '0.2.14',
+          downloadUrl: 'https://example.com/update.zip',
+        );
+      final downloading = notifier.downloadUpdate(downloadDir: tempDir);
+      notifier.downloadInBackground();
+      await downloading;
+      final attemptId = notifier.state.updateAttemptId!;
+      final path = notifier.state.downloadedFilePath!;
+
+      final restarted = UpdateNotifier(dio: dio);
+      await restarted.cleanupStaleInstallerFiles(
+        resumableAttempts: {attemptId: '0.2.14'},
+      );
+      expect(await File(path).exists(), true);
+      expect(
+        await restarted.restoreCompletedUpdateAttempt(
+          attemptId: attemptId,
+          version: '0.2.14',
+        ),
+        true,
+      );
+      expect(restarted.state.downloadComplete, true);
+      expect(restarted.state.downloadedFilePath, path);
+      UpdateNotifier.debugAppVersionOverride = '0.2.14';
+      expect(
+        await UpdateNotifier(dio: dio).restoreCompletedUpdateAttempt(
+          attemptId: attemptId,
+          version: '0.2.14',
+        ),
+        false,
+      );
+      expect(await File(path).exists(), false);
     });
 
     test('persists exact update attempt before installer flow starts',
@@ -1644,7 +2028,7 @@ void main() {
             Response(
               requestOptions: options,
               statusCode: 200,
-              data: ResponseBody.fromBytes(<int>[1, 2, 3], 200),
+              data: ResponseBody.fromBytes(_validUpdateZipBytes, 200),
             ),
           );
         },
@@ -1657,6 +2041,9 @@ void main() {
       );
 
       await notifier.downloadUpdate(downloadDir: tempDir);
+      expect(notifier.state.downloadComplete, isTrue);
+      expect(await StartupUpdateAttempt.load(), isNull);
+      await notifier.installDownloadedFile();
 
       final attempt = await StartupUpdateAttempt.load();
       expect(attempt?.targetVersion, '0.2.14-rc.2+build.4');
@@ -1675,7 +2062,7 @@ void main() {
             Response(
               requestOptions: options,
               statusCode: 200,
-              data: ResponseBody.fromBytes(<int>[1, 2, 3], 200),
+              data: ResponseBody.fromBytes(_validUpdateZipBytes, 200),
             ),
           );
         },
@@ -1703,7 +2090,7 @@ void main() {
             Response(
               requestOptions: options,
               statusCode: 200,
-              data: ResponseBody.fromBytes(<int>[1, 2, 3], 200),
+              data: ResponseBody.fromBytes(_validUpdateZipBytes, 200),
             ),
           );
         },
@@ -1717,6 +2104,7 @@ void main() {
       await notifier.downloadUpdate(downloadDir: tempDir);
 
       expect(notifier.state.downloadComplete, isTrue);
+      await notifier.installDownloadedFile();
       expect(
         notifier.state.downloadError,
         'The update attempt could not be recorded, so the installer was not started. Check storage permissions and try again.',
@@ -1734,7 +2122,7 @@ void main() {
             Response(
               requestOptions: options,
               statusCode: 200,
-              data: ResponseBody.fromBytes(<int>[1, 2, 3], 200),
+              data: ResponseBody.fromBytes(_validUpdateZipBytes, 200),
             ),
           );
         },
@@ -1750,7 +2138,7 @@ void main() {
           '${tempDir}${Platform.pathSeparator}update.zip');
       expect(
         await File(notifier.state.downloadedFilePath!).readAsBytes(),
-        <int>[1, 2, 3],
+        _validUpdateZipBytes,
       );
     });
 
@@ -1763,7 +2151,7 @@ void main() {
             Response(
               requestOptions: options,
               statusCode: 200,
-              data: ResponseBody.fromBytes(<int>[1, 2, 3], 200),
+              data: ResponseBody.fromBytes(_validUpdateZipBytes, 200),
             ),
           );
         },
@@ -1794,7 +2182,7 @@ void main() {
             Response(
               requestOptions: options,
               statusCode: 200,
-              data: ResponseBody.fromBytes(<int>[1, 2, 3], 200),
+              data: ResponseBody.fromBytes(_validUpdateZipBytes, 200),
             ),
           );
         },
@@ -1813,7 +2201,7 @@ void main() {
       expect(await victim.readAsString(), 'keep me');
       expect(
         await File('${downloadDirectory.path}/update.zip').readAsBytes(),
-        <int>[1, 2, 3],
+        _validUpdateZipBytes,
       );
       expect(notifier.state.downloadComplete, true);
     },
@@ -1853,7 +2241,7 @@ void main() {
       completer.complete(Response(
         requestOptions: RequestOptions(path: ''),
         statusCode: 200,
-        data: ResponseBody.fromBytes(<int>[1, 2, 3], 200),
+        data: ResponseBody.fromBytes(_validUpdateZipBytes, 200),
       ));
       await future;
 
@@ -1876,7 +2264,7 @@ void main() {
             handler.resolve(Response(
               requestOptions: options,
               statusCode: 200,
-              data: ResponseBody.fromBytes(<int>[1, 2, 3], 200),
+              data: ResponseBody.fromBytes(_validUpdateZipBytes, 200),
             ));
           }
         },
@@ -1907,6 +2295,36 @@ void main() {
       expect(requestCount, 2);
     });
 
+    test('cancelDownload before cleanup completes prevents the request', () async {
+      var requestCount = 0;
+      dio.interceptors.add(InterceptorsWrapper(
+        onRequest: (options, handler) {
+          requestCount++;
+          handler.resolve(Response(
+            requestOptions: options,
+            statusCode: 200,
+            data: ResponseBody.fromBytes(_validUpdateZipBytes, 200),
+          ));
+        },
+      ));
+      final notifier = UpdateNotifier(dio: dio);
+      notifier.state = const UpdateState(
+        updateAvailable: true,
+        latestVersion: '0.2.14',
+        downloadUrl: 'https://example.com/update.zip',
+      );
+
+      final download = notifier.downloadUpdate(downloadDir: tempDir);
+      notifier.cancelDownload();
+      await download;
+
+      expect(requestCount, 0);
+      expect(notifier.state.isDownloading, false);
+      expect(notifier.state.downloadComplete, false);
+      expect(notifier.state.downloadError, isNull);
+      expect(Directory(tempDir).listSync(), isEmpty);
+    });
+
     test('background download completes without starting installation',
         () async {
       final requestStarted = Completer<void>();
@@ -1930,7 +2348,7 @@ void main() {
       response.complete(Response(
         requestOptions: RequestOptions(path: 'https://example.com/update.zip'),
         statusCode: 200,
-        data: ResponseBody.fromBytes(<int>[1, 2, 3], 200),
+        data: ResponseBody.fromBytes(_validUpdateZipBytes, 200),
       ));
       await download;
 
@@ -1939,7 +2357,7 @@ void main() {
       expect(notifier.state.isInstalling, false);
       expect(notifier.state.downloadError, isNull);
       expect(await File(notifier.state.downloadedFilePath!).readAsBytes(),
-          <int>[1, 2, 3]);
+          _validUpdateZipBytes);
     });
 
     test('downloadUpdate handles network error', () async {
@@ -2355,7 +2773,7 @@ void main() {
       expect(notifier.state.availableVersions, isNull);
     });
 
-    test('skipped versions are excluded from availableVersions', () async {
+    test('manual availableVersions retains skipped releases', () async {
       SharedPreferences.setMockInitialValues({
         'update_skipped_version': '0.2.15',
       });
@@ -2370,13 +2788,14 @@ void main() {
       await notifier.checkForUpdate();
 
       expect(notifier.state.updateAvailable, true);
-      expect(notifier.state.availableVersions!.length, 2);
+      expect(notifier.state.availableVersions!.length, 3);
       expect(notifier.state.availableVersions![0].version, '0.2.16');
-      expect(notifier.state.availableVersions![1].version, '0.2.14');
+      expect(notifier.state.availableVersions![1].version, '0.2.15');
+      expect(notifier.state.availableVersions![2].version, '0.2.14');
       expect(notifier.state.latestVersion, '0.2.16');
     });
 
-    test('skipped pre-release version is excluded with acceptPreRelease=true',
+    test('manual pre-release versions retain skipped releases',
         () async {
       SharedPreferences.setMockInitialValues({
         'update_skipped_version': '0.2.15-alpha',
@@ -2393,9 +2812,9 @@ void main() {
       await notifier.checkForUpdate();
 
       expect(notifier.state.updateAvailable, true);
-      expect(notifier.state.availableVersions!.length, 2);
+      expect(notifier.state.availableVersions!.length, 3);
       expect(notifier.state.availableVersions![0].version, '0.2.16');
-      expect(notifier.state.availableVersions![1].version, '0.2.14');
+      expect(notifier.state.availableVersions![1].version, '0.2.15-alpha');
     });
 
     test('selectVersion updates latestVersion, releaseNotes, downloadUrl',
@@ -3283,6 +3702,26 @@ void main() {
       expect(prefs.containsKey('update_downloaded_file_path'), false);
     });
 
+    test('cleanupStaleInstallerFiles removes unannounced foreground package',
+        () async {
+      UpdateNotifier.debugAppVersionOverride = '0.2.13';
+      addTearDown(() => UpdateNotifier.debugAppVersionOverride = null);
+      final testFile = File('$tempDir/foreground_update.zip');
+      await testFile.writeAsBytes(_validUpdateZipBytes);
+      SharedPreferences.setMockInitialValues({
+        'update_downloaded_file_path': testFile.path,
+        'update_download_attempt_id': 'foreground-attempt',
+        'update_download_version': '0.2.14',
+      });
+
+      final notifier = UpdateNotifier(dio: Dio(BaseOptions()));
+      await notifier.cleanupStaleInstallerFiles();
+
+      expect(await testFile.exists(), false);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.containsKey('update_downloaded_file_path'), false);
+    });
+
     test('cleanupStaleInstallerFiles handles non-existent persisted path',
         () async {
       SharedPreferences.setMockInitialValues({
@@ -3320,7 +3759,7 @@ void main() {
             Response(
               requestOptions: options,
               statusCode: 200,
-              data: ResponseBody.fromBytes(<int>[1, 2, 3], 200),
+              data: ResponseBody.fromBytes(_validUpdateZipBytes, 200),
             ),
           );
         },

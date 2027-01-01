@@ -94,6 +94,15 @@ class _ApplicationState extends ConsumerState<Application>
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
   MacOSMenuService? _macOSMenuService;
   bool _desktopQuitConfirmationRegistered = false;
+  Future<void> _showUpdateDialog() async {
+    if (!mounted) return;
+    final context = _navigatorKey.currentContext;
+    if (context == null || !context.mounted) return;
+    await UpdateDialogPresentation.show(
+      context,
+      beforeShow: () => UpdateDialogPresentation.prepareForShow(ref),
+    );
+  }
 
   @override
   void initState() {
@@ -144,6 +153,9 @@ class _ApplicationState extends ConsumerState<Application>
     };
     notifications.onInAppNotification = (payload) {
       if (!mounted) return;
+      ref.read(notificationAnnouncementPayloadProvider.notifier).state =
+          NotificationAnnouncement(
+              payload: payload, receivedAt: DateTime.now());
       final provider = notificationAnnouncementProvider.notifier;
       ref.read(provider).state++;
     };
@@ -191,6 +203,7 @@ class _ApplicationState extends ConsumerState<Application>
           NotificationSource.catCatch,
           NotificationSource.taskFlow,
           NotificationSource.conversation,
+          NotificationSource.appUpdate,
         }.contains(target.source) ||
         !_hasNotificationTarget(target)) {
       return false;
@@ -207,6 +220,109 @@ class _ApplicationState extends ConsumerState<Application>
         return;
       }
       try {
+        if (target.source == NotificationSource.appUpdate) {
+          if (target.targetId != 'app-update' || target.eventId == null) {
+            accepted.complete(false);
+            return;
+          }
+          final payload = ref
+              .read(notificationInboxProvider)
+              .where((item) => item.source == target.source)
+              .where((item) => item.eventId == target.eventId)
+              .firstOrNull;
+          if (payload == null) {
+            accepted.complete(false);
+            return;
+          }
+          final typeSuffix = ':${payload.type.name}';
+          if (!payload.eventId.endsWith(typeSuffix)) {
+            accepted.complete(false);
+            return;
+          }
+          final attemptId =
+              payload.eventId.substring(0, payload.eventId.length - typeSuffix.length);
+          final version = payload.typeLabel.replaceFirst(RegExp(r'^v'), '');
+          final notifier = ref.read(updateProvider.notifier);
+          var update = ref.read(updateProvider);
+          if (update.updateAttemptId != null &&
+              update.updateAttemptId != attemptId) {
+            await ref
+                .read(notificationInboxProvider.notifier)
+                .removeEvent(payload.source, payload.eventId);
+            accepted.complete(false);
+            return;
+          }
+          if (payload.type != NotificationType.updateReady &&
+              (update.latestVersion != version || !update.updateAvailable)) {
+            if (update.error == null) {
+              await notifier.checkForUpdate(silent: false, manual: true);
+              update = ref.read(updateProvider);
+            }
+            if (update.error != null) {
+              final restored = notifier.restoreFailedUpdateAttempt(
+                attemptId: attemptId,
+                version: version,
+                verificationFailed:
+                    payload.type == NotificationType.updateVerificationFailed,
+              );
+              if (!restored) {
+                await ref
+                    .read(notificationInboxProvider.notifier)
+                    .removeEvent(payload.source, payload.eventId);
+                accepted.complete(false);
+                return;
+              }
+              update = ref.read(updateProvider);
+            } else {
+              final matchingReleaseIndex = update.availableVersions?.indexWhere(
+                    (release) => release.version == version,
+                  ) ??
+                  -1;
+              if (matchingReleaseIndex < 0) {
+                await ref
+                    .read(notificationInboxProvider.notifier)
+                    .removeEvent(payload.source, payload.eventId);
+                accepted.complete(false);
+                return;
+              }
+              notifier.selectVersion(matchingReleaseIndex);
+              update = ref.read(updateProvider);
+            }
+          }
+          if (update.updateAttemptId != attemptId ||
+              (!update.downloadComplete && update.downloadError == null)) {
+            if (payload.type == NotificationType.updateReady) {
+              final restored = await notifier.restoreCompletedUpdateAttempt(
+                attemptId: attemptId,
+                version: version,
+              );
+              if (!restored) {
+                await ref
+                    .read(notificationInboxProvider.notifier)
+                    .removeEvent(payload.source, payload.eventId);
+                accepted.complete(false);
+                return;
+              }
+            } else if (payload.type == NotificationType.updateFailed ||
+                payload.type == NotificationType.updateVerificationFailed) {
+              notifier.restoreFailedUpdateAttempt(
+                attemptId: attemptId,
+                version: version,
+                verificationFailed:
+                    payload.type == NotificationType.updateVerificationFailed,
+              );
+            }
+            update = ref.read(updateProvider);
+          }
+          if (update.updateAttemptId != attemptId ||
+              (!update.downloadComplete && update.downloadError == null)) {
+            accepted.complete(false);
+            return;
+          }
+          unawaited(_showUpdateDialog());
+          accepted.complete(true);
+          return;
+        }
         if (target.source == NotificationSource.conversation) {
           if (_isConversationVisible(target.targetId)) {
             accepted.complete(true);
@@ -272,7 +388,17 @@ class _ApplicationState extends ConsumerState<Application>
       ref.read(visibleChatConversationIdsProvider).contains(conversationId);
 
   Map<NotificationSource, Set<String>> _notificationTargets() {
+    final update = ref.read(updateProvider);
+    final hasPersistedUpdateEvent = ref
+        .read(notificationInboxProvider)
+        .any((payload) => payload.source == NotificationSource.appUpdate);
+    final updateTargetIds = hasPersistedUpdateEvent ||
+            (update.updateAttemptId != null &&
+                (update.downloadComplete || update.downloadError != null))
+        ? <String>{'app-update'}
+        : <String>{};
     return {
+      NotificationSource.appUpdate: updateTargetIds,
       ...validTaskNotificationTargets(
         flowExecutions: ref.read(taskFlowExecutionsProvider),
         backgroundTasks: ref.read(backgroundTasksProvider),
@@ -582,35 +708,68 @@ class _ApplicationState extends ConsumerState<Application>
   Future<void> _checkForUpdatesOnStartup() async {
     final notifier = ref.read(updateProvider.notifier);
 
-    // 启动时清理残留的更新安装包文件
-    await notifier.cleanupStaleInstallerFiles();
+    // Preserve completed packages only while their matching ready event is
+    // still actionable in the persisted in-app notification inbox.
+    final resumableAttempts = <String, String>{};
+    for (final payload in ref.read(notificationInboxProvider)) {
+      const suffix = ':updateReady';
+      if (payload.source != NotificationSource.appUpdate ||
+          payload.targetId != 'app-update' ||
+          payload.type != NotificationType.updateReady ||
+          !payload.eventId.endsWith(suffix)) {
+        continue;
+      }
+      final attemptId =
+          payload.eventId.substring(0, payload.eventId.length - suffix.length);
+      final version = payload.typeLabel.replaceFirst(RegExp(r'^v'), '');
+      if (attemptId.isNotEmpty && version.isNotEmpty) {
+        resumableAttempts[attemptId] = version;
+      }
+    }
+    await notifier.cleanupStaleInstallerFiles(
+      resumableAttempts: resumableAttempts,
+    );
 
     // Load persisted pre-release preference before checking
     await notifier.loadAcceptPreRelease();
 
-    // 在 HTTP 请求之前捕获 Navigator context，
-    // 确保异步等待后 context 仍然有效。
-    final navigatorContext = _navigatorKey.currentContext;
-
     // 直接请求 GitHub API 检查最新版本
     // silent=false 表示有更新时必须弹窗通知用户
-    await notifier.checkForUpdate(silent: false);
+    await notifier.checkForUpdate(silent: false, manual: false);
 
     // 如果发现有新版本，弹出更新面板
-    if (mounted && navigatorContext != null && navigatorContext.mounted) {
+    if (mounted) {
       final state = ref.read(updateProvider);
       if (state.updateAvailable) {
-        showDialog(
-          context: navigatorContext,
-          barrierDismissible: true,
-          builder: (context) => const UpdateDialog(),
-        );
+        unawaited(_showUpdateDialog());
       }
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(updateProvider, (previous, next) {
+      final oldAttempt = previous?.updateAttemptId;
+      final newAttempt = next.updateAttemptId;
+      if (newAttempt != null && oldAttempt != newAttempt) {
+        final hasMatchingReadyEvent = next.downloadComplete &&
+            ref.read(notificationInboxProvider).any(
+                  (payload) =>
+                      payload.source == NotificationSource.appUpdate &&
+                      payload.targetId == 'app-update' &&
+                      payload.type == NotificationType.updateReady &&
+                      payload.eventId == '$newAttempt:updateReady' &&
+                      payload.typeLabel.replaceFirst(RegExp(r'^v'), '') ==
+                          next.latestVersion,
+                );
+        if (hasMatchingReadyEvent) return;
+        unawaited(
+          ref
+              .read(notificationInboxProvider.notifier)
+              .removeTarget(NotificationSource.appUpdate, 'app-update'),
+        );
+      }
+    });
     ref.listen(taskNotificationTargetsReadyProvider, (_, ready) {
       if (!ready) return;
       _retainNotificationTargets();

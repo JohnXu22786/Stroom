@@ -111,6 +111,7 @@ class _NotificationReadArchivePageState
       NotificationSource.taskFlow => _strings.notificationReadArchiveTaskFlow,
       NotificationSource.conversation =>
         _strings.notificationReadArchiveConversation,
+      NotificationSource.appUpdate => _strings.updateDialogTitle,
       NotificationSource.unknown => _strings.notificationReadArchiveUnknown,
     };
     final outcome = record.succeeded

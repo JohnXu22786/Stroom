@@ -24,7 +24,8 @@ class _PendingUpdateNotifier extends UpdateNotifier {
   }
 
   @override
-  Future<void> checkForUpdate({bool silent = false}) => check.future;
+  Future<void> checkForUpdate({bool silent = false, bool manual = true}) =>
+      check.future;
 }
 
 Widget _buildApp({

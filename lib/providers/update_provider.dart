@@ -18,6 +18,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../l10n/app_localizations.dart';
 import '../services/startup_preferences.dart';
 import '../services/operation_log.dart';
+import '../services/notification_service.dart';
 import '../startup/startup_update_recovery.dart';
 import '../utils/app_version.dart';
 import 'locale_provider.dart';
@@ -40,6 +41,7 @@ class UpdateState {
 
   // Download fields
   final bool isDownloading;
+  final bool isVerifying;
   final double downloadProgress;
   final int downloadReceivedBytes;
   final int? downloadTotalBytes;
@@ -47,9 +49,9 @@ class UpdateState {
   final bool downloadComplete;
   final String? downloadError;
   final String? downloadedFilePath;
+  final String? updateAttemptId;
 
-  // Auto-install field: true while the app is auto-installing
-  // the downloaded update immediately after download completes.
+  // True while an explicit installer action is opening.
   final bool isInstalling;
 
   /// Whether the user accepts pre-release versions in update checks.
@@ -73,6 +75,7 @@ class UpdateState {
     this.error,
     this.updateAvailable = false,
     this.isDownloading = false,
+    this.isVerifying = false,
     this.downloadProgress = 0.0,
     this.downloadReceivedBytes = 0,
     this.downloadTotalBytes,
@@ -80,6 +83,7 @@ class UpdateState {
     this.downloadComplete = false,
     this.downloadError,
     this.downloadedFilePath,
+    this.updateAttemptId,
     this.isInstalling = false,
     this.acceptPreRelease = false,
     this.availableVersions,
@@ -95,6 +99,7 @@ class UpdateState {
     bool clearError = false,
     bool? updateAvailable,
     bool? isDownloading,
+    bool? isVerifying,
     double? downloadProgress,
     int? downloadReceivedBytes,
     int? downloadTotalBytes,
@@ -104,6 +109,7 @@ class UpdateState {
     String? downloadError,
     bool clearDownloadError = false,
     String? downloadedFilePath,
+    String? updateAttemptId,
     bool? isInstalling,
     bool? acceptPreRelease,
     List<AvailableUpdate>? availableVersions,
@@ -117,6 +123,7 @@ class UpdateState {
       error: clearError ? null : error ?? this.error,
       updateAvailable: updateAvailable ?? this.updateAvailable,
       isDownloading: isDownloading ?? this.isDownloading,
+      isVerifying: isVerifying ?? this.isVerifying,
       downloadProgress: downloadProgress ?? this.downloadProgress,
       downloadReceivedBytes:
           downloadReceivedBytes ?? this.downloadReceivedBytes,
@@ -128,6 +135,7 @@ class UpdateState {
       downloadError:
           clearDownloadError ? null : downloadError ?? this.downloadError,
       downloadedFilePath: downloadedFilePath ?? this.downloadedFilePath,
+      updateAttemptId: updateAttemptId ?? this.updateAttemptId,
       isInstalling: isInstalling ?? this.isInstalling,
       acceptPreRelease: acceptPreRelease ?? this.acceptPreRelease,
       availableVersions: availableVersions ?? this.availableVersions,
@@ -143,6 +151,8 @@ const String _kUpdateAvailableKey = 'update_available_data';
 const String _kAcceptPreReleaseKey = 'update_accept_pre_release';
 const String _kPendingUpdateRestartKey = 'pending_update_restart';
 const String _kDownloadedFilePathKey = 'update_downloaded_file_path';
+const String _kDownloadedAttemptIdKey = 'update_download_attempt_id';
+const String _kDownloadedVersionKey = 'update_download_version';
 
 /// In-memory flag that survives as long as the Dart isolate is alive.
 /// Set to `true` right before the APK installer is launched on Android.
@@ -389,11 +399,33 @@ class UpdateNotifier extends StateNotifier<UpdateState> {
   /// 此时不能静默跳过（否则在途检查完成后的更新弹窗无人消费），
   /// 而是等待同一个在途检查完成并共享其结果。
   Future<void>? _inFlightCheck;
+  bool _inFlightCheckManual = true;
+  int _checkGeneration = 0;
 
-  Future<void> checkForUpdate({bool silent = false}) async {
+  bool _checkMustYield(int generation, String? startingAttemptId) {
+    final protectedState = state.isDownloading ||
+        state.isVerifying ||
+        state.downloadComplete ||
+        state.isInstalling ||
+        state.updateAttemptId != startingAttemptId;
+    if (generation == _checkGeneration && protectedState && state.isChecking) {
+      state = state.copyWith(isChecking: false);
+    }
+    return generation != _checkGeneration || protectedState;
+  }
+
+  Future<void> checkForUpdate({bool silent = false, bool manual = true}) async {
+    if (state.isDownloading ||
+        state.isVerifying ||
+        state.downloadComplete ||
+        state.isInstalling) return;
     if (state.isChecking) {
       // 已有检查在途：等待它完成（调用方随后读取 state 即可）。
+      final existingCheckWasManual = _inFlightCheckManual;
       await (_inFlightCheck ?? Future<void>.value());
+      if (manual && !existingCheckWasManual) {
+        await checkForUpdate(silent: silent, manual: true);
+      }
       return;
     }
 
@@ -403,10 +435,18 @@ class UpdateNotifier extends StateNotifier<UpdateState> {
       return;
     }
 
+    final generation = ++_checkGeneration;
+    final startingAttemptId = state.updateAttemptId;
     state = state.copyWith(isChecking: true, clearError: true);
 
-    final future = _performCheck(silent: silent);
+    final future = _performCheck(
+      silent: silent,
+      manual: manual,
+      generation: generation,
+      startingAttemptId: startingAttemptId,
+    );
     _inFlightCheck = future;
+    _inFlightCheckManual = manual;
     try {
       await future;
     } finally {
@@ -414,19 +454,38 @@ class UpdateNotifier extends StateNotifier<UpdateState> {
       // 完成后、本 finally 运行前），不能把它误清掉。
       if (identical(_inFlightCheck, future)) {
         _inFlightCheck = null;
+        _inFlightCheckManual = true;
       }
     }
   }
 
-  Future<void> _performCheck({required bool silent}) async {
+  Future<void> _performCheck({
+    required bool silent,
+    required bool manual,
+    required int generation,
+    required String? startingAttemptId,
+  }) async {
     final operation = OperationLog.start(
       OperationLogModule.update,
       OperationLogAction.check,
     );
     try {
-      await _checkForUpdates(silent: silent);
-      operation.success();
+      await _checkForUpdates(
+        silent: silent,
+        manual: manual,
+        generation: generation,
+        startingAttemptId: startingAttemptId,
+      );
+      if (_checkMustYield(generation, startingAttemptId)) {
+        operation.cancel();
+      } else {
+        operation.success();
+      }
     } catch (e) {
+      if (_checkMustYield(generation, startingAttemptId)) {
+        operation.cancel();
+        return;
+      }
       operation.fail(e);
       if (!silent) {
         state = state.copyWith(
@@ -455,9 +514,16 @@ class UpdateNotifier extends StateNotifier<UpdateState> {
   /// are included.
   ///
   /// The resulting list is sorted descending (newest first), with the first
-  /// entry selected by default. Skipped versions are excluded.
-  Future<void> _checkForUpdates({required bool silent}) async {
+  /// entry selected by default. Manual checks retain skipped releases; an
+  /// automatic startup prompt is suppressed when its newest release is skipped.
+  Future<void> _checkForUpdates({
+    required bool silent,
+    required bool manual,
+    required int generation,
+    required String? startingAttemptId,
+  }) async {
     final response = await _dio.get(_kAllReleasesUrl);
+    if (_checkMustYield(generation, startingAttemptId)) return;
     if (response.statusCode != 200) {
       if (!silent) {
         state = state.copyWith(
@@ -502,6 +568,7 @@ class UpdateNotifier extends StateNotifier<UpdateState> {
       // not prevent users from checking for updates from the recovery page.
       debugPrint('读取已跳过版本失败，继续检查更新: $e');
     }
+    if (_checkMustYield(generation, startingAttemptId)) return;
 
     // 优先使用 CD 构建时写入的发布时间（appReleaseTime）作为比较基准：
     // 该时间就是当前二进制对应的 release 发布时间，直接与 release 页面
@@ -663,9 +730,6 @@ class UpdateNotifier extends StateNotifier<UpdateState> {
           if (!(parsed > currentVersion)) continue;
         }
 
-        // Skip the version the user chose to skip
-        if (versionStr == skippedVersion) continue;
-
         // Find download URL for this release on current platform
         final rawAssets = release['assets'];
         final assets = rawAssets is List ? rawAssets : const <dynamic>[];
@@ -709,6 +773,15 @@ class UpdateNotifier extends StateNotifier<UpdateState> {
         }
       }
 
+      // A skipped release suppresses the automatic prompt only when it is
+      // the release this check would actually display. Never fall through to
+      // an older visible release; manual checks keep the complete list.
+      if (!manual && availableList[defaultIndex].version == skippedVersion) {
+        state =
+            _resetState().copyWith(acceptPreRelease: state.acceptPreRelease);
+        return;
+      }
+
       // Only show dialog if at least one version matches the display filter
       // (e.g., hide dialog when only pre-releases exist and toggle is off).
       final hasVisibleVersion =
@@ -728,6 +801,7 @@ class UpdateNotifier extends StateNotifier<UpdateState> {
         } catch (e) {
           debugPrint('保存可用更新信息失败: $e');
         }
+        if (_checkMustYield(generation, startingAttemptId)) return;
 
         state = UpdateState(
           acceptPreRelease: state.acceptPreRelease,
@@ -771,8 +845,7 @@ class UpdateNotifier extends StateNotifier<UpdateState> {
   }
 
   /// Downloads the update to an app-private staging file and atomically
-  /// publishes it when complete. Foreground downloads install automatically;
-  /// a download sent to the background remains ready for manual installation.
+  /// publishes it when complete. Installation remains an explicit action.
   ///
   /// On success, saves the file path to [UpdateState.downloadedFilePath]
   /// and sets [UpdateState.downloadComplete] to true.
@@ -807,6 +880,8 @@ class UpdateNotifier extends StateNotifier<UpdateState> {
     }
     _downloadTargetVersion = targetVersion ?? state.latestVersion;
     _recordStartupAttempt = recordStartupAttempt;
+    final attemptId =
+        '${DateTime.now().microsecondsSinceEpoch}-${_downloadTargetVersion ?? 'unknown'}';
 
     state = state.copyWith(
       isDownloading: true,
@@ -817,23 +892,47 @@ class UpdateNotifier extends StateNotifier<UpdateState> {
       clearDownloadError: true,
       downloadComplete: false,
       downloadedFilePath: null,
+      updateAttemptId: attemptId,
       isInstalling: false,
     );
+    final cancelToken = CancelToken();
+    _downloadCancelToken = cancelToken;
+    await _clearPersistedDownloadedPackage(deleteFile: true);
+    if (cancelToken.isCancelled) {
+      operation.cancel();
+      _downloadCancelToken = null;
+      state = state.copyWith(
+        isDownloading: false,
+        downloadProgress: 0.0,
+        downloadReceivedBytes: 0,
+        clearDownloadTotalBytes: true,
+        downloadComplete: false,
+        downloadedFilePath: null,
+        clearDownloadError: true,
+        isInstalling: false,
+        downloadInBackground: false,
+      );
+      return;
+    }
 
     // Check if the URL is a GitHub release page (html_url fallback) rather than a direct download
     // /releases/tag/ indicates a release page, /releases/download/ is a direct asset download
     if (url.contains('/releases/tag/')) {
       operation.fail(ArgumentError('download URL is not a direct asset'));
+      final wasBackground = state.downloadInBackground;
       state = state.copyWith(
         isDownloading: false,
+        downloadInBackground: false,
         downloadError: _localizations().updateNoDirectDownloadLink,
+      );
+      await _notifyBackgroundUpdateFailure(
+        attemptId,
+        wasBackground: wasBackground,
       );
       return;
     }
 
     try {
-      final cancelToken = CancelToken();
-      _downloadCancelToken = cancelToken;
       final tempDir = downloadDir ?? await _getDownloadDirectory();
       final uri = Uri.parse(url);
       final fileName =
@@ -876,6 +975,9 @@ class UpdateNotifier extends StateNotifier<UpdateState> {
         if (cancelToken.isCancelled) throw cancelToken.cancelError!;
 
         if (response.statusCode == 200) {
+          state = state.copyWith(isVerifying: true);
+          await _validateStagedPackage(stagedFile, fileName);
+          state = state.copyWith(isVerifying: false);
           await stagedFile.rename(filePath);
           published = true;
         }
@@ -890,14 +992,21 @@ class UpdateNotifier extends StateNotifier<UpdateState> {
         throw cancelToken.cancelError!;
       }
 
-      if (response!.statusCode != 200) {
+      if (response.statusCode != 200) {
         operation.fail(StateError('update download returned non-success'));
+        final wasBackground = state.downloadInBackground;
         _downloadCancelToken = null;
         state = state.copyWith(
           isDownloading: false,
+          isVerifying: false,
+          downloadInBackground: false,
           downloadError: _localizations().updateDownloadHttpFailed(
             response.statusCode.toString(),
           ),
+        );
+        await _notifyBackgroundUpdateFailure(
+          attemptId,
+          wasBackground: wasBackground,
         );
         return;
       }
@@ -910,26 +1019,36 @@ class UpdateNotifier extends StateNotifier<UpdateState> {
       _downloadCancelToken = null;
       state = state.copyWith(
         isDownloading: false,
+        isVerifying: false,
         downloadProgress: 1.0,
         downloadReceivedBytes: downloadedBytes,
         downloadTotalBytes: downloadedBytes,
         downloadComplete: true,
         downloadedFilePath: filePath,
-        isInstalling: !state.downloadInBackground,
+        isInstalling: false,
       );
-      operation.success();
 
       // Persist the path for cleanup on the next app startup.
       await _saveDownloadedFilePath();
+      operation.success();
 
-      try {
-        if (!state.downloadInBackground) await installDownloadedFile();
-      } catch (e) {
-        state = state.copyWith(
-          downloadError: _localizations().updateAutomaticInstallFailed(e),
-        );
-      } finally {
-        state = state.copyWith(isInstalling: false);
+      // A background completion is a durable in-app message. A foreground
+      // completion stays in the dialog with an explicit install action.
+      if (state.downloadInBackground) {
+        try {
+          await NotificationService().updateReady(
+            attemptId: attemptId,
+            version: _downloadTargetVersion ?? '',
+            isAttemptCurrent: () =>
+                state.updateAttemptId == attemptId && state.downloadComplete,
+          );
+        } catch (error) {
+          final notificationOperation = OperationLog.start(
+            OperationLogModule.notification,
+            OperationLogAction.deliver,
+          );
+          notificationOperation.fail(error);
+        }
       }
     } on DioException catch (e) {
       _downloadCancelToken = null;
@@ -937,6 +1056,7 @@ class UpdateNotifier extends StateNotifier<UpdateState> {
         operation.cancel();
         state = state.copyWith(
           isDownloading: false,
+          isVerifying: false,
           downloadProgress: 0.0,
           downloadReceivedBytes: 0,
           clearDownloadTotalBytes: true,
@@ -949,17 +1069,62 @@ class UpdateNotifier extends StateNotifier<UpdateState> {
         return;
       }
       operation.fail(e);
+      final wasBackground = state.downloadInBackground;
       state = state.copyWith(
         isDownloading: false,
+        isVerifying: false,
+        downloadInBackground: false,
         downloadError: _localizations().updateDownloadFailed(e),
+      );
+      await _notifyBackgroundUpdateFailure(
+        attemptId,
+        wasBackground: wasBackground,
       );
     } catch (e) {
       operation.fail(e);
       _downloadCancelToken = null;
+      final wasBackground = state.downloadInBackground;
       state = state.copyWith(
         isDownloading: false,
+        isVerifying: false,
+        downloadInBackground: false,
         downloadError: _localizations().updateDownloadFailed(e),
       );
+      await _notifyBackgroundUpdateFailure(
+        attemptId,
+        verification: e is StateError,
+        wasBackground: wasBackground,
+      );
+    }
+  }
+
+  Future<void> _notifyBackgroundUpdateFailure(
+    String attemptId, {
+    bool verification = false,
+    bool wasBackground = true,
+  }) async {
+    if (!wasBackground || state.downloadError == null) return;
+    try {
+      final service = NotificationService();
+      final isCurrent = () =>
+          state.updateAttemptId == attemptId && state.downloadError != null;
+      if (verification) {
+        await service.updateVerificationFailed(
+          attemptId: attemptId,
+          version: _downloadTargetVersion ?? '',
+          error: state.downloadError!,
+          isAttemptCurrent: isCurrent,
+        );
+      } else {
+        await service.updateFailed(
+          attemptId: attemptId,
+          version: _downloadTargetVersion ?? '',
+          error: state.downloadError!,
+          isAttemptCurrent: isCurrent,
+        );
+      }
+    } catch (error) {
+      debugPrint('[UpdateNotifier] Could not announce failed update: $error');
     }
   }
 
@@ -969,6 +1134,70 @@ class UpdateNotifier extends StateNotifier<UpdateState> {
     _downloadCancelToken?.cancel('Update download cancelled by user');
   }
 
+  Future<void> _validateStagedPackage(File file, String fileName) async {
+    final lowerName = fileName.toLowerCase();
+    final length = await file.length();
+    if (length == 0) throw StateError('Downloaded update package is empty');
+
+    final handle = await file.open();
+    late final List<int> header;
+    try {
+      header = await handle.read(8);
+      if (lowerName.endsWith('.zip') ||
+          lowerName.endsWith('.apk') ||
+          lowerName.endsWith('.ipa')) {
+        final stream = InputFileStream(file.path);
+        late final Archive archive;
+        try {
+          archive = ZipDecoder().decodeStream(stream, throwOnError: true);
+        } finally {
+          await stream.close();
+        }
+        final files = archive.files.where((entry) => entry.isFile).toList();
+        if (files.isEmpty ||
+            (lowerName.endsWith('.apk') &&
+                !files.any((entry) => entry.name == 'AndroidManifest.xml'))) {
+          throw StateError('Downloaded update archive failed validation');
+        }
+        return;
+      }
+
+      // Installer formats have stable file signatures. Reject an HTML page or
+      // arbitrary nonempty response before exposing it as a ready installer.
+      bool startsWith(List<int> signature) =>
+          signature.length <= header.length &&
+          List<int>.generate(signature.length, (index) => index)
+              .every((index) => header[index] == signature[index]);
+      if (lowerName.endsWith('.exe') && !startsWith([0x4d, 0x5a]) ||
+          lowerName.endsWith('.msi') &&
+              !startsWith([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]) ||
+          lowerName.endsWith('.deb') &&
+              !startsWith([0x21, 0x3c, 0x61, 0x72, 0x63, 0x68, 0x3e, 0x0a]) ||
+          lowerName.endsWith('.rpm') && !startsWith([0xed, 0xab, 0xee, 0xdb]) ||
+          lowerName.endsWith('.appimage') &&
+              !startsWith([0x7f, 0x45, 0x4c, 0x46]) ||
+          lowerName.endsWith('.pkg') && !startsWith([0x78, 0x61, 0x72, 0x21])) {
+        throw StateError('Downloaded update package failed validation');
+      }
+      if (lowerName.endsWith('.dmg')) {
+        if (length < 512) {
+          throw StateError('Downloaded update package failed validation');
+        }
+        await handle.setPosition(length - 512);
+        final trailer = await handle.read(4);
+        if (trailer.join(',') != '107,111,108,121') {
+          throw StateError('Downloaded update package failed validation');
+        }
+      }
+    } on StateError {
+      rethrow;
+    } catch (_) {
+      throw StateError('Downloaded update package failed validation');
+    } finally {
+      await handle.close();
+    }
+  }
+
   /// Keeps the current download alive after its dialog is dismissed and
   /// leaves the completed package ready for an explicit install action.
   void downloadInBackground() {
@@ -976,6 +1205,10 @@ class UpdateNotifier extends StateNotifier<UpdateState> {
       state = state.copyWith(downloadInBackground: true);
     }
   }
+
+  /// Brings an active background download back under the visible update
+  /// dialog, so progress and cancellation remain available in the app.
+  void keepDownloadInForeground() => bringDownloadToForeground();
 
   /// Restores the download dialog as the owner of visible progress.
   void bringDownloadToForeground() {
@@ -1704,13 +1937,15 @@ rm -- "\$0"
   /// then calls [installDownloadedFile]. Resets [UpdateState.isInstalling] to
   /// `false` after the install attempt completes (success or failure).
   ///
-  /// This is used by the update dialog's "手动安装" (and "打开安装包") button
-  /// when auto-install fails or the user wants to re-open the installer —
-  /// the file is already on disk and only needs to be re-triggered.
+  /// This is used by the update dialog's "打开安装包" button when the user
+  /// wants to open an already-downloaded installer again.
   Future<void> retryInstall() async {
     state = state.copyWith(isInstalling: true, clearDownloadError: true);
     try {
       await installDownloadedFile();
+      if (state.downloadError == null) {
+        await _clearPersistedDownloadedPackage(deleteFile: false);
+      }
     } finally {
       state = state.copyWith(isInstalling: false);
     }
@@ -1738,6 +1973,7 @@ rm -- "\$0"
       if (await file.exists()) {
         await file.delete();
       }
+      await _clearPersistedDownloadedPackage(deleteFile: false);
       operation.success();
     } catch (e) {
       // File may still be in use (e.g., installer process is reading it).
@@ -1758,6 +1994,12 @@ rm -- "\$0"
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_kDownloadedFilePathKey, path);
+      await prefs.setString(
+          _kDownloadedAttemptIdKey, state.updateAttemptId ?? '');
+      await prefs.setString(
+        _kDownloadedVersionKey,
+        _downloadTargetVersion ?? state.latestVersion ?? '',
+      );
       operation.success();
     } catch (e) {
       operation.fail(e);
@@ -1775,7 +2017,9 @@ rm -- "\$0"
   /// - The installer file could not be deleted immediately after launch
   ///   (file in use).
   /// - The user launched the app after a manual update.
-  Future<void> cleanupStaleInstallerFiles() async {
+  Future<void> cleanupStaleInstallerFiles({
+    Map<String, String> resumableAttempts = const {},
+  }) async {
     final operation = OperationLog.start(
       OperationLogModule.update,
       OperationLogAction.delete,
@@ -1789,15 +2033,175 @@ rm -- "\$0"
       }
 
       final file = File(path);
+      final attemptId = prefs.getString(_kDownloadedAttemptIdKey);
+      final downloadedVersion = prefs.getString(_kDownloadedVersionKey);
+      final installedVersion = _parseInstalledVersion(
+        debugAppVersionOverride ?? appVersion,
+      );
+      final packageVersion = _parseInstalledVersion(downloadedVersion ?? '');
+      if (await file.exists() &&
+          attemptId != null &&
+          attemptId.isNotEmpty &&
+          resumableAttempts[attemptId] == downloadedVersion &&
+          packageVersion != null &&
+          installedVersion != null &&
+          packageVersion > installedVersion) {
+        // Keep only packages with a matching unread update-ready event. The
+        // tap resolver validates the package before restoring its install UI.
+        operation.cancel();
+        return;
+      }
       if (await file.exists()) {
         await file.delete();
-        operation.debug(OperationLogStage.cleanup);
+        debugPrint('[UpdateNotifier] Cleaned up stale installer: $path');
       }
       // Remove the key regardless (file may have already been deleted).
       await prefs.remove(_kDownloadedFilePathKey);
+      await prefs.remove(_kDownloadedAttemptIdKey);
+      await prefs.remove(_kDownloadedVersionKey);
       operation.success();
     } catch (e) {
       operation.fail(e);
+    }
+  }
+
+  Future<bool> restoreCompletedUpdateAttempt({
+    required String attemptId,
+    required String version,
+  }) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.getString(_kDownloadedAttemptIdKey) != attemptId ||
+          prefs.getString(_kDownloadedVersionKey) != version) {
+        return false;
+      }
+      final installedVersion =
+          _parseInstalledVersion(debugAppVersionOverride ?? appVersion);
+      final packageVersion = _parseInstalledVersion(version);
+      if (installedVersion == null ||
+          packageVersion == null ||
+          packageVersion <= installedVersion) {
+        await _clearPersistedDownloadedPackage(deleteFile: true);
+        return false;
+      }
+      final path = prefs.getString(_kDownloadedFilePathKey);
+      if (path == null || path.isEmpty) return false;
+      final file = File(path);
+      if (!await file.exists()) return false;
+      await _validateStagedPackage(file, p.basename(file.path));
+      _downloadTargetVersion = version;
+      state = state.copyWith(
+        updateAvailable: true,
+        latestVersion: version,
+        updateAttemptId: attemptId,
+        downloadComplete: true,
+        downloadedFilePath: path,
+        isDownloading: false,
+        downloadInBackground: false,
+        clearDownloadError: true,
+        isInstalling: false,
+      );
+      return true;
+    } catch (error) {
+      debugPrint(
+          '[UpdateNotifier] Could not restore downloaded update: $error');
+      return false;
+    }
+  }
+
+  bool restoreFailedUpdateAttempt({
+    required String attemptId,
+    required String version,
+    required bool verificationFailed,
+  }) {
+    final installedVersion =
+        (debugAppVersionOverride ?? appVersion).replaceFirst(RegExp(r'^v'), '');
+    final failedVersion = version.replaceFirst(RegExp(r'^v'), '');
+    final installedVersionValue = _parseInstalledVersion(installedVersion);
+    final failedVersionValue = _parseInstalledVersion(failedVersion);
+    if (failedVersion.isEmpty ||
+        failedVersionValue == null ||
+        (installedVersionValue != null &&
+            !(failedVersionValue > installedVersionValue)) ||
+        (state.updateAttemptId != null && state.updateAttemptId != attemptId) ||
+        state.isDownloading ||
+        state.isVerifying ||
+        state.downloadComplete ||
+        state.isInstalling) {
+      return false;
+    }
+    state = _resetState().copyWith(
+      updateAvailable: true,
+      latestVersion: failedVersion,
+      updateAttemptId: attemptId,
+      downloadComplete: false,
+      isDownloading: false,
+      downloadInBackground: false,
+      downloadError: verificationFailed
+          ? _localizations().appUpdateVerificationFailedStatus
+          : _localizations().appUpdateFailedStatus,
+    );
+    return true;
+  }
+
+  /// Refreshes release metadata before retrying a restored failure so an old
+  /// notification can never supply a stale download URL.
+  Future<bool> retryFailedUpdate({
+    required String attemptId,
+    required String version,
+  }) async {
+    if (state.updateAttemptId != attemptId ||
+        state.latestVersion != version ||
+        state.downloadError == null ||
+        state.downloadUrl != null ||
+        state.isDownloading ||
+        state.isVerifying ||
+        state.downloadComplete ||
+        state.isInstalling) {
+      return false;
+    }
+
+    final verificationFailed = state.downloadError ==
+        _localizations().appUpdateVerificationFailedStatus;
+    await checkForUpdate(silent: false, manual: true);
+    if (state.error != null) {
+      return restoreFailedUpdateAttempt(
+        attemptId: attemptId,
+        version: version,
+        verificationFailed: verificationFailed,
+      );
+    }
+    if (state.updateAttemptId != null && state.updateAttemptId != attemptId) {
+      return false;
+    }
+    final matchingReleaseIndex = state.availableVersions?.indexWhere(
+          (release) => release.version == version,
+        ) ??
+        -1;
+    if (matchingReleaseIndex < 0) return false;
+
+    selectVersion(matchingReleaseIndex);
+    if (state.latestVersion != version || state.downloadUrl == null)
+      return false;
+    await downloadUpdate(targetVersion: version);
+    return true;
+  }
+
+  Future<void> _clearPersistedDownloadedPackage(
+      {required bool deleteFile}) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final path = prefs.getString(_kDownloadedFilePathKey);
+      if (deleteFile && path != null && path.isNotEmpty) {
+        final file = File(path);
+        if (await file.exists()) await file.delete();
+      }
+      await prefs.remove(_kDownloadedFilePathKey);
+      await prefs.remove(_kDownloadedAttemptIdKey);
+      await prefs.remove(_kDownloadedVersionKey);
+    } catch (error) {
+      debugPrint(
+          '[UpdateNotifier] Could not clear saved update package: $error');
     }
   }
 

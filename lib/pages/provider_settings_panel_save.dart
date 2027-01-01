@@ -39,6 +39,24 @@ extension _ProviderSettingsPanelSaveExt on _ProviderSettingsPanelState {
       );
       return false;
     }
+    if (_isOcrType && _ocrImageProcessingMode == 'custom') {
+      final dimension = int.tryParse(_ocrImageMaxDimensionController.text);
+      final quality = int.tryParse(_ocrImageQualityController.text);
+      if (dimension == null ||
+          dimension <= 0 ||
+          quality == null ||
+          quality < 1 ||
+          quality > 100) {
+        IslandFeedback.show(
+          context,
+          content: Text(dimension == null || dimension <= 0
+              ? '${AppLocalizations.of(context)!.ocrImageCustomDimension} · ${AppLocalizations.of(context)!.assistantSchemaPositiveInteger}'
+              : '${AppLocalizations.of(context)!.ocrImageCustomQuality} · 1–100'),
+          kind: IslandFeedbackKind.warning,
+        );
+        return false;
+      }
+    }
 
     // Validate custom params
     final seenNames = <String>{};
@@ -276,6 +294,15 @@ extension _ProviderSettingsPanelSaveExt on _ProviderSettingsPanelState {
       typeConfig['requestSizeBudgetBytes'] = ocrRequestSizeBudgetBytesFromMib(
         _ocrRequestSizeBudgetController.text,
       );
+    }
+    if (_isOcrType) {
+      typeConfig['ocrImageProcessingMode'] = _ocrImageProcessingMode;
+      if (_ocrImageProcessingMode == 'custom') {
+        typeConfig['ocrImageMaxDimension'] =
+            int.tryParse(_ocrImageMaxDimensionController.text) ?? 2048;
+        typeConfig['ocrImageQuality'] =
+            int.tryParse(_ocrImageQualityController.text) ?? 90;
+      }
     }
 
     // 保存前规范化：boolean 类型无参数值（清空 options，与模型页一致）

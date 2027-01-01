@@ -44,7 +44,7 @@ Future<void> _writeCapture(WidgetTester tester, String name) async {
     final data = await image.toByteData(format: ui.ImageByteFormat.png);
     image.dispose();
     if (data == null) throw StateError('Could not encode $name screenshot.');
-    final output = Directory('docs/qa/notification_flow')
+    final output = Directory('/tmp/stroom-notification-captures')
       ..createSync(recursive: true);
     await File('${output.path}/$name.png').writeAsBytes(
       data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
@@ -118,7 +118,8 @@ Future<void> _captureTheme(WidgetTester tester, Brightness brightness) async {
   container.read(notificationAnnouncementProvider.notifier).state++;
   await tester.pump();
   await tester.pumpAndSettle();
-  expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
+  expect(find.byKey(const ValueKey('notification-island-surface')),
+      findsOneWidget);
   await _writeCapture(tester, 'notification-flow-island-$themeName');
 
   await tester.pump(const Duration(seconds: 3));
@@ -137,6 +138,72 @@ Future<void> _captureTheme(WidgetTester tester, Brightness brightness) async {
   container.dispose();
 }
 
+Future<void> _captureUpdate(
+  WidgetTester tester,
+  Brightness brightness,
+  NotificationType type,
+) async {
+  SharedPreferences.setMockInitialValues({});
+  final themeName = brightness == Brightness.dark ? 'dark' : 'light';
+  final ready = type == NotificationType.updateReady;
+  final container = ProviderContainer();
+  final navigatorKey = GlobalKey<NavigatorState>();
+  await tester.pumpWidget(UncontrolledProviderScope(
+    container: container,
+    child: RepaintBoundary(
+      key: _captureKey,
+      child: MaterialApp(
+        locale: const Locale('en'),
+        theme: ThemeData(
+          useMaterial3: true,
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: Colors.blue,
+            brightness: brightness,
+          ),
+        ),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        builder: (context, child) => Stack(
+          fit: StackFit.expand,
+          children: [
+            child ?? const SizedBox.shrink(),
+            NotificationFlowOverlay(navigatorKey: navigatorKey),
+          ],
+        ),
+        home: const Scaffold(body: Text('Task list')),
+      ),
+    ),
+  ));
+  final strings = AppLocalizations.of(tester.element(find.text('Task list')))!;
+  final title =
+      ready ? strings.appUpdateReadyTitle : strings.appUpdateFailedTitle;
+  await container.read(notificationInboxProvider.notifier).add(
+        NotificationPayload(
+          source: NotificationSource.appUpdate,
+          targetId: 'app-update',
+          eventId: 'capture-${themeName}-${type.name}',
+          type: type,
+          title: title,
+          typeLabel: 'v0.5.8',
+          error: ready ? null : 'Connection failed',
+        ),
+      );
+  container.read(notificationAnnouncementProvider.notifier).state++;
+  await tester.pump();
+  await tester.pumpAndSettle();
+  expect(find.byKey(const ValueKey('notification-island-surface')),
+      findsOneWidget);
+  expect(find.text(title), findsOneWidget);
+  await _writeCapture(tester, 'update-$themeName-${type.name}-compact');
+  await tester.tap(find.byKey(const ValueKey('notification-island-surface')));
+  await tester.pumpAndSettle();
+  expect(find.textContaining('v0.5.8'), findsOneWidget);
+  expect(find.text(ready ? 'View update' : 'Retry download'), findsOneWidget);
+  await _writeCapture(tester, 'update-$themeName-${type.name}-expanded');
+  await tester.pumpWidget(const SizedBox.shrink());
+  container.dispose();
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -151,7 +218,15 @@ void main() {
 
     await _captureTheme(tester, Brightness.light);
     await _captureTheme(tester, Brightness.dark);
+    for (final brightness in [Brightness.light, Brightness.dark]) {
+      for (final type in [
+        NotificationType.updateReady,
+        NotificationType.updateFailed,
+      ]) {
+        await _captureUpdate(tester, brightness, type);
+      }
+    }
 
-    expect(Directory('docs/qa/notification_flow').existsSync(), isTrue);
+    expect(Directory('/tmp/stroom-notification-captures').existsSync(), isTrue);
   });
 }

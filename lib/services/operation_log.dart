@@ -20,6 +20,7 @@ enum OperationLogModule {
   storage,
   backgroundTask,
   download,
+  anki,
 }
 
 /// Safe operation names that may be written by [OperationLog].
@@ -42,6 +43,14 @@ enum OperationLogAction {
   retry,
   cancel,
   download,
+  ankiImport,
+  ankiUpload,
+  ankiDownload,
+  ankiIncrementalSync,
+  ankiMediaSync,
+  backupRecovery,
+  conversationPersist,
+  providerPersist,
 }
 
 /// Safe intermediate stage names that may be written by [OperationLog].
@@ -61,6 +70,8 @@ enum OperationLogStage {
   paused,
   resumed,
   restoring,
+  merging,
+  rollback,
 }
 
 /// Small, privacy-safe operation lifecycle logging built on [AppLogService].
@@ -162,7 +173,7 @@ class OperationLog {
     required bool throttle,
   }) {
     final errorCategory = error == null ? null : _errorCategory(error);
-    final signature = '$_module|$_operation|$_id|$stage|$result|$errorCategory';
+    final signature = '$_module|$_operation|$stage|$result|$errorCategory';
     if (throttle && !_allow(signature)) return;
 
     final fields = <String>[

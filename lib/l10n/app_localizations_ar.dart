@@ -513,6 +513,33 @@ class AppLocalizationsAr extends AppLocalizations {
   String get ocrImageQualitySettings => 'إعدادات جودة الصورة';
 
   @override
+  String get ocrImageQualityAutomatic => 'تلقائي · بدون فقدان أولاً';
+
+  @override
+  String get ocrImageQualityCustom => 'مخصص…';
+
+  @override
+  String get ocrImageCustomDimension => 'أقصى ضلع (بكسل)';
+
+  @override
+  String get ocrImageCustomQuality => 'جودة الضغط';
+
+  @override
+  String get ocrImageCustomProcessingHint =>
+      'اضبط الحد الأقصى للضلع وجودة الضغط';
+
+  @override
+  String get ocrImageQualityNewImportsOnly =>
+      'ينطبق على الصور المستوردة حديثاً فقط';
+
+  @override
+  String get ocrImageProcessingDefault => 'معالجة الصور الافتراضية';
+
+  @override
+  String get ocrImageProcessingFollowProvider =>
+      'اتباع الإعداد الافتراضي للمزوّد';
+
+  @override
   String get ocrImageQualityStandard => 'جودة قياسية';
 
   @override
@@ -532,7 +559,19 @@ class AppLocalizationsAr extends AppLocalizations {
   String get ocrReorderAction => 'إعادة الترتيب';
 
   @override
+  String get ocrListView => 'عرض القائمة';
+
+  @override
+  String get ocrGridView => 'عرض الشبكة';
+
+  @override
+  String get ocrLongPressToReorder => 'اضغط مطولاً واسحب لإعادة الترتيب';
+
+  @override
   String get ocrClearAction => 'مسح';
+
+  @override
+  String get ocrRemoveImage => 'إزالة الصورة';
 
   @override
   String ocrLegacyModelHint(Object modelId) {
@@ -810,6 +849,9 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get ocrRequestSizeHelp =>
       'عدّل حجم الطلب في الإعدادات الافتراضية للموفّر أو تجاوزات النموذج، أو اختر جودة صورة أخرى. بعد تغيير الجودة، امسح الصور واستوردها من جديد.';
+
+  @override
+  String get ocrShrinkCopiesAndRetry => 'إنشاء نسخ أصغر وإعادة المحاولة';
 
   @override
   String get ocrUsePerImageMode => 'التعرّف على كل صورة على حدة';
@@ -1121,6 +1163,33 @@ class AppLocalizationsAr extends AppLocalizations {
   String get updateDownloadComplete => 'اكتمل التنزيل';
 
   @override
+  String get appUpdateReadyTitle => 'التحديث جاهز';
+
+  @override
+  String get appUpdateFailedTitle => 'فشل التحديث';
+
+  @override
+  String get appUpdateVerificationFailedTitle => 'فشل التحقق من التحديث';
+
+  @override
+  String get appUpdateVerificationRetryAction => 'إعادة التنزيل';
+
+  @override
+  String get appUpdateVerificationFailedStatus => 'فشل التحقق';
+
+  @override
+  String get appUpdateOpenAction => 'عرض التحديث';
+
+  @override
+  String get appUpdateRetryAction => 'إعادة محاولة التنزيل';
+
+  @override
+  String get appUpdateReadyStatus => 'جاهز للتثبيت';
+
+  @override
+  String get appUpdateFailedStatus => 'فشل التنزيل';
+
+  @override
   String get updateClose => 'إغلاق';
 
   @override
@@ -1142,7 +1211,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get updateOpenBrowser => 'التنزيل في المتصفح';
 
   @override
-  String get updateNow => 'التحديث الآن';
+  String get updateNow => 'تنزيل التحديث';
 
   @override
   String get updatePreviewBadge => 'معاينة';
@@ -1155,6 +1224,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get updateDownloading => 'جارٍ تنزيل التحديث…';
+
+  @override
+  String get updateVerifying => 'جارٍ التحقق من التحديث…';
 
   @override
   String get updateCancelDownload => 'إلغاء التنزيل';
@@ -13516,6 +13588,33 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   String get ocrImageQualitySettings => 'إعدادات جودة الصورة';
 
   @override
+  String get ocrImageQualityAutomatic => 'تلقائي · بدون فقدان أولاً';
+
+  @override
+  String get ocrImageQualityCustom => 'مخصص…';
+
+  @override
+  String get ocrImageCustomDimension => 'أقصى ضلع (بكسل)';
+
+  @override
+  String get ocrImageCustomQuality => 'جودة الضغط';
+
+  @override
+  String get ocrImageCustomProcessingHint =>
+      'اضبط الحد الأقصى للضلع وجودة الضغط';
+
+  @override
+  String get ocrImageQualityNewImportsOnly =>
+      'ينطبق على الصور المستوردة حديثاً فقط';
+
+  @override
+  String get ocrImageProcessingDefault => 'معالجة الصور الافتراضية';
+
+  @override
+  String get ocrImageProcessingFollowProvider =>
+      'اتباع الإعداد الافتراضي للمزوّد';
+
+  @override
   String get ocrImageQualityStandard => 'جودة قياسية';
 
   @override
@@ -13535,7 +13634,19 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   String get ocrReorderAction => 'إعادة الترتيب';
 
   @override
+  String get ocrListView => 'عرض القائمة';
+
+  @override
+  String get ocrGridView => 'عرض الشبكة';
+
+  @override
+  String get ocrLongPressToReorder => 'اضغط مطولاً واسحب لإعادة الترتيب';
+
+  @override
   String get ocrClearAction => 'مسح';
+
+  @override
+  String get ocrRemoveImage => 'إزالة الصورة';
 
   @override
   String ocrLegacyModelHint(Object modelId) {
@@ -13813,6 +13924,9 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   @override
   String get ocrRequestSizeHelp =>
       'عدّل حجم الطلب في الإعدادات الافتراضية للموفّر أو تجاوزات النموذج، أو اختر جودة صورة أخرى. بعد تغيير الجودة، امسح الصور واستوردها من جديد.';
+
+  @override
+  String get ocrShrinkCopiesAndRetry => 'إنشاء نسخ أصغر وإعادة المحاولة';
 
   @override
   String get ocrUsePerImageMode => 'التعرّف على كل صورة على حدة';
@@ -14124,6 +14238,33 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   String get updateDownloadComplete => 'اكتمل التنزيل';
 
   @override
+  String get appUpdateReadyTitle => 'التحديث جاهز';
+
+  @override
+  String get appUpdateFailedTitle => 'فشل التحديث';
+
+  @override
+  String get appUpdateVerificationFailedTitle => 'فشل التحقق من التحديث';
+
+  @override
+  String get appUpdateVerificationRetryAction => 'إعادة التنزيل';
+
+  @override
+  String get appUpdateVerificationFailedStatus => 'فشل التحقق';
+
+  @override
+  String get appUpdateOpenAction => 'عرض التحديث';
+
+  @override
+  String get appUpdateRetryAction => 'إعادة محاولة التنزيل';
+
+  @override
+  String get appUpdateReadyStatus => 'جاهز للتثبيت';
+
+  @override
+  String get appUpdateFailedStatus => 'فشل التنزيل';
+
+  @override
   String get updateClose => 'إغلاق';
 
   @override
@@ -14145,7 +14286,7 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   String get updateOpenBrowser => 'التنزيل في المتصفح';
 
   @override
-  String get updateNow => 'التحديث الآن';
+  String get updateNow => 'تنزيل التحديث';
 
   @override
   String get updatePreviewBadge => 'معاينة';
@@ -14158,6 +14299,9 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String get updateDownloading => 'جارٍ تنزيل التحديث…';
+
+  @override
+  String get updateVerifying => 'جارٍ التحقق من التحديث…';
 
   @override
   String get updateCancelDownload => 'إلغاء التنزيل';

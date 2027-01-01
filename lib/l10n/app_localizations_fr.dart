@@ -509,6 +509,33 @@ class AppLocalizationsFr extends AppLocalizations {
   String get ocrImageQualitySettings => 'Paramètres de qualité de l’image';
 
   @override
+  String get ocrImageQualityAutomatic => 'Automatique · sans perte en priorité';
+
+  @override
+  String get ocrImageQualityCustom => 'Personnalisé…';
+
+  @override
+  String get ocrImageCustomDimension => 'Côté maximal (pixels)';
+
+  @override
+  String get ocrImageCustomQuality => 'Qualité de compression';
+
+  @override
+  String get ocrImageCustomProcessingHint =>
+      'Ajustez le côté maximal et la qualité de compression';
+
+  @override
+  String get ocrImageQualityNewImportsOnly =>
+      'S’applique uniquement aux nouvelles images importées';
+
+  @override
+  String get ocrImageProcessingDefault => 'Traitement d’image par défaut';
+
+  @override
+  String get ocrImageProcessingFollowProvider =>
+      'Suivre la valeur par défaut du fournisseur';
+
+  @override
   String get ocrImageQualityStandard => 'Qualité standard';
 
   @override
@@ -529,7 +556,20 @@ class AppLocalizationsFr extends AppLocalizations {
   String get ocrReorderAction => 'Réorganiser';
 
   @override
+  String get ocrListView => 'Vue en liste';
+
+  @override
+  String get ocrGridView => 'Vue en grille';
+
+  @override
+  String get ocrLongPressToReorder =>
+      'Maintenez puis faites glisser pour réorganiser';
+
+  @override
   String get ocrClearAction => 'Effacer';
+
+  @override
+  String get ocrRemoveImage => 'Supprimer l’image';
 
   @override
   String ocrLegacyModelHint(Object modelId) {
@@ -795,6 +835,10 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get ocrRequestSizeHelp =>
       'Ajustez la taille de la requête dans les paramètres par défaut du fournisseur ou les réglages du modèle, ou choisissez une autre qualité d’image. Après avoir modifié la qualité, effacez les images et importez-les à nouveau.';
+
+  @override
+  String get ocrShrinkCopiesAndRetry =>
+      'Créer des copies réduites et réessayer';
 
   @override
   String get ocrUsePerImageMode => 'Utiliser la reconnaissance image par image';
@@ -1110,6 +1154,34 @@ class AppLocalizationsFr extends AppLocalizations {
   String get updateDownloadComplete => 'Téléchargement terminé';
 
   @override
+  String get appUpdateReadyTitle => 'Mise à jour prête';
+
+  @override
+  String get appUpdateFailedTitle => 'Échec de la mise à jour';
+
+  @override
+  String get appUpdateVerificationFailedTitle =>
+      'Échec de la vérification de la mise à jour';
+
+  @override
+  String get appUpdateVerificationRetryAction => 'Télécharger à nouveau';
+
+  @override
+  String get appUpdateVerificationFailedStatus => 'Vérification échouée';
+
+  @override
+  String get appUpdateOpenAction => 'Voir la mise à jour';
+
+  @override
+  String get appUpdateRetryAction => 'Réessayer le téléchargement';
+
+  @override
+  String get appUpdateReadyStatus => 'Prête à installer';
+
+  @override
+  String get appUpdateFailedStatus => 'Échec du téléchargement';
+
+  @override
   String get updateClose => 'Fermer';
 
   @override
@@ -1131,7 +1203,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get updateOpenBrowser => 'Télécharger dans le navigateur';
 
   @override
-  String get updateNow => 'Mettre à jour maintenant';
+  String get updateNow => 'Télécharger la mise à jour';
 
   @override
   String get updatePreviewBadge => 'Aperçu';
@@ -1144,6 +1216,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get updateDownloading => 'Téléchargement de la mise à jour…';
+
+  @override
+  String get updateVerifying => 'Vérification de la mise à jour…';
 
   @override
   String get updateCancelDownload => 'Annuler le téléchargement';
@@ -13638,6 +13713,33 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
   String get ocrImageQualitySettings => 'Paramètres de qualité de l’image';
 
   @override
+  String get ocrImageQualityAutomatic => 'Automatique · sans perte en priorité';
+
+  @override
+  String get ocrImageQualityCustom => 'Personnalisé…';
+
+  @override
+  String get ocrImageCustomDimension => 'Côté maximal (pixels)';
+
+  @override
+  String get ocrImageCustomQuality => 'Qualité de compression';
+
+  @override
+  String get ocrImageCustomProcessingHint =>
+      'Ajustez le côté maximal et la qualité de compression';
+
+  @override
+  String get ocrImageQualityNewImportsOnly =>
+      'S’applique uniquement aux nouvelles images importées';
+
+  @override
+  String get ocrImageProcessingDefault => 'Traitement d’image par défaut';
+
+  @override
+  String get ocrImageProcessingFollowProvider =>
+      'Suivre la valeur par défaut du fournisseur';
+
+  @override
   String get ocrImageQualityStandard => 'Qualité standard';
 
   @override
@@ -13658,7 +13760,20 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
   String get ocrReorderAction => 'Réorganiser';
 
   @override
+  String get ocrListView => 'Vue en liste';
+
+  @override
+  String get ocrGridView => 'Vue en grille';
+
+  @override
+  String get ocrLongPressToReorder =>
+      'Maintenez puis faites glisser pour réorganiser';
+
+  @override
   String get ocrClearAction => 'Effacer';
+
+  @override
+  String get ocrRemoveImage => 'Supprimer l’image';
 
   @override
   String ocrLegacyModelHint(Object modelId) {
@@ -13924,6 +14039,10 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
   @override
   String get ocrRequestSizeHelp =>
       'Ajustez la taille de la requête dans les paramètres par défaut du fournisseur ou les réglages du modèle, ou choisissez une autre qualité d’image. Après avoir modifié la qualité, effacez les images et importez-les à nouveau.';
+
+  @override
+  String get ocrShrinkCopiesAndRetry =>
+      'Créer des copies réduites et réessayer';
 
   @override
   String get ocrUsePerImageMode => 'Utiliser la reconnaissance image par image';
@@ -14239,6 +14358,34 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
   String get updateDownloadComplete => 'Téléchargement terminé';
 
   @override
+  String get appUpdateReadyTitle => 'Mise à jour prête';
+
+  @override
+  String get appUpdateFailedTitle => 'Échec de la mise à jour';
+
+  @override
+  String get appUpdateVerificationFailedTitle =>
+      'Échec de la vérification de la mise à jour';
+
+  @override
+  String get appUpdateVerificationRetryAction => 'Télécharger à nouveau';
+
+  @override
+  String get appUpdateVerificationFailedStatus => 'Vérification échouée';
+
+  @override
+  String get appUpdateOpenAction => 'Voir la mise à jour';
+
+  @override
+  String get appUpdateRetryAction => 'Réessayer le téléchargement';
+
+  @override
+  String get appUpdateReadyStatus => 'Prête à installer';
+
+  @override
+  String get appUpdateFailedStatus => 'Échec du téléchargement';
+
+  @override
   String get updateClose => 'Fermer';
 
   @override
@@ -14260,7 +14407,7 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
   String get updateOpenBrowser => 'Télécharger dans le navigateur';
 
   @override
-  String get updateNow => 'Mettre à jour maintenant';
+  String get updateNow => 'Télécharger la mise à jour';
 
   @override
   String get updatePreviewBadge => 'Aperçu';
@@ -14273,6 +14420,9 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
 
   @override
   String get updateDownloading => 'Téléchargement de la mise à jour…';
+
+  @override
+  String get updateVerifying => 'Vérification de la mise à jour…';
 
   @override
   String get updateCancelDownload => 'Annuler le téléchargement';

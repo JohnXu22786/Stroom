@@ -3,8 +3,10 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+
 import '../widgets/island_feedback.dart';
 import '../widgets/notification_ball_avoidance.dart';
+
 import 'package:stroom/widgets/stroom_menu_style.dart';
 import 'package:stroom/widgets/modal_bottom_sheet_constraints.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -55,6 +57,9 @@ class _ModelOption {
   final String host;
   final String apiKey;
   final int requestSizeBudgetBytes;
+  final String imageProcessingMode;
+  final int imageMaxDimension;
+  final int imageQuality;
   const _ModelOption(
     this.model,
     this.configId,
@@ -63,6 +68,9 @@ class _ModelOption {
     this.host,
     this.apiKey,
     this.requestSizeBudgetBytes,
+    this.imageProcessingMode,
+    this.imageMaxDimension,
+    this.imageQuality,
   );
 }
 
@@ -84,6 +92,14 @@ List<_ModelOption> _getOcrModelOptions(WidgetRef ref) {
           modelValue: e.model.typeConfig['requestSizeBudgetBytes'],
           providerValue: e.config.typeConfig['requestSizeBudgetBytes'],
         ),
+        e.config.typeConfig['ocrImageProcessingMode']?.toString() ??
+            'automatic',
+        int.tryParse('${e.config.typeConfig['ocrImageMaxDimension']}')
+                ?.clamp(1, maxOcrImagePixels) ??
+            2048,
+        int.tryParse('${e.config.typeConfig['ocrImageQuality']}')
+                ?.clamp(1, 100) ??
+            90,
       ),
   ];
 }
@@ -259,7 +275,10 @@ class _OcrPageState extends ConsumerState<OcrPage> {
       _requiredRetryImageCount != null &&
       _selectedImages.length != _requiredRetryImageCount;
 
-  bool _useOriginalImageQuality = false;
+  String? _taskImageProcessingOverride;
+  int _taskCustomImageMaxDimension = 2048;
+  int _taskCustomImageQuality = 90;
+  bool _showListMode = false;
   String? _errorMessageValue;
   String? _lastImageImportErrorMessage;
   bool _isRetryImageResetWarning = false;
@@ -365,12 +384,137 @@ class _OcrPageState extends ConsumerState<OcrPage> {
     return ++_imageImportGeneration;
   }
 
-  OcrImageImportMode get _imageImportMode => _useOriginalImageQuality
-      ? OcrImageImportMode.original
-      : OcrImageImportMode.standard;
+  OcrImageImportMode get _imageImportMode {
+    final options = _getOcrModelOptions(ref);
+    final index = _selectedModelOptionIndex(options);
+    final setting = _taskImageProcessingOverride ??
+        (index != null ? options[index].imageProcessingMode : 'automatic');
+    return switch (setting) {
+      'original' => OcrImageImportMode.original,
+      'standard' => OcrImageImportMode.standard,
+      'custom' => OcrImageImportMode.custom,
+      _ => OcrImageImportMode.automatic,
+    };
+  }
 
-  /// Whether reorder mode is active
-  bool _reorderMode = false;
+  String get _providerImageProcessingMode {
+    final options = _getOcrModelOptions(ref);
+    final index = _selectedModelOptionIndex(options);
+    return index == null ? 'automatic' : options[index].imageProcessingMode;
+  }
+
+  String _imageProcessingModeHint(AppLocalizations strings, String mode) =>
+      switch (mode) {
+        'standard' => strings.ocrImageQualityStandardHint,
+        'original' => strings.ocrImageQualityOriginalHint,
+        'custom' => strings.ocrImageCustomProcessingHint,
+        _ => strings.ocrImageQualityAutomatic,
+      };
+
+  // Capture dimensions and quality with the selected mode before any picker
+  // or decoding await. Later changes must not affect an in-flight batch.
+  ({double dimension, int quality})? _captureImportSettings() {
+    final mode = _imageImportMode;
+    if (mode == OcrImageImportMode.automatic ||
+        mode == OcrImageImportMode.original) {
+      return null;
+    }
+    final options = _getOcrModelOptions(ref);
+    final index = _selectedModelOptionIndex(options);
+    final dimension = mode == OcrImageImportMode.custom
+        ? (_taskImageProcessingOverride == null && index != null
+            ? options[index].imageMaxDimension.toDouble()
+            : _taskCustomImageMaxDimension.toDouble())
+        : 2048.0;
+    final quality = mode == OcrImageImportMode.custom
+        ? (_taskImageProcessingOverride == null && index != null
+            ? options[index].imageQuality
+            : _taskCustomImageQuality)
+        : 90;
+    return (dimension: dimension, quality: quality);
+  }
+
+  Future<OcrImagePayload> _applyImageImportMode(
+    OcrImagePayload payload,
+    ({double dimension, int quality})? settings,
+  ) {
+    if (settings == null) return Future.value(payload);
+    return applyOcrImageImportQuality(payload,
+        maxWidth: settings.dimension,
+        maxHeight: settings.dimension,
+        imageQuality: settings.quality);
+  }
+
+  Future<void> _editCustomImageProcessing() async {
+    final options = _getOcrModelOptions(ref);
+    final selectedIndex = _selectedModelOptionIndex(options);
+    final providerCustomSettings = _taskImageProcessingOverride == null &&
+            selectedIndex != null &&
+            options[selectedIndex].imageProcessingMode == 'custom'
+        ? options[selectedIndex]
+        : null;
+    final form = GlobalKey<FormState>();
+    final strings = AppLocalizations.of(context)!;
+    var dimension = providerCustomSettings?.imageMaxDimension ??
+        _taskCustomImageMaxDimension;
+    var quality =
+        providerCustomSettings?.imageQuality ?? _taskCustomImageQuality;
+    final values = await showDialog<(int, int)>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        scrollable: true,
+        title: Text(strings.ocrImageQualityCustom),
+        content: Form(
+          key: form,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextFormField(
+              key: const Key('ocr_task_image_custom_dimension'),
+              initialValue: dimension.toString(),
+              keyboardType: TextInputType.number,
+              decoration:
+                  InputDecoration(labelText: strings.ocrImageCustomDimension),
+              validator: (value) => (int.tryParse(value ?? '') ?? 0) > 0
+                  ? null
+                  : strings.assistantSchemaPositiveInteger,
+              onSaved: (value) => dimension = int.parse(value!),
+            ),
+            TextFormField(
+              key: const Key('ocr_task_image_custom_quality'),
+              initialValue: quality.toString(),
+              keyboardType: TextInputType.number,
+              decoration:
+                  InputDecoration(labelText: strings.ocrImageCustomQuality),
+              validator: (value) {
+                final number = int.tryParse(value ?? '');
+                return number != null && number >= 1 && number <= 100
+                    ? null
+                    : '1–100';
+              },
+              onSaved: (value) => quality = int.parse(value!),
+            ),
+          ]),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(strings.ocrCancel)),
+          FilledButton(
+              onPressed: () {
+                if (!form.currentState!.validate()) return;
+                form.currentState!.save();
+                Navigator.pop(dialogContext, (dimension, quality));
+              },
+              child: Text(strings.save)),
+        ],
+      ),
+    );
+    if (!mounted || values == null) return;
+    setState(() {
+      _taskCustomImageMaxDimension = values.$1;
+      _taskCustomImageQuality = values.$2;
+      _taskImageProcessingOverride = 'custom';
+    });
+  }
 
   /// Invalidates pending image imports after the current selection is cleared.
   int _imageImportGeneration = 0;
@@ -616,16 +760,50 @@ class _OcrPageState extends ConsumerState<OcrPage> {
         ),
         centerTitle: true,
         actions: [
-          PopupMenuButton<bool>(
+          PopupMenuButton<String>(
             key: const Key('ocr_page_settings'),
             tooltip: AppLocalizations.of(context)!.ocrImageQualitySettings,
+            position: PopupMenuPosition.under,
             enabled: !_isProcessing,
-            onSelected: (useOriginal) =>
-                setState(() => _useOriginalImageQuality = useOriginal),
+            onSelected: (action) {
+              if (action == 'custom') {
+                _editCustomImageProcessing();
+                return;
+              }
+              setState(() {
+                if (action == 'automatic') _taskImageProcessingOverride = null;
+                if (action == 'original' || action == 'standard') {
+                  _taskImageProcessingOverride = action;
+                }
+                if (action == 'list') _showListMode = true;
+                if (action == 'grid') _showListMode = false;
+              });
+            },
             itemBuilder: (context) => [
-              CheckedPopupMenuItem<bool>(
-                value: false,
-                checked: !_useOriginalImageQuality,
+              CheckedPopupMenuItem<String>(
+                value: 'automatic',
+                checked: _taskImageProcessingOverride == null,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      AppLocalizations.of(context)!
+                          .ocrImageProcessingFollowProvider,
+                    ),
+                    Text(
+                      _imageProcessingModeHint(
+                        AppLocalizations.of(context)!,
+                        _providerImageProcessingMode,
+                      ),
+                      style: TextStyle(fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+              CheckedPopupMenuItem<String>(
+                value: 'standard',
+                checked: _taskImageProcessingOverride == 'standard',
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
@@ -638,9 +816,9 @@ class _OcrPageState extends ConsumerState<OcrPage> {
                   ],
                 ),
               ),
-              CheckedPopupMenuItem<bool>(
-                value: true,
-                checked: _useOriginalImageQuality,
+              CheckedPopupMenuItem<String>(
+                value: 'original',
+                checked: _taskImageProcessingOverride == 'original',
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
@@ -653,40 +831,51 @@ class _OcrPageState extends ConsumerState<OcrPage> {
                   ],
                 ),
               ),
+              CheckedPopupMenuItem<String>(
+                value: 'custom',
+                checked: _taskImageProcessingOverride == 'custom',
+                child: Text(
+                  AppLocalizations.of(context)!.ocrImageQualityCustom,
+                ),
+              ),
+              PopupMenuItem<String>(
+                enabled: false,
+                height: 36,
+                child: Text(
+                  AppLocalizations.of(context)!.ocrImageQualityNewImportsOnly,
+                  style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+                ),
+              ),
+              if (_showListMode || _selectedImages.length > 1)
+                const PopupMenuDivider(),
+              if (_showListMode || _selectedImages.length > 1)
+                CheckedPopupMenuItem<String>(
+                  value: _showListMode ? 'grid' : 'list',
+                  checked: false,
+                  child: Text(
+                    _showListMode
+                        ? AppLocalizations.of(context)!.ocrGridView
+                        : AppLocalizations.of(context)!.ocrListView,
+                  ),
+                ),
             ],
-            icon: const Icon(Icons.settings_outlined),
-          ),
-          if (_selectedImages.length > 1 &&
-              !_isProcessing &&
-              !_isRetryImagesLoading &&
-              !_hasReusablePageResults)
-            TextButton.icon(
-              key: const Key('ocr_sort_btn'),
-              onPressed: () {
-                setState(() {
-                  _reorderMode = !_reorderMode;
-                  // Reset any stale drag state when toggling modes
-                  _dragIndex = null;
-                  _dragTargetIndex = null;
-                });
-              },
-              icon: Icon(
-                _reorderMode ? Icons.check : Icons.swap_vert,
-                size: 18,
-              ),
-              label: ConstrainedText(
-                _reorderMode
-                    ? AppLocalizations.of(context)!.ocrReorderDone
-                    : AppLocalizations.of(context)!.ocrReorderAction,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
+            icon: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                const Icon(Icons.settings_outlined),
+                if (_taskImageProcessingOverride != null)
+                  Positioned(
+                    right: -1,
+                    top: -1,
+                    child: Icon(Icons.circle, size: 9, color: cs.primary),
+                  ),
+              ],
             ),
+          ),
           if ((_selectedImages.isNotEmpty || _retryImagesUnavailable) &&
               !_isProcessing &&
               !_isRetryImagesLoading &&
-              (!_hasReusablePageResults || _retryImagesUnavailable) &&
-              !_reorderMode)
+              (!_hasReusablePageResults || _retryImagesUnavailable))
             IconButton(
               key: const Key('ocr_clear_button'),
               tooltip: AppLocalizations.of(context)!.ocrClearAction,
@@ -738,8 +927,9 @@ class _OcrPageState extends ConsumerState<OcrPage> {
           if (_errorMessage != null) _buildErrorBanner(cs),
         ],
       ),
-      bottomNavigationBar:
-          NotificationAvoidanceObstacle(child: _buildBottomBar(cs)),
+      bottomNavigationBar: NotificationAvoidanceObstacle(
+        child: _buildBottomBar(cs),
+      ),
     );
   }
 
@@ -965,7 +1155,7 @@ class _OcrPageState extends ConsumerState<OcrPage> {
         ),
         // Keep the 34dp model row the same outer height as the 40dp
         // instruction row and its settings tap target.
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         child: _buildOcrSelectorLayout(
           leading: Container(
             width: 28,
@@ -975,11 +1165,7 @@ class _OcrPageState extends ConsumerState<OcrPage> {
               borderRadius: BorderRadius.circular(8),
             ),
             // 机器人图标，与对话页面输入框的模型标识一致
-            child: Icon(
-              Icons.smart_toy_outlined,
-              size: 16,
-              color: cs.primary,
-            ),
+            child: Icon(Icons.smart_toy_outlined, size: 16, color: cs.primary),
           ),
           label: AppLocalizations.of(context)!.ocrModelLabel,
           labelStyle: TextStyle(
@@ -1116,7 +1302,7 @@ class _OcrPageState extends ConsumerState<OcrPage> {
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.4)),
         ),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 1),
         child: _buildOcrSelectorLayout(
           leading: Container(
             width: 28,
@@ -1194,9 +1380,8 @@ class _OcrPageState extends ConsumerState<OcrPage> {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                  ...localizedOcrOutputTemplates(
-                    AppLocalizations.of(context)!,
-                  ).map((template) {
+                  ...localizedOcrOutputTemplates(AppLocalizations.of(context)!)
+                      .map((template) {
                     return DropdownMenuItem<int>(
                       value: template.selectionValue,
                       child: ConstrainedText(
@@ -1363,9 +1548,8 @@ class _OcrPageState extends ConsumerState<OcrPage> {
                         enabled: !_ocrStarting && !_isProcessing,
                         tooltip:
                             AppLocalizations.of(context)!.ocrMaxConcurrency,
-                        onSelected: (concurrency) => setState(
-                          () => _perImageConcurrency = concurrency,
-                        ),
+                        onSelected: (concurrency) =>
+                            setState(() => _perImageConcurrency = concurrency),
                         itemBuilder: (context) => [
                           PopupMenuItem(
                             value: 1,
@@ -1589,187 +1773,209 @@ class _OcrPageState extends ConsumerState<OcrPage> {
   }
 
   Widget _buildImageGrid(ColorScheme cs) {
-    if (_reorderMode) {
+    if (_showListMode) {
       return _buildReorderableList(cs);
     }
 
     final isDragging = _dragIndex != null;
 
-    return Padding(
-      padding: const EdgeInsets.all(8),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          const double spacing = 8;
-          const int crossAxisCount = 3;
-          final double totalSpacing = spacing * (crossAxisCount - 1);
-          final double itemSize =
-              (constraints.maxWidth - totalSpacing) / crossAxisCount;
-          final int itemCount = _selectedImages.length;
-          final int rowCount = itemCount == 0
-              ? 0
-              : (itemCount + crossAxisCount - 1) ~/ crossAxisCount;
-          final double totalHeight =
-              rowCount > 0 ? rowCount * itemSize + (rowCount - 1) * spacing : 0;
+    return Column(
+      children: [
+        if (_selectedImages.length > 1)
+          Padding(
+            padding: const EdgeInsets.only(top: 8, bottom: 4),
+            child: Text(
+              AppLocalizations.of(context)!.ocrLongPressToReorder,
+              style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+            ),
+          ),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                const double spacing = 8;
+                const int crossAxisCount = 3;
+                final double totalSpacing = spacing * (crossAxisCount - 1);
+                final double itemSize =
+                    (constraints.maxWidth - totalSpacing) / crossAxisCount;
+                final int itemCount = _selectedImages.length;
+                final int rowCount = itemCount == 0
+                    ? 0
+                    : (itemCount + crossAxisCount - 1) ~/ crossAxisCount;
+                final double totalHeight = rowCount > 0
+                    ? rowCount * itemSize + (rowCount - 1) * spacing
+                    : 0;
 
-          return SingleChildScrollView(
-            child: SizedBox(
-              height: totalHeight,
-              child: Stack(
-                children: List.generate(itemCount, (index) {
-                  final image = _selectedImages[index];
-                  final col = index % crossAxisCount;
-                  final row = index ~/ crossAxisCount;
-                  final left = col * (itemSize + spacing);
-                  final top = row * (itemSize + spacing);
+                return SingleChildScrollView(
+                  child: SizedBox(
+                    height: totalHeight,
+                    child: Stack(
+                      children: List.generate(itemCount, (index) {
+                        final image = _selectedImages[index];
+                        final col = index % crossAxisCount;
+                        final row = index ~/ crossAxisCount;
+                        final left = col * (itemSize + spacing);
+                        final top = row * (itemSize + spacing);
 
-                  final isThisDragging = _dragIndex == index;
-                  final isDimmed = isDragging && !isThisDragging;
-                  final isHoverTarget =
-                      _dragTargetIndex == index && !isThisDragging;
+                        final isThisDragging = _dragIndex == index;
+                        final isDimmed = isDragging && !isThisDragging;
+                        final isHoverTarget =
+                            _dragTargetIndex == index && !isThisDragging;
 
-                  // Use identity-based key (image.hashCode) so AnimatedPositioned
-                  // can track each item across reorders and animate position changes
-                  return AnimatedPositioned(
-                    duration: const Duration(milliseconds: 300),
-                    curve: Curves.easeInOut,
-                    key: ValueKey('grid_item_pos_${identityHashCode(image)}'),
-                    left: left,
-                    top: top,
-                    width: itemSize,
-                    height: itemSize,
-                    child: DragTarget<int>(
-                      key: ValueKey('drag_target_$index'),
-                      onWillAcceptWithDetails: (details) {
-                        if (details.data != index) {
-                          setState(() => _dragTargetIndex = index);
-                          return true;
-                        }
-                        return false;
-                      },
-                      onLeave: (_) {
-                        setState(() {
-                          if (_dragTargetIndex == index) {
-                            _dragTargetIndex = null;
-                          }
-                        });
-                      },
-                      onAcceptWithDetails: (details) {
-                        _onGridReorder(details.data, index);
-                      },
-                      builder: (context, candidateData, rejectedData) {
-                        final isCandidate = candidateData.isNotEmpty;
-                        return LongPressDraggable<int>(
-                          data: index,
-                          delay: const Duration(milliseconds: 300),
-                          maxSimultaneousDrags: _isImageSelectionLocked ? 0 : 1,
-                          onDragStarted: () {
-                            setState(() => _dragIndex = index);
-                          },
-                          onDraggableCanceled: (_, __) {
-                            setState(() {
-                              _dragIndex = null;
-                              _dragTargetIndex = null;
-                            });
-                          },
-                          onDragEnd: (_) {
-                            setState(() {
-                              _dragIndex = null;
-                              _dragTargetIndex = null;
-                            });
-                          },
-                          ignoringFeedbackSemantics: false,
-                          feedback: SizedBox(
-                            // Match grid item dimensions
-                            width: itemSize,
-                            height: itemSize,
-                            child: Material(
-                              elevation: 8,
-                              borderRadius: BorderRadius.circular(8),
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(8),
-                                child: Stack(
-                                  fit: StackFit.expand,
-                                  children: [
-                                    ExtendedImage.memory(
-                                      _savingImages[image] ?? image.bytes,
-                                      fit: BoxFit.cover,
-                                      width: double.infinity,
-                                      height: double.infinity,
-                                      loadStateChanged: (state) {
-                                        if (state.extendedImageLoadState ==
-                                            LoadState.failed) {
-                                          return Container(
-                                            color: cs.surfaceContainerHigh,
-                                            child: const Icon(
-                                              Icons.broken_image,
-                                              color: Colors.grey,
-                                            ),
-                                          );
-                                        }
-                                        return null;
-                                      },
-                                    ),
-                                    if (_selectedImages.length > 1)
-                                      Positioned(
-                                        bottom: 4,
-                                        left: 4,
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 6,
-                                            vertical: 2,
+                        // Use identity-based key (image.hashCode) so AnimatedPositioned
+                        // can track each item across reorders and animate position changes
+                        return AnimatedPositioned(
+                          duration: const Duration(milliseconds: 300),
+                          curve: Curves.easeInOut,
+                          key: ValueKey(
+                            'grid_item_pos_${identityHashCode(image)}',
+                          ),
+                          left: left,
+                          top: top,
+                          width: itemSize,
+                          height: itemSize,
+                          child: DragTarget<int>(
+                            key: ValueKey('drag_target_$index'),
+                            onWillAcceptWithDetails: (details) {
+                              if (details.data != index) {
+                                setState(() => _dragTargetIndex = index);
+                                return true;
+                              }
+                              return false;
+                            },
+                            onLeave: (_) {
+                              setState(() {
+                                if (_dragTargetIndex == index) {
+                                  _dragTargetIndex = null;
+                                }
+                              });
+                            },
+                            onAcceptWithDetails: (details) {
+                              _onGridReorder(details.data, index);
+                            },
+                            builder: (context, candidateData, rejectedData) {
+                              final isCandidate = candidateData.isNotEmpty;
+                              return LongPressDraggable<int>(
+                                data: index,
+                                delay: const Duration(milliseconds: 300),
+                                maxSimultaneousDrags:
+                                    _isImageSelectionLocked ? 0 : 1,
+                                onDragStarted: () {
+                                  setState(() => _dragIndex = index);
+                                },
+                                onDraggableCanceled: (_, __) {
+                                  setState(() {
+                                    _dragIndex = null;
+                                    _dragTargetIndex = null;
+                                  });
+                                },
+                                onDragEnd: (_) {
+                                  setState(() {
+                                    _dragIndex = null;
+                                    _dragTargetIndex = null;
+                                  });
+                                },
+                                ignoringFeedbackSemantics: false,
+                                feedback: SizedBox(
+                                  // Match grid item dimensions
+                                  width: itemSize,
+                                  height: itemSize,
+                                  child: Material(
+                                    elevation: 8,
+                                    borderRadius: BorderRadius.circular(8),
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(8),
+                                      child: Stack(
+                                        fit: StackFit.expand,
+                                        children: [
+                                          ExtendedImage.memory(
+                                            _savingImages[image] ?? image.bytes,
+                                            fit: BoxFit.cover,
+                                            width: double.infinity,
+                                            height: double.infinity,
+                                            loadStateChanged: (state) {
+                                              if (state
+                                                      .extendedImageLoadState ==
+                                                  LoadState.failed) {
+                                                return Container(
+                                                  color:
+                                                      cs.surfaceContainerHigh,
+                                                  child: const Icon(
+                                                    Icons.broken_image,
+                                                    color: Colors.grey,
+                                                  ),
+                                                );
+                                              }
+                                              return null;
+                                            },
                                           ),
-                                          decoration: BoxDecoration(
-                                            color: cs.primary,
-                                            borderRadius: BorderRadius.circular(
-                                              8,
+                                          if (_selectedImages.length > 1)
+                                            Positioned(
+                                              bottom: 4,
+                                              left: 4,
+                                              child: Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                  horizontal: 6,
+                                                  vertical: 2,
+                                                ),
+                                                decoration: BoxDecoration(
+                                                  color: cs.primary,
+                                                  borderRadius:
+                                                      BorderRadius.circular(8),
+                                                ),
+                                                child: Text(
+                                                  '${index + 1}',
+                                                  style: const TextStyle(
+                                                    color: Colors.white,
+                                                    fontSize: 11,
+                                                  ),
+                                                ),
+                                              ),
                                             ),
-                                          ),
-                                          child: Text(
-                                            '${index + 1}',
-                                            style: const TextStyle(
-                                              color: Colors.white,
-                                              fontSize: 11,
-                                            ),
-                                          ),
-                                        ),
+                                        ],
                                       ),
-                                  ],
+                                    ),
+                                  ),
                                 ),
-                              ),
-                            ),
-                          ),
-                          childWhenDragging: _buildDimmedPlaceholder(
-                            image,
-                            index,
-                            cs,
-                            isCandidate || isHoverTarget,
-                          ),
-                          child: IgnorePointer(
-                            ignoring: _isImageSelectionLocked,
-                            child: ImageSaveProgress(
-                                saving: _savingImages.containsKey(image),
-                                child: ImageGridItem(
-                                  previewBytes: _savingImages[image],
-                                  key: ValueKey('ocr_grid_item_$index'),
-                                  image: image,
-                                  index: index,
-                                  totalCount: _selectedImages.length,
-                                  isDimmed: isDimmed,
-                                  isHoverTarget: isCandidate || isHoverTarget,
-                                  onTap: () => _previewImage(index),
-                                  onRemove: () => _removeImage(index),
-                                )),
+                                childWhenDragging: _buildDimmedPlaceholder(
+                                  image,
+                                  index,
+                                  cs,
+                                  isCandidate || isHoverTarget,
+                                ),
+                                child: IgnorePointer(
+                                  ignoring: _isImageSelectionLocked,
+                                  child: ImageSaveProgress(
+                                    saving: _savingImages.containsKey(image),
+                                    child: ImageGridItem(
+                                      previewBytes: _savingImages[image],
+                                      key: ValueKey('ocr_grid_item_$index'),
+                                      image: image,
+                                      index: index,
+                                      totalCount: _selectedImages.length,
+                                      isDimmed: isDimmed,
+                                      isHoverTarget:
+                                          isCandidate || isHoverTarget,
+                                      onTap: () => _previewImage(index),
+                                      onRemove: () => _removeImage(index),
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
                           ),
                         );
-                      },
+                      }),
                     ),
-                  );
-                }),
-              ),
+                  ),
+                );
+              },
             ),
-          );
-        },
-      ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -1854,106 +2060,203 @@ class _OcrPageState extends ConsumerState<OcrPage> {
   Widget _buildReorderableList(ColorScheme cs) {
     return Padding(
       padding: const EdgeInsets.all(8),
-      child: Card(
-        elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: cs.primaryContainer.withValues(alpha: 0.5)),
-        ),
-        child: ReorderableListView.builder(
-          padding: const EdgeInsets.all(8),
-          buildDefaultDragHandles: false,
-          itemCount: _selectedImages.length,
-          onReorderItem: _onReorder,
-          proxyDecorator: (child, index, animation) {
-            return Material(
-              elevation: 4,
-              borderRadius: BorderRadius.circular(8),
-              color: cs.surface,
-              child: child,
-            );
-          },
-          itemBuilder: (context, index) {
-            final image = _selectedImages[index];
-            return Padding(
-              key: ValueKey('reorder_${image.hashCode}_$index'),
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(
-                children: [
-                  ReorderableDragStartListener(
-                    index: index,
-                    enabled: !_isImageSelectionLocked,
-                    child: Container(
-                      width: 36,
-                      height: 48,
-                      decoration: BoxDecoration(
-                        color: cs.primaryContainer.withValues(alpha: 0.3),
-                        borderRadius: const BorderRadius.only(
-                          topLeft: Radius.circular(8),
-                          bottomLeft: Radius.circular(8),
-                        ),
-                      ),
-                      child: Icon(
-                        Icons.drag_handle,
-                        color: cs.onSurfaceVariant,
-                        size: 20,
-                      ),
-                    ),
-                  ),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: SizedBox(
-                      width: 48,
-                      height: 48,
-                      child: ImageSaveProgress(
-                        saving: _savingImages.containsKey(image),
-                        child: ExtendedImage.memory(
-                          _savingImages[image] ?? image.bytes,
-                          fit: BoxFit.cover,
-                          width: double.infinity,
-                          height: double.infinity,
-                          loadStateChanged: (state) {
-                            if (state.extendedImageLoadState ==
-                                LoadState.failed) {
-                              return Container(
-                                color: cs.surfaceContainerHigh,
-                                child: const Icon(
-                                  Icons.broken_image,
-                                  color: Colors.grey,
-                                  size: 20,
-                                ),
-                              );
-                            }
-                            return null;
-                          },
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      AppLocalizations.of(context)!.ocrImageLabel(index + 1),
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: cs.onSurface,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    icon: Icon(Icons.close, size: 18, color: cs.error),
-                    onPressed: _isImageSelectionLocked
-                        ? null
-                        : () => _removeImage(index),
-                  ),
-                ],
+      child: Column(
+        children: [
+          if (_selectedImages.length > 1)
+            Padding(
+              padding: const EdgeInsets.only(top: 8, bottom: 4),
+              child: Text(
+                AppLocalizations.of(context)!.ocrLongPressToReorder,
+                style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
               ),
-            );
-          },
-        ),
+            ),
+          Expanded(
+            child: ReorderableListView.builder(
+              padding: const EdgeInsets.all(8),
+              buildDefaultDragHandles: false,
+              itemCount: _selectedImages.length,
+              onReorderItem: _onReorder,
+              proxyDecorator: (child, index, animation) {
+                return Material(
+                  elevation: 4,
+                  borderRadius: BorderRadius.circular(8),
+                  color: cs.surface,
+                  child: child,
+                );
+              },
+              itemBuilder: (context, index) {
+                final image = _selectedImages[index];
+                final name = image.sourceName ??
+                    AppLocalizations.of(context)!
+                        .ocrImageFileName(image.format, index + 1);
+                return Padding(
+                  key: ValueKey('reorder_${image.hashCode}_$index'),
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Container(
+                    height: 64,
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    decoration: BoxDecoration(
+                      color: cs.surfaceContainerLow,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      children: [
+                        ReorderableDragStartListener(
+                          index: index,
+                          enabled: !_isImageSelectionLocked,
+                          child: SizedBox(
+                            width: 24,
+                            height: 64,
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Container(
+                                  width: 1.5,
+                                  height: 18,
+                                  decoration: BoxDecoration(
+                                    color: cs.onSurfaceVariant.withValues(
+                                      alpha: 0.65,
+                                    ),
+                                    borderRadius: BorderRadius.circular(2),
+                                  ),
+                                ),
+                                const SizedBox(width: 3),
+                                Container(
+                                  width: 1.5,
+                                  height: 18,
+                                  decoration: BoxDecoration(
+                                    color: cs.onSurfaceVariant.withValues(
+                                      alpha: 0.65,
+                                    ),
+                                    borderRadius: BorderRadius.circular(2),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        GestureDetector(
+                          onTap: () => _previewImage(index),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(6),
+                            child: SizedBox(
+                              width: 42,
+                              height: 50,
+                              child: ImageSaveProgress(
+                                saving: _savingImages.containsKey(image),
+                                child: ExtendedImage.memory(
+                                  _savingImages[image] ?? image.bytes,
+                                  fit: BoxFit.cover,
+                                  width: double.infinity,
+                                  height: double.infinity,
+                                  loadStateChanged: (state) {
+                                    if (state.extendedImageLoadState ==
+                                        LoadState.failed) {
+                                      return Container(
+                                        color: cs.surfaceContainerHigh,
+                                        child: const Icon(
+                                          Icons.broken_image,
+                                          color: Colors.grey,
+                                          size: 20,
+                                        ),
+                                      );
+                                    }
+                                    return null;
+                                  },
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Text(
+                          '${index + 1}.',
+                          style: TextStyle(color: cs.onSurfaceVariant),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Tooltip(
+                            message: image.width == null || image.height == null
+                                ? '${image.bytes.length} B'
+                                : '${image.width} × ${image.height} · ${image.bytes.length} B',
+                            child: LayoutBuilder(builder: (context, bounds) {
+                              final style =
+                                  DefaultTextStyle.of(context).style.copyWith(
+                                        fontSize: 14,
+                                        color: cs.onSurface,
+                                        fontWeight: FontWeight.w500,
+                                      );
+                              return Text(
+                                _ellipsizeOcrFileName(
+                                    context, name, bounds.maxWidth, style),
+                                semanticsLabel: name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: style,
+                              );
+                            }),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: AppLocalizations.of(context)!.ocrRemoveImage,
+                          icon: Icon(Icons.close, size: 18, color: cs.error),
+                          onPressed: _isImageSelectionLocked
+                              ? null
+                              : () => _removeImage(index),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
+  }
+
+  String _ellipsizeOcrFileName(
+      BuildContext context, String name, double maxWidth, TextStyle style) {
+    final characters = name.characters;
+    final painter = TextPainter(
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      locale: Localizations.localeOf(context),
+      maxLines: 1,
+    );
+    bool fits(String text) {
+      painter.text = TextSpan(text: text, style: style);
+      painter.layout();
+      return painter.width <= maxWidth && !painter.didExceedMaxLines;
+    }
+
+    try {
+      if (characters.length < 2 || fits(name)) return name;
+      // Keep page numbers and the extension visible without splitting emoji.
+      final dot = name.lastIndexOf('.');
+      final suffixLength =
+          dot > 0 ? name.substring(dot).characters.length + 4 : 4;
+      String candidate(int count) {
+        final suffix = suffixLength.clamp(0, count - 1);
+        return '${characters.take(count - suffix)}…${characters.takeLast(suffix)}';
+      }
+
+      var low = 1;
+      var high = characters.length - 1;
+      while (low < high) {
+        final mid = (low + high + 1) ~/ 2;
+        if (fits(candidate(mid))) {
+          low = mid;
+        } else {
+          high = mid - 1;
+        }
+      }
+      return candidate(low);
+    } finally {
+      painter.dispose();
+    }
   }
 
   Widget _buildErrorBanner(ColorScheme cs) {
@@ -2260,19 +2563,19 @@ class _OcrPageState extends ConsumerState<OcrPage> {
     _imageImportCommitTail = cameraCommit.future;
     try {
       final picker = ImagePicker();
-      final mode = _imageImportMode;
+      final mode = _captureImportSettings();
       _beginImageImport();
       importPending = true;
       final file = await (widget.testCameraPicker?.call(
-            maxWidth: mode.maxWidth,
-            maxHeight: mode.maxHeight,
-            imageQuality: mode.imageQuality,
+            maxWidth: null,
+            maxHeight: null,
+            imageQuality: null,
           ) ??
           picker.pickImage(
             source: ImageSource.camera,
-            maxWidth: mode.maxWidth,
-            maxHeight: mode.maxHeight,
-            imageQuality: mode.imageQuality,
+            maxWidth: null,
+            maxHeight: null,
+            imageQuality: null,
           ));
       if (!mounted ||
           importGeneration != _imageImportGeneration ||
@@ -2282,8 +2585,9 @@ class _OcrPageState extends ConsumerState<OcrPage> {
 
       final bytes = await file.readAsBytes();
       if (!mounted || importGeneration != _imageImportGeneration) return;
-      final payload = await _prepareImagePayload(bytes);
+      var payload = await _prepareImagePayload(bytes);
       if (!mounted || importGeneration != _imageImportGeneration) return;
+      payload = await _applyImageImportMode(payload, mode);
 
       await previousImportCommit;
       if (!mounted || importGeneration != _imageImportGeneration) return;
@@ -2332,22 +2636,22 @@ class _OcrPageState extends ConsumerState<OcrPage> {
     final galleryCommit = Completer<void>();
     _imageImportCommitTail = galleryCommit.future;
     try {
-      final mode = _imageImportMode;
+      final mode = _captureImportSettings();
       _beginImageImport();
       importPending = true;
       // 原生移动端打开应用内相册选择器，
       // 桌面端打开文件选择器并定位到系统"图片"目录
       final files = await (widget.testGalleryPicker?.call(
-            maxWidth: mode.maxWidth,
-            maxHeight: mode.maxHeight,
-            imageQuality: mode.imageQuality,
+            maxWidth: null,
+            maxHeight: null,
+            imageQuality: null,
           ) ??
           pickGalleryMedia(
             GalleryMediaKind.image,
             context: context,
-            imageQuality: mode.imageQuality,
-            maxWidth: mode.maxWidth,
-            maxHeight: mode.maxHeight,
+            imageQuality: null,
+            maxWidth: null,
+            maxHeight: null,
           ));
       if (!mounted ||
           importGeneration != _imageImportGeneration ||
@@ -2367,17 +2671,9 @@ class _OcrPageState extends ConsumerState<OcrPage> {
           if (!mounted || importGeneration != _imageImportGeneration) return;
           var payload = await _prepareImagePayload(bytes);
           if (!mounted || importGeneration != _imageImportGeneration) return;
-          if (!SystemPickDirectories.isMobile &&
-              mode == OcrImageImportMode.standard) {
-            payload = await applyOcrImageImportQuality(
-              payload,
-              maxWidth: mode.maxWidth,
-              maxHeight: mode.maxHeight,
-              imageQuality: mode.imageQuality,
-            );
-            if (!mounted || importGeneration != _imageImportGeneration) {
-              return;
-            }
+          payload = await _applyImageImportMode(payload, mode);
+          if (!mounted || importGeneration != _imageImportGeneration) {
+            return;
           }
           newImages.add(
             SelectedImage.fromPayload(payload: payload, sourceName: file.name),
@@ -2450,7 +2746,7 @@ class _OcrPageState extends ConsumerState<OcrPage> {
           importGeneration != _imageImportGeneration) {
         return;
       }
-      final mode = _imageImportMode;
+      final mode = _captureImportSettings();
       _beginImageImport();
       importPending = true;
       await previousImportCommit;
@@ -2492,7 +2788,7 @@ class _OcrPageState extends ConsumerState<OcrPage> {
   Future<bool> _handleSelectedImage(
     String fileName,
     Uint8List data, {
-    required OcrImageImportMode mode,
+    required ({double dimension, int quality})? mode,
     required int importGeneration,
   }) async {
     if (!mounted || importGeneration != _imageImportGeneration) return false;
@@ -2503,16 +2799,9 @@ class _OcrPageState extends ConsumerState<OcrPage> {
       if (!mounted || importGeneration != _imageImportGeneration) {
         return false;
       }
-      if (mode == OcrImageImportMode.standard) {
-        payload = await applyOcrImageImportQuality(
-          payload,
-          maxWidth: mode.maxWidth,
-          maxHeight: mode.maxHeight,
-          imageQuality: mode.imageQuality,
-        );
-        if (!mounted || importGeneration != _imageImportGeneration) {
-          return false;
-        }
+      payload = await _applyImageImportMode(payload, mode);
+      if (!mounted || importGeneration != _imageImportGeneration) {
+        return false;
       }
       setState(() {
         _selectedImages.add(
@@ -2587,7 +2876,9 @@ class _OcrPageState extends ConsumerState<OcrPage> {
     final result = await showDialog<({ImageEditAction action, int index})>(
       context: context,
       builder: (_) => _OcrPreviewDialog(
-          images: available, initialIndex: available.indexOf(tapped)),
+        images: available,
+        initialIndex: available.indexOf(tapped),
+      ),
     );
 
     if (result == null || !mounted) return;
@@ -2599,8 +2890,10 @@ class _OcrPageState extends ConsumerState<OcrPage> {
         context,
         action: result.action,
         imageBytes: currentImage.bytes,
-        fileName:
-            strings.ocrImageFileName(currentImage.format, editedIndex + 1),
+        fileName: strings.ocrImageFileName(
+          currentImage.format,
+          editedIndex + 1,
+        ),
         onSaving: () =>
             setState(() => _savingImages[currentImage] = currentImage.bytes),
       );
@@ -2715,6 +3008,9 @@ class _OcrPageState extends ConsumerState<OcrPage> {
           ),
           FilledButton(
             key: const Key('ocr_confirm_clear'),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+            ),
             onPressed: () => Navigator.of(dialogContext).pop(true),
             child: ConstrainedText(
               imageCountUnknown
@@ -2764,17 +3060,20 @@ class _OcrPageState extends ConsumerState<OcrPage> {
     List<SelectedImage> images,
   ) async {
     final budgetBytes = config.requestSizeBudgetBytes;
-    final imageBytesList =
-        images.map((image) => (image.bytes, image.format)).toList();
     final reusablePageIndices = _retryPageOutcomes
         .where((outcome) => outcome.canReuseResult)
         .map((outcome) => outcome.imageIndex)
         .toSet();
+    var attemptedLosslessCompaction = false;
+    var appliedSmallerCopies = false;
     while (mounted) {
+      final imageBytesList =
+          images.map((image) => (image.bytes, image.format)).toList();
       final service = OcrService(
         config: config.copyWith(requestSizeBudgetBytes: budgetBytes),
       );
       late final int encodedBytes;
+      final overBudgetPageIndices = <int>{};
       try {
         final requestSizes = _batchMode == OcrBatchMode.joint
             ? [service.encodedRequestSizeBytes(imageBytesList: imageBytesList)]
@@ -2785,6 +3084,15 @@ class _OcrPageState extends ConsumerState<OcrPage> {
                       imageBytesList: [imageBytesList[index]],
                     ),
               ];
+        if (_batchMode == OcrBatchMode.perImage) {
+          var sizeIndex = 0;
+          for (var index = 0; index < imageBytesList.length; index++) {
+            if (reusablePageIndices.contains(index)) continue;
+            if (requestSizes[sizeIndex++] > budgetBytes) {
+              overBudgetPageIndices.add(index);
+            }
+          }
+        }
         encodedBytes = requestSizes.fold<int>(
           0,
           (largest, size) => size > largest ? size : largest,
@@ -2805,25 +3113,106 @@ class _OcrPageState extends ConsumerState<OcrPage> {
       }
 
       if (encodedBytes <= budgetBytes) return budgetBytes;
-      final switchToPerImage = await _showRequestSizeLimitDialog(
+      if (!attemptedLosslessCompaction &&
+          _imageImportMode == OcrImageImportMode.automatic) {
+        attemptedLosslessCompaction = true;
+        var compactedAny = false;
+        for (var index = 0; index < images.length; index++) {
+          if (reusablePageIndices.contains(index) ||
+              (_batchMode == OcrBatchMode.perImage &&
+                  !overBudgetPageIndices.contains(index))) continue;
+          final image = images[index];
+          OcrImagePayload compacted;
+          try {
+            compacted = await compactOcrImagePayloadLosslessly(
+              OcrImagePayload(
+                bytes: image.bytes,
+                format: image.format,
+                width: image.width ?? 1,
+                height: image.height ?? 1,
+              ),
+            );
+          } catch (error) {
+            if (!mounted) return null;
+            debugPrint(
+              '[OCR] Lossless image compaction failed: ${error.runtimeType}',
+            );
+            break;
+          }
+          if (!mounted) return null;
+          if (compacted.bytes.length < image.bytes.length) {
+            images[index] = SelectedImage.fromPayload(
+              payload: compacted,
+              sourceName: image.sourceName,
+            );
+            compactedAny = true;
+          }
+        }
+        if (compactedAny) continue;
+      }
+      final action = await _showRequestSizeLimitDialog(
         encodedBytes: encodedBytes,
         budgetBytes: budgetBytes,
         canSwitchToPerImage: _batchMode == OcrBatchMode.joint &&
             images.length > 1 &&
             !_hasReusablePageResults,
+        canShrink: !appliedSmallerCopies,
       );
       if (!mounted) return null;
-      if (switchToPerImage != true) {
+      if (action == 'shrink') {
+        appliedSmallerCopies = true;
+        for (var index = 0; index < images.length; index++) {
+          if (reusablePageIndices.contains(index) ||
+              (_batchMode == OcrBatchMode.perImage &&
+                  !overBudgetPageIndices.contains(index))) continue;
+          final image = images[index];
+          OcrImagePayload smaller;
+          try {
+            smaller = await applyOcrImageImportQuality(
+              OcrImagePayload(
+                bytes: image.bytes,
+                format: image.format,
+                width: image.width ?? 1,
+                height: image.height ?? 1,
+              ),
+              maxWidth: 2048,
+              maxHeight: 2048,
+              imageQuality: 90,
+            );
+          } catch (error) {
+            if (!mounted) return null;
+            setState(
+              () => _errorMessage =
+                  AppLocalizations.of(context)!.ocrRequestCheckFailed,
+            );
+            debugPrint(
+              '[OCR] Smaller image copy creation failed: ${error.runtimeType}',
+            );
+            return null;
+          }
+          if (!mounted) return null;
+          if (smaller.bytes.length >= image.bytes.length) continue;
+          images[index] = SelectedImage.fromPayload(
+            payload: smaller,
+            sourceName: image.sourceName,
+          );
+        }
+        continue;
+      }
+      if (action == 'per_image') {
+        setState(() {
+          _batchMode = OcrBatchMode.perImage;
+          _errorMessage = null;
+        });
+        continue;
+      }
+      {
         setState(
           () => _errorMessage =
               AppLocalizations.of(context)!.ocrCancelledAdjustAndRetry,
         );
         return null;
       }
-      setState(() {
-        _batchMode = OcrBatchMode.perImage;
-        _errorMessage = null;
-      });
     }
     return null;
   }
@@ -2852,12 +3241,13 @@ class _OcrPageState extends ConsumerState<OcrPage> {
     );
   }
 
-  Future<bool?> _showRequestSizeLimitDialog({
+  Future<String?> _showRequestSizeLimitDialog({
     required int encodedBytes,
     required int budgetBytes,
     required bool canSwitchToPerImage,
+    required bool canShrink,
   }) async {
-    return await showDialog<bool>(
+    return await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: ConstrainedText(
@@ -2884,7 +3274,7 @@ class _OcrPageState extends ConsumerState<OcrPage> {
             TextButton(
               key: const Key('ocr_switch_to_per_image'),
               onPressed: () {
-                Navigator.pop(dialogContext, true);
+                Navigator.pop(dialogContext, 'per_image');
               },
               child: ConstrainedText(
                 AppLocalizations.of(context)!.ocrUsePerImageMode,
@@ -2893,7 +3283,17 @@ class _OcrPageState extends ConsumerState<OcrPage> {
               ),
             ),
           TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
+            key: const Key('ocr_shrink_copies_and_retry'),
+            onPressed:
+                canShrink ? () => Navigator.pop(dialogContext, 'shrink') : null,
+            child: ConstrainedText(
+              AppLocalizations.of(context)!.ocrShrinkCopiesAndRetry,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
             child: ConstrainedText(
               AppLocalizations.of(context)!.ocrGotIt,
               maxLines: 1,

@@ -17,10 +17,14 @@ extension OpenAICompatibleChatProviderExt on OpenAICompatibleChatProvider {
     Map<String, dynamic>? extraParams,
     String? system,
     bool reasoning = false,
-    String reasoningEffort = 'medium',
+    String reasoningEffort = '',
   }) {
+    final params = extraParams ?? const <String, dynamic>{};
     if (endpointType == 'responses') {
-      return {
+      final reasoningParams = <String, dynamic>{
+        if (reasoning && reasoningEffort.isNotEmpty) 'effort': reasoningEffort,
+      };
+      final body = <String, dynamic>{
         'model': model ?? defaultParams['model'],
         'input': messages,
         if (system != null && system.isNotEmpty) 'instructions': system,
@@ -28,10 +32,21 @@ extension OpenAICompatibleChatProviderExt on OpenAICompatibleChatProvider {
         if (temperature != null) 'temperature': temperature,
         'stream': stream,
         if (tools != null && tools.isNotEmpty) 'tools': tools,
-        if (reasoning)
-          'reasoning': {'effort': reasoningEffort, 'summary': 'auto'},
-        if (extraParams != null) ...extraParams,
+        if (reasoningParams.isNotEmpty) 'reasoning': reasoningParams,
       };
+      for (final entry in params.entries) {
+        if (entry.key == 'reasoning' &&
+            entry.value is Map &&
+            body['reasoning'] is Map) {
+          body['reasoning'] = {
+            ...(body['reasoning'] as Map),
+            ...Map<String, dynamic>.from(entry.value as Map),
+          };
+        } else {
+          body[entry.key] = entry.value;
+        }
+      }
+      return body;
     }
     return {
       'model': model ?? defaultParams['model'],
@@ -40,7 +55,9 @@ extension OpenAICompatibleChatProviderExt on OpenAICompatibleChatProvider {
       if (temperature != null) 'temperature': temperature,
       'stream': stream,
       if (tools != null && tools.isNotEmpty) 'tools': tools,
-      if (extraParams != null) ...extraParams,
+      if (reasoning && reasoningEffort.isNotEmpty)
+        'reasoning_effort': reasoningEffort,
+      ...params,
     };
   }
 

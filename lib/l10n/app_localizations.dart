@@ -949,6 +949,54 @@ abstract class AppLocalizations {
   /// **'Image quality settings'**
   String get ocrImageQualitySettings;
 
+  /// No description provided for @ocrImageQualityAutomatic.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic · lossless first'**
+  String get ocrImageQualityAutomatic;
+
+  /// No description provided for @ocrImageQualityCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom…'**
+  String get ocrImageQualityCustom;
+
+  /// No description provided for @ocrImageCustomDimension.
+  ///
+  /// In en, this message translates to:
+  /// **'Maximum edge (pixels)'**
+  String get ocrImageCustomDimension;
+
+  /// No description provided for @ocrImageCustomQuality.
+  ///
+  /// In en, this message translates to:
+  /// **'Compression quality'**
+  String get ocrImageCustomQuality;
+
+  /// No description provided for @ocrImageCustomProcessingHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Adjust the maximum edge and compression quality'**
+  String get ocrImageCustomProcessingHint;
+
+  /// No description provided for @ocrImageQualityNewImportsOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Applies to newly imported images only'**
+  String get ocrImageQualityNewImportsOnly;
+
+  /// No description provided for @ocrImageProcessingDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Default image processing'**
+  String get ocrImageProcessingDefault;
+
+  /// No description provided for @ocrImageProcessingFollowProvider.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow provider default'**
+  String get ocrImageProcessingFollowProvider;
+
   /// No description provided for @ocrImageQualityStandard.
   ///
   /// In en, this message translates to:
@@ -985,11 +1033,35 @@ abstract class AppLocalizations {
   /// **'Reorder'**
   String get ocrReorderAction;
 
+  /// No description provided for @ocrListView.
+  ///
+  /// In en, this message translates to:
+  /// **'List view'**
+  String get ocrListView;
+
+  /// No description provided for @ocrGridView.
+  ///
+  /// In en, this message translates to:
+  /// **'Grid view'**
+  String get ocrGridView;
+
+  /// No description provided for @ocrLongPressToReorder.
+  ///
+  /// In en, this message translates to:
+  /// **'Long press and drag to reorder'**
+  String get ocrLongPressToReorder;
+
   /// No description provided for @ocrClearAction.
   ///
   /// In en, this message translates to:
   /// **'Clear'**
   String get ocrClearAction;
+
+  /// No description provided for @ocrRemoveImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove image'**
+  String get ocrRemoveImage;
 
   /// No description provided for @ocrLegacyModelHint.
   ///
@@ -1374,6 +1446,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Adjust the request size in provider defaults or model overrides, or choose a different image quality. After changing quality, clear and import the images again.'**
   String get ocrRequestSizeHelp;
+
+  /// No description provided for @ocrShrinkCopiesAndRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Create smaller copies and retry'**
+  String get ocrShrinkCopiesAndRetry;
 
   /// No description provided for @ocrUsePerImageMode.
   ///
@@ -1897,6 +1975,60 @@ abstract class AppLocalizations {
   /// **'Download complete'**
   String get updateDownloadComplete;
 
+  /// No description provided for @appUpdateReadyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update ready'**
+  String get appUpdateReadyTitle;
+
+  /// No description provided for @appUpdateFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update failed'**
+  String get appUpdateFailedTitle;
+
+  /// No description provided for @appUpdateVerificationFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update verification failed'**
+  String get appUpdateVerificationFailedTitle;
+
+  /// No description provided for @appUpdateVerificationRetryAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Download again'**
+  String get appUpdateVerificationRetryAction;
+
+  /// No description provided for @appUpdateVerificationFailedStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Update verification failed'**
+  String get appUpdateVerificationFailedStatus;
+
+  /// No description provided for @appUpdateOpenAction.
+  ///
+  /// In en, this message translates to:
+  /// **'View update'**
+  String get appUpdateOpenAction;
+
+  /// No description provided for @appUpdateRetryAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry download'**
+  String get appUpdateRetryAction;
+
+  /// No description provided for @appUpdateReadyStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready to install'**
+  String get appUpdateReadyStatus;
+
+  /// No description provided for @appUpdateFailedStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Download failed'**
+  String get appUpdateFailedStatus;
+
   /// No description provided for @updateClose.
   ///
   /// In en, this message translates to:
@@ -1942,7 +2074,7 @@ abstract class AppLocalizations {
   /// No description provided for @updateNow.
   ///
   /// In en, this message translates to:
-  /// **'Update now'**
+  /// **'Download update'**
   String get updateNow;
 
   /// No description provided for @updatePreviewBadge.
@@ -1968,6 +2100,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Downloading update…'**
   String get updateDownloading;
+
+  /// No description provided for @updateVerifying.
+  ///
+  /// In en, this message translates to:
+  /// **'Verifying update…'**
+  String get updateVerifying;
 
   /// No description provided for @updateCancelDownload.
   ///

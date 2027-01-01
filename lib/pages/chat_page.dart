@@ -40,7 +40,8 @@ import '../models/chat_event.dart';
 import '../models/chat_message.dart';
 import '../models/message_block.dart' show ErrorBlock, ToolCallBlock;
 import '../models/tool_call.dart' show ToolCallData;
-import '../models/assistant.dart' show Assistant;
+import '../models/assistant.dart' show Assistant, AssistantSettings;
+import '../services/chat_parameter_state.dart';
 import '../services/app_log_service.dart';
 import '../services/chat_adapter.dart';
 import '../providers/conversation_provider.dart';
@@ -170,6 +171,8 @@ List<ChatMessage> mergeStreamingHistory(
 
 class _ChatPageState extends ConsumerState<ChatPage>
     with WidgetsBindingObserver {
+  final _parameterEdits = ChatParameterEdits();
+  SharedPreferences? _parameterPrefs;
   ({String conversationId, String messageId})? _pendingReplyRead;
   final Object _visibleConversationOwner = Object();
   late final VisibleChatConversationOwnersNotifier _visibleConversationOwners;
@@ -732,8 +735,6 @@ class _ChatPageState extends ConsumerState<ChatPage>
     // Re-run the model restore chain when the assistant list finishes
     // loading (rules: assistant default / first model fallback).
     _registerAssistantListener();
-    // Auto-save reasoning settings when they change (per-model persistence).
-    _registerReasoningListeners();
 
     final adapterConfigured = _adapter.isConfigured;
     final controller = _controller;

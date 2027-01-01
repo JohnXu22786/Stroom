@@ -504,6 +504,32 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ocrImageQualitySettings => 'Image quality settings';
 
   @override
+  String get ocrImageQualityAutomatic => 'Automatic · lossless first';
+
+  @override
+  String get ocrImageQualityCustom => 'Custom…';
+
+  @override
+  String get ocrImageCustomDimension => 'Maximum edge (pixels)';
+
+  @override
+  String get ocrImageCustomQuality => 'Compression quality';
+
+  @override
+  String get ocrImageCustomProcessingHint =>
+      'Adjust the maximum edge and compression quality';
+
+  @override
+  String get ocrImageQualityNewImportsOnly =>
+      'Applies to newly imported images only';
+
+  @override
+  String get ocrImageProcessingDefault => 'Default image processing';
+
+  @override
+  String get ocrImageProcessingFollowProvider => 'Follow provider default';
+
+  @override
   String get ocrImageQualityStandard => 'Standard quality';
 
   @override
@@ -523,7 +549,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ocrReorderAction => 'Reorder';
 
   @override
+  String get ocrListView => 'List view';
+
+  @override
+  String get ocrGridView => 'Grid view';
+
+  @override
+  String get ocrLongPressToReorder => 'Long press and drag to reorder';
+
+  @override
   String get ocrClearAction => 'Clear';
+
+  @override
+  String get ocrRemoveImage => 'Remove image';
 
   @override
   String ocrLegacyModelHint(Object modelId) {
@@ -783,6 +821,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get ocrRequestSizeHelp =>
       'Adjust the request size in provider defaults or model overrides, or choose a different image quality. After changing quality, clear and import the images again.';
+
+  @override
+  String get ocrShrinkCopiesAndRetry => 'Create smaller copies and retry';
 
   @override
   String get ocrUsePerImageMode => 'Use per-image recognition';
@@ -1094,6 +1135,33 @@ class AppLocalizationsEn extends AppLocalizations {
   String get updateDownloadComplete => 'Download complete';
 
   @override
+  String get appUpdateReadyTitle => 'Update ready';
+
+  @override
+  String get appUpdateFailedTitle => 'Update failed';
+
+  @override
+  String get appUpdateVerificationFailedTitle => 'Update verification failed';
+
+  @override
+  String get appUpdateVerificationRetryAction => 'Download again';
+
+  @override
+  String get appUpdateVerificationFailedStatus => 'Update verification failed';
+
+  @override
+  String get appUpdateOpenAction => 'View update';
+
+  @override
+  String get appUpdateRetryAction => 'Retry download';
+
+  @override
+  String get appUpdateReadyStatus => 'Ready to install';
+
+  @override
+  String get appUpdateFailedStatus => 'Download failed';
+
+  @override
   String get updateClose => 'Close';
 
   @override
@@ -1115,7 +1183,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get updateOpenBrowser => 'Download in browser';
 
   @override
-  String get updateNow => 'Update now';
+  String get updateNow => 'Download update';
 
   @override
   String get updatePreviewBadge => 'Preview';
@@ -1128,6 +1196,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get updateDownloading => 'Downloading update…';
+
+  @override
+  String get updateVerifying => 'Verifying update…';
 
   @override
   String get updateCancelDownload => 'Cancel download';
@@ -13398,6 +13469,32 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   String get ocrImageQualitySettings => 'Image quality settings';
 
   @override
+  String get ocrImageQualityAutomatic => 'Automatic · lossless first';
+
+  @override
+  String get ocrImageQualityCustom => 'Custom…';
+
+  @override
+  String get ocrImageCustomDimension => 'Maximum edge (pixels)';
+
+  @override
+  String get ocrImageCustomQuality => 'Compression quality';
+
+  @override
+  String get ocrImageCustomProcessingHint =>
+      'Adjust the maximum edge and compression quality';
+
+  @override
+  String get ocrImageQualityNewImportsOnly =>
+      'Applies to newly imported images only';
+
+  @override
+  String get ocrImageProcessingDefault => 'Default image processing';
+
+  @override
+  String get ocrImageProcessingFollowProvider => 'Follow provider default';
+
+  @override
   String get ocrImageQualityStandard => 'Standard quality';
 
   @override
@@ -13417,7 +13514,19 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   String get ocrReorderAction => 'Reorder';
 
   @override
+  String get ocrListView => 'List view';
+
+  @override
+  String get ocrGridView => 'Grid view';
+
+  @override
+  String get ocrLongPressToReorder => 'Long press and drag to reorder';
+
+  @override
   String get ocrClearAction => 'Clear';
+
+  @override
+  String get ocrRemoveImage => 'Remove image';
 
   @override
   String ocrLegacyModelHint(Object modelId) {
@@ -13677,6 +13786,9 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   @override
   String get ocrRequestSizeHelp =>
       'Adjust the request size in provider defaults or model overrides, or choose a different image quality. After changing quality, clear and import the images again.';
+
+  @override
+  String get ocrShrinkCopiesAndRetry => 'Create smaller copies and retry';
 
   @override
   String get ocrUsePerImageMode => 'Use per-image recognition';
@@ -13988,6 +14100,15 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   String get updateDownloadComplete => 'Download complete';
 
   @override
+  String get appUpdateVerificationFailedTitle => 'Update verification failed';
+
+  @override
+  String get appUpdateVerificationRetryAction => 'Download again';
+
+  @override
+  String get appUpdateVerificationFailedStatus => 'Update verification failed';
+
+  @override
   String get updateClose => 'Close';
 
   @override
@@ -14009,7 +14130,7 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   String get updateOpenBrowser => 'Download in browser';
 
   @override
-  String get updateNow => 'Update now';
+  String get updateNow => 'Download update';
 
   @override
   String get updatePreviewBadge => 'Preview';
@@ -14022,6 +14143,9 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
 
   @override
   String get updateDownloading => 'Downloading update…';
+
+  @override
+  String get updateVerifying => 'Verifying update…';
 
   @override
   String get updateCancelDownload => 'Cancel download';

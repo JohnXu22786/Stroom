@@ -1,6 +1,12 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:stroom/anki/apkg/apkg_importer.dart';
+import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/services/app_log_service.dart';
+import 'package:stroom/services/backup_service.dart';
 import 'package:stroom/services/operation_log.dart';
 
 void main() {
@@ -63,8 +69,67 @@ void main() {
     expect(lines.last, contains('[ERROR]'));
   });
 
+  test('data operation labels remain fixed and error details stay private',
+      () async {
+    final operation = OperationLog.start(
+      OperationLogModule.anki,
+      OperationLogAction.ankiImport,
+    );
+    operation.debug(OperationLogStage.validating);
+    operation.fail(StateError('/private/path/collection.anki2'));
+    await Future<void>.delayed(Duration.zero);
+
+    expect(lines, hasLength(3));
+    expect(lines.first, contains('module=anki operation=ankiImport'));
+    expect(lines[1], contains('stage=validating'));
+    expect(lines.last, contains('result=failure'));
+    expect(lines.last, contains('error=state'));
+    expect(lines.join('\n'), isNot(contains('/private/path/collection.anki2')));
+  });
+
+  test('APKG importer logs a real failure without its source path', () async {
+    const privatePath = '/private/path/import.canary.apkg';
+    await expectLater(
+      AnkiApkgImporter.import(privatePath),
+      throwsA(isA<Exception>()),
+    );
+    await Future<void>.delayed(Duration.zero);
+
+    expect(lines.first, contains('module=anki operation=ankiImport'));
+    expect(lines.last, contains('result=failure'));
+    expect(lines.join('\n'), isNot(contains(privatePath)));
+  });
+
+  test('provider persistence logs a real successful write', () async {
+    // ignore: invalid_use_of_visible_for_testing_member
+    SharedPreferences.setMockInitialValues({});
+    final notifier = ProviderEntriesNotifier();
+    await notifier.load();
+    await notifier.addFirst(ProviderEntry(name: 'local-test'));
+    await Future<void>.delayed(Duration.zero);
+
+    expect(lines.any((line) => line.contains('module=storage')), isTrue);
+    expect(lines.join('\n'), contains('operation=providerPersist'));
+    expect(lines.join('\n'), contains('result=success'));
+    expect(lines.join('\n'), isNot(contains('local-test')));
+  });
+
+  test('backup restore logs a real failure without its archive path', () async {
+    final root = await Directory.systemTemp.createTemp('restore-log-test-');
+    addTearDown(() => root.delete(recursive: true));
+    final privatePath = '${root.path}/restore.canary.zip';
+
+    await expectLater(
+        BackupService.restoreBackup(privatePath), throwsA(anything));
+    await Future<void>.delayed(Duration.zero);
+
+    expect(lines.first, contains('module=backup operation=restore'));
+    expect(lines.last, contains('result=failure'));
+    expect(lines.last, isNot(contains(privatePath)));
+  });
+
   test(
-    'throttles repeated events per operation and preserves concurrent events',
+    'throttles repeated events across operations and preserves start events',
     () async {
       final first = OperationLog.start(
         OperationLogModule.backup,
@@ -81,7 +146,7 @@ void main() {
 
       final retryEvents = lines.where((line) => line.contains('stage=retry'));
       expect(lines.where((line) => line.contains('stage=start')), hasLength(2));
-      expect(retryEvents, hasLength(2));
+      expect(retryEvents, hasLength(1));
       expect(retryEvents.every((line) => line.contains('[WARN]')), isTrue);
     },
   );

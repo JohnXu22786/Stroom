@@ -1,4 +1,5 @@
 import 'package:uuid/uuid.dart';
+import 'tts_models.dart' show ReasoningParam;
 
 // ============================================================================
 // Custom parameter — user-defined model parameters
@@ -52,6 +53,7 @@ class AssistantSettings {
   final int? seed;
   final bool enableSeed;
   final List<CustomParameter> customParameters;
+  final List<ReasoningParam> reasoningParams;
 
   /// Sparse per-parameter overrides. Missing fields inherit from the model.
   /// The map is intentionally kept opaque here so older assistant files can
@@ -78,6 +80,7 @@ class AssistantSettings {
     this.seed,
     this.enableSeed = false,
     this.customParameters = const [],
+    this.reasoningParams = const [],
     this.llmParamOverrides = const {},
   });
 
@@ -103,6 +106,8 @@ class AssistantSettings {
         if (seed != null) 'seed': seed,
         'enableSeed': enableSeed,
         'customParameters': customParameters.map((p) => p.toMap()).toList(),
+        if (reasoningParams.isNotEmpty)
+          'reasoningParams': reasoningParams.map((p) => p.toMap()).toList(),
         if (llmParamOverrides.isNotEmpty)
           'llmParamOverrides': llmParamOverrides,
       };
@@ -137,6 +142,12 @@ class AssistantSettings {
                     CustomParameter.fromMap(Map<String, dynamic>.from(e)))
                 .toList() ??
             [],
+        reasoningParams: (map['reasoningParams'] as List?)
+                ?.whereType<Map>()
+                .map(
+                    (p) => ReasoningParam.fromMap(Map<String, dynamic>.from(p)))
+                .toList() ??
+            const [],
         llmParamOverrides: (map['llmParamOverrides'] as Map?)?.map(
               (key, value) => MapEntry(
                 key.toString(),
@@ -167,6 +178,7 @@ class AssistantSettings {
     bool clearSeed = false,
     bool? enableSeed,
     List<CustomParameter>? customParameters,
+    List<ReasoningParam>? reasoningParams,
     Map<String, Map<String, dynamic>>? llmParamOverrides,
   }) =>
       AssistantSettings(
@@ -192,6 +204,7 @@ class AssistantSettings {
         seed: clearSeed ? null : seed ?? this.seed,
         enableSeed: enableSeed ?? this.enableSeed,
         customParameters: customParameters ?? this.customParameters,
+        reasoningParams: reasoningParams ?? this.reasoningParams,
         llmParamOverrides: llmParamOverrides ?? this.llmParamOverrides,
       );
 }
