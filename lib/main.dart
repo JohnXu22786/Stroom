@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart' as ffi;
 import 'services/app_log_service.dart';
 import 'services/asr_retry_storage.dart';
 import 'services/bundled_asset_licenses.dart';
@@ -245,6 +247,13 @@ Widget buildStartupAppRoot([Future<bool>? initializationComplete]) =>
       child: StartupApp(initializationComplete: initializationComplete),
     );
 
+// Linux has no sqflite plugin to register the factory before startup checks.
+void initializeLinuxDatabase() {
+  if (kIsWeb || !Platform.isLinux) return;
+  ffi.sqfliteFfiInit();
+  ffi.databaseFactory = ffi.databaseFactoryFfi;
+}
+
 Future<void> main() async {
   final startupClock = Stopwatch()..start();
   // 初始化全局错误处理（必须在 runApp 之前）
@@ -255,6 +264,7 @@ Future<void> main() async {
       Completer<bool>? startupInitialization;
       try {
         WidgetsFlutterBinding.ensureInitialized();
+        initializeLinuxDatabase();
         if (!kIsWeb && defaultTargetPlatform == TargetPlatform.macOS) {
           MacOSMenuService.installPlatformHandler();
         }

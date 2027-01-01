@@ -51,6 +51,7 @@ dependencies:
   get_thumbnail_video: ^0.7.3
   mime: ^2.1.0
   sqflite: ^2.4.5
+  sqflite_common_ffi: ^2.4.4
   audio_waveforms: ^2.0.2
 
   # Chat UI
@@ -119,16 +120,15 @@ dev_dependencies:
   shared_preferences_platform_interface: ^2.4.2
   cross_file: ^0.3.5+5
   file_picker_platform_interface: ^4.2.0
-  # Run collection sync integration tests against real SQLite transactions.
-  sqflite_common_ffi: ^2.4.4
 
-# sqflite_common_ffi is used only by tests. Use Ubuntu's SQLite library there
-# so Linux CI does not depend on downloading sqlite3's GitHub release asset.
+# Linux bundles the system SQLite library. Other targets keep their native
+# plugins and should not download additional SQLite binaries for this hook.
 hooks:
   user_defines:
     sqlite3:
-      source:
-        linux: system
+      source: system
+      name:
+        windows: winsqlite3
 
 dependency_overrides:
   # Project-maintained 6.3.1 Android plugin patch: do not hold a CPU wake lock
