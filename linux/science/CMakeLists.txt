@@ -52,6 +52,11 @@ endif()
 set(CMAKE_POLICY_DEFAULT_CMP0077 NEW)
 set(BUILD_SHARED_LIBS OFF)
 add_subdirectory("${science_qjs_SOURCE_DIR}" quickjs EXCLUDE_FROM_ALL)
+# quickjs-ng enables -Werror; newer Clang releases warn about a qualifier cast
+# in its vendored source. Keep third-party warnings non-fatal for the host toolchain.
+if(NOT MSVC AND TARGET qjs)
+  target_compile_options(qjs PRIVATE -Wno-error)
+endif()
 set(WAMR_ROOT_DIR "${science_wamr_SOURCE_DIR}")
 set(WAMR_BUILD_PLATFORM linux)
 set(WAMR_BUILD_TARGET "${science_wamr_target}")
