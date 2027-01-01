@@ -212,21 +212,49 @@ const probeTimer = setInterval(() => {
         expect(ready(), isTrue, reason: reason);
       }
 
-      Future<List<dynamic>> search(String query) async {
+      Future<List<dynamic>> search(
+        String query, {
+        String? messageId,
+        int? occurrence,
+        bool requireCurrentMatchVisible = false,
+      }) async {
         events.clear();
-        key.currentState!.send({'type': 'search', 'query': query});
+        key.currentState!.send({
+          'type': 'search',
+          'query': query,
+          if (messageId != null) 'messageId': messageId,
+          if (occurrence != null) 'occurrence': occurrence,
+        });
         await waitFor(
           () => events.any(
             (e) => e['type'] == 'searchResults' && e['query'] == query,
           ),
           'The native document must return search results for $query',
         );
-        return events.lastWhere(
+        final result = events.lastWhere(
           (e) => e['type'] == 'searchResults' && e['query'] == query,
-        )['matches'] as List<dynamic>;
+        );
+        if (requireCurrentMatchVisible) {
+          expect(
+            result['currentMatchVisible'],
+            isTrue,
+            reason:
+                'The current search match must be visible in the transcript',
+          );
+        }
+        return result['matches'] as List<dynamic>;
       }
 
       debugPrint('DSH native smoke: mounting DSH document');
+      final longResponse = '''# Native smoke
+
+Top of long response: scroll-target-top.
+
+${List.generate(80, (index) => 'Paragraph ${index + 1}: long response scrolling keeps the rendered message available while the conversation moves away from and back to this answer.').join('\n\n')}
+
+Bottom of long response: scroll-target-bottom.
+
+''';
       const richMessage = '''# Native smoke
 
 This **formatted paragraph** has a [link](https://example.com).
@@ -293,6 +321,32 @@ final nativeValue = 1;
       expect(await search('status'), isEmpty);
       expect(await search('formatted paragraph'), isEmpty);
       debugPrint('DSH native smoke: conversation snapshot replacement passed');
+
+      await tester.pumpWidget(render(longResponse));
+      await tester.pump();
+      expect(
+        (await search(
+          'scroll-target-bottom',
+          messageId: 'assistant-1',
+          occurrence: 0,
+          requireCurrentMatchVisible: true,
+        ))
+            .single['messageId'],
+        'assistant-1',
+      );
+      expect(
+        (await search(
+          'scroll-target-top',
+          messageId: 'assistant-1',
+          occurrence: 0,
+          requireCurrentMatchVisible: true,
+        ))
+            .single['messageId'],
+        'assistant-1',
+      );
+      debugPrint(
+        'DSH native smoke: long-response top/bottom navigation passed',
+      );
       expect(tester.takeException(), isNull);
       debugPrint('DSH native smoke: disposing document');
       await tester.pumpWidget(const SizedBox());
