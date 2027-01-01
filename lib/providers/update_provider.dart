@@ -414,7 +414,9 @@ class UpdateNotifier extends StateNotifier<UpdateState> {
   }
 
   Future<void> checkForUpdate({bool silent = false, bool manual = true}) async {
-    if (state.isDownloading || state.isVerifying || state.downloadComplete ||
+    if (state.isDownloading ||
+        state.isVerifying ||
+        state.downloadComplete ||
         state.isInstalling) return;
     if (state.isChecking) {
       // 已有检查在途：等待它完成（调用方随后读取 state 即可）。
@@ -761,7 +763,8 @@ class UpdateNotifier extends StateNotifier<UpdateState> {
       // the release this check would actually display. Never fall through to
       // an older visible release; manual checks keep the complete list.
       if (!manual && availableList[defaultIndex].version == skippedVersion) {
-        state = _resetState().copyWith(acceptPreRelease: state.acceptPreRelease);
+        state =
+            _resetState().copyWith(acceptPreRelease: state.acceptPreRelease);
         return;
       }
 
@@ -1010,11 +1013,12 @@ class UpdateNotifier extends StateNotifier<UpdateState> {
           await NotificationService().updateReady(
             attemptId: attemptId,
             version: _downloadTargetVersion ?? '',
-            isAttemptCurrent: () => state.updateAttemptId == attemptId &&
-                state.downloadComplete,
+            isAttemptCurrent: () =>
+                state.updateAttemptId == attemptId && state.downloadComplete,
           );
         } catch (error) {
-          debugPrint('[UpdateNotifier] Could not announce ready update: $error');
+          debugPrint(
+              '[UpdateNotifier] Could not announce ready update: $error');
         }
       }
     } on DioException catch (e) {
@@ -1070,8 +1074,8 @@ class UpdateNotifier extends StateNotifier<UpdateState> {
     if (!wasBackground || state.downloadError == null) return;
     try {
       final service = NotificationService();
-      final isCurrent = () => state.updateAttemptId == attemptId &&
-          state.downloadError != null;
+      final isCurrent = () =>
+          state.updateAttemptId == attemptId && state.downloadError != null;
       if (verification) {
         await service.updateVerificationFailed(
           attemptId: attemptId,
@@ -1137,8 +1141,7 @@ class UpdateNotifier extends StateNotifier<UpdateState> {
               !startsWith([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]) ||
           lowerName.endsWith('.deb') &&
               !startsWith([0x21, 0x3c, 0x61, 0x72, 0x63, 0x68, 0x3e, 0x0a]) ||
-          lowerName.endsWith('.rpm') &&
-              !startsWith([0xed, 0xab, 0xee, 0xdb]) ||
+          lowerName.endsWith('.rpm') && !startsWith([0xed, 0xab, 0xee, 0xdb]) ||
           lowerName.endsWith('.appimage') &&
               !startsWith([0x7f, 0x45, 0x4c, 0x46]) ||
           lowerName.endsWith('.pkg') && !startsWith([0x78, 0x61, 0x72, 0x21])) {
@@ -1951,7 +1954,8 @@ rm -- "\$0"
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_kDownloadedFilePathKey, path);
-      await prefs.setString(_kDownloadedAttemptIdKey, state.updateAttemptId ?? '');
+      await prefs.setString(
+          _kDownloadedAttemptIdKey, state.updateAttemptId ?? '');
       await prefs.setString(
         _kDownloadedVersionKey,
         _downloadTargetVersion ?? state.latestVersion ?? '',
@@ -2049,7 +2053,8 @@ rm -- "\$0"
       );
       return true;
     } catch (error) {
-      debugPrint('[UpdateNotifier] Could not restore downloaded update: $error');
+      debugPrint(
+          '[UpdateNotifier] Could not restore downloaded update: $error');
       return false;
     }
   }
@@ -2126,12 +2131,14 @@ rm -- "\$0"
     if (matchingReleaseIndex < 0) return false;
 
     selectVersion(matchingReleaseIndex);
-    if (state.latestVersion != version || state.downloadUrl == null) return false;
+    if (state.latestVersion != version || state.downloadUrl == null)
+      return false;
     await downloadUpdate(targetVersion: version);
     return true;
   }
 
-  Future<void> _clearPersistedDownloadedPackage({required bool deleteFile}) async {
+  Future<void> _clearPersistedDownloadedPackage(
+      {required bool deleteFile}) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final path = prefs.getString(_kDownloadedFilePathKey);
@@ -2143,7 +2150,8 @@ rm -- "\$0"
       await prefs.remove(_kDownloadedAttemptIdKey);
       await prefs.remove(_kDownloadedVersionKey);
     } catch (error) {
-      debugPrint('[UpdateNotifier] Could not clear saved update package: $error');
+      debugPrint(
+          '[UpdateNotifier] Could not clear saved update package: $error');
     }
   }
 

@@ -107,26 +107,18 @@ extension _ReasoningActionsExt on _LlmModelConfigPageState {
         isEffortParam: false,
         options: [],
       );
-      _reasoningParams.add(param);
+      final fixedCount = _reasoningParams
+          .where((p) => p.isReasoningToggle || p.isEffortParam)
+          .length;
+      final insertAt = fixedCount < _reasoningParams.length
+          ? fixedCount
+          : _reasoningParams.length;
+      _reasoningParams.insert(insertAt, param);
       // 注册勾选块状态（新参数：空块，用户添加值后可见可勾选）
       _additionalBlockValues[param] = [];
       _additionalSelectedValues[param] = {};
       _providerAdditionalValues[param] = [];
       _initialParamSnapshots[param] = param.copy();
-    });
-  }
-
-  void _addEffortReasoningParam() {
-    setState(() {
-      _reasoningParams.add(
-        ReasoningParam(
-          paramName: '',
-          isReasoningToggle: false,
-          isEffortParam: true,
-          enabled: true,
-          options: [],
-        ),
-      );
     });
   }
 
@@ -232,7 +224,7 @@ extension _ReasoningActionsExt on _LlmModelConfigPageState {
       final selected = _additionalSelectedValues[param];
       if (blocks == null || selected == null) return;
       if (!blocks.contains(value)) {
-        blocks.add(value);
+        blocks.insert(0, value);
         selected.add(value);
       }
     });
@@ -302,6 +294,7 @@ extension _ReasoningActionsExt on _LlmModelConfigPageState {
     final selected = _customParamSelectedValues[param];
     if (selected == null) return;
     setState(() {
+      param.inheritOptions = false;
       if (!selected.remove(value)) {
         selected.add(value);
       }
@@ -312,6 +305,7 @@ extension _ReasoningActionsExt on _LlmModelConfigPageState {
   void _moveCustomParamOptionTo(CustomParam param, int from, int to) {
     if (from == to) return;
     setState(() {
+      param.inheritOptions = false;
       final options = _customParamBlockValues[param];
       if (options == null ||
           from < 0 ||
@@ -336,10 +330,11 @@ extension _ReasoningActionsExt on _LlmModelConfigPageState {
     );
     if (value == null || value.isEmpty || !mounted) return;
     setState(() {
+      param.inheritOptions = false;
       final blocks = _customParamBlockValues[param];
       if (blocks == null) return;
       if (!blocks.contains(value)) {
-        blocks.add(value);
+        blocks.insert(0, value);
         // 新选项默认勾选（照搬力度块：添加即选中）
         _customParamSelectedValues[param]?.add(value);
       }
@@ -361,6 +356,7 @@ extension _ReasoningActionsExt on _LlmModelConfigPageState {
     final index = blocks.indexOf(oldValue);
     if (index < 0) return;
     setState(() {
+      param.inheritOptions = false;
       final selected = _customParamSelectedValues[param];
       final wasSelected = selected?.remove(oldValue) ?? false;
       blocks[index] = value;
@@ -371,6 +367,7 @@ extension _ReasoningActionsExt on _LlmModelConfigPageState {
   /// 删除自定义参数选项块（供应商来源的块只能取消勾选，不能删除）。
   void _removeCustomParamOption(CustomParam param, String value) {
     setState(() {
+      param.inheritOptions = false;
       _customParamBlockValues[param]?.remove(value);
       _customParamSelectedValues[param]?.remove(value);
     });
@@ -380,41 +377,69 @@ extension _ReasoningActionsExt on _LlmModelConfigPageState {
   /// 长按拖拽排序、右侧删除；默认全选）。拖拽有目标槽位反馈与
   /// 让位动画，松手提交排序。
   Widget _buildCustomParamOptionBlocks(CustomParam param, ColorScheme cs) {
+    final values = _customParamBlockValues[param] ?? const <String>[];
+    final selected = _customParamSelectedValues[param] ?? const <String>{};
+    final inherited = _providerCustomParamValues[param] ?? const <String>[];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          AppLocalizations.of(context)!.reasoningOptionSelectionHelp,
-          style: TextStyle(
-            fontSize: 12,
-            color: cs.onSurfaceVariant.withValues(alpha: 0.7),
-          ),
-        ),
-        const SizedBox(height: 8),
         DragSortArea(
-          wrap: true,
-          values: _customParamBlockValues[param] ?? const <String>[],
-          selected: (v) =>
-              _customParamSelectedValues[param]?.contains(v) ?? false,
-          deletable: (v) =>
-              !(_providerCustomParamValues[param]?.contains(v) ?? false),
-          onTap: (v) => _toggleCustomParamOption(param, v),
-          editable: (v) =>
-              !(_providerCustomParamValues[param]?.contains(v) ?? false),
-          onEdit: (v) => _editCustomParamOptionWithDialog(param, v),
-          onDelete: (v) => _removeCustomParamOption(param, v),
+          wrap: false,
+          rowExtent: 56,
+          values: values,
+          selected: selected.contains,
+          deletable: (value) => !inherited.contains(value),
+          onTap: (value) => _toggleCustomParamOption(param, value),
+          onDelete: (value) => _removeCustomParamOption(param, value),
           onReorder: (from, to) => _moveCustomParamOptionTo(param, from, to),
-        ),
-        const SizedBox(height: 4),
-        TextButton.icon(
-          icon: const Icon(Icons.add, size: 16),
-          label: ConstrainedText(
-            AppLocalizations.of(context)!.reasoningAddOption,
-            style: TextStyle(fontSize: 13),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+          itemBuilder: (context, index, value) => Row(
+            children: [
+              DragSortRowHandle(
+                index: index,
+                feedback: Material(
+                  color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                  child: Row(
+                    children: [const Icon(Icons.drag_handle), Text(value)],
+                  ),
+                ),
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 8),
+                  child: Icon(Icons.drag_handle),
+                ),
+              ),
+              Expanded(child: Text(value)),
+              if (!inherited.contains(value))
+                IconButton(
+                  tooltip:
+                      AppLocalizations.of(context)!.reasoningEditOptionValue,
+                  onPressed: () =>
+                      _editCustomParamOptionWithDialog(param, value),
+                  icon: const Icon(Icons.edit_outlined),
+                ),
+              if (!inherited.contains(value))
+                IconButton(
+                  tooltip:
+                      AppLocalizations.of(context)!.providerDeleteOptionTooltip,
+                  onPressed: () => _removeCustomParamOption(param, value),
+                  icon: Icon(
+                    Icons.remove_circle,
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                ),
+              Switch(
+                value: selected.contains(value),
+                onChanged: (_) => _toggleCustomParamOption(param, value),
+              ),
+            ],
           ),
-          onPressed: () => _addCustomParamOptionWithDialog(param),
+        ),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            icon: const Icon(Icons.add),
+            label: Text(AppLocalizations.of(context)!.reasoningAddOption),
+            onPressed: () => _addCustomParamOptionWithDialog(param),
+          ),
         ),
       ],
     );
@@ -457,9 +482,13 @@ extension _ReasoningActionsExt on _LlmModelConfigPageState {
   /// 还原勾选块状态。还原后重建整个推理区（版本号 +1），让输入框
   /// 显示还原后的值。
   void _resetReasoningParam(ReasoningParam param) {
-    final snapshot = _initialParamSnapshots[param];
+    final upstream = _upstreamReasoning(param);
+    final snapshot = upstream ?? _initialParamSnapshots[param];
     if (snapshot == null) return;
     setState(() {
+      final marker = '${param.paramName}.enabled';
+      _editedLlmParamFields.remove(marker);
+      _resetLlmParamFields.add(marker);
       param.paramName = snapshot.paramName;
       param.onValue = snapshot.onValue;
       param.offValue = snapshot.offValue;
@@ -471,7 +500,10 @@ extension _ReasoningActionsExt on _LlmModelConfigPageState {
       param.optionOrder = List<String>.from(snapshot.optionOrder);
       if (param.isEffortParam) {
         _effortBlockValues = List.of(_initialBlockValues);
-        _effortSelectedValues = {..._initialSelectedValues};
+        _effortSelectedValues = {
+          ...?upstream?.options,
+          if (upstream == null) ..._initialSelectedValues
+        };
       } else if (!param.isReasoningToggle) {
         _additionalJsonInitialValues.remove(param);
         if (param.type == 'json' || param.type == 'boolean') {

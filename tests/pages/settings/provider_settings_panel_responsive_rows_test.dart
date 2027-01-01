@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:stroom/pages/llm_param_settings_widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/pages/provider_settings_panel.dart';
@@ -72,16 +73,28 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
+    for (final row in tester
+        .widgetList<LlmParamSettingRow>(find.byType(LlmParamSettingRow))
+        .take(3)
+        .toList()) {
+      if (!row.initiallyExpanded)
+        tester
+            .widget<IconButton>(find
+                .descendant(
+                    of: find.byWidget(row), matching: find.byType(IconButton))
+                .first)
+            .onPressed!();
+    }
+    await tester.pump();
     for (final title in [
       localizations.providerReasoningToggle,
       localizations.chatReasoningEffort,
     ]) {
       final titleRect = tester.getRect(find.text(title));
-      final card =
-          find.ancestor(of: find.text(title), matching: find.byType(Card));
+      final card = find.ancestor(
+          of: find.text(title), matching: find.byType(LlmParamSettingRow));
       final dropdownRect = tester.getRect(
-        find.descendant(
-            of: card, matching: find.byType(DropdownButton<String>)),
+        find.descendant(of: card, matching: find.byType(TextFormField)).first,
       );
       expect(
         dropdownRect.top,
@@ -93,8 +106,8 @@ void main() {
       (widget) =>
           widget is TextFormField && widget.initialValue == 'thinking.budget',
     );
-    final additionalCard =
-        find.ancestor(of: additionalName, matching: find.byType(Card));
+    final additionalCard = find.ancestor(
+        of: additionalName, matching: find.byType(LlmParamSettingRow));
     final additionalDropdown = find.descendant(
       of: additionalCard,
       matching: find.byType(DropdownButton<String>),
@@ -104,14 +117,14 @@ void main() {
       greaterThanOrEqualTo(tester.getBottomLeft(additionalName).dy),
       reason: 'the additional-parameter name gets a full row before controls',
     );
-    expect(find.byType(DropdownButton<String>), findsNWidgets(3));
+    expect(find.byType(DropdownButton<String>), findsNWidgets(2));
     expect(
       find.byTooltip(localizations.providerDeleteReasoningToggle),
-      findsOneWidget,
+      findsNothing,
     );
     expect(
       find.byTooltip(localizations.providerDeleteReasoningEffort),
-      findsOneWidget,
+      findsNothing,
     );
     final deleteAdditionalParam = find.ancestor(
       of: find.byTooltip(localizations.providerDeleteCustomParam),

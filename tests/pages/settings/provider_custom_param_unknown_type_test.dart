@@ -1,3 +1,4 @@
+import 'package:stroom/pages/llm_param_settings_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/l10n/app_localizations.dart';
@@ -112,6 +113,13 @@ void main() {
       await tester.tap(find.text('Open provider'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('参数设置'));
+      await tester.pumpAndSettle();
+      final row = find.byWidgetPredicate((widget) =>
+          widget is LlmParamSettingRow && widget.title == 'response_mode');
+      await tester.ensureVisible(row);
+      await tester.pumpAndSettle();
+      await tester.tap(
+          find.descendant(of: row, matching: find.byIcon(Icons.expand_more)));
       await tester.pumpAndSettle();
 
       final dropdowns = _paramTypeDropdowns(tester);

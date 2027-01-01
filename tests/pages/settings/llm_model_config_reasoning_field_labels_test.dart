@@ -63,8 +63,14 @@ void main() {
           180,
           scrollable: find.byType(Scrollable).first,
         );
-        expect(tester.getSize(toggleHeading).height, lessThan(40));
+        expect(tester.getSize(toggleHeading).height,
+            lessThanOrEqualTo(24 * textScale + 1));
 
+        await tester.pump();
+        await tester.ensureVisible(toggleHeading);
+        await tester.pump(const Duration(milliseconds: 150));
+        await tester.tap(toggleHeading);
+        await tester.pump();
         final onLabel = find.text(l10n.reasoningOnValue);
         await tester.scrollUntilVisible(
           onLabel,
