@@ -97,6 +97,7 @@ class _ImagePreviewDialogState extends State<ImagePreviewDialog> {
   bool _fullResolution = false;
   bool _fullResolutionLoading = false;
   bool _originalReady = false;
+  bool _originalFailed = false;
   int? _decodeWidth;
   final _transformController = TransformationController();
 
@@ -130,15 +131,12 @@ class _ImagePreviewDialogState extends State<ImagePreviewDialog> {
         descriptor.dispose();
         buffer.dispose();
         if (!mounted) return;
-        await precacheImage(
-          ResizeImage(MemoryImage(bytes), width: width),
-          context,
-        );
+        await _precacheDecoded(ResizeImage(MemoryImage(bytes), width: width));
         _decodeWidth = width;
       }
       if (mounted) setState(() => _originalReady = true);
     } catch (_) {
-      if (mounted) setState(() => _originalReady = true);
+      if (mounted) setState(() => _originalFailed = true);
     }
   }
 
@@ -149,8 +147,10 @@ class _ImagePreviewDialogState extends State<ImagePreviewDialog> {
     }
     _fullResolutionLoading = true;
     try {
-      await precacheImage(MemoryImage(bytes), context);
+      await _precacheDecoded(MemoryImage(bytes));
       if (mounted) setState(() => _fullResolution = true);
+    } catch (_) {
+      // Keep the source or screen-sized image visible on decode failure.
     } finally {
       _fullResolutionLoading = false;
     }
@@ -160,6 +160,16 @@ class _ImagePreviewDialogState extends State<ImagePreviewDialog> {
     if (_transformController.value.getMaxScaleOnAxis() > 1.1) {
       _showFullResolution();
     }
+  }
+
+  Future<void> _precacheDecoded(ImageProvider<Object> provider) async {
+    Object? decodeError;
+    await precacheImage(
+      provider,
+      context,
+      onError: (error, _) => decodeError = error,
+    );
+    if (decodeError != null) throw decodeError!;
   }
 
   void _onDoubleTap() {
@@ -292,9 +302,14 @@ class _ImagePreviewDialogState extends State<ImagePreviewDialog> {
         ),
       );
     }
-    final data = _originalReady ? widget.imageData : widget.sourceImage;
+    // A composer preview always has its original in memory. If no cached
+    // thumbnail was supplied, paint that image immediately while the bounded
+    // provider warms; picker flows must not wait on an indeterminate spinner.
+    final data = _originalReady
+        ? widget.imageData
+        : (widget.sourceImage ?? widget.imageData);
     if (data == null || data.isEmpty) {
-      return _originalReady
+      return _originalFailed
           ? Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,

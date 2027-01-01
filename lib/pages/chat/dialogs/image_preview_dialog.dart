@@ -133,7 +133,7 @@ class _ChatImagePreviewDialogState extends State<_ChatImagePreviewDialog> {
         if (!mounted || (request != null && request != _requestGeneration)) {
           return;
         }
-        await precacheImage(_resizedProvider(bytes, decodeWidth), context);
+        await _precacheDecoded(_resizedProvider(bytes, decodeWidth));
         _originalDecodeWidth = decodeWidth;
       }
       if (!mounted || (request != null && request != _requestGeneration)) {
@@ -193,7 +193,7 @@ class _ChatImagePreviewDialogState extends State<_ChatImagePreviewDialog> {
     }
     _fullResolutionLoading = true;
     try {
-      await precacheImage(MemoryImage(bytes), context);
+      await _precacheDecoded(MemoryImage(bytes));
       if (!mounted) return;
       setState(() {
         _fullResolution = true;
@@ -212,6 +212,16 @@ class _ChatImagePreviewDialogState extends State<_ChatImagePreviewDialog> {
     if (_transformController.value.getMaxScaleOnAxis() > 1.1) {
       _showFullResolution();
     }
+  }
+
+  Future<void> _precacheDecoded(ImageProvider<Object> provider) async {
+    Object? decodeError;
+    await precacheImage(
+      provider,
+      context,
+      onError: (error, _) => decodeError = error,
+    );
+    if (decodeError != null) throw decodeError!;
   }
 
   void _onDoubleTap() {
@@ -286,7 +296,7 @@ class _ChatImagePreviewDialogState extends State<_ChatImagePreviewDialog> {
                 child: FilledButton.tonalIcon(
                   onPressed: _loadOriginal,
                   icon: const Icon(Icons.refresh),
-                  label: const Text('Retry'),
+                  label: Text(AppLocalizations.of(context)!.actionRetry),
                 ),
               ),
             ),
@@ -389,7 +399,7 @@ class _BrokenImage extends StatelessWidget {
             FilledButton.tonalIcon(
               onPressed: onRetry,
               icon: const Icon(Icons.refresh),
-              label: const Text('Retry'),
+              label: Text(AppLocalizations.of(context)!.actionRetry),
             ),
           ],
         ],

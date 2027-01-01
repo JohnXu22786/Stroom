@@ -168,6 +168,41 @@ void main() {
       },
     );
 
+    testWidgets('keeps the source image after original decode failure', (
+      tester,
+    ) async {
+      final brokenBytes = Uint8List.fromList(<int>[1, 2, 3, 4]);
+      await pumpDialog(tester, imageData: brokenBytes, sourceImage: validPng);
+
+      final viewport = find.byType(InteractiveViewer);
+      expect(viewport, findsOneWidget);
+      final image = tester.widget<Image>(
+        find.descendant(of: viewport, matching: find.byType(Image)).first,
+      );
+      expect((image.image as MemoryImage).bytes, validPng);
+
+      await tester.tap(viewport);
+      await tester.pump(const Duration(milliseconds: 40));
+      await tester.tap(viewport);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(InteractiveViewer), findsOneWidget);
+      expect(
+        (tester
+                    .widget<Image>(
+                      find
+                          .descendant(
+                            of: viewport,
+                            matching: find.byType(Image),
+                          )
+                          .first,
+                    )
+                    .image
+                as MemoryImage)
+            .bytes,
+        validPng,
+      );
+    });
+
     testWidgets('crop button returns its action', (tester) async {
       ImageEditAction? result;
       await tester.pumpWidget(

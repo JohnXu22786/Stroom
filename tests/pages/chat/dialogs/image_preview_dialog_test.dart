@@ -101,6 +101,51 @@ void main() {
       expect(find.text('无法加载图片'), findsOneWidget);
     });
 
+    testWidgets('retains the warm source after original decode failure', (
+      tester,
+    ) async {
+      final brokenBytes = Uint8List.fromList(<int>[1, 2, 3, 4]);
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('zh', 'CN'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          home: Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () => showImagePreviewDialog(
+                context: context,
+                fileName: 'broken.png',
+                sourceImage: validPng,
+                dataLoader: () async => brokenBytes,
+              ),
+              child: const Text('Open Preview'),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open Preview'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(find.byType(InteractiveViewer), findsOneWidget);
+      expect(find.text('重试'), findsOneWidget);
+      final image = tester.widget<Image>(
+        find
+            .descendant(
+              of: find.byType(InteractiveViewer),
+              matching: find.byType(Image),
+            )
+            .first,
+      );
+      expect((image.image as MemoryImage).bytes, validPng);
+    });
+
     testWidgets('keeps the source preview visible while loading and retries', (
       tester,
     ) async {
@@ -142,7 +187,7 @@ void main() {
 
       await tester.pump();
       expect(find.byIcon(Icons.broken_image), findsNothing);
-      await tester.tap(find.text('Retry'));
+      await tester.tap(find.text('重试'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       expect(attempts, 2);
@@ -193,7 +238,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 350));
       expect(find.text('delayed.png'), findsOneWidget);
       expect(find.byType(InteractiveViewer), findsOneWidget);
-      expect(find.text('Retry'), findsNothing);
+      expect(find.text('重试'), findsNothing);
       expect(
         find.byKey(const ValueKey<(bool, bool)>((false, false))),
         findsOneWidget,
@@ -205,7 +250,7 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       expect(find.text('delayed.png'), findsOneWidget);
       expect(find.byType(InteractiveViewer), findsOneWidget);
-      expect(find.text('Retry'), findsNothing);
+      expect(find.text('重试'), findsNothing);
 
       await tester.tap(find.byType(InteractiveViewer));
       await tester.pump(const Duration(milliseconds: 50));
