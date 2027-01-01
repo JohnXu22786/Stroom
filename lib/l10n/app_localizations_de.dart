@@ -509,6 +509,32 @@ class AppLocalizationsDe extends AppLocalizations {
   String get ocrImageQualitySettings => 'Bildqualität';
 
   @override
+  String get ocrImageQualityAutomatic => 'Automatisch · verlustfrei zuerst';
+
+  @override
+  String get ocrImageQualityCustom => 'Benutzerdefiniert…';
+
+  @override
+  String get ocrImageCustomDimension => 'Längste Seite (Pixel)';
+
+  @override
+  String get ocrImageCustomQuality => 'Komprimierungsqualität';
+
+  @override
+  String get ocrImageCustomProcessingHint =>
+      'Maximale Kantenlänge und Komprimierungsqualität anpassen';
+
+  @override
+  String get ocrImageQualityNewImportsOnly =>
+      'Gilt nur für neu importierte Bilder';
+
+  @override
+  String get ocrImageProcessingDefault => 'Bildverarbeitung als Standard';
+
+  @override
+  String get ocrImageProcessingFollowProvider => 'Anbietervorgabe verwenden';
+
+  @override
   String get ocrImageQualityStandard => 'Standardqualität';
 
   @override
@@ -529,7 +555,19 @@ class AppLocalizationsDe extends AppLocalizations {
   String get ocrReorderAction => 'Neu anordnen';
 
   @override
+  String get ocrListView => 'Listenansicht';
+
+  @override
+  String get ocrGridView => 'Rasteransicht';
+
+  @override
+  String get ocrLongPressToReorder => 'Zum Sortieren lange drücken und ziehen';
+
+  @override
   String get ocrClearAction => 'Leeren';
+
+  @override
+  String get ocrRemoveImage => 'Bild entfernen';
 
   @override
   String ocrLegacyModelHint(Object modelId) {
@@ -793,6 +831,10 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get ocrRequestSizeHelp =>
       'Passe die Anforderungsgröße in den Anbieter-Standardeinstellungen oder Modellüberschreibungen an oder wähle eine andere Bildqualität. Nach einer Qualitätsänderung musst du die Bilder leeren und erneut importieren.';
+
+  @override
+  String get ocrShrinkCopiesAndRetry =>
+      'Kleinere Kopien erstellen und erneut versuchen';
 
   @override
   String get ocrUsePerImageMode => 'Erkennung pro Bild verwenden';
@@ -13576,6 +13618,32 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
   String get ocrImageQualitySettings => 'Bildqualität';
 
   @override
+  String get ocrImageQualityAutomatic => 'Automatisch · verlustfrei zuerst';
+
+  @override
+  String get ocrImageQualityCustom => 'Benutzerdefiniert…';
+
+  @override
+  String get ocrImageCustomDimension => 'Längste Seite (Pixel)';
+
+  @override
+  String get ocrImageCustomQuality => 'Komprimierungsqualität';
+
+  @override
+  String get ocrImageCustomProcessingHint =>
+      'Maximale Kantenlänge und Komprimierungsqualität anpassen';
+
+  @override
+  String get ocrImageQualityNewImportsOnly =>
+      'Gilt nur für neu importierte Bilder';
+
+  @override
+  String get ocrImageProcessingDefault => 'Bildverarbeitung als Standard';
+
+  @override
+  String get ocrImageProcessingFollowProvider => 'Anbietervorgabe verwenden';
+
+  @override
   String get ocrImageQualityStandard => 'Standardqualität';
 
   @override
@@ -13596,7 +13664,19 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
   String get ocrReorderAction => 'Neu anordnen';
 
   @override
+  String get ocrListView => 'Listenansicht';
+
+  @override
+  String get ocrGridView => 'Rasteransicht';
+
+  @override
+  String get ocrLongPressToReorder => 'Zum Sortieren lange drücken und ziehen';
+
+  @override
   String get ocrClearAction => 'Leeren';
+
+  @override
+  String get ocrRemoveImage => 'Bild entfernen';
 
   @override
   String ocrLegacyModelHint(Object modelId) {
@@ -13860,6 +13940,10 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
   @override
   String get ocrRequestSizeHelp =>
       'Passe die Anforderungsgröße in den Anbieter-Standardeinstellungen oder Modellüberschreibungen an oder wähle eine andere Bildqualität. Nach einer Qualitätsänderung musst du die Bilder leeren und erneut importieren.';
+
+  @override
+  String get ocrShrinkCopiesAndRetry =>
+      'Kleinere Kopien erstellen und erneut versuchen';
 
   @override
   String get ocrUsePerImageMode => 'Erkennung pro Bild verwenden';
