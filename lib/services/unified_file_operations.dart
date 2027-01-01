@@ -50,6 +50,8 @@ class UnifiedFilePlan {
   String? get keepBothPath => _entry.keepBothPath;
   bool get hasConflict => destination != keepBothPath;
   bool get canReplace => _entry.canReplace;
+  bool matchesFolderSnapshot(Map<String, DirectoryFileStat?> expected) =>
+      _entry.matchesFolderSnapshot(expected);
 
   /// Returns the actual path or null on skip/delete. A stale plan fails
   /// closed. The caller can plan again and obtain fresh confirmation.

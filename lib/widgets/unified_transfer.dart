@@ -28,7 +28,9 @@ Future<UnifiedTransferResult> showUnifiedTransfer(
   String? destinationFolder,
   Set<String> audioPaths = const {},
   Map<String, (bool, String?)>? expectedSources,
+  Map<String, Map<String, DirectoryFileStat?>>? expectedFolderTrees,
   bool Function()? canContinue,
+  ValueChanged<String>? onMoved,
 }) async {
   final completed = <String, String>{};
   final skipped = <String>[];
@@ -99,6 +101,13 @@ Future<UnifiedTransferResult> showUnifiedTransfer(
         throw DirectoryEntryUnavailable(source);
       }
 
+      if (plan.isFolder && expectedFolderTrees != null) {
+        final tree = expectedFolderTrees[source];
+        if (tree == null || !plan.matchesFolderSnapshot(tree)) {
+          throw DirectoryEntryUnavailable(source);
+        }
+      }
+
       final audio = !plan.isFolder &&
           DirectoryFileKindClassifier.matches(
             source,
@@ -152,6 +161,7 @@ Future<UnifiedTransferResult> showUnifiedTransfer(
       if (!active()) return result(cancelled: true);
       current = plan.source;
       completed[plan.source] = (await plan.commit(policy: policy))!;
+      if (move) onMoved?.call(plan.source);
     }
     return result();
   } catch (error) {
