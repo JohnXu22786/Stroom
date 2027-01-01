@@ -59,6 +59,51 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
+  test('camera initialization keeps max resolution when it succeeds', () async {
+    final attemptedPresets = <ResolutionPreset>[];
+    final disposedPresets = <ResolutionPreset>[];
+    final activeControllers = <ResolutionPreset>[];
+    final controller = await initializeCameraAtMaxWithHighFallback(
+      create: (preset) {
+        attemptedPresets.add(preset);
+        return preset;
+      },
+      initialize: (_) async {},
+      dispose: (preset) async => disposedPresets.add(preset),
+      onController: activeControllers.add,
+    );
+
+    expect(controller, ResolutionPreset.max);
+    expect(attemptedPresets, [ResolutionPreset.max]);
+    expect(activeControllers, [ResolutionPreset.max]);
+    expect(disposedPresets, isEmpty);
+  });
+
+  test(
+    'camera initialization falls back to high only after max fails',
+    () async {
+      final attemptedPresets = <ResolutionPreset>[];
+      final disposedPresets = <ResolutionPreset>[];
+      final activeControllers = <ResolutionPreset>[];
+      final controller = await initializeCameraAtMaxWithHighFallback(
+        create: (preset) {
+          attemptedPresets.add(preset);
+          return preset;
+        },
+        initialize: (preset) async {
+          if (preset == ResolutionPreset.max) throw StateError('unsupported');
+        },
+        dispose: (preset) async => disposedPresets.add(preset),
+        onController: activeControllers.add,
+      );
+
+      expect(controller, ResolutionPreset.high);
+      expect(attemptedPresets, [ResolutionPreset.max, ResolutionPreset.high]);
+      expect(activeControllers, [ResolutionPreset.max, ResolutionPreset.high]);
+      expect(disposedPresets, [ResolutionPreset.max]);
+    },
+  );
+
   test(
     'capture frame processing center-crops landscape and portrait to 3:4',
     () {
