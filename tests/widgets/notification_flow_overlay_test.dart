@@ -1288,6 +1288,90 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('ball reception settles the shell without scaling its badge', (
+    tester,
+  ) async {
+    final container = await _pumpOverlay(tester);
+    await _announce(tester, container, _payload('ball-impact:1', 'Ready'));
+    await _waitForIsland(tester);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    final reception = find.byKey(
+      const ValueKey('notification-ball-reception'),
+    );
+    expect(reception, findsOneWidget);
+    expect(tester.widget<AnimatedBuilder>(reception), isNotNull);
+    final badge = find.byKey(const ValueKey('notification-ball-badge'));
+    final badgeRect = tester.getRect(badge);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.getRect(badge), badgeRect);
+    await tester.pump(const Duration(milliseconds: 220));
+    expect(tester.getRect(badge), badgeRect);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('restored ball starts at its settled reception scale', (
+    tester,
+  ) async {
+    final container = ProviderContainer();
+    container.read(notificationInboxProvider.notifier).state = [
+      _payload('restored-ball:1', 'Restored result'),
+    ];
+    await _pumpOverlay(tester, providerContainer: container);
+    await tester.pump();
+
+    final reception = find.byKey(
+      const ValueKey('notification-ball-reception'),
+    );
+    expect(reception, findsOneWidget);
+    final transform = tester.widget<Transform>(
+      find.descendant(of: reception, matching: find.byType(Transform)),
+    );
+    expect(transform.transform.getMaxScaleOnAxis(), closeTo(1, .00001));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('flight shell holds through approach and fades at impact', (
+    tester,
+  ) async {
+    final container = await _pumpOverlay(tester);
+    await _announce(tester, container, _payload('flight-impact:1', 'Ready'));
+    await _waitForIsland(tester);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(milliseconds: 380));
+
+    double flightScale() => tester
+        .widget<Transform>(
+          find.byKey(const ValueKey('notification-flight-icon-scale')),
+        )
+        .transform
+        .getMaxScaleOnAxis();
+
+    final beforeBoundaryScale = flightScale();
+    await tester.pump(const Duration(milliseconds: 16));
+    expect((flightScale() - beforeBoundaryScale).abs(), lessThan(.03));
+
+    final shell = find.byKey(const ValueKey('notification-flight-shell'));
+    expect(shell, findsOneWidget);
+    final lateApproachOpacity = tester
+        .widget<Opacity>(
+          find.byKey(const ValueKey('notification-flight-shell-opacity')),
+        )
+        .opacity;
+    expect(lateApproachOpacity, greaterThan(.5));
+
+    await tester.pump(const Duration(milliseconds: 80));
+    final impactOpacity = tester
+        .widget<Opacity>(
+          find.byKey(const ValueKey('notification-flight-shell-opacity')),
+        )
+        .opacity;
+    expect(impactOpacity, lessThan(lateApproachOpacity));
+    expect(impactOpacity, greaterThan(0));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('failure arrival draws its error status in the ball', (
     tester,
   ) async {
