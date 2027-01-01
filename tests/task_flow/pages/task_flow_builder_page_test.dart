@@ -145,9 +145,16 @@ void main() {
     expect(find.text('保存中…'), findsOneWidget);
     expect(find.byType(FilledButton).first, findsWidgets);
 
+    Navigator.of(tester.element(find.byType(TaskFlowBuilderPage))).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const Scaffold(body: Text('Other page')),
+      ),
+    );
+    await tester.pumpAndSettle();
     retrySave.complete(true);
     await tester.pumpAndSettle();
-    expect(find.text('任务流已更新'), findsOneWidget);
+    expect(find.text('Other page'), findsOneWidget);
+    expect(flows.getFlow(flow.id)?.name, 'Updated');
     expect(flows.writes, 3);
   });
 

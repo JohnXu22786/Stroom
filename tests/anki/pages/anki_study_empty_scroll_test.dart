@@ -34,11 +34,17 @@ class _DelayedAnswerAnkiActions extends AnkiActions {
   final ratings = <int>[];
   final submittedAnswers = <(int cardId, int rating)>[];
   final savedRatings = <(int cardId, int rating)>[];
+  Completer<model.Card?>? pendingCardLoad;
   int getNextCardCalls = 0;
 
   @override
   Future<model.Card?> getNextCard(int did) async {
     getNextCardCalls++;
+    final pending = pendingCardLoad;
+    if (pending != null) {
+      pendingCardLoad = null;
+      return pending.future;
+    }
     if (failNextCardLoads > 0) {
       failNextCardLoads--;
       throw StateError('next card unavailable');
@@ -428,11 +434,21 @@ void main() {
     expect(retryRect.right, lessThanOrEqualTo(feedbackRect.right));
     expect(retryRect.top, greaterThanOrEqualTo(feedbackRect.top));
     expect(retryRect.bottom, lessThanOrEqualTo(feedbackRect.bottom));
+    final pendingLoad = Completer<model.Card?>();
+    actions.pendingCardLoad = pendingLoad;
     await tester.tap(retryButton);
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(actions.getNextCardCalls, 4);
+    pendingLoad.complete(finalCard);
+    await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.text('Última'), findsOneWidget);
     expect(actions.getNextCardCalls, 4);
+    expect(
+      find.text(AppLocalizations.of(tester.element(find.byType(Scaffold)))!
+          .statusCompleted),
+      findsOneWidget,
+    );
 
     await tester.tap(find.text('Mostrar respuesta'));
     await tester.pumpAndSettle();

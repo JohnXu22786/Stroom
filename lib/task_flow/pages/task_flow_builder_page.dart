@@ -349,6 +349,8 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
 
   @override
   void dispose() {
+    _saveFeedback?.dismiss();
+    _saveFeedback = null;
     // Copies made by the generic picker are only needed after submission.
     // Keep them if a launch is still settling: it may already have persisted
     // records that will read these files on a later retry.
@@ -820,10 +822,12 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
     var saved = false;
     try {
       saved = await notifier.saveFlow(flow);
-    } catch (error, stackTrace) {
-      debugPrint('[TaskFlowBuilder] Save failed: $error\n$stackTrace');
-    }
+    } catch (_) {}
     if (!mounted) return;
+    if (!saved && saveRoute?.isCurrent != true) {
+      _saveFeedback?.dismiss();
+      _saveFeedback = null;
+    }
     _failedSave = saved ? null : flow;
     setState(() => _isSaving = false);
     if (!saved) {
@@ -856,6 +860,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
       setState(() => _isRunMode = true);
       return;
     }
+    if (saveRoute?.isCurrent != true) return;
     _saveFeedback = null;
     Navigator.of(context).pop();
   }

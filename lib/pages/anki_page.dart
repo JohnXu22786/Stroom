@@ -834,21 +834,34 @@ class _AnkiStudyPageState extends ConsumerState<AnkiStudyPage> {
   Future<void> _retryLoad() async {
     if (!mounted || _answering) return;
     final retryingInitialLoad = _initialLoadError != null;
+    final retryRoute = ModalRoute.of(context);
     setState(() => _answering = true);
     if (!retryingInitialLoad) {
       _answerFeedback?.updateText(
-        AppLocalizations.of(context)!.batchDlgSaving,
+        AppLocalizations.of(context)!.actionRetry,
         kind: IslandFeedbackKind.progress,
       );
     }
     try {
       await _load();
       if (!retryingInitialLoad) {
-        _answerFeedback?.dismiss();
-        _answerFeedback = null;
+        if (retryRoute?.isCurrent == true) {
+          _answerFeedback?.updateText(
+            AppLocalizations.of(context)!.statusCompleted,
+            kind: IslandFeedbackKind.success,
+          );
+        } else {
+          _answerFeedback?.dismiss();
+          _answerFeedback = null;
+        }
       }
     } catch (error) {
       if (!mounted) return;
+      if (retryRoute?.isCurrent != true) {
+        _answerFeedback?.dismiss();
+        _answerFeedback = null;
+        return;
+      }
       if (retryingInitialLoad) {
         setState(() => _initialLoadError = error);
       } else {
@@ -1175,6 +1188,8 @@ class _AnkiStudyPageState extends ConsumerState<AnkiStudyPage> {
 
   @override
   void dispose() {
+    _answerFeedback?.dismiss();
+    _answerFeedback = null;
     // No resources to clean up for whiteboard
     super.dispose();
   }
