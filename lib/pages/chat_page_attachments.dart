@@ -10,7 +10,7 @@ extension _ChatPageAttachmentsExt on _ChatPageState {
 
   Widget _buildMessageAttachmentPreview(Attachment att) {
     final identity = att.hash.isNotEmpty ? att.hash : att.storagePath;
-    final heroTag = ValueKey('chat-message-image-preview-$identity');
+    final heroTag = ValueKey('chat-message-image-preview-${att.id}-$identity');
     return MessageAttachmentPreview(
       attachment: att,
       previewHeroTag: att.fileType == 'image' ? heroTag : null,

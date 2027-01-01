@@ -131,8 +131,8 @@ class _ImagePreviewDialogState extends State<ImagePreviewDialog> {
         descriptor.dispose();
         buffer.dispose();
         if (!mounted) return;
+        setState(() => _decodeWidth = width);
         await _precacheDecoded(ResizeImage(MemoryImage(bytes), width: width));
-        _decodeWidth = width;
       }
       if (mounted) setState(() => _originalReady = true);
     } catch (_) {
@@ -307,7 +307,8 @@ class _ImagePreviewDialogState extends State<ImagePreviewDialog> {
     // provider warms; picker flows must not wait on an indeterminate spinner.
     final data = _originalReady
         ? widget.imageData
-        : (widget.sourceImage ?? widget.imageData);
+        : (widget.sourceImage ??
+              (_decodeWidth == null ? null : widget.imageData));
     if (data == null || data.isEmpty) {
       return _originalFailed
           ? Center(
@@ -341,9 +342,11 @@ class _ImagePreviewDialogState extends State<ImagePreviewDialog> {
     }
 
     final size = MediaQuery.sizeOf(context);
+    final boundedOriginalReady =
+        _originalReady || (widget.sourceImage == null && _decodeWidth != null);
     final ImageProvider<Object> provider = _fullResolution
         ? MemoryImage(widget.imageData!) as ImageProvider<Object>
-        : _originalReady && _decodeWidth != null
+        : boundedOriginalReady && _decodeWidth != null
         ? ResizeImage(MemoryImage(data), width: _decodeWidth!)
         : MemoryImage(data) as ImageProvider<Object>;
     return GestureDetector(

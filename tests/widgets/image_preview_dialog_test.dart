@@ -203,6 +203,18 @@ void main() {
       );
     });
 
+    testWidgets('uses a bounded provider while original decode warms', (
+      tester,
+    ) async {
+      await pumpDialog(tester, imageData: _createLargePng());
+      final viewport = find.byType(InteractiveViewer);
+      expect(viewport, findsOneWidget);
+      final image = tester.widget<Image>(
+        find.descendant(of: viewport, matching: find.byType(Image)).first,
+      );
+      expect(image.image, isA<ResizeImage>());
+    });
+
     testWidgets('crop button returns its action', (tester) async {
       ImageEditAction? result;
       await tester.pumpWidget(
