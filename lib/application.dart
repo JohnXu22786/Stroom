@@ -712,8 +712,27 @@ class _ApplicationState extends ConsumerState<Application>
   Future<void> _checkForUpdatesOnStartup() async {
     final notifier = ref.read(updateProvider.notifier);
 
-    // 启动时清理残留的更新安装包文件
-    await notifier.cleanupStaleInstallerFiles();
+    // Preserve completed packages only while their matching ready event is
+    // still actionable in the persisted in-app notification inbox.
+    final resumableAttempts = <String, String>{};
+    for (final payload in ref.read(notificationInboxProvider)) {
+      const suffix = ':updateReady';
+      if (payload.source != NotificationSource.appUpdate ||
+          payload.targetId != 'app-update' ||
+          payload.type != NotificationType.updateReady ||
+          !payload.eventId.endsWith(suffix)) {
+        continue;
+      }
+      final attemptId =
+          payload.eventId.substring(0, payload.eventId.length - suffix.length);
+      final version = payload.typeLabel.replaceFirst(RegExp(r'^v'), '');
+      if (attemptId.isNotEmpty && version.isNotEmpty) {
+        resumableAttempts[attemptId] = version;
+      }
+    }
+    await notifier.cleanupStaleInstallerFiles(
+      resumableAttempts: resumableAttempts,
+    );
 
     // Load persisted pre-release preference before checking
     await notifier.loadAcceptPreRelease();

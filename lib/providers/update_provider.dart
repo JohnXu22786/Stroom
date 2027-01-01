@@ -1953,7 +1953,9 @@ rm -- "\$0"
   /// - The installer file could not be deleted immediately after launch
   ///   (file in use).
   /// - The user launched the app after a manual update.
-  Future<void> cleanupStaleInstallerFiles() async {
+  Future<void> cleanupStaleInstallerFiles({
+    Map<String, String> resumableAttempts = const {},
+  }) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final path = prefs.getString(_kDownloadedFilePathKey);
@@ -1969,11 +1971,12 @@ rm -- "\$0"
       if (await file.exists() &&
           attemptId != null &&
           attemptId.isNotEmpty &&
+          resumableAttempts[attemptId] == downloadedVersion &&
           packageVersion != null &&
           installedVersion != null &&
           packageVersion > installedVersion) {
-        // A completed background package remains available after a cold
-        // restart until the user opens it. The tap resolver validates it.
+        // Keep only packages with a matching unread update-ready event. The
+        // tap resolver validates the package before restoring its install UI.
         return;
       }
       if (await file.exists()) {

@@ -1989,12 +1989,16 @@ void main() {
           latestVersion: '0.2.14',
           downloadUrl: 'https://example.com/update.zip',
         );
-      await notifier.downloadUpdate(downloadDir: tempDir);
+      final downloading = notifier.downloadUpdate(downloadDir: tempDir);
+      notifier.downloadInBackground();
+      await downloading;
       final attemptId = notifier.state.updateAttemptId!;
       final path = notifier.state.downloadedFilePath!;
 
       final restarted = UpdateNotifier(dio: dio);
-      await restarted.cleanupStaleInstallerFiles();
+      await restarted.cleanupStaleInstallerFiles(
+        resumableAttempts: {attemptId: '0.2.14'},
+      );
       expect(await File(path).exists(), true);
       expect(
         await restarted.restoreCompletedUpdateAttempt(
@@ -3664,6 +3668,26 @@ void main() {
       expect(await testFile.exists(), false);
 
       // SharedPreferences key should be removed
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.containsKey('update_downloaded_file_path'), false);
+    });
+
+    test('cleanupStaleInstallerFiles removes unannounced foreground package',
+        () async {
+      UpdateNotifier.debugAppVersionOverride = '0.2.13';
+      addTearDown(() => UpdateNotifier.debugAppVersionOverride = null);
+      final testFile = File('$tempDir/foreground_update.zip');
+      await testFile.writeAsBytes(_validUpdateZipBytes);
+      SharedPreferences.setMockInitialValues({
+        'update_downloaded_file_path': testFile.path,
+        'update_download_attempt_id': 'foreground-attempt',
+        'update_download_version': '0.2.14',
+      });
+
+      final notifier = UpdateNotifier(dio: Dio(BaseOptions()));
+      await notifier.cleanupStaleInstallerFiles();
+
+      expect(await testFile.exists(), false);
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.containsKey('update_downloaded_file_path'), false);
     });
