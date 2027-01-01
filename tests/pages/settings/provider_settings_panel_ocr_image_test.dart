@@ -5,7 +5,8 @@ import 'package:stroom/pages/provider_settings_panel.dart';
 import 'package:stroom/providers/provider_config.dart';
 
 void main() {
-  testWidgets('OCR provider image defaults persist custom dimensions and quality',
+  testWidgets(
+      'OCR provider image defaults persist custom dimensions and quality',
       (tester) async {
     ProviderConfigItem? saved;
     await tester.pumpWidget(
@@ -37,7 +38,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Parameter settings'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('ocr_provider_image_processing_mode')));
+    await tester
+        .tap(find.byKey(const Key('ocr_provider_image_processing_mode')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Custom…').last);
     await tester.pumpAndSettle();

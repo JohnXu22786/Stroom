@@ -92,9 +92,14 @@ List<_ModelOption> _getOcrModelOptions(WidgetRef ref) {
           modelValue: e.model.typeConfig['requestSizeBudgetBytes'],
           providerValue: e.config.typeConfig['requestSizeBudgetBytes'],
         ),
-        e.config.typeConfig['ocrImageProcessingMode'] as String? ?? 'automatic',
-        (e.config.typeConfig['ocrImageMaxDimension'] as num?)?.toInt() ?? 2048,
-        (e.config.typeConfig['ocrImageQuality'] as num?)?.toInt() ?? 90,
+        e.config.typeConfig['ocrImageProcessingMode']?.toString() ??
+            'automatic',
+        int.tryParse('${e.config.typeConfig['ocrImageMaxDimension']}')
+                ?.clamp(1, maxOcrImagePixels) ??
+            2048,
+        int.tryParse('${e.config.typeConfig['ocrImageQuality']}')
+                ?.clamp(1, 100) ??
+            90,
       ),
   ];
 }
@@ -149,8 +154,8 @@ Map<String, dynamic> applySelectedOcrInstruction(
   );
   final content =
       ocrOutputTemplateForSelection(selectionValue, strings: strings) == null
-      ? selectedContent?.trim()
-      : selectedContent;
+          ? selectedContent?.trim()
+          : selectedContent;
   if (content != null && content.isNotEmpty) {
     typeConfig['userInstruction'] = content;
   } else {
@@ -187,32 +192,29 @@ class OcrPage extends ConsumerStatefulWidget {
     double? maxWidth,
     double? maxHeight,
     int? imageQuality,
-  })?
-  testCameraPicker;
+  })? testCameraPicker;
   @visibleForTesting
   final Future<List<XFile>> Function({
     double? maxWidth,
     double? maxHeight,
     int? imageQuality,
-  })?
-  testGalleryPicker;
+  })? testGalleryPicker;
   @visibleForTesting
   final Future<OcrImagePayload> Function(Uint8List bytes)?
-  testImagePayloadPreparer;
+      testImagePayloadPreparer;
   @visibleForTesting
   final Future<int?> Function(OcrConfig config, List<SelectedImage> images)?
-  testRequestSizePreflight;
+      testRequestSizePreflight;
   @visibleForTesting
   final OcrService Function(OcrConfig config)? testOcrServiceFactory;
   @visibleForTesting
   final Future<OcrRetryRestoreResult> Function(OcrRetrySnapshot snapshot)?
-  testRetryImageRestorer;
+      testRetryImageRestorer;
   @visibleForTesting
   final Future<Map<String, dynamic>?> Function({
     required String taskId,
     required OcrRetrySnapshot snapshot,
-  })?
-  testRetrySnapshotCacher;
+  })? testRetrySnapshotCacher;
 
   /// Test-only: pre-populate images for widget testing.
   @visibleForTesting
@@ -323,9 +325,10 @@ class _OcrPageState extends ConsumerState<OcrPage> {
   int _instructionIdentityIndex(
     List<OcrInstruction> instructions,
     OcrInstruction selected,
-  ) => instructions.indexWhere(
-    (instruction) => identical(instruction, selected),
-  );
+  ) =>
+      instructions.indexWhere(
+        (instruction) => identical(instruction, selected),
+      );
 
   int _instructionSelectionValue(List<OcrInstruction> instructions) {
     final selected = _selectedInstruction;
@@ -384,8 +387,7 @@ class _OcrPageState extends ConsumerState<OcrPage> {
   OcrImageImportMode get _imageImportMode {
     final options = _getOcrModelOptions(ref);
     final index = _selectedModelOptionIndex(options);
-    final setting =
-        _taskImageProcessingOverride ??
+    final setting = _taskImageProcessingOverride ??
         (index != null ? options[index].imageProcessingMode : 'automatic');
     return switch (setting) {
       'original' => OcrImageImportMode.original,
@@ -409,104 +411,103 @@ class _OcrPageState extends ConsumerState<OcrPage> {
         _ => strings.ocrImageQualityAutomatic,
       };
 
-  Future<OcrImagePayload> _applyImageImportMode(
-    OcrImagePayload payload,
-    OcrImageImportMode mode,
-  ) {
+  // Capture dimensions and quality with the selected mode before any picker
+  // or decoding await. Later changes must not affect an in-flight batch.
+  ({double dimension, int quality})? _captureImportSettings() {
+    final mode = _imageImportMode;
     if (mode == OcrImageImportMode.automatic ||
         mode == OcrImageImportMode.original) {
-      return Future.value(payload);
+      return null;
     }
     final options = _getOcrModelOptions(ref);
     final index = _selectedModelOptionIndex(options);
     final dimension = mode == OcrImageImportMode.custom
         ? (_taskImageProcessingOverride == null && index != null
-              ? options[index].imageMaxDimension.toDouble()
-              : _taskCustomImageMaxDimension.toDouble())
+            ? options[index].imageMaxDimension.toDouble()
+            : _taskCustomImageMaxDimension.toDouble())
         : 2048.0;
     final quality = mode == OcrImageImportMode.custom
         ? (_taskImageProcessingOverride == null && index != null
-              ? options[index].imageQuality
-              : _taskCustomImageQuality)
+            ? options[index].imageQuality
+            : _taskCustomImageQuality)
         : 90;
-    return applyOcrImageImportQuality(
-      payload,
-      maxWidth: dimension,
-      maxHeight: dimension,
-      imageQuality: quality,
-    );
+    return (dimension: dimension, quality: quality);
+  }
+
+  Future<OcrImagePayload> _applyImageImportMode(
+    OcrImagePayload payload,
+    ({double dimension, int quality})? settings,
+  ) {
+    if (settings == null) return Future.value(payload);
+    return applyOcrImageImportQuality(payload,
+        maxWidth: settings.dimension,
+        maxHeight: settings.dimension,
+        imageQuality: settings.quality);
   }
 
   Future<void> _editCustomImageProcessing() async {
     final options = _getOcrModelOptions(ref);
     final selectedIndex = _selectedModelOptionIndex(options);
-    final providerCustomSettings =
-        _taskImageProcessingOverride == null &&
+    final providerCustomSettings = _taskImageProcessingOverride == null &&
             selectedIndex != null &&
             options[selectedIndex].imageProcessingMode == 'custom'
         ? options[selectedIndex]
         : null;
-    final dimensionController = TextEditingController(
-      text:
-          (providerCustomSettings?.imageMaxDimension ??
-                  _taskCustomImageMaxDimension)
-              .toString(),
-    );
-    final qualityController = TextEditingController(
-      text: (providerCustomSettings?.imageQuality ?? _taskCustomImageQuality)
-          .toString(),
-    );
+    final form = GlobalKey<FormState>();
     final strings = AppLocalizations.of(context)!;
+    var dimension = providerCustomSettings?.imageMaxDimension ??
+        _taskCustomImageMaxDimension;
+    var quality =
+        providerCustomSettings?.imageQuality ?? _taskCustomImageQuality;
     final values = await showDialog<(int, int)>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: Text(strings.ocrImageQualityCustom),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
+        content: Form(
+          key: form,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextFormField(
               key: const Key('ocr_task_image_custom_dimension'),
-              controller: dimensionController,
+              initialValue: dimension.toString(),
               keyboardType: TextInputType.number,
-              decoration: InputDecoration(
-                labelText: strings.ocrImageCustomDimension,
-              ),
+              decoration:
+                  InputDecoration(labelText: strings.ocrImageCustomDimension),
+              validator: (value) => (int.tryParse(value ?? '') ?? 0) > 0
+                  ? null
+                  : strings.assistantSchemaPositiveInteger,
+              onSaved: (value) => dimension = int.parse(value!),
             ),
-            TextField(
+            TextFormField(
               key: const Key('ocr_task_image_custom_quality'),
-              controller: qualityController,
+              initialValue: quality.toString(),
               keyboardType: TextInputType.number,
-              decoration: InputDecoration(
-                labelText: strings.ocrImageCustomQuality,
-              ),
+              decoration:
+                  InputDecoration(labelText: strings.ocrImageCustomQuality),
+              validator: (value) {
+                final number = int.tryParse(value ?? '');
+                return number != null && number >= 1 && number <= 100
+                    ? null
+                    : '1–100';
+              },
+              onSaved: (value) => quality = int.parse(value!),
             ),
-          ],
+          ]),
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: Text(strings.ocrCancel),
-          ),
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(strings.ocrCancel)),
           FilledButton(
-            onPressed: () {
-              final dimension = int.tryParse(dimensionController.text);
-              final quality = int.tryParse(qualityController.text);
-              if (dimension == null ||
-                  dimension <= 0 ||
-                  quality == null ||
-                  quality < 1 ||
-                  quality > 100) {
-                return;
-              }
-              Navigator.pop(dialogContext, (dimension, quality));
-            },
-            child: Text(strings.ocrConfirmModel),
-          ),
+              onPressed: () {
+                if (!form.currentState!.validate()) return;
+                form.currentState!.save();
+                Navigator.pop(dialogContext, (dimension, quality));
+              },
+              child: Text(strings.save)),
         ],
       ),
     );
-    dimensionController.dispose();
-    qualityController.dispose();
     if (!mounted || values == null) return;
     setState(() {
       _taskCustomImageMaxDimension = values.$1;
@@ -607,9 +608,8 @@ class _OcrPageState extends ConsumerState<OcrPage> {
 
     OcrRetryRestoreResult restored;
     try {
-      restored =
-          await (widget.testRetryImageRestorer?.call(snapshot) ??
-              OcrRetryStorage.restoreImages(snapshot));
+      restored = await (widget.testRetryImageRestorer?.call(snapshot) ??
+          OcrRetryStorage.restoreImages(snapshot));
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -627,8 +627,7 @@ class _OcrPageState extends ConsumerState<OcrPage> {
       return;
     }
     if (!mounted) return;
-    final canUseRestoredImages =
-        restored.isComplete &&
+    final canUseRestoredImages = restored.isComplete &&
         !snapshot.hasInvalidImages &&
         snapshot.imageEntryCount > 0;
     setState(() {
@@ -641,9 +640,8 @@ class _OcrPageState extends ConsumerState<OcrPage> {
           ),
         ),
       );
-      _batchMode = _hasReusablePageResults
-          ? OcrBatchMode.perImage
-          : snapshot.batchMode;
+      _batchMode =
+          _hasReusablePageResults ? OcrBatchMode.perImage : snapshot.batchMode;
       _perImageConcurrency = snapshot.perImageConcurrency;
       _isRetryImagesLoading = false;
       _retryImagesUnavailable = !canUseRestoredImages;
@@ -681,15 +679,14 @@ class _OcrPageState extends ConsumerState<OcrPage> {
   ) async {
     try {
       await OcrRetryStorage.withCacheMaintenanceLock(() async {
-        final retryData =
-            await (widget.testRetrySnapshotCacher?.call(
-                  taskId: taskId,
-                  snapshot: snapshot,
-                ) ??
-                OcrRetryStorage.cacheSnapshot(
-                  taskId: taskId,
-                  snapshot: snapshot,
-                ));
+        final retryData = await (widget.testRetrySnapshotCacher?.call(
+              taskId: taskId,
+              snapshot: snapshot,
+            ) ??
+            OcrRetryStorage.cacheSnapshot(
+              taskId: taskId,
+              snapshot: snapshot,
+            ));
         if (notifier.mounted &&
             taskGeneration != null &&
             notifier.state.any(
@@ -703,8 +700,8 @@ class _OcrPageState extends ConsumerState<OcrPage> {
           );
           return;
         }
-        final referenced = notifier
-            .ocrCacheReferencesFromLoadedSnapshotForCleanup();
+        final referenced =
+            notifier.ocrCacheReferencesFromLoadedSnapshotForCleanup();
         if (referenced == null) return;
         await OcrRetryStorage.deleteUnreferenced(
           candidates: OcrRetryStorage.referencesFromSnapshot(retryData),
@@ -849,11 +846,12 @@ class _OcrPageState extends ConsumerState<OcrPage> {
                   style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
                 ),
               ),
-              if (_selectedImages.length > 1) const PopupMenuDivider(),
-              if (_selectedImages.length > 1)
+              if (_showListMode || _selectedImages.length > 1)
+                const PopupMenuDivider(),
+              if (_showListMode || _selectedImages.length > 1)
                 CheckedPopupMenuItem<String>(
                   value: _showListMode ? 'grid' : 'list',
-                  checked: _showListMode,
+                  checked: false,
                   child: Text(
                     _showListMode
                         ? AppLocalizations.of(context)!.ocrGridView
@@ -1028,8 +1026,7 @@ class _OcrPageState extends ConsumerState<OcrPage> {
         const labelGap = 8.0;
         const minimumControlWidth = 120.0;
         const trailingActionWidth = 40.0;
-        final requiredWidth =
-            leadingWidth +
+        final requiredWidth = leadingWidth +
             labelWidth.width +
             labelGap +
             minimumControlWidth +
@@ -1211,8 +1208,9 @@ class _OcrPageState extends ConsumerState<OcrPage> {
                   fontWeight: FontWeight.w600,
                   color: cs.onSurface,
                 ),
-                onChanged:
-                    _ocrStarting || _isProcessing || _hasReusablePageResults
+                onChanged: _ocrStarting ||
+                        _isProcessing ||
+                        _hasReusablePageResults
                     ? null
                     : (idx) {
                         if (idx == null || idx >= modelOptions.length) return;
@@ -1286,8 +1284,8 @@ class _OcrPageState extends ConsumerState<OcrPage> {
         : (pending ?? _instructionSelectionValue(instructions));
     final clamped =
         rawIndex == -2 || ocrOutputTemplateForSelection(rawIndex) != null
-        ? rawIndex
-        : (rawIndex >= 0 && rawIndex < instructions.length ? rawIndex : -1);
+            ? rawIndex
+            : (rawIndex >= 0 && rawIndex < instructions.length ? rawIndex : -1);
     if (pending == null &&
         _retryInstructionSnapshot == null &&
         clamped != _selectedInstructionIndex) {
@@ -1304,7 +1302,7 @@ class _OcrPageState extends ConsumerState<OcrPage> {
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.4)),
         ),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 1),
         child: _buildOcrSelectorLayout(
           leading: Container(
             width: 28,
@@ -1350,20 +1348,19 @@ class _OcrPageState extends ConsumerState<OcrPage> {
                 ),
                 onChanged:
                     _ocrStarting || _isProcessing || _hasReusablePageResults
-                    ? null
-                    : (idx) {
-                        if (idx == null) return;
-                        setState(() {
-                          _selectedInstructionIndex = idx;
-                          _selectedInstruction = idx >= 0
-                              ? instructions[idx]
-                              : null;
-                          if (idx != -2) _retryInstructionSnapshot = null;
-                          // An explicit user choice wins over a pending
-                          // retry restore.
-                          _pendingRetryInstructionIndex = null;
-                        });
-                      },
+                        ? null
+                        : (idx) {
+                            if (idx == null) return;
+                            setState(() {
+                              _selectedInstructionIndex = idx;
+                              _selectedInstruction =
+                                  idx >= 0 ? instructions[idx] : null;
+                              if (idx != -2) _retryInstructionSnapshot = null;
+                              // An explicit user choice wins over a pending
+                              // retry restore.
+                              _pendingRetryInstructionIndex = null;
+                            });
+                          },
                 items: [
                   DropdownMenuItem<int>(
                     value: -1,
@@ -1385,15 +1382,15 @@ class _OcrPageState extends ConsumerState<OcrPage> {
                     ),
                   ...localizedOcrOutputTemplates(AppLocalizations.of(context)!)
                       .map((template) {
-                        return DropdownMenuItem<int>(
-                          value: template.selectionValue,
-                          child: ConstrainedText(
-                            template.label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        );
-                      }),
+                    return DropdownMenuItem<int>(
+                      value: template.selectionValue,
+                      child: ConstrainedText(
+                        template.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    );
+                  }),
                   ...List.generate(instructions.length, (i) {
                     return DropdownMenuItem<int>(
                       value: i,
@@ -1422,8 +1419,9 @@ class _OcrPageState extends ConsumerState<OcrPage> {
               tooltip: AppLocalizations.of(context)!.ocrManageInstructions,
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-              onPressed:
-                  _ocrStarting || _isProcessing || _hasReusablePageResults
+              onPressed: _ocrStarting ||
+                      _isProcessing ||
+                      _hasReusablePageResults
                   ? null
                   : () {
                       showDialog<void>(
@@ -1505,10 +1503,10 @@ class _OcrPageState extends ConsumerState<OcrPage> {
                   AppLocalizations.of(context)!.ocrBatchMode,
                   style: batchModeLabelStyle,
                 );
-                final jointLabel = AppLocalizations.of(context)!
-                    .ocrMergeRecognition;
-                final perImageLabel = AppLocalizations.of(context)!
-                    .ocrRecognizeEachImage;
+                final jointLabel =
+                    AppLocalizations.of(context)!.ocrMergeRecognition;
+                final perImageLabel =
+                    AppLocalizations.of(context)!.ocrRecognizeEachImage;
                 final concurrencyLabel = AppLocalizations.of(context)!
                     .ocrConcurrencyStatus(_perImageConcurrency);
 
@@ -1538,18 +1536,18 @@ class _OcrPageState extends ConsumerState<OcrPage> {
                   selected: {_batchMode},
                   onSelectionChanged:
                       _ocrStarting || _isProcessing || _hasReusablePageResults
-                      ? null
-                      : (selection) {
-                          if (selection.isEmpty) return;
-                          selectBatchMode(selection.first);
-                        },
+                          ? null
+                          : (selection) {
+                              if (selection.isEmpty) return;
+                              selectBatchMode(selection.first);
+                            },
                 );
                 final concurrencySelector = _batchMode == OcrBatchMode.perImage
                     ? PopupMenuButton<int>(
                         key: const Key('ocr_per_image_concurrency'),
                         enabled: !_ocrStarting && !_isProcessing,
-                        tooltip: AppLocalizations.of(context)!
-                            .ocrMaxConcurrency,
+                        tooltip:
+                            AppLocalizations.of(context)!.ocrMaxConcurrency,
                         onSelected: (concurrency) =>
                             setState(() => _perImageConcurrency = concurrency),
                         itemBuilder: (context) => [
@@ -1581,19 +1579,18 @@ class _OcrPageState extends ConsumerState<OcrPage> {
                 double segmentWidth(String label) {
                   final textScale =
                       textScaler.scale(textTheme.labelLarge?.fontSize ?? 14) /
-                      14;
+                          14;
                   final horizontalPadding =
                       24 - (8 * (textScale - 1).clamp(0, 2));
                   final contentWidth =
                       measureText(label, textTheme.labelLarge) +
-                      horizontalPadding;
+                          horizontalPadding;
                   return contentWidth < 64 ? 64 : contentWidth;
                 }
 
                 final jointSegmentWidth = segmentWidth(jointLabel);
                 final perImageSegmentWidth = segmentWidth(perImageLabel);
-                final segmentRowWidth =
-                    2 *
+                final segmentRowWidth = 2 *
                         (jointSegmentWidth > perImageSegmentWidth
                             ? jointSegmentWidth
                             : perImageSegmentWidth) +
@@ -1601,8 +1598,7 @@ class _OcrPageState extends ConsumerState<OcrPage> {
                 final concurrencyWidth = _batchMode == OcrBatchMode.perImage
                     ? measureText(concurrencyLabel, textTheme.bodyMedium) + 16
                     : 0.0;
-                final requiredRowWidth =
-                    measureText(
+                final requiredRowWidth = measureText(
                       AppLocalizations.of(context)!.ocrBatchMode,
                       batchModeLabelStyle,
                     ) +
@@ -1629,8 +1625,7 @@ class _OcrPageState extends ConsumerState<OcrPage> {
                               RadioListTile<OcrBatchMode>(
                                 dense: true,
                                 contentPadding: EdgeInsets.zero,
-                                enabled:
-                                    !_ocrStarting &&
+                                enabled: !_ocrStarting &&
                                     !_isProcessing &&
                                     !_hasReusablePageResults,
                                 value: OcrBatchMode.joint,
@@ -1639,8 +1634,7 @@ class _OcrPageState extends ConsumerState<OcrPage> {
                               RadioListTile<OcrBatchMode>(
                                 dense: true,
                                 contentPadding: EdgeInsets.zero,
-                                enabled:
-                                    !_ocrStarting &&
+                                enabled: !_ocrStarting &&
                                     !_isProcessing &&
                                     !_hasReusablePageResults,
                                 value: OcrBatchMode.perImage,
@@ -1695,9 +1689,8 @@ class _OcrPageState extends ConsumerState<OcrPage> {
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: 48),
                   child: ElevatedButton.icon(
-                    onPressed: _isImageSelectionLocked
-                        ? null
-                        : _showCameraChoicePanel,
+                    onPressed:
+                        _isImageSelectionLocked ? null : _showCameraChoicePanel,
                     style: ElevatedButton.styleFrom(
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(8),
@@ -1721,9 +1714,8 @@ class _OcrPageState extends ConsumerState<OcrPage> {
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: 48),
                   child: ElevatedButton.icon(
-                    onPressed: _isImageSelectionLocked
-                        ? null
-                        : _showAlbumChoicePanel,
+                    onPressed:
+                        _isImageSelectionLocked ? null : _showAlbumChoicePanel,
                     style: ElevatedButton.styleFrom(
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(8),
@@ -1867,9 +1859,8 @@ class _OcrPageState extends ConsumerState<OcrPage> {
                               return LongPressDraggable<int>(
                                 data: index,
                                 delay: const Duration(milliseconds: 300),
-                                maxSimultaneousDrags: _isImageSelectionLocked
-                                    ? 0
-                                    : 1,
+                                maxSimultaneousDrags:
+                                    _isImageSelectionLocked ? 0 : 1,
                                 onDragStarted: () {
                                   setState(() => _dragIndex = index);
                                 },
@@ -1926,9 +1917,9 @@ class _OcrPageState extends ConsumerState<OcrPage> {
                                               child: Container(
                                                 padding:
                                                     const EdgeInsets.symmetric(
-                                                      horizontal: 6,
-                                                      vertical: 2,
-                                                    ),
+                                                  horizontal: 6,
+                                                  vertical: 2,
+                                                ),
                                                 decoration: BoxDecoration(
                                                   color: cs.primary,
                                                   borderRadius:
@@ -2095,8 +2086,7 @@ class _OcrPageState extends ConsumerState<OcrPage> {
               },
               itemBuilder: (context, index) {
                 final image = _selectedImages[index];
-                final name =
-                    image.sourceName ??
+                final name = image.sourceName ??
                     AppLocalizations.of(context)!
                         .ocrImageFileName(image.format, index + 1);
                 return Padding(
@@ -2190,16 +2180,22 @@ class _OcrPageState extends ConsumerState<OcrPage> {
                             message: image.width == null || image.height == null
                                 ? '${image.bytes.length} B'
                                 : '${image.width} × ${image.height} · ${image.bytes.length} B',
-                            child: Text(
-                              _ellipsizeOcrFileName(name),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: cs.onSurface,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
+                            child: LayoutBuilder(builder: (context, bounds) {
+                              final style =
+                                  DefaultTextStyle.of(context).style.copyWith(
+                                        fontSize: 14,
+                                        color: cs.onSurface,
+                                        fontWeight: FontWeight.w500,
+                                      );
+                              return Text(
+                                _ellipsizeOcrFileName(
+                                    context, name, bounds.maxWidth, style),
+                                semanticsLabel: name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: style,
+                              );
+                            }),
                           ),
                         ),
                         IconButton(
@@ -2221,12 +2217,46 @@ class _OcrPageState extends ConsumerState<OcrPage> {
     );
   }
 
-  String _ellipsizeOcrFileName(String name) {
-    final dot = name.lastIndexOf('.');
-    if (dot <= 0 || name.length < 24) return name;
-    final stem = name.substring(0, dot);
-    if (stem.length < 12) return name;
-    return '${stem.substring(0, 8)}…${stem.substring(stem.length - 4)}${name.substring(dot)}';
+  String _ellipsizeOcrFileName(
+      BuildContext context, String name, double maxWidth, TextStyle style) {
+    final characters = name.characters;
+    final painter = TextPainter(
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      locale: Localizations.localeOf(context),
+      maxLines: 1,
+    );
+    bool fits(String text) {
+      painter.text = TextSpan(text: text, style: style);
+      painter.layout();
+      return painter.width <= maxWidth && !painter.didExceedMaxLines;
+    }
+
+    try {
+      if (characters.length < 2 || fits(name)) return name;
+      // Keep page numbers and the extension visible without splitting emoji.
+      final dot = name.lastIndexOf('.');
+      final suffixLength =
+          dot > 0 ? name.substring(dot).characters.length + 4 : 4;
+      String candidate(int count) {
+        final suffix = suffixLength.clamp(0, count - 1);
+        return '${characters.take(count - suffix)}…${characters.takeLast(suffix)}';
+      }
+
+      var low = 1;
+      var high = characters.length - 1;
+      while (low < high) {
+        final mid = (low + high + 1) ~/ 2;
+        if (fits(candidate(mid))) {
+          low = mid;
+        } else {
+          high = mid - 1;
+        }
+      }
+      return candidate(low);
+    } finally {
+      painter.dispose();
+    }
   }
 
   Widget _buildErrorBanner(ColorScheme cs) {
@@ -2358,8 +2388,7 @@ class _OcrPageState extends ConsumerState<OcrPage> {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 48),
                 child: FilledButton.icon(
-                  onPressed:
-                      _selectedImages.isEmpty ||
+                  onPressed: _selectedImages.isEmpty ||
                           _hasSavingImage ||
                           _ocrStarting ||
                           _isProcessing ||
@@ -2384,15 +2413,18 @@ class _OcrPageState extends ConsumerState<OcrPage> {
                     _ocrStarting
                         ? AppLocalizations.of(context)!.ocrPreparingImages
                         : _isProcessing
-                        ? _isPreparingRetryData
-                              ? AppLocalizations.of(context)!
+                            ? _isPreparingRetryData
+                                ? AppLocalizations.of(context)!
                                     .ocrSavingRetryImages
-                              : AppLocalizations.of(context)!.ocrRecognizing
-                        : _isRetryImagesLoading
-                        ? AppLocalizations.of(context)!.ocrReadingRetryImages
-                        : _isImageImportPending
-                        ? AppLocalizations.of(context)!.ocrImportingImages
-                        : AppLocalizations.of(context)!.ocrStartRecognition,
+                                : AppLocalizations.of(context)!.ocrRecognizing
+                            : _isRetryImagesLoading
+                                ? AppLocalizations.of(context)!
+                                    .ocrReadingRetryImages
+                                : _isImageImportPending
+                                    ? AppLocalizations.of(context)!
+                                        .ocrImportingImages
+                                    : AppLocalizations.of(context)!
+                                        .ocrStartRecognition,
                     style: const TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
@@ -2478,7 +2510,9 @@ class _OcrPageState extends ConsumerState<OcrPage> {
               const SizedBox(height: 24),
               Text(
                 AppLocalizations.of(context)!.ocrChooseImageSource,
-                style: Theme.of(context).textTheme.titleLarge
+                style: Theme.of(context)
+                    .textTheme
+                    .titleLarge
                     ?.copyWith(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 24),
@@ -2487,8 +2521,8 @@ class _OcrPageState extends ConsumerState<OcrPage> {
                   ChoiceCard(
                     icon: Icons.collections_bookmark,
                     title: AppLocalizations.of(context)!.ocrChooseAppAlbum,
-                    subtitle: AppLocalizations.of(context)!
-                        .ocrAppAlbumDescription,
+                    subtitle:
+                        AppLocalizations.of(context)!.ocrAppAlbumDescription,
                     color: Colors.green,
                     expandSubtitle: true,
                     onTap: () {
@@ -2500,8 +2534,8 @@ class _OcrPageState extends ConsumerState<OcrPage> {
                   ChoiceCard(
                     icon: Icons.photo_library,
                     title: AppLocalizations.of(context)!.ocrChooseSystemAlbum,
-                    subtitle: AppLocalizations.of(context)!
-                        .ocrSystemAlbumDescription,
+                    subtitle:
+                        AppLocalizations.of(context)!.ocrSystemAlbumDescription,
                     color: Colors.blue,
                     expandSubtitle: true,
                     onTap: () {
@@ -2529,21 +2563,20 @@ class _OcrPageState extends ConsumerState<OcrPage> {
     _imageImportCommitTail = cameraCommit.future;
     try {
       final picker = ImagePicker();
-      final mode = _imageImportMode;
+      final mode = _captureImportSettings();
       _beginImageImport();
       importPending = true;
-      final file =
-          await (widget.testCameraPicker?.call(
-                maxWidth: null,
-                maxHeight: null,
-                imageQuality: null,
-              ) ??
-              picker.pickImage(
-                source: ImageSource.camera,
-                maxWidth: null,
-                maxHeight: null,
-                imageQuality: null,
-              ));
+      final file = await (widget.testCameraPicker?.call(
+            maxWidth: null,
+            maxHeight: null,
+            imageQuality: null,
+          ) ??
+          picker.pickImage(
+            source: ImageSource.camera,
+            maxWidth: null,
+            maxHeight: null,
+            imageQuality: null,
+          ));
       if (!mounted ||
           importGeneration != _imageImportGeneration ||
           file == null) {
@@ -2603,24 +2636,23 @@ class _OcrPageState extends ConsumerState<OcrPage> {
     final galleryCommit = Completer<void>();
     _imageImportCommitTail = galleryCommit.future;
     try {
-      final mode = _imageImportMode;
+      final mode = _captureImportSettings();
       _beginImageImport();
       importPending = true;
       // 原生移动端打开应用内相册选择器，
       // 桌面端打开文件选择器并定位到系统"图片"目录
-      final files =
-          await (widget.testGalleryPicker?.call(
-                maxWidth: null,
-                maxHeight: null,
-                imageQuality: null,
-              ) ??
-              pickGalleryMedia(
-                GalleryMediaKind.image,
-                context: context,
-                imageQuality: null,
-                maxWidth: null,
-                maxHeight: null,
-              ));
+      final files = await (widget.testGalleryPicker?.call(
+            maxWidth: null,
+            maxHeight: null,
+            imageQuality: null,
+          ) ??
+          pickGalleryMedia(
+            GalleryMediaKind.image,
+            context: context,
+            imageQuality: null,
+            maxWidth: null,
+            maxHeight: null,
+          ));
       if (!mounted ||
           importGeneration != _imageImportGeneration ||
           files.isEmpty) {
@@ -2660,12 +2692,11 @@ class _OcrPageState extends ConsumerState<OcrPage> {
       setState(() {
         _selectedImages.addAll(newImages);
         _clearOcrErrorDetails();
-        _errorMessage =
-            firstError ??
+        _errorMessage = firstError ??
             (_retryImagesUnavailable
                 ? (_requiredRetryImageCount == null
-                      ? _retryUnavailableMessage
-                      : _retryReselectAllMessage(_requiredRetryImageCount!))
+                    ? _retryUnavailableMessage
+                    : _retryReselectAllMessage(_requiredRetryImageCount!))
                 : null);
         _lastImageImportErrorMessage = firstError;
         _updateRetryImageReselectionState();
@@ -2715,7 +2746,7 @@ class _OcrPageState extends ConsumerState<OcrPage> {
           importGeneration != _imageImportGeneration) {
         return;
       }
-      final mode = _imageImportMode;
+      final mode = _captureImportSettings();
       _beginImageImport();
       importPending = true;
       await previousImportCommit;
@@ -2757,7 +2788,7 @@ class _OcrPageState extends ConsumerState<OcrPage> {
   Future<bool> _handleSelectedImage(
     String fileName,
     Uint8List data, {
-    required OcrImageImportMode mode,
+    required ({double dimension, int quality})? mode,
     required int importGeneration,
   }) async {
     if (!mounted || importGeneration != _imageImportGeneration) return false;
@@ -2914,8 +2945,8 @@ class _OcrPageState extends ConsumerState<OcrPage> {
       );
       if (currentIndex < 0) return;
       setState(() {
-        _selectedImages[currentIndex] = _selectedImages[currentIndex]
-            .withEditedPayload(payload);
+        _selectedImages[currentIndex] =
+            _selectedImages[currentIndex].withEditedPayload(payload);
         _clearOcrErrorDetails();
       });
     } on FormatException catch (error) {
@@ -3012,12 +3043,11 @@ class _OcrPageState extends ConsumerState<OcrPage> {
       _errorMessage = imageCountUnknown
           ? _retryImageResetMessage
           : _requiredRetryImageCount == null
-          ? null
-          : _retryReselectAllMessage(_requiredRetryImageCount!);
+              ? null
+              : _retryReselectAllMessage(_requiredRetryImageCount!);
       _isRetryImageResetWarning = true;
-      _retryImageResetWarningRequiredCount = imageCountUnknown
-          ? null
-          : _requiredRetryImageCount;
+      _retryImageResetWarningRequiredCount =
+          imageCountUnknown ? null : _requiredRetryImageCount;
     });
   }
 
@@ -3037,9 +3067,8 @@ class _OcrPageState extends ConsumerState<OcrPage> {
     var attemptedLosslessCompaction = false;
     var appliedSmallerCopies = false;
     while (mounted) {
-      final imageBytesList = images
-          .map((image) => (image.bytes, image.format))
-          .toList();
+      final imageBytesList =
+          images.map((image) => (image.bytes, image.format)).toList();
       final service = OcrService(
         config: config.copyWith(requestSizeBudgetBytes: budgetBytes),
       );
@@ -3071,9 +3100,8 @@ class _OcrPageState extends ConsumerState<OcrPage> {
       } catch (error) {
         if (mounted) {
           setState(
-            () =>
-                _errorMessage = AppLocalizations.of(context)!
-                    .ocrRequestCheckFailed,
+            () => _errorMessage =
+                AppLocalizations.of(context)!.ocrRequestCheckFailed,
           );
         }
         debugPrint(
@@ -3092,8 +3120,7 @@ class _OcrPageState extends ConsumerState<OcrPage> {
         for (var index = 0; index < images.length; index++) {
           if (reusablePageIndices.contains(index) ||
               (_batchMode == OcrBatchMode.perImage &&
-                  !overBudgetPageIndices.contains(index)))
-            continue;
+                  !overBudgetPageIndices.contains(index))) continue;
           final image = images[index];
           OcrImagePayload compacted;
           try {
@@ -3126,8 +3153,7 @@ class _OcrPageState extends ConsumerState<OcrPage> {
       final action = await _showRequestSizeLimitDialog(
         encodedBytes: encodedBytes,
         budgetBytes: budgetBytes,
-        canSwitchToPerImage:
-            _batchMode == OcrBatchMode.joint &&
+        canSwitchToPerImage: _batchMode == OcrBatchMode.joint &&
             images.length > 1 &&
             !_hasReusablePageResults,
         canShrink: !appliedSmallerCopies,
@@ -3138,8 +3164,7 @@ class _OcrPageState extends ConsumerState<OcrPage> {
         for (var index = 0; index < images.length; index++) {
           if (reusablePageIndices.contains(index) ||
               (_batchMode == OcrBatchMode.perImage &&
-                  !overBudgetPageIndices.contains(index)))
-            continue;
+                  !overBudgetPageIndices.contains(index))) continue;
           final image = images[index];
           OcrImagePayload smaller;
           try {
@@ -3157,9 +3182,8 @@ class _OcrPageState extends ConsumerState<OcrPage> {
           } catch (error) {
             if (!mounted) return null;
             setState(
-              () =>
-                  _errorMessage = AppLocalizations.of(context)!
-                      .ocrRequestCheckFailed,
+              () => _errorMessage =
+                  AppLocalizations.of(context)!.ocrRequestCheckFailed,
             );
             debugPrint(
               '[OCR] Smaller image copy creation failed: ${error.runtimeType}',
@@ -3184,9 +3208,8 @@ class _OcrPageState extends ConsumerState<OcrPage> {
       }
       {
         setState(
-          () =>
-              _errorMessage = AppLocalizations.of(context)!
-                  .ocrCancelledAdjustAndRetry,
+          () => _errorMessage =
+              AppLocalizations.of(context)!.ocrCancelledAdjustAndRetry,
         );
         return null;
       }
@@ -3261,9 +3284,8 @@ class _OcrPageState extends ConsumerState<OcrPage> {
             ),
           TextButton(
             key: const Key('ocr_shrink_copies_and_retry'),
-            onPressed: canShrink
-                ? () => Navigator.pop(dialogContext, 'shrink')
-                : null,
+            onPressed:
+                canShrink ? () => Navigator.pop(dialogContext, 'shrink') : null,
             child: ConstrainedText(
               AppLocalizations.of(context)!.ocrShrinkCopiesAndRetry,
               maxLines: 1,
@@ -3321,8 +3343,7 @@ class _OcrPageState extends ConsumerState<OcrPage> {
     final modelIndex = _selectedModelOptionIndex(modelOptions);
     if (modelIndex == null) {
       setState(() {
-        _errorMessage =
-            _modelSelectionMessage(modelIndex) ??
+        _errorMessage = _modelSelectionMessage(modelIndex) ??
             AppLocalizations.of(context)!.ocrReselectProviderModel;
       });
       return;
@@ -3359,8 +3380,8 @@ class _OcrPageState extends ConsumerState<OcrPage> {
         var retryImageCount = 0;
         try {
           if (widget.retryData != null) {
-            retryImageCount = OcrRetrySnapshot.fromMap(widget.retryData!)
-                .imageEntryCount;
+            retryImageCount =
+                OcrRetrySnapshot.fromMap(widget.retryData!).imageEntryCount;
           }
         } catch (retryDataError) {
           debugPrint(
@@ -3382,9 +3403,8 @@ class _OcrPageState extends ConsumerState<OcrPage> {
             _ocrStarting = false;
             _retryImagesUnavailable = true;
             _retryImageCountUnknown = retryImageCount == 0;
-            _requiredRetryImageCount = retryImageCount == 0
-                ? null
-                : retryImageCount;
+            _requiredRetryImageCount =
+                retryImageCount == 0 ? null : retryImageCount;
             _isRetryImageReselectionPending = false;
             _errorMessage = retryImageCount == 0
                 ? _retryImageCountUnknownMessage
@@ -3439,7 +3459,7 @@ class _OcrPageState extends ConsumerState<OcrPage> {
           _errorMessage = requestModelOptions.isEmpty
               ? AppLocalizations.of(context)!.ocrConfigureProviderModel
               : _modelSelectionMessage(requestModelIndex) ??
-                    AppLocalizations.of(context)!.ocrReselectProviderModel;
+                  AppLocalizations.of(context)!.ocrReselectProviderModel;
         });
       }
       return;
@@ -3472,9 +3492,8 @@ class _OcrPageState extends ConsumerState<OcrPage> {
       systemPrompt: strings.ocrDefaultSystemPrompt,
       requestSizeBudgetBytes: requestSizeBudgetBytes,
       typeConfig: Map<String, dynamic>.from(selectedOption.model.typeConfig),
-      customParams: selectedOption.model.customParams
-          .map((p) => p.copy())
-          .toList(),
+      customParams:
+          selectedOption.model.customParams.map((p) => p.copy()).toList(),
     );
 
     // A retry instruction restore may still be pending (the generic list
@@ -3499,8 +3518,7 @@ class _OcrPageState extends ConsumerState<OcrPage> {
     final instructions = ref.read(ocrInstructionsProvider);
     final selectedInstructionIndex = _instructionSelectionValue(instructions);
     final retryInstructionSnapshot = _retryInstructionSnapshot;
-    final instructionContent =
-        retryInstructionSnapshot ??
+    final instructionContent = retryInstructionSnapshot ??
         selectedOcrInstructionContent(
           instructions,
           selectedInstructionIndex,
@@ -3572,9 +3590,8 @@ class _OcrPageState extends ConsumerState<OcrPage> {
           effectiveConfig.requestSizeBudgetBytes,
         );
         if (!mounted || !bgNotifier.mounted) {
-          final remainingTasks = bgNotifier.mounted
-              ? bgNotifier.state
-              : const <BackgroundTask>[];
+          final remainingTasks =
+              bgNotifier.mounted ? bgNotifier.state : const <BackgroundTask>[];
           try {
             await OcrRetryStorage.deleteUnreferenced(
               candidates: OcrRetryStorage.referencesFromSnapshot(retryData),
@@ -3665,15 +3682,14 @@ class _OcrPageState extends ConsumerState<OcrPage> {
       requestSizeBudgetBytes: requestSizeBudgetBytes,
     );
     try {
-      final retryData =
-          await (widget.testRetrySnapshotCacher?.call(
-                taskId: taskId,
-                snapshot: snapshot,
-              ) ??
-              OcrRetryStorage.cacheSnapshot(
-                taskId: taskId,
-                snapshot: snapshot,
-              ));
+      final retryData = await (widget.testRetrySnapshotCacher?.call(
+            taskId: taskId,
+            snapshot: snapshot,
+          ) ??
+          OcrRetryStorage.cacheSnapshot(
+            taskId: taskId,
+            snapshot: snapshot,
+          ));
       return retryData ??
           OcrRetryStorage.unavailableSnapshot(
             taskId: taskId,

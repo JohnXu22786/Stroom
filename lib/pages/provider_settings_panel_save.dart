@@ -42,11 +42,16 @@ extension _ProviderSettingsPanelSaveExt on _ProviderSettingsPanelState {
     if (_isOcrType && _ocrImageProcessingMode == 'custom') {
       final dimension = int.tryParse(_ocrImageMaxDimensionController.text);
       final quality = int.tryParse(_ocrImageQualityController.text);
-      if (dimension == null || dimension <= 0 ||
-          quality == null || quality < 1 || quality > 100) {
+      if (dimension == null ||
+          dimension <= 0 ||
+          quality == null ||
+          quality < 1 ||
+          quality > 100) {
         IslandFeedback.show(
           context,
-          content: Text(AppLocalizations.of(context)!.ocrImageQualityCustom),
+          content: Text(dimension == null || dimension <= 0
+              ? '${AppLocalizations.of(context)!.ocrImageCustomDimension} · ${AppLocalizations.of(context)!.assistantSchemaPositiveInteger}'
+              : '${AppLocalizations.of(context)!.ocrImageCustomQuality} · 1–100'),
           kind: IslandFeedbackKind.warning,
         );
         return false;

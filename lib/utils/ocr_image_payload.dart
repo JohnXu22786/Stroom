@@ -199,7 +199,9 @@ OcrImagePayload applyOcrImageImportQualitySync(
   final width = math.max(1, (oriented.width * scale).round());
   final height = math.max(1, (oriented.height * scale).round());
   final resized = width != oriented.width || height != oriented.height;
-  if (!resized && imageQuality == null) return payload;
+  // JPEG has no alpha channel. Keep transparent documents as PNG.
+  final useJpeg = imageQuality != null && !oriented.hasAlpha;
+  if (!resized && !useJpeg) return payload;
 
   final working = resized
       ? img.copyResize(
@@ -210,16 +212,9 @@ OcrImagePayload applyOcrImageImportQualitySync(
         )
       : oriented;
   final Uint8List encoded;
-  if (imageQuality != null) {
-    // Preserve transparent document backgrounds when encoding to JPEG.
-    final flattened = img.Image(
-      width: working.width,
-      height: working.height,
-      numChannels: 3,
-    )..clear(img.ColorRgb8(255, 255, 255));
-    img.compositeImage(flattened, working);
+  if (useJpeg) {
     encoded = Uint8List.fromList(img.encodeJpg(
-      flattened,
+      working,
       quality: imageQuality,
       chroma: img.JpegChroma.yuv420,
     ));
@@ -248,6 +243,7 @@ Future<OcrImagePayload> compactOcrImagePayloadLosslessly(
       height: payload.height,
     );
   }
+
   try {
     return await Isolate.run(compact);
   } catch (_) {

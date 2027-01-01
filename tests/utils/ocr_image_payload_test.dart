@@ -338,6 +338,22 @@ void main() {
   });
 
   group('applyOcrImageImportQualitySync', () {
+    test('transparent PNG retains alpha with explicit JPEG quality', () {
+      final image = img.Image(width: 8, height: 4, numChannels: 4)
+        ..clear(img.ColorRgba8(10, 20, 30, 100));
+      final source = prepareOcrImagePayloadSync(img.encodePng(image));
+      for (final quality in [90, 65]) {
+        expect(applyOcrImageImportQualitySync(source, imageQuality: quality),
+            same(source));
+        final resized = applyOcrImageImportQualitySync(source,
+            maxWidth: 4, maxHeight: 4, imageQuality: quality);
+        expect(resized.format, 'png');
+        final decoded = img.decodePng(resized.bytes)!;
+        expect(decoded.width, 4);
+        expect(decoded.getPixel(0, 0).a, 100);
+      }
+    });
+
     test('standard desktop limits resize and encode at quality 90', () {
       final sourceBytes = img.encodePng(img.Image(width: 3000, height: 2200));
       final source = prepareOcrImagePayloadSync(sourceBytes);
@@ -368,7 +384,8 @@ void main() {
     });
   });
 
-  test('lossless PNG compaction reduces bytes without changing pixels', () async {
+  test('lossless PNG compaction reduces bytes without changing pixels',
+      () async {
     final image = img.Image(width: 256, height: 256, numChannels: 4)
       ..clear(img.ColorRgba8(230, 240, 250, 180));
     final source = prepareOcrImagePayloadSync(

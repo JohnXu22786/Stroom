@@ -254,13 +254,16 @@ class _ProviderSettingsPanelState extends State<_ProviderSettingsPanel>
     }
     _reasoningParams = c.reasoningParams.map((p) => p.copy()).toList();
     final ocrRequestBudget = c.typeConfig['requestSizeBudgetBytes'];
+    final imageMode = c.typeConfig['ocrImageProcessingMode'];
     _ocrImageProcessingMode =
-        c.typeConfig['ocrImageProcessingMode'] as String? ?? 'automatic';
+        const {'original', 'standard', 'custom'}.contains(imageMode)
+            ? imageMode as String
+            : 'automatic';
     _ocrImageMaxDimensionController = TextEditingController(
-      text: (c.typeConfig['ocrImageMaxDimension'] as num?)?.toInt().toString() ?? '2048',
+      text: c.typeConfig['ocrImageMaxDimension']?.toString() ?? '2048',
     );
     _ocrImageQualityController = TextEditingController(
-      text: (c.typeConfig['ocrImageQuality'] as num?)?.toInt().toString() ?? '90',
+      text: c.typeConfig['ocrImageQuality']?.toString() ?? '90',
     );
     _ocrRequestSizeBudgetController = TextEditingController(
       text: _isOcrType && ocrRequestBudget is num

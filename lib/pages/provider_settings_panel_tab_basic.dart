@@ -197,6 +197,9 @@ extension _ProviderSettingsPanelTabBasicExt on _ProviderSettingsPanelState {
             DropdownButtonFormField<String>(
               key: const Key('ocr_provider_image_processing_mode'),
               initialValue: _ocrImageProcessingMode,
+              isExpanded: true,
+              borderRadius: StroomMenuStyle.borderRadius,
+              dropdownColor: StroomMenuStyle.surface(context),
               decoration: InputDecoration(
                 label: _buildProviderInputLabel(
                   AppLocalizations.of(context)!.ocrImageProcessingDefault,
@@ -206,19 +209,23 @@ extension _ProviderSettingsPanelTabBasicExt on _ProviderSettingsPanelState {
               items: [
                 DropdownMenuItem(
                   value: 'automatic',
-                  child: Text(AppLocalizations.of(context)!.ocrImageQualityAutomatic),
+                  child: Text(
+                      AppLocalizations.of(context)!.ocrImageQualityAutomatic),
                 ),
                 DropdownMenuItem(
                   value: 'original',
-                  child: Text(AppLocalizations.of(context)!.ocrImageQualityOriginal),
+                  child: Text(
+                      AppLocalizations.of(context)!.ocrImageQualityOriginal),
                 ),
                 DropdownMenuItem(
                   value: 'standard',
-                  child: Text(AppLocalizations.of(context)!.ocrImageQualityStandard),
+                  child: Text(
+                      AppLocalizations.of(context)!.ocrImageQualityStandard),
                 ),
                 DropdownMenuItem(
                   value: 'custom',
-                  child: Text(AppLocalizations.of(context)!.ocrImageQualityCustom),
+                  child:
+                      Text(AppLocalizations.of(context)!.ocrImageQualityCustom),
                 ),
               ],
               onChanged: (value) {
@@ -237,7 +244,8 @@ extension _ProviderSettingsPanelTabBasicExt on _ProviderSettingsPanelState {
                       controller: _ocrImageMaxDimensionController,
                       keyboardType: TextInputType.number,
                       decoration: InputDecoration(
-                        labelText: AppLocalizations.of(context)!.ocrImageCustomDimension,
+                        labelText: AppLocalizations.of(context)!
+                            .ocrImageCustomDimension,
                         border: const OutlineInputBorder(),
                       ),
                     ),
@@ -249,7 +257,8 @@ extension _ProviderSettingsPanelTabBasicExt on _ProviderSettingsPanelState {
                       controller: _ocrImageQualityController,
                       keyboardType: TextInputType.number,
                       decoration: InputDecoration(
-                        labelText: AppLocalizations.of(context)!.ocrImageCustomQuality,
+                        labelText:
+                            AppLocalizations.of(context)!.ocrImageCustomQuality,
                         border: const OutlineInputBorder(),
                       ),
                     ),
