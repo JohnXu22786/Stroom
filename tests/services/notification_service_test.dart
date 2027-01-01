@@ -3,7 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart'
-    show TargetPlatform, debugDefaultTargetPlatformOverride;
+    show TargetPlatform, debugDefaultTargetPlatformOverride, debugPrint;
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -1234,6 +1234,39 @@ void main() {
       prefs.getString('system_notification_event_ids_v1')!,
     ) as Map;
     expect(links['backgroundTask:retry-event'], shownIds.single);
+  });
+
+  test('failed OS delivery logs no notification content or target', () async {
+    const canary = 'notification-private-canary';
+    SharedPreferences.setMockInitialValues({
+      'notifications_enabled': true,
+      'in_app_notifications_enabled': false,
+    });
+    final service = NotificationService();
+    await service.initialize();
+    failNextShow = true;
+
+    final lines = <String>[];
+    final previousDebugPrint = debugPrint;
+    debugPrint = (message, {wrapWidth}) => lines.add(message ?? '');
+    try {
+      await service.showNotification(
+        source: NotificationSource.backgroundTask,
+        targetId: canary,
+        eventId: canary,
+        title: canary,
+        typeLabel: canary,
+        success: false,
+        error: canary,
+      );
+    } finally {
+      debugPrint = previousDebugPrint;
+    }
+
+    final output = lines.join('\n');
+    expect(output, contains('module=notification'));
+    expect(output, contains('result=failure'));
+    expect(output, isNot(contains(canary)));
   });
 
   test('duplicate inbox event can retry a failed background OS delivery',

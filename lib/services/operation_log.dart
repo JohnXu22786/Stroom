@@ -6,6 +6,13 @@ import 'app_log_service.dart';
 
 /// Safe module names that may be written by [OperationLog].
 enum OperationLogModule {
+  update,
+  notification,
+  browser,
+  chat,
+  mcp,
+  ocr,
+  asr,
   backup,
   assistant,
   attachment,
@@ -18,6 +25,12 @@ enum OperationLogModule {
 
 /// Safe operation names that may be written by [OperationLog].
 enum OperationLogAction {
+  check,
+  deliver,
+  request,
+  connect,
+  transcribe,
+  recognize,
   export,
   import,
   restore,
@@ -42,6 +55,11 @@ enum OperationLogAction {
 
 /// Safe intermediate stage names that may be written by [OperationLog].
 enum OperationLogStage {
+  cleanup,
+  fallback,
+  partial,
+  transport,
+  cancelling,
   preparing,
   copying,
   retry,

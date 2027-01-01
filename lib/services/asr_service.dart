@@ -16,6 +16,7 @@ import '../utils/audio_utils.dart';
 import '../utils/format_file_size.dart';
 import '../utils/http_timeout.dart';
 import 'app_log_service.dart';
+import 'operation_log.dart';
 
 // Formati supportati dal Whisper API (OpenAI-compatible).
 const _asrSupportedFormats = {
@@ -1431,6 +1432,10 @@ class AsrService {
 
     // ── Preprocessing (always applied if configured) ────────────────
     if (config.preprocessing == 'resampleMono' && fmt == 'wav') {
+      final preprocessingOperation = OperationLog.start(
+        OperationLogModule.asr,
+        OperationLogAction.process,
+      );
       try {
         final preprocessor = WavPreprocessor();
         workingBytes = await preprocessor.processAsync(
@@ -1442,8 +1447,16 @@ class AsrService {
           'AsrService',
           '预处理完成: ${audioBytes.length} → ${workingBytes.length} 字节',
         );
+        preprocessingOperation.success();
       } catch (e) {
-        _throwIfAsrCancelled(cancelToken);
+        try {
+          _throwIfAsrCancelled(cancelToken);
+        } catch (_) {
+          preprocessingOperation.cancel();
+          rethrow;
+        }
+        preprocessingOperation.warn(OperationLogStage.fallback, error: e);
+        preprocessingOperation.fail(e);
         await AppLogService.warning(
           'AsrService',
           '预处理失败: ${_diagnosticError(e, stage: AsrFailureStage.preprocessing)}',
@@ -1548,9 +1561,14 @@ class AsrService {
     Object? specificFallbackFailure;
     var specificFallbackUnavailable = false;
     if (fallback == 'specific' || fallback == 'all') {
+      final fallbackOperation = OperationLog.start(
+        OperationLogModule.asr,
+        OperationLogAction.transcribe,
+      );
       final specificMethod = _getSpecificFallback(config.uploadMethod);
       if (specificMethod == null) {
         specificFallbackUnavailable = true;
+        fallbackOperation.fail(StateError('specific fallback unavailable'));
         await AppLogService.info(
           'AsrService',
           '当前上传方式 (${config.uploadMethod.name}) 没有可用的特定兜底'
@@ -1587,6 +1605,7 @@ class AsrService {
             explanation: 'Base64 与 JSON 字段开销计入请求体预算。'
                 '$nonWavExplanation',
           );
+          fallbackOperation.fail(specificFallbackFailure);
           await AppLogService.warning(
             'AsrService',
             '特定兜底 (${specificMethod.name}) 失败: '
@@ -1597,7 +1616,7 @@ class AsrService {
             // NOTE: must await, not `return` — a bare `return future` would
             // deliver the error to the caller without entering this catch,
             // aborting the whole fallback chain.
-            return await _transcribeSingleRequest(
+            final result = await _transcribeSingleRequest(
               encodedAudioBytes,
               encodedFormat,
               specificMethod,
@@ -1611,16 +1630,23 @@ class AsrService {
               onChunkResult: onChunkResult,
               onChunkAttempt: onChunkAttempt,
             );
+            fallbackOperation.success();
+            return result;
           } catch (e) {
-            if (e is DioException && CancelToken.isCancel(e)) rethrow;
+            if (e is DioException && CancelToken.isCancel(e)) {
+              fallbackOperation.cancel();
+              rethrow;
+            }
             if (e is AsrChunkedTranscriptionException &&
                 (e.cause is _AsrChunkCallbackException ||
                     e.recoveryChunks.any(
                       (chunk) => chunk.status != AsrChunkStatus.failed,
                     ))) {
+              fallbackOperation.fail(e);
               rethrow;
             }
             specificFallbackFailure = e;
+            fallbackOperation.fail(e);
             await AppLogService.warning(
               'AsrService',
               '特定兜底 (${specificMethod.name}) 失败: '
@@ -1628,6 +1654,9 @@ class AsrService {
             );
           }
         }
+      }
+      if (specificFallbackFailure == null && !specificFallbackUnavailable) {
+        fallbackOperation.success();
       }
     }
 

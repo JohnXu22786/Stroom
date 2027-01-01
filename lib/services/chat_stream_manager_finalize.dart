@@ -50,7 +50,7 @@ extension _ChatStreamManagerFinalizeExt on ChatStreamManager {
     try {
       await state._periodicPersistFuture;
     } catch (e) {
-      debugPrint('[ChatStreamManager] 等待定期持久化失败: $e');
+      _logSafeWarning(e, OperationLogStage.writing);
     }
 
     // Capture request/response raw data from the ChatService instance
@@ -157,7 +157,7 @@ extension _ChatStreamManagerFinalizeExt on ChatStreamManager {
         }
       }
     } catch (e) {
-      debugPrint('[ChatStreamManager] 中断工具标记失败: $e');
+      _logSafeWarning(e, OperationLogStage.validating);
     }
 
     // Keep ordinary stream text section-backed. The persisted message and UI
@@ -194,9 +194,9 @@ extension _ChatStreamManagerFinalizeExt on ChatStreamManager {
             conversationId: convId,
           ),
         );
-      } catch (e, s) {
+      } catch (e) {
         imageSaveFailed = true;
-        debugPrint('[ChatStreamManager] 保存生成图片失败: $e\n$s');
+        _logSafeWarning(e, OperationLogStage.writing);
       }
     }
     if (imageSaveFailed) {
@@ -271,8 +271,8 @@ extension _ChatStreamManagerFinalizeExt on ChatStreamManager {
         state.history.add(msg);
         assistantMessage = msg;
       }
-    } catch (e, s) {
-      debugPrint('[ChatStreamManager] 后处理错误: $e\n$s');
+    } catch (e) {
+      _logSafeWarning(e, OperationLogStage.validating);
     }
 
     // ── Persist BEFORE cleaning up stream state ──
@@ -302,11 +302,7 @@ extension _ChatStreamManagerFinalizeExt on ChatStreamManager {
         }
       }
     } catch (e) {
-      await AppLogService.error(
-        'ChatStreamManager',
-        '[STREAM-MGR] save failed',
-        e,
-      );
+      _logSafeWarning(e, OperationLogStage.writing);
     }
 
     if (_streams[convId] == state) {
@@ -396,8 +392,8 @@ extension _ChatStreamManagerFinalizeExt on ChatStreamManager {
         cancelled: wasCancelled,
         failed: hadStreamError,
       );
-    } catch (e, s) {
-      debugPrint('[ChatStreamManager] 结果构造失败: $e\n$s');
+    } catch (e) {
+      _logSafeWarning(e, OperationLogStage.validating);
       result = StreamResult(
         history: List.from(state.history),
         fullReply: fullReply ?? finalTextChunks.join(),
