@@ -95,7 +95,6 @@ class CustomParam {
         'paramName': paramName,
         'defaultValue': defaultValue,
         'type': type,
-        if (inheritOptions) 'inheritOptions': true,
         if (typeDefaultOverridden) 'typeDefaultOverridden': true,
         if (options.isNotEmpty) 'options': options,
         if (optionOrder.isNotEmpty) 'optionOrder': optionOrder,
@@ -105,7 +104,6 @@ class CustomParam {
         paramName: map['paramName'] as String? ?? '',
         defaultValue: map['defaultValue'] as String? ?? '',
         type: map['type'] as String? ?? 'string',
-        inheritOptions: map['inheritOptions'] == true,
         typeDefaultOverridden: map['typeDefaultOverridden'] as bool? ?? false,
         options: (map['options'] as List?)?.cast<String>() ?? const [],
         optionOrder: (map['optionOrder'] as List?)?.cast<String>() ?? const [],
@@ -113,7 +111,6 @@ class CustomParam {
           'paramName',
           'defaultValue',
           'type',
-          'inheritOptions',
           'options',
           'optionOrder',
         }),
@@ -123,7 +120,6 @@ class CustomParam {
         paramName: paramName,
         defaultValue: defaultValue,
         type: type,
-        inheritOptions: inheritOptions,
         typeDefaultOverridden: typeDefaultOverridden,
         options: List.of(options),
         optionOrder: List<String>.from(optionOrder),
@@ -220,6 +216,8 @@ class VoiceEntry {
 // 推理参数
 // ============================================================================
 
+const String kDefaultReasoningToggleParamName = 'reasoning.enabled';
+
 class ReasoningParam {
   String paramName;
 
@@ -234,8 +232,8 @@ class ReasoningParam {
 
   bool isReasoningToggle;
 
-  /// Only generated gates are local. A user-defined field with the same path
-  /// remains a real wire parameter.
+  /// Only generated gates are local. A user-defined field with the same
+  /// path remains a real wire parameter.
   final bool localGate;
 
   /// True if this param is the dedicated inference intensity/effort param
@@ -280,7 +278,6 @@ class ReasoningParam {
         'options': options,
         'enabled': enabled,
         'isReasoningToggle': isReasoningToggle,
-        if (localGate) 'localGate': true,
         'isEffortParam': isEffortParam,
         if (onValue != null) 'onValue': onValue,
         if (offValue != null) 'offValue': offValue,
@@ -299,7 +296,6 @@ class ReasoningParam {
           'options',
           'enabled',
           'isReasoningToggle',
-          'localGate',
           'isEffortParam',
           'onValue',
           'offValue',
@@ -328,7 +324,6 @@ class ReasoningParam {
         'options',
         'enabled',
         'isReasoningToggle',
-        'localGate',
         'isEffortParam',
         'onValue',
         'offValue',
@@ -342,7 +337,6 @@ class ReasoningParam {
         paramName: paramName,
         enabled: enabled,
         isReasoningToggle: isReasoningToggle,
-        localGate: localGate,
         isEffortParam: isEffortParam,
         hasExplicitEffortFlag: hasExplicitEffortFlag,
         onValue: onValue,
@@ -355,9 +349,8 @@ class ReasoningParam {
 
   bool get isFilledToggle {
     // The built-in switch gates reasoning locally and has no wire field.
-    if (localGate && paramName.trim() == kDefaultReasoningToggleParamName) {
+    if (localGate && paramName.trim() == kDefaultReasoningToggleParamName)
       return false;
-    }
     if (!isReasoningToggle) return false;
     final nameOk = paramName.trim().isNotEmpty;
     // boolean 类型开关无需开/关值：聊天面板提供开/关切换，
@@ -413,8 +406,15 @@ List<ReasoningParam> defaultLlmProviderReasoningParams() => [
       ReasoningParam(
         paramName: 'reasoning_effort',
         isEffortParam: true,
-        enabled: false,
-        options: const ['low', 'medium', 'high', 'xhigh', 'max'],
+        options: const [
+          'none',
+          'minimal',
+          'low',
+          'medium',
+          'high',
+          'xhigh',
+          'max'
+        ],
       ),
     ];
 
@@ -503,9 +503,8 @@ List<CustomParam> mergeCustomParams(
           typeDefaultOverridden: p.typeDefaultOverridden,
           inheritOptions: p.inheritOptions,
           options: List.of(p.inheritOptions ? provider.options : p.options),
-          optionOrder: List.of(
-            p.inheritOptions ? provider.optionOrder : p.optionOrder,
-          ),
+          optionOrder:
+              List.of(p.inheritOptions ? provider.optionOrder : p.optionOrder),
         ),
       );
     }

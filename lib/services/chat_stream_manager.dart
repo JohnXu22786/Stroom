@@ -27,7 +27,6 @@ import 'chat_protocol.dart' show rebuildToolResultText;
 import 'attachment_storage.dart';
 import 'chat_service.dart' show ChatService;
 import 'skill_tool_service.dart' show kLoadSkillToolName;
-import 'package:stroom/feedback/stroom_feedback.dart';
 import 'context_manager.dart';
 import 'chat_retry_policy.dart'
     show

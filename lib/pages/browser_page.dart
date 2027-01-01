@@ -159,14 +159,10 @@ class BrowserCookieStorePreparation {
 ///   (`useWideViewPort: true` with `loadWithOverviewMode: true`) so
 ///   desktop-optimized pages render correctly at ~1280px viewport width
 ///   and are properly zoomed to fit.
-InAppWebViewSettings _buildSettings(
-    {required bool isDesktopMode,
-    required bool privateStore,
-    required bool websiteLogin}) {
+InAppWebViewSettings _buildSettings({required bool isDesktopMode, required bool privateStore, required bool websiteLogin}) {
   return InAppWebViewSettings(
-    incognito: privateStore ||
-        (websiteLogin &&
-            requestsWindowsPrivateMode(defaultTargetPlatform, web: kIsWeb)),
+    incognito: privateStore || (websiteLogin &&
+        requestsWindowsPrivateMode(defaultTargetPlatform, web: kIsWeb)),
     javaScriptEnabled: true,
     // Keep site storage available so Android's WebView profile can be included
     // in manual browser-data backups.
@@ -445,15 +441,10 @@ Future<String> _fetchUserscript(String sourceUrl) async {
 }
 
 // Android's incognito switch clears the shared CookieManager.
-bool usesPrivateWebsiteStore(
-  TargetPlatform platform, {
-  required bool web,
-  bool dedicatedEnvironment = false,
-}) =>
-    !web &&
-    (platform == TargetPlatform.iOS ||
-        platform == TargetPlatform.macOS ||
-        (platform == TargetPlatform.windows && dedicatedEnvironment));
+bool usesPrivateWebsiteStore(TargetPlatform platform, {
+  required bool web, bool dedicatedEnvironment = false,
+}) => !web && (platform == TargetPlatform.iOS || platform == TargetPlatform.macOS ||
+    (platform == TargetPlatform.windows && dedicatedEnvironment));
 
 // WebView2 may fall back to a shared store on older runtimes.
 bool requestsWindowsPrivateMode(TargetPlatform platform, {required bool web}) =>
@@ -614,11 +605,9 @@ class _BrowserPageState extends State<BrowserPage> {
     await BrowserCookieService.persistCookiesToFile();
   }
 
-  bool get _privateStore =>
-      widget.websiteLogin &&
-      widget.sensitiveNavigation &&
-      usesPrivateWebsiteStore(defaultTargetPlatform,
-          web: kIsWeb, dedicatedEnvironment: widget.loginEnvironment != null);
+  bool get _privateStore => widget.websiteLogin && widget.sensitiveNavigation &&
+      usesPrivateWebsiteStore(defaultTargetPlatform, web: kIsWeb,
+          dedicatedEnvironment: widget.loginEnvironment != null);
 
   Future<bool> _ensureCookieStorePrepared() => _privateStore
       ? Future.value(true)
@@ -634,8 +623,7 @@ class _BrowserPageState extends State<BrowserPage> {
     _scriptRuntimeErrors.dispose();
 
     if (!_privateStore) {
-      unawaited(BrowserCookieService.handleBrowserClose(
-          sensitive: widget.sensitiveNavigation));
+      unawaited(BrowserCookieService.handleBrowserClose(sensitive: widget.sensitiveNavigation));
     }
 
     super.dispose();
@@ -1260,8 +1248,7 @@ class _BrowserPageState extends State<BrowserPage> {
                         // The initial page is loaded explicitly in onWebViewCreated
                         // after the native cookie store is prepared for the selected
                         // retention mode.
-                        webViewEnvironment:
-                            _privateStore ? widget.loginEnvironment : null,
+                        webViewEnvironment: _privateStore ? widget.loginEnvironment : null,
                         initialUrlRequest: null,
                         initialSettings: _buildSettings(
                           privateStore: _privateStore,
@@ -1313,17 +1300,17 @@ class _BrowserPageState extends State<BrowserPage> {
                           try {
                             final navigated =
                                 await navigateBrowserPageAfterCookiePreparation(
-                              prepareCookies: _ensureCookieStorePrepared,
-                              sensitive: widget.sensitiveNavigation,
-                              loadUrl: () async {
-                                if (!mounted) return;
-                                await controller.loadUrl(
-                                  urlRequest: URLRequest(
-                                    url: WebUri(widget.initialUrl),
-                                  ),
+                                  prepareCookies: _ensureCookieStorePrepared,
+                                  sensitive: widget.sensitiveNavigation,
+                                  loadUrl: () async {
+                                    if (!mounted) return;
+                                    await controller.loadUrl(
+                                      urlRequest: URLRequest(
+                                        url: WebUri(widget.initialUrl),
+                                      ),
+                                    );
+                                  },
                                 );
-                              },
-                            );
                             if (!navigated) _reportInitialUrlResult(false);
                           } catch (e) {
                             debugPrint(
@@ -1336,10 +1323,8 @@ class _BrowserPageState extends State<BrowserPage> {
                         },
                         onLoadStart: (controller, url) {
                           final parsedUrl = Uri.tryParse(url.toString());
-                          if (widget.sensitiveNavigation &&
-                              parsedUrl != null &&
-                              widget.oauthRedirectHandler?.call(parsedUrl) ==
-                                  true) {
+                          if (widget.sensitiveNavigation && parsedUrl != null &&
+                              widget.oauthRedirectHandler?.call(parsedUrl) == true) {
                             unawaited(controller.stopLoading());
                             return;
                           }
@@ -1374,8 +1359,9 @@ class _BrowserPageState extends State<BrowserPage> {
                           _currentUrl = urlString;
                           _userscriptNavigationGeneration++;
                           _scriptInjectionsByPage.clear();
-                          _urlController.text =
-                              widget.sensitiveNavigation ? '' : urlString;
+                          _urlController.text = widget.sensitiveNavigation
+                              ? ''
+                              : urlString;
                           if (_recoveryReloadAwaitingNavigation) {
                             _recoveryReloadAwaitingNavigation = false;
                             _recoveryNavigationFallbackTimer?.cancel();
@@ -1477,10 +1463,8 @@ class _BrowserPageState extends State<BrowserPage> {
                         shouldOverrideUrlLoading: (controller, action) async {
                           if (action.isForMainFrame) {
                             final uri = action.request.url;
-                            if (widget.sensitiveNavigation &&
-                                uri != null &&
-                                widget.oauthRedirectHandler?.call(uri) ==
-                                    true) {
+                            if (widget.sensitiveNavigation && uri != null &&
+                                widget.oauthRedirectHandler?.call(uri) == true) {
                               return NavigationActionPolicy.CANCEL;
                             }
                             _cancelPendingMainFrameError();
@@ -1575,116 +1559,98 @@ class _BrowserPageState extends State<BrowserPage> {
                   _webViewController?.goBack();
                 },
               ),
-              IconButton(
-                icon: const Icon(Icons.arrow_forward),
-                onPressed: () {
-                  _pauseRecoveryRetriesForUserAction();
-                  _webViewController?.goForward();
-                },
-              ),
-              IconButton(
-                icon: const Icon(Icons.refresh),
-                onPressed: () {
-                  _pauseRecoveryRetriesForUserAction();
-                  _webViewController?.reload();
-                },
-              ),
-              // Desktop / Mobile UA toggle
-              IconButton(
-                icon: Icon(
-                  _isDesktopMode ? Icons.phone_android : Icons.desktop_windows,
-                  size: 20,
-                ),
-                tooltip: _isDesktopMode
-                    ? l10n.browserSwitchToMobile
-                    : l10n.browserSwitchToDesktop,
-                onPressed: () async {
-                  _pauseRecoveryRetriesForUserAction();
-                  final controller = _webViewController;
-                  if (controller == null) return;
-                  final feedbackScope = StroomFeedback.capture(context);
-                  setState(() {
-                    _isDesktopMode = !_isDesktopMode;
-                  });
-                  // Apply all mode-appropriate settings atomically before
-                  // reloading. This ensures useWideViewPort,
-                  // loadWithOverviewMode, and userAgent are all consistent
-                  // with the selected mode when the page starts loading.
-                  try {
-                    await controller.setSettings(
-                      settings: _buildSettings(
-                          isDesktopMode: _isDesktopMode,
-                          privateStore: _privateStore,
-                          websiteLogin: widget.websiteLogin),
-                    );
-                    controller.reload();
-                  } catch (e) {
-                    debugPrint('[BrowserPage] UA switch failed: $e');
-                    if (mounted) {
-                      setState(() => _isDesktopMode = !_isDesktopMode);
-                    }
-                    return;
+              tooltip: _isDesktopMode
+                  ? l10n.browserSwitchToMobile
+                  : l10n.browserSwitchToDesktop,
+              onPressed: () async {
+                _pauseRecoveryRetriesForUserAction();
+                final controller = _webViewController;
+                if (controller == null) return;
+                final messenger = ScaffoldMessenger.of(context);
+                setState(() {
+                  _isDesktopMode = !_isDesktopMode;
+                });
+                // Apply all mode-appropriate settings atomically before
+                // reloading. This ensures useWideViewPort,
+                // loadWithOverviewMode, and userAgent are all consistent
+                // with the selected mode when the page starts loading.
+                try {
+                  await controller.setSettings(
+                    settings: _buildSettings(isDesktopMode: _isDesktopMode, privateStore: _privateStore, websiteLogin: widget.websiteLogin),
+                  );
+                  controller.reload();
+                } catch (e) {
+                  debugPrint('[BrowserPage] UA switch failed: $e');
+                  if (mounted) {
+                    setState(() => _isDesktopMode = !_isDesktopMode);
                   }
-                  feedbackScope.show(
-                      content: Text(
-                        _isDesktopMode
-                            ? l10n.browserUaSwitchedDesktop
-                            : l10n.browserUaSwitchedMobile,
-                      ),
-                      kind: IslandFeedbackKind.info);
-                },
-              ),
-              // Cookie retention toggle
-              IconButton(
-                icon: Icon(
-                  Icons.cookie,
-                  color: _cookieRetentionEnabled
-                      ? Colors.orange
-                      : Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-                tooltip: _cookieRetentionEnabled
-                    ? l10n.browserCookieRetentionOnTooltip
-                    : l10n.browserCookieRetentionOffTooltip,
-                onPressed: () async {
-                  final feedbackScope = StroomFeedback.capture(context);
-                  final newValue =
-                      await BrowserCookieService.toggleRetentionMode();
-                  if (!mounted) return;
-                  setState(() => _cookieRetentionEnabled = newValue);
-                  feedbackScope.show(
-                      content: Text(
-                        newValue
-                            ? l10n.browserCookiePersistenceEnabled
-                            : l10n.browserCookiePersistenceDisabled,
-                      ),
-                      kind: IslandFeedbackKind.info);
-                },
-              ),
-              // CatCatch panel show/hide toggle
-              if (!widget.sensitiveNavigation)
-                IconButton(
-                  icon: SvgPicture.asset(
-                    'assets/images/cat_head.svg',
-                    width: 24,
-                    height: 24,
-                    colorFilter: ColorFilter.mode(
-                      _catCatchPanelVisible
-                          ? Theme.of(context).colorScheme.primary
-                          : Theme.of(context).colorScheme.onSurfaceVariant,
-                      BlendMode.srcIn,
+                  return;
+                }
+                messenger.showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      _isDesktopMode
+                          ? l10n.browserUaSwitchedDesktop
+                          : l10n.browserUaSwitchedMobile,
                     ),
+                    duration: const Duration(seconds: 1),
                   ),
-                  tooltip: _catCatchPanelVisible
-                      ? l10n.browserSniffPanelHideTooltip
-                      : l10n.browserSniffPanelShowTooltip,
-                  onPressed: () {
-                    setState(() {
-                      _catCatchPanelVisible = !_catCatchPanelVisible;
-                    });
-                  },
+                );
+              },
+            ),
+            // Cookie retention toggle
+            IconButton(
+              icon: Icon(
+                Icons.cookie,
+                color: _cookieRetentionEnabled
+                    ? Colors.orange
+                    : Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+              tooltip: _cookieRetentionEnabled
+                  ? l10n.browserCookieRetentionOnTooltip
+                  : l10n.browserCookieRetentionOffTooltip,
+              onPressed: () async {
+                final messenger = ScaffoldMessenger.of(context);
+                final newValue =
+                    await BrowserCookieService.toggleRetentionMode();
+                if (!mounted) return;
+                setState(() => _cookieRetentionEnabled = newValue);
+                messenger.showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      newValue
+                          ? l10n.browserCookiePersistenceEnabled
+                          : l10n.browserCookiePersistenceDisabled,
+                    ),
+                    duration: const Duration(seconds: 1),
+                  ),
+                );
+              },
+            ),
+            // CatCatch panel show/hide toggle
+            if (!widget.sensitiveNavigation)
+              IconButton(
+                icon: SvgPicture.asset(
+                  'assets/images/cat_head.svg',
+                  width: 24,
+                  height: 24,
+                  colorFilter: ColorFilter.mode(
+                    _catCatchPanelVisible
+                        ? Theme.of(context).colorScheme.primary
+                        : Theme.of(context).colorScheme.onSurfaceVariant,
+                    BlendMode.srcIn,
+                  ),
                 ),
-            ],
-          ),
+                tooltip: _catCatchPanelVisible
+                    ? l10n.browserSniffPanelHideTooltip
+                    : l10n.browserSniffPanelShowTooltip,
+                onPressed: () {
+                  setState(() {
+                    _catCatchPanelVisible = !_catCatchPanelVisible;
+                  });
+                },
+              ),
+          ],
         ),
       ),
     );

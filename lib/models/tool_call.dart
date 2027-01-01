@@ -40,6 +40,7 @@ class ToolCallData {
   ToolCallData copyWith({
     ToolCallStatus? status,
     String? result,
+    bool? presentationOnly,
     DateTime? compactedAt,
     String? loadedSkillId,
     String? loadedSkillName,

@@ -11,7 +11,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../l10n/app_localizations.dart';
 import '../models/assistant.dart';
 import '../models/local_skill.dart';
-import '../models/tts_models.dart' show ReasoningParam;
 import 'locale_provider.dart';
 
 // ============================================================================

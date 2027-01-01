@@ -395,10 +395,8 @@ class ResponsesProtocol implements ChatProtocol {
         final toolCalls = calls;
         final textSections = msg.textSections;
         final reasoningSections = msg.reasoningSections;
-        final starts = _roundStarts(
-          toolCalls.length,
-          msg.toolCalls?.requestRoundStarts(msg.toolCallRoundStarts),
-        );
+        final starts = _roundStarts(toolCalls.length,
+            msg.toolCalls?.requestRoundStarts(msg.toolCallRoundStarts));
 
         for (var round = 0; round < starts.length; round++) {
           final start = starts[round];

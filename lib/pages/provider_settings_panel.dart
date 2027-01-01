@@ -20,7 +20,6 @@ import 'model_config_shared.dart';
 
 import '../widgets/constrained_text.dart';
 import '../widgets/provider_surfaces/provider_surfaces.dart';
-import 'llm_param_settings_widgets.dart';
 
 part 'provider_settings_panel_custom_params.dart';
 part 'provider_settings_panel_reasoning.dart';

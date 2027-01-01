@@ -35,9 +35,9 @@ import 'package:stroom/models/tool_call.dart';
 import 'package:stroom/providers/conversation_provider.dart';
 import 'package:stroom/services/chat_protocol.dart';
 import 'package:stroom/services/skill_tool_service.dart';
+
 import 'package:stroom/services/chat_adapter.dart' show AvailableModel;
 import 'package:stroom/utils/provider_model_identity.dart';
-import 'package:stroom/widgets/island_feedback.dart';
 
 import 'chat_setting_panels.dart';
 import 'chat_file_picker_dialog.dart';
