@@ -474,6 +474,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
   final _cameraPreviewDestinationKey = GlobalKey(
     debugLabel: 'chat camera preview destination',
   );
+  bool _cameraCaptureActive = false;
   Uint8List? _cameraCapturePreview;
   bool _cameraCapturePreviewSaving = false;
   String? _cameraCapturePreviewMotionKey;

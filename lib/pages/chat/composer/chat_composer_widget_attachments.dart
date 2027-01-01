@@ -62,7 +62,8 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
 
   Future<void> _pickFromCamera() async {
     final origin = _capturePendingAttachmentOrigin();
-    if (_cameraCapturePreview != null) return;
+    if (_cameraCaptureActive) return;
+    _cameraCaptureActive = true;
     final key = 'camera_capture_preview_item_${UniqueKey()}';
     bool active() => mounted && _cameraCapturePreviewMotionKey == key &&
         _capturePendingAttachmentOrigin() == origin;
@@ -80,6 +81,7 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
               context,
               systemPicker: () => picker.pickImage(source: ImageSource.camera),
               originKey: _cameraOriginKey,
+              isCaptureCurrent: active,
               captureDestinationKey: _cameraPreviewDestinationKey,
               onCapturedPreview: (bytes) async {
                 if (!active()) return;
@@ -147,6 +149,7 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
         );
       }
     } finally {
+      _cameraCaptureActive = false;
       if (active() && restoreFocus) _focusNode.requestFocus();
       if (active() && _cameraCapturePreview != null) {
         setState(() {

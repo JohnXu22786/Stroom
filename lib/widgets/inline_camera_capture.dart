@@ -104,6 +104,7 @@ Future<XFile?> pickPhotoWithStroomCamera(
   required SystemCameraPicker systemPicker,
   GlobalKey? originKey,
   GlobalKey? captureDestinationKey,
+  bool Function()? isCaptureCurrent,
   Future<void> Function(Uint8List bytes)? onCapturedPreview,
   Future<void> Function(Uint8List bytes)? onCapturedPreviewUpdated,
   VoidCallback? onCapturedPreviewLanded,
@@ -144,6 +145,7 @@ Future<XFile?> pickPhotoWithStroomCamera(
       context,
       originKey: originKey,
       captureDestinationKey: captureDestinationKey,
+      isCaptureCurrent: isCaptureCurrent,
       systemPicker: systemPicker,
       onCapturedPreview: onCapturedPreview,
       onCapturedPreviewUpdated: onCapturedPreviewUpdated,
@@ -179,6 +181,7 @@ Future<XFile?> _showAnchoredCamera(
   BuildContext context, {
   required GlobalKey originKey,
   required GlobalKey captureDestinationKey,
+  required bool Function()? isCaptureCurrent,
   required SystemCameraPicker systemPicker,
   required Future<void> Function(Uint8List bytes)? onCapturedPreview,
   required Future<void> Function(Uint8List bytes)? onCapturedPreviewUpdated,
@@ -222,6 +225,7 @@ Future<XFile?> _showAnchoredCamera(
         originKey: originKey,
         cameraRect: cameraRect,
         destinationKey: captureDestinationKey,
+        isCaptureCurrent: isCaptureCurrent,
         overlayBox: overlayBox,
         duration: transitionDuration,
         systemPicker: systemPicker,
@@ -247,9 +251,6 @@ Future<XFile?> _showAnchoredCamera(
                     await onSaveStarted();
                   },
                 );
-                if (result == null && saveStarted) {
-                  cameraKey.currentState?._restoreAfterAdvancedFailure();
-                }
                 return result;
               } finally {
                 if (!finished && !saveStarted) cameraVisible.value = true;
@@ -331,6 +332,7 @@ class _AnchoredInlineCamera extends StatefulWidget {
     required this.originKey,
     required this.cameraRect,
     required this.destinationKey,
+    required this.isCaptureCurrent,
     required this.overlayBox,
     required this.duration,
     required this.systemPicker,
@@ -350,6 +352,7 @@ class _AnchoredInlineCamera extends StatefulWidget {
   final GlobalKey originKey;
   final Rect cameraRect;
   final GlobalKey destinationKey;
+  final bool Function()? isCaptureCurrent;
   final RenderBox overlayBox;
   final Duration duration;
   final SystemCameraPicker systemPicker;
@@ -410,6 +413,10 @@ class _AnchoredInlineCameraState extends State<_AnchoredInlineCamera> {
 
   void _restoreAfterAdvancedFailure() {
     if (!mounted) return;
+    if (widget.isCaptureCurrent?.call() == false) {
+      dismiss();
+      return;
+    }
     widget.visible.value = true;
     setState(() {
       _animatingToCapture = false;
@@ -1185,16 +1192,26 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
   Future<void> _openAdvancedEditor() async {
     final source = _capturedBytes;
     if (source == null || _finishing || _editingImage) return;
-    setState(() => _editingImage = true);
+    setState(() {
+      _editingImage = true;
+      _reviewControlsHidden = true;
+    });
     await WidgetsBinding.instance.endOfFrame;
     if (!mounted || _finishing) return;
     final Uint8List bytes;
+    final Uint8List? thumbnail;
     try {
+      thumbnail =
+          widget.onCapturedPreview != null && widget.testCameraSessions == null
+          ? await _thumbnail()
+          : null;
+      if (!mounted || _finishing) return;
       bytes = await _reviewBytes(source);
     } catch (error) {
       if (mounted) {
         setState(() {
           _editingImage = false;
+          _reviewControlsHidden = false;
           _error = error;
         });
       }
@@ -1237,7 +1254,7 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
           _advancedEditorOpen = false;
         });
       }
-      await widget.onCapturedPreview?.call(bytes);
+      await widget.onCapturedPreview?.call(thumbnail ?? bytes);
     }
 
     final output = widget.onOpenAdvancedEditor == null
@@ -1274,7 +1291,9 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
       try {
         final imageSize = await _decodeStill(output, _decodeEdge, context);
         if (!mounted) return;
-        final editedFile = widget.testCameraSessions != null
+        final editedFile = widget.inOverlay
+            ? _memoryPhoto(output)
+            : widget.testCameraSessions != null
             ? XFile.fromData(output, name: 'camera.jpg', mimeType: 'image/jpeg')
             : await _writeCameraPhotoToTemp(
                 output,
@@ -1285,7 +1304,9 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
           await _cleanupOwnedCaptureFiles();
           return;
         }
-        if (saveStarted) await widget.onCapturedPreviewUpdated?.call(output);
+        if (saveStarted && thumbnail == null) {
+          await widget.onCapturedPreviewUpdated?.call(output);
+        }
         if (!mounted) {
           await _cleanupOwnedCaptureFiles();
           return;
@@ -1931,6 +1952,16 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
                           },
                         ),
                       ),
+                    ),
+                  ),
+                if (_editingImage)
+                  Positioned(
+                    key: const ValueKey('camera-editor-preparing'),
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: LinearProgressIndicator(
+                      semanticsLabel: strings.imageEditorDoneLoading,
                     ),
                   ),
                 if (_capturedBytes != null && _error != null)

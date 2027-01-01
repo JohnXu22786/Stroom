@@ -748,6 +748,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.auto_awesome));
     await tester.pump();
+    expect(
+      find.byKey(const ValueKey('camera-editor-preparing')),
+      findsOneWidget,
+    );
     await _pumpUntilEnabled(tester, confirm);
     expect(editorSize, const Size(160, 120));
     final expected = image.copyRotate(
