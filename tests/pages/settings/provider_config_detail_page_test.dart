@@ -478,7 +478,7 @@ void main() {
   });
 
   group('New config creation', () {
-    testWidgets('new ASR config starts with recommended lossless compression', (
+    testWidgets('new ASR config starts with automatic compression', (
       tester,
     ) async {
       await tester.pumpDetailPage(configIndex: -1, entryType: 'asr');
@@ -491,11 +491,11 @@ void main() {
           .widgetList<DropdownButton<String>>(
             find.byType(DropdownButton<String>),
           )
-          .where((dropdown) => dropdown.value == 'flac');
+          .where((dropdown) => dropdown.value == 'auto');
       expect(
         compressionDropdown,
         isNotEmpty,
-        reason: 'new ASR providers should default to lossless compression',
+        reason: 'new ASR providers should default to automatic compression',
       );
 
       final fallbackDropdown = tester
@@ -537,13 +537,13 @@ void main() {
           .single
           .configs
           .firstWhere((config) => config.providerName == 'NewASRProvider');
-      expect(savedConfig.typeConfig['compression'], 'flac');
+      expect(savedConfig.typeConfig['compression'], 'auto');
       expect(savedConfig.typeConfig['fallbackMethod'], 'all');
       expect(savedConfig.typeConfig['chunking'], 'silence');
     });
 
     testWidgets(
-      'legacy ASR config defaults persist after saving and reopening settings',
+      'legacy ASR config defaults to auto and persists after saving and reopening settings',
       (tester) async {
         await tester.pumpDetailPage(entryType: 'asr');
         await tester.pumpAndSettle();
@@ -551,7 +551,7 @@ void main() {
         await _openExistingAsrSettings(tester);
         expect(
           _selectedAsrOptionValues(tester),
-          containsAll(['silence', 'flac', 'all']),
+          containsAll(['silence', 'auto', 'all']),
         );
 
         await tester.tap(find.text('保存'));
@@ -567,13 +567,13 @@ void main() {
             .configs
             .single;
         expect(savedConfig.typeConfig['chunking'], 'silence');
-        expect(savedConfig.typeConfig['compression'], 'flac');
+        expect(savedConfig.typeConfig['compression'], 'auto');
         expect(savedConfig.typeConfig['fallbackMethod'], 'all');
 
         await _openExistingAsrSettings(tester);
         expect(
           _selectedAsrOptionValues(tester),
-          containsAll(['silence', 'flac', 'all']),
+          containsAll(['silence', 'auto', 'all']),
         );
       },
     );

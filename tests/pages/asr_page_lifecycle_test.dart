@@ -1648,14 +1648,69 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('原始音频文件已丢失'), findsOneWidget);
 
+      await tester.tap(find.text('输入公网音频链接'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextField),
+        ),
+        'https://media.example.test/replacement.wav',
+      );
+      await tester.tap(find.widgetWithText(FilledButton, '添加'));
+      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+
+      final startButton = find.widgetWithText(FilledButton, '开始识别');
+      expect(startButton, findsOneWidget);
+      expect(
+        tester.widget<FilledButton>(startButton).onPressed,
+        isNull,
+        reason:
+            'a replacement cannot be submitted while the saved multi-audio source set is incomplete',
+      );
+      expect(background.taskById(sourceTaskId)!.retryData, data);
+      expect(serviceCalls, 0);
+
+      final replacementRemoveButton = find.byIcon(Icons.close);
+      expect(replacementRemoveButton, findsOneWidget);
+      await tester.tap(
+        replacementRemoveButton,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('输入公网音频链接'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextField),
+        ),
+        'https://media.example.test/another-replacement.wav',
+      );
+      await tester.tap(find.widgetWithText(FilledButton, '添加'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<FilledButton>(startButton).onPressed,
+        isNull,
+        reason:
+            'removing a replacement cannot clear the incomplete retry state',
+      );
+      expect(find.byIcon(Icons.close), findsOneWidget);
+      expect(background.taskById(sourceTaskId)!.retryData, data);
+      expect(serviceCalls, 0);
+
       await _confirmClearSelectedAudio(tester);
       await tester.tap(find.text('输入公网音频链接'));
       await tester.pumpAndSettle();
       await tester.enterText(
-        find.byType(TextField),
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextField),
+        ),
         'https://media.example.test/new-request.wav',
       );
-      await tester.tap(find.text('添加'));
+      await tester.tap(find.widgetWithText(FilledButton, '添加'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('开始识别'));
       await tester.pump();
