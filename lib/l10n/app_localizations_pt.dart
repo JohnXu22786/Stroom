@@ -1108,7 +1108,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get appUpdateReadyTitle => 'Atualização pronta';
 
   @override
-  String get appUpdateFailedTitle => 'Falha ao baixar a atualização';
+  String get appUpdateFailedTitle => 'Falha na atualização';
 
   @override
   String get appUpdateVerificationFailedTitle =>
@@ -14200,7 +14200,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get appUpdateReadyTitle => 'Atualização pronta';
 
   @override
-  String get appUpdateFailedTitle => 'Falha ao baixar a atualização';
+  String get appUpdateFailedTitle => 'Falha na atualização';
 
   @override
   String get appUpdateVerificationFailedTitle =>

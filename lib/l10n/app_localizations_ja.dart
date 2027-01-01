@@ -1051,7 +1051,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get appUpdateReadyTitle => '更新の準備ができました';
 
   @override
-  String get appUpdateFailedTitle => '更新のダウンロードに失敗しました';
+  String get appUpdateFailedTitle => 'アップデートに失敗しました';
 
   @override
   String get appUpdateVerificationFailedTitle => 'アップデートの検証に失敗しました';
@@ -13653,7 +13653,7 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get appUpdateReadyTitle => '更新の準備ができました';
 
   @override
-  String get appUpdateFailedTitle => '更新のダウンロードに失敗しました';
+  String get appUpdateFailedTitle => 'アップデートに失敗しました';
 
   @override
   String get appUpdateVerificationFailedTitle => 'アップデートの検証に失敗しました';

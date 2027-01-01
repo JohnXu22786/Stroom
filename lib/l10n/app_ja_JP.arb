@@ -297,7 +297,7 @@
   "updateInstalling": "インストール中…",
   "updateDownloadComplete": "ダウンロード完了",
   "appUpdateReadyTitle": "更新の準備ができました",
-  "appUpdateFailedTitle": "更新のダウンロードに失敗しました",
+  "appUpdateFailedTitle": "アップデートに失敗しました",
   "appUpdateVerificationFailedTitle": "アップデートの検証に失敗しました",
   "appUpdateVerificationRetryAction": "再ダウンロード",
   "appUpdateVerificationFailedStatus": "検証に失敗しました",

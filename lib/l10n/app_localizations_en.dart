@@ -1097,7 +1097,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appUpdateReadyTitle => 'Update ready';
 
   @override
-  String get appUpdateFailedTitle => 'Download failed';
+  String get appUpdateFailedTitle => 'Update failed';
 
   @override
   String get appUpdateVerificationFailedTitle => 'Update verification failed';

@@ -297,7 +297,7 @@
   "updateInstalling": "Instalando…",
   "updateDownloadComplete": "Descarga completa",
   "appUpdateReadyTitle": "Actualización lista",
-  "appUpdateFailedTitle": "Error al descargar la actualización",
+  "appUpdateFailedTitle": "Error al actualizar",
   "appUpdateVerificationFailedTitle": "Error al verificar la actualización",
   "appUpdateVerificationRetryAction": "Volver a descargar",
   "appUpdateVerificationFailedStatus": "Verificación fallida",

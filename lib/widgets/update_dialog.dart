@@ -89,20 +89,24 @@ class _UpdateDialogState extends ConsumerState<UpdateDialog> {
     final state = ref.watch(updateProvider);
     final cs = Theme.of(context).colorScheme;
     final strings = AppLocalizations.of(context)!;
-    final ready = state.downloadComplete && state.downloadError == null;
-    final headerTitle = state.isVerifying
-        ? strings.updateVerifying
+    final ready = state.downloadComplete &&
+        state.downloadError == null &&
+        !state.isInstalling;
+    final headerTitle = state.isInstalling
+        ? strings.updateInstalling
+        : state.isVerifying
+            ? strings.updateVerifying
         : state.isDownloading
             ? strings.updateDownloading
             : state.downloadError != null
                 ? strings.appUpdateFailedTitle
                 : ready
                     ? strings.appUpdateReadyTitle
-                    : state.isInstalling
-                        ? strings.updateInstalling
-                        : strings.updateDialogTitle;
-    final headerIcon = state.isVerifying
-        ? Icons.fact_check
+                    : strings.updateDialogTitle;
+    final headerIcon = state.isInstalling
+        ? Icons.system_update_alt
+        : state.isVerifying
+            ? Icons.fact_check
         : state.downloadError != null
             ? Icons.error_outline
             : ready

@@ -302,7 +302,7 @@
   "updateInstalling": "Installation…",
   "updateDownloadComplete": "Téléchargement terminé",
   "appUpdateReadyTitle": "Mise à jour prête",
-  "appUpdateFailedTitle": "Échec du téléchargement de la mise à jour",
+  "appUpdateFailedTitle": "Échec de la mise à jour",
   "appUpdateVerificationFailedTitle": "Échec de la vérification de la mise à jour",
   "appUpdateVerificationRetryAction": "Télécharger à nouveau",
   "appUpdateVerificationFailedStatus": "Vérification échouée",

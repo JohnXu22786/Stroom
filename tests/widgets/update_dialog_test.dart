@@ -801,7 +801,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       // Should show installing text
-      expect(find.text('正在安装...'), findsOneWidget);
+      expect(find.text('正在安装...'), findsNWidgets(2));
+      expect(find.text('更新已就绪'), findsNothing);
       // Should NOT show any action buttons (auto-installing)
       expect(find.text('关闭'), findsNothing);
       expect(find.text('手动安装'), findsNothing);
@@ -860,6 +861,8 @@ void main() {
       expect(find.text('手动安装'), findsOneWidget);
       // Should also show the error
       expect(find.text('安装失败，请手动打开 APK 安装'), findsOneWidget);
+      expect(find.text('更新失败'), findsOneWidget);
+      expect(find.text('更新下载失败'), findsNothing);
     });
 
     testWidgets('dialog cannot be dismissed by popping while downloading', (
@@ -911,7 +914,8 @@ void main() {
       await _showDialog(tester: tester, notifier: notifier);
 
       // Verify the dialog is visible
-      expect(find.text('正在安装...'), findsOneWidget);
+      expect(find.text('正在安装...'), findsNWidgets(2));
+      expect(find.text('更新已就绪'), findsNothing);
 
       // Try to pop the dialog
       final navigator = tester.state<NavigatorState>(find.byType(Navigator));
@@ -920,7 +924,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       // Dialog should still be visible
-      expect(find.text('正在安装...'), findsOneWidget);
+      expect(find.text('正在安装...'), findsNWidgets(2));
     });
 
     testWidgets(

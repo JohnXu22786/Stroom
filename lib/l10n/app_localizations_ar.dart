@@ -1124,7 +1124,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get appUpdateReadyTitle => 'التحديث جاهز';
 
   @override
-  String get appUpdateFailedTitle => 'فشل تنزيل التحديث';
+  String get appUpdateFailedTitle => 'فشل التحديث';
 
   @override
   String get appUpdateVerificationFailedTitle => 'فشل التحقق من التحديث';
@@ -14157,7 +14157,7 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   String get appUpdateReadyTitle => 'التحديث جاهز';
 
   @override
-  String get appUpdateFailedTitle => 'فشل تنزيل التحديث';
+  String get appUpdateFailedTitle => 'فشل التحديث';
 
   @override
   String get appUpdateVerificationFailedTitle => 'فشل التحقق من التحديث';

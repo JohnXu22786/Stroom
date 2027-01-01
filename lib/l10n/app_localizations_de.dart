@@ -1112,7 +1112,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get appUpdateReadyTitle => 'Update bereit';
 
   @override
-  String get appUpdateFailedTitle => 'Update-Download fehlgeschlagen';
+  String get appUpdateFailedTitle => 'Update fehlgeschlagen';
 
   @override
   String get appUpdateVerificationFailedTitle => 'Updateprüfung fehlgeschlagen';
@@ -14209,7 +14209,7 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
   String get appUpdateReadyTitle => 'Update bereit';
 
   @override
-  String get appUpdateFailedTitle => 'Update-Download fehlgeschlagen';
+  String get appUpdateFailedTitle => 'Update fehlgeschlagen';
 
   @override
   String get appUpdateVerificationFailedTitle => 'Updateprüfung fehlgeschlagen';

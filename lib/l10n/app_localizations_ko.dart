@@ -1064,7 +1064,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get appUpdateReadyTitle => '업데이트 준비 완료';
 
   @override
-  String get appUpdateFailedTitle => '업데이트 다운로드 실패';
+  String get appUpdateFailedTitle => '업데이트 실패';
 
   @override
   String get appUpdateVerificationFailedTitle => '업데이트 검증 실패';
@@ -13657,7 +13657,7 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String get appUpdateReadyTitle => '업데이트 준비 완료';
 
   @override
-  String get appUpdateFailedTitle => '업데이트 다운로드 실패';
+  String get appUpdateFailedTitle => '업데이트 실패';
 
   @override
   String get appUpdateVerificationFailedTitle => '업데이트 검증 실패';

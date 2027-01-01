@@ -1024,7 +1024,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appUpdateReadyTitle => '更新已就绪';
 
   @override
-  String get appUpdateFailedTitle => '更新下载失败';
+  String get appUpdateFailedTitle => '更新失败';
 
   @override
   String get appUpdateVerificationFailedTitle => '更新校验失败';
@@ -13296,7 +13296,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get appUpdateReadyTitle => '更新已就绪';
 
   @override
-  String get appUpdateFailedTitle => '更新下载失败';
+  String get appUpdateFailedTitle => '更新失败';
 
   @override
   String get appUpdateVerificationFailedTitle => '更新校验失败';

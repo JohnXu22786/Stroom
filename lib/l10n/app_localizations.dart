@@ -1906,7 +1906,7 @@ abstract class AppLocalizations {
   /// No description provided for @appUpdateFailedTitle.
   ///
   /// In en, this message translates to:
-  /// **'Download failed'**
+  /// **'Update failed'**
   String get appUpdateFailedTitle;
 
   /// No description provided for @appUpdateVerificationFailedTitle.

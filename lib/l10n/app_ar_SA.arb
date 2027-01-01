@@ -302,7 +302,7 @@
   "updateInstalling": "جارٍ التثبيت…",
   "updateDownloadComplete": "اكتمل التنزيل",
   "appUpdateReadyTitle": "التحديث جاهز",
-  "appUpdateFailedTitle": "فشل تنزيل التحديث",
+  "appUpdateFailedTitle": "فشل التحديث",
   "appUpdateVerificationFailedTitle": "فشل التحقق من التحديث",
   "appUpdateVerificationRetryAction": "إعادة التنزيل",
   "appUpdateVerificationFailedStatus": "فشل التحقق",

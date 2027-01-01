@@ -1113,8 +1113,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get appUpdateReadyTitle => 'Mise à jour prête';
 
   @override
-  String get appUpdateFailedTitle =>
-      'Échec du téléchargement de la mise à jour';
+  String get appUpdateFailedTitle => 'Échec de la mise à jour';
 
   @override
   String get appUpdateVerificationFailedTitle =>
@@ -14274,8 +14273,7 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
   String get appUpdateReadyTitle => 'Mise à jour prête';
 
   @override
-  String get appUpdateFailedTitle =>
-      'Échec du téléchargement de la mise à jour';
+  String get appUpdateFailedTitle => 'Échec de la mise à jour';
 
   @override
   String get appUpdateVerificationFailedTitle =>

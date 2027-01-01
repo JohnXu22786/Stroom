@@ -300,7 +300,7 @@
   "updateInstalling": "Wird installiert…",
   "updateDownloadComplete": "Download abgeschlossen",
   "appUpdateReadyTitle": "Update bereit",
-  "appUpdateFailedTitle": "Update-Download fehlgeschlagen",
+  "appUpdateFailedTitle": "Update fehlgeschlagen",
   "appUpdateVerificationFailedTitle": "Updateprüfung fehlgeschlagen",
   "appUpdateVerificationRetryAction": "Erneut herunterladen",
   "appUpdateVerificationFailedStatus": "Prüfung fehlgeschlagen",

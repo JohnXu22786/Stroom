@@ -1115,7 +1115,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get appUpdateReadyTitle => 'Actualización lista';
 
   @override
-  String get appUpdateFailedTitle => 'Error al descargar la actualización';
+  String get appUpdateFailedTitle => 'Error al actualizar';
 
   @override
   String get appUpdateVerificationFailedTitle =>
@@ -14243,7 +14243,7 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
   String get appUpdateReadyTitle => 'Actualización lista';
 
   @override
-  String get appUpdateFailedTitle => 'Error al descargar la actualización';
+  String get appUpdateFailedTitle => 'Error al actualizar';
 
   @override
   String get appUpdateVerificationFailedTitle =>

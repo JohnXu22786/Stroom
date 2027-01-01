@@ -302,7 +302,7 @@
   "updateInstalling": "正在安装...",
   "updateDownloadComplete": "下载完成",
   "appUpdateReadyTitle": "更新已就绪",
-  "appUpdateFailedTitle": "更新下载失败",
+  "appUpdateFailedTitle": "更新失败",
   "appUpdateVerificationFailedTitle": "更新校验失败",
   "appUpdateVerificationRetryAction": "重新下载",
   "appUpdateVerificationFailedStatus": "校验失败",

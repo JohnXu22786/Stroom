@@ -302,7 +302,7 @@
   "updateInstalling": "Installing…",
   "updateDownloadComplete": "Download complete",
   "appUpdateReadyTitle": "Update ready",
-  "appUpdateFailedTitle": "Download failed",
+  "appUpdateFailedTitle": "Update failed",
   "appUpdateVerificationFailedTitle": "Update verification failed",
   "appUpdateVerificationRetryAction": "Download again",
   "appUpdateVerificationFailedStatus": "Update verification failed",

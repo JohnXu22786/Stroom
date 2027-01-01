@@ -305,7 +305,7 @@
   "updateInstalling": "설치 중…",
   "updateDownloadComplete": "다운로드 완료",
   "appUpdateReadyTitle": "업데이트 준비 완료",
-  "appUpdateFailedTitle": "업데이트 다운로드 실패",
+  "appUpdateFailedTitle": "업데이트 실패",
   "appUpdateVerificationFailedTitle": "업데이트 검증 실패",
   "appUpdateVerificationRetryAction": "다시 다운로드",
   "appUpdateVerificationFailedStatus": "검증 실패",
