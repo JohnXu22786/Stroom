@@ -5,13 +5,45 @@ import 'dart:io' show IOException;
 import 'app_log_service.dart';
 
 /// Safe module names that may be written by [OperationLog].
-enum OperationLogModule { backup, assistant, attachment, taskFlow, storage }
+enum OperationLogModule {
+  backup,
+  assistant,
+  attachment,
+  taskFlow,
+  storage,
+  backgroundTask,
+  download,
+}
 
 /// Safe operation names that may be written by [OperationLog].
-enum OperationLogAction { export, import, restore, save, load, delete, process }
+enum OperationLogAction {
+  export,
+  import,
+  restore,
+  save,
+  load,
+  delete,
+  process,
+  schedule,
+  execute,
+  retry,
+  cancel,
+  download,
+}
 
 /// Safe intermediate stage names that may be written by [OperationLog].
-enum OperationLogStage { preparing, copying, retry, validating, writing }
+enum OperationLogStage {
+  preparing,
+  copying,
+  retry,
+  validating,
+  writing,
+  queued,
+  running,
+  paused,
+  resumed,
+  restoring,
+}
 
 /// Small, privacy-safe operation lifecycle logging built on [AppLogService].
 ///
@@ -112,7 +144,7 @@ class OperationLog {
     required bool throttle,
   }) {
     final errorCategory = error == null ? null : _errorCategory(error);
-    final signature = '$_module|$_operation|$stage|$result|$errorCategory';
+    final signature = '$_module|$_operation|$_id|$stage|$result|$errorCategory';
     if (throttle && !_allow(signature)) return;
 
     final fields = <String>[
