@@ -26,6 +26,7 @@ extension ChatServiceStreamingExt on ChatService {
       'sendStream 开始: ${userMessage.length} 字符',
     );
     cancel();
+    _lastMediaAttachments.clear();
     _isCancelledByUser = false;
     _loadedSkillIds.clear();
     _reasoningBuffer.clear();
@@ -134,7 +135,7 @@ extension ChatServiceStreamingExt on ChatService {
         );
         _streamSubscription =
             retryRateLimitedStream<AIStreamEvent>(
-          () => _provider!.chatStream(
+          () => _provider.chatStream(
             apiMessages,
             model: _modelConfig!.modelId,
             reasoning: reasoning,
@@ -149,6 +150,10 @@ extension ChatServiceStreamingExt on ChatService {
           isCancelled: () => cancelToken.isCancelled,
         ).listen(
           (event) {
+            _recordInputTranscript(history, event.inputTranscript);
+            if (event.mediaAttachments?.isNotEmpty == true) {
+              _lastMediaAttachments.addAll(event.mediaAttachments!);
+            }
             if (event.isReasoning) {
               _reasoningBuffer.write(event.text);
             } else if (event.usage != null) {
@@ -170,7 +175,7 @@ extension ChatServiceStreamingExt on ChatService {
             if (!controller.isClosed) {
               controller.close();
             }
-            _lastResponseData = _provider?.lastResponseData;
+            _lastResponseData = _provider.lastResponseData;
             if (identical(_controller, controller)) _cleanUp();
           },
           onError: (Object error) {
@@ -178,7 +183,7 @@ extension ChatServiceStreamingExt on ChatService {
               _streamSubscription = null;
             }
             debugPrint('ChatService stream error: $error');
-            _lastResponseData = _provider?.lastResponseData;
+            _lastResponseData = _provider.lastResponseData;
             if (!controller.isClosed) {
               controller.addError(error);
               controller.close();
@@ -225,6 +230,7 @@ extension ChatServiceStreamingExt on ChatService {
       'ChatService',
       'sendStreamWithTools 开始: ${userMessage.length} 字符',
     );
+    _lastMediaAttachments.clear();
     _isCancelledByUser = false;
     _loadedSkillIds.clear();
     _manualSkillIds = Set<String>.unmodifiable(manualSkillIds);
@@ -248,7 +254,6 @@ extension ChatServiceStreamingExt on ChatService {
     }
     _reasoningBuffer.clear();
     _contentBuffer.clear();
-    _lastReasoningLength = 0;
     _thinkingSignature = '';
 
     Completer<void>? pendingRoundBoundary;
@@ -435,7 +440,7 @@ extension ChatServiceStreamingExt on ChatService {
           // 所有 step 均携带 tools，达限即停，无额外"收尾轮"）。
           _streamSubscription =
               retryRateLimitedStream<AIStreamEvent>(
-            () => _provider!.chatStream(
+            () => _provider.chatStream(
               messages,
               model: _modelConfig!.modelId,
               reasoning: reasoning,
@@ -472,6 +477,21 @@ extension ChatServiceStreamingExt on ChatService {
               if (event.thinkingSignature != null &&
                   event.thinkingSignature!.isNotEmpty) {
                 _thinkingSignature = event.thinkingSignature!;
+              }
+              final transcript = event.inputTranscript?.trim();
+              if (transcript != null && transcript.isNotEmpty) {
+                _recordInputTranscript(history, transcript);
+                controller.add(InputTranscriptEvent(transcript));
+              }
+              final mediaAttachments = event.mediaAttachments;
+              if (mediaAttachments != null && mediaAttachments.isNotEmpty) {
+                _lastMediaAttachments.addAll(mediaAttachments);
+                controller.add(
+                  MediaAttachmentsEvent(
+                    mediaAttachments,
+                    contentOrder: event.contentOrder,
+                  ),
+                );
               }
               if (event.images != null) {
                 for (final image in event.images!) {
@@ -515,14 +535,14 @@ extension ChatServiceStreamingExt on ChatService {
               // without this snapshot the shared slot may later be
               // overwritten by another conversation's chunk — mixing up
               // the raw diagnostics shown for THIS request.
-              _lastResponseData = _provider?.lastResponseData;
+              _lastResponseData = _provider.lastResponseData;
               if (!completer.isCompleted) completer.complete();
             },
             onError: (Object error) {
               _streamSubscription = null;
               roundStreamError = error;
               debugPrint('ChatService stream error: $error');
-              _lastResponseData = _provider?.lastResponseData;
+              _lastResponseData = _provider.lastResponseData;
               if (!controller.isClosed) {
                 controller.addError(error);
               }
@@ -701,7 +721,6 @@ extension ChatServiceStreamingExt on ChatService {
           // Reset per-round buffers for the next iteration
           _contentBuffer.clear();
           roundReasoningBuffer?.clear();
-          _lastReasoningLength = _reasoningBuffer.length;
           _thinkingSignature = '';
           // 本轮完整执行且未提前退出（工具已执行、消息已追加）。
           lastRoundHadToolCalls = true;
@@ -742,8 +761,15 @@ extension ChatServiceStreamingExt on ChatService {
   void _releaseResponseBuffers() {
     _contentBuffer.clear();
     _reasoningBuffer.clear();
-    _lastReasoningLength = 0;
     _thinkingSignature = '';
+  }
+
+  void _recordInputTranscript(List<ChatMessage> history, String? input) {
+    final transcript = input?.trim();
+    if (transcript == null || transcript.isEmpty) return;
+    final index = history.lastIndexWhere((message) => message.role == 'user');
+    if (index < 0) return;
+    history[index] = history[index].withInputTranscript(transcript);
   }
 
   String get reasoningContent => _reasoningBuffer.toString();

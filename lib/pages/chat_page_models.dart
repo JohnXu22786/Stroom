@@ -7,6 +7,91 @@ part of 'chat_page.dart';
 // ignore_for_file: invalid_use_of_protected_member
 
 extension _ChatPageModelsExt on _ChatPageState {
+  Assistant? _assistantForNextRequest() {
+    final conversationId = ref.read(activeConversationIdProvider);
+    final conversation = conversationId == null
+        ? null
+        : ref
+            .read(conversationsProvider)
+            .where((item) => item.id == conversationId)
+            .firstOrNull;
+    return resolveAssistantForSend(
+      conversationAssistantId: conversation?.assistantId,
+      sessionAssistant: ref.read(selectedAssistantProvider),
+      assistants: ref.read(assistantProvider),
+    );
+  }
+
+  (String, String, String)? _effectiveRoutedModelIdentity() =>
+      _adapter.routedModelIdentityForAssistant(
+        _assistantForNextRequest(),
+        ref.read(providerEntriesProvider),
+      );
+
+  String? get _effectiveNextRequestAccountName {
+    final conversationId = ref.read(activeConversationIdProvider);
+    if (conversationId == null ||
+        _nextRequestAccountConversationId != conversationId ||
+        _nextRequestAccountModelIdentity != _effectiveRoutedModelIdentity()) {
+      return null;
+    }
+    return _nextRequestAccountName;
+  }
+
+  Future<void> _chooseAccountOverride() async {
+    final conversationId = ref.read(activeConversationIdProvider);
+    final entriesState = ref.read(providerEntriesProvider);
+    final assistant = _assistantForNextRequest();
+    final modelIdentity = _effectiveRoutedModelIdentity();
+    if (modelIdentity == null) return;
+    final accounts = await _adapter.routedAccountChoicesForAssistant(
+      assistant,
+      entriesState,
+    );
+    if (!mounted ||
+        accounts.isEmpty ||
+        ref.read(activeConversationIdProvider) != conversationId ||
+        _effectiveRoutedModelIdentity() != modelIdentity) {
+      return;
+    }
+    final currentAccountId =
+        _nextRequestAccountConversationId == conversationId &&
+                _nextRequestAccountModelIdentity == modelIdentity
+            ? _nextRequestAccountId
+            : null;
+    final selectedAccountId = await showDialog<String>(
+      context: context,
+      builder: (_) => ChatAccountOverrideDialog(
+        accounts: [
+          for (final account in accounts)
+            ChatAccountOverrideChoice(
+              id: account.id,
+              name: account.displayName,
+              connectorType: account.connectorType,
+            ),
+        ],
+        selectedAccountId: currentAccountId,
+      ),
+    );
+    if (selectedAccountId == null ||
+        !mounted ||
+        ref.read(activeConversationIdProvider) != conversationId ||
+        _effectiveRoutedModelIdentity() != modelIdentity) {
+      return;
+    }
+    final selectedAccount = accounts
+        .where((account) => account.id == selectedAccountId)
+        .firstOrNull;
+    setState(() {
+      _nextRequestAccountId = selectedAccount?.id;
+      _nextRequestAccountName = selectedAccount?.displayName;
+      _nextRequestAccountConversationId =
+          selectedAccount == null ? null : conversationId;
+      _nextRequestAccountModelIdentity =
+          selectedAccount == null ? null : modelIdentity;
+    });
+  }
+
   void _configureAdapter() {
     final entriesState = ref.read(providerEntriesProvider);
     _adapter.configure(entriesState);
@@ -162,8 +247,14 @@ extension _ChatPageModelsExt on _ChatPageState {
 
     final model = models[idx];
     final selectedName = model.displayName;
+    final previousRoutedModelIdentity = _effectiveRoutedModelIdentity();
     _adapter.selectModel(entriesState, model.configIndex, model.modelIndex);
-    setState(() => _selectedModelIndex = idx);
+    setState(() {
+      _selectedModelIndex = idx;
+      if (_effectiveRoutedModelIdentity() != previousRoutedModelIdentity) {
+        _resetNextRequestAccount();
+      }
+    });
     // Persist the choice for THIS conversation so the user's switch survives
     // re-entry, without affecting other conversations. 同时记录绝对身份
     // （模型ID + 供应商名）：显示名重命名后该记录仍能解析回同一模型。
@@ -791,6 +882,10 @@ extension _ChatPageModelsExt on _ChatPageState {
       modelNames: _getModelNames(),
       modelIdentities: _getModelIdentities(),
       selectedModelIndex: _selectedModelIndex,
+      onAccountOverrideTap: _effectiveRoutedModelIdentity() != null
+          ? _chooseAccountOverride
+          : null,
+      accountOverrideName: _effectiveNextRequestAccountName,
       onModelSelected: _onModelSelected,
       onModelIdentitySelected: _onModelIdentitySelected,
       onModelsReordered: _onModelsReordered,

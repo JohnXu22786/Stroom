@@ -19,6 +19,7 @@ import '../providers/system_assistant_provider.dart';
 import '../providers/locale_provider.dart'
     show appLocalizationsForLocale, localeProvider;
 import '../providers/provider_config.dart';
+import '../ai_gateway/ai_gateway.dart' show AiGateway;
 import 'app_log_service.dart';
 import 'chat_adapter.dart';
 import 'chat_protocol.dart' show rebuildToolResultText;
@@ -121,7 +122,10 @@ class ChatStreamManager {
   ChatStreamManager([this._ref])
       : _transportRetryPolicy = const TransportRetryPolicy(),
         _retryDelay = null {
-    _adapter = ChatAdapter(localeOverride: () => _ref?.read(localeProvider));
+    _adapter = ChatAdapter(
+      routingRuntime: _ref == null ? null : AiGateway.sharedPlatform(),
+      localeOverride: () => _ref?.read(localeProvider),
+    );
   }
 
   @visibleForTesting
@@ -132,7 +136,10 @@ class ChatStreamManager {
   })  : _ref = ref,
         _transportRetryPolicy = transportRetryPolicy,
         _retryDelay = retryDelay {
-    _adapter = ChatAdapter(localeOverride: () => _ref?.read(localeProvider));
+    _adapter = ChatAdapter(
+      routingRuntime: _ref == null ? null : AiGateway.sharedPlatform(),
+      localeOverride: () => _ref?.read(localeProvider),
+    );
   }
 
   // ── 公开 getter ──
@@ -360,6 +367,7 @@ class ChatStreamManager {
     String? streamingMsgId,
     Assistant? assistant,
     ProviderEntriesState? entriesStateOverride,
+    String? selectedAccountId,
   }) async {
     // If this conversation already has a stream running, return the
     // pending future so the caller awaits the same result.
@@ -482,6 +490,8 @@ class ChatStreamManager {
       convId,
       assistant: assistant,
       entriesState: entriesStateOverride ?? _ref?.read(providerEntriesProvider),
+      selectedAccountId: selectedAccountId,
+      updateAccountOverride: true,
     );
 
     // ── 对话级计费累计（per-request 事件驱动） ──
@@ -736,7 +746,7 @@ class ChatStreamManager {
         // 保留已经流出的正文或思考内容，并把错误作为独立尾部块显示。
         final errorText = _ref == null
             ? formatChatErrorMessage(e)
-            : formatChatErrorMessage(e, locale: _ref?.read(localeProvider));
+            : formatChatErrorMessage(e, locale: _ref.read(localeProvider));
         if (!state.hasTextContent) {
           state.fullReply = errorText;
           state.hasSyntheticErrorReply = true;

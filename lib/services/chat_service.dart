@@ -9,18 +9,17 @@ import '../models/assistant.dart' show AssistantSettings, CustomParameter;
 import '../models/ai_stream_event.dart';
 import '../models/chat_event.dart';
 import '../models/chat_message.dart';
-import '../models/mcp.dart' show McpServerConfig;
 import '../models/tool_call.dart';
 import '../providers/locale_provider.dart' show appLocalizationsForLocale;
 import '../providers/chat_api_provider.dart';
+import '../providers/llm_routed_chat_provider.dart';
 import '../providers/provider_config.dart';
 import 'chat_protocol.dart';
 import 'provider_file_reference_cache.dart';
 import 'context_manager.dart'
     show
         kInterruptedToolResultPlaceholder,
-        kToolOutputMaxChars,
-        kToolOutputTruncatedSuffix;
+        kToolOutputMaxChars;
 import 'chat_service_shared.dart' show setNestedParam;
 import 'chat_retry_policy.dart' show retryRateLimitedStream;
 import 'mcp_client.dart';
@@ -110,6 +109,15 @@ void _ensureRequestSize(
 class ChatService {
   // ── Instance fields (used when constructed with a provider) ─────
   final BaseChatProvider? _provider;
+
+  /// Applies a one request account choice to the routed provider instance.
+  /// Direct provider services ignore this selector.
+  void selectRoutedAccountForNextRequest(String? accountId) {
+    final provider = _provider;
+    if (provider is LlmRoutedChatProvider) {
+      provider.selectedAccountId = accountId;
+    }
+  }
   final ModelConfig? _modelConfig;
   final Locale? Function()? _localeOverride;
   final String? conversationId;
@@ -205,6 +213,9 @@ class ChatService {
   /// (in ChatPage) receives a done event and can clean up the streaming
   /// placeholder message — otherwise the spinner animation never disappears.
   StreamController<ChatEvent>? _chatEventController;
+  final List<Attachment> _lastMediaAttachments = [];
+  List<Attachment> get lastMediaAttachments =>
+      List<Attachment>.unmodifiable(_lastMediaAttachments);
 
   /// 当前工具轮次的等待 completer（sendStreamWithTools 内部）。
   ///
@@ -222,7 +233,6 @@ class ChatService {
 
   /// Tracks how much of [_reasoningBuffer] was accumulated in previous rounds,
   /// so we can extract only the current round's reasoning for the assistant message.
-  int _lastReasoningLength = 0;
 
   /// Anthropic extended thinking 签名（当前轮）。
   /// 由 provider 在流结束时产出，用于下一轮链重建时续接 thinking 块。
@@ -389,7 +399,7 @@ class ChatService {
       if (token.isCancelled) return '';
 
       final chunks = <String>[];
-      await for (final event in _provider!.chatStream(
+      await for (final event in _provider.chatStream(
         req.messages,
         model: _modelConfig!.modelId,
         maxTokens: maxTokens,

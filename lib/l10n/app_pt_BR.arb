@@ -564,15 +564,48 @@
   "chatToolUpdateTasks": "Atualizar tarefas",
   "chatToolViewTasks": "Ver tarefas",
   "chatTurnSteps": "{count, plural, =1{1 passo} other{{count} passos}}",
-  "@chatTurnSteps": {"placeholders": {"count": {"type": "int"}}},
+  "@chatTurnSteps": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "chatTurnTokens": "{count, plural, =1{{value} token} other{{value} tokens}}",
-  "@chatTurnTokens": {"placeholders": {"count": {"type": "int"}, "value": {"type": "String"}}},
+  "@chatTurnTokens": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "chatTurnToolCalls": "{count, plural, =1{1 chamada de ferramenta} other{{count} chamadas de ferramentas}}",
-  "@chatTurnToolCalls": {"placeholders": {"count": {"type": "int"}}},
+  "@chatTurnToolCalls": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "chatTurnMessages": "{count, plural, =1{1 mensagem} other{{count} mensagens}}",
-  "@chatTurnMessages": {"placeholders": {"count": {"type": "int"}}},
+  "@chatTurnMessages": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "chatTurnThoughts": "{count, plural, =1{1 reflexão} other{{count} reflexões}}",
-  "@chatTurnThoughts": {"placeholders": {"count": {"type": "int"}}},
+  "@chatTurnThoughts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "chatThinking": "Pensando",
   "chatThinkingComplete": "Pensou",
   "conversationDeleteOne": "Excluir esta conversa? Esta ação não pode ser desfeita.",
@@ -1055,17 +1088,50 @@
   "taskFlowCardRetryAsNew": "Tentar novamente como nova execução",
   "taskFlowCheckpointTitle": "Pontos de verificação salvos",
   "taskFlowCheckpointLastSuccess": "Última etapa concluída: {step}",
-  "@taskFlowCheckpointLastSuccess": {"placeholders": {"step": {"type": "String"}}},
+  "@taskFlowCheckpointLastSuccess": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointInitialInput": "Entrada inicial",
   "taskFlowCheckpointOutput": "resultado salvo",
   "taskFlowCheckpointMappedStep": "Resultados dos itens de {step}",
-  "@taskFlowCheckpointMappedStep": {"placeholders": {"step": {"type": "String"}}},
+  "@taskFlowCheckpointMappedStep": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointItem": "Item {index} · {source}",
-  "@taskFlowCheckpointItem": {"placeholders": {"index": {"type": "int"}, "source": {"type": "String"}}},
+  "@taskFlowCheckpointItem": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointUnavailable": "{type} · indisponível",
-  "@taskFlowCheckpointUnavailable": {"placeholders": {"type": {"type": "String"}}},
+  "@taskFlowCheckpointUnavailable": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointMissingFile": "O ponto de verificação salvo “{name}” está indisponível. Você pode tentar novamente como uma nova execução.",
-  "@taskFlowCheckpointMissingFile": {"placeholders": {"name": {"type": "String"}}},
+  "@taskFlowCheckpointMissingFile": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointUnknownFile": "arquivo",
   "taskFlowCardDeleteRecord": "Excluir registro do fluxo de tarefas",
   "taskFlowCardDeleteBatchConfirm": "Ao excluir esta execução, as tarefas não concluídas do lote serão canceladas e os registros das subtarefas serão limpos. Excluir?",
@@ -5455,8 +5521,12 @@
   "bgTaskOcrRequestSizeExceeded": "O JSON da solicitação de OCR tem {encodedBytes} bytes e excede o limite configurado de {budgetBytes} bytes.",
   "@bgTaskOcrRequestSizeExceeded": {
     "placeholders": {
-      "encodedBytes": {"type": "int"},
-      "budgetBytes": {"type": "int"}
+      "encodedBytes": {
+        "type": "int"
+      },
+      "budgetBytes": {
+        "type": "int"
+      }
     }
   },
   "bgTaskOcrError": "Falha no OCR: {details}",
@@ -7215,11 +7285,17 @@
   "appLogUnlimited": "Ilimitado",
   "appLogUntilTime": "Até",
   "ocrSamplingTemperatureOutOfRange": "A temperatura salva está fora do intervalo de 0–2. Ajuste o controle deslizante ou desative a opção antes de salvar.",
-  "@ocrSamplingTemperatureOutOfRange": {"description": "Explains how to repair an invalid stored OCR temperature."},
+  "@ocrSamplingTemperatureOutOfRange": {
+    "description": "Explains how to repair an invalid stored OCR temperature."
+  },
   "ocrSamplingTopPOutOfRange": "O valor top-P salvo está fora do intervalo de 0–1. Ajuste o controle deslizante ou desative a opção antes de salvar.",
-  "@ocrSamplingTopPOutOfRange": {"description": "Explains how to repair an invalid stored OCR top-P value."},
+  "@ocrSamplingTopPOutOfRange": {
+    "description": "Explains how to repair an invalid stored OCR top-P value."
+  },
   "ocrSamplingSliderRepairRequired": "Ajuste cada controle de amostragem fora do intervalo ou desative a opção antes de salvar.",
-  "@ocrSamplingSliderRepairRequired": {"description": "Explains why an invalid enabled OCR sampling setting must be repaired before saving."},
+  "@ocrSamplingSliderRepairRequired": {
+    "description": "Explains why an invalid enabled OCR sampling setting must be repaired before saving."
+  },
   "endpointResponsesApi": "OpenAI Responses API",
   "providerResponsesEndpointHelp": "Use a URL de Responses configurada para este provedor, como /v1/responses. O Stroom a envia sem alterações.",
   "assistantSchemaNonEmptyString": "Non-empty string",
@@ -7666,5 +7742,1963 @@
   "assistantImportFileSection": "URL direto do arquivo do assistente",
   "assistantImportLoadCatalog": "Ler catálogo",
   "assistantImportFileAction": "Importar arquivo do assistente",
-  "assistantGoToChat": "Ir para o chat"
+  "assistantGoToChat": "Ir para o chat",
+  "llmCliLogin": "Entrar pelo navegador",
+  "llmWebsiteImportGuide": "Entre pelo navegador integrado e confira a conta. Se disponível, importe os dados e salve aqui. Você também pode inserir os dados manualmente.",
+  "llmWebsiteImported": "Dados importados. Confira a conta e salve.",
+  "llmWebsiteManualReturn": "Após entrar, volte aqui, insira as credenciais manualmente e salve.",
+  "llmAccountAuthSource": "Origem da autenticação: {source}",
+  "llmAccountUiAWSCredentials": "Credenciais AWS JSON",
+  "@llmAccountUiAWSCredentials": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAuthenticationMethod": "Método de autenticação",
+  "@llmAccountUiAuthenticationMethod": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiCheckZed": "Verifique o chaveiro Zed?",
+  "@llmAccountUiCheckZed": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiCredentialsNot": "Credenciais não importadas. O item das chaves pode ter sido alterado, o acesso foi negado ou o armazenamento seguro não está disponível.",
+  "@llmAccountUiCredentialsNot": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiCredentialsText": "Credenciais",
+  "@llmAccountUiCredentialsText": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLegacyOAuth": "OAuth legado (não compatível)",
+  "@llmAccountUiLegacyOAuth": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLogIn": "Faça login no Trae SOLO no Stroom",
+  "@llmAccountUiLogIn": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLoginCallbacks": "Os retornos de chamada de login são recebidos apenas localmente e gravados no armazenamento de credenciais seguro; nenhum endereço de retorno de chamada ou histórico de navegação é salvo.",
+  "@llmAccountUiLoginCallbacks": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLoginMeta": "Código Meta Muse de Login",
+  "@llmAccountUiLoginMeta": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLoginTo": "Faça login na CLI do Kimi Code",
+  "@llmAccountUiLoginTo": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLoginToKilo": "Faça login no código do quilo",
+  "@llmAccountUiLoginToKilo": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiMetaMuseOAuth": "Meta Muse OAuth abre apenas o diretório de modelo obtido pela conta de assinatura da API.",
+  "@llmAccountUiMetaMuseOAuth": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPleaseEnterYourCredentials": "Por favor, insira suas credenciais.",
+  "@llmAccountUiPleaseEnterYourCredentials": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiProviderText": "provedor",
+  "@llmAccountUiProviderText": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiQoderOAuth": "O Qoder OAuth exige que o administrador do serviço forneça a autorização OAuth completa, o token, o URL de informações do usuário e as credenciais do cliente. Somente a chave API do DashScope e as credenciais OAuth confidenciais são salvas no armazenamento seguro da plataforma após autorização; cookies do navegador não são usados. A concessão de atualização não está definida no upstream; autorize novamente se as credenciais expirarem.",
+  "@llmAccountUiQoderOAuth": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiReAuthentication": "Reautenticação necessária",
+  "@llmAccountUiReAuthentication": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiReauthenticateThe": "Autentique novamente a configuração de login da CLI independente para esta conta.",
+  "@llmAccountUiReauthenticateThe": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiServiceProvider": "Padrão do provedor de serviços",
+  "@llmAccountUiServiceProvider": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiThisAuthentication": "Este método de autenticação não requer a inserção de credenciais",
+  "@llmAccountUiThisAuthentication": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiUpstreamAuthentication": "Falha na autenticação upstream",
+  "@llmAccountUiUpstreamAuthentication": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiXAIOAuth": "xAI OAuth abre apenas o diretório do modelo obtido pela conta da API.",
+  "@llmAccountUiXAIOAuth": {
+    "description": "Account management UI copy."
+  },
+  "llmAmazonQOAuthPrerequisites": "Importe JSON OAuth do AWS Builder ID com refresh_token; access_token, clientId e clientSecret são opcionais. Se faltarem credenciais do cliente, o Stroom registra um cliente via AWS OIDC para atualizar o token. Os tokens são armazenados com segurança; cookies do navegador não são lidos. Regiões compatíveis: us-east-1 e eu-central-1.",
+  "llmAuthenticationMethodLabel": "Método de autenticação",
+  "llmAuthorizationSource": "Origem da autorização: {source}",
+  "llmCheckZedKeychain": "Verificar as chaves do Zed?",
+  "llmConfirmDeleteAccountWithOAuth": "Excluir “{account}”, revogar a autorização OAuth e remover a conta dos grupos de modelos?",
+  "@llmConfirmDeleteAccountWithOAuth": {
+    "description": "LLM account management UI text.",
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "llmDevinReauthSubtitle": "Reautentique o login CLI separado desta conta.",
+  "llmDevinReauthTitle": "Entrar novamente no Devin CLI oficial",
+  "llmGitlabOAuthPrerequisites": "O OAuth do GitLab Duo requer um aplicativo GitLab registrado com callback http://localhost:20128/callback e permissão ai_features read_user. Informe o client ID e, conforme o tipo do aplicativo, o client secret. Os tokens são salvos com segurança e atualizados quando compatível. Um PAT pode ser escolhido separadamente.",
+  "llmGoogleOAuthPrerequisites": "Esta conexão usa OAuth da Google Generative Language API. Exige um projeto Google Cloud que você administra, a API Generative Language habilitada e um cliente OAuth Desktop configurado. As solicitações são cobradas nesse projeto; não usa Code Assist nem o login web do AI Studio.",
+  "llmImportCredentialsConfirmTitle": "Importar credenciais de {provider}?",
+  "llmImportStoppedAfterCredentialFailure": "{count} conta(s) importada(s). As credenciais restantes não foram importadas porque o item do chaveiro mudou, o acesso foi negado ou o armazenamento seguro está indisponível.",
+  "@llmImportStoppedAfterCredentialFailure": {
+    "description": "LLM account import and route diagnostic text.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "llmImportZedCredentials": "Importar credenciais de API do Zed",
+  "llmKeepOAuthClientSecretHelp": "Armazenado apenas no armazenamento seguro da plataforma; deixe vazio para manter o segredo OAuth atual.",
+  "llmOAuthInstructions": "Abra a autorização de {provider} e informe o código. O Stroom salva a conta após a autorização.",
+  "llmOAuthLimitationSaveMessage": "{limitation}\nSelecione um método de autenticação compatível antes de salvar esta conta.",
+  "@llmOAuthLimitationSaveMessage": {
+    "description": "LLM account management UI text.",
+    "placeholders": {
+      "limitation": {
+        "type": "String"
+      }
+    }
+  },
+  "llmOpenProviderAuthorization": "Abrir {provider}",
+  "llmProviderAuthorizationFailed": "A autorização de {provider} falhou. Inicie o login novamente.",
+  "@llmProviderAuthorizationFailed": {
+    "description": "LLM account management UI text.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmProviderCredential": "Credenciais fornecidas por {provider}",
+  "@llmProviderCredential": {
+    "description": "LLM account management UI text.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmProviderEnterpriseCredentials": "Credenciais empresariais fornecidas por {provider}",
+  "@llmProviderEnterpriseCredentials": {
+    "description": "LLM account management UI text.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmProviderPresetLabel": "Predefinição do provedor",
+  "llmProviderSessionToken": "Token de sessão fornecido por {provider}",
+  "@llmProviderSessionToken": {
+    "description": "LLM account management UI text.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmPublicOauthClientSecretHelp": "Armazenado apenas no armazenamento seguro da plataforma; clientes públicos podem deixar vazio.",
+  "llmReauthorize": "Reautorizar",
+  "llmRouteDecisionRequestAuthentication": "O sistema upstream recusou a autenticação",
+  "@llmRouteDecisionRequestAuthentication": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmSignInProvider": "Entrar em {provider}",
+  "llmSupportedAuthRequired": "Escolha um método de autenticação compatível antes de salvar esta conta.",
+  "traeAuthorizationLoadError": "Não foi possível carregar a página de login. Cancele e tente novamente.",
+  "traeAuthorizationTitle": "Conectar ao Trae SOLO",
+  "llmAccountUiEditCredentials": "Atualizar credenciais da API",
+  "providerSetupTitle": "Adicionar provedor de IA",
+  "providerSetupDescription": "Escolha uma API compatível e informe o endpoint e, se necessário, a chave de API.",
+  "providerSetupChooseProvider": "Escolha um provedor",
+  "providerSetupSearchProviders": "Buscar provedores",
+  "providerSetupFilterAll": "Todos",
+  "providerSetupCustomEndpoint": "Endpoint personalizado",
+  "providerSetupNoProviders": "Nenhum provedor corresponde à busca.",
+  "providerSetupFilterOpenAi": "OpenAI Chat",
+  "providerSetupFilterAnthropic": "Mensagens Anthropic",
+  "providerSetupFilterResponses": "API Responses",
+  "llmAccountUiAuthUnavailable": "Indisponível",
+  "@llmAccountUiAuthUnavailable": {
+    "description": "Account authentication label."
+  },
+  "llmSearchProvidersAndPresets": "Buscar provedores e predefinições",
+  "providerSurfacesBack": "Voltar",
+  "providerSurfacesAdd": "Adicionar",
+  "providerSurfacesProviders": "Provedores",
+  "providerSurfacesModels": "Modelos",
+  "providerSurfacesClear": "Limpar pesquisa",
+  "providerSurfacesSearchProviders": "Pesquisar provedores",
+  "providerSurfacesSearchModels": "Pesquisar modelos",
+  "providerSurfacesNoResults": "Nenhum resultado",
+  "providerSurfacesAccountCount": "Contas: {count}",
+  "providerSurfacesModelCount": "Modelos: {count}",
+  "providerSurfacesAccountActions": "Ações da conta",
+  "providerSurfacesManageGroups": "Gerenciar grupos de modelos",
+  "providerSurfacesReuseAccount": "Reutilizar uma conta existente",
+  "providerSurfacesAvailableAccounts": "Contas disponíveis: {count}",
+  "providerSurfacesChooseAccount": "Escolher uma conta",
+  "providerSurfacesClose": "Fechar",
+  "providerSurfacesSearchAccounts": "Pesquisar nomes de contas",
+  "providerSurfacesNoAccountsFound": "Nenhuma conta correspondente",
+  "providerSurfacesAccountName": "Nome da conta",
+  "providerSurfacesApiKey": "Chave de API",
+  "providerSurfacesServiceUrl": "URL do serviço",
+  "providerSurfacesProtocol": "Protocolo",
+  "providerSurfacesHideKey": "Ocultar chave de API",
+  "providerSurfacesShowKey": "Mostrar chave de API",
+  "providerSurfacesAccountNameHint": "por exemplo, Minha conta",
+  "providerSurfacesApiKeyHint": "Cole uma chave de API",
+  "providerSurfacesServiceUrlHint": "https://api.example.com/v1",
+  "providerSurfacesRevealUnavailable": "Não é possível mostrar a chave de API",
+  "@providerSurfacesAccountCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@providerSurfacesModelCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@providerSurfacesAvailableAccounts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@providerSearchServicesAndTools": {
+    "placeholders": {}
+  },
+  "@providerClearSearch": {
+    "placeholders": {}
+  },
+  "@providerManageGroups": {
+    "placeholders": {}
+  },
+  "@providerSearchGroupSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@providerMcpGroupSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@providerTodoToolTitle": {
+    "placeholders": {}
+  },
+  "llmChangeProvider": "Change",
+  "llmOAuthBrowserChoiceTitle": "Choose sign-in browser",
+  "llmOAuthBrowserInApp": "Built-in browser",
+  "llmOAuthBrowserSystem": "System browser",
+  "llmGoogleOAuthBilling": "Requests are billed to your Google Cloud project. Personal subscriptions do not apply.",
+  "llmGoogleOAuthSetup": "Google OAuth setup",
+  "llmOAuthGuideTitle": "Connect {provider}",
+  "llmOAuthGuideStepOne": "Open the authorization page.",
+  "llmOAuthGuideStepTwo": "Sign in and approve access on this same device. Keep Stroom open.",
+  "llmOAuthGuideStepThree": "Stroom waits for and validates the callback, then saves the account automatically.",
+  "llmOAuthGuideWaiting": "Waiting for authorization…",
+  "llmOAuthSystemOnly": "In-app sign-in is unavailable. Use the system browser.",
+  "llmOAuthCopyLink": "Copy sign-in link",
+  "llmOAuthGuideTroubleshootTitle": "If authorization does not return",
+  "llmOAuthGuideTroubleshoot": "Use the same device and leave Stroom open while you sign in. You can reopen the authorization page. If it fails, cancel and start authorization again from the account editor; the existing account is kept.",
+  "llmOAuthGuideOpenAction": "Open authorization",
+  "llmOAuthGuideOpenAgain": "Open again",
+  "llmOAuthGuideOpenFailed": "Could not open the system browser. Try again or cancel.",
+  "llmOAuthGuideInAppSteps": "Open the authorization page in Stroom.\nSign in and approve access on this device. Keep Stroom open.\nStroom checks the callback and saves the account automatically.",
+  "llmOAuthGuideOpenInApp": "Open in Stroom",
+  "llmOAuthGuideChatGpt": "This connects with your ChatGPT plan. Model access and usage limits follow that plan.",
+  "llmOAuthGuideGoogle": "Use a Google Cloud project you manage, enable the Generative Language API, and provide a Desktop OAuth client. Requests are billed to that project.",
+  "llmOAuthGuideGitLab": "Register a GitLab OAuth application with callback http://localhost:20128/callback and scopes ai_features read_user. Enter its client ID and, when required, client secret.",
+  "llmOAuthGuideQoder": "Ask your Qoder service administrator for the authorization, token, user-info URLs, client ID, and client secret required by setup.",
+  "llmDeviceAuthorizationTitle": "Connect {provider}",
+  "@llmDeviceAuthorizationTitle": {
+    "description": "Device authorization guide title.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmDeviceAuthorizationCompleteLink": "Open the {provider} link; it may fill in the code automatically.",
+  "@llmDeviceAuthorizationCompleteLink": {
+    "description": "Guidance when a provider returns a complete verification URI.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmDeviceAuthorizationPasteCode": "Open {provider} verification and enter this code.",
+  "@llmDeviceAuthorizationPasteCode": {
+    "description": "Guidance when a provider does not return a complete verification URI.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmDeviceAuthorizationCopyCode": "Copy code",
+  "@llmDeviceAuthorizationCopyCode": {
+    "description": "Copy device verification code action."
+  },
+  "llmDeviceAuthorizationCodeCopied": "Verification code copied.",
+  "@llmDeviceAuthorizationCodeCopied": {
+    "description": "Copy confirmation for a device verification code."
+  },
+  "llmDeviceAuthorizationCopyFailed": "Could not copy the code. Select it above and copy it manually.",
+  "@llmDeviceAuthorizationCopyFailed": {
+    "description": "Manual recovery when copying a device verification code fails."
+  },
+  "llmDeviceAuthorizationExpiresIn": "Code expires in {time}",
+  "@llmDeviceAuthorizationExpiresIn": {
+    "description": "Remaining validity time for a device code.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "llmDeviceAuthorizationExpiryUnavailable": "The provider does not publish a code expiry. Keep this dialog open; cancel and start again if approval stops responding.",
+  "@llmDeviceAuthorizationExpiryUnavailable": {
+    "description": "Honest device code guidance when the provider supplies no expiry."
+  },
+  "llmDeviceAuthorizationWaiting": "Waiting for {provider}…",
+  "@llmDeviceAuthorizationWaiting": {
+    "description": "Device authorization polling status.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmDeviceAuthorizationExpired": "This code has expired. Start a new authorization to get another code.",
+  "@llmDeviceAuthorizationExpired": {
+    "description": "Expired device code recovery guidance."
+  },
+  "llmDeviceAuthorizationRetry": "Get a new code",
+  "@llmDeviceAuthorizationRetry": {
+    "description": "Retry device authorization after failure or expiry."
+  },
+  "llmDeviceAuthorizationOpenFailed": "Could not open the verification page. Try the other browser option or copy the code.",
+  "@llmDeviceAuthorizationOpenFailed": {
+    "description": "Recovery guidance when opening a verification page fails."
+  },
+  "llmDeviceAuthorizationOpenInApp": "Open {provider} in Stroom",
+  "@llmDeviceAuthorizationOpenInApp": {
+    "description": "Open the named provider verification page in Stroom.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmDeviceAuthorizationOpenSystem": "Open {provider} in system browser",
+  "@llmDeviceAuthorizationOpenSystem": {
+    "description": "Open the named provider verification page in the system browser.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmDeviceAuthorizationInAppShort": "In Stroom",
+  "@llmDeviceAuthorizationInAppShort": {
+    "description": "Short label for opening provider verification inside Stroom."
+  },
+  "llmDeviceAuthorizationSystemBrowserShort": "System browser",
+  "@llmDeviceAuthorizationSystemBrowserShort": {
+    "description": "Short label for opening provider verification in the system browser."
+  },
+  "llmDeviceAuthorizationApproveStep": "Sign in to {provider} and approve access; enter the code if asked.",
+  "@llmDeviceAuthorizationApproveStep": {
+    "description": "Second step in device authorization.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmDeviceAuthorizationFinishStep": "Stroom checks for approval and saves the account automatically.",
+  "@llmDeviceAuthorizationFinishStep": {
+    "description": "Final step in device authorization."
+  },
+  "llmDeviceAuthorizationFinishing": "Approval received. Finishing {provider} setup…",
+  "@llmDeviceAuthorizationFinishing": {
+    "description": "Provider approval succeeded; Stroom is finishing account setup.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmDeviceAuthorizationLinuxBrowserFailed": "Could not open {provider}. Set a default system browser, then retry or copy the code.",
+  "@llmDeviceAuthorizationLinuxBrowserFailed": {
+    "description": "Linux fallback when opening a verification page fails and the in-app browser is unavailable.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmAccountGuideGetCredential": "Get the required {authentication} for {provider} from its official account console. Confirm the API is enabled and the credential has model access.",
+  "@llmAccountGuideGetCredential": {
+    "description": "Where to obtain credentials for a provider.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      },
+      "authentication": {
+        "type": "String"
+      }
+    }
+  },
+  "llmAccountGuideOAuth": "For a new account, save to start provider authorization and follow the sign-in prompt. Existing authorization is reused; repeat it only if it expires or its configuration changes.",
+  "@llmAccountGuideOAuth": {
+    "description": "OAuth setup guidance."
+  },
+  "llmAccountGuideNoCredential": "This authentication mode needs no credential. Confirm that the provider allows access without one.",
+  "@llmAccountGuideNoCredential": {
+    "description": "Guidance for routes that do not use a credential."
+  },
+  "llmAccountGuideCustomNoAuth": "Enter the service base URL below. Use this option only if the service accepts requests without an API key.",
+  "@llmAccountGuideCustomNoAuth": {
+    "description": "Guidance for custom endpoints that do not require authentication."
+  },
+  "llmAccountGuideCustomCredential": "Get the API key from the operator of the service at the configured endpoint.",
+  "@llmAccountGuideCustomCredential": {
+    "description": "API key source for custom endpoints."
+  },
+  "mediaProviderAddAccount": "Add {brand} account",
+  "@mediaProviderAddAccount": {
+    "placeholders": {
+      "brand": {
+        "type": "String"
+      }
+    }
+  },
+  "mediaProviderEditAccount": "Edit {brand} account",
+  "@mediaProviderEditAccount": {
+    "placeholders": {
+      "brand": {
+        "type": "String"
+      }
+    }
+  },
+  "mediaProviderAccountService": "Account and {service} service",
+  "@mediaProviderAccountService": {
+    "placeholders": {
+      "service": {
+        "type": "String"
+      }
+    }
+  },
+  "mediaProviderProtocolOcr": "OpenAI Chat Completions",
+  "mediaProviderProtocolAsr": "OpenAI Audio Transcriptions",
+  "mediaProviderProtocolTts": "OpenAI Audio Speech",
+  "mediaProviderAdvancedSettings": "Advanced settings",
+  "mediaProviderReplaceCredential": "Replace API key",
+  "mediaProviderRequiredFields": "Enter an account name and a complete API endpoint.",
+  "mediaProviderSaveFailed": "Could not save the account configuration. Try again.",
+  "mediaProviderConfirmDestinationTitle": "Confirm service destination",
+  "mediaProviderConfirmDestinationMessage": "Stroom will send requests and, if provided, the API key to this service origin:\n{origin}\nContinue only if you trust it.",
+  "@mediaProviderConfirmDestinationMessage": {
+    "placeholders": {
+      "origin": {
+        "type": "String"
+      }
+    }
+  },
+  "mediaProviderRotateCredentialTitle": "Replace shared API key",
+  "mediaProviderRotateCredentialMessage": "This changes the API key used by {count} linked services: {services}.",
+  "@mediaProviderRotateCredentialMessage": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "services": {
+        "type": "String"
+      }
+    }
+  },
+  "mediaProviderConfirmButton": "Continue",
+  "mediaProviderTestSucceeded": "Connection test succeeded",
+  "mediaProviderTestFailed": "Connection test failed",
+  "mediaProviderNoCredential": "No API key",
+  "llmRouteSignIn": "Entrar",
+  "llmRouteImport": "Importar",
+  "llmRouteGateway": "Gateway",
+  "llmRouteWorkAccount": "Conta profissional ou escolar com licença do Copilot. Permite acesso offline a e-mails, chats, canais, pessoas, sites, transcrições e itens externos. Cada mensagem cria uma conversa que é guardada.",
+  "llmWebCookieHint": "O navegador impede que aplicativos web definam o cabeçalho Cookie. Adicione a conta no aplicativo móvel ou para computador.",
+  "llmNotionRetention": "Cada mensagem salva uma nova conversa no seu espaço de trabalho do Notion.",
+  "llmPersonalSubscription": "Assinatura pessoal",
+  "llmPersonalUnavailable": "O login pessoal não está disponível nesta versão. Uma chave de API não pode renovar este acesso.",
+  "llmApiKeyBillingNotice": "Esta chave usa a cota da API e pode gerar cobranças. Ela não conecta você à sua conta pessoal de chat.",
+  "llmPoeClientId": "Poe Client ID",
+  "llmPoePoints": "Uses your Poe points. You can also enter a key manually.",
+  "llmPoeClientHelp": "Choose Create client on Poe, then paste the Client ID below. No client secret is needed.",
+  "llmLoopbackUnavailable": "Web cannot receive the localhost callback. Sign in using the Stroom app.",
+  "llmEmbeddedUnavailable": "In-app sign-in is unavailable on this device.",
+  "llmSubscriptionGateway": "{name} subscription gateway",
+  "llmSubscriptionGatewayGuide": "Use a trusted server already connected to your account. Check billing there. Enter only the gateway key, never cookies or account tokens.",
+  "llmGatewayKey": "Gateway key",
+  "llmGatewaySetup": "Use a reachable HTTPS /v1 URL. Localhost means this device. On Web, allow the Stroom origin via CORS and avoid redirects. Disable paid fallback on the server. A listed model does not guarantee subscription access or quota.",
+  "llmClaudeCliGuide": "Install native Claude Code in ~/.local/bin. Sign in through your default browser, then save. Text only, shared with your local Claude account.",
+  "llmAgyGuide": "Install agy in ~/.local/bin. Sign in through your default browser, then save. Text only, shared across Antigravity entries.",
+  "llmCodeAssistGuide": "Code Assist requires interactive Google sign-in in a desktop terminal. Text only.",
+  "llmGeminiCookieScope": "Esses cookies também podem dar acesso a outros serviços do Google. O Stroom só os envia para gemini.google.com.",
+  "llmTwinMindRecovery": "Use um token de atualização do mesmo projeto e usuário do Firebase. Se a credencial antiga não identificar o usuário, adicione uma nova conta.",
+  "llmCliWaiting": "Complete sign-in in your browser…",
+  "llmCliDesktop": "Local CLI sign-in requires Windows, macOS or Linux.",
+  "llmCliHelp": "Show setup steps",
+  "llmCliSteps": "1. Install Node 24 in ~/.local/bin and Gemini CLI 0.74.0 under ~/.stroom-gemini (see docs/google-cli.md).\n2. Open a fresh terminal (PowerShell on Windows) outside any project and paste the command.\n3. Choose Login with Google and follow the prompts. Close the terminal, check the CLI and save.",
+  "llmCliCopy": "Copy login command",
+  "llmCliCopied": "Command copied",
+  "llmCliFailed": "Check the official installation and login, then try again.",
+  "llmCliCancel": "Cancel sign-in",
+  "llmCliSuccess": "Signed in. Save the account to use it.",
+  "llmClaudeCliChecking": "Checking Claude Code sign-in…",
+  "llmClaudeCliCheck": "Check Claude Code sign-in",
+  "llmClaudeCliReady": "Claude Code is signed in.",
+  "llmCodingPlan": "Coding Plan",
+  "llmApiRegion": "API region",
+  "llmDomesticRegion": "China",
+  "llmInternationalRegion": "International",
+  "llmAccountAdd": "Adicionar conta",
+  "llmAccountCapabilitySupported": "Compatível",
+  "@llmAccountCapabilitySupported": {
+    "description": "Account usage and capability labels."
+  },
+  "llmAccountCapabilityUnknown": "Desconhecido",
+  "@llmAccountCapabilityUnknown": {
+    "description": "Account usage and capability labels."
+  },
+  "llmAccountCapabilityUnsupported": "Incompatível",
+  "@llmAccountCapabilityUnsupported": {
+    "description": "Account usage and capability labels."
+  },
+  "llmAccountEditTitleEdit": "Editar conta LLM",
+  "llmAccountEmpty": "Ainda não há contas LLM.",
+  "llmAccountForThisRequest": "Conta para esta solicitação",
+  "llmAccountOverrideFallbackNotice": "A conta selecionada tem prioridade neste turno. Se não estiver disponível, o grupo de modelos poderá enviar a conversa e os resultados das ferramentas para outra conta do grupo.",
+  "llmAccountGroupUsageSummary": "Uso local do grupo de modelos: {usage}",
+  "@llmAccountGroupUsageSummary": {
+    "description": "LLM account management UI text.",
+    "placeholders": {
+      "usage": {
+        "type": "String"
+      }
+    }
+  },
+  "llmAccountLabel": "Conta",
+  "llmAccountMetricUnitUnknown": "Unidade desconhecida",
+  "@llmAccountMetricUnitUnknown": {
+    "description": "Account usage and capability labels."
+  },
+  "llmAccountName": "Nome da conta",
+  "llmAccountRecentError": "Erro recente: {error}",
+  "llmAccountRemainingQuotaLabel": "Cota restante:",
+  "@llmAccountRemainingQuotaLabel": {
+    "description": "Account usage and capability labels."
+  },
+  "llmAccountUiACPDoes": "ACP não fornece um catálogo de modelos estável; use o modelo padrão atual da CLI oficial.",
+  "@llmAccountUiACPDoes": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAIHorde": "AI Horde usa endpoint de bate-papo HTTPS fixo",
+  "@llmAccountUiAIHorde": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAIHordeAPI": "Chave API Horde AI (prioridade opcional)",
+  "@llmAccountUiAIHordeAPI": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAIHordeS": "A chave anônima ou chave de API prioritária do AI Horde é enviada apenas para seu terminal de serviço de chat fixo.",
+  "@llmAccountUiAIHordeS": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAPIKeys": "As chaves de API podem ser adicionadas como múltiplas conexões independentes e pesquisadas por meio de grupos de modelos. O modo anônimo apenas exibe e liga para modelos gratuitos confirmados; o diretório da conta não é usado.",
+  "@llmAccountUiAPIKeys": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAWSAccess": "Acesso AWS + chave secreta (token de sessão opcional)",
+  "@llmAccountUiAWSAccess": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAWSBedrock": "Credenciais estáticas fornecidas pelo usuário do AWS Bedrock",
+  "@llmAccountUiAWSBedrock": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAWSBuilder": "AWS Builder ID Credenciais OAuth JSON",
+  "@llmAccountUiAWSBuilder": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAWSDefault": "Cadeia de credenciais padrão da AWS",
+  "@llmAccountUiAWSDefault": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAbilityUnknown": "Habilidade desconhecida",
+  "@llmAccountUiAbilityUnknown": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAbilityValues": "Os valores de habilidade só podem ser verdadeiros ou falsos.",
+  "@llmAccountUiAbilityValues": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAccountAnd": "Modelo de conta e upstream",
+  "@llmAccountUiAccountAnd": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAccountDeletion": "Falha na exclusão da conta.",
+  "@llmAccountUiAccountDeletion": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAccountSaving": "Falha ao salvar a conta. Verifique as informações da sua conta e o status do armazenamento seguro.",
+  "@llmAccountUiAccountSaving": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAccountsCan": "As contas podem participar do roteamento do grupo de modelos.",
+  "@llmAccountUiAccountsCan": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAddModel": "Adicionar grupo de modelos",
+  "@llmAccountUiAddModel": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAmazonQ": "Região do desenvolvedor Amazon Q",
+  "@llmAccountUiAmazonQ": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAnonymousFree": "Anônimo (somente modelos gratuitos)",
+  "@llmAccountUiAnonymousFree": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAnonymousMode": "O modo anônimo permite apenas openrouter/free. Depois de conectar a conta, você pode usar os modelos no diretório da conta.",
+  "@llmAccountUiAnonymousMode": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAuggieCLI": "A lista de modelos Auggie CLI não retornou o catálogo; catálogo de modelo fixo mantido.",
+  "@llmAccountUiAuggieCLI": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAuggieCLIIs": "Auggie CLI está instalado e funcionando.",
+  "@llmAccountUiAuggieCLIIs": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAvailableModels": "Os modelos disponíveis dependem do plano de conta Openference; o catálogo de modelos offline não implica autorização.",
+  "@llmAccountUiAvailableModels": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiCalendarTime": "fuso horário do calendário",
+  "@llmAccountUiCalendarTime": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiCalendarWindow": "janela do calendário",
+  "@llmAccountUiCalendarWindow": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiChatAdapterDoes": "ChatAdapter atualmente não oferece suporte a este conector.",
+  "@llmAccountUiChatAdapterDoes": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiChatAdapterDoesNot": "Atualmente, o ChatAdapter não oferece suporte a esse conector; após salvar, o grupo de modelos da conta não aparecerá nos seletores de modelos de chat e fluxo de tarefas.",
+  "@llmAccountUiChatAdapterDoesNot": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiCheckLocal": "Verifique o status de login local do Codex CLI",
+  "@llmAccountUiCheckLocal": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiClineUses": "Cline usa terminais de serviço fixos",
+  "@llmAccountUiClineUses": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiCloudflareWorkers": "Cloudflare Workers AI fornece apenas um catálogo de modelos fixos verificados.",
+  "@llmAccountUiCloudflareWorkers": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiCodeBuddyDomestic": "OAuth de dispositivo doméstico CodeBuddy",
+  "@llmAccountUiCodeBuddyDomestic": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiCodeBuddyInternational": "CodeBuddy Dispositivo Internacional OAuth",
+  "@llmAccountUiCodeBuddyInternational": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiCodeReview": "Cota de revisão de código restante",
+  "@llmAccountUiCodeReview": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiCodexCLI": "Codex CLI está logado e pronto para ser executado.",
+  "@llmAccountUiCodexCLI": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiCommandCode": "Os recursos do modelo de código de comando só podem ser declarados por diretórios upstream.",
+  "@llmAccountUiCommandCode": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiConcurrencyLimit": "Limite de simultaneidade",
+  "@llmAccountUiConcurrencyLimit": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiConnectionStatus": "Status da conexão desconhecido",
+  "@llmAccountUiConnectionStatus": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiConnectionStatusText": "status da conexão",
+  "@llmAccountUiConnectionStatusText": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiCopyThe": "Copie o caminho completo para o arquivo executável devin do local oficial de instalação do Devin.",
+  "@llmAccountUiCopyThe": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiCurrentModel": "Grupo de modelos atual",
+  "@llmAccountUiCurrentModel": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiCustomOpenAI": "Endpoint personalizado compatível com OpenAI",
+  "@llmAccountUiCustomOpenAI": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiDailyQuota": "Cota diária restante",
+  "@llmAccountUiDailyQuota": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiDailyText": "diariamente",
+  "@llmAccountUiDailyText": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiDayWindow": "janela do dia",
+  "@llmAccountUiDayWindow": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiDefaultAPI": "Protocolo API padrão",
+  "@llmAccountUiDefaultAPI": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiDeleteModel": "Excluir grupo de modelos",
+  "@llmAccountUiDeleteModel": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiEachCline": "Cada chave API Cline precisa ser salva como uma conta independente. O catálogo de modelos é atualizado separadamente pelo Cline ou ClinePass; o catálogo em si não significa que a conta tenha autorização de assinatura.",
+  "@llmAccountUiEachCline": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiEndpointAddress": "Endereço do terminal (preencha se exigido pelo conector)",
+  "@llmAccountUiEndpointAddress": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiEnterAzure": "Insira o recurso Azure OpenAI ou o host Azure AI Foundry; implantação e versão são configuradas separadamente.",
+  "@llmAccountUiEnterAzure": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiFailedTo": "Falha ao ler o diretório do modelo, verifique a autenticação da conta e as configurações de conexão.",
+  "@llmAccountUiFailedTo": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountSaved": "Account saved",
+  "llmAccountOptions": "Name, models and connection settings",
+  "llmAccountCatalogRefreshed": "Model catalog refreshed",
+  "llmAccountSyncFailed": "Account saved, but synchronization failed. Check your settings.",
+  "llmAccountUiFindThe": "Encontre o ID da conta no lado direito do painel Cloudflare.",
+  "@llmAccountUiFindThe": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiFixedHTTPS": "Endpoint da API HTTPS corrigido usando código de comando.",
+  "@llmAccountUiFixedHTTPS": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiFixedHTTPSChat": "Endpoint de conclusão de bate-papo HTTPS corrigido usando Cline.",
+  "@llmAccountUiFixedHTTPSChat": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiFixedHTTPSEndpoint": "Endpoint HTTPS corrigido usando gateway do modelo Kilo Code.",
+  "@llmAccountUiFixedHTTPSEndpoint": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiFixedService": "Terminal de serviço fixo",
+  "@llmAccountUiFixedService": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiFixedValue": "valor fixo",
+  "@llmAccountUiFixedValue": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiForExample": "Por exemplo Ásia/Taipei ou UTC",
+  "@llmAccountUiForExample": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiGetThe": "Obtenha a chave de API do usuário (crsr_… ou grok_…) em cursor.com/dashboard/api. O login do Cursor IDE não será lido.",
+  "@llmAccountUiGetThe": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiGitHubEnterprise": "GitHub Enterprise Cloud ou Server deve ter o Copilot habilitado e permitir o OAuth do dispositivo. Use o endereço da instância HTTPS; o ID do cliente do aplicativo OAuth pode ser fornecido pelo administrador ou deixado em branco para usar o ID do cliente público.",
+  "@llmAccountUiGitHubEnterprise": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiGitLabUser": "Configurações do usuário GitLab → Aplicativos",
+  "@llmAccountUiGitLabUser": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiGoogleCloud": "ID do projeto do Google Cloud",
+  "@llmAccountUiGoogleCloud": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiGoogleService": "Conta de serviço do Google",
+  "@llmAccountUiGoogleService": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiGrokBuild": "Grok Build abre apenas catálogos de modelos de assinatura verificados.",
+  "@llmAccountUiGrokBuild": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiGroupMembers": "Os membros do grupo sob a mesma referência de modelo devem usar o mesmo protocolo de chat.",
+  "@llmAccountUiGroupMembers": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiHourWindow": "Janela de 5 horas",
+  "@llmAccountUiHourWindow": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiHoursText": "5 horas",
+  "@llmAccountUiHoursText": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiIHave": "Eu instalei e confiei neste executável dos canais oficiais do Devin",
+  "@llmAccountUiIHave": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiImportAPI": "Importe credenciais de API do Zed",
+  "@llmAccountUiImportAPI": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiImportThis": "Importar esta conta",
+  "@llmAccountUiImportThis": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiInheritAccount": "Herdar contrato padrão da conta",
+  "@llmAccountUiInheritAccount": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiInsufficientUpstream": "Cota upstream insuficiente",
+  "@llmAccountUiInsufficientUpstream": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiKeepChecking": "Continue verificando",
+  "@llmAccountUiKeepChecking": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiKiloCodeDevice": "Dispositivo de código quilo OAuth",
+  "@llmAccountUiKiloCodeDevice": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiKiloCodeUses": "Kilo Code usa endpoints de serviço fixos",
+  "@llmAccountUiKiloCodeUses": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiKimiCodeAccounts": "As contas do Kimi Code só podem usar modelos verificados do Plano de Codificação.",
+  "@llmAccountUiKimiCodeAccounts": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiKimiCodeCLI": "Kimi Code CLI abre apenas o diretório do modelo do plano de codificação verificado.",
+  "@llmAccountUiKimiCodeCLI": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLLMAccount": "Conta LLM e grupo de modelos",
+  "@llmAccountUiLLMAccount": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLeastUsed": "menos usado",
+  "@llmAccountUiLeastUsed": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLeaveBlank": "Deixe em branco para usar o catálogo de modelos oficial e os endpoints de API para esse tipo de conta.",
+  "@llmAccountUiLeaveBlank": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLeaveBlankTo": "Deixe em branco para manter as credenciais de segurança atuais",
+  "@llmAccountUiLeaveBlankTo": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLeaveBlankToIndicate": "Deixe em branco para indicar que não há restrição; a conta e o grupo de modelos são configurados separadamente.",
+  "@llmAccountUiLeaveBlankToIndicate": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLegacyAI": "Retransmissão legada do AI Studio (descontinuado)",
+  "@llmAccountUiLegacyAI": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLegacyAIStudio": "As conexões de sessão da Web legadas do AI Studio foram descontinuadas. Em vez disso, use a chave de API ou o OAuth compatível.",
+  "@llmAccountUiLegacyAIStudio": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLocalModel": "ID de referência do modelo local",
+  "@llmAccountUiLocalModel": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLocalObservationUsage": "O uso da observação local é desconhecido (o registro de rota não pode ser lido)",
+  "@llmAccountUiLocalObservationUsage": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLocalReferences": "As referências locais são usadas para compatibilidade com IDs de modelo de sessão existentes; os membros da conta só participarão da seleção dentro deste grupo estável.",
+  "@llmAccountUiLocalReferences": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLocalStatistics": "As estatísticas locais dos últimos 62 dias não representam o saldo da conta.",
+  "@llmAccountUiLocalStatistics": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLogBack": "Faça login novamente no Devin CLI oficial",
+  "@llmAccountUiLogBack": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiMacOSDenied": "Se o macOS negar uma solicitação do chaveiro, essa entrada será ignorada.",
+  "@llmAccountUiMacOSDenied": {
+    "description": "Zed keychain import behavior when macOS denies an item request."
+  },
+  "llmAccountUiMacOSMay": "O macOS pode perguntar, item por item, se permite que o Stroom verifique entradas de chaves correspondentes ao gerar um manifesto importável.",
+  "@llmAccountUiMacOSMay": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiMainWindow": "Saldo restante da janela principal",
+  "@llmAccountUiMainWindow": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiModelAPI": "Protocolo API do modelo",
+  "@llmAccountUiModelAPI": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiModelGroup": "Falha na exclusão do grupo de modelos.",
+  "@llmAccountUiModelGroup": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiModelGroupLocal": "Uso cumulativo local do grupo de modelos: desconhecido",
+  "@llmAccountUiModelGroupLocal": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiModelGroupLocalCumulative": "Uso cumulativo local do grupo de modelos: desconhecido (o registro de roteamento não pode ser lido)",
+  "@llmAccountUiModelGroupLocalCumulative": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiModelGroupName": "Nome do grupo de modelos",
+  "@llmAccountUiModelGroupName": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiModelID": "O ID do modelo e o comprimento do contexto vêm de um catálogo fixo; outras capacidades permanecem desconhecidas.",
+  "@llmAccountUiModelID": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiModelTo": "modelo para configurar",
+  "@llmAccountUiModelTo": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiModelsAndCapabilities": "Modelos e capacidades vêm do diretório upstream; acima para cada modelo, selecione os protocolos API que ele declara oferecer suporte.",
+  "@llmAccountUiModelsAndCapabilities": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiModelsCome": "Os modelos vêm do diretório Kilo Code; A chave de API e o dispositivo OAuth usam suas próprias credenciais salvas.",
+  "@llmAccountUiModelsCome": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiModelsComeFrom": "Os modelos vêm do catálogo Chat Completions da Cline; a disponibilidade é determinada pela conta e assinatura correspondentes.",
+  "@llmAccountUiModelsComeFrom": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiMonthWindow": "janela do mês",
+  "@llmAccountUiMonthWindow": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiMonthlyQuota": "Cota mensal restante",
+  "@llmAccountUiMonthlyQuota": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiMonthlyText": "mensalmente",
+  "@llmAccountUiMonthlyText": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiNativeCompatible": "Endpoint compatível nativo, sem credenciais",
+  "@llmAccountUiNativeCompatible": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiNoAPI": "Nenhuma chave de API é necessária; a chave opcional é usada apenas para identificação.",
+  "@llmAccountUiNoAPI": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiNoCertification": "Sem autenticação",
+  "@llmAccountUiNoCertification": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiNoLocal": "Nenhum registro local (últimos 62 dias)",
+  "@llmAccountUiNoLocal": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiNoReadable": "Nenhuma credencial legível de Zed OpenAI, Anthropic, Google, Mistral ou xAI foi encontrada.",
+  "@llmAccountUiNoReadable": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiOfficialDevin": "Login independente oficial do Devin CLI",
+  "@llmAccountUiOfficialDevin": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiOfficialDevinCLI": "Caminho absoluto executável oficial do Devin CLI",
+  "@llmAccountUiOfficialDevinCLI": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiOldSession": "Membro necessário para referência de sessão antiga",
+  "@llmAccountUiOldSession": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiOnePer": "Um por linha: ID do modelo, streaming, visão, ferramentas",
+  "@llmAccountUiOnePer": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiOnlyLaunch": "Inicie apenas o devin CLI oficial. A configuração de login é salva no diretório do aplicativo Stroom independente desta conta; o login do host Devin ou a chave API não serão lidos.",
+  "@llmAccountUiOnlyLaunch": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiOnlySaved": "Salvo apenas no armazenamento seguro da plataforma; pode ser deixado em branco para clientes públicos.",
+  "@llmAccountUiOnlySaved": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiOnlyStored": "Armazenado apenas no armazenamento seguro da plataforma.",
+  "@llmAccountUiOnlyStored": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPasteCloud": "Colar Cloud-IDE-JWT",
+  "@llmAccountUiPasteCloud": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPasteThe": "Cole o próprio JWT ou o valor completo do cabeçalho da solicitação “Cloud-IDE-JWT <token>”. Os tokens de importação não são atualizados automaticamente; as credenciais para logins no aplicativo Trae são atualizadas automaticamente quando expiram.",
+  "@llmAccountUiPasteThe": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPercentageText": "Porcentagem",
+  "@llmAccountUiPercentageText": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPleaseAdd": "Adicione modelos à sua conta primeiro e depois crie um grupo de modelos.",
+  "@llmAccountUiPleaseAdd": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPleaseConfirm": "Confirme se este arquivo executável vem do canal de instalação oficial do Devin.",
+  "@llmAccountUiPleaseConfirm": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPleaseEnter": "Insira um nome de conta.",
+  "@llmAccountUiPleaseEnter": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPleaseEnterA": "Insira um endpoint de administração HTTPS Qoder OAuth válido.",
+  "@llmAccountUiPleaseEnterA": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPleaseEnterAValid": "Insira um host de recurso HTTPS do Azure válido, uma ID de implantação e uma versão da API.",
+  "@llmAccountUiPleaseEnterAValid": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPleaseEnterAValidAmazon": "Insira um JSON de credenciais OAuth válido do Amazon Q e uma região compatível.",
+  "@llmAccountUiPleaseEnterAValidAmazon": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPleaseEnterAValidCloudflare": "Insira um ID de conta Cloudflare válido.",
+  "@llmAccountUiPleaseEnterAValidCloudflare": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPleaseEnterAValidGitHub": "Insira um endereço de instância HTTPS válido do GitHub Enterprise.",
+  "@llmAccountUiPleaseEnterAValidGitHub": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPleaseEnterQODER": "Insira QODER_OAUTH_CLIENT_ID e o segredo do cliente.",
+  "@llmAccountUiPleaseEnterQODER": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPleaseEnterThe": "Insira a chave de API do usuário do cursor começando com crsr_.",
+  "@llmAccountUiPleaseEnterThe": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPleaseEnterTheAmazon": "Insira o JSON das credenciais do Amazon Q que contém o token de atualização do ID do AWS Builder.",
+  "@llmAccountUiPleaseEnterTheAmazon": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPleaseEnterYour": "Insira seu ID de cliente GitLab Duo OAuth.",
+  "@llmAccountUiPleaseEnterYour": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPleaseFill": "Preencha o caminho completo para o executável oficial do Devin CLI.",
+  "@llmAccountUiPleaseFill": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPleaseProvide": "Forneça o ID do cliente Google OAuth Desktop e o segredo do cliente correspondente.",
+  "@llmAccountUiPleaseProvide": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPleaseRefresh": "Atualize o diretório do modelo primeiro e selecione o protocolo em seus SupportApiProtocols.",
+  "@llmAccountUiPleaseRefresh": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPleaseSelect": "Selecione um método de autenticação compatível antes de salvar esta conta.",
+  "@llmAccountUiPleaseSelect": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPollingText": "votação",
+  "@llmAccountUiPollingText": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPrioritizeConsumption": "Priorize o consumo de saldos mais baixos",
+  "@llmAccountUiPrioritizeConsumption": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPrioritizeHigher": "Priorize saldos mais altos",
+  "@llmAccountUiPrioritizeHigher": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiQoderAdministrator": "Administrador Qoder configura OAuth",
+  "@llmAccountUiQoderAdministrator": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiQuotaAnd": "Estratégia de cotas e simultaneidade",
+  "@llmAccountUiQuotaAnd": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiQuotaAndFallback": "Estratégia de cota e fallback",
+  "@llmAccountUiQuotaAndFallback": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiQuotaAndUsage": "A cota e o limite de uso devem ser não negativos; a porcentagem não pode exceder 100.",
+  "@llmAccountUiQuotaAndUsage": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiQwenCloud": "ID da região do Qwen Cloud",
+  "@llmAccountUiQwenCloud": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiReadyText": "pronto",
+  "@llmAccountUiReadyText": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiRefreshModel": "Atualizar diretório de modelo",
+  "@llmAccountUiRefreshModel": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiRemoveMember": "Remover membro",
+  "@llmAccountUiRemoveMember": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiRequestCanceled": "Solicitação cancelada",
+  "@llmAccountUiRequestCanceled": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiRequestText": "Solicitação",
+  "@llmAccountUiRequestText": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiRetrustCurrent": "Confie novamente no executável CLI atual e atualize o SHA-256",
+  "@llmAccountUiRetrustCurrent": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiRollingWindow": "janela rolante",
+  "@llmAccountUiRollingWindow": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiSOLOUses": "SOLO usa um endpoint de serviço Trae fixo; envie apenas Cloud-IDE-JWT para esse endpoint. Os tokens colados precisarão ser inseridos novamente aproximadamente 14 dias depois.",
+  "@llmAccountUiSOLOUses": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiSameConnector": "Mesma conta de conector",
+  "@llmAccountUiSameConnector": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiSamePriority": "Mesma seleção de prioridade",
+  "@llmAccountUiSamePriority": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiSavedIn": "Salvo no armazenamento seguro da plataforma",
+  "@llmAccountUiSavedIn": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiServiceAccount": "Conta de serviço JSON",
+  "@llmAccountUiServiceAccount": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiSessionToken": "token de sessão",
+  "@llmAccountUiSessionToken": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiStroomDevin": "Configuração de login Stroom Devin CLI criada separadamente para esta conta",
+  "@llmAccountUiStroomDevin": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiStroomFixes": "Stroom corrige o SHA-256 do arquivo atual; se recusa a iniciar se o arquivo for alterado.",
+  "@llmAccountUiStroomFixes": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiSubmitTo": "Envie apenas para armazenamento seguro da plataforma; deixe em branco para preservar o segredo do cliente OAuth existente.",
+  "@llmAccountUiSubmitTo": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiSubscribeTo": "Assine o OAuth",
+  "@llmAccountUiSubscribeTo": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiSuspendedText": "Suspenso",
+  "@llmAccountUiSuspendedText": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTestThe": "Teste a CLI local do Auggie",
+  "@llmAccountUiTestThe": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheAbility": "A habilidade é explicitamente declarada; use vision=false para desativá-lo explicitamente e deixe-o desconhecido se não for preenchido.",
+  "@llmAccountUiTheAbility": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheAccount": "A conta foi excluída, mas a limpeza da configuração antiga falhou.",
+  "@llmAccountUiTheAccount": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheAccountHas": "A conta foi suspensa e não participará do roteamento.",
+  "@llmAccountUiTheAccountHas": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheAccountNeeds": "A conta precisa ser autenticada novamente antes de poder participar do roteamento.",
+  "@llmAccountUiTheAccountNeeds": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheAccountOr": "A conta ou grupo de modelos não pode ser lido.",
+  "@llmAccountUiTheAccountOr": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheAccountWas": "A conta foi excluída, mas a revogação do OAuth falhou. Acesse as configurações da conta do provedor para revogar a autorização.",
+  "@llmAccountUiTheAccountWas": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheCalendar": "A janela do calendário precisa ser preenchida com o fuso horário.",
+  "@llmAccountUiTheCalendar": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheConcurrency": "O limite superior de simultaneidade deve ser um número inteiro positivo ou deixado em branco para indicar que não há limite.",
+  "@llmAccountUiTheConcurrency": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheConnection": "O status da conexão é desconhecido; a rota ainda pode tentar solicitar, atualize o status de acordo com o resultado da solicitação.",
+  "@llmAccountUiTheConnection": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheCorresponding": "Os membros correspondentes e os IDs de referência locais das referências antigas do modelo de sessão precisam ser retidos.",
+  "@llmAccountUiTheCorresponding": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheDeployment": "O ID de implantação será usado como o ID do modelo upstream exclusivo da conta.",
+  "@llmAccountUiTheDeployment": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheLegacyAI": "A conexão herdada da sessão da Web do AI Studio foi descontinuada. Selecione uma chave de API ou um OAuth compatível e autorize novamente.",
+  "@llmAccountUiTheLegacyAI": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheModel": "O grupo de modelos não conseguiu salvar. Confirme se o modelo upstream correspondente existe na conta do membro.",
+  "@llmAccountUiTheModel": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheModelDirectory": "O diretório do modelo pode ser atualizado após salvar a conta e as modificações.",
+  "@llmAccountUiTheModelDirectory": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheModelGroup": "O grupo modelo atualmente não tem membros.",
+  "@llmAccountUiTheModelGroup": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheOptional": "A chave de API opcional AI Horde apenas aumenta a prioridade de fila (parabéns) e não aumenta as permissões do modelo. Selecione \"Sem autenticação\" para usar o modo anônimo.",
+  "@llmAccountUiTheOptional": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheRemaining": "A quantidade restante da subjanela",
+  "@llmAccountUiTheRemaining": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheRouting": "A política de roteamento não foi salva.",
+  "@llmAccountUiTheRouting": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheSelected": "O caminho CLI selecionado é inválido ou não é executável.",
+  "@llmAccountUiTheSelected": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiThereAre": "Não há membros da conta roteáveis",
+  "@llmAccountUiThereAre": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiThisAccount": "O grupo de modelos desta conta não aparecerá nos seletores de modelo de chat e fluxo de tarefas.",
+  "@llmAccountUiThisAccount": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiThisStep": "Esta etapa não salvará a conta; você ainda precisará confirmar as contas que deseja importar, uma por uma, posteriormente.",
+  "@llmAccountUiThisStep": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTraeThe": "Trae O login não foi concluído, tente novamente ou use Cloud-IDE-JWT para importar manualmente.",
+  "@llmAccountUiTraeThe": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiUnableTo": "Não é possível ler as chaves do sistema. Verifique as permissões de acesso às chaves do sistema e tente novamente.",
+  "@llmAccountUiUnableTo": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiUncloseAIUses": "UncloseAI usa endpoint fixo de conclusão do OpenAI Chat",
+  "@llmAccountUiUncloseAIUses": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiUnitText": "unidade",
+  "@llmAccountUiUnitText": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiUpstreamConnection": "Falha na conexão upstream",
+  "@llmAccountUiUpstreamConnection": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiUpstreamModels": "Modelos e capacidades upstream",
+  "@llmAccountUiUpstreamModels": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiUpstreamRejects": "Upstream rejeita solicitação",
+  "@llmAccountUiUpstreamRejects": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiUpstreamRequest": "Falha na solicitação upstream",
+  "@llmAccountUiUpstreamRequest": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiUpstreamRequests": "As solicitações upstream são limitadas",
+  "@llmAccountUiUpstreamRequests": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiUpstreamService": "Erro de serviço upstream",
+  "@llmAccountUiUpstreamService": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiUseThe": "Use a CLI nativa do Codex. Execute primeiro o login do codex no terminal; Stroom não lê nem salva dados de login da CLI.",
+  "@llmAccountUiUseThe": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiUseTheNative": "Use o servidor de aplicativos ZCode nativo e o plano de codificação GLM. Faça login no aplicativo ZCode oficial primeiro, se necessário; Stroom não lê nem salva dados de login do ZCode.",
+  "@llmAccountUiUseTheNative": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiUsingThe": "Usando a cadeia de credenciais padrão da AWS para o ambiente de execução",
+  "@llmAccountUiUsingThe": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiVertexAI": "O Vertex AI Partners requer um projeto válido do Google Cloud e uma conta de serviço com permissões; A chave de API expressa oferece suporte apenas ao Gemini.",
+  "@llmAccountUiVertexAI": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiVertexAIPartners": "O Vertex AI Partners exige um ID de projeto válido; a conta de serviço pode ser lida em JSON e a chave de API deve estar vinculada ao projeto.",
+  "@llmAccountUiVertexAIPartners": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiWeeklyQuota": "Cota semanal restante",
+  "@llmAccountUiWeeklyQuota": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiWeeklyText": "semanalmente",
+  "@llmAccountUiWeeklyText": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiWeeklyWindow": "janela semanal",
+  "@llmAccountUiWeeklyWindow": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiWorkBuddyCLI": "Dispositivo CLI WorkBuddy OAuth",
+  "@llmAccountUiWorkBuddyCLI": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUsageRemainingLabel": "Restante",
+  "@llmAccountUsageRemainingLabel": {
+    "description": "Account usage and capability labels."
+  },
+  "llmAccountUsageTotalLabel": "Total",
+  "@llmAccountUsageTotalLabel": {
+    "description": "Account usage and capability labels."
+  },
+  "llmAccountUsageUsedLabel": "Usado",
+  "@llmAccountUsageUsedLabel": {
+    "description": "Account usage and capability labels."
+  },
+  "llmAccountUseModelGroup": "Usar roteamento do grupo de modelos",
+  "llmAccountsTab": "Contas",
+  "llmAddMember": "Adicionar membro",
+  "llmAddModelGroupMemberTitle": "Adicionar membro ao grupo de modelos",
+  "llmAzureApiVersionLabel": "Versão da API do Azure",
+  "@llmAzureApiVersionLabel": {
+    "description": "Azure account API version field label."
+  },
+  "llmAzureDeploymentIdLabel": "ID de implantação do Azure",
+  "@llmAzureDeploymentIdLabel": {
+    "description": "Azure account deployment field label."
+  },
+  "llmAzureApiVersionHelp": "O padrão segue a configuração do catálogo de modelos Azure.",
+  "llmCancel": "Cancelar",
+  "llmCliReady": "A CLI do {cli} está instalada e pronta.",
+  "llmCloudflareAccountIdLabel": "ID da conta Cloudflare",
+  "llmConcurrencyLimitLabel": "Limite de simultaneidade",
+  "llmConfirmDeleteAccount": "Excluir “{account}” e remover a conta dos grupos de modelos?",
+  "@llmConfirmDeleteAccount": {
+    "description": "LLM account management UI text.",
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "llmConfirmDeleteModelGroup": "Excluir o roteamento de “{group}”? As referências de modelo das conversas existentes não serão alteradas.",
+  "@llmConfirmDeleteModelGroup": {
+    "description": "LLM account management UI text.",
+    "placeholders": {
+      "group": {
+        "type": "String"
+      }
+    }
+  },
+  "llmConnectionStatusLabel": "Estado da conexão",
+  "llmDelete": "Excluir",
+  "llmEdit": "Editar",
+  "llmFallbackScopeLabel": "Escopo de fallback entre contas",
+  "llmImportStoppedAfterLegacySyncFailure": "{count} conta(s) importada(s), mas a sincronização da configuração antiga falhou.",
+  "@llmImportStoppedAfterLegacySyncFailure": {
+    "description": "LLM account import and route diagnostic text.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "llmImportedAccounts": "{count} contas de provedores foram importadas com segurança.",
+  "llmKeepLegacyGroup": "Manter o grupo de modelos para conversas antigas",
+  "llmKeychainImportAccountSource": "Importar “{account}” do chaveiro local para uma conta de API Stroom de {provider}.",
+  "@llmKeychainImportAccountSource": {
+    "description": "LLM account management UI text.",
+    "placeholders": {
+      "account": {
+        "type": "String"
+      },
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmKeychainImportExistingAccountNotice": "Isso atualiza a chave da conta Stroom e mantém o nome, os modelos e as configurações de roteamento.",
+  "@llmKeychainImportExistingAccountNotice": {
+    "description": "LLM account management UI text."
+  },
+  "llmKeychainImportSecurityNote": "Após a confirmação, o Stroom relê e verifica a credencial. A chave nunca é exibida na interface.",
+  "@llmKeychainImportSecurityNote": {
+    "description": "LLM account management UI text."
+  },
+  "llmLastAttemptedAccount": "Última conta tentada",
+  "@llmLastAttemptedAccount": {
+    "description": "LLM account import and route diagnostic text.",
+    "placeholders": {}
+  },
+  "llmLocalObservedUsageHeading": "Uso observado localmente",
+  "llmMembersHeading": "Membros",
+  "llmModelApiProtocolLabel": "Protocolo de API do modelo",
+  "llmModelGroupSettings": "Configurações do grupo de modelos",
+  "llmModelGroupsTab": "Grupos de modelos",
+  "llmModelsCapabilitiesHeading": "Modelos e capacidades",
+  "llmNoAccountCanProcessModel": "Nenhuma conta pode processar {model}.",
+  "@llmNoAccountCanProcessModel": {
+    "description": "LLM account management UI text.",
+    "placeholders": {
+      "model": {
+        "type": "String"
+      }
+    }
+  },
+  "llmNoModelGroups": "Ainda não há grupos de modelos.",
+  "llmNoModelsConfigured": "Nenhum modelo configurado",
+  "llmOpenferenceCatalogNote": "Os modelos disponíveis dependem do plano Openference. Um catálogo offline não concede acesso.",
+  "llmPriorityTierLabel": "Nível de prioridade",
+  "llmPriorityTierValue": "Nível {tier}",
+  "@llmPriorityTierValue": {
+    "description": "LLM account management UI text.",
+    "placeholders": {
+      "tier": {
+        "type": "int"
+      }
+    }
+  },
+  "llmQwenCloudRegionHelp": "A chave de API está vinculada a uma região. Compatíveis: ap-southeast-1, cn-beijing, eu-central-1, cn-hongkong, ap-northeast-1, us-east-1.",
+  "llmRemainingQuotaFloorLabel": "Cota restante mínima",
+  "llmRequestUsedAccount": "Conta usada nesta solicitação",
+  "@llmRequestUsedAccount": {
+    "description": "LLM account import and route diagnostic text.",
+    "placeholders": {}
+  },
+  "llmRouteDecisionAccountIdInvalid": "Identificador de conta inválido",
+  "@llmRouteDecisionAccountIdInvalid": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionAccountMissing": "A conta foi excluída",
+  "@llmRouteDecisionAccountMissing": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionAccountUnavailable": "A conta foi suspensa ou precisa ser autenticada novamente",
+  "@llmRouteDecisionAccountUnavailable": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionBalanceAtOrBelowReserve": "O saldo atingiu ou está abaixo do limite de reserva",
+  "@llmRouteDecisionBalanceAtOrBelowReserve": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionBalanceUnknownOrIncomparable": "Limite desconhecido ou unidades de medida não comparáveis",
+  "@llmRouteDecisionBalanceUnknownOrIncomparable": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionCapabilityMismatch": "O modelo da conta não oferece suporte aos recursos necessários para esta solicitação",
+  "@llmRouteDecisionCapabilityMismatch": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionConcurrencyLimit": "A conta ou o grupo de modelos atingiu o limite máximo de concorrência",
+  "@llmRouteDecisionConcurrencyLimit": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionConnectionUnknown": "Status da conexão desconhecido",
+  "@llmRouteDecisionConnectionUnknown": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionConnectorProtocolIncompatible": "O protocolo do conector não é aplicável a este modelo de chat",
+  "@llmRouteDecisionConnectorProtocolIncompatible": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionConversationIdInvalid": "O identificador da conversa é inválido e a afinidade de sessão não foi usada",
+  "@llmRouteDecisionConversationIdInvalid": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionCooldown": "A conta ainda está no período de espera após falha",
+  "@llmRouteDecisionCooldown": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionExplicitAccountSelection": "Roteamento de acordo com a conta selecionada pelo usuário",
+  "@llmRouteDecisionExplicitAccountSelection": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionFallbackScope": "O escopo de reversão não permite a troca para este conector",
+  "@llmRouteDecisionFallbackScope": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionInvalidWindowTimezone": "A configuração do fuso horário da janela de limite é inválida",
+  "@llmRouteDecisionInvalidWindowTimezone": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionModelGroupAmbiguous": "Este modelo está associado a vários grupos de modelos ao mesmo tempo",
+  "@llmRouteDecisionModelGroupAmbiguous": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionModelGroupMissing": "Nenhum grupo de modelos estável foi encontrado para este modelo",
+  "@llmRouteDecisionModelGroupMissing": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionModelMappingMismatch": "A conta não está mapeada para o modelo selecionado",
+  "@llmRouteDecisionModelMappingMismatch": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionModelNotMapped": "Não foi encontrado o modelo upstream correspondente na conta",
+  "@llmRouteDecisionModelNotMapped": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionRequestCancelled": "Solicitação cancelada",
+  "@llmRouteDecisionRequestCancelled": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionRequestConnection": "Falha na conexão com o servidor upstream",
+  "@llmRouteDecisionRequestConnection": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionRequestInvalidRequest": "O upstream rejeitou os parâmetros da solicitação",
+  "@llmRouteDecisionRequestInvalidRequest": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionRequestOther": "Falha na solicitação do sistema superior",
+  "@llmRouteDecisionRequestOther": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionRequestQuotaExhausted": "O sistema upstream informou que o limite foi esgotado",
+  "@llmRouteDecisionRequestQuotaExhausted": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionRequestRateLimited": "Limitação de fluxo upstream",
+  "@llmRouteDecisionRequestRateLimited": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionRequestServer": "Erro no serviço upstream",
+  "@llmRouteDecisionRequestServer": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionReserveBalanceUnknown": "O limite restante é desconhecido, portanto, não é possível determinar o limite de reserva",
+  "@llmRouteDecisionReserveBalanceUnknown": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionReserveFloor": "O limite restante está abaixo do limite de reserva",
+  "@llmRouteDecisionReserveFloor": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionReserveFloorReached": "O limite restante está abaixo do limite de reserva",
+  "@llmRouteDecisionReserveFloorReached": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionReserveInFlightUsageUnknown": "O uso da solicitação em andamento é desconhecido, portanto, não é possível determinar o limite de reserva",
+  "@llmRouteDecisionReserveInFlightUsageUnknown": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionReserveTotalUnknown": "O limite total é desconhecido e não é possível calcular a linha de reserva",
+  "@llmRouteDecisionReserveTotalUnknown": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionReserveTotalUnknownOrIncomparable": "O limite total é desconhecido ou não pode ser comparado",
+  "@llmRouteDecisionReserveTotalUnknownOrIncomparable": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionReserveUnitUnknownOrIncomparable": "A unidade de medida do limite de reserva é desconhecida ou não pode ser comparada",
+  "@llmRouteDecisionReserveUnitUnknownOrIncomparable": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionReserveUsageEstimateUnknown": "A estimativa de uso da solicitação é desconhecida, portanto, não é possível determinar o limite de reserva",
+  "@llmRouteDecisionReserveUsageEstimateUnknown": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionSelectedAccountOutsideGroup": "A conta selecionada não pertence ao grupo de modelos atual",
+  "@llmRouteDecisionSelectedAccountOutsideGroup": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionSessionAffinity": "Usar a conta mais recente que teve sucesso nesta conversa",
+  "@llmRouteDecisionSessionAffinity": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionSessionAffinityPersistenceFailed": "Não foi possível salvar a continuidade desta conta",
+  "@llmRouteDecisionSessionAffinityPersistenceFailed": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionUsageCeiling": "O limite de uso foi atingido",
+  "@llmRouteDecisionUsageCeiling": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionUsageCeilingReached": "O limite de uso foi atingido",
+  "@llmRouteDecisionUsageCeilingReached": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionUsageCeilingTotalUnknown": "O valor total de uso é desconhecido, portanto, não é possível determinar o limite máximo",
+  "@llmRouteDecisionUsageCeilingTotalUnknown": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionUsageEstimateUnknown": "A estimativa do uso da solicitação é desconhecida, portanto, não é possível determinar o limite máximo",
+  "@llmRouteDecisionUsageEstimateUnknown": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionUsageInFlightUnknown": "O uso da solicitação em andamento é desconhecido, portanto, não é possível determinar o limite máximo",
+  "@llmRouteDecisionUsageInFlightUnknown": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionUsageSourceMismatch": "A quantidade utilizada não corresponde à fonte dos dados do limite",
+  "@llmRouteDecisionUsageSourceMismatch": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionUsageUnitMismatch": "A unidade de medida do uso não corresponde",
+  "@llmRouteDecisionUsageUnitMismatch": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionUsageUnknown": "O uso é desconhecido, portanto, não é possível determinar o limite",
+  "@llmRouteDecisionUsageUnknown": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRoutingPolicyTitle": "Política de roteamento para {target}",
+  "llmSamePrioritySelectionLabel": "Seleção entre contas com a mesma prioridade",
+  "llmSave": "Salvar",
+  "llmSaveBeforeModelRefresh": "Salve a conta e as alterações antes de atualizar o catálogo de modelos.",
+  "llmSavePolicy": "Salvar política",
+  "llmTestLocalCli": "Testar CLI local do {cli}",
+  "llmTypeLabel": "Tipo",
+  "llmUpstreamModelLabel": "Modelo upstream",
+  "llmUsageQuotaHeading": "Uso e cota",
+  "llmValueLabel": "Valor",
+  "llmWindowModeLabel": "Modo de janela",
+  "llmWindowUsageCeilingLabel": "Limite de uso da janela",
+  "llmAccountUiEditAccount": "Editar configurações da conta",
+  "llmGroupMemberCount": "{count, plural, =0{Nenhum membro} one{1 membro} other{{count} membros}}",
+  "@llmGroupMemberCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "llmAccountUiModelName": "Nome do modelo",
+  "llmAccountUiRemainingQuota": "Cota restante",
+  "llmAccountUiCatalogSource": "Origem do catálogo",
+  "llmAccountUiInheritProtocol": "Herdar protocolo padrão da conta",
+  "llmGroupNeedsAttention": "Um membro precisa de atenção",
+  "llmAccountUiManageCatalog": "Gerenciar catálogo",
+  "llmAccountUiEditModel": "Editar modelo",
+  "llmAccountUiPause": "Pausar conta",
+  "llmAccountUiResume": "Retomar conta",
+  "llmAccountUiSearchModels": "Pesquisar modelos",
+  "llmAccountUiSearchModelsHint": "Nome ou ID upstream",
+  "llmAccountUiCatalogGuidance": "As entradas do catálogo do provedor podem ser atualizadas; as configurações locais dos modelos continuam editáveis.",
+  "llmAccountUiManualGuidance": "Modelos adicionados manualmente podem ser gerenciados no editor do catálogo.",
+  "llmAccountUiNoMatchingModels": "Nenhum modelo correspondente.",
+  "llmAccountUiDuplicateAlias": "Esta conta já usa essa referência de modelo local neste grupo.",
+  "llmAccountCapabilityChat": "Chat",
+  "llmAccountCapabilityVision": "Visão",
+  "llmAccountCapabilityTools": "Ferramentas",
+  "llmAccountCapabilityReasoning": "Raciocínio",
+  "llmAccountCapabilityAudio": "Áudio",
+  "llmAccountCapabilityStreaming": "Transmissão contínua",
+  "llmAccountCapabilityTextOnly": "Somente texto",
+  "llmAccountUiSupportedProtocols": "Protocolos compatíveis",
+  "llmAccountUiSetupToken": "Token de configuração",
+  "@llmAccountUiSetupToken": {
+    "description": "Account authentication label."
+  },
+  "llmAccountUiPersonalAccessToken": "Token de acesso pessoal",
+  "@llmAccountUiPersonalAccessToken": {
+    "description": "Account authentication label."
+  },
+  "siwcWelcomeTitle": "You’re using your ChatGPT plan",
+  "siwcWelcomeMessage": "Eligible AI requests in Stroom use the ChatGPT plan for this account. Manage plan usage and limits in ChatGPT settings.",
+  "siwcWelcomeDismiss": "Got it",
+  "siwcManageUsage": "Manage usage",
+  "siwcManageUsageFailed": "Could not open ChatGPT usage settings. Please try again.",
+  "llmChatGptSignInGuide": "Use your ChatGPT subscription allowance without an API key. Sign in and approve access in the browser. Keep Stroom open so it can save your account automatically.",
+  "llmChatGptSubscription": "Assinatura do ChatGPT",
+  "llmLocalCodexCli": "CLI local do Codex",
+  "llmAccountUiLocalCliUnavailable": "Requires a local CLI on desktop; not available on web or mobile.",
+  "@llmAccountUiLocalCliUnavailable": {
+    "description": "Local CLI onboarding and platform availability guidance."
+  },
+  "llmAccountUiLocalCliAlternative": "Use {alternative} instead",
+  "@llmAccountUiLocalCliAlternative": {
+    "description": "Local CLI onboarding and platform availability guidance.",
+    "placeholders": {
+      "alternative": {
+        "type": "String"
+      }
+    }
+  },
+  "llmAccountUiLocalCliCurrentAction": "Current action: {action}",
+  "@llmAccountUiLocalCliCurrentAction": {
+    "description": "Local CLI onboarding and platform availability guidance.",
+    "placeholders": {
+      "action": {
+        "type": "String"
+      }
+    }
+  },
+  "llmAccountUiLocalCliExpected": "Expected: {result}",
+  "@llmAccountUiLocalCliExpected": {
+    "description": "Local CLI onboarding and platform availability guidance.",
+    "placeholders": {
+      "result": {
+        "type": "String"
+      }
+    }
+  },
+  "llmAccountUiLocalCliRecovery": "If it fails: {recovery}",
+  "@llmAccountUiLocalCliRecovery": {
+    "description": "Local CLI onboarding and platform availability guidance.",
+    "placeholders": {
+      "recovery": {
+        "type": "String"
+      }
+    }
+  },
+  "llmAccountUiLocalCliStepPrepare": "Prepare the local CLI",
+  "@llmAccountUiLocalCliStepPrepare": {
+    "description": "Local CLI onboarding and platform availability guidance."
+  },
+  "llmAccountUiLocalCliStepConnect": "Connect in Stroom",
+  "@llmAccountUiLocalCliStepConnect": {
+    "description": "Local CLI onboarding and platform availability guidance."
+  },
+  "llmAccountUiLocalCliExpectedReady": "The account is saved and Stroom can start the local CLI.",
+  "@llmAccountUiLocalCliExpectedReady": {
+    "description": "Local CLI onboarding and platform availability guidance."
+  },
+  "llmAccountUiLocalCliRecoverySteps": "Confirm the official CLI is installed and signed in, then retry the check or save the account.",
+  "@llmAccountUiLocalCliRecoverySteps": {
+    "description": "Local CLI onboarding and platform availability guidance."
+  },
+  "llmAccountUiLocalCliStepActionPrepare": "Install and sign in from the official app or terminal.",
+  "@llmAccountUiLocalCliStepActionPrepare": {
+    "description": "Local CLI onboarding and platform availability guidance."
+  },
+  "llmAccountUiLocalCliStepActionConnect": "Save the account; run its check button first when available.",
+  "@llmAccountUiLocalCliStepActionConnect": {
+    "description": "Local CLI onboarding and platform availability guidance."
+  },
+  "llmAccountUiLocalCliPrepared": "The local CLI is ready for Stroom to launch on this desktop.",
+  "@llmAccountUiLocalCliPrepared": {
+    "description": "Local CLI onboarding guidance."
+  },
+  "llmAccountUiLocalCliAuggiePreparation": "Install Auggie CLI and sign in with `auggie login`; use Test below after saving the account.",
+  "@llmAccountUiLocalCliAuggiePreparation": {
+    "description": "Local CLI onboarding guidance."
+  },
+  "llmAccountUiLocalCliDevinPreparation": "Install the official Devin CLI, enter its full path below, and confirm that you trust the executable.",
+  "@llmAccountUiLocalCliDevinPreparation": {
+    "description": "Local CLI onboarding guidance."
+  },
+  "llmAccountUiLocalCliDevinConnectAction": "New account: save to start its isolated login. Existing account: select Reconnect official Devin CLI, then save.",
+  "@llmAccountUiLocalCliDevinConnectAction": {
+    "description": "Devin CLI reconnection guidance."
+  },
+  "llmAccountUiLocalCliDevinRecovery": "Check the executable path and trust setting below, then save again; for an existing account, enable reconnect first.",
+  "@llmAccountUiLocalCliDevinRecovery": {
+    "description": "Devin CLI reconnection guidance."
+  },
+  "llmAccountUiQoderPatPreparation": "Create a Qoder Personal Access Token in the official Qoder account settings and copy the token beginning with pt-. Keep it private.",
+  "@llmAccountUiQoderPatPreparation": {
+    "description": "Qoder PAT setup steps."
+  },
+  "llmAccountUiQoderPatPrepared": "You have a private Qoder token that starts with pt-.",
+  "@llmAccountUiQoderPatPrepared": {
+    "description": "Qoder PAT setup steps."
+  },
+  "llmAccountUiQoderPatConnectAction": "Enter the pt- token in the Qoder PAT field below, then save the account.",
+  "@llmAccountUiQoderPatConnectAction": {
+    "description": "Qoder PAT setup steps."
+  },
+  "llmAccountUiQoderPatExpectedReady": "The saved token is ready for Qoder requests through the local qodercli.",
+  "@llmAccountUiQoderPatExpectedReady": {
+    "description": "Qoder PAT setup steps."
+  },
+  "llmAccountUiQoderPatRecovery": "If the token is rejected, create a new pt- token in Qoder and replace the saved token.",
+  "@llmAccountUiQoderPatRecovery": {
+    "description": "Qoder PAT setup steps."
+  },
+  "llmAccountUiQoderPatDetails": "Requests use the local qodercli, support text chat only, and can take up to 45 seconds.",
+  "@llmAccountUiQoderPatDetails": {
+    "description": "Qoder PAT capability details."
+  },
+  "llmAccountGuidePrepare": "Prepare",
+  "@llmAccountGuidePrepare": {
+    "description": "First step in the LLM account setup guide."
+  },
+  "llmAccountGuideConnect": "Enter and save",
+  "@llmAccountGuideConnect": {
+    "description": "Second step in the LLM account setup guide."
+  },
+  "llmAccountGuideVerify": "Verify models",
+  "@llmAccountGuideVerify": {
+    "description": "Third step in the LLM account setup guide."
+  },
+  "llmAccountGuideAnonymous": "This mode needs no credential; only confirmed free models are available.",
+  "@llmAccountGuideAnonymous": {
+    "description": "Guidance for anonymous provider access."
+  },
+  "llmAccountGuideJson": "Download the matching service-account or cloud credential JSON from your provider’s cloud console.",
+  "@llmAccountGuideJson": {
+    "description": "Where to obtain cloud credential JSON."
+  },
+  "llmAccountGuideFillAndSave": "Fill the required fields above and save. Secrets are kept in platform secure storage. Changing authentication method clears the unsaved credential draft.",
+  "@llmAccountGuideFillAndSave": {
+    "description": "How to save account credentials safely."
+  },
+  "llmAccountGuideModelRecovery": "Save first, then refresh the model catalog. If discovery fails, check the base URL, protocol, region, key permissions and model access; correct the fields and retry, or enter model IDs manually.",
+  "@llmAccountGuideModelRecovery": {
+    "description": "How to verify model discovery and recover from errors."
+  },
+  "llmAccountGuideAzureModelRecovery": "Save first, then check that the Azure host and API version match your resource and that the key can use the deployment. This connector uses the deployment ID as its model. If verification fails, correct the host, deployment ID, API version, or permissions and retry.",
+  "@llmAccountGuideAzureModelRecovery": {
+    "description": "Azure model verification and recovery guidance."
+  },
+  "llmAccountGuideOpenConsole": "Open official key console",
+  "@llmAccountGuideOpenConsole": {
+    "description": "Button to open a verified official API key console."
+  },
+  "llmAccountGuidePaste": "Paste",
+  "@llmAccountGuidePaste": {
+    "description": "Paste a credential from the clipboard."
+  },
+  "llmAccountGuideChooseJson": "Choose JSON file",
+  "@llmAccountGuideChooseJson": {
+    "description": "Choose a JSON credential file."
+  },
+  "llmAccountGuideInvalidJson": "Credential content is not valid JSON for this authentication method.",
+  "@llmAccountGuideInvalidJson": {
+    "description": "Invalid JSON credential file feedback."
+  },
+  "llmAccountGuideClipboardFailed": "Could not read the clipboard. Copy the credential again and try Paste.",
+  "@llmAccountGuideClipboardFailed": {
+    "description": "Clipboard read failure shown below credential input."
+  },
+  "llmAccountGuideJsonImportFailed": "Could not read that JSON file. Choose another file or paste the JSON.",
+  "@llmAccountGuideJsonImportFailed": {
+    "description": "JSON credential file read failure feedback."
+  },
+  "llmAccountGuideOpenLinkFailed": "Could not open the provider console. Try opening its official address in a browser.",
+  "@llmAccountGuideOpenLinkFailed": {
+    "description": "Unable to open the official provider console."
+  },
+  "llmAccountGoogleClientId": "Google OAuth Desktop client ID",
+  "llmAccountGoogleClientSecret": "Google OAuth client secret",
+  "llmAccountGitHubEnterpriseClientId": "GitHub Enterprise OAuth client ID (optional)",
+  "llmAccountGitLabClientId": "GitLab Duo OAuth client ID",
+  "llmAccountGitLabClientSecret": "GitLab Duo OAuth client secret",
+  "llmAccountGuideCookie": "Only use a trusted API that accepts Cookie directly. Paste the value manually (for example, sid=abc). Stroom won’t open a website or renew the Cookie.",
+  "llmAccountGuideCookieUrl": "Enter an HTTPS API base URL with its version and no login details, query or fragment.",
+  "llmAccountGuideCookieInvalid": "Enter a valid Cookie value without the header name or attributes. Enter it again if the server or port changes.",
+  "llmAccountGuideOmniRoute": "Use a trusted OmniRoute server with Web Cookie already connected. Check billing there. Enter only the gateway key, never cookies.",
+  "llmAccountGuideLmStudio": "Use the full LM Studio chat URL. On a phone, replace localhost with the address of your computer.",
+  "llmAccountGuideBaseUrl": "Enter the API base URL, for example https://api.example.com/v1. Do not add a chat/completions path; Stroom adds the selected protocol path.",
+  "@llmAccountGuideBaseUrl": {
+    "description": "Custom compatible endpoint base URL format."
+  },
+  "llmAccountGuideAwsChain": "Configure the host AWS profile or instance role with Bedrock invoke permission; Stroom reads the default credential chain.",
+  "@llmAccountGuideAwsChain": {
+    "description": "AWS credential chain setup guidance."
+  },
+  "llmAccountGuideOllamaLocal": "For same-device Ollama use http://localhost:11434. On a phone, localhost means the phone; use the reachable host address and allow LAN access.",
+  "@llmAccountGuideOllamaLocal": {
+    "description": "Ollama localhost guidance for mobile and desktop."
+  },
+  "llmAccountGuideCatalogManaged": "Save first and refresh the model catalog when enabled. If refresh is disabled, this connector supplies the models shown and they cannot be edited manually.",
+  "@llmAccountGuideCatalogManaged": {
+    "description": "Guidance for providers with managed or fixed model catalogs."
+  },
+  "llmAccountGuideBedrockJson": "Create JSON with AccessKeyId and SecretAccessKey from AWS IAM security credentials; include SessionToken for temporary keys.",
+  "@llmAccountGuideBedrockJson": {
+    "description": "Bedrock static AWS credential JSON fields and source."
+  },
+  "llmAccountGuideAmazonQJson": "Import AWS Builder ID OAuth JSON containing refresh_token. Do not paste browser cookies or an AWS account password.",
+  "@llmAccountGuideAmazonQJson": {
+    "description": "Amazon Q Builder ID OAuth JSON setup."
+  },
+  "llmOcrAccountSyncFailed": "Falha ao sincronizar as contas de OCR. Verifique as configurações no gerenciamento de contas.",
+  "llmAccountUiCrossAccount": "Intervalo de reversão entre contas",
+  "@llmAccountUiCrossAccount": {
+    "description": "Account management UI copy."
+  }
 }

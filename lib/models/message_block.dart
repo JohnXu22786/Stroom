@@ -66,6 +66,7 @@ class ToolCallBlock extends MessageBlock {
   final String? loadedSkillName;
   final bool presentationOnly;
   final DateTime? compactedAt;
+  final Map<String, dynamic> extraFields;
 
   const ToolCallBlock({
     required this.id,
@@ -77,6 +78,7 @@ class ToolCallBlock extends MessageBlock {
     this.loadedSkillName,
     this.presentationOnly = false,
     this.compactedAt,
+    this.extraFields = const {},
   });
 
   factory ToolCallBlock.fromMap(Map<String, dynamic> map) {
@@ -100,6 +102,22 @@ class ToolCallBlock extends MessageBlock {
       loadedSkillName: map['loadedSkillName'] as String?,
       presentationOnly: map['presentationOnly'] == true,
       compactedAt: compactedAt,
+      extraFields: Map<String, dynamic>.fromEntries(
+        map.entries.where(
+          (entry) => !const {
+            'type',
+            'id',
+            'name',
+            'arguments',
+            'status',
+            'result',
+            'loadedSkillId',
+            'loadedSkillName',
+            'presentationOnly',
+            'compactedAt',
+          }.contains(entry.key),
+        ),
+      ),
     );
   }
 
@@ -112,6 +130,7 @@ class ToolCallBlock extends MessageBlock {
 
   @override
   Map<String, dynamic> toMap() => {
+        ...extraFields,
         'type': 'tool_call',
         'id': id,
         'name': name,
@@ -139,6 +158,7 @@ class ToolCallBlock extends MessageBlock {
         loadedSkillName: loadedSkillName,
         presentationOnly: presentationOnly,
         compactedAt: compactedAt ?? this.compactedAt,
+        extraFields: extraFields,
       );
 }
 

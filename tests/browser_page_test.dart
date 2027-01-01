@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show TargetPlatform;
+
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -8,6 +10,32 @@ import 'package:stroom/pages/browser_page.dart';
 import 'package:stroom/services/browser_cookie_service.dart';
 
 void main() {
+  test('dedicated Windows login skips shared browser storage', () {
+    expect(usesPrivateWebsiteStore(TargetPlatform.windows,
+        web: false, dedicatedEnvironment: true), isTrue);
+    expect(usesPrivateWebsiteStore(TargetPlatform.windows,
+        web: true, dedicatedEnvironment: true), isFalse);
+  });
+  test('without a dedicated environment only WebKit has a private store', () {
+    for (final platform in TargetPlatform.values) {
+      expect(requestsWindowsPrivateMode(platform, web: true), isFalse);
+      expect(requestsWindowsPrivateMode(platform, web: false), platform == TargetPlatform.windows);
+      expect(usesPrivateWebsiteStore(platform, web: true), isFalse);
+      expect(usesPrivateWebsiteStore(platform, web: false),
+          {TargetPlatform.iOS, TargetPlatform.macOS}.contains(platform));
+    }
+  });
+  test('cookie snapshots exclude Google sign-in cookies', () {
+    final snapshot = BrowserCookieService.mergeCookieSnapshots([
+      {'name': 'sid', 'domain': '.accounts.google.com', 'value': 'secret'},
+      {'name': 'session', 'domain': 'google.co.uk', 'value': 'secret'},
+      {'name': 'sid', 'domain': 'notgoogle.com', 'value': 'keep'},
+    ], []);
+
+    expect(snapshot, [
+      {'name': 'sid', 'domain': 'notgoogle.com', 'value': 'keep'},
+    ]);
+  });
   group('BrowserCookieStorePreparation', () {
     test('shares preparation between initial load and address submission',
         () async {
@@ -175,6 +203,17 @@ void main() {
           'intermediate.example');
       expect(
           persistedCookies['final.example']!.single['value'], 'final.example');
+    });
+
+    test('sensitive authorization redirects are not recorded', () async {
+      final url = trackBrowserPageRedirectUrl(
+        'https://login.example/device?user_code=private',
+        sensitive: true,
+      );
+
+      expect(url, 'https://login.example/device?user_code=private');
+      expect(BrowserCookieService.visitedDomainsForTest, isEmpty);
+      expect(cookiePlatform.queriedHosts, isEmpty);
     });
   });
 }

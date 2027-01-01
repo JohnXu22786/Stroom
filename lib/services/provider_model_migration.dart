@@ -16,6 +16,19 @@ import 'storage_service.dart';
 
 /// Startup-only migration. Runtime model selection never reads legacy indices.
 class ProviderModelMigration {
+  /// Returns a migrated in-memory settings payload without writing preferences.
+  /// Runtime account migration uses this to stage both migrations atomically.
+  static Future<String> migrateSettingsContent(String encoded) async {
+    final result = _migrateSettingsSync(encoded);
+    if (result['status'] != 'ok') {
+      throw FormatException('${result['error'] ?? 'Invalid provider settings'}');
+    }
+    if (result['changed'] != true) return encoded;
+    final payload = result['payload'];
+    if (payload is! String) throw const FormatException('Invalid settings payload.');
+    return payload;
+  }
+
   static Future<void> migrateSettings([
     StartupMigrationPreferences? prefs,
   ]) async {
@@ -83,6 +96,7 @@ class ProviderModelMigration {
           'typeConfig',
           'customParams',
           'reasoningParams',
+          'apiProtocol',
           'endpointType'
         ];
         final config = <String, dynamic>{

@@ -73,11 +73,7 @@ extension _ProviderSettingsPanelReasoningExt on _ProviderSettingsPanelState {
         if (constraints.maxWidth < 400) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              titleRow,
-              const SizedBox(height: 4),
-              controls,
-            ],
+            children: [titleRow, const SizedBox(height: 4), controls],
           );
         }
         return Row(
@@ -407,8 +403,9 @@ extension _ProviderSettingsPanelReasoningExt on _ProviderSettingsPanelState {
             Builder(
               builder: (context) {
                 final strings = AppLocalizations.of(context)!;
-                final hint =
-                    strings.providerParamNameHint('thinking.type, reasoning');
+                final hint = strings.providerParamNameHint(
+                  'thinking.type, reasoning',
+                );
                 final hintStates = _reasoningNameHintState(toggle);
                 return Semantics(
                   hint: hint,
@@ -666,8 +663,9 @@ extension _ProviderSettingsPanelReasoningExt on _ProviderSettingsPanelState {
                   return Semantics(
                     hint: hint,
                     child: TextFormField(
-                      initialValue:
-                          effort.options.isNotEmpty ? effort.options.first : '',
+                      initialValue: effort.options.isNotEmpty
+                          ? effort.options.first
+                          : '',
                       readOnly: false,
                       maxLines: 5,
                       statesController: hintStates,
@@ -684,9 +682,12 @@ extension _ProviderSettingsPanelReasoningExt on _ProviderSettingsPanelState {
                         ),
                         border: const OutlineInputBorder(),
                         alignLabelWithHint: true,
-                        errorText: _jsonValueError(
-                          effort.options.isNotEmpty ? effort.options.first : '',
-                        )
+                        errorText:
+                            _jsonValueError(
+                              effort.options.isNotEmpty
+                                  ? effort.options.first
+                                  : '',
+                            )
                             ? strings.codeEditorInvalidFormat
                             : null,
                         errorStyle: const TextStyle(fontSize: 11),
@@ -908,8 +909,9 @@ extension _ProviderSettingsPanelReasoningExt on _ProviderSettingsPanelState {
                   return Semantics(
                     hint: hint,
                     child: TextFormField(
-                      initialValue:
-                          param.options.isNotEmpty ? param.options.first : '',
+                      initialValue: param.options.isNotEmpty
+                          ? param.options.first
+                          : '',
                       maxLines: 5,
                       statesController: hintStates,
                       decoration: InputDecoration(
@@ -925,9 +927,12 @@ extension _ProviderSettingsPanelReasoningExt on _ProviderSettingsPanelState {
                         ),
                         border: const OutlineInputBorder(),
                         alignLabelWithHint: true,
-                        errorText: _jsonValueError(
-                          param.options.isNotEmpty ? param.options.first : '',
-                        )
+                        errorText:
+                            _jsonValueError(
+                              param.options.isNotEmpty
+                                  ? param.options.first
+                                  : '',
+                            )
                             ? strings.codeEditorInvalidFormat
                             : null,
                         errorStyle: const TextStyle(fontSize: 11),

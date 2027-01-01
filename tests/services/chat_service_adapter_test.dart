@@ -1752,14 +1752,15 @@ void main() {
     });
 
     test('service with assistant resolves its modelId and applies prompt', () {
-      // Assistant bound to 'claude-3' (config 1, model 0).
+      // Assistant bound to the configured model id (config 1, model 0).
       final svc = adapter.getOrCreateService(
         'conv-assistant',
-        assistant: _assistant(modelId: 'claude-3'),
+        assistant: _assistant(modelId: 'claude-3-opus'),
         entriesState: entriesState,
       );
       expect(svc, isNotNull);
       expect(svc!.assistantPrompt, '你是测试助手');
+      expect(svc.modelConfig?.modelId, 'claude-3-opus');
       // The global selection must NOT have changed.
       expect(adapter.currentConfigIndex, equals(0));
       expect(adapter.currentModelIndex, equals(0));
@@ -1815,15 +1816,34 @@ void main() {
 
     test(
         'service with unresolvable assistant model falls back to global '
-        'config but still applies the prompt', () {
+        'config but still applies the prompt for a legacy default ID', () {
       final svc = adapter.getOrCreateService(
         'conv-fallback',
-        assistant: _assistant(modelId: 'does-not-exist'),
+        assistant: _assistant(defaultModelId: 'does-not-exist'),
         entriesState: entriesState,
       );
       expect(svc, isNotNull);
       expect(svc!.assistantPrompt, '你是测试助手');
       adapter.cancelService('conv-fallback');
+    });
+    test('unresolved bound assistant model does not route to global model', () {
+      final svc = adapter.getOrCreateService(
+        'conv-bound-miss',
+        assistant: _assistant(modelId: 'does-not-exist'),
+        entriesState: entriesState,
+      );
+      expect(svc, isNull);
+    });
+    test('unresolved provider-qualified default does not route to global', () {
+      final svc = adapter.getOrCreateService(
+        'conv-qualified-miss',
+        assistant: _assistant(
+          defaultModelId: 'does-not-exist',
+          defaultProviderName: 'Missing Provider',
+        ),
+        entriesState: entriesState,
+      );
+      expect(svc, isNull);
     });
     test('per-conversation services are independent (concurrent flows)', () {
       adapter.setAssistantPrompt('助手A', convId: 'flow_conv_a');

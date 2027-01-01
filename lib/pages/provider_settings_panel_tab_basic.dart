@@ -8,139 +8,226 @@ part of 'provider_settings_panel.dart';
 
 extension _ProviderSettingsPanelTabBasicExt on _ProviderSettingsPanelState {
   Widget _buildBasicInfoTab(ColorScheme cs) {
+    final mediaEndpointPath = switch (widget.providerType) {
+      'asr' => '/v1/audio/transcriptions',
+      'tts' => '/v1/audio/speech',
+      _ => '/v1/chat/completions',
+    };
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _ConstrainedProviderHintField(
-            hint: AppLocalizations.of(context)!.providerNameHint,
-            builder: (context, hintStates) => TextField(
-              controller: _nameController,
-              statesController: hintStates,
-              decoration: InputDecoration(
-                label: _buildProviderInputLabel(
-                  AppLocalizations.of(context)!.providerNameLabel,
+        children: _isMediaProvider
+            ? [
+                if (widget.onReuseCredential != null &&
+                    widget.reusableAccountCount > 0) ...[
+                  ProviderAccountReuseEntry(
+                    accountCount: widget.reusableAccountCount,
+                    subtitle: _reusedAccountName,
+                    onPressed: () async {
+                      final selection = await widget.onReuseCredential!();
+                      if (selection == null || !mounted) return;
+                      setState(() {
+                        _hostController.text = selection.host;
+                        _reusedAccountName = selection.accountName;
+                        _keyController.clear();
+                        _obscureKey = true;
+                      });
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                ProviderFormSurface(
+                  nameController: _nameController,
+                  apiKeyController: _keyController,
+                  urlController: _hostController,
+                  protocol: _endpointType,
+                  protocols: const ['openai'],
+                  protocolLabels: {
+                    'openai': AppLocalizations.of(context)!
+                        .llmAccountUiCustomOpenAI,
+                  },
+                  credentialIdentity: widget.config.id,
+                  credentialReadOnly:
+                      widget.config.credentialRef != null &&
+                      !_replaceSavedCredential,
+                  onProtocolChanged: (value) {
+                    if (value != null && mounted) {
+                      setState(() => _endpointType = value);
+                    }
+                  },
                 ),
-                hint: ExcludeSemantics(
-                  child: ConstrainedInputHint(
-                    AppLocalizations.of(context)!.providerNameHint,
+                if (widget.config.credentialRef != null &&
+                    !_replaceSavedCredential)
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: TextButton.icon(
+                      onPressed: () => setState(() {
+                        _replaceSavedCredential = true;
+                        _keyController.clear();
+                        _obscureKey = true;
+                      }),
+                      icon: const Icon(Icons.key_outlined),
+                      label: Text(AppLocalizations.of(context)!.mcpApiKey),
+                    ),
+                  ),
+                const SizedBox(height: 8),
+                Text(
+                  '${AppLocalizations.of(context)!.providerApiUrlLabel}: '
+                  'https://api.openai.com$mediaEndpointPath',
+                  style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+                ),
+              ]
+            : [
+                if (widget.onReuseCredential != null &&
+                    widget.reusableAccountCount > 0) ...[
+                  ProviderAccountReuseEntry(
+                    accountCount: widget.reusableAccountCount,
+                    subtitle: _reusedAccountName,
+                    onPressed: () async {
+                      final selection = await widget.onReuseCredential!();
+                      if (selection == null || !mounted) return;
+                      setState(() {
+                        _hostController.text = selection.host;
+                        _reusedAccountName = selection.accountName;
+                        _keyController.clear();
+                        _obscureKey = true;
+                      });
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                ],
+                _ConstrainedProviderHintField(
+                  hint: AppLocalizations.of(context)!.providerNameHint,
+                  builder: (context, hintStates) => TextField(
+                    controller: _nameController,
                     statesController: hintStates,
+                    decoration: InputDecoration(
+                      label: _buildProviderInputLabel(
+                        AppLocalizations.of(context)!.providerNameLabel,
+                      ),
+                      hint: ExcludeSemantics(
+                        child: ConstrainedInputHint(
+                          AppLocalizations.of(context)!.providerNameHint,
+                          statesController: hintStates,
+                        ),
+                      ),
+                      border: OutlineInputBorder(),
+                      prefixIcon: Icon(Icons.label, color: Colors.teal),
+                    ),
                   ),
                 ),
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.label, color: Colors.teal),
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          _ConstrainedProviderHintField(
-            hint: AppLocalizations.of(context)!.providerApiUrlHint,
-            builder: (context, hintStates) => TextField(
-              controller: _hostController,
-              statesController: hintStates,
-              decoration: InputDecoration(
-                label: _buildProviderInputLabel(
-                  AppLocalizations.of(context)!.providerApiUrlLabel,
-                ),
-                hint: ExcludeSemantics(
-                  child: ConstrainedInputHint(
-                    AppLocalizations.of(context)!.providerApiUrlHint,
+                const SizedBox(height: 16),
+                _ConstrainedProviderHintField(
+                  hint: AppLocalizations.of(context)!.providerApiUrlHint,
+                  builder: (context, hintStates) => TextField(
+                    controller: _hostController,
                     statesController: hintStates,
+                    decoration: InputDecoration(
+                      label: _buildProviderInputLabel(
+                        AppLocalizations.of(context)!.providerApiUrlLabel,
+                      ),
+                      hint: ExcludeSemantics(
+                        child: ConstrainedInputHint(
+                          AppLocalizations.of(context)!.providerApiUrlHint,
+                          statesController: hintStates,
+                        ),
+                      ),
+                      border: OutlineInputBorder(),
+                      prefixIcon: Icon(Icons.link, color: Colors.orange),
+                    ),
                   ),
                 ),
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.link, color: Colors.orange),
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          _ConstrainedProviderHintField(
-            hint: AppLocalizations.of(context)!.providerApiKeyInputHint,
-            builder: (context, hintStates) => TextField(
-              controller: _keyController,
-              statesController: hintStates,
-              decoration: InputDecoration(
-                label: _buildProviderInputLabel(
-                  AppLocalizations.of(context)!.mcpApiKey,
-                ),
-                hint: ExcludeSemantics(
-                  child: ConstrainedInputHint(
-                    AppLocalizations.of(context)!.providerApiKeyInputHint,
+                const SizedBox(height: 16),
+                _ConstrainedProviderHintField(
+                  hint: AppLocalizations.of(context)!.providerApiKeyInputHint,
+                  builder: (context, hintStates) => TextField(
+                    controller: _keyController,
                     statesController: hintStates,
+                    decoration: InputDecoration(
+                      label: _buildProviderInputLabel(
+                        AppLocalizations.of(context)!.mcpApiKey,
+                      ),
+                      hint: ExcludeSemantics(
+                        child: ConstrainedInputHint(
+                          AppLocalizations.of(context)!.providerApiKeyInputHint,
+                          statesController: hintStates,
+                        ),
+                      ),
+                      border: const OutlineInputBorder(),
+                      prefixIcon: const Icon(Icons.key, color: Colors.amber),
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          _obscureKey ? Icons.visibility_off : Icons.visibility,
+                          color: Colors.grey,
+                        ),
+                        onPressed: () =>
+                            setState(() => _obscureKey = !_obscureKey),
+                      ),
+                    ),
+                    obscureText: _obscureKey,
                   ),
                 ),
-                border: const OutlineInputBorder(),
-                prefixIcon: const Icon(Icons.key, color: Colors.amber),
-                suffixIcon: IconButton(
-                  icon: Icon(
-                    _obscureKey ? Icons.visibility_off : Icons.visibility,
-                    color: Colors.grey,
+                if (_isLlmType) ...[
+                  const SizedBox(height: 16),
+                  // 端点类型：该供应商下所有对话统一使用的协议格式
+                  DropdownButtonFormField<String>(
+                    dropdownColor: StroomMenuStyle.surface(context),
+                    borderRadius: StroomMenuStyle.borderRadius,
+                    isExpanded: true,
+                    initialValue: _endpointType,
+                    decoration: InputDecoration(
+                      label: _buildProviderInputLabel(
+                        AppLocalizations.of(context)!.providerEndpointTypeLabel,
+                      ),
+                      border: OutlineInputBorder(),
+                      prefixIcon: Icon(Icons.hub_outlined, color: Colors.blue),
+                    ),
+                    items: [
+                      DropdownMenuItem(
+                        value: 'openai',
+                        child: ConstrainedText(
+                          AppLocalizations.of(context)!.providerEndpointOpenAi,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      DropdownMenuItem(
+                        value: 'anthropic',
+                        child: ConstrainedText(
+                          AppLocalizations.of(context)!
+                              .providerEndpointAnthropic,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      DropdownMenuItem(
+                        value: 'responses',
+                        child: ConstrainedText(
+                          AppLocalizations.of(context)!.endpointResponsesApi,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) setState(() => _endpointType = v);
+                    },
                   ),
-                  onPressed: () => setState(() => _obscureKey = !_obscureKey),
-                ),
-              ),
-              obscureText: _obscureKey,
-            ),
-          ),
-          if (_isLlmType) ...[
-            const SizedBox(height: 16),
-            // 端点类型：该供应商下所有对话统一使用的协议格式
-            DropdownButtonFormField<String>(
-              dropdownColor: StroomMenuStyle.surface(context),
-              borderRadius: StroomMenuStyle.borderRadius,
-              isExpanded: true,
-              initialValue: _endpointType,
-              decoration: InputDecoration(
-                label: _buildProviderInputLabel(
-                  AppLocalizations.of(context)!.providerEndpointTypeLabel,
-                ),
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.hub_outlined, color: Colors.blue),
-              ),
-              items: [
-                DropdownMenuItem(
-                  value: 'openai',
-                  child: ConstrainedText(
-                    AppLocalizations.of(context)!.providerEndpointOpenAi,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  const SizedBox(height: 8),
+                  Text(
+                    _endpointType == 'anthropic'
+                        ? AppLocalizations.of(context)!
+                              .providerAnthropicEndpointHelp
+                        : _endpointType == 'responses'
+                        ? AppLocalizations.of(context)!
+                              .providerResponsesEndpointHelp
+                        : AppLocalizations.of(context)!
+                              .providerOpenAiEndpointHelp,
+                    style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
                   ),
-                ),
-                DropdownMenuItem(
-                  value: 'anthropic',
-                  child: ConstrainedText(
-                    AppLocalizations.of(context)!.providerEndpointAnthropic,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                DropdownMenuItem(
-                  value: 'responses',
-                  child: ConstrainedText(
-                    AppLocalizations.of(context)!.endpointResponsesApi,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
+                ],
               ],
-              onChanged: (v) {
-                if (v != null) setState(() => _endpointType = v);
-              },
-            ),
-            const SizedBox(height: 8),
-            Text(
-              _endpointType == 'anthropic'
-                  ? AppLocalizations.of(context)!.providerAnthropicEndpointHelp
-                  : _endpointType == 'responses'
-                      ? AppLocalizations.of(context)!
-                          .providerResponsesEndpointHelp
-                      : AppLocalizations.of(context)!
-                          .providerOpenAiEndpointHelp,
-              style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
-            ),
-          ],
-        ],
       ),
     );
   }
@@ -257,9 +344,7 @@ extension _ProviderSettingsPanelTabBasicExt on _ProviderSettingsPanelState {
       const SizedBox(height: 8),
       Text(
         AppLocalizations.of(context)!.providerUploadMethodHelp,
-        style: Theme.of(context)
-            .textTheme
-            .bodyMedium
+        style: Theme.of(context).textTheme.bodyMedium
             ?.copyWith(color: cs.onSurfaceVariant, height: 1.4),
       ),
       const SizedBox(height: 16),
@@ -331,8 +416,8 @@ extension _ProviderSettingsPanelTabBasicExt on _ProviderSettingsPanelState {
         _uploadMethod == AudioUploadMethod.multipart
             ? AppLocalizations.of(context)!.providerUploadMultipartHelp
             : _uploadMethod == AudioUploadMethod.base64Json
-                ? AppLocalizations.of(context)!.providerUploadBase64Help
-                : AppLocalizations.of(context)!.providerUploadUrlHelp,
+            ? AppLocalizations.of(context)!.providerUploadBase64Help
+            : AppLocalizations.of(context)!.providerUploadUrlHelp,
         style: TextStyle(
           fontSize: 12,
           color: cs.onSurfaceVariant.withAlpha(180),
@@ -410,9 +495,7 @@ extension _ProviderSettingsPanelTabBasicExt on _ProviderSettingsPanelState {
       const SizedBox(height: 8),
       Text(
         AppLocalizations.of(context)!.providerFallbackTriggerHelp,
-        style: Theme.of(context)
-            .textTheme
-            .bodyMedium
+        style: Theme.of(context).textTheme.bodyMedium
             ?.copyWith(color: cs.onSurfaceVariant, height: 1.4),
       ),
       const SizedBox(height: 16),
@@ -448,9 +531,7 @@ extension _ProviderSettingsPanelTabBasicExt on _ProviderSettingsPanelState {
                 _buildAsrSelectedDropdownText(
                   context,
                   AppLocalizations.of(context)!.providerFallbackAll,
-                  style: Theme.of(context)
-                      .textTheme
-                      .labelLarge
+                  style: Theme.of(context).textTheme.labelLarge
                       ?.copyWith(fontWeight: FontWeight.w600),
                 ),
               ],
@@ -486,9 +567,7 @@ extension _ProviderSettingsPanelTabBasicExt on _ProviderSettingsPanelState {
                   value: 'all',
                   child: ConstrainedText(
                     AppLocalizations.of(context)!.providerFallbackAll,
-                    style: Theme.of(context)
-                        .textTheme
-                        .labelLarge
+                    style: Theme.of(context).textTheme.labelLarge
                         ?.copyWith(fontWeight: FontWeight.w600),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -507,10 +586,10 @@ extension _ProviderSettingsPanelTabBasicExt on _ProviderSettingsPanelState {
         _fallbackMethod == 'specific'
             ? AppLocalizations.of(context)!.providerFallbackSpecificHelp
             : _fallbackMethod == 'generic'
-                ? AppLocalizations.of(context)!.providerFallbackGenericHelp
-                : _fallbackMethod == 'all'
-                    ? AppLocalizations.of(context)!.providerFallbackAllHelp
-                    : AppLocalizations.of(context)!.providerFallbackRejectHelp,
+            ? AppLocalizations.of(context)!.providerFallbackGenericHelp
+            : _fallbackMethod == 'all'
+            ? AppLocalizations.of(context)!.providerFallbackAllHelp
+            : AppLocalizations.of(context)!.providerFallbackRejectHelp,
         style: TextStyle(
           fontSize: 12,
           color: cs.onSurfaceVariant.withAlpha(180),
@@ -534,9 +613,7 @@ extension _ProviderSettingsPanelTabBasicExt on _ProviderSettingsPanelState {
       const SizedBox(height: 8),
       Text(
         AppLocalizations.of(context)!.providerPreprocessingHelp,
-        style: Theme.of(context)
-            .textTheme
-            .bodyMedium
+        style: Theme.of(context).textTheme.bodyMedium
             ?.copyWith(color: cs.onSurfaceVariant, height: 1.4),
       ),
       const SizedBox(height: 16),
@@ -609,8 +686,10 @@ extension _ProviderSettingsPanelTabBasicExt on _ProviderSettingsPanelState {
 }
 
 class _ConstrainedProviderHintField extends StatefulWidget {
-  const _ConstrainedProviderHintField(
-      {required this.hint, required this.builder});
+  const _ConstrainedProviderHintField({
+    required this.hint,
+    required this.builder,
+  });
 
   final String hint;
   final Widget Function(BuildContext, MaterialStatesController) builder;
@@ -631,8 +710,6 @@ class _ConstrainedProviderHintFieldState
   }
 
   @override
-  Widget build(BuildContext context) => Semantics(
-        hint: widget.hint,
-        child: widget.builder(context, _hintStates),
-      );
+  Widget build(BuildContext context) =>
+      Semantics(hint: widget.hint, child: widget.builder(context, _hintStates));
 }

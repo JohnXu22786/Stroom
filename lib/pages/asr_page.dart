@@ -50,6 +50,7 @@ class _ModelOption {
   final String providerName;
   final String host;
   final String apiKey;
+  final String? credentialRef;
   final Map<String, dynamic> providerTypeConfig;
   const _ModelOption(
     this.configId,
@@ -58,6 +59,7 @@ class _ModelOption {
     this.providerName,
     this.host,
     this.apiKey,
+    this.credentialRef,
     this.providerTypeConfig,
   );
 }
@@ -76,6 +78,7 @@ List<_ModelOption> _getAsrModelOptions(WidgetRef ref) {
         e.config.providerName,
         e.config.host,
         e.config.key,
+        e.config.credentialRef,
         Map<String, dynamic>.from(e.config.typeConfig),
       ),
   ];
@@ -339,6 +342,13 @@ class _AsrPageState extends ConsumerState<AsrPage> {
                 apiKey: selected.config.key,
                 liveHost: selected.config.host,
                 liveModel: selected.model.modelId,
+                credentialRef: selected.config.credentialRef,
+                credentialOrigin: selected.config.typeConfig[
+                    'credentialOrigin'] as String?,
+                credentialConnector: selected.config.typeConfig[
+                    'credentialConnector'] as String?,
+                credentialOwnerType: selected.config.typeConfig[
+                    'credentialOwnerType'] as String?,
               );
             }
           } catch (error) {
@@ -1298,12 +1308,20 @@ class _AsrPageState extends ConsumerState<AsrPage> {
         apiKey: option.apiKey,
         liveHost: option.host,
         liveModel: option.model.modelId,
+        credentialRef: option.credentialRef,
+        credentialOrigin:
+            option.providerTypeConfig['credentialOrigin'] as String?,
+        credentialConnector:
+            option.providerTypeConfig['credentialConnector'] as String?,
+        credentialOwnerType:
+            option.providerTypeConfig['credentialOwnerType'] as String?,
       ) ??
       createAsrConfigFromProviderModel(
         host: option.host,
         apiKey: option.apiKey,
         model: option.model,
         providerTypeConfig: option.providerTypeConfig,
+        credentialRef: option.credentialRef,
       );
 
   int? _selectedModelOptionIndex(List<_ModelOption> options) {

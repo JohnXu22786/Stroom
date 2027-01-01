@@ -13,6 +13,7 @@ import 'llm_model_config_shared.dart';
 import 'model_config_shared.dart';
 
 import '../widgets/constrained_text.dart';
+import '../widgets/provider_surfaces/provider_surfaces.dart';
 
 part 'provider_settings_panel_custom_params.dart';
 part 'provider_settings_panel_reasoning.dart';
@@ -52,11 +53,8 @@ Widget _buildAsrSelectedDropdownText(
   );
 }
 
-Widget _buildProviderInputLabel(String label) => ConstrainedText(
-      label,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-    );
+Widget _buildProviderInputLabel(String label) =>
+    ConstrainedText(label, maxLines: 1, overflow: TextOverflow.ellipsis);
 
 Widget _buildResponsiveSettingsRow(
   BuildContext context, {
@@ -81,7 +79,10 @@ Widget _buildResponsiveSettingsRow(
         maxLines: 1,
       )..layout();
       const rowGap = 16.0;
-      final fitsSideBySide = constraints.hasBoundedWidth &&
+      final useDesktopRow = MediaQuery.sizeOf(context).width >= 800;
+      final fitsSideBySide =
+          useDesktopRow &&
+          constraints.hasBoundedWidth &&
           constraints.maxWidth >=
               labelPainter.width + rowGap + minimumControlWidth;
       if (!fitsSideBySide) {
@@ -90,10 +91,7 @@ Widget _buildResponsiveSettingsRow(
           children: [
             labelWidget,
             const SizedBox(height: 8),
-            SizedBox(
-              width: constraints.maxWidth,
-              child: controlBuilder(true),
-            ),
+            SizedBox(width: constraints.maxWidth, child: controlBuilder(true)),
           ],
         );
       }
@@ -103,9 +101,7 @@ Widget _buildResponsiveSettingsRow(
         children: [
           labelWidget,
           const SizedBox(width: rowGap),
-          Flexible(
-            child: controlBuilder(constraints.maxWidth < 1100),
-          ),
+          Flexible(child: controlBuilder(constraints.maxWidth < 1100)),
         ],
       );
     },
@@ -118,23 +114,47 @@ Future<ProviderConfigItem?> showProviderSettingsPanel({
   required BuildContext context,
   required ProviderConfigItem config,
   required String providerType,
+  Future<({String accountName, String host})?> Function()? onReuseCredential,
+  int reusableAccountCount = 0,
 }) {
   return showDialog<ProviderConfigItem>(
     context: context,
     builder: (ctx) => _ProviderSettingsPanel(
       config: config.copy(),
       providerType: providerType,
+      onReuseCredential: onReuseCredential,
+      reusableAccountCount: reusableAccountCount,
     ),
   );
 }
 
+Future<ProviderConfigItem?> showProviderAdvancedSettingsPanel({
+  required BuildContext context,
+  required ProviderConfigItem config,
+  required String providerType,
+}) => showDialog<ProviderConfigItem>(
+  context: context,
+  builder: (ctx) => _ProviderSettingsPanel(
+    config: config.copy(),
+    providerType: providerType,
+    advancedOnly: true,
+  ),
+);
+
 class _ProviderSettingsPanel extends StatefulWidget {
   final ProviderConfigItem config;
   final String providerType;
+  final Future<({String accountName, String host})?> Function()?
+  onReuseCredential;
+  final int reusableAccountCount;
+  final bool advancedOnly;
 
   const _ProviderSettingsPanel({
     required this.config,
     required this.providerType,
+    this.onReuseCredential,
+    this.reusableAccountCount = 0,
+    this.advancedOnly = false,
   });
 
   @override
@@ -146,6 +166,8 @@ class _ProviderSettingsPanelState extends State<_ProviderSettingsPanel>
   late final TextEditingController _nameController;
   late final TextEditingController _hostController;
   late final TextEditingController _keyController;
+  String? _reusedAccountName;
+  bool _replaceSavedCredential = false;
   bool _obscureKey = true;
   late String _endpointType;
 
@@ -164,9 +186,11 @@ class _ProviderSettingsPanelState extends State<_ProviderSettingsPanel>
   late final TextEditingController _seedController;
   final _maxTokensHintStates = MaterialStatesController();
   final _seedHintStates = MaterialStatesController();
-  final Map<ReasoningParam,
-          (MaterialStatesController, MaterialStatesController)>
-      _reasoningValueHintStates = {};
+  final Map<
+    ReasoningParam,
+    (MaterialStatesController, MaterialStatesController)
+  >
+  _reasoningValueHintStates = {};
   final Map<ReasoningParam, MaterialStatesController> _reasoningNameHintStates =
       {};
   final Map<ReasoningParam, MaterialStatesController> _reasoningJsonHintStates =
@@ -193,11 +217,13 @@ class _ProviderSettingsPanelState extends State<_ProviderSettingsPanel>
   bool get _isLlmType => widget.providerType == 'llm';
   bool get _isAsrType => widget.providerType == 'asr';
   bool get _isOcrType => widget.providerType == 'ocr';
+  bool get _isMediaProvider =>
+      const {'ocr', 'asr', 'tts'}.contains(widget.providerType);
 
   void _showMaxFileSizeError() {
     setState(() {
-      _maxFileSizeError =
-          AppLocalizations.of(context)!.providerMaxUploadSizePositive;
+      _maxFileSizeError = AppLocalizations.of(context)!
+          .providerMaxUploadSizePositive;
     });
   }
 
@@ -252,9 +278,9 @@ class _ProviderSettingsPanelState extends State<_ProviderSettingsPanel>
     _ocrRequestSizeBudgetController = TextEditingController(
       text: _isOcrType && ocrRequestBudget is num
           ? (ocrRequestBudget / (1024 * 1024)).toString().replaceFirst(
-                RegExp(r'\.0$'),
-                '',
-              )
+              RegExp(r'\.0$'),
+              '',
+            )
           : '',
     );
     // Initialize JSON validation for existing params
@@ -278,15 +304,17 @@ class _ProviderSettingsPanelState extends State<_ProviderSettingsPanel>
       );
       final savedPreprocessing =
           c.typeConfig['preprocessing'] as String? ?? 'none';
-      _preprocessing =
-          savedPreprocessing == 'resampleMono' ? savedPreprocessing : 'none';
+      _preprocessing = savedPreprocessing == 'resampleMono'
+          ? savedPreprocessing
+          : 'none';
       final savedChunking = c.typeConfig['chunking'] as String? ?? 'silence';
-      _chunking = const {
-        'none',
-        'silence',
-        'fixedDuration',
-        'fixedSize',
-      }.contains(savedChunking)
+      _chunking =
+          const {
+            'none',
+            'silence',
+            'fixedDuration',
+            'fixedSize',
+          }.contains(savedChunking)
           ? savedChunking
           : 'silence';
       // Only codecs with valid standalone output are supported
@@ -298,12 +326,13 @@ class _ProviderSettingsPanelState extends State<_ProviderSettingsPanel>
           : 'none';
       final savedFallbackMethod =
           c.typeConfig['fallbackMethod'] as String? ?? 'all';
-      _fallbackMethod = const {
-        'none',
-        'specific',
-        'generic',
-        'all',
-      }.contains(savedFallbackMethod)
+      _fallbackMethod =
+          const {
+            'none',
+            'specific',
+            'generic',
+            'all',
+          }.contains(savedFallbackMethod)
           ? savedFallbackMethod
           : 'all';
     } else {
@@ -369,7 +398,9 @@ class _ProviderSettingsPanelState extends State<_ProviderSettingsPanel>
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final title = widget.config.providerName.isNotEmpty
+    final title = widget.advancedOnly
+        ? AppLocalizations.of(context)!.mediaProviderAdvancedSettings
+        : widget.config.providerName.isNotEmpty
         ? widget.config.providerName
         : AppLocalizations.of(context)!.providerSettingsTitle;
 
@@ -378,7 +409,7 @@ class _ProviderSettingsPanelState extends State<_ProviderSettingsPanel>
       child: SizedBox(
         width: double.maxFinite,
         child: DefaultTabController(
-          length: 2,
+          length: widget.advancedOnly ? 1 : 2,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -402,35 +433,38 @@ class _ProviderSettingsPanelState extends State<_ProviderSettingsPanel>
                   ],
                 ),
               ),
-              TabBar(
-                labelPadding: EdgeInsets.symmetric(
-                  horizontal: MediaQuery.sizeOf(context).width < 800 ? 8 : 24,
-                ),
-                tabs: [
-                  Tab(
-                    child: ConstrainedText(
-                      AppLocalizations.of(context)!.providerBasicInfoTab,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+              if (!widget.advancedOnly)
+                TabBar(
+                  labelPadding: EdgeInsets.symmetric(
+                    horizontal: MediaQuery.sizeOf(context).width < 800 ? 8 : 24,
                   ),
-                  Tab(
-                    child: ConstrainedText(
-                      AppLocalizations.of(context)!
-                          .providerParameterSettingsTab,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                  tabs: [
+                    Tab(
+                      child: ConstrainedText(
+                        AppLocalizations.of(context)!.providerBasicInfoTab,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              Expanded(
-                child: TabBarView(
-                  children: [
-                    _buildBasicInfoTab(cs),
-                    _buildParameterSettingsTab(cs),
+                    Tab(
+                      child: ConstrainedText(
+                        AppLocalizations.of(context)!
+                            .providerParameterSettingsTab,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
                   ],
                 ),
+              Expanded(
+                child: widget.advancedOnly
+                    ? _buildParameterSettingsTab(cs)
+                    : TabBarView(
+                        children: [
+                          _buildBasicInfoTab(cs),
+                          _buildParameterSettingsTab(cs),
+                        ],
+                      ),
               ),
               Padding(
                 padding: const EdgeInsets.all(16),

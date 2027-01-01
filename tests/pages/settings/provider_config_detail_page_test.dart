@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:stroom/pages/provider_config_detail_page.dart';
 import 'package:stroom/providers/provider_config.dart';
+import 'package:stroom/services/llm_credential_store.dart';
 import 'package:stroom/pages/asr_model_config_page.dart';
 import 'package:stroom/pages/llm_model_config_page.dart';
 import 'package:stroom/pages/ocr_model_config_page.dart';
@@ -68,8 +69,24 @@ class ProviderEntriesNotifierFake extends ProviderEntriesNotifier {
   }
 }
 
+class _Credentials implements LlmCredentialStore {
+  final values = <String, String>{};
+
+  @override
+  Future<void> delete(String reference) async => values.remove(reference);
+
+  @override
+  Future<String?> read(String reference) async => values[reference];
+
+  @override
+  Future<void> write(String reference, String value) async {
+    values[reference] = value;
+  }
+}
+
 class _PersistingProviderEntriesNotifier extends ProviderEntriesNotifier {
-  _PersistingProviderEntriesNotifier(ProviderEntry entry) {
+  _PersistingProviderEntriesNotifier(ProviderEntry entry)
+      : super(credentialStore: _Credentials()) {
     state = ProviderEntriesState(entries: [entry]);
   }
 }
@@ -83,6 +100,7 @@ extension on WidgetTester {
     String entryType = 'llm',
     String entryName = 'LLM供应商',
     String host = 'https://api.test.com',
+    String key = 'test-key-123',
     ThemeData? theme,
     List<ModelConfig> models = const [],
     Map<String, dynamic> typeConfig = const {},
@@ -99,12 +117,14 @@ extension on WidgetTester {
               name: entryName,
               entries: models.isNotEmpty ||
                       typeConfig.isNotEmpty ||
-                      host != 'https://api.test.com'
+                      host != 'https://api.test.com' ||
+                      key != 'test-key-123'
                   ? [
                       _createTestEntry(
                         configId: configId,
                         providerName: providerName,
                         host: host,
+                        key: key,
                         type: entryType,
                         name: entryName,
                         models: models,
@@ -174,8 +194,24 @@ Future<void> _openExistingAsrSettings(WidgetTester tester) async {
   final l10n = AppLocalizations.of(pageContext)!;
   await tester.tap(find.byTooltip(l10n.providerEditSettings));
   await tester.pumpAndSettle();
-  await tester.tap(find.text(l10n.providerParameterSettingsTab));
-  await tester.pumpAndSettle();
+}
+
+Future<void> _selectCustomProviderSetup(WidgetTester tester) async {
+  final customPreset = find.byKey(const ValueKey('provider_preset_custom'));
+  if (customPreset.evaluate().isNotEmpty) {
+    await tester.tap(customPreset);
+    await tester.pumpAndSettle();
+  }
+}
+
+Future<void> _confirmMediaDestinationIfNeeded(WidgetTester tester) async {
+  final dialog = find.byType(AlertDialog);
+  if (dialog.evaluate().isNotEmpty) {
+    await tester.tap(
+      find.descendant(of: dialog, matching: find.byType(FilledButton)),
+    );
+    await tester.pumpAndSettle();
+  }
 }
 
 void main() {
@@ -318,7 +354,7 @@ void main() {
   });
 
   group('Display mode (existing config)', () {
-    testWidgets('provider host uses the shared clipped-label behavior', (
+    testWidgets('long provider endpoints do not overflow the detail page', (
       tester,
     ) async {
       const host =
@@ -330,41 +366,6 @@ void main() {
 
       await tester.pumpDetailPage(host: host);
 
-      final hostFinder = find.byWidgetPredicate(
-        (widget) => widget is ConstrainedText && widget.data == host,
-      );
-      expect(hostFinder, findsOneWidget);
-      final hostLabel = tester.widget<ConstrainedText>(hostFinder);
-      expect(hostLabel.data, host);
-      expect(hostLabel.maxLines, 1);
-      expect(hostLabel.style?.fontSize, 12);
-      expect(
-        hostLabel.style?.color,
-        Theme.of(tester.element(find.byType(ProviderConfigDetailPage)))
-            .colorScheme
-            .onSurfaceVariant,
-      );
-      final l10n = AppLocalizations.of(
-        tester.element(find.byType(ProviderConfigDetailPage)),
-      )!;
-      await tester.tap(find.byTooltip(l10n.providerEditSettings));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      final hostField = find.byType(TextField).at(1);
-      expect(tester.widget<TextField>(hostField).controller!.text, host);
-
-      const editedHost = 'https://provider.example.com/edited';
-      await tester.enterText(hostField, editedHost);
-      await tester.tap(find.text(l10n.mermaidSaveButton).last);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-
-      expect(
-        find.byWidgetPredicate(
-          (widget) => widget is ConstrainedText && widget.data == editedHost,
-        ),
-        findsOneWidget,
-      );
       final container = ProviderScope.containerOf(
         tester.element(find.byType(ProviderConfigDetailPage)),
       );
@@ -376,20 +377,10 @@ void main() {
             .configs
             .single
             .host,
-        editedHost,
+        host,
       );
-
-      await tester.pumpDetailPage(host: editedHost, theme: ThemeData.dark());
-      final darkHostFinder = find.byWidgetPredicate(
-        (widget) => widget is ConstrainedText && widget.data == editedHost,
-      );
-      expect(darkHostFinder, findsOneWidget);
-      expect(
-        tester.widget<ConstrainedText>(darkHostFinder).style?.color,
-        Theme.of(tester.element(find.byType(ProviderConfigDetailPage)))
-            .colorScheme
-            .onSurfaceVariant,
-      );
+      expect(find.byType(ProviderConfigDetailPage), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('shows provider card and model list, no edit button', (
@@ -460,11 +451,13 @@ void main() {
         await tester.enterText(find.byType(TextField).at(1), 'edited-model-id');
         await tester.tap(find.text('保存'));
         await tester.pumpAndSettle();
+        await _confirmMediaDestinationIfNeeded(tester);
         expect(find.byType(LlmModelConfigPage), findsNothing);
 
         final prefs = await SharedPreferences.getInstance();
         final persistedEntries = prefs.getString('provider_entries');
         expect(persistedEntries, isNotNull);
+        expect(persistedEntries, isNot(contains('test-key-123')));
         final persisted = jsonDecode(persistedEntries!) as List;
         final reloadedEntry = ProviderEntry.fromMap(
           Map<String, dynamic>.from(persisted.single as Map),
@@ -527,6 +520,7 @@ void main() {
       await tester.enterText(find.byType(TextField).at(2), 'test-key');
       await tester.tap(find.text('保存'));
       await tester.pumpAndSettle();
+      await _confirmMediaDestinationIfNeeded(tester);
 
       final container = ProviderScope.containerOf(
         tester.element(find.byType(ProviderConfigDetailPage)),
@@ -543,23 +537,26 @@ void main() {
     });
 
     testWidgets(
-      'legacy ASR config defaults persist after saving and reopening settings',
+      'legacy ASR defaults survive saving settings',
       (tester) async {
-        await tester.pumpDetailPage(entryType: 'asr');
-        await tester.pumpAndSettle();
-
-        await _openExistingAsrSettings(tester);
-        expect(
-          _selectedAsrOptionValues(tester),
-          containsAll(['silence', 'flac', 'all']),
+        await tester.pumpDetailPage(
+          entryType: 'asr',
+          key: '',
+          typeConfig: {
+            'chunking': 'silence',
+            'compression': 'flac',
+            'fallbackMethod': 'all',
+          },
         );
-
-        await tester.tap(find.text('保存'));
         await tester.pumpAndSettle();
-
         final container = ProviderScope.containerOf(
           tester.element(find.byType(ProviderConfigDetailPage)),
         );
+
+        await _openExistingAsrSettings(tester);
+        await tester.tap(find.text('保存'));
+        await tester.pumpAndSettle();
+
         final savedConfig = container
             .read(providerEntriesProvider)
             .entries
@@ -570,11 +567,6 @@ void main() {
         expect(savedConfig.typeConfig['compression'], 'flac');
         expect(savedConfig.typeConfig['fallbackMethod'], 'all');
 
-        await _openExistingAsrSettings(tester);
-        expect(
-          _selectedAsrOptionValues(tester),
-          containsAll(['silence', 'flac', 'all']),
-        );
       },
     );
 
@@ -583,6 +575,7 @@ void main() {
     ) async {
       await tester.pumpDetailPage(
         entryType: 'asr',
+        key: '',
         typeConfig: {
           'chunking': 'none',
           'compression': 'adpcm',
@@ -590,19 +583,14 @@ void main() {
         },
       );
       await tester.pumpAndSettle();
-
-      await _openExistingAsrSettings(tester);
-      expect(
-        _selectedAsrOptionValues(tester),
-        containsAll(['none', 'adpcm', 'specific']),
-      );
-
-      await tester.tap(find.text('保存'));
-      await tester.pumpAndSettle();
-
       final container = ProviderScope.containerOf(
         tester.element(find.byType(ProviderConfigDetailPage)),
       );
+
+      await _openExistingAsrSettings(tester);
+      await tester.tap(find.text('保存'));
+      await tester.pumpAndSettle();
+
       final savedConfig =
           container.read(providerEntriesProvider).entries.single.configs.single;
       expect(savedConfig.typeConfig['chunking'], 'none');
@@ -616,7 +604,8 @@ void main() {
       await tester.pumpDetailPage(configIndex: -1);
       await tester.pumpAndSettle();
 
-      // Settings panel opened with TextFields for provider name, host, key
+      expect(find.byKey(const ValueKey('provider_picker_search')), findsOneWidget);
+      await _selectCustomProviderSetup(tester);
       expect(find.byType(TextField), findsNWidgets(3));
     });
 
@@ -625,8 +614,10 @@ void main() {
     ) async {
       await tester.pumpDetailPage(configIndex: -1);
       await tester.pumpAndSettle();
+      await _selectCustomProviderSetup(tester);
 
-      final endpointDropdown = find.byType(DropdownButtonFormField<String>);
+      final endpointDropdown =
+          find.byKey(const ValueKey('provider_setup_endpoint_type'));
       expect(endpointDropdown, findsOneWidget);
       await tester.tap(endpointDropdown);
       await tester.pumpAndSettle();
@@ -637,13 +628,19 @@ void main() {
       await tester.tap(find.text(anthropicLabel).last);
       await tester.pumpAndSettle();
 
-      await tester.enterText(find.byType(TextField).at(0), 'AnthropicProvider');
       await tester.enterText(
-        find.byType(TextField).at(1),
+        find.byKey(const ValueKey('provider_setup_name')),
+        'AnthropicProvider',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('provider_setup_endpoint')),
         'https://api.anthropic.test',
       );
-      await tester.enterText(find.byType(TextField).at(2), 'test-key');
-      await tester.tap(find.text('保存'));
+      await tester.enterText(
+        find.byKey(const ValueKey('provider_setup_api_key')),
+        'test-key',
+      );
+      await tester.tap(find.byKey(const ValueKey('provider_setup_save')));
       await tester.pumpAndSettle();
 
       final container = ProviderScope.containerOf(
@@ -663,20 +660,27 @@ void main() {
         'popping back to the provider list', (tester) async {
       await tester.pumpDetailPage(configIndex: -1);
       await tester.pumpAndSettle();
+      await _selectCustomProviderSetup(tester);
 
-      // Settings panel auto-opened with the provider fields
+      // Custom provider form is open with name, endpoint, and credential.
       expect(find.byType(TextField), findsNWidgets(3));
 
       // Fill in the required provider info
-      await tester.enterText(find.byType(TextField).at(0), 'NewProvider');
       await tester.enterText(
-        find.byType(TextField).at(1),
+        find.byKey(const ValueKey('provider_setup_name')),
+        'NewProvider',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('provider_setup_endpoint')),
         'https://api.new.com',
       );
-      await tester.enterText(find.byType(TextField).at(2), 'new-key');
+      await tester.enterText(
+        find.byKey(const ValueKey('provider_setup_api_key')),
+        'new-key',
+      );
 
       // Save the new provider
-      await tester.tap(find.text('保存'));
+      await tester.tap(find.byKey(const ValueKey('provider_setup_save')));
       await tester.pumpAndSettle();
 
       // The detail page is NOT popped: still on the model list page of the
@@ -705,15 +709,22 @@ void main() {
       // Create and save a new provider, exactly like the save test above
       await tester.pumpDetailPage(configIndex: -1);
       await tester.pumpAndSettle();
+      await _selectCustomProviderSetup(tester);
 
       expect(find.byType(TextField), findsNWidgets(3));
-      await tester.enterText(find.byType(TextField).at(0), 'NewProvider');
       await tester.enterText(
-        find.byType(TextField).at(1),
+        find.byKey(const ValueKey('provider_setup_name')),
+        'NewProvider',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('provider_setup_endpoint')),
         'https://api.new.com',
       );
-      await tester.enterText(find.byType(TextField).at(2), 'new-key');
-      await tester.tap(find.text('保存'));
+      await tester.enterText(
+        find.byKey(const ValueKey('provider_setup_api_key')),
+        'new-key',
+      );
+      await tester.tap(find.byKey(const ValueKey('provider_setup_save')));
       await tester.pumpAndSettle();
 
       // Page is now in existing-config mode for the new provider

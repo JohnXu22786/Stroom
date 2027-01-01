@@ -53,6 +53,10 @@ class _ModelOption {
   final String providerName;
   final String host;
   final String apiKey;
+  final String? credentialRef;
+  final String? credentialOrigin;
+  final String? credentialConnector;
+  final String? credentialOwnerType;
   final int requestSizeBudgetBytes;
   const _ModelOption(
     this.model,
@@ -61,6 +65,10 @@ class _ModelOption {
     this.providerName,
     this.host,
     this.apiKey,
+    this.credentialRef,
+    this.credentialOrigin,
+    this.credentialConnector,
+    this.credentialOwnerType,
     this.requestSizeBudgetBytes,
   );
 }
@@ -79,6 +87,10 @@ List<_ModelOption> _getOcrModelOptions(WidgetRef ref) {
         e.config.providerName,
         e.config.host,
         e.config.key,
+        e.config.credentialRef,
+        e.config.typeConfig['credentialOrigin'] as String?,
+        e.config.typeConfig['credentialConnector'] as String?,
+        e.config.typeConfig['credentialOwnerType'] as String?,
         effectiveOcrRequestSizeBudgetBytes(
           modelValue: e.model.typeConfig['requestSizeBudgetBytes'],
           providerValue: e.config.typeConfig['requestSizeBudgetBytes'],
@@ -544,7 +556,7 @@ class _OcrPageState extends ConsumerState<OcrPage> {
             ));
         if (notifier.mounted &&
             taskGeneration != null &&
-            notifier.state.any(
+            notifier.tasks.any(
               (task) =>
                   task.id == taskId && task.hasSameGenerationAs(taskGeneration),
             )) {
@@ -3084,6 +3096,10 @@ class _OcrPageState extends ConsumerState<OcrPage> {
     var effectiveConfig = OcrConfig(
       host: selectedOption.host,
       apiKey: selectedOption.apiKey,
+      credentialRef: selectedOption.credentialRef,
+      credentialOrigin: selectedOption.credentialOrigin,
+      credentialConnector: selectedOption.credentialConnector,
+      credentialOwnerType: selectedOption.credentialOwnerType,
       model: selectedOption.model.modelId,
       systemPrompt: strings.ocrDefaultSystemPrompt,
       requestSizeBudgetBytes: requestSizeBudgetBytes,
@@ -3187,7 +3203,7 @@ class _OcrPageState extends ConsumerState<OcrPage> {
         );
         if (!mounted || !bgNotifier.mounted) {
           final remainingTasks =
-              bgNotifier.mounted ? bgNotifier.state : const <BackgroundTask>[];
+              bgNotifier.mounted ? bgNotifier.tasks : const <BackgroundTask>[];
           try {
             await OcrRetryStorage.deleteUnreferenced(
               candidates: OcrRetryStorage.referencesFromSnapshot(retryData),
