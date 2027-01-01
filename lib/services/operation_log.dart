@@ -38,7 +38,7 @@ enum OperationLogStage { preparing, copying, retry, validating, writing }
 /// process-local throttle to bound repeated events across recurring calls.
 class OperationLog {
   OperationLog._(this._module, this._operation, this._id)
-    : _stopwatch = Stopwatch()..start();
+      : _stopwatch = Stopwatch()..start();
 
   static const Duration _throttleWindow = Duration(seconds: 10);
   static const int _maxThrottleKeys = 256;
