@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:developer' show TimelineTask;
 import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -54,13 +55,14 @@ typedef InlineCameraSessionFactory =
     Future<List<InlineCameraSession>> Function();
 
 @visibleForTesting
-Future<T> initializeCameraAtMaxWithHighFallback<T>({
+Future<T> initializeCameraWithHighFallback<T>({
   required T Function(ResolutionPreset preset) create,
   required Future<void> Function(T controller) initialize,
   required Future<void> Function(T controller) dispose,
   required void Function(T controller) onController,
 }) async {
-  var controller = create(ResolutionPreset.max);
+  // Limit preview bandwidth while retaining more detail than the beta high preset.
+  var controller = create(ResolutionPreset.veryHigh);
   onController(controller);
   try {
     await initialize(controller);
@@ -600,6 +602,8 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
   bool _editingImage = false;
   Size? _imageSize;
   Offset? _cropDragStart;
+  bool _takingPicture = false;
+  Uint8List? _pendingStill;
   Uint8List? _capturedBytes;
   Uint8List? _cropTransitionSource;
   Rect? _cropTransitionRect;
@@ -785,7 +789,11 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
         _finished) {
       return;
     }
-    setState(() => _busy = true);
+    final timing = TimelineTask()..start('Inline camera capture');
+    setState(() {
+      _busy = true;
+      _takingPicture = true;
+    });
     try {
       final shutterDuration = MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
@@ -815,10 +823,15 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
           MediaQuery.orientationOf(context) == Orientation.portrait
           ? 3 / 4
           : 4 / 3;
-      var file = await controller.takePicture();
+      final source = await controller.takePicture();
+      timing.instant('Native capture complete');
       if (!mounted || _finishing || _finished) return;
-      file = (await _applyPickedFileOptions(
-        file,
+      final original = await source.readAsBytes();
+      if (!mounted || _finishing || _finished) return;
+      setState(() => _pendingStill = original);
+      timing.instant('Still bytes ready');
+      final (bytes, imageSize) = await _applyCaptureOptions(
+        original,
         maxWidth: widget.maxWidth,
         maxHeight: widget.maxHeight,
         imageQuality: widget.imageQuality,
@@ -827,19 +840,16 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
         previewAspectHeight: previewAspectHeight,
         mirrorHorizontally: !controller.isBackCamera,
         synchronousForTest: widget.testCameraSessions != null,
-      ))!;
+      );
+      timing.instant('Frame processed');
+      if (!mounted || _finishing || _finished) return;
+      final file = await _saveProcessedPhoto(
+        bytes,
+        source,
+        synchronousForTest: widget.testCameraSessions != null,
+      );
+      timing.instant('File saved');
       _trackOwnedCaptureFile(file);
-      if (!mounted || _finishing || _finished) {
-        await _cleanupOwnedCaptureFiles();
-        return;
-      }
-      final bytes = await file.readAsBytes();
-      if (!mounted || _finishing || _finished) {
-        await _cleanupOwnedCaptureFiles();
-        return;
-      }
-      final dimensions = await compute(_imageDimensions, bytes);
-      final imageSize = Size(dimensions[0], dimensions[1]);
       if (!mounted || _finishing || _finished) {
         await _cleanupOwnedCaptureFiles();
         return;
@@ -849,7 +859,10 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
         await _cleanupOwnedCaptureFiles();
         return;
       }
+      timing.instant('Review image ready');
       setState(() {
+        _pendingStill = null;
+        _takingPicture = false;
         _capturedBytes = bytes;
         _capturedEdited = false;
         _reviewControlsHidden = false;
@@ -866,11 +879,15 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
       await _disposeController();
       if (mounted && !_finished) {
         setState(() {
+          _pendingStill = null;
+          _takingPicture = false;
           _error = error;
           _busy = false;
           _finishing = false;
         });
       }
+    } finally {
+      timing.finish();
     }
   }
 
@@ -2118,7 +2135,28 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
                           : () => setState(() => _expanded = !_expanded),
                     ),
                   ),
-                if (_busy && controller?.isInitialized == true)
+                if (_pendingStill case final still?)
+                  Transform.flip(
+                    flipX: controller?.isBackCamera == false,
+                    child: Image.memory(
+                      still,
+                      key: const ValueKey('inline-camera-still'),
+                      fit: BoxFit.cover,
+                      cacheWidth: 720,
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                    ),
+                  ),
+                if (_takingPicture)
+                  ColoredBox(
+                    color: Colors.black38,
+                    child: Center(
+                      child: CircularProgressIndicator(
+                        color: Colors.white,
+                        semanticsLabel: strings.imageEditorDoneLoading,
+                      ),
+                    ),
+                  )
+                else if (_busy && controller?.isInitialized == true)
                   const Positioned.fill(
                     child: ColoredBox(color: Color(0x22FFFFFF)),
                   ),
@@ -2687,33 +2725,32 @@ Future<XFile?> _applyPickedFileOptions(
   double? maxWidth,
   double? maxHeight,
   int? imageQuality,
-  double? targetAspectRatio,
-  int? previewAspectWidth,
-  int? previewAspectHeight,
-  bool mirrorHorizontally = false,
   bool synchronousForTest = false,
 }) async {
   if (file == null ||
-      (maxWidth == null &&
-          maxHeight == null &&
-          imageQuality == null &&
-          targetAspectRatio == null &&
-          previewAspectWidth == null &&
-          !mirrorHorizontally)) {
+      (maxWidth == null && maxHeight == null && imageQuality == null)) {
     return file;
   }
   final bytes = await file.readAsBytes();
-  final processedBytes = await _applyCaptureOptions(
+  final (processedBytes, _) = await _applyCaptureOptions(
     bytes,
     maxWidth: maxWidth,
     maxHeight: maxHeight,
     imageQuality: imageQuality,
-    targetAspectRatio: targetAspectRatio,
-    previewAspectWidth: previewAspectWidth,
-    previewAspectHeight: previewAspectHeight,
-    mirrorHorizontally: mirrorHorizontally,
     synchronousForTest: synchronousForTest,
   );
+  return _saveProcessedPhoto(
+    processedBytes,
+    file,
+    synchronousForTest: synchronousForTest,
+  );
+}
+
+Future<XFile> _saveProcessedPhoto(
+  Uint8List processedBytes,
+  XFile file, {
+  required bool synchronousForTest,
+}) async {
   final mimeType =
       image.findFormatForData(processedBytes) == image.ImageFormat.png
       ? 'image/png'
@@ -2734,7 +2771,7 @@ XFile _testPhotoFile(Uint8List bytes, XFile source, {String? mimeType}) {
   return camera_photo_file.testPhotoFile(bytes, source, mimeType: mimeType);
 }
 
-Future<Uint8List> _applyCaptureOptions(
+Future<(Uint8List, Size)> _applyCaptureOptions(
   Uint8List bytes, {
   double? maxWidth,
   double? maxHeight,
@@ -2745,46 +2782,21 @@ Future<Uint8List> _applyCaptureOptions(
   bool mirrorHorizontally = false,
   bool synchronousForTest = false,
 }) async {
-  if (synchronousForTest) {
-    return _applyCaptureOptionsSync(
-      bytes,
-      maxWidth: maxWidth,
-      maxHeight: maxHeight,
-      imageQuality: imageQuality,
-      targetAspectRatio: targetAspectRatio,
-      previewAspectWidth: previewAspectWidth,
-      previewAspectHeight: previewAspectHeight,
-      mirrorHorizontally: mirrorHorizontally,
-    );
-  }
-  try {
-    return await Isolate.run(
-      () => _applyCaptureOptionsSync(
-        bytes,
-        maxWidth: maxWidth,
-        maxHeight: maxHeight,
-        imageQuality: imageQuality,
-        targetAspectRatio: targetAspectRatio,
-        previewAspectWidth: previewAspectWidth,
-        previewAspectHeight: previewAspectHeight,
-        mirrorHorizontally: mirrorHorizontally,
-      ),
-    );
-  } catch (_) {
-    return _applyCaptureOptionsSync(
-      bytes,
-      maxWidth: maxWidth,
-      maxHeight: maxHeight,
-      imageQuality: imageQuality,
-      targetAspectRatio: targetAspectRatio,
-      previewAspectWidth: previewAspectWidth,
-      previewAspectHeight: previewAspectHeight,
-      mirrorHorizontally: mirrorHorizontally,
-    );
-  }
+  (Uint8List, Size) process() => _applyCaptureOptionsSync(
+    bytes,
+    maxWidth: maxWidth,
+    maxHeight: maxHeight,
+    imageQuality: imageQuality,
+    targetAspectRatio: targetAspectRatio,
+    previewAspectWidth: previewAspectWidth,
+    previewAspectHeight: previewAspectHeight,
+    mirrorHorizontally: mirrorHorizontally,
+  );
+  if (synchronousForTest || kIsWeb) return process();
+  return Isolate.run(process);
 }
 
-Uint8List _applyCaptureOptionsSync(
+(Uint8List, Size) _applyCaptureOptionsSync(
   Uint8List bytes, {
   double? maxWidth,
   double? maxHeight,
@@ -2850,9 +2862,10 @@ Uint8List _applyCaptureOptionsSync(
     width = math.max(1, (framed.width * scale).round());
     height = math.max(1, (framed.height * scale).round());
   }
+  final size = Size(width.toDouble(), height.toDouble());
   final resized = width != framed.width || height != framed.height;
   if (identical(framed, decoded) && !resized && imageQuality == null) {
-    return bytes;
+    return (bytes, size);
   }
   final output = resized
       ? image.copyResize(
@@ -2864,11 +2877,9 @@ Uint8List _applyCaptureOptionsSync(
       : framed;
   if (imageQuality != null ||
       image.findFormatForData(bytes) != image.ImageFormat.png) {
-    return Uint8List.fromList(
-      image.encodeJpg(output, quality: imageQuality ?? 100),
-    );
+    return (image.encodeJpg(output, quality: imageQuality ?? 100), size);
   }
-  return Uint8List.fromList(image.encodePng(output, level: 6));
+  return (image.encodePng(output, level: 6), size);
 }
 
 @visibleForTesting
@@ -2888,7 +2899,7 @@ Uint8List applyInlineCameraFrame(
   mirrorHorizontally: mirrorHorizontally,
   maxWidth: maxWidth,
   maxHeight: maxHeight,
-);
+).$1;
 
 image.Image _centerCropToAspect(
   image.Image source,
@@ -2960,7 +2971,7 @@ class _CameraControllerSession implements InlineCameraSession {
       );
 
   CameraController get _activeController =>
-      _controller ??= _createController(ResolutionPreset.max);
+      _controller ??= _createController(ResolutionPreset.veryHigh);
 
   @override
   bool get isBackCamera =>
@@ -2999,7 +3010,7 @@ class _CameraControllerSession implements InlineCameraSession {
 
   @override
   Future<void> initialize() async {
-    await initializeCameraAtMaxWithHighFallback<CameraController>(
+    await initializeCameraWithHighFallback<CameraController>(
       create: _createController,
       initialize: (controller) => controller.initialize(),
       dispose: (controller) => controller.dispose(),

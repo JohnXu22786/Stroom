@@ -59,11 +59,11 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  test('camera initialization keeps max resolution when it succeeds', () async {
+  test('camera initialization uses veryHigh', () async {
     final attemptedPresets = <ResolutionPreset>[];
     final disposedPresets = <ResolutionPreset>[];
     final activeControllers = <ResolutionPreset>[];
-    final controller = await initializeCameraAtMaxWithHighFallback(
+    final controller = await initializeCameraWithHighFallback(
       create: (preset) {
         attemptedPresets.add(preset);
         return preset;
@@ -73,34 +73,42 @@ void main() {
       onController: activeControllers.add,
     );
 
-    expect(controller, ResolutionPreset.max);
-    expect(attemptedPresets, [ResolutionPreset.max]);
-    expect(activeControllers, [ResolutionPreset.max]);
+    expect(controller, ResolutionPreset.veryHigh);
+    expect(attemptedPresets, [ResolutionPreset.veryHigh]);
+    expect(activeControllers, [ResolutionPreset.veryHigh]);
     expect(disposedPresets, isEmpty);
   });
 
   test(
-    'camera initialization falls back to high only after max fails',
+    'camera initialization falls back to high only after veryHigh fails',
     () async {
       final attemptedPresets = <ResolutionPreset>[];
       final disposedPresets = <ResolutionPreset>[];
       final activeControllers = <ResolutionPreset>[];
-      final controller = await initializeCameraAtMaxWithHighFallback(
+      final controller = await initializeCameraWithHighFallback(
         create: (preset) {
           attemptedPresets.add(preset);
           return preset;
         },
         initialize: (preset) async {
-          if (preset == ResolutionPreset.max) throw StateError('unsupported');
+          if (preset == ResolutionPreset.veryHigh) {
+            throw StateError('unsupported');
+          }
         },
         dispose: (preset) async => disposedPresets.add(preset),
         onController: activeControllers.add,
       );
 
       expect(controller, ResolutionPreset.high);
-      expect(attemptedPresets, [ResolutionPreset.max, ResolutionPreset.high]);
-      expect(activeControllers, [ResolutionPreset.max, ResolutionPreset.high]);
-      expect(disposedPresets, [ResolutionPreset.max]);
+      expect(attemptedPresets, [
+        ResolutionPreset.veryHigh,
+        ResolutionPreset.high,
+      ]);
+      expect(activeControllers, [
+        ResolutionPreset.veryHigh,
+        ResolutionPreset.high,
+      ]);
+      expect(disposedPresets, [ResolutionPreset.veryHigh]);
     },
   );
 
@@ -294,6 +302,8 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('inline-camera-shutter')));
       await tester.pump();
       expect(session.captureCalls, 1);
+      expect(find.byKey(const ValueKey('inline-camera-still')), findsOneWidget);
+      expect(find.byKey(const ValueKey('inline-camera-confirm')), findsNothing);
       await _pumpUntilFound(
         tester,
         find.byKey(const ValueKey('inline-camera-confirm')),
@@ -1026,6 +1036,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(find.byKey(const ValueKey('inline-camera-shutter')));
       await tester.pump();
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
       await tester.tap(
         find.byKey(const ValueKey('inline-camera-shutter')),
         warnIfMissed: false,
