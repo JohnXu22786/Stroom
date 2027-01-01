@@ -12518,6 +12518,63 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get notificationSettingsInAppDescription =>
       'タスクの更新をアプリ内の島、フローティングボール、未読リストに表示します。';
+
+  @override
+  String get notificationReadArchiveTitle => '既読履歴';
+
+  @override
+  String get notificationReadArchiveEmpty => '既読の通知はありません。';
+
+  @override
+  String get notificationReadArchiveClear => '履歴を消去';
+
+  @override
+  String get notificationReadArchiveClearTitle => '既読履歴を消去しますか？';
+
+  @override
+  String get notificationReadArchiveClearMessage => '保存された既読通知の記録をすべて削除します。';
+
+  @override
+  String get notificationReadArchiveCancel => 'キャンセル';
+
+  @override
+  String get notificationReadArchiveTask => 'タスク';
+
+  @override
+  String get notificationReadArchiveSynthesis => '音声合成';
+
+  @override
+  String get notificationReadArchiveCatCatch => 'CatCatch';
+
+  @override
+  String get notificationReadArchiveTaskFlow => 'タスクフロー';
+
+  @override
+  String get notificationReadArchiveConversation => '会話';
+
+  @override
+  String get notificationReadArchiveUnknown => '通知';
+
+  @override
+  String get notificationReadArchiveSucceeded => '成功';
+
+  @override
+  String get notificationReadArchiveFailed => '失敗';
+
+  @override
+  String get notificationReadArchiveOpen => '開く';
+
+  @override
+  String get notificationReadArchiveOpenUnavailable => 'この通知は利用できなくなりました。';
+
+  @override
+  String notificationReadArchiveSavedCount(int count) {
+    return '保存済み通知 $count 件';
+  }
+
+  @override
+  String get notificationReadArchiveClearFailed =>
+      '既読履歴を消去できませんでした。もう一度お試しください。';
 }
 
 /// The translations for Japanese, as used in Japan (`ja_JP`).
@@ -25033,4 +25090,61 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   @override
   String get notificationSettingsInAppDescription =>
       'タスクの更新をアプリ内の島、フローティングボール、未読リストに表示します。';
+
+  @override
+  String get notificationReadArchiveTitle => '既読履歴';
+
+  @override
+  String get notificationReadArchiveEmpty => '既読の通知はありません。';
+
+  @override
+  String get notificationReadArchiveClear => '履歴を消去';
+
+  @override
+  String get notificationReadArchiveClearTitle => '既読履歴を消去しますか？';
+
+  @override
+  String get notificationReadArchiveClearMessage => '保存された既読通知の記録をすべて削除します。';
+
+  @override
+  String get notificationReadArchiveCancel => 'キャンセル';
+
+  @override
+  String get notificationReadArchiveTask => 'タスク';
+
+  @override
+  String get notificationReadArchiveSynthesis => '音声合成';
+
+  @override
+  String get notificationReadArchiveCatCatch => 'CatCatch';
+
+  @override
+  String get notificationReadArchiveTaskFlow => 'タスクフロー';
+
+  @override
+  String get notificationReadArchiveConversation => '会話';
+
+  @override
+  String get notificationReadArchiveUnknown => '通知';
+
+  @override
+  String get notificationReadArchiveSucceeded => '成功';
+
+  @override
+  String get notificationReadArchiveFailed => '失敗';
+
+  @override
+  String get notificationReadArchiveOpen => '開く';
+
+  @override
+  String get notificationReadArchiveOpenUnavailable => 'この通知は利用できなくなりました。';
+
+  @override
+  String notificationReadArchiveSavedCount(int count) {
+    return '保存済み通知 $count 件';
+  }
+
+  @override
+  String get notificationReadArchiveClearFailed =>
+      '既読履歴を消去できませんでした。もう一度お試しください。';
 }
