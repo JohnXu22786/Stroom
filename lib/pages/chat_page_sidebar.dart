@@ -1737,6 +1737,10 @@ class _SidebarAssistantHoldOverlayState
       _hold.value = 0;
       if (widget.dismissOnTap) _reveal.value = 1;
     }
+    // A hold timer can pin the preview before an OverlayEntry receives its
+    // first frame. In that case didUpdateWidget has no mounted state to call
+    // open() on, so honor the initially pinned widget after reading motion.
+    if (widget.dismissOnTap && !_opened) open();
   }
 
   @override

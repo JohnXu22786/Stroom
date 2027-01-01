@@ -27,9 +27,6 @@ void main() {
         await t.pump(const Duration(milliseconds: 65));
         expect(find.text('Writing'), findsWidgets);
         expect(find.text('Old notes'), findsWidgets);
-        final names = find.byKey(
-          const PageStorageKey<String>('chat-sidebar-assistant-names'),
-        );
         final namesLayer = find.byKey(const ValueKey('sidebar-names-layer'));
         final namesSlide = t.widget<SlideTransition>(
           find.descendant(
@@ -96,24 +93,27 @@ void main() {
     final names = find.byKey(
       const PageStorageKey<String>('chat-sidebar-assistant-names'),
     );
-    expect(
-      find.descendant(of: names, matching: find.text('Research')),
-      findsNothing,
-    );
-    final assistantRows = find.descendant(
-      of: names,
-      matching: find.byType(ListTile),
-    );
-    expect(assistantRows, findsOneWidget);
-    expect(
-      find.descendant(of: assistantRows, matching: find.text('Writing')),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(of: names, matching: find.text('Research')),
-      findsNothing,
-    );
-    expect(find.text('Old notes'), findsNothing);
+    void expectWritingFilter(Finder namesList) {
+      final assistantSearch = find.byKey(const ValueKey(true));
+      expect(assistantSearch, findsOneWidget);
+      expect(t.widget<TextField>(assistantSearch).controller!.text, 'Writing');
+      final assistantRows = find.descendant(
+        of: namesList,
+        matching: find.byType(ListTile),
+      );
+      expect(assistantRows, findsOneWidget);
+      expect(
+        find.descendant(of: assistantRows, matching: find.text('Writing')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: namesList, matching: find.text('Research')),
+        findsNothing,
+      );
+      expect(find.text('Old notes'), findsNothing);
+    }
+
+    expectWritingFilter(names);
 
     // The header back action returns to topics and preserves the assistant
     // query so reopening names restores both the field and filtered results.
@@ -122,26 +122,10 @@ void main() {
     expect(find.text('Old notes'), findsOneWidget);
     await t.tap(find.byIcon(CupertinoIcons.sidebar_left).first);
     await t.pumpAndSettle();
-    final assistantSearch = find.byKey(const ValueKey(true));
-    expect(assistantSearch, findsOneWidget);
-    expect(t.widget<TextField>(assistantSearch).controller!.text, 'Writing');
     final reopenedNames = find.byKey(
       const PageStorageKey<String>('chat-sidebar-assistant-names'),
     );
-    final reopenedRows = find.descendant(
-      of: reopenedNames,
-      matching: find.byType(ListTile),
-    );
-    expect(reopenedRows, findsOneWidget);
-    expect(
-      find.descendant(of: reopenedRows, matching: find.text('Writing')),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(of: reopenedNames, matching: find.text('Research')),
-      findsNothing,
-    );
-    expect(find.text('Old notes'), findsNothing);
+    expectWritingFilter(reopenedNames);
 
     await t.tapAt(const Offset(375, 300));
     await t.pumpAndSettle();
@@ -247,6 +231,18 @@ void main() {
       const PageStorageKey<String>('chat-sidebar-assistant-names'),
     );
     expect(names, findsOneWidget);
+    final namesLayer = find.byKey(const ValueKey('sidebar-names-layer'));
+    final namesSlide = t.widget<SlideTransition>(
+      find.descendant(
+        of: namesLayer,
+        matching: find.byType(SlideTransition),
+      ),
+    );
+    expect(namesSlide.position.value, Offset.zero);
+    final namesRect = t.getRect(names);
+    final layerRect = t.getRect(namesLayer);
+    expect(namesRect.left, greaterThanOrEqualTo(layerRect.left));
+    expect(namesRect.right, lessThanOrEqualTo(layerRect.right));
     expect(
       find.byKey(const PageStorageKey<String>('chat-sidebar-topics')),
       findsNothing,
