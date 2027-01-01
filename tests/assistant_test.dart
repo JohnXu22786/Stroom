@@ -55,6 +55,10 @@ void main() {
           CustomParameter(name: 'top_k', type: 'number', value: 40),
           CustomParameter(name: 'verbose', type: 'boolean', value: true),
         ],
+        llmParamOverrides: {
+          'temperature': {'enabled': false},
+          'my_option': {'value': 'custom'},
+        },
       );
 
       final map = original.toMap();
@@ -71,6 +75,8 @@ void main() {
       expect(restored.customParameters.length, 2);
       expect(restored.customParameters[0].name, 'top_k');
       expect(restored.customParameters[1].name, 'verbose');
+      expect(restored.llmParamOverrides['temperature']?['enabled'], false);
+      expect(restored.llmParamOverrides['my_option']?['value'], 'custom');
     });
 
     test('settings defaults round-trip', () {

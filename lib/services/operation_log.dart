@@ -6,11 +6,6 @@ import 'app_log_service.dart';
 
 /// Safe module names that may be written by [OperationLog].
 enum OperationLogModule {
-  backup,
-  assistant,
-  attachment,
-  taskFlow,
-  storage,
   update,
   notification,
   browser,
@@ -18,10 +13,23 @@ enum OperationLogModule {
   mcp,
   ocr,
   asr,
+  backup,
+  assistant,
+  attachment,
+  taskFlow,
+  storage,
+  backgroundTask,
+  download,
 }
 
 /// Safe operation names that may be written by [OperationLog].
 enum OperationLogAction {
+  check,
+  deliver,
+  request,
+  connect,
+  transcribe,
+  recognize,
   export,
   import,
   restore,
@@ -29,27 +37,30 @@ enum OperationLogAction {
   load,
   delete,
   process,
-  check,
+  schedule,
+  execute,
+  retry,
+  cancel,
   download,
-  deliver,
-  request,
-  connect,
-  transcribe,
-  recognize,
 }
 
 /// Safe intermediate stage names that may be written by [OperationLog].
 enum OperationLogStage {
-  preparing,
-  copying,
-  retry,
-  validating,
-  writing,
   cleanup,
   fallback,
   partial,
   transport,
   cancelling,
+  preparing,
+  copying,
+  retry,
+  validating,
+  writing,
+  queued,
+  running,
+  paused,
+  resumed,
+  restoring,
 }
 
 /// Small, privacy-safe operation lifecycle logging built on [AppLogService].
@@ -151,7 +162,7 @@ class OperationLog {
     required bool throttle,
   }) {
     final errorCategory = error == null ? null : _errorCategory(error);
-    final signature = '$_module|$_operation|$stage|$result|$errorCategory';
+    final signature = '$_module|$_operation|$_id|$stage|$result|$errorCategory';
     if (throttle && !_allow(signature)) return;
 
     final fields = <String>[

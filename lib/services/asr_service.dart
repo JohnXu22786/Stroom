@@ -1568,7 +1568,7 @@ class AsrService {
             explanation: 'Base64 与 JSON 字段开销计入请求体预算。'
                 '$nonWavExplanation',
           );
-          fallbackOperation.fail(specificFallbackFailure!);
+          fallbackOperation.fail(specificFallbackFailure);
           await AppLogService.warning(
             'AsrService',
             '特定兜底 (${specificMethod.name}) 失败: '

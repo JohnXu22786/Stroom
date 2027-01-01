@@ -194,7 +194,7 @@ extension _ChatStreamManagerFinalizeExt on ChatStreamManager {
             conversationId: convId,
           ),
         );
-      } catch (e, _) {
+      } catch (e) {
         imageSaveFailed = true;
         _logSafeWarning(e, OperationLogStage.writing);
       }
@@ -271,7 +271,7 @@ extension _ChatStreamManagerFinalizeExt on ChatStreamManager {
         state.history.add(msg);
         assistantMessage = msg;
       }
-    } catch (e, _) {
+    } catch (e) {
       _logSafeWarning(e, OperationLogStage.validating);
     }
 
@@ -391,7 +391,7 @@ extension _ChatStreamManagerFinalizeExt on ChatStreamManager {
         cancelled: wasCancelled,
         failed: hadStreamError,
       );
-    } catch (e, _) {
+    } catch (e) {
       _logSafeWarning(e, OperationLogStage.validating);
       result = StreamResult(
         history: List.from(state.history),

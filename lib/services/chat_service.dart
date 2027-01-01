@@ -23,6 +23,7 @@ import 'context_manager.dart'
         kToolOutputTruncatedSuffix;
 import 'chat_service_shared.dart' show setNestedParam;
 import 'chat_retry_policy.dart' show retryRateLimitedStream;
+import 'llm_parameter_resolution.dart';
 import 'mcp_client.dart';
 import 'app_log_service.dart';
 

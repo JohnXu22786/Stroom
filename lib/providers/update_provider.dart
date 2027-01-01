@@ -977,6 +977,13 @@ class UpdateNotifier extends StateNotifier<UpdateState> {
     }
   }
 
+  /// Restores the download dialog as the owner of visible progress.
+  void bringDownloadToForeground() {
+    if (state.isDownloading && state.downloadInBackground) {
+      state = state.copyWith(downloadInBackground: false);
+    }
+  }
+
   Future<String> _getDownloadDirectory() async {
     // A system temporary directory may be shared with other processes (for
     // example, /tmp on Linux). Keep update publication in the app's own cache

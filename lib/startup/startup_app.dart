@@ -16,6 +16,7 @@ import 'startup_sequence_controller.dart';
 import 'startup_page.dart';
 import 'startup_data_safety_block_page.dart';
 import '../application.dart';
+import '../services/app_log_service.dart';
 
 import '../widgets/constrained_text.dart';
 
@@ -250,16 +251,19 @@ class _StartupAppState extends ConsumerState<StartupApp>
 
   /// Exits the application (migration requires restart).
   void _exitApp() {
-    try {
-      if (defaultTargetPlatform == TargetPlatform.android ||
-          defaultTargetPlatform == TargetPlatform.iOS) {
-        SystemNavigator.pop();
-      } else if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) {
-        exit(0);
+    unawaited(() async {
+      await AppLogService.flushBestEffort();
+      try {
+        if (defaultTargetPlatform == TargetPlatform.android ||
+            defaultTargetPlatform == TargetPlatform.iOS) {
+          SystemNavigator.pop();
+        } else if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) {
+          exit(0);
+        }
+      } catch (e) {
+        debugPrint('[StartupApp] Failed to exit app: $e');
       }
-    } catch (e) {
-      debugPrint('[StartupApp] Failed to exit app: $e');
-    }
+    }());
   }
 
   @override

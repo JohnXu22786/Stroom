@@ -80,7 +80,7 @@ extension _ChatStreamManagerPersistExt on ChatStreamManager {
               'hasToolCalls=${lastMsg?.toolCalls?.isNotEmpty ?? false}, '
               'hasReasoning=${lastMsg?.reasoningSections?.isNotEmpty ?? false}');
       return true;
-    } catch (e, _) {
+    } catch (e) {
       _logSafeWarning(e, OperationLogStage.writing);
       return false;
     }

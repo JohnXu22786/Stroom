@@ -866,7 +866,7 @@ class ChatAdapter {
     String text, {
     required List<ChatMessage> history,
     bool reasoning = false,
-    String reasoningEffort = 'medium',
+    String reasoningEffort = '',
     Map<String, String> reasoningParamValues = const {},
     Map<String, String>? customParamValues,
     String convId = '',
@@ -896,7 +896,7 @@ class ChatAdapter {
     required List<ChatMessage> history,
     RequestContentCache? contentCache,
     bool reasoning = false,
-    String reasoningEffort = 'medium',
+    String reasoningEffort = '',
     Map<String, String> reasoningParamValues = const {},
     Map<String, String>? customParamValues,
     List<ToolDefinition> tools = const [],

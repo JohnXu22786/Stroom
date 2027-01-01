@@ -6,6 +6,7 @@ import 'package:stroom/l10n/app_localizations_ar.dart';
 import 'package:stroom/models/ocr_batch_execution.dart';
 import 'package:stroom/pages/unified_task_list/background_task_card.dart';
 import 'package:stroom/providers/background_task_provider.dart';
+import 'package:stroom/providers/long_running_progress_provider.dart';
 import 'package:stroom/providers/task_provider_shared.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
@@ -77,6 +78,50 @@ void main() {
                 find.byType(LinearProgressIndicator))
             .value,
         .25);
+  });
+
+  testWidgets('visible running ASR card hides its matching feed item', (
+    tester,
+  ) async {
+    final progress = LongRunningProgressNotifier();
+    var latest = progress.operations;
+    progress.addListener((operations) => latest = operations);
+    final now = DateTime.now();
+    progress.startAsr('asr-visible',
+        startedAt: now.subtract(
+          LongRunningProgressNotifier.visibilityDelay,
+        ));
+    final task = BackgroundTask(
+      id: 'asr-visible',
+      title: 'Audio transcription',
+      type: BackgroundTaskType.asr,
+      status: TaskStatus.running,
+      createdAt: now,
+    );
+    final container = ProviderContainer(
+      overrides: [
+        longRunningProgressNotifierProvider.overrideWith((ref) => progress),
+      ],
+    );
+    addTearDown(container.dispose);
+    Widget app(Widget child) => UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            locale: const Locale('en'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(body: child),
+          ),
+        );
+    await tester.pumpWidget(app(BackgroundTaskCard(task: task)));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(latest, isEmpty);
+
+    await tester.pumpWidget(app(const SizedBox()));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(latest.single.key, 'asr-visible');
   });
 
   testWidgets('OCR page outcomes reflow without losing labels or errors', (

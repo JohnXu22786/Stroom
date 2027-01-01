@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 import 'package:dio/dio.dart';
 
 import '../config/default_rules.dart';
+import '../../services/operation_log.dart';
 import 'download_manager_shared.dart';
 
 /// 下载管理器
@@ -22,6 +23,7 @@ class DownloadManager {
 
   static final Set<String> _activeDownloadPaths = <String>{};
   static final Map<String, int> _activeLegacyPartialUsers = <String, int>{};
+  static final Map<String, OperationLog> _activeOperationLogs = {};
 
   static bool _reserveLegacyPartial(String? path) {
     if (path == null) return false;
@@ -105,6 +107,8 @@ class DownloadManager {
   /// 创建一个 Completer 存入暂停令牌表，下载循环检测到后会等待该 Completer 完成。
   /// [taskId] 任务 ID
   static Future<void> pauseDownload(String taskId) async {
+    if (pauseTokens.containsKey(taskId)) return;
+    _activeOperationLogs[taskId]?.debug(OperationLogStage.paused);
     final completer = Completer<void>();
     pauseTokens[taskId] = completer;
     debugPrint('[DownloadManager] Paused task: $taskId');
@@ -117,6 +121,7 @@ class DownloadManager {
   static void resumeDownload(String taskId) {
     final completer = pauseTokens.remove(taskId);
     if (completer != null && !completer.isCompleted) {
+      _activeOperationLogs[taskId]?.debug(OperationLogStage.resumed);
       completer.complete();
       debugPrint('[DownloadManager] Resumed task: $taskId');
     }
@@ -152,6 +157,16 @@ class DownloadManager {
     String? existingPath,
     String taskId = '',
   }) async {
+    final operationLog = OperationLog.start(
+      OperationLogModule.download,
+      OperationLogAction.download,
+    );
+    if (taskId.isNotEmpty) {
+      _activeOperationLogs[taskId] = operationLog;
+      if (pauseTokens.containsKey(taskId)) {
+        operationLog.debug(OperationLogStage.paused);
+      }
+    }
     final requestedOutputPath = p.join(saveDir, fileName);
     final sameNameDownloadIsActive = _activeDownloadPaths.contains(
       requestedOutputPath,
@@ -249,6 +264,7 @@ class DownloadManager {
       // In that case restart from the full response instead of appending it to
       // the existing partial file.
       if (startByte > 0 && response.statusCode == HttpStatus.ok) {
+        operationLog.warn(OperationLogStage.retry);
         startByte = 0;
       } else if (startByte > 0 &&
           response.statusCode != HttpStatus.partialContent) {
@@ -321,6 +337,7 @@ class DownloadManager {
           } catch (_) {}
         }
         debugPrint('[DownloadManager] Download complete: $outputPath');
+        operationLog.success();
         return outputPath;
       } catch (e) {
         if (kIsWeb) {
@@ -328,10 +345,18 @@ class DownloadManager {
             '[DownloadManager] File write failed (expected on web): $e',
           );
           // Return temp path or output path as best-effort
+          operationLog.success();
           return tempPath;
         }
         rethrow;
       }
+    } catch (error) {
+      if (cancelToken?.isCancelled == true) {
+        operationLog.cancel();
+      } else {
+        operationLog.fail(error);
+      }
+      rethrow;
     } finally {
       dio.close();
       if (!downloadCompleted && transferCompleted) {
@@ -362,6 +387,10 @@ class DownloadManager {
         _releaseLegacyPartial(previousTaskPartialPath);
       }
       _activeDownloadPaths.remove(outputPath);
+      if (taskId.isNotEmpty &&
+          identical(_activeOperationLogs[taskId], operationLog)) {
+        _activeOperationLogs.remove(taskId);
+      }
     }
   }
 
@@ -431,6 +460,16 @@ class DownloadManager {
     if (segmentRanges != null && segmentRanges.length != segmentUrls.length) {
       throw ArgumentError('segmentRanges must match segmentUrls length');
     }
+    final operationLog = OperationLog.start(
+      OperationLogModule.download,
+      OperationLogAction.download,
+    );
+    if (taskId.isNotEmpty) {
+      _activeOperationLogs[taskId] = operationLog;
+      if (pauseTokens.containsKey(taskId)) {
+        operationLog.debug(OperationLogStage.paused);
+      }
+    }
 
     // Hold the resolved path until staging, merging, and cleanup all finish.
     // The parts directory uses this same path, isolating concurrent tasks with
@@ -447,8 +486,26 @@ class DownloadManager {
       onBytes: onBytes,
       cancelToken: cancelToken,
       taskId: taskId,
-    ).whenComplete(() {
+      onRetry: (error) => operationLog.warn(
+        OperationLogStage.retry,
+        error: error,
+      ),
+    ).then((path) {
+      operationLog.success();
+      return path;
+    }, onError: (Object error, StackTrace stackTrace) {
+      if (cancelToken?.isCancelled == true) {
+        operationLog.cancel();
+      } else {
+        operationLog.fail(error);
+      }
+      Error.throwWithStackTrace(error, stackTrace);
+    }).whenComplete(() {
       _activeDownloadPaths.remove(resolvedOutputPath);
+      if (taskId.isNotEmpty &&
+          identical(_activeOperationLogs[taskId], operationLog)) {
+        _activeOperationLogs.remove(taskId);
+      }
     });
   }
 
@@ -463,6 +520,7 @@ class DownloadManager {
     void Function(int totalBytes)? onBytes,
     CancelToken? cancelToken,
     String taskId = '',
+    void Function(Object error)? onRetry,
   }) async {
     final dir = Directory(p.dirname(outputPath));
     if (!await dir.exists()) {
@@ -560,6 +618,7 @@ class DownloadManager {
           cancelToken: cancelToken,
           errors: errors,
           taskId: taskId,
+          onRetry: onRetry,
           onSegmentComplete: (idx) async {
             completedSegments.add(idx);
             final completedCount = completedSegments.length;
