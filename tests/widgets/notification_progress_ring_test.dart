@@ -50,8 +50,9 @@ Future<ProviderContainer> _pumpProgressOverlay(
       ),
     ),
   );
-  container.read(inAppNotificationsEnabledProvider.notifier).state =
-      notificationsEnabled;
+  await container
+      .read(inAppNotificationsEnabledProvider.notifier)
+      .setEnabled(notificationsEnabled);
   await tester.pump();
   addTearDown(container.dispose);
   return container;
@@ -202,7 +203,9 @@ void main() {
     expect(find.byKey(const ValueKey('notification-ball-progress-ring')),
         findsNothing);
 
-    container.read(inAppNotificationsEnabledProvider.notifier).state = true;
+    await container
+        .read(inAppNotificationsEnabledProvider.notifier)
+        .setEnabled(true);
     await tester.pump();
     expect(find.byKey(const ValueKey('notification-ball-progress-ring')),
         findsOneWidget);
