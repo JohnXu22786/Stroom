@@ -67,6 +67,68 @@ permissions:
   contents: read
 
 jobs:
+  ios_filter:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.filter.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Decide whether iOS simulator and release checks apply
+        id: filter
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            echo 'run=true' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [ -z "$BASE_SHA" ] || [ -z "$HEAD_SHA" ] || \
+             ! git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null || \
+             ! git cat-file -e "$HEAD_SHA^{commit}" 2>/dev/null; then
+            echo 'Unable to resolve the change range; running iOS simulator and release checks.'
+            echo 'run=true' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if ! merge_base="$(git merge-base "$BASE_SHA" "$HEAD_SHA")"; then
+            echo 'Unable to calculate the change merge base; running iOS simulator and release checks.'
+            echo 'run=true' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          diff_file="$RUNNER_TEMP/mobile-node-changed-paths"
+          if ! git diff --no-renames --name-only -z "$merge_base" "$HEAD_SHA" > "$diff_file"; then
+            echo 'Unable to calculate the changed paths; running iOS simulator and release checks.'
+            echo 'run=true' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          mapfile -d '' -t changed_paths < "$diff_file"
+          if [ "${#changed_paths[@]}" -eq 0 ]; then
+            echo 'No changed paths were found; running iOS simulator and release checks.'
+            echo 'run=true' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          run_ios=false
+          for path in "${changed_paths[@]}"; do
+            case "$path" in
+              docs/*|*.md|LICENSE|.github/pull_request_template.md|android/*|tests/tools/test_report_android_probe.py)
+                ;;
+              *)
+                run_ios=true
+                ;;
+            esac
+          done
+
+          echo "run=$run_ios" >> "$GITHUB_OUTPUT"
+
   android-emulator:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -200,6 +262,8 @@ jobs:
             "$enabled" "$disabled" "$((enabled - disabled))" | tee -a "$GITHUB_STEP_SUMMARY"
 
   ios-simulator:
+    needs: ios_filter
+    if: ${{ !cancelled() && needs.ios_filter.outputs.run != 'false' }}
     runs-on: macos-26
     timeout-minutes: 90
     steps:

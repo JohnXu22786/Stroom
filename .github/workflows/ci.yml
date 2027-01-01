@@ -3,7 +3,7 @@ name: CI Checks
 on:
   pull_request:
     branches: [main, 'v*', 'release/*']
-    types: [opened, synchronize, reopened, edited]
+    types: [opened, synchronize, reopened]
   workflow_dispatch:
 
 concurrency:
@@ -315,6 +315,8 @@ jobs:
 
   message-platform-macos:
     name: Message view macOS build and smoke test
+    needs: format
+    if: ${{ !cancelled() && needs.format.outputs.macos != 'false' }}
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -396,6 +398,8 @@ jobs:
 
   message-platform-ios:
     name: Message view iOS simulator build and smoke test
+    needs: format
+    if: ${{ !cancelled() && needs.format.outputs.ios != 'false' }}
     # Flutter's iOS log-reader fix is tested with the Xcode 26 SDK required by
     # the current video_player_avfoundation release.
     runs-on: macos-26
@@ -464,8 +468,86 @@ jobs:
   format:
     name: Format Check
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      macos: ${{ steps.apple_filter.outputs.macos }}
+      ios: ${{ steps.apple_filter.outputs.ios }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Decide which Apple smoke tests to run
+        id: apple_filter
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$EVENT_NAME" != "pull_request" ]; then
+            echo 'macos=true' >> "$GITHUB_OUTPUT"
+            echo 'ios=true' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [ -z "$BASE_SHA" ] || [ -z "$HEAD_SHA" ] || \
+             ! git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null || \
+             ! git cat-file -e "$HEAD_SHA^{commit}" 2>/dev/null; then
+            echo 'Unable to resolve the pull request base and head; running both Apple smoke tests.'
+            echo 'macos=true' >> "$GITHUB_OUTPUT"
+            echo 'ios=true' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if ! merge_base="$(git merge-base "$BASE_SHA" "$HEAD_SHA")"; then
+            echo 'Unable to calculate the pull request merge base; running both Apple smoke tests.'
+            echo 'macos=true' >> "$GITHUB_OUTPUT"
+            echo 'ios=true' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          diff_file="$RUNNER_TEMP/apple-filter-changed-paths"
+          if ! git diff --no-renames --name-only -z "$merge_base" "$HEAD_SHA" > "$diff_file"; then
+            echo 'Unable to calculate the pull request diff; running both Apple smoke tests.'
+            echo 'macos=true' >> "$GITHUB_OUTPUT"
+            echo 'ios=true' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          mapfile -d '' -t changed_paths < "$diff_file"
+          if [ "${#changed_paths[@]}" -eq 0 ]; then
+            echo 'No file changes in the pull request; skipping both Apple smoke tests.'
+            echo 'macos=false' >> "$GITHUB_OUTPUT"
+            echo 'ios=false' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          macos=false
+          ios=false
+          shared=false
+          for path in "${changed_paths[@]}"; do
+            case "$path" in
+              docs/*|*.md|LICENSE|.github/pull_request_template.md|test/*|tests/*)
+                ;;
+              macos/*)
+                macos=true
+                ;;
+              ios/*)
+                ios=true
+                ;;
+              *)
+                shared=true
+                ;;
+            esac
+          done
+
+          if [ "$shared" = true ]; then
+            macos=true
+            ios=true
+          fi
+          echo "macos=$macos" >> "$GITHUB_OUTPUT"
+          echo "ios=$ios" >> "$GITHUB_OUTPUT"
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: 3.44.9
