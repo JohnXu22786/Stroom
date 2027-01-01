@@ -271,10 +271,9 @@ class _StartupDataSafetyBlockPageState
       );
     } else if (state.updateAvailable) {
       feedback.dismiss();
-      showDialog(
-        context: context,
-        barrierDismissible: true,
-        builder: (context) => const UpdateDialog(),
+      await UpdateDialogPresentation.show(
+        context,
+        beforeShow: () => UpdateDialogPresentation.prepareForShow(ref),
       );
     } else {
       feedback.updateText(

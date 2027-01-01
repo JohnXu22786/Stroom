@@ -1060,6 +1060,33 @@ class AppLocalizationsZh extends AppLocalizations {
   String get updateDownloadComplete => '下载完成';
 
   @override
+  String get appUpdateReadyTitle => '更新已就绪';
+
+  @override
+  String get appUpdateFailedTitle => '更新失败';
+
+  @override
+  String get appUpdateVerificationFailedTitle => '更新校验失败';
+
+  @override
+  String get appUpdateVerificationRetryAction => '重新下载';
+
+  @override
+  String get appUpdateVerificationFailedStatus => '校验失败';
+
+  @override
+  String get appUpdateOpenAction => '查看更新';
+
+  @override
+  String get appUpdateRetryAction => '重试下载';
+
+  @override
+  String get appUpdateReadyStatus => '可以安装';
+
+  @override
+  String get appUpdateFailedStatus => '下载失败';
+
+  @override
   String get updateClose => '关闭';
 
   @override
@@ -1081,7 +1108,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get updateOpenBrowser => '前往浏览器下载';
 
   @override
-  String get updateNow => '立即更新';
+  String get updateNow => '下载更新';
 
   @override
   String get updatePreviewBadge => '预览版';
@@ -1094,6 +1121,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get updateDownloading => '正在下载更新...';
+
+  @override
+  String get updateVerifying => '正在验证更新…';
 
   @override
   String get updateCancelDownload => '取消下载';
@@ -13341,6 +13371,33 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get updateDownloadComplete => '下载完成';
 
   @override
+  String get appUpdateReadyTitle => '更新已就绪';
+
+  @override
+  String get appUpdateFailedTitle => '更新失败';
+
+  @override
+  String get appUpdateVerificationFailedTitle => '更新校验失败';
+
+  @override
+  String get appUpdateVerificationRetryAction => '重新下载';
+
+  @override
+  String get appUpdateVerificationFailedStatus => '校验失败';
+
+  @override
+  String get appUpdateOpenAction => '查看更新';
+
+  @override
+  String get appUpdateRetryAction => '重新下载';
+
+  @override
+  String get appUpdateReadyStatus => '可以安装';
+
+  @override
+  String get appUpdateFailedStatus => '下载失败';
+
+  @override
   String get updateClose => '关闭';
 
   @override
@@ -13362,7 +13419,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get updateOpenBrowser => '前往浏览器下载';
 
   @override
-  String get updateNow => '立即更新';
+  String get updateNow => '下载更新';
 
   @override
   String get updatePreviewBadge => '预览版';
@@ -13375,6 +13432,9 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get updateDownloading => '正在下载更新...';
+
+  @override
+  String get updateVerifying => '正在验证更新…';
 
   @override
   String get updateCancelDownload => '取消下载';

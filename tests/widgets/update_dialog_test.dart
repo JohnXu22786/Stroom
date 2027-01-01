@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -123,6 +124,109 @@ void _expectStatusClips(WidgetTester tester, Finder status) {
 
 void main() {
   group('UpdateDialog - Shared Dialog', () {
+    testWidgets('startup and Settings callers share one presentation', (
+      tester,
+    ) async {
+      final entered = Completer<void>();
+      final release = Completer<void>();
+      final notifier = _setupNotifier(state: const UpdateState());
+      BuildContext? page;
+      await tester.pumpWidget(ProviderScope(
+        overrides: [updateProvider.overrideWith((ref) => notifier)],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Builder(builder: (context) {
+            page = context;
+            return const SizedBox();
+          }),
+        ),
+      ));
+      final first = UpdateDialogPresentation.show(page!, beforeShow: () async {
+        entered.complete();
+        await release.future;
+      });
+      await entered.future;
+      expect(await UpdateDialogPresentation.show(page!), isFalse);
+      release.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(UpdateDialog), findsOneWidget);
+      Navigator.of(page!).pop();
+      await tester.pumpAndSettle();
+      expect(await first, isTrue);
+    });
+
+    testWidgets('stale route cleanup cannot release its replacement lease', (
+      tester,
+    ) async {
+      final notifier = _setupNotifier(state: const UpdateState());
+      BuildContext? page;
+      await tester.pumpWidget(ProviderScope(
+        overrides: [updateProvider.overrideWith((ref) => notifier)],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Builder(builder: (context) {
+            page = context;
+            return const SizedBox();
+          }),
+        ),
+      ));
+      final first = UpdateDialogPresentation.show(page!);
+      await tester.pump();
+      expect(find.byType(UpdateDialog), findsOneWidget);
+      Navigator.of(tester.element(find.byType(UpdateDialog))).pop();
+      final replacement = UpdateDialogPresentation.show(page!);
+      await tester.pump();
+      expect(find.byType(UpdateDialog), findsOneWidget);
+      expect(await UpdateDialogPresentation.show(page!), isFalse);
+      Navigator.of(tester.element(find.byType(UpdateDialog))).pop();
+      await tester.pump();
+      expect(await first, isTrue);
+      expect(await replacement, isTrue);
+    });
+
+    testWidgets('keeps the same bounded width across update states',
+        (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final notifier = _setupNotifier(
+        state: const UpdateState(
+          updateAvailable: true,
+          latestVersion: '0.5.9',
+          releaseNotes: '## What changed\n- Better update reliability',
+          downloadUrl: 'https://example.com/update.zip',
+        ),
+      );
+
+      await _showDialog(tester: tester, notifier: notifier);
+      final availableWidth = tester.getSize(find.byType(AlertDialog)).width;
+      expect(availableWidth, 520);
+      expect(find.text('What changed'), findsOneWidget);
+      expect(find.text('## What changed'), findsNothing);
+      expect(find.text('Better update reliability'), findsOneWidget);
+
+      notifier.state = notifier.state.copyWith(
+        isDownloading: true,
+        downloadProgress: 0.4,
+        downloadReceivedBytes: 400,
+        downloadTotalBytes: 1000,
+      );
+      await tester.pump();
+      final progressWidth = tester.getSize(find.byType(AlertDialog)).width;
+      notifier.state = notifier.state.copyWith(
+        isDownloading: false,
+        downloadComplete: true,
+        downloadedFilePath: '/tmp/stroom-update.zip',
+      );
+      await tester.pump();
+      final readyWidth = tester.getSize(find.byType(AlertDialog)).width;
+      expect(progressWidth, availableWidth);
+      expect(readyWidth, availableWidth);
+    });
+
     testWidgets('bounds the completed download status at large text scale', (
       tester,
     ) async {
@@ -212,11 +316,11 @@ void main() {
         locale: const Locale('en', 'US'),
       );
 
-      expect(find.text('Latest version: 0.5.5'), findsOneWidget);
+      expect(find.textContaining('→ v0.5.5'), findsOneWidget);
       expect(find.text('v0.5.5'), findsNothing);
       expect(find.text('v0.5.4'), findsNothing);
       expect(find.text('Older fixes'), findsNothing);
-      expect(find.text('Update now'), findsOneWidget);
+      expect(find.text('Download update'), findsOneWidget);
       await tester.tap(find.text('Remind me later'));
       await tester.pumpAndSettle();
     });
@@ -251,6 +355,28 @@ void main() {
       expect(find.byType(UpdateDialog), findsNothing);
     });
 
+    testWidgets('shows verification status while checking the package', (
+      tester,
+    ) async {
+      final notifier = _setupNotifier(
+        state: const UpdateState(
+          latestVersion: '0.5.8',
+          isDownloading: true,
+          isVerifying: true,
+          downloadProgress: 1,
+          downloadReceivedBytes: 2048,
+          downloadTotalBytes: 2048,
+        ),
+      );
+      await _showDialog(
+        tester: tester,
+        notifier: notifier,
+        locale: const Locale('en', 'US'),
+      );
+      expect(find.text('Verifying update…'), findsNWidgets(2));
+      expect(find.textContaining('→ v0.5.8'), findsOneWidget);
+    });
+
     testWidgets('reopened download dialog takes visible progress ownership', (
       tester,
     ) async {
@@ -270,7 +396,6 @@ void main() {
         notifier: notifier,
         locale: const Locale('en', 'US'),
       );
-
       expect(notifier.state.downloadInBackground, isFalse);
       expect(find.byType(UpdateDialog), findsOneWidget);
     });
@@ -348,7 +473,7 @@ void main() {
       );
 
       final primaryAction = find.ancestor(
-        of: find.text('Update now'),
+        of: find.text('Download update'),
         matching: find.byType(FilledButton),
       );
       final actionArea = find
@@ -402,16 +527,15 @@ void main() {
         matching: find.byType(TextButton),
       );
       final primaryButton = find.ancestor(
-        of: find.text('Update now'),
+        of: find.text('Download update'),
         matching: find.byType(FilledButton),
       );
       final skipRect = tester.getRect(skipButton.first);
       final remindRect = tester.getRect(remindButton.first);
       final primaryRect = tester.getRect(primaryButton.first);
 
-      expect(skipRect.bottom, lessThanOrEqualTo(remindRect.top));
-      expect(remindRect.bottom, lessThanOrEqualTo(primaryRect.top));
-      expect(skipRect.width, greaterThanOrEqualTo(primaryRect.width * 0.9));
+      expect(primaryRect.bottom, lessThanOrEqualTo(skipRect.top));
+      expect(skipRect.top, lessThanOrEqualTo(remindRect.top));
       expect(tester.takeException(), isNull);
     });
 
@@ -456,14 +580,14 @@ void main() {
       final primaryRect = tester.getRect(
         find
             .ancestor(
-              of: find.text('Update now'),
+              of: find.text('Download update'),
               matching: find.byType(FilledButton),
             )
             .first,
       );
 
+      expect(primaryRect.bottom, lessThanOrEqualTo(skipRect.top));
       expect(skipRect.bottom, lessThanOrEqualTo(remindRect.top));
-      expect(remindRect.bottom, lessThanOrEqualTo(primaryRect.top));
       expect(tester.takeException(), isNull);
     });
 
@@ -483,7 +607,7 @@ void main() {
       );
 
       expect(find.text('New version available'), findsOneWidget);
-      expect(find.text('Latest version: v0.2.14'), findsOneWidget);
+      expect(find.textContaining('→ v0.2.14'), findsOneWidget);
       expect(find.text('Skip this version'), findsOneWidget);
       expect(find.text('Remind me later'), findsOneWidget);
       expect(find.text('Download in browser'), findsOneWidget);
@@ -647,7 +771,7 @@ void main() {
       expect(find.text('正在下载更新...'), findsOneWidget);
       expect(find.text('0 B'), findsOneWidget);
       // The "立即更新" button should NOT be visible during download
-      expect(find.text('立即更新'), findsNothing);
+      expect(find.text('下载更新'), findsNothing);
       // Skip and remind buttons should NOT be visible during download
       expect(find.text('跳过此版本'), findsNothing);
       expect(find.text('稍后提醒'), findsNothing);
@@ -700,7 +824,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       // Should show installing text
-      expect(find.text('正在安装...'), findsOneWidget);
+      expect(find.text('正在安装...'), findsNWidgets(2));
+      expect(find.text('更新已就绪'), findsNothing);
       // Should NOT show any action buttons (auto-installing)
       expect(find.text('关闭'), findsNothing);
       expect(find.text('手动安装'), findsNothing);
@@ -759,6 +884,8 @@ void main() {
       expect(find.text('手动安装'), findsOneWidget);
       // Should also show the error
       expect(find.text('安装失败，请手动打开 APK 安装'), findsOneWidget);
+      expect(find.text('更新失败'), findsOneWidget);
+      expect(find.text('更新下载失败'), findsNothing);
     });
 
     testWidgets('dialog cannot be dismissed by popping while downloading', (
@@ -810,7 +937,8 @@ void main() {
       await _showDialog(tester: tester, notifier: notifier);
 
       // Verify the dialog is visible
-      expect(find.text('正在安装...'), findsOneWidget);
+      expect(find.text('正在安装...'), findsNWidgets(2));
+      expect(find.text('更新已就绪'), findsNothing);
 
       // Try to pop the dialog
       final navigator = tester.state<NavigatorState>(find.byType(Navigator));
@@ -819,7 +947,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       // Dialog should still be visible
-      expect(find.text('正在安装...'), findsOneWidget);
+      expect(find.text('正在安装...'), findsNWidgets(2));
     });
 
     testWidgets(
@@ -848,12 +976,12 @@ void main() {
         await tester.pump();
         await tester.pump();
 
-        // Dialog should still be open with the "下载完成" message
+        // Dialog should stay open with an explicit install action.
         expect(find.text('下载完成'), findsOneWidget);
-        expect(find.text('关闭'), findsOneWidget);
+        expect(find.text('稍后提醒'), findsOneWidget);
 
-        // User can close it manually
-        await tester.tap(find.text('关闭'));
+        // User can dismiss it manually.
+        await tester.tap(find.text('稍后提醒'));
         await tester.pumpAndSettle();
         expect(find.text('发现新版本'), findsNothing);
       },
@@ -948,7 +1076,7 @@ void main() {
 
         expect(find.text('v0.2.16'), findsNothing);
         expect(find.text('v0.2.15'), findsNothing);
-        expect(find.text('最新版本: 0.2.16'), findsOneWidget);
+        expect(find.textContaining('→ v0.2.16'), findsOneWidget);
         expect(notifier.state.latestVersion, '0.2.16');
       },
     );
@@ -1075,7 +1203,7 @@ void main() {
       expect(find.textContaining('0.2.14'), findsWidgets);
       expect(find.text('Bug fixes'), findsOneWidget);
       // The selection list should exist even with single item
-      expect(find.text('立即更新'), findsOneWidget);
+      expect(find.text('下载更新'), findsOneWidget);
       expect(find.text('跳过此版本'), findsOneWidget);
       expect(find.text('稍后提醒'), findsOneWidget);
     });

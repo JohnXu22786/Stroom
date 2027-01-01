@@ -919,6 +919,56 @@ void main() {
     expect(shownNotifications, isEmpty);
   });
 
+  test('update ready emits a deduplicated in-app only event', () async {
+    TestWidgetsFlutterBinding.ensureInitialized()
+        .handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    final service = NotificationService();
+    await service.setInAppEnabled(true);
+    await service.setEnabled(true);
+    final delivered = <NotificationPayload>[];
+    final announcements = <NotificationPayload>[];
+    service.onNotificationEvent = (payload, announce) {
+      expect(announce, isFalse);
+      if (delivered.any((item) => item.identityKey == payload.identityKey)) {
+        return NotificationEventResult.duplicate;
+      }
+      delivered.add(payload);
+      return NotificationEventResult.stored;
+    };
+    service.onInAppNotification = announcements.add;
+
+    await service.updateReady(attemptId: 'attempt-1', version: '0.5.9');
+    await service.updateReady(attemptId: 'attempt-1', version: '0.5.9');
+    await service.updateFailed(
+      attemptId: 'attempt-2',
+      version: '0.5.10',
+      error: 'Download failed',
+    );
+    await service.updateVerificationFailed(
+      attemptId: 'attempt-3',
+      version: '0.5.11',
+      error: 'Package integrity check failed',
+    );
+
+    expect(delivered, hasLength(3));
+    expect(delivered.first.source, NotificationSource.appUpdate);
+    expect(delivered.first.type, NotificationType.updateReady);
+    expect(delivered.first.targetId, 'app-update');
+    expect(delivered.first.typeLabel, 'v0.5.9');
+    expect(delivered[1].type, NotificationType.updateFailed);
+    expect(delivered[1].error, 'Download failed');
+    expect(delivered[2].type, NotificationType.updateVerificationFailed);
+    expect(delivered[2].error, 'Package integrity check failed');
+    expect(delivered[2].toJson(), isNot(contains('error')));
+    await service.setInAppEnabled(false);
+    await service.updateReady(attemptId: 'attempt-4', version: '0.5.12');
+    expect(delivered, hasLength(3));
+    expect(announcements, isEmpty);
+    expect(shownNotifications, isEmpty);
+    TestWidgetsFlutterBinding.ensureInitialized()
+        .handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+  });
+
   test('conversation opened during inbox persistence is suppressed', () async {
     TestWidgetsFlutterBinding.ensureInitialized()
         .handleAppLifecycleStateChanged(AppLifecycleState.resumed);

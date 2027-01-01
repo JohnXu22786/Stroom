@@ -204,6 +204,31 @@ List<String> _violations(String source) {
   ];
 }
 
+List<String> _notificationPolicyViolations(String path, String source) {
+  final code = _codeOnly(source);
+  final violations = <String>[];
+  if (RegExp(r'notificationInboxProvider\.notifier\)\.add\s*\(')
+          .hasMatch(code) &&
+      !path.endsWith('/application.dart')) {
+    violations.add('notification inbox writes must use NotificationService');
+  }
+  if (RegExp(r'notificationAnnouncementProvider\.notifier\)\.state\+\+')
+          .hasMatch(code) &&
+      !path.endsWith('/application.dart')) {
+    violations.add('announcement writes must use NotificationService glue');
+  }
+  if (RegExp(r'NotificationFlowOverlay\s*\(').hasMatch(code) &&
+      !path.endsWith('/application.dart') &&
+      !path.endsWith('/notification_flow_overlay.dart')) {
+    violations.add('durable notification surfaces belong to app overlay');
+  }
+  if (RegExp(r'InAppNotificationBanner\s*\(').hasMatch(code) &&
+      !path.endsWith('/notification_service.dart')) {
+    violations.add('feature code cannot mount legacy durable banners');
+  }
+  return violations;
+}
+
 void main() {
   test('recognizes forbidden constructor, qualified, and helper calls', () {
     expect(
@@ -237,6 +262,37 @@ void main() {
     );
   });
 
+  test('notification policy catches direct inbox and surface bypasses', () {
+    expect(
+      _notificationPolicyViolations(
+        '/lib/pages/feature.dart',
+        'ref.read(notificationInboxProvider.notifier).add(payload);',
+      ),
+      isNotEmpty,
+    );
+    expect(
+      _notificationPolicyViolations(
+        '/lib/pages/feature.dart',
+        'NotificationFlowOverlay(navigatorKey: key);',
+      ),
+      isNotEmpty,
+    );
+    expect(
+      _notificationPolicyViolations(
+        '/lib/pages/feature.dart',
+        'InAppNotificationBanner(title: title);',
+      ),
+      isNotEmpty,
+    );
+    expect(
+      _notificationPolicyViolations(
+        '/lib/application.dart',
+        'ref.read(notificationInboxProvider.notifier).add(payload);',
+      ),
+      isEmpty,
+    );
+  });
+
   test('ignores comments and string literals while scanning first-party Dart',
       () {
     expect(
@@ -261,6 +317,12 @@ void main() {
         if (entity is! File || !entity.path.endsWith('.dart')) continue;
         final found = _violations(entity.readAsStringSync());
         violations.addAll(found.map((rule) => '${entity.path}: $rule'));
+        violations.addAll(
+          _notificationPolicyViolations(
+            entity.path,
+            entity.readAsStringSync(),
+          ).map((rule) => '${entity.path}: $rule'),
+        );
       }
     }
     expect(violations, isEmpty, reason: violations.join('\n'));

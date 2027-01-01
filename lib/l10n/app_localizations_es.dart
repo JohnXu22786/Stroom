@@ -1156,6 +1156,34 @@ class AppLocalizationsEs extends AppLocalizations {
   String get updateDownloadComplete => 'Descarga completa';
 
   @override
+  String get appUpdateReadyTitle => 'Actualización lista';
+
+  @override
+  String get appUpdateFailedTitle => 'Error al actualizar';
+
+  @override
+  String get appUpdateVerificationFailedTitle =>
+      'Error al verificar la actualización';
+
+  @override
+  String get appUpdateVerificationRetryAction => 'Volver a descargar';
+
+  @override
+  String get appUpdateVerificationFailedStatus => 'Verificación fallida';
+
+  @override
+  String get appUpdateOpenAction => 'Ver actualización';
+
+  @override
+  String get appUpdateRetryAction => 'Reintentar descarga';
+
+  @override
+  String get appUpdateReadyStatus => 'Lista para instalar';
+
+  @override
+  String get appUpdateFailedStatus => 'Error de descarga';
+
+  @override
   String get updateClose => 'Cerrar';
 
   @override
@@ -1177,7 +1205,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get updateOpenBrowser => 'Descargar en el navegador';
 
   @override
-  String get updateNow => 'Actualizar ahora';
+  String get updateNow => 'Descargar actualización';
 
   @override
   String get updatePreviewBadge => 'Avance';
@@ -1190,6 +1218,9 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get updateDownloading => 'Descargando actualización…';
+
+  @override
+  String get updateVerifying => 'Verificando actualización…';
 
   @override
   String get updateCancelDownload => 'Cancelar descarga';
@@ -14297,6 +14328,34 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
   String get updateDownloadComplete => 'Descarga completa';
 
   @override
+  String get appUpdateReadyTitle => 'Actualización lista';
+
+  @override
+  String get appUpdateFailedTitle => 'Error al actualizar';
+
+  @override
+  String get appUpdateVerificationFailedTitle =>
+      'Error al verificar la actualización';
+
+  @override
+  String get appUpdateVerificationRetryAction => 'Volver a descargar';
+
+  @override
+  String get appUpdateVerificationFailedStatus => 'Verificación fallida';
+
+  @override
+  String get appUpdateOpenAction => 'Ver actualización';
+
+  @override
+  String get appUpdateRetryAction => 'Reintentar descarga';
+
+  @override
+  String get appUpdateReadyStatus => 'Lista para instalar';
+
+  @override
+  String get appUpdateFailedStatus => 'Error de descarga';
+
+  @override
   String get updateClose => 'Cerrar';
 
   @override
@@ -14318,7 +14377,7 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
   String get updateOpenBrowser => 'Descargar en el navegador';
 
   @override
-  String get updateNow => 'Actualizar ahora';
+  String get updateNow => 'Descargar actualización';
 
   @override
   String get updatePreviewBadge => 'Avance';
@@ -14331,6 +14390,9 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
 
   @override
   String get updateDownloading => 'Descargando actualización…';
+
+  @override
+  String get updateVerifying => 'Verificando actualización…';
 
   @override
   String get updateCancelDownload => 'Cancelar descarga';

@@ -1975,6 +1975,60 @@ abstract class AppLocalizations {
   /// **'Download complete'**
   String get updateDownloadComplete;
 
+  /// No description provided for @appUpdateReadyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update ready'**
+  String get appUpdateReadyTitle;
+
+  /// No description provided for @appUpdateFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update failed'**
+  String get appUpdateFailedTitle;
+
+  /// No description provided for @appUpdateVerificationFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update verification failed'**
+  String get appUpdateVerificationFailedTitle;
+
+  /// No description provided for @appUpdateVerificationRetryAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Download again'**
+  String get appUpdateVerificationRetryAction;
+
+  /// No description provided for @appUpdateVerificationFailedStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Update verification failed'**
+  String get appUpdateVerificationFailedStatus;
+
+  /// No description provided for @appUpdateOpenAction.
+  ///
+  /// In en, this message translates to:
+  /// **'View update'**
+  String get appUpdateOpenAction;
+
+  /// No description provided for @appUpdateRetryAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry download'**
+  String get appUpdateRetryAction;
+
+  /// No description provided for @appUpdateReadyStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready to install'**
+  String get appUpdateReadyStatus;
+
+  /// No description provided for @appUpdateFailedStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Download failed'**
+  String get appUpdateFailedStatus;
+
   /// No description provided for @updateClose.
   ///
   /// In en, this message translates to:
@@ -2020,7 +2074,7 @@ abstract class AppLocalizations {
   /// No description provided for @updateNow.
   ///
   /// In en, this message translates to:
-  /// **'Update now'**
+  /// **'Download update'**
   String get updateNow;
 
   /// No description provided for @updatePreviewBadge.
@@ -2046,6 +2100,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Downloading update…'**
   String get updateDownloading;
+
+  /// No description provided for @updateVerifying.
+  ///
+  /// In en, this message translates to:
+  /// **'Verifying update…'**
+  String get updateVerifying;
 
   /// No description provided for @updateCancelDownload.
   ///
