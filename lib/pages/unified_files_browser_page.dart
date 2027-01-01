@@ -159,7 +159,7 @@ class _UnifiedFilesBrowserPageState
   bool _selectionMode = false;
   Map<String, (bool, String?)> _clipboard = {};
   bool _clipboardMoves = false;
-  DirectorySnapshot? _clipboardFolders;
+  final _clipboardFolders = <String, Map<String, DirectoryFileStat?>>{};
   final Set<String> _pendingRenameTargets = <String>{};
   UnifiedRenameSession? _renameSession;
   bool _renameRunning = false;
@@ -2062,6 +2062,40 @@ class _UnifiedFilesBrowserPageState
         ),
       );
 
+  void _captureClipboard(bool move) {
+    _clipboardMoves = move;
+    _clipboard = _captureSelectionRoots(_actionableSelection(_selection)) ?? {};
+    _clipboardFolders.clear();
+    for (final entry in _clipboard.entries) {
+      if (entry.value.$1) _clipboardFolders[entry.key] = {};
+    }
+    if (_clipboardFolders.isEmpty) return;
+
+    // Actionable roots are disjoint. Index each entry under its selected
+    // ancestor once and retain no metadata from the rest of the library.
+    void capture(String path, DirectoryFileStat? stat) {
+      var ancestor = path;
+      while (ancestor.isNotEmpty) {
+        final tree = _clipboardFolders[ancestor];
+        if (tree != null) {
+          tree[path] = stat;
+          return;
+        }
+        ancestor = FolderPathUtils.getParentFolderPath(ancestor);
+      }
+    }
+
+    for (final path in _snapshot.folders) {
+      capture(path, null);
+    }
+    _snapshot.files.forEach(capture);
+  }
+
+  void _removeClipboardRoots(bool Function(String) remove) {
+    _clipboard = Map.of(_clipboard)..removeWhere((path, _) => remove(path));
+    _clipboardFolders.removeWhere((path, _) => !_clipboard.containsKey(path));
+  }
+
   Future<void> _transferSelection(
     UnifiedDestinationOperation operation, {
     Set<String>? paths,
@@ -2103,7 +2137,7 @@ class _UnifiedFilesBrowserPageState
       operation: operation,
       sourceFolders: sources.where((path) => expected[path]!.$1),
       sourceFiles: sources.where((path) => !expected[path]!.$1),
-      expectedFolderSnapshot: clipboard == null ? null : _clipboardFolders,
+      expectedFolderTrees: clipboard == null ? null : _clipboardFolders,
       onMoved: moved.add,
       destinationFolder: destinationFolder,
       audioPaths: _audioPaths,
@@ -2139,8 +2173,7 @@ class _UnifiedFilesBrowserPageState
           if (_selected != null && wasMoved(_selected!)) _selected = null;
           if (_clipboard.keys.any(wasMoved) &&
               (clipboard == null || identical(clipboard, _clipboard))) {
-            _clipboard = Map.of(_clipboard)
-              ..removeWhere((path, _) => wasMoved(path));
+            _removeClipboardRoots(wasMoved);
           }
           if (_selection.isEmpty) _selectionMode = false;
         });
@@ -2148,8 +2181,7 @@ class _UnifiedFilesBrowserPageState
           (result.error != null || result.cancelled)) {
         // A failed paste retries only pending roots. Successful copies remain
         // available for repeat paste.
-        _clipboard = Map.of(_clipboard)
-          ..removeWhere((path, _) => result.completed.containsKey(path));
+        _removeClipboardRoots(result.completed.containsKey);
       }
       await _refresh.refresh();
     }
@@ -2197,8 +2229,7 @@ class _UnifiedFilesBrowserPageState
         ..clear()
         ..addAll(selection);
       if (invalidated.isNotEmpty) {
-        _clipboard = Map.of(_clipboard)
-          ..removeWhere((path, _) => invalidated.contains(path));
+        _removeClipboardRoots(invalidated.contains);
       }
       _expanded
         ..clear()
@@ -2698,11 +2729,7 @@ class _UnifiedFilesBrowserPageState
     }
     if (command &&
         (key == LogicalKeyboardKey.keyC || key == LogicalKeyboardKey.keyX)) {
-      _clipboard =
-          _captureSelectionRoots(_actionableSelection(_selection)) ?? {};
-      _clipboardFolders =
-          _clipboard.values.any((root) => root.$1) ? _snapshot : null;
-      _clipboardMoves = key == LogicalKeyboardKey.keyX;
+      _captureClipboard(key == LogicalKeyboardKey.keyX);
       return KeyEventResult.handled;
     }
     if (command && key == LogicalKeyboardKey.keyV && _clipboard.isNotEmpty) {

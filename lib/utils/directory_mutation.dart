@@ -170,6 +170,15 @@ class DirectoryMutation {
   final bool _sourceIsAudio;
   bool get canReplace => _victim != null;
 
+  /// Compare the tree already captured under the mutation lock. A null
+  /// stat denotes a folder, so a missing key must be checked separately.
+  bool matchesFolderSnapshot(Map<String, DirectoryFileStat?> expected) =>
+      isFolder &&
+      expected.length == _snapshot.length &&
+      expected.entries.every((entry) =>
+          _snapshot.containsKey(entry.key) &&
+          _snapshot[entry.key] == entry.value);
+
   String? targetCompanion(String? target) => companion == null || target == null
       ? null
       : '$target${companion!.substring(source.length)}';

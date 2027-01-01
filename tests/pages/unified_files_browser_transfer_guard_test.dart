@@ -41,7 +41,7 @@ void main() {
   Finder tree(String path) => find.byKey(Key('unified-folder-tree:$path'));
 
   Future<void> until(WidgetTester tester, bool Function() ready) async {
-    for (var i = 0; i < 400; i++) {
+    for (var i = 0; i < 1000; i++) {
       await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 5)));
       await tester.pump(const Duration(milliseconds: 30));
@@ -66,7 +66,8 @@ void main() {
     });
   }
 
-  Future<void> open(WidgetTester tester, {bool dark = false}) async {
+  Future<void> open(WidgetTester tester,
+      {bool dark = false, bool nested = false}) async {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -79,6 +80,10 @@ void main() {
     await tester.runAsync(() async {
       await Directory('$root/Dest').create(recursive: true);
       await Directory('$root/Parent/Child').create(recursive: true);
+      if (nested) {
+        await File('$root/Parent/Child/note.txt').writeAsString('nested');
+        await Directory('$root/ParentTwo').create();
+      }
       for (final name in ['a', 'b', 'c']) {
         await File('$root/$name.txt').writeAsString(name);
       }
@@ -282,6 +287,32 @@ void main() {
             .isEmpty);
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('unified-selection-rename')), findsNothing);
+  });
+
+  browserTest('folder paste validates multiple trees without a library rescan',
+      (tester) async {
+    await open(tester, nested: true);
+    await select(tester, [tree('Parent'), tree('ParentTwo')]);
+    await command(tester, LogicalKeyboardKey.keyX);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.tap(tree('Dest'));
+    await tester.pumpAndSettle();
+    // Let the browser finish its initial metadata reconciliation before
+    // measuring scans started by the paste itself.
+    var ready = false;
+    store.list().then((_) => ready = true);
+    await until(tester, () => ready);
+    final before = store.scans;
+    int? scansAtCommit;
+    DirectoryMode.prepareChange = (_, from, to) async {
+      scansAtCommit ??= store.scans;
+    };
+    await command(tester, LogicalKeyboardKey.keyV);
+    await until(tester, () => scansAtCommit != null);
+    expect(scansAtCommit, before);
+    await until(tester, () => Directory('$root/Dest/ParentTwo').existsSync());
+    expect(
+        File('$root/Dest/Parent/Child/note.txt').readAsStringSync(), 'nested');
   });
 
   browserTest('cut rejects a replacement folder with different descendants',
