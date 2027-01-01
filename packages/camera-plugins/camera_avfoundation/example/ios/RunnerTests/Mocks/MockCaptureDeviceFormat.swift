@@ -20,6 +20,7 @@ final class MockCaptureDeviceFormat: NSObject, CaptureDeviceFormat {
     preconditionFailure("Attempted to access unimplemented property: avFormat")
   }
 
+  var supportedMaxPhotoDimensions: [CMVideoDimensions] = []
   var _formatDescription: CMVideoFormatDescription?
 
   /// The format description for the capture device.
@@ -30,11 +31,11 @@ final class MockCaptureDeviceFormat: NSObject, CaptureDeviceFormat {
   /// The array of frame rate ranges supported by the video format.
   var flutterVideoSupportedFrameRateRanges: [FrameRateRange] = []
 
-  override init() {
+  init(width: Int32 = 1920, height: Int32 = 1080) {
     super.init()
 
     CMVideoFormatDescriptionCreate(
-      allocator: kCFAllocatorDefault, codecType: kCVPixelFormatType_32BGRA, width: 1920,
-      height: 1080, extensions: nil, formatDescriptionOut: &_formatDescription)
+      allocator: kCFAllocatorDefault, codecType: kCVPixelFormatType_32BGRA, width: width,
+      height: height, extensions: nil, formatDescriptionOut: &_formatDescription)
   }
 }

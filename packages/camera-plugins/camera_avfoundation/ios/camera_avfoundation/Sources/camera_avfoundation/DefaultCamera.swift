@@ -5,6 +5,7 @@
 import AVFoundation
 import CoreMotion
 import Flutter
+import os.log
 
 // Import Objective-C part of the implementation when SwiftPM is used.
 #if canImport(camera_avfoundation_objc)
@@ -86,6 +87,7 @@ final class DefaultCamera: NSObject, Camera {
   private var imageStreamHandler: ImageStreamHandler?
 
   private var previewSize: CGSize?
+  private var previewStartTime: TimeInterval?
   var deviceOrientation: UIDeviceOrientation {
     didSet {
       guard deviceOrientation != oldValue else { return }
@@ -183,7 +185,6 @@ final class DefaultCamera: NSObject, Camera {
     flashMode = captureDevice.hasFlash ? .auto : .off
 
     capturePhotoOutput = AVCapturePhotoOutput()
-    Self.configureZeroShutterLag(capturePhotoOutput)
     if #unavailable(iOS 16.0) {
       capturePhotoOutput.isHighResolutionCaptureEnabled = true
     }
@@ -265,8 +266,17 @@ final class DefaultCamera: NSObject, Camera {
   /// Enables AVFoundation's rolling-buffer capture path where the active device supports it.
   /// Older OS versions and devices without support keep the default capture behavior.
   static func configureZeroShutterLag(_ output: CapturePhotoOutput) {
-    if #available(iOS 17.0, *), output.isZeroShutterLagSupported {
-      output.isZeroShutterLagEnabled = true
+    if #available(iOS 17.0, *) {
+      if output.isZeroShutterLagSupported && !output.isZeroShutterLagEnabled {
+        output.isZeroShutterLagEnabled = true
+      }
+      os_log(
+        "Photo zero shutter lag %@",
+        log: .default,
+        type: .debug,
+        output.isZeroShutterLagEnabled ? "enabled" : "unsupported")
+    } else {
+      os_log("Photo zero shutter lag unavailable on this OS", log: .default, type: .debug)
     }
   }
 
@@ -274,15 +284,43 @@ final class DefaultCamera: NSObject, Camera {
   /// raising the video-data output resolution used for the live preview.
   private func configureMaximumPhotoDimensions() {
     guard #available(iOS 16.0, *) else { return }
-    let supportedDimensions = captureDevice.avDevice.activeFormat.supportedMaxPhotoDimensions
-    guard let maximumDimensions = supportedDimensions
-      .filter({ $0.width > 0 && $0.height > 0 })
-      .max(by: {
-        Int64($0.width) * Int64($0.height) < Int64($1.width) * Int64($1.height)
-      }) else {
+    guard let maximum = Self.maximumStill(for: captureDevice.flutterActiveFormat) else {
+      os_log("No supported still dimensions, using camera defaults", type: .debug)
       return
     }
-    capturePhotoOutput.avOutput.maxPhotoDimensions = maximumDimensions
+    capturePhotoOutput.avOutput.maxPhotoDimensions = maximum
+  }
+
+  // JPEG is the inline still camera's opt-in. Silent video and image streams
+  // otherwise share the same media settings, and must retain their HD preset.
+  func preparePhotoPreview() {
+    guard mediaSettings.resolutionPreset == .high || mediaSettings.resolutionPreset == .medium,
+      !mediaSettings.enableAudio,
+      mediaSettings.framesPerSecond == nil, mediaSettings.videoBitrate == nil
+    else { return }
+    if #available(iOS 16.0, *), mediaSettings.resolutionPreset == .high {
+      configurePhotoPreview()
+      configureMaximumPhotoDimensions()
+    }
+    Self.configureZeroShutterLag(capturePhotoOutput)
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(photoSessionResumed),
+      name: AVCaptureSession.interruptionEndedNotification, object: videoCaptureSession)
+  }
+
+  @objc private func photoSessionResumed(_ notification: Notification) {
+    captureSessionQueue.async { [weak self] in
+      guard let self = self, self.videoCaptureSession.isRunning else { return }
+      self.configureMaximumPhotoDimensions()
+      Self.configureZeroShutterLag(self.capturePhotoOutput)
+    }
+  }
+
+  @available(iOS 16.0, *)
+  private static func maximumStill(for format: CaptureDeviceFormat) -> CMVideoDimensions? {
+    format.supportedMaxPhotoDimensions
+      .filter { $0.width > 0 && $0.height > 0 }
+      .max { Int64($0.width) * Int64($0.height) < Int64($1.width) * Int64($1.height) }
   }
 
   @objc private func captureSessionWasInterrupted(notification: NSNotification) {
@@ -365,6 +403,67 @@ final class DefaultCamera: NSObject, Camera {
     let size = videoDimensionsConverter(captureDevice.flutterActiveFormat)
     previewSize = CGSize(width: CGFloat(size.width), height: CGFloat(size.height))
     audioCaptureSession.sessionPreset = videoCaptureSession.sessionPreset
+  }
+
+  @available(iOS 16.0, *)
+  private func configurePhotoPreview() {
+    guard videoCaptureSession.canSetSessionPreset(.inputPriority),
+      let format = Self.photoPreviewFormat(
+        from: captureDevice.flutterFormats, current: captureDevice.flutterActiveFormat)
+    else {
+      os_log("Camera preview retaining HD preset", type: .debug)
+      return
+    }
+    do {
+      try captureDevice.lockForConfiguration()
+      defer { captureDevice.unlockForConfiguration() }
+      videoCaptureSession.sessionPreset = .inputPriority
+      captureDevice.flutterActiveFormat = format
+      // Let AVFoundation scale and rotate the buffers. Fixed dimensions can become
+      // invalid when the connection changes orientation.
+      let output = captureVideoOutput.avOutput
+      output.automaticallyConfiguresOutputBufferDimensions = false
+      output.deliversPreviewSizedOutputBuffers = true
+      // Flutter expects landscape dimensions even for a rotated connection.
+      let size = videoDimensionsConverter(format)
+      let settings = output.videoSettings
+      let width = settings?[kCVPixelBufferWidthKey as String] as? Int ?? Int(size.width)
+      let height = settings?[kCVPixelBufferHeightKey as String] as? Int ?? Int(size.height)
+      previewSize = CGSize(width: max(width, height), height: min(width, height))
+    } catch {
+      os_log("Camera format lock unavailable, retaining HD preset", type: .debug)
+    }
+  }
+
+  @available(iOS 16.0, *)
+  static func photoPreviewFormat(from formats: [CaptureDeviceFormat], current: CaptureDeviceFormat)
+    -> CaptureDeviceFormat?
+  {
+    func pixels(_ size: CMVideoDimensions) -> Int64 {
+      Int64(size.width) * Int64(size.height)
+    }
+    let subtype = CMFormatDescriptionGetMediaSubType(current.formatDescription)
+    var bestPixels = maximumStill(for: current).map(pixels) ?? 0
+    var bestWidth = Int32.max
+    var best: CaptureDeviceFormat?
+    for format in formats {
+      let size = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
+      guard size.width >= 960, Int64(size.width) * 3 == Int64(size.height) * 4,
+        CMFormatDescriptionGetMediaSubType(format.formatDescription) == subtype,
+        format.flutterVideoSupportedFrameRateRanges.contains(where: {
+          $0.minFrameRate <= 30 && $0.maxFrameRate >= 30
+        }),
+        let still = maximumStill(for: format)
+      else { continue }
+
+      let count = pixels(still)
+      if count > bestPixels || (count == bestPixels && size.width < bestWidth) {
+        best = format
+        bestWidth = size.width
+        bestPixels = count
+      }
+    }
+    return best
   }
 
   /// Finds the highest available resolution in terms of pixel count for the given device.
@@ -510,6 +609,7 @@ final class DefaultCamera: NSObject, Camera {
   }
 
   func start() {
+    previewStartTime = ProcessInfo.processInfo.systemUptime
     videoCaptureSession.startRunning()
     audioCaptureSession.startRunning()
   }
@@ -716,6 +816,7 @@ final class DefaultCamera: NSObject, Camera {
   }
 
   func captureToFile(completion: @escaping (String?, FlutterError?) -> Void) {
+    let captureRequestTime = ProcessInfo.processInfo.systemUptime
     let isHEVCCodecAvailable = capturePhotoOutput.availablePhotoCodecTypes.contains(.hevc)
     let isHEIF = fileFormat == .heif && isHEVCCodecAvailable
     let settings = isHEIF
@@ -757,6 +858,12 @@ final class DefaultCamera: NSObject, Camera {
           self?.inProgressSavePhotoDelegates.removeValue(forKey: settings.uniqueID)
         }
 
+        let fileReadyLatency = ProcessInfo.processInfo.systemUptime - captureRequestTime
+        os_log(
+          "Photo save callback after %{public}.3f sec (not exposure time)",
+          log: .default,
+          type: .debug,
+          fileReadyLatency)
         if let error = error {
           completion(nil, DefaultCamera.flutterErrorFromNSError(error as NSError))
         } else {
@@ -771,6 +878,16 @@ final class DefaultCamera: NSObject, Camera {
         == captureSessionQueueSpecificValue,
       "save photo delegate references must be updated on the capture session queue")
     inProgressSavePhotoDelegates[settings.uniqueID] = savePhotoDelegate
+    if #available(iOS 16.0, *) {
+      os_log(
+        "Photo capture requested at %{public}d x %{public}d",
+        log: .default,
+        type: .debug,
+        settings.maxPhotoDimensions.width,
+        settings.maxPhotoDimensions.height)
+    } else {
+      os_log("High resolution photo capture requested", log: .default, type: .debug)
+    }
     capturePhotoOutput.capturePhoto(with: settings, delegate: savePhotoDelegate)
   }
 
@@ -1156,6 +1273,7 @@ final class DefaultCamera: NSObject, Camera {
     }
     videoCaptureSession.addConnection(newConnection)
     videoCaptureSession.commitConfiguration()
+    configureMaximumPhotoDimensions()
 
     completion(nil)
   }
@@ -1226,6 +1344,13 @@ final class DefaultCamera: NSObject, Camera {
 
         pixelBufferSynchronizationQueue.sync {
           latestPixelBuffer = newBuffer
+        }
+        if let start = previewStartTime {
+          previewStartTime = nil
+          os_log(
+            "First preview buffer %ld x %ld after %.3f sec", type: .debug,
+            CVPixelBufferGetWidth(newBuffer), CVPixelBufferGetHeight(newBuffer),
+            ProcessInfo.processInfo.systemUptime - start)
         }
 
         onFrameAvailable?()

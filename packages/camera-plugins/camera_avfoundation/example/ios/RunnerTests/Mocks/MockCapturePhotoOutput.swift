@@ -18,9 +18,7 @@ final class MockCapturePhotoOutput: NSObject, CapturePhotoOutput {
   var availablePhotoCodecTypes: [AVVideoCodecType] = []
   var isHighResolutionCaptureEnabled = false
   var supportedFlashModes: [AVCaptureDevice.FlashMode] = []
-  @available(iOS 17.0, *)
   var isZeroShutterLagSupported = false
-  @available(iOS 17.0, *)
   var isZeroShutterLagEnabled = false
 
   // Stub that is called when the corresponding public method is called.

@@ -108,6 +108,7 @@ typedef NS_ENUM(NSUInteger, FCPPlatformImageFileFormat) {
 typedef NS_ENUM(NSUInteger, FCPPlatformImageFormatGroup) {
   FCPPlatformImageFormatGroupBgra8888 = 0,
   FCPPlatformImageFormatGroupYuv420 = 1,
+  FCPPlatformImageFormatGroupJpeg = 2,
 };
 
 /// Wrapper for FCPPlatformImageFormatGroup to allow for nullability.

@@ -19,6 +19,8 @@ protocol CaptureDeviceFormat: NSObjectProtocol {
   var avFormat: AVCaptureDevice.Format { get }
 
   var formatDescription: CMFormatDescription { get }
+  @available(iOS 16.0, *)
+  var supportedMaxPhotoDimensions: [CMVideoDimensions] { get }
   var flutterVideoSupportedFrameRateRanges: [FrameRateRange] { get }
 }
 

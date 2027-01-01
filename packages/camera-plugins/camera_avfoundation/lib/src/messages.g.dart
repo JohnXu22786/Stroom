@@ -91,7 +91,7 @@ enum PlatformFocusMode { auto, locked }
 /// Pigeon version of ImageFileFormat.
 enum PlatformImageFileFormat { jpeg, heif }
 
-enum PlatformImageFormatGroup { bgra8888, yuv420 }
+enum PlatformImageFormatGroup { bgra8888, yuv420, jpeg }
 
 enum PlatformResolutionPreset { low, medium, high, veryHigh, ultraHigh, max }
 

@@ -299,6 +299,7 @@ extension CameraPlugin: FCPCameraApi {
     guard let camera = camera else { return }
 
     camera.videoFormat = getPixelFormat(for: imageFormat)
+    if imageFormat == .jpeg { camera.preparePhotoPreview() }
 
     camera.onFrameAvailable = { [weak self] in
       guard let camera = self?.camera else { return }

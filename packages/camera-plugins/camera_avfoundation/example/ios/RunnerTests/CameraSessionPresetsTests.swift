@@ -14,6 +14,37 @@ import XCTest
 
 /// Includes test cases related to resolution presets setting operations for FLTCam class.
 final class CameraSessionPresetsTests: XCTestCase {
+  private func photoFormat(_ width: Int32, _ height: Int32, stillWidth: Int32)
+    -> MockCaptureDeviceFormat
+  {
+    let format = MockCaptureDeviceFormat(width: width, height: height)
+    format.supportedMaxPhotoDimensions = [
+      CMVideoDimensions(width: stillWidth, height: stillWidth / 4 * 3),
+      CMVideoDimensions(width: 640, height: 480),
+    ]
+    format.flutterVideoSupportedFrameRateRanges = [
+      MockFrameRateRange(minFrameRate: 5, maxFrameRate: 30)
+    ]
+    return format
+  }
+
+  @available(iOS 16.0, *)
+  func testPhotoPreviewPrefersLargeStillOverSmallerBuffer() {
+    let hd = photoFormat(1280, 720, stillWidth: 4032)
+    let best = photoFormat(4032, 3024, stillWidth: 8064)
+    let smaller = photoFormat(1280, 960, stillWidth: 4032)
+    let selected = DefaultCamera.photoPreviewFormat(from: [hd, smaller, best], current: hd)
+    XCTAssertTrue(selected === best)
+  }
+
+  @available(iOS 16.0, *)
+  func testPhotoPreviewKeepsHDWhenOnlyVGAOrLowerQualityStillsAvailable() {
+    let hd = photoFormat(1280, 720, stillWidth: 4032)
+    let vga = photoFormat(640, 480, stillWidth: 4032)
+    let smaller = photoFormat(1280, 960, stillWidth: 1920)
+    XCTAssertNil(DefaultCamera.photoPreviewFormat(from: [hd, smaller, vga], current: hd))
+  }
+
   func testResolutionPresetWithBestFormat_mustUpdateCaptureSessionPreset() {
     let expectedPreset = AVCaptureSession.Preset.inputPriority
     let presetExpectation = expectation(description: "Expected preset set")
