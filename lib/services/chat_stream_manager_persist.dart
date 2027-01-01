@@ -32,6 +32,8 @@ extension _ChatStreamManagerPersistExt on ChatStreamManager {
     s._isPersisting = true;
     final ref = _ref;
     if (ref == null) {
+      _logSafeWarning(StateError('conversation reference unavailable'),
+          OperationLogStage.writing);
       debugPrint('[ChatStreamManager] 定期持久化失败: _ref is null');
       s._isPersisting = false;
       return;
@@ -44,7 +46,7 @@ extension _ChatStreamManagerPersistExt on ChatStreamManager {
           );
       s.markStreamCheckpointPersisted(checkpoint);
     } catch (e) {
-      debugPrint('[ChatStreamManager] 定期持久化失败: $e');
+      _logSafeWarning(e, OperationLogStage.writing);
     } finally {
       s._isPersisting = false;
     }
@@ -78,10 +80,8 @@ extension _ChatStreamManagerPersistExt on ChatStreamManager {
               'hasToolCalls=${lastMsg?.toolCalls?.isNotEmpty ?? false}, '
               'hasReasoning=${lastMsg?.reasoningSections?.isNotEmpty ?? false}');
       return true;
-    } catch (e, s) {
-      try {
-        await AppLogService.error('ChatStreamManager', '保存消息失败', e, s);
-      } catch (_) {}
+    } catch (e, _) {
+      _logSafeWarning(e, OperationLogStage.writing);
       return false;
     }
   }

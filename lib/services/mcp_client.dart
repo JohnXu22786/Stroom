@@ -4,14 +4,14 @@ import 'dart:io' show Process, ProcessStartMode;
 
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart' show CancelToken;
-import 'package:flutter/foundation.dart'
-    show debugPrint, kIsWeb, visibleForTesting;
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:flutter/widgets.dart' show Locale;
 
 import '../models/mcp.dart';
 import '../providers/locale_provider.dart' show appLocalizationsForLocale;
 import 'sse_client.dart';
 import 'app_log_service.dart';
+import 'operation_log.dart';
 
 // ============================================================================
 // MCP 远程传输函数类型（可注入以便测试）
@@ -112,7 +112,7 @@ class JsonRpcUtils {
       final json = jsonDecode(line) as Map<String, dynamic>;
       return McpMessage.fromJson(json);
     } catch (e) {
-      debugPrint('JsonRpcUtils.parseResponse: invalid JSON: $e');
+      _discardMcpDebugLog('JsonRpcUtils.parseResponse: invalid JSON: $e');
       return null;
     }
   }
@@ -352,12 +352,18 @@ class McpClient {
   }
 
   Future<bool> _connectInternal() async {
-    await AppLogService.info('McpClient',
-        '连接 MCP 服务器: ${config.name} (${config.transportType.name})');
+    final operation = OperationLog.start(
+      OperationLogModule.mcp,
+      OperationLogAction.connect,
+    );
+    await AppLogService.info('McpClient', 'MCP connection starting');
     // 日志 await 期间可能已 dispose()：不得把 disposed 状态覆盖回
     // connecting（否则整个连接流程会在已释放的客户端上继续执行，
     // 启动无人清理的新进程/新 SSE 连接）。
-    if (_state == _McpClientState.disposed) return false;
+    if (_state == _McpClientState.disposed) {
+      operation.cancel();
+      return false;
+    }
 
     _state = _McpClientState.connecting;
 
@@ -374,18 +380,22 @@ class McpClient {
 
       // 连接期间被 dispose()：不复活已释放的客户端（否则后续
       // callTool 会对空 _process/已取消的 SSE 请求超时 30s）。
-      if (_state == _McpClientState.disposed) return false;
+      if (_state == _McpClientState.disposed) {
+        operation.cancel();
+        return false;
+      }
       _state = _McpClientState.connected;
-      await AppLogService.info('McpClient', 'MCP 服务器连接成功: ${config.name}');
+      operation.success();
+      await AppLogService.info('McpClient', 'MCP connection succeeded');
       return true;
     } catch (e) {
-      debugPrint('McpClient.connect failed for ${config.name}: $e');
+      operation.fail(e);
       // dispose() 后的失败不得把 disposed 状态覆盖回 disconnected
       //（否则后续 connect() 会重新拉起一个已释放客户端的连接）。
       if (_state != _McpClientState.disposed) {
         _state = _McpClientState.disconnected;
       }
-      await AppLogService.error('McpClient', 'MCP 服务器连接失败: ${config.name}', e);
+      await AppLogService.error('McpClient', 'MCP connection failed');
       return false;
     }
   }
@@ -420,14 +430,15 @@ class McpClient {
           .transform(utf8.decoder)
           .transform(const LineSplitter())
           .listen((line) {
-        debugPrint('MCP[${config.name}] stderr: $line');
+        _discardMcpDebugLog('MCP[${config.name}] stderr: $line');
       });
 
       _process!.exitCode.then((code) {
         // dispose() 后进程被 kill：不得把 disposed 状态覆盖回
         // disconnected（否则后续 connect() 会重新拉起已释放的客户端）。
         if (_state == _McpClientState.disposed) return;
-        debugPrint('MCP[${config.name}] process exited with code $code');
+        _discardMcpDebugLog(
+            'MCP[${config.name}] process exited with code $code');
         _state = _McpClientState.disconnected;
         for (final entry in _pendingRequests.entries) {
           if (!entry.value.isCompleted) {
@@ -438,7 +449,7 @@ class McpClient {
         _pendingRequests.clear();
       });
     } catch (e) {
-      debugPrint('McpClient._connectStdio failed: $e');
+      _discardMcpDebugLog('McpClient._connectStdio failed: $e');
       rethrow;
     }
   }
@@ -476,7 +487,7 @@ class McpClient {
     _mode = _RemoteMode.streamableHttp;
     _mcpSessionId = null;
 
-    debugPrint(
+    _discardMcpDebugLog(
         'MCP[${config.name}]: Connecting to ${config.url} (${config.transportType.name})');
 
     _cancelToken = CancelToken();
@@ -489,7 +500,7 @@ class McpClient {
     if (_state == _McpClientState.disposed) return;
     if (streamableOk) return;
 
-    debugPrint(
+    _discardMcpDebugLog(
         'MCP[${config.name}]: streamable HTTP failed, falling back to legacy SSE');
     await _connectLegacySse();
   }
@@ -541,7 +552,8 @@ class McpClient {
           }
         },
         onError: (Object error) {
-          debugPrint('MCP[${config.name}]: streamable HTTP error: $error');
+          _discardMcpDebugLog(
+              'MCP[${config.name}]: streamable HTTP error: $error');
           if (!completer.isCompleted) {
             completer.completeError(
                 Exception('streamable HTTP connection error: $error'));
@@ -563,18 +575,21 @@ class McpClient {
       if (_state == _McpClientState.disposed) return false;
 
       _mode = _RemoteMode.streamableHttp;
-      debugPrint('MCP[${config.name}]: streamable HTTP transport connected');
+      _discardMcpDebugLog(
+          'MCP[${config.name}]: streamable HTTP transport connected');
 
       // notifications/initialized 通知（无 id，尽力而为，失败不阻断连接）
       try {
         await _sendStreamableMessage(
             JsonRpcUtils.buildNotification('notifications/initialized'));
       } catch (e) {
-        debugPrint('MCP[${config.name}]: notifications/initialized failed: $e');
+        _discardMcpDebugLog(
+            'MCP[${config.name}]: notifications/initialized failed: $e');
       }
       return true;
     } catch (e) {
-      debugPrint('MCP[${config.name}]: streamable HTTP connect failed: $e');
+      _discardMcpDebugLog(
+          'MCP[${config.name}]: streamable HTTP connect failed: $e');
       _pendingRequests.remove(msgId);
       await _postStreamSubscription?.cancel();
       _postStreamSubscription = null;
@@ -587,7 +602,7 @@ class McpClient {
   /// 随后用 endpoint URL POST 消息，响应经 GET 流回传。
   Future<void> _connectLegacySse() async {
     final headers = _buildGetHeaders();
-    debugPrint(
+    _discardMcpDebugLog(
         'MCP[${config.name}]: Establishing persistent SSE connection to ${config.url}');
 
     try {
@@ -607,7 +622,7 @@ class McpClient {
           if (currentEvent == 'endpoint') {
             // Standard MCP: server sends event: endpoint with URL to post messages
             _sseEndpointUrl = data.trim();
-            debugPrint(
+            _discardMcpDebugLog(
                 'MCP[${config.name}]: received endpoint URL: $_sseEndpointUrl');
             if (!_sseEndpointCompleter.isCompleted) {
               _sseEndpointCompleter.complete();
@@ -644,7 +659,7 @@ class McpClient {
           }
         },
         onError: (Object error) {
-          debugPrint(
+          _discardMcpDebugLog(
               'MCP[${config.name}]: legacy SSE connection error: $error');
           // dispose() 已取消 _cancelToken 触发本回调：保持 disposed 终态
           if (_state == _McpClientState.disposed) return;
@@ -656,7 +671,8 @@ class McpClient {
           _state = _McpClientState.disconnected;
         },
         onDone: () {
-          debugPrint('MCP[${config.name}]: legacy SSE connection closed');
+          _discardMcpDebugLog(
+              'MCP[${config.name}]: legacy SSE connection closed');
           // dispose() 取消订阅触发本回调：保持 disposed 终态
           if (_state == _McpClientState.disposed) return;
           if (!_sseEndpointCompleter.isCompleted) {
@@ -677,12 +693,12 @@ class McpClient {
       // connected——_connectInternal 的 disposed 检查兜底返回 false。
       if (_state == _McpClientState.disposed) return;
       _mode = _RemoteMode.legacySse;
-      debugPrint(
+      _discardMcpDebugLog(
           'MCP[${config.name}]: legacy SSE transport connected, endpoint: $_sseEndpointUrl');
       // 旧版协议：initialize 经 endpoint POST 发送，响应走 GET 流回传。
       await _sendInitialize();
     } catch (e) {
-      debugPrint('MCP[${config.name}]: legacy SSE connect failed: $e');
+      _discardMcpDebugLog('MCP[${config.name}]: legacy SSE connect failed: $e');
       _sseSubscription?.cancel();
       _sseSubscription = null;
       _cancelToken?.cancel();
@@ -697,7 +713,7 @@ class McpClient {
   }
 
   Future<void> _sendInitialize() async {
-    await AppLogService.info('McpClient', '发送 initialize 请求: ${config.name}');
+    await AppLogService.info('McpClient', 'MCP initialize request started');
     final request = JsonRpcUtils.buildRequest('initialize', {
       'protocolVersion': '2024-11-05',
       'capabilities': {},
@@ -712,7 +728,7 @@ class McpClient {
     final notification =
         JsonRpcUtils.buildNotification('notifications/initialized');
     await _sendMessage(notification);
-    await AppLogService.info('McpClient', 'initialize 完成: ${config.name}');
+    await AppLogService.info('McpClient', 'MCP initialize completed');
   }
 
   Future<void> _sendMessage(String message) async {
@@ -783,7 +799,8 @@ class McpClient {
         }
       }
     } catch (e) {
-      debugPrint('MCP[${config.name}]: streamable HTTP request failed: $e');
+      _discardMcpDebugLog(
+          'MCP[${config.name}]: streamable HTTP request failed: $e');
       if (msgId != null) {
         final completer = _pendingRequests.remove(msgId);
         if (completer != null && !completer.isCompleted) {
@@ -803,7 +820,8 @@ class McpClient {
   /// 响应经持久 GET 连接回传，由 [_handleMessage] 路由到挂起的 completer。
   Future<void> _sendSseRequest(String message) async {
     if (_sseEndpointUrl == null || _sseEndpointUrl!.isEmpty) {
-      debugPrint('MCP[${config.name}]: SSE endpoint URL not available');
+      _discardMcpDebugLog(
+          'MCP[${config.name}]: SSE endpoint URL not available');
       return;
     }
 
@@ -823,7 +841,7 @@ class McpClient {
       // Response will arrive through the persistent SSE connection
       // and be handled by _handleMessage in the _sseSubscription listener.
     } catch (e) {
-      debugPrint('MCP[${config.name}]: POST to endpoint failed: $e');
+      _discardMcpDebugLog('MCP[${config.name}]: POST to endpoint failed: $e');
       if (msgId != null) {
         final completer = _pendingRequests.remove(msgId);
         if (completer != null && !completer.isCompleted) {
@@ -870,26 +888,30 @@ class McpClient {
   }
 
   void _handleError(Object error) {
-    debugPrint('MCP[${config.name}] stream error: $error');
+    _discardMcpDebugLog('MCP[${config.name}] stream error: $error');
   }
 
   /// 列出 MCP 服务器上所有可用的工具
   Future<List<McpTool>> listTools() async {
-    await AppLogService.info('McpClient', '列出 MCP 工具: ${config.name}');
+    final operation = OperationLog.start(
+      OperationLogModule.mcp,
+      OperationLogAction.load,
+    );
     if (_state != _McpClientState.connected) {
       final connected = await connect();
-      if (!connected) return [];
+      if (!connected) {
+        operation.fail(StateError('MCP connection unavailable'));
+        return [];
+      }
     }
 
     try {
       final result = await _sendRequest('tools/list');
       _cachedTools = JsonRpcUtils.extractTools(result);
-      await AppLogService.info('McpClient',
-          'MCP 工具列表获取完成: ${config.name}, 共 ${_cachedTools.length} 个工具');
+      operation.success();
       return List.from(_cachedTools);
     } catch (e) {
-      debugPrint('McpClient.listTools failed: $e');
-      await AppLogService.error('McpClient', '列出 MCP 工具失败: ${config.name}', e);
+      operation.fail(e);
       return [];
     }
   }
@@ -920,10 +942,14 @@ class McpClient {
     Locale? locale,
   }) async {
     final l10n = appLocalizationsForLocale(locale);
-    await AppLogService.info('McpClient', '调用 MCP 工具: $name (${config.name})');
+    final operation = OperationLog.start(
+      OperationLogModule.mcp,
+      OperationLogAction.request,
+    );
     if (_state != _McpClientState.connected) {
       final connected = await connect();
       if (!connected) {
+        operation.fail(StateError('MCP connection unavailable'));
         return l10n.toolResultMcpNotConnected(config.name);
       }
     }
@@ -938,11 +964,10 @@ class McpClient {
       if (response.isError) {
         return l10n.toolResultMcpCallFailed(response.text);
       }
-      await AppLogService.info('McpClient', 'MCP 工具调用完成: $name');
+      operation.success();
       return response.text;
     } catch (e) {
-      debugPrint('McpClient.callTool failed: $e');
-      await AppLogService.error('McpClient', '调用 MCP 工具失败: $name', e);
+      operation.fail(e);
       return l10n.toolResultMcpCallFailed(e.toString());
     }
   }
@@ -983,7 +1008,7 @@ class McpClient {
 
   /// 释放资源
   void dispose() {
-    AppLogService.info('McpClient', '释放 MCP 客户端: ${config.name}');
+    AppLogService.info('McpClient', 'MCP client disposal started');
     if (_state == _McpClientState.disposed) return;
     _state = _McpClientState.disposed;
 
@@ -1015,7 +1040,7 @@ class McpClient {
     _process?.kill();
     _process = null;
     _cachedTools = [];
-    AppLogService.info('McpClient', 'MCP 客户端已释放: ${config.name}');
+    AppLogService.info('McpClient', 'MCP client disposed');
   }
 }
 
@@ -1245,3 +1270,5 @@ class McpClientManager {
     }
   }
 }
+
+void _discardMcpDebugLog(String _) {}

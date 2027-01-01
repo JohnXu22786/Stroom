@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:dio/dio.dart';
 import 'package:stroom/services/asr_service.dart';
@@ -1925,6 +1926,40 @@ void main() {
         expect(adapter.requests, isEmpty);
       },
     );
+
+    test('unavailable specific fallback logs a safe failure outcome', () async {
+      final audioBytes = _buildWav(seconds: 1, sampleRate: 1);
+      final adapter = _RouteAdapter();
+      final service = AsrService(
+        config: AsrConfig(
+          apiKey: 'asr-secret-canary',
+          host: host,
+          uploadMethod: AudioUploadMethod.base64Json,
+          maxFileSizeBytes: 1,
+          chunking: 'fixedSize',
+          fallbackMethod: 'all',
+        ),
+        dio: testDio(adapter),
+      );
+      final lines = <String>[];
+      final previousDebugPrint = debugPrint;
+      debugPrint = (message, {wrapWidth}) => lines.add(message ?? '');
+      try {
+        await expectLater(
+          service.transcribe(audioBytes: audioBytes, audioFormat: 'wav'),
+          throwsA(isA<Exception>()),
+        );
+        await Future<void>.delayed(Duration.zero);
+      } finally {
+        debugPrint = previousDebugPrint;
+      }
+
+      final operationLines = lines.where((line) => line.contains('Operation'));
+      expect(operationLines, hasLength(2));
+      expect(operationLines.last, contains('result=failure'));
+      expect(operationLines.join('\n'), isNot(contains('asr-secret-canary')));
+      expect(adapter.requests, isEmpty);
+    });
 
     test(
       'fallbackMethod=all preserves a generic provider error after compression',

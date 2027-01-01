@@ -5,13 +5,52 @@ import 'dart:io' show IOException;
 import 'app_log_service.dart';
 
 /// Safe module names that may be written by [OperationLog].
-enum OperationLogModule { backup, assistant, attachment, taskFlow, storage }
+enum OperationLogModule {
+  backup,
+  assistant,
+  attachment,
+  taskFlow,
+  storage,
+  update,
+  notification,
+  browser,
+  chat,
+  mcp,
+  ocr,
+  asr,
+}
 
 /// Safe operation names that may be written by [OperationLog].
-enum OperationLogAction { export, import, restore, save, load, delete, process }
+enum OperationLogAction {
+  export,
+  import,
+  restore,
+  save,
+  load,
+  delete,
+  process,
+  check,
+  download,
+  deliver,
+  request,
+  connect,
+  transcribe,
+  recognize,
+}
 
 /// Safe intermediate stage names that may be written by [OperationLog].
-enum OperationLogStage { preparing, copying, retry, validating, writing }
+enum OperationLogStage {
+  preparing,
+  copying,
+  retry,
+  validating,
+  writing,
+  cleanup,
+  fallback,
+  partial,
+  transport,
+  cancelling,
+}
 
 /// Small, privacy-safe operation lifecycle logging built on [AppLogService].
 ///

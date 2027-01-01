@@ -34,7 +34,6 @@ extension ChatServiceStreamingExt on ChatService {
     late final StreamController<String> controller;
     controller = StreamController<String>(
       onCancel: () {
-        debugPrint('ChatService: stream cancelled');
         cancelToken.cancel();
         if (identical(_cancelToken, cancelToken)) {
           _cancelToken = null;
@@ -175,7 +174,6 @@ extension ChatServiceStreamingExt on ChatService {
             if (identical(_cancelToken, cancelToken)) {
               _streamSubscription = null;
             }
-            debugPrint('ChatService stream error: $error');
             _lastResponseData = _provider?.lastResponseData;
             if (!controller.isClosed) {
               controller.addError(error);
@@ -490,7 +488,6 @@ extension ChatServiceStreamingExt on ChatService {
             onError: (Object error) {
               _streamSubscription = null;
               roundStreamError = error;
-              debugPrint('ChatService stream error: $error');
               _lastResponseData = _provider?.lastResponseData;
               if (!controller.isClosed) {
                 controller.addError(error);
@@ -574,7 +571,7 @@ extension ChatServiceStreamingExt on ChatService {
             } catch (e) {
               AppLogService.warning(
                 'ChatService',
-                '解析工具调用参数失败: $name, 参数: $rawArgs: $e',
+                'Tool call arguments could not be decoded',
               );
             }
 

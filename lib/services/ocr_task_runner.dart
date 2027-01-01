@@ -10,6 +10,7 @@ import '../utils/ocr_diagnostics.dart';
 import '../utils/text_manifest.dart';
 import 'ocr_result_saver.dart';
 import 'ocr_service.dart';
+import 'operation_log.dart';
 
 /// Owns one OCR submission, including its inputs, client and save destination.
 /// The page may disappear; only task cancellation or provider disposal stops it.
@@ -264,6 +265,10 @@ class OcrTaskRunner {
   }
 
   Future<void> _run() async {
+    final operation = OperationLog.start(
+      OperationLogModule.ocr,
+      OperationLogAction.process,
+    );
     final taskGeneration = _taskGeneration;
     if (taskGeneration == null) {
       cancel();
@@ -312,6 +317,7 @@ class OcrTaskRunner {
       );
       _checkActive();
       if (!result.isComplete) {
+        operation.warn(OperationLogStage.partial);
         final hasFailedPage = executionMode == OcrBatchMode.perImage &&
             notifier.state.any(
               (task) =>
@@ -343,7 +349,13 @@ class OcrTaskRunner {
       );
       _advance(4);
       await _resultSaver.saveResult(result.text, isComplete: result.isComplete);
+      operation.success();
     } catch (error) {
+      if (_cancelToken.isCancelled) {
+        operation.cancel();
+      } else {
+        operation.fail(error);
+      }
       // A removed/disposed task must never be recreated by late callbacks.
       if (!_cancelToken.isCancelled && _ownsTaskGeneration) {
         final task = notifier.taskById(taskId);

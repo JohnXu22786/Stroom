@@ -18,6 +18,7 @@ import 'package:permission_handler/permission_handler.dart';
 
 import '../l10n/app_localizations.dart';
 import '../providers/locale_provider.dart';
+import 'operation_log.dart';
 
 import '../widgets/constrained_text.dart';
 
@@ -111,7 +112,8 @@ class NotificationService {
         if (!await prefs.setBool(_inAppNotificationsEnabledKey, value)) {
           throw StateError('Failed to save in-app notification setting.');
         }
-      } catch (_) {
+      } catch (error) {
+        _logNotificationWarning(error, OperationLogStage.writing);
         if (previousValue == null) {
           await prefs.remove(_inAppNotificationsEnabledKey);
         } else {
@@ -167,9 +169,7 @@ class NotificationService {
         try {
           await handler(payload, false);
         } catch (error) {
-          debugPrint(
-            '[NotificationService] Could not persist a restored notice: $error',
-          );
+          _logNotificationWarning(error, OperationLogStage.writing);
         }
       }
     } finally {
@@ -218,8 +218,7 @@ class NotificationService {
         _pendingNotificationTap = null;
       }
     } catch (error) {
-      debugPrint(
-          '[NotificationService] Could not route notification tap: $error');
+      _logNotificationWarning(error, OperationLogStage.validating);
     } finally {
       _pendingTapDelivery = false;
       if (_pendingNotificationTap != null &&
@@ -290,7 +289,11 @@ class NotificationService {
       _initialized = true;
       debugPrint('[NotificationService] Initialized');
     } catch (e) {
-      debugPrint('[NotificationService] Initialization failed: $e');
+      final operation = OperationLog.start(
+        OperationLogModule.notification,
+        OperationLogAction.process,
+      );
+      operation.fail(e);
     }
   }
 
@@ -349,7 +352,8 @@ class NotificationService {
       if (!await prefs.setBool(_notificationsEnabledKey, value)) {
         throw StateError('Failed to save notification setting.');
       }
-    } catch (_) {
+    } catch (error) {
+      _logNotificationWarning(error, OperationLogStage.cleanup);
       if (previousValue == null) {
         await prefs.remove(_notificationsEnabledKey);
       } else {
@@ -400,7 +404,11 @@ class NotificationService {
 
       return false;
     } catch (e) {
-      debugPrint('[NotificationService] Permission request failed: $e');
+      final operation = OperationLog.start(
+        OperationLogModule.notification,
+        OperationLogAction.request,
+      );
+      operation.fail(e);
       return false;
     }
   }
@@ -539,14 +547,18 @@ class NotificationService {
       if (!_isNotificationTargetCurrent(source, targetId)) {
         try {
           await onNotificationTargetReplaced?.call(source, targetId);
-        } catch (_) {}
+        } catch (error) {
+          _logNotificationWarning(error, OperationLogStage.validating);
+        }
         await cancelSystemNotificationsForTarget(source, targetId);
         return;
       }
       if (!_isNotificationEventCurrent(source, targetId, isEventCurrent)) {
         try {
           await onNotificationEventDiscarded?.call(payload);
-        } catch (_) {}
+        } catch (error) {
+          _logNotificationWarning(error, OperationLogStage.validating);
+        }
         await cancelSystemNotificationForIdentity(source, eventId);
         return;
       }
@@ -557,7 +569,9 @@ class NotificationService {
           isTaskResultVisible?.call(source, targetId) == true) {
         try {
           await onNotificationTargetReplaced?.call(source, targetId);
-        } catch (_) {}
+        } catch (error) {
+          _logNotificationWarning(error, OperationLogStage.validating);
+        }
         await cancelSystemNotificationsForTarget(source, targetId);
         return;
       }
@@ -623,10 +637,7 @@ class NotificationService {
     try {
       await onNotificationTargetReplaced?.call(source, targetId);
     } catch (error) {
-      debugPrint(
-        '[NotificationService] Could not clear visible target notification: '
-        '$error',
-      );
+      _logNotificationWarning(error, OperationLogStage.validating);
     }
     await _cancelSystemNotificationsForTarget(source, targetId);
     return true;
@@ -649,10 +660,8 @@ class NotificationService {
     final delivery = _systemNotificationDeliveryQueue.then((_) => action());
     _systemNotificationDeliveryQueue = delivery.then<void>(
       (_) {},
-      onError: (Object error, StackTrace stackTrace) {
-        debugPrint(
-          '[NotificationService] System notification delivery failed: $error',
-        );
+      onError: (Object _, StackTrace __) {
+        // The delivery operation records a safe failure category.
       },
     );
     return delivery;
@@ -662,6 +671,10 @@ class NotificationService {
     NotificationPayload payload, {
     bool Function()? isEventCurrent,
   }) async {
+    final operation = OperationLog.start(
+      OperationLogModule.notification,
+      OperationLogAction.deliver,
+    );
     if (_plugin == null ||
         !_initialized ||
         !_isNotificationEventCurrent(
@@ -669,12 +682,14 @@ class NotificationService {
           payload.targetId,
           isEventCurrent,
         )) {
+      operation.cancel();
       return;
     }
     if (await _clearVisibleNotificationTarget(
       payload.source,
       payload.targetId,
     )) {
+      operation.cancel();
       return;
     }
 
@@ -788,7 +803,10 @@ class NotificationService {
           return true;
         },
       );
-      if (!claimed) return;
+      if (!claimed) {
+        operation.cancel();
+        return;
+      }
       final cancelledOldIds = <int>{};
       for (final oldId in {
         ...replacedNotificationIds,
@@ -808,16 +826,10 @@ class NotificationService {
               claimedNotificationId: notificationId,
               entriesToRestore: stillTrackedEntries,
             );
-          } catch (restoreError) {
-            debugPrint(
-              '[NotificationService] Failed to restore tray map after '
-              'cancellation error: $restoreError',
-            );
+          } catch (_) {
+            operation.warn(OperationLogStage.cleanup);
           }
-          debugPrint(
-            '[NotificationService] Failed to cancel system notification: '
-            '$error',
-          );
+          operation.fail(error);
           return;
         }
       }
@@ -830,12 +842,14 @@ class NotificationService {
           payload.source,
           payload.eventId,
         );
+        operation.cancel();
         return;
       }
       if (await _clearVisibleNotificationTarget(
         payload.source,
         payload.targetId,
       )) {
+        operation.cancel();
         return;
       }
       await _plugin!.show(
@@ -852,7 +866,9 @@ class NotificationService {
           'taskId': payload.taskId,
         }),
       );
+      operation.success();
     } catch (e) {
+      operation.fail(e);
       // A failed OS call must not permanently suppress a later retry.
       try {
         await _updateSystemNotificationEventMap<void>((eventIds) {
@@ -867,10 +883,16 @@ class NotificationService {
       } catch (_) {
         // Keep the original display error as the useful diagnostic.
       }
-      debugPrint(
-        '[NotificationService] Failed to show system notification: $e',
-      );
     }
+  }
+
+  void _logNotificationWarning(Object error, OperationLogStage stage) {
+    final operation = OperationLog.start(
+      OperationLogModule.notification,
+      OperationLogAction.process,
+    );
+    operation.warn(stage, error: error);
+    operation.success();
   }
 
   String _localizedSystemType(
@@ -976,10 +998,7 @@ class NotificationService {
         await plugin.cancel(id: id);
         cancelledIds.add(id);
       } catch (error) {
-        debugPrint(
-          '[NotificationService] Failed to cancel system notification $id: '
-          '$error',
-        );
+        _logNotificationWarning(error, OperationLogStage.cleanup);
       }
     }
     if (cancelledIds.isEmpty) return;
@@ -1164,8 +1183,8 @@ class NotificationService {
                 }
               }
             }
-          } catch (_) {
-            // A stale link map cannot block task notifications.
+          } catch (error) {
+            _logNotificationWarning(error, OperationLogStage.cleanup);
           }
         }
         final previousEventIds = Map<String, int>.of(eventIds);
