@@ -7,6 +7,7 @@ import 'package:visibility_detector/visibility_detector.dart';
 import '../../models/ocr_batch_execution.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers/background_task_provider.dart';
+import '../../providers/long_running_progress_provider.dart';
 import '../../providers/notification_provider.dart';
 import '../../services/notification_service.dart';
 import '../../providers/task_provider.dart';
@@ -105,6 +106,7 @@ class _BackgroundTaskCardState extends ConsumerState<BackgroundTaskCard> {
   set _expanded(bool value) => _viewState.expanded = value;
   double _visibleFraction = 0;
   final Key _visibilityKey = UniqueKey();
+  final Object _progressVisibilityOwner = Object();
   late ProviderContainer _providerContainer;
 
   void _scheduleVisibilitySync() {
@@ -131,6 +133,15 @@ class _BackgroundTaskCardState extends ConsumerState<BackgroundTaskCard> {
         NotificationSource.backgroundTask,
         task.id,
       );
+    }
+    if (task.type == BackgroundTaskType.asr) {
+      ref.read(longRunningProgressNotifierProvider.notifier).setHidden(
+            task.id,
+            task.status == TaskStatus.running &&
+                _expanded &&
+                _visibleFraction > 0,
+            owner: _progressVisibilityOwner,
+          );
     }
   }
 
@@ -179,6 +190,11 @@ class _BackgroundTaskCardState extends ConsumerState<BackgroundTaskCard> {
           taskId,
           visible: false,
         );
+        container.read(longRunningProgressNotifierProvider.notifier).setHidden(
+              taskId,
+              false,
+              owner: _progressVisibilityOwner,
+            );
       } catch (_) {
         // A test or app scope may dispose its provider container in the same
         // frame as the card; the container no longer has visible state then.
