@@ -1252,6 +1252,8 @@ void main() {
     final ballRect = tester.getRect(find.byIcon(Icons.notifications_active));
     await tester.tap(find.byIcon(Icons.notifications_active));
     await tester.pump();
+    // Tick the controller started by the post-frame callback before sampling.
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 180));
     final openingRect = tester
         .getRect(find.byKey(const ValueKey('notification-surface-morph')));
