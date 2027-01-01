@@ -7,6 +7,30 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:idb_shim/idb_browser.dart';
 import 'package:stroom/utils/directory_store.dart';
 
+class _WindowsStore extends DirectoryStore {
+  _WindowsStore(String path, {this.onRecheck})
+      : super.native('texts', documentsPath: path);
+
+  final void Function()? onRecheck;
+
+  @override
+  bool get needsNativeGuardRecheck {
+    onRecheck?.call();
+    return true;
+  }
+}
+
+final class _StablePrimaryStat extends IOOverrides {
+  _StablePrimaryStat(this.path, this.original);
+
+  final String path;
+  final FileStat original;
+
+  @override
+  Future<FileStat> stat(String path) async =>
+      path == this.path ? original : await super.stat(path);
+}
+
 void main() {
   late Directory base;
   late DirectoryStore store;
@@ -167,6 +191,75 @@ void main() {
       );
       expect(await primaryPath.readAsBytes(), [4, 5, 6, 7]);
       expect(await textPath.readAsBytes(), originalText);
+    });
+
+    test('Windows rejects a same-version primary edit before publication',
+        () async {
+      store = _WindowsStore(base.path);
+      final originalText = Uint8List.fromList([65]);
+      await store.write('track.wav', bytes);
+      await store.write('track.wav.txt', originalText);
+      final primary = File('${base.path}/texts/track.wav');
+      await primary.setLastModified(DateTime.utc(2024));
+      final original = await primary.stat();
+      final version = await store.version('track.wav');
+      final fingerprint = await store.fingerprint('track.wav');
+      final before = await store.version('track.wav.txt');
+      var checks = 0;
+
+      // Model Windows creation time even on hosts where ctime changes.
+      await expectLater(
+        IOOverrides.runWithIOOverrides(
+          () => store.edit(
+            'track.wav.txt',
+            Uint8List.fromList([66]),
+            source: 'track.wav.txt',
+            before: before,
+            prepare: (_) async {},
+            expectedBytes: originalText,
+            guardPath: 'track.wav',
+            guardVersion: version,
+            guardFingerprint: fingerprint,
+            afterPrimaryGuardCheck: () async {
+              if (++checks != 2) return;
+              await primary.writeAsBytes([3, 4]);
+              await primary.setLastModified(original.modified);
+            },
+          ),
+          _StablePrimaryStat(primary.path, original),
+        ),
+        throwsA(isA<DirectoryEntryUnavailable>()),
+      );
+      expect(checks, 2);
+      expect(await store.version('track.wav'), version);
+      expect(await primary.readAsBytes(), [3, 4]);
+      expect(await store.read('track.wav.txt'), originalText);
+    });
+
+    test('Windows preserves companion edits during the final guard recheck',
+        () async {
+      final text = File('${base.path}/texts/track.wav.txt');
+      store = _WindowsStore(base.path, onRecheck: () {
+        text.writeAsBytesSync([67]);
+      });
+      final originalText = Uint8List.fromList([65]);
+      await store.write('track.wav', bytes);
+      await store.write('track.wav.txt', originalText);
+      await expectLater(
+        store.edit(
+          'track.wav.txt',
+          Uint8List.fromList([66]),
+          source: 'track.wav.txt',
+          before: await store.version('track.wav.txt'),
+          prepare: (_) async {},
+          expectedBytes: originalText,
+          guardPath: 'track.wav',
+          guardVersion: await store.version('track.wav'),
+          guardFingerprint: await store.fingerprint('track.wav'),
+        ),
+        throwsA(isA<DirectoryEntryUnavailable>()),
+      );
+      expect(await text.readAsBytes(), [67]);
     });
 
     test('renamed edit preserves an intervening destination', () async {

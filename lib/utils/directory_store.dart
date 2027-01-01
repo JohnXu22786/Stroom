@@ -131,6 +131,8 @@ class DirectoryStore {
   bool get canReuseNativeProbes =>
       !Platform.isWindows || _watchedDirectories.containsKey(_directory);
 
+  bool get needsNativeGuardRecheck => Platform.isWindows;
+
   Stream<FileSystemEvent> _trackWindowsWatch(
       String directory, Stream<FileSystemEvent> events) async* {
     _invalidations.add((root: root, path: ''));
@@ -892,10 +894,18 @@ class DirectoryStore {
           return nativeChanged;
         }
 
-        Future<void> verify() async {
+        Future<void> verifyCompanion() async {
+          await verifyFile(
+            expected!.source,
+            expected.version,
+            expectedBytes,
+            expectedFingerprint,
+          );
+        }
+
+        Future<void> verify({bool publishing = false}) async {
           int? primaryChanged;
-          // Check the potentially large primary first. The companion text is
-          // the last content read before stage publishes the replacement.
+          // Check the potentially large primary before the companion.
           if (guardPath != null) {
             final version = guardVersion;
             if (version == null) throw StateError('Missing guard version');
@@ -907,15 +917,21 @@ class DirectoryStore {
             );
             await afterPrimaryGuardCheck?.call();
           }
-          if (expected != null) {
-            await verifyFile(
-              expected.source,
-              expected.version,
-              expectedBytes,
-              expectedFingerprint,
-            );
-          }
+          if (expected != null) await verifyCompanion();
           if (guardPath != null && primaryChanged != null) {
+            // Windows creation time can survive a same-size rewrite with
+            // restored mtime. Stream the guard again at publication only.
+            if (publishing && needsNativeGuardRecheck) {
+              await verifyFile(
+                guardPath,
+                guardVersion!,
+                guardBytes,
+                guardFingerprint,
+              );
+              // Keep the companion as the last content read even if the
+              // extra primary pass took long enough for another edit.
+              if (expected != null) await verifyCompanion();
+            }
             final latest = await FileStat.stat(s.local(guardPath));
             if (latest.type != FileSystemEntityType.file ||
                 latest.changed.microsecondsSinceEpoch != primaryChanged ||
@@ -986,7 +1002,7 @@ class DirectoryStore {
                 expectedBytes != null || expectedFingerprint != null,
             afterDestinationCheck: () async {
               await afterDestinationCheck?.call();
-              await verify();
+              await verify(publishing: true);
             },
             beforeStage: beforeStage,
           );
