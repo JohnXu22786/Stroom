@@ -63,7 +63,8 @@ void main() {
       await inbox.add(_payload(index));
     }
     container.read(notificationAnnouncementProvider.notifier).state++;
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 900));
 
     expect(container.read(notificationInboxProvider), hasLength(100));
     expect(find.text('100'), findsOneWidget);
