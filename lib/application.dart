@@ -121,8 +121,6 @@ class _ApplicationState extends ConsumerState<Application>
           final currentAttempt = current.updateAttemptId;
           if (attemptId.isEmpty ||
               version.isEmpty ||
-              (current.latestVersion != null &&
-                  current.latestVersion != version) ||
               (currentAttempt != null && currentAttempt != attemptId)) {
             continue;
           }

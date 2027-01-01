@@ -30,7 +30,7 @@ class _ReadyRestoreUpdateNotifier extends UpdateNotifier {
   Future<void> checkForUpdate({bool silent = false, bool manual = true}) async {
     state = const UpdateState(
       updateAvailable: true,
-      latestVersion: '0.2.14',
+      latestVersion: '0.2.15',
     );
   }
 
@@ -222,7 +222,7 @@ void main() {
 
   group('Application - Startup Update Check', () {
     testWidgets(
-        'startup restores a ready package before keeping its event for resume',
+        'startup restores a ready package even when a newer release exists',
         (tester) async {
       NotificationService().resetNotificationSettingQueueForTesting();
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
@@ -352,7 +352,7 @@ void main() {
       expect(container.read(updateProvider).updateAttemptId, 'cold-attempt');
       expect(container.read(updateProvider).downloadError, isNotNull);
       await tester.pump();
-      expect(find.text('更新下载失败'), findsAtLeastNWidgets(1));
+      expect(find.text('更新失败'), findsAtLeastNWidgets(1));
       expect(find.text('重试下载'), findsOneWidget);
     });
 
@@ -394,7 +394,7 @@ void main() {
       expect(await opening, isTrue);
       expect(container.read(updateProvider).updateAttemptId, 'offline-attempt');
       expect(container.read(updateProvider).downloadError, isNotNull);
-      expect(find.text('更新下载失败'), findsAtLeastNWidgets(1));
+      expect(find.text('更新失败'), findsAtLeastNWidgets(1));
       expect(find.text('重试下载'), findsOneWidget);
     });
 
