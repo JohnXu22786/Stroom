@@ -79,12 +79,20 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
       reasoningParamSelections: panelParamValues,
       reasoningParams: widget.reasoningParams,
       onReasoningToggle: (value) {
+        final toggle = widget.reasoningParams
+            .where((p) => p.isReasoningToggle)
+            .firstOrNull;
+        if (toggle != null)
+          widget.onParameterEdit?.call(toggle.paramName, {'enabled': value});
         ref.read(reasoningEnabledProvider.notifier).state = value;
         SharedPreferences.getInstance().then(
           (prefs) => prefs.setBool('reasoning_enabled', value),
         );
       },
       onReasoningEffortToggle: (value) {
+        if (effortParam != null)
+          widget.onParameterEdit
+              ?.call(effortParam.paramName, {'enabled': value});
         ref.read(reasoningEffortEnabledProvider.notifier).state = value;
         // Keep the active effort in sync with the toggle. The remembered
         // value is retained separately and restored only when still valid.
@@ -123,8 +131,6 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
             ref.read(reasoningEffortProvider.notifier).state = '';
           }
         }
-        // Effort toggle state is auto-persisted via the ref.listen in
-        // chat_page.dart's _persistCurrentReasoningSettings mechanism.
       },
       onReasoningParamChanged: (paramName, value) {
         final current = Map<String, String>.from(
@@ -168,7 +174,7 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
         };
     final storedCustomValues = ref.read(customParamValuesProvider);
     final customParamValues = Map<String, String>.from(
-      storedCustomValues ?? defaultValues(),
+      storedCustomValues ?? widget.resolvedCustomSelections ?? defaultValues(),
     );
     var normalizedJsonValues = false;
     for (final param in widget.customParams.where((p) => p.type == 'json')) {
@@ -194,6 +200,7 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
       reasoningParamSelections: ref.read(reasoningParamValuesProvider),
       reasoningParams: widget.reasoningParams,
       onReasoningParamChanged: (paramName, value) {
+        widget.onParameterEdit?.call(paramName, {'value': value});
         final current = Map<String, String>.from(
           ref.read(reasoningParamValuesProvider),
         );
@@ -204,6 +211,7 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
         );
       },
       onCustomParamToggle: (ReasoningParam param, enabled) {
+        widget.onParameterEdit?.call(param.paramName, {'enabled': enabled});
         final current = Map<String, String>.from(
           ref.read(reasoningParamValuesProvider),
         );
@@ -224,6 +232,7 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
       configuredCustomParams: widget.customParams,
       configuredCustomParamSelections: customParamValues,
       onConfiguredCustomParamChanged: (paramName, value) {
+        widget.onParameterEdit?.call(paramName, {'value': value});
         final current = Map<String, String>.from(
           ref.read(customParamValuesProvider) ?? customParamValues,
         );
@@ -231,6 +240,7 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
         ref.read(customParamValuesProvider.notifier).state = current;
       },
       onConfiguredCustomParamToggle: (param, enabled) {
+        widget.onParameterEdit?.call(param.paramName, {'enabled': enabled});
         if (param.paramName.trim().isEmpty) return;
         final current = Map<String, String>.from(
           ref.read(customParamValuesProvider) ?? customParamValues,

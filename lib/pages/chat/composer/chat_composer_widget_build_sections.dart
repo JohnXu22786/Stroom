@@ -87,7 +87,8 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
     // Custom params chip reflects both configured CustomParam values and
     // reasoning extras, which remain available in this same panel.
     // ═══════════════════════════════════════════════════════════
-    final customParamValues = ref.watch(customParamValuesProvider);
+    final customParamValues =
+        ref.watch(customParamValuesProvider) ?? widget.resolvedCustomSelections;
     final activeConfiguredCustomParamsCount = widget.customParams.where((
       param,
     ) {

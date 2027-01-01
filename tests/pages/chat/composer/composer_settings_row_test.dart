@@ -95,11 +95,9 @@ void main() {
           findsOneWidget,
         );
 
-        // The no-params hint should appear
-        expect(
-          find.textContaining('当前模型未配置自定义参数'),
-          findsOneWidget,
-        );
+        // Built-ins remain editable even without provider-specific fields.
+        expect(find.textContaining('temperature'), findsWidgets);
+        expect(find.textContaining('当前模型未配置自定义参数'), findsNothing);
       },
     );
   });

@@ -47,3 +47,9 @@ ResolvedLlmParameter resolveLlmParameter({
   }
   return result;
 }
+
+const standardEffortKeys = {
+  'reasoning_effort',
+  'reasoning.effort',
+  'output_config.effort'
+};

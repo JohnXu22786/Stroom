@@ -124,6 +124,8 @@ class ChatAdapter {
   String get endpointType => _cachedEndpointType;
 
   /// 当前缓存的模型配置（供上下文管理估算用）。
+  Map<String, dynamic> get providerParameters =>
+      _cachedProviderConfig?.typeConfig ?? const {};
   ModelConfig? get modelConfig => _cachedModelConfig;
 
   /// Custom parameters visible to the chat composer, with model entries

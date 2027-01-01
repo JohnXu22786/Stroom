@@ -5,6 +5,8 @@
 //   chat_page_infinite_scroll_test.dart
 //   chat_page_reasoning_init_test.dart
 import 'dart:convert';
+import 'package:stroom/pages/chat/composer/chat_composer_widget.dart';
+import 'package:stroom/services/chat_parameter_state.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -239,11 +241,10 @@ void main() {
       expect(container.read(reasoningEffortEnabledProvider), isFalse);
       expect(container.read(reasoningEffortProvider), isEmpty);
       expect(container.read(reasoningParamValuesProvider), {
-        'thinking': 'enabled',
+        'thinking': 'true',
       });
-      expect(container.read(customParamValuesProvider), {
-        'temperature': '0.25',
-      });
+      // A legacy model-wide snapshot is backed up, not a chat edit.
+      expect(container.read(customParamValuesProvider), isEmpty);
 
       await tester.tap(find.text('Model B | RenamedProvider'));
       await tester.pumpAndSettle();
@@ -309,7 +310,7 @@ void main() {
       await tester.tap(rows.at(1));
       await tester.pumpAndSettle();
       expect(container.read(reasoningEffortProvider), isEmpty);
-      expect(container.read(customParamValuesProvider), {'top_p': '0.5'});
+      expect(container.read(customParamValuesProvider), isEmpty);
       final finalSettings = jsonDecode(
         prefs.getString('per_model_chat_settings')!,
       ) as Map<String, dynamic>;
@@ -408,19 +409,22 @@ void main() {
           Conversation.fromMap(conversation.toMap()).lastUsedProviderConfigId,
           'config-secondary',
         );
-        container.read(reasoningEffortProvider.notifier).state = 'low';
+        final composersamemodel =
+            tester.widget<ChatComposerWidget>(find.byType(ChatComposerWidget));
+        composersamemodel.onParameterEdit!('top_p', {'enabled': false});
         await tester.pumpAndSettle();
         final prefs = await SharedPreferences.getInstance();
-        final settings = jsonDecode(
-          prefs.getString('per_model_chat_settings')!,
-        ) as Map<String, dynamic>;
+        final configId = 'config-secondary';
+        final sparsesamemodel = ChatParameterEdits()
+          ..load(prefs.getString('conversation_model_chat_settings'));
         expect(
-          settings[jsonEncode({
-            'providerConfigId': 'config-secondary',
-            'modelId': 'same-model',
-          })]['reasoningEffort'],
-          'low',
-        );
+            sparsesamemodel.read(
+                container.read(activeConversationIdProvider),
+                jsonEncode(
+                    {'providerConfigId': configId, 'modelId': 'same-model'})),
+            {
+              'top_p': {'enabled': false}
+            });
       },
     );
 
@@ -601,12 +605,11 @@ void main() {
         expect(find.text('beta | OpenAI'), findsOneWidget);
         expect(container.read(reasoningEnabledProvider), isTrue);
         expect(container.read(reasoningEffortProvider), 'high');
-        container.read(reasoningEffortProvider.notifier).state = 'low';
+        final composermodelb =
+            tester.widget<ChatComposerWidget>(find.byType(ChatComposerWidget));
+        composermodelb.onParameterEdit!('top_p', {'enabled': false});
         await tester.pumpAndSettle();
         final prefs = await SharedPreferences.getInstance();
-        final settings = jsonDecode(
-          prefs.getString('per_model_chat_settings')!,
-        ) as Map<String, dynamic>;
         final configId = container
             .read(providerEntriesProvider)
             .entries
@@ -614,20 +617,22 @@ void main() {
             .configs
             .single
             .id;
+        final sparsemodelb = ChatParameterEdits()
+          ..load(prefs.getString('conversation_model_chat_settings'));
         expect(
-          settings[jsonEncode(
-                  {'providerConfigId': configId, 'modelId': 'model-b'})]
-              ['reasoningEffort'],
-          'low',
-        );
+            sparsemodelb.read(
+                container.read(activeConversationIdProvider),
+                jsonEncode(
+                    {'providerConfigId': configId, 'modelId': 'model-b'})),
+            {
+              'top_p': {'enabled': false}
+            });
         expect(
-          settings,
-          isNot(
-            contains(
-              jsonEncode({'providerConfigId': configId, 'modelId': 'model-c'}),
-            ),
-          ),
-        );
+            sparsemodelb.read(
+                container.read(activeConversationIdProvider),
+                jsonEncode(
+                    {'providerConfigId': configId, 'modelId': 'model-c'})),
+            isEmpty);
         final identities = prefs
             .getStringList('model_order_identities')!
             .map((identity) => jsonDecode(identity) as Map<String, dynamic>)
@@ -660,25 +665,21 @@ void main() {
           container.read(conversationsProvider).single.lastUsedModelId,
           'model-c',
         );
-        container.read(reasoningEffortProvider.notifier).state = 'low';
+        final composermodelc =
+            tester.widget<ChatComposerWidget>(find.byType(ChatComposerWidget));
+        composermodelc.onParameterEdit!('top_p', {'enabled': false});
         await tester.pumpAndSettle();
-        final updatedSettings = jsonDecode(
-          prefs.getString('per_model_chat_settings')!,
-        ) as Map<String, dynamic>;
-        final updatedConfigId = container
-            .read(providerEntriesProvider)
-            .entries
-            .single
-            .configs
-            .single
-            .id;
+
+        final sparsemodelc = ChatParameterEdits()
+          ..load(prefs.getString('conversation_model_chat_settings'));
         expect(
-          updatedSettings[jsonEncode({
-            'providerConfigId': updatedConfigId,
-            'modelId': 'model-c',
-          })]['reasoningEffort'],
-          'low',
-        );
+            sparsemodelc.read(
+                container.read(activeConversationIdProvider),
+                jsonEncode(
+                    {'providerConfigId': configId, 'modelId': 'model-c'})),
+            {
+              'top_p': {'enabled': false}
+            });
       },
     );
 
@@ -786,22 +787,9 @@ void main() {
         expect(conv.lastUsedProviderName, 'OpenAI');
 
         final prefs = await SharedPreferences.getInstance();
-        final settings = jsonDecode(
-          prefs.getString('per_model_chat_settings')!,
-        ) as Map<String, dynamic>;
-        final configId = container
-            .read(providerEntriesProvider)
-            .entries
-            .single
-            .configs
-            .single
-            .id;
-        expect(
-          settings,
-          contains(
-            jsonEncode({'providerConfigId': configId, 'modelId': 'model-b'}),
-          ),
-        );
+        // Switching alone never creates a local override.
+        expect(prefs.getString('conversation_model_chat_settings'), isNull);
+        expect(prefs.getString('per_model_chat_settings'), isNull);
       },
     );
 
