@@ -32,6 +32,9 @@ Future<void> cleanupCameraPhotoFile(XFile file) =>
     camera_photo_file.deleteOwnedCameraPhoto(file.path);
 
 abstract interface class InlineCameraSession {
+  factory InlineCameraSession(CameraDescription description) =
+      _CameraControllerSession;
+
   bool get isBackCamera;
   bool get isInitialized;
   bool get isPreviewPortrait;
@@ -603,7 +606,7 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
   Size? _imageSize;
   Offset? _cropDragStart;
   bool _takingPicture = false;
-  Uint8List? _pendingStill;
+  InlineCameraPendingStill? _pendingStill;
   Uint8List? _capturedBytes;
   Uint8List? _cropTransitionSource;
   Rect? _cropTransitionRect;
@@ -638,9 +641,7 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
     final testFactory = widget.testCameraSessions;
     if (testFactory != null) return testFactory();
     final cameras = await availableCameras();
-    final sessions = cameras
-        .map((camera) => _CameraControllerSession(camera))
-        .toList();
+    final sessions = cameras.map(InlineCameraSession.new).toList();
     sessions.sort((a, b) {
       if (a.isBackCamera == b.isBackCamera) return 0;
       return a.isBackCamera ? -1 : 1;
@@ -806,19 +807,13 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
           }),
         );
       }
-      final nativePreviewSize = controller.previewSize;
-      final previewAspectWidth = nativePreviewSize == null
-          ? null
-          : (controller.isPreviewPortrait
-                    ? nativePreviewSize.height
-                    : nativePreviewSize.width)
-                .round();
-      final previewAspectHeight = nativePreviewSize == null
-          ? null
-          : (controller.isPreviewPortrait
-                    ? nativePreviewSize.width
-                    : nativePreviewSize.height)
-                .round();
+      final previewSize = _previewSize(controller);
+      final mirror = !controller.isBackCamera;
+      final sensorTurns = controller is _CameraControllerSession
+          ? controller.sensorTurns
+          : mirror
+          ? 3
+          : 1;
       final targetAspectRatio =
           MediaQuery.orientationOf(context) == Orientation.portrait
           ? 3 / 4
@@ -828,7 +823,16 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
       if (!mounted || _finishing || _finished) return;
       final original = await source.readAsBytes();
       if (!mounted || _finishing || _finished) return;
-      setState(() => _pendingStill = original);
+      setState(
+        () => _pendingStill = InlineCameraPendingStill(
+          key: const ValueKey('inline-camera-still'),
+          bytes: original,
+          targetAspectRatio: targetAspectRatio,
+          previewSize: previewSize,
+          mirror: mirror,
+          sensorTurns: sensorTurns,
+        ),
+      );
       timing.instant('Still bytes ready');
       final (bytes, imageSize) = await _applyCaptureOptions(
         original,
@@ -836,9 +840,10 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
         maxHeight: widget.maxHeight,
         imageQuality: widget.imageQuality,
         targetAspectRatio: targetAspectRatio,
-        previewAspectWidth: previewAspectWidth,
-        previewAspectHeight: previewAspectHeight,
-        mirrorHorizontally: !controller.isBackCamera,
+        previewAspectWidth: previewSize?.width.round(),
+        previewAspectHeight: previewSize?.height.round(),
+        mirrorHorizontally: mirror,
+        sensorTurns: sensorTurns,
         synchronousForTest: widget.testCameraSessions != null,
       );
       timing.instant('Frame processed');
@@ -1843,12 +1848,8 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
                           constraints.maxWidth,
                           constraints.maxHeight,
                         );
-                        final nativeSize = controller.previewSize;
-                        final previewSize = nativeSize == null
-                            ? viewport
-                            : controller.isPreviewPortrait
-                            ? Size(nativeSize.height, nativeSize.width)
-                            : nativeSize;
+                        final previewSize =
+                            _previewSize(controller) ?? viewport;
                         final fittedCrop = applyBoxFit(
                           BoxFit.cover,
                           previewSize,
@@ -2135,17 +2136,7 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
                           : () => setState(() => _expanded = !_expanded),
                     ),
                   ),
-                if (_pendingStill case final still?)
-                  Transform.flip(
-                    flipX: controller?.isBackCamera == false,
-                    child: Image.memory(
-                      still,
-                      key: const ValueKey('inline-camera-still'),
-                      fit: BoxFit.cover,
-                      cacheWidth: 720,
-                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                    ),
-                  ),
+                if (_pendingStill case final still?) still,
                 if (_takingPicture)
                   ColoredBox(
                     color: Colors.black38,
@@ -2780,6 +2771,7 @@ Future<(Uint8List, Size)> _applyCaptureOptions(
   int? previewAspectWidth,
   int? previewAspectHeight,
   bool mirrorHorizontally = false,
+  int? sensorTurns,
   bool synchronousForTest = false,
 }) async {
   (Uint8List, Size) process() => _applyCaptureOptionsSync(
@@ -2791,6 +2783,7 @@ Future<(Uint8List, Size)> _applyCaptureOptions(
     previewAspectWidth: previewAspectWidth,
     previewAspectHeight: previewAspectHeight,
     mirrorHorizontally: mirrorHorizontally,
+    sensorTurns: sensorTurns,
   );
   if (synchronousForTest || kIsWeb) return process();
   return Isolate.run(process);
@@ -2805,6 +2798,7 @@ Future<(Uint8List, Size)> _applyCaptureOptions(
   int? previewAspectWidth,
   int? previewAspectHeight,
   bool mirrorHorizontally = false,
+  int? sensorTurns,
 }) {
   final decoded = image.decodeImage(bytes);
   if (decoded == null) {
@@ -2815,7 +2809,18 @@ Future<(Uint8List, Size)> _applyCaptureOptions(
       (imageQuality != null && (imageQuality < 0 || imageQuality > 100))) {
     throw ArgumentError('Invalid image capture options.');
   }
-  final oriented = image.bakeOrientation(decoded);
+  // JPEG decoding already bakes EXIF. Only correct a remaining axis mismatch.
+  final upright = image.bakeOrientation(decoded);
+  final turns = _stillTurns(
+    Size(upright.width.toDouble(), upright.height.toDouble()),
+    previewAspectWidth == null || previewAspectHeight == null
+        ? null
+        : Size(previewAspectWidth.toDouble(), previewAspectHeight.toDouble()),
+    sensorTurns ?? (mirrorHorizontally ? 3 : 1),
+  );
+  final oriented = turns == 0
+      ? upright
+      : image.copyRotate(upright, angle: turns * 90);
   final previewFramed =
       previewAspectWidth == null || previewAspectHeight == null
       ? oriented
@@ -2889,6 +2894,7 @@ Uint8List applyInlineCameraFrame(
   int? previewAspectWidth,
   int? previewAspectHeight,
   bool mirrorHorizontally = false,
+  int? sensorTurns,
   double? maxWidth,
   double? maxHeight,
 }) => _applyCaptureOptionsSync(
@@ -2897,6 +2903,7 @@ Uint8List applyInlineCameraFrame(
   previewAspectWidth: previewAspectWidth,
   previewAspectHeight: previewAspectHeight,
   mirrorHorizontally: mirrorHorizontally,
+  sensorTurns: sensorTurns,
   maxWidth: maxWidth,
   maxHeight: maxHeight,
 ).$1;
@@ -2956,6 +2963,125 @@ image.Image _centerCropToAspect(
   );
 }
 
+@visibleForTesting
+class InlineCameraPendingStill extends StatelessWidget {
+  const InlineCameraPendingStill({
+    super.key,
+    required this.bytes,
+    required this.previewSize,
+    required this.targetAspectRatio,
+    required this.mirror,
+    required this.sensorTurns,
+  });
+
+  final Uint8List bytes;
+  final Size? previewSize;
+  final double targetAspectRatio;
+  final bool mirror;
+  final int sensorTurns;
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: Colors.black,
+    child: Center(
+      child: AspectRatio(
+        aspectRatio: targetAspectRatio,
+        child: Flow(
+          delegate: _PendingStillFit(previewSize, mirror, sensorTurns),
+          children: [
+            Image.memory(
+              bytes,
+              cacheWidth: 720,
+              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+Size? _previewSize(InlineCameraSession controller) {
+  final size = controller.previewSize;
+  return controller.isPreviewPortrait ? size?.flipped : size;
+}
+
+// Flutter decodes the pending image with EXIF applied. Use its natural size
+// to match the still processor without another full decode on the UI thread.
+class _PendingStillFit extends FlowDelegate {
+  _PendingStillFit(this.previewSize, this.mirror, this.sensorTurns);
+
+  final Size? previewSize;
+  final bool mirror;
+  final int sensorTurns;
+
+  @override
+  BoxConstraints getConstraintsForChild(int i, BoxConstraints constraints) =>
+      const BoxConstraints();
+
+  @override
+  void paintChildren(FlowPaintingContext context) {
+    final source = context.getChildSize(0)!;
+    if (source.isEmpty || context.size.isEmpty) return;
+    final preview = previewSize ?? context.size;
+    final turns = _stillTurns(source, previewSize, sensorTurns);
+    final oriented = turns.isOdd ? source.flipped : source;
+    final crop = applyBoxFit(BoxFit.cover, oriented, preview).source;
+    final visible = applyBoxFit(BoxFit.cover, crop, context.size).source;
+    final scale = context.size.width / visible.width;
+    context.paintChild(
+      0,
+      transform: Matrix4.identity()
+        ..translateByDouble(
+          context.size.width / 2,
+          context.size.height / 2,
+          0,
+          1,
+        )
+        ..scaleByDouble(mirror ? -scale : scale, scale, 1, 1)
+        ..rotateZ(turns * math.pi / 2)
+        ..translateByDouble(-source.width / 2, -source.height / 2, 0, 1),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_PendingStillFit oldDelegate) =>
+      previewSize != oldDelegate.previewSize ||
+      mirror != oldDelegate.mirror ||
+      sensorTurns != oldDelegate.sensorTurns;
+}
+
+int _stillTurns(Size source, Size? preview, int sensorTurns) {
+  if (preview == null ||
+      source.width == source.height ||
+      preview.width == preview.height ||
+      (source.width > source.height) == (preview.width > preview.height)) {
+    return 0;
+  }
+  return sensorTurns;
+}
+
+@visibleForTesting
+int inlineCameraSensorTurns(
+  CameraDescription camera,
+  DeviceOrientation orientation,
+) {
+  final sensor = camera.sensorOrientation ~/ 90;
+  final front = camera.lensDirection == CameraLensDirection.front;
+  // For landscape-native sensors portrait-up corresponds to a 90 degree
+  // display rotation. CameraX subtracts it for rear lenses and adds it for front.
+  final portraitTurns = sensor.isOdd ? sensor : (sensor + (front ? 1 : 3)) % 4;
+  // Landscape-left is display rotation 0 on landscape-native devices and
+  // 90 on portrait-native devices. Correct portrait-up pixels before mirroring.
+  final clockwiseLeft = sensor.isEven ? !front : front;
+  return switch (orientation) {
+    DeviceOrientation.portraitUp => portraitTurns,
+    DeviceOrientation.portraitDown => (portraitTurns + 2) % 4,
+    DeviceOrientation.landscapeLeft => clockwiseLeft ? 1 : 3,
+    DeviceOrientation.landscapeRight => clockwiseLeft ? 3 : 1,
+  };
+}
+
 class _CameraControllerSession implements InlineCameraSession {
   _CameraControllerSession(this._description);
 
@@ -2980,21 +3106,30 @@ class _CameraControllerSession implements InlineCameraSession {
   @override
   bool get isInitialized => _controller?.value.isInitialized == true;
 
+  DeviceOrientation get _previewOrientation {
+    final value = _controller?.value;
+    return value?.previewPauseOrientation ??
+        value?.lockedCaptureOrientation ??
+        value?.deviceOrientation ??
+        DeviceOrientation.portraitUp;
+  }
+
   @override
   bool get isPreviewPortrait {
-    final controller = _controller;
-    if (controller == null) return true;
-    final orientation =
-        controller.value.previewPauseOrientation ??
-        controller.value.lockedCaptureOrientation ??
-        controller.value.deviceOrientation;
+    final orientation = _previewOrientation;
     return orientation == DeviceOrientation.portraitUp ||
         orientation == DeviceOrientation.portraitDown;
   }
 
+  // Both CameraX and AVFoundation mirror their front preview textures.
   @override
   bool get frontPreviewAlreadyMirrored =>
-      !isBackCamera && defaultTargetPlatform == TargetPlatform.iOS;
+      _description.lensDirection == CameraLensDirection.front &&
+      (defaultTargetPlatform == TargetPlatform.iOS ||
+          defaultTargetPlatform == TargetPlatform.android);
+
+  int get sensorTurns =>
+      inlineCameraSensorTurns(_description, _previewOrientation);
 
   @override
   Listenable get previewChanges => _activeController;

@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
+import 'package:flutter/services.dart' show DeviceOrientation;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as image;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -51,6 +53,33 @@ Future<void> _pumpUntilEnabled(WidgetTester tester, Finder finder) async {
   }
   fail('Timed out waiting for $finder to enable');
 }
+
+image.Image _markedPhoto(bool portrait) {
+  final photo = image.Image(
+    width: portrait ? 120 : 160,
+    height: portrait ? 160 : 120,
+  );
+  for (final p in photo) {
+    if (p.x < (portrait ? 15 : 20) ||
+        p.x >= photo.width - (portrait ? 15 : 20) ||
+        p.y < (portrait ? 20 : 15) ||
+        p.y >= photo.height - (portrait ? 20 : 15)) {
+      continue;
+    }
+    final value =
+        40 +
+        (p.x < photo.width ~/ 2 ? 0 : 60) +
+        (p.y < photo.height ~/ 2 ? 0 : 120);
+    p.setRgb(value, value, value);
+  }
+  return photo;
+}
+
+List<int> _corners(image.Image photo) => [
+  for (final y in [5, photo.height - 6])
+    for (final x in [5, photo.width - 6])
+      (photo.getPixel(x, y).r / 10).round() * 10,
+];
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -222,6 +251,158 @@ void main() {
 
     expect(result.getPixel(0, 1).b, greaterThan(result.getPixel(0, 1).r));
     expect(result.getPixel(3, 1).r, greaterThan(result.getPixel(3, 1).b));
+  });
+
+  testWidgets('only a front lens supplies a mirrored Android preview', (
+    tester,
+  ) async {
+    for (final lens in CameraLensDirection.values) {
+      final session = InlineCameraSession(
+        CameraDescription(
+          name: 'camera',
+          lensDirection: lens,
+          sensorOrientation: 90,
+        ),
+      );
+      expect(
+        session.frontPreviewAlreadyMirrored,
+        lens == CameraLensDirection.front,
+      );
+    }
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  test('sideways sensor and EXIF photos preserve the visible corners', () {
+    for (final orientation in [
+      DeviceOrientation.portraitUp,
+      DeviceOrientation.landscapeLeft,
+      DeviceOrientation.landscapeRight,
+    ]) {
+      final portrait = orientation == DeviceOrientation.portraitUp;
+      final upright = _markedPhoto(portrait);
+      for (final (front, sensorAngle, portraitTurns) in [
+        (false, 90, 1),
+        (true, 270, 3),
+        (false, 0, 3),
+        (true, 0, 1),
+        (false, 180, 1),
+        (true, 180, 3),
+      ]) {
+        final description = CameraDescription(
+          name: 'camera',
+          lensDirection: front
+              ? CameraLensDirection.front
+              : CameraLensDirection.back,
+          sensorOrientation: sensorAngle,
+        );
+        // Landscape-left corresponds to display rotation 0 on a landscape-native
+        // device and 90 on a portrait-native device. Reverse for the front lens.
+        final displayAngle =
+            (sensorAngle % 180 == 0 ? 0 : 90) +
+            (orientation == DeviceOrientation.landscapeRight ? 180 : 0);
+        final raw = image.copyRotate(
+          upright,
+          angle: portrait
+              ? -90 * portraitTurns
+              : (front ? -displayAngle : displayAngle) - sensorAngle,
+        );
+        // Landscape captures may carry stale portrait-up EXIF or already
+        // have that rotation baked into their pixels.
+        for (final tagged in [false, true]) {
+          final photo = !portrait && !tagged
+              ? image.copyRotate(raw, angle: portraitTurns * 90)
+              : raw;
+          if (tagged) {
+            photo.exif.imageIfd.orientation = portraitTurns == 3 ? 8 : 6;
+          }
+          final result = image.decodeImage(
+            applyInlineCameraFrame(
+              image.encodeJpg(photo, quality: 100),
+              targetAspectRatio: portrait ? .75 : 4 / 3,
+              previewAspectWidth: portrait ? 9 : 16,
+              previewAspectHeight: portrait ? 16 : 9,
+              mirrorHorizontally: front,
+              sensorTurns: inlineCameraSensorTurns(description, orientation),
+            ),
+          )!;
+          expect((
+            result.width,
+            result.height,
+          ), portrait ? (90, 120) : (120, 90));
+          expect(
+            _corners(result),
+            front ? [100, 40, 220, 160] : [40, 100, 160, 220],
+          );
+        }
+      }
+    }
+  });
+
+  testWidgets('pending still shows the same preview corners', (tester) async {
+    for (final portrait in [true, false]) {
+      final upright = _markedPhoto(portrait);
+      final boundary = GlobalKey();
+      final size = portrait ? const Size(90, 120) : const Size(120, 90);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: portrait ? ThemeData.dark() : ThemeData.light(),
+          home: Center(
+            child: RepaintBoundary(
+              key: boundary,
+              child: SizedBox.fromSize(
+                size: size,
+                child: InlineCameraPendingStill(
+                  targetAspectRatio: size.aspectRatio,
+                  bytes: image.encodePng(image.copyRotate(upright, angle: 90)),
+                  previewSize: portrait ? const Size(9, 16) : const Size(16, 9),
+                  mirror: true,
+                  sensorTurns: 3,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.runAsync(() async {
+        await precacheImage(
+          tester.widget<Image>(find.byType(Image)).image,
+          boundary.currentContext!,
+        );
+      });
+      await tester.pump();
+      final render =
+          boundary.currentContext!.findRenderObject() as RenderRepaintBoundary;
+      final pixels = await tester.runAsync(() async {
+        final frame = await render.toImage();
+        final data = await frame.toByteData();
+        frame.dispose();
+        return image.Image.fromBytes(
+          width: size.width.toInt(),
+          height: size.height.toInt(),
+          bytes: data!.buffer,
+          numChannels: 4,
+        );
+      });
+      expect(_corners(pixels!), [100, 40, 220, 160]);
+
+      // Gallery and OCR can rotate the viewport before processing finishes.
+      final pending = tester.widget<InlineCameraPendingStill>(
+        find.byType(InlineCameraPendingStill),
+      );
+      await tester.pumpWidget(
+        Center(
+          child: SizedBox.fromSize(size: size.flipped, child: pending),
+        ),
+      );
+      final frame = tester.getRect(find.byType(Flow));
+      expect(
+        frame.size,
+        applyBoxFit(BoxFit.contain, size, size.flipped).destination,
+      );
+      expect(
+        frame.center,
+        tester.getCenter(find.byType(InlineCameraPendingStill)),
+      );
+    }
   });
 
   test('focus points account for preview crop and front mirroring', () {
