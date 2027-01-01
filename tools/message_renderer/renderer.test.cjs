@@ -480,6 +480,47 @@ test("prepend retains messages and search selects the requested occurrence", asy
   v.dom.window.close();
 });
 
+test("targeted search reports the current match visible after scrolling", async () => {
+  const v = await view();
+  const doc = v.dom.window.document;
+  const transcript = doc.getElementById("transcript");
+  transcript.getBoundingClientRect = () => ({ top: 10, bottom: 110 });
+  v.dom.window.HTMLElement.prototype.getBoundingClientRect = function () {
+    if (this.matches?.("mark.current"))
+      return this.dataset.scrolled === "yes"
+        ? { top: 40, bottom: 60 }
+        : { top: 180, bottom: 200 };
+    return { top: 10, bottom: 110 };
+  };
+  v.receive(
+    snapshot("a", [
+      message("long", [
+        {
+          type: "text",
+          text: `top target ${"middle response ".repeat(80)}bottom target`,
+        },
+      ]),
+    ]),
+  );
+  await wait();
+
+  for (const query of ["bottom target", "top target"]) {
+    v.receive({
+      type: "search",
+      session: "a",
+      query,
+      messageId: "long",
+      occurrence: 0,
+    });
+    await wait();
+    const result = v.events.filter((event) => event.type === "searchResults").at(-1);
+    assert.equal(result.matches[0].messageId, "long");
+    assert.equal(result.currentMatchVisible, true);
+    assert.equal(doc.querySelector("mark.current")?.dataset.scrolled, "yes");
+  }
+  v.dom.window.close();
+});
+
 test("older WebKit without Array.at still renders assistant Markdown", async () => {
   const v = await view({ legacy: true });
   v.receive(
