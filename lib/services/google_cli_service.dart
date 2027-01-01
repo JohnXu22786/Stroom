@@ -16,7 +16,9 @@ const googleCliModels = {'agy-cli': agyModels, 'gemini-cli': codeAssistModels};
 class GoogleCliService {
   final String? _executable;
   final String? _home;
-  const GoogleCliService() : _executable = null, _home = null;
+  const GoogleCliService()
+      : _executable = null,
+        _home = null;
   @visibleForTesting
   const GoogleCliService.forTesting(this._executable, this._home);
 
@@ -175,8 +177,7 @@ class GoogleCliService {
       }
       final args = <String>[];
       final bin = '$user/.local/bin';
-      final executable =
-          _executable ??
+      final executable = _executable ??
           (agy
               ? '$bin/agy${windows ? ".exe" : ""}'
               : '$bin/node${windows ? ".exe" : ""}');
@@ -319,9 +320,9 @@ Answer the final turn of the supplied JSON conversation. Follow its system and d
           utf8.encode(
             agy
                 ? '${jsonEncode({
-                    'event': 'user',
-                    'message': {'content': input},
-                  })}\n'
+                        'event': 'user',
+                        'message': {'content': input},
+                      })}\n'
                 : input,
           ),
         );
@@ -340,10 +341,11 @@ Answer the final turn of the supplied JSON conversation. Follow its system and d
         for (final line in const LineSplitter().convert(raw)) {
           final event = jsonDecode(line);
           if (event['step_update']?['tool_info'] != null) throw _error();
-          if (event case {
-            'event': 'result',
-            'result': {'status': 'SUCCESS', 'response': final String text},
-          }) {
+          if (event
+              case {
+                'event': 'result',
+                'result': {'status': 'SUCCESS', 'response': final String text},
+              }) {
             if (text.isNotEmpty) return text;
           }
         }

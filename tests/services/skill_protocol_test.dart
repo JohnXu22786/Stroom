@@ -81,7 +81,8 @@ void main() {
     }
   });
 
-  test('autonomous load_skill output replays from its private tool snapshot', () async {
+  test('autonomous load_skill output replays from its private tool snapshot',
+      () async {
     const snapshot =
         '<skill_content id="meeting" name="Meeting">\nTake notes privately.\n</skill_content>';
     final toolTurn = ChatMessage(

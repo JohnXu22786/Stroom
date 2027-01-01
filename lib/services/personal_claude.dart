@@ -91,17 +91,18 @@ class PersonalClaude extends PersonalOAuthExchange with PersonalSseAdapter {
           LlmUpstreamModel(
             id: model,
             upstreamModelId: model,
-            displayName: row['display_name'] is String
-                ? row['display_name']
-                : model,
+            displayName:
+                row['display_name'] is String ? row['display_name'] : model,
             capabilities: const {'chat': true, 'streaming': true},
           ),
         );
       }
       if (page['has_more'] != true) break;
       final cursor = page['last_id'];
-      if (cursor is! String || cursor.trim().isEmpty ||
-          !cursors.add(cursor) || cursors.length >= 100) {
+      if (cursor is! String ||
+          cursor.trim().isEmpty ||
+          !cursors.add(cursor) ||
+          cursors.length >= 100) {
         throw const LlmAccountConnectorException();
       }
       after = cursor;

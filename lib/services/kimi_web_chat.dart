@@ -79,17 +79,14 @@ abstract final class KimiWebChat {
       final content = message['content'];
       final text = switch (content) {
         String s => s,
-        List parts =>
-          parts
-              .map((part) {
-                if (part is Map &&
-                    const {'text', 'input_text'}.contains(part['type']) &&
-                    part['text'] is String) {
-                  return part['text'] as String;
-                }
-                throw const FormatException('Expected Kimi text');
-              })
-              .join('\n'),
+        List parts => parts.map((part) {
+            if (part is Map &&
+                const {'text', 'input_text'}.contains(part['type']) &&
+                part['text'] is String) {
+              return part['text'] as String;
+            }
+            throw const FormatException('Expected Kimi text');
+          }).join('\n'),
         _ => throw const FormatException('Expected Kimi text'),
       };
       if (text.trim().isEmpty) {

@@ -12,7 +12,8 @@ import 'package:web/web.dart' as web;
 
 void main() {
   test('default web cache revision matches renderer output settings', () {
-    expect(ScienceCache(store: ScienceStore('stroom-science-web-test')).revision,
+    expect(
+        ScienceCache(store: ScienceStore('stroom-science-web-test')).revision,
         'science-v1-1600');
   });
 

@@ -557,7 +557,8 @@ void main() {
     await tester.tap(find.byType(SwitchListTile));
     await tester.pumpAndSettle();
 
-    final scope = ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
+    final scope =
+        ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
     expect(scope.read(assistantProvider).first.remoteUpdatePolicy, 'notify');
     expect(tester.takeException(), isNull);
   });

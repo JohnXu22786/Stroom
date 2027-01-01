@@ -11,11 +11,19 @@ import 'llm_oauth_flow.dart';
 import 'qwenwork.dart';
 import 'llm_oauth_loopback.dart';
 
-const infCodeModels = ['deepseek-v4-pro', 'deepseek-v4-flash', 'qwen3.8-max',
-  'qwen3.7-plus', 'glm-5.2', 'kimi-k3', 'minimax-m3'];
+const infCodeModels = [
+  'deepseek-v4-pro',
+  'deepseek-v4-flash',
+  'qwen3.8-max',
+  'qwen3.7-plus',
+  'glm-5.2',
+  'kimi-k3',
+  'minimax-m3'
+];
 
 class CodexDeviceGrant {
-  static const clientId = String.fromEnvironment('STROOM_CODEX_DEVICE_CLIENT_ID',
+  static const clientId = String.fromEnvironment(
+      'STROOM_CODEX_DEVICE_CLIENT_ID',
       defaultValue: 'app_EMoamEEZ73f0CkXaXp7hrann');
   final String _id;
   final String userCode;
@@ -32,9 +40,14 @@ class InfCodeGrant {
   bool get inApp => _listener == null;
 
   bool handleRedirect(Uri uri) {
-    if (!inApp || uri.scheme != 'http' || uri.host != '127.0.0.1' ||
-        uri.port != 56124 || uri.path != '/callback') return false;
-    if (!_closed && !_redirect.isCompleted && DateTime.now().isBefore(expiresAt)) {
+    if (!inApp ||
+        uri.scheme != 'http' ||
+        uri.host != '127.0.0.1' ||
+        uri.port != 56124 ||
+        uri.path != '/callback') return false;
+    if (!_closed &&
+        !_redirect.isCompleted &&
+        DateTime.now().isBefore(expiresAt)) {
       _redirect.complete(uri);
     }
     return true;
@@ -46,20 +59,34 @@ class InfCodeGrant {
 
   static Future<InfCodeGrant> start({bool inApp = false}) async {
     final random = Random.secure();
-    final state = base64Url.encode(List.generate(32, (_) => random.nextInt(256)));
-    return InfCodeGrant._(inApp ? null : await LlmOAuthLoopback.bind('/callback', port: 56124), state);
+    final state =
+        base64Url.encode(List.generate(32, (_) => random.nextInt(256)));
+    return InfCodeGrant._(
+        inApp ? null : await LlmOAuthLoopback.bind('/callback', port: 56124),
+        state);
   }
 
   Uri get login => Uri.https('www.tokensinfinity.com', '/infcode/login', {
-    'loginType': '', 'type': 'editor', 'redirect': _listener?.redirectUri.toString() ?? 'http://127.0.0.1:56124/callback',
-    'scope': 'profile', 'state': _state, 'client_id': 'infcode',
-  });
+        'loginType': '',
+        'type': 'editor',
+        'redirect': _listener?.redirectUri.toString() ??
+            'http://127.0.0.1:56124/callback',
+        'scope': 'profile',
+        'state': _state,
+        'client_id': 'infcode',
+      });
 
   static String? callbackCode(Uri callback, String state) {
     final params = callback.queryParametersAll;
-    if (callback.scheme != 'http' || callback.userInfo.isNotEmpty || callback.origin != 'http://127.0.0.1:56124' || callback.path != '/callback' ||
-        callback.hasFragment || params.containsKey('error') || params['state']?.length != 1 ||
-        params['state']!.single != state || params['code']?.length != 1) return null;
+    if (callback.scheme != 'http' ||
+        callback.userInfo.isNotEmpty ||
+        callback.origin != 'http://127.0.0.1:56124' ||
+        callback.path != '/callback' ||
+        callback.hasFragment ||
+        params.containsKey('error') ||
+        params['state']?.length != 1 ||
+        params['state']!.single != state ||
+        params['code']?.length != 1) return null;
     final code = params['code']!.single.trim();
     return code.isEmpty ? null : code;
   }
@@ -83,9 +110,16 @@ class MiniMaxDeviceGrant {
   final DateTime expiresAt;
   final int _interval;
 
-  const MiniMaxDeviceGrant._(this._host, this._clientId, this._deviceCode,
-      this._verifier, this.userCode, this.verificationUri,
-      this.verificationUriComplete, this.expiresAt, this._interval);
+  const MiniMaxDeviceGrant._(
+      this._host,
+      this._clientId,
+      this._deviceCode,
+      this._verifier,
+      this.userCode,
+      this.verificationUri,
+      this.verificationUriComplete,
+      this.expiresAt,
+      this._interval);
 }
 
 class VibeAuthorization {
@@ -94,7 +128,8 @@ class VibeAuthorization {
   final Uri _poll;
   final String _verifier;
   final DateTime expiresAt;
-  const VibeAuthorization._(this._process, this.verificationUri, this._poll, this._verifier, this.expiresAt);
+  const VibeAuthorization._(this._process, this.verificationUri, this._poll,
+      this._verifier, this.expiresAt);
 }
 
 /// Exchanges one-use authorization codes and verifies provider identity data.
@@ -246,9 +281,11 @@ class LlmOAuthTokenClient {
             );
 
   Future<AmazonQDeviceGrant> startAmazonQDevice(Object? region,
-      {Object? startUrl, Object? oidcRegion, Object? socialProvider}) =>
-      AmazonQDeviceGrant.begin(_dio, region, startUrl: startUrl,
-          oidcRegion: oidcRegion, socialProvider: socialProvider);
+          {Object? startUrl, Object? oidcRegion, Object? socialProvider}) =>
+      AmazonQDeviceGrant.begin(_dio, region,
+          startUrl: startUrl,
+          oidcRegion: oidcRegion,
+          socialProvider: socialProvider);
 
   LlmCursorOAuthSession startCursorAuthorization() =>
       LlmCursorOAuthSession.create();
@@ -681,7 +718,8 @@ class LlmOAuthTokenClient {
       final response = await _dio.postUri<Object?>(
         Uri.https('auth.openai.com', '/api/accounts/deviceauth/usercode'),
         data: {'client_id': CodexDeviceGrant.clientId},
-        options: Options(followRedirects: false, responseType: ResponseType.json),
+        options:
+            Options(followRedirects: false, responseType: ResponseType.json),
       );
       final data = _jsonObject(response.data);
       final interval = int.tryParse(data['interval'].toString()) ?? 5;
@@ -698,14 +736,17 @@ class LlmOAuthTokenClient {
     }
   }
 
-  Future<Map<String, dynamic>> pollCodexDevice(CodexDeviceGrant grant, CancelToken cancel) async {
+  Future<Map<String, dynamic>> pollCodexDevice(
+      CodexDeviceGrant grant, CancelToken cancel) async {
     try {
       while (!cancel.isCancelled && DateTime.now().isBefore(grant.expiresAt)) {
         final response = await _dio.postUri<Object?>(
           Uri.https('auth.openai.com', '/api/accounts/deviceauth/token'),
           data: {'device_auth_id': grant._id, 'user_code': grant.userCode},
           cancelToken: cancel,
-          options: Options(followRedirects: false, responseType: ResponseType.plain,
+          options: Options(
+              followRedirects: false,
+              responseType: ResponseType.plain,
               validateStatus: (s) => s == 200 || s == 403 || s == 404),
         );
         if (response.statusCode != 200) {
@@ -715,14 +756,24 @@ class LlmOAuthTokenClient {
         if (!DateTime.now().isBefore(grant.expiresAt)) break;
         final data = _jsonObject(response.data);
         final verifier = _nonEmptyString(data['code_verifier'])!;
-        final challenge = base64Url.encode(sha256.convert(ascii.encode(verifier)).bytes).replaceAll('=', '');
-        if (challenge != data['code_challenge']) throw const LlmOAuthFlowException();
+        final challenge = base64Url
+            .encode(sha256.convert(ascii.encode(verifier)).bytes)
+            .replaceAll('=', '');
+        if (challenge != data['code_challenge'])
+          throw const LlmOAuthFlowException();
         final exchange = await _dio.postUri<Object?>(
-          Uri.https('auth.openai.com', '/oauth/token'), cancelToken: cancel,
-          data: {'grant_type': 'authorization_code', 'client_id': CodexDeviceGrant.clientId,
-            'code': _nonEmptyString(data['authorization_code'])!, 'code_verifier': verifier,
-            'redirect_uri': 'https://auth.openai.com/deviceauth/callback'},
-          options: Options(followRedirects: false, responseType: ResponseType.json,
+          Uri.https('auth.openai.com', '/oauth/token'),
+          cancelToken: cancel,
+          data: {
+            'grant_type': 'authorization_code',
+            'client_id': CodexDeviceGrant.clientId,
+            'code': _nonEmptyString(data['authorization_code'])!,
+            'code_verifier': verifier,
+            'redirect_uri': 'https://auth.openai.com/deviceauth/callback'
+          },
+          options: Options(
+              followRedirects: false,
+              responseType: ResponseType.json,
               contentType: Headers.formUrlEncodedContentType),
         );
         final token = _jsonObject(exchange.data);
@@ -730,17 +781,23 @@ class LlmOAuthTokenClient {
         // Routing metadata only. Authorization stays with the resource server.
         final parts = (bundle['access_token'] as String).split('.');
         if (parts.length != 3) throw const LlmOAuthFlowException();
-        final claims = _jsonObject(utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))));
+        final claims = _jsonObject(
+            utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))));
         final auth = claims['https://api.openai.com/auth'];
-        final account = auth is Map ? _nonEmptyString(auth['chatgpt_account_id']) : null;
+        final account =
+            auth is Map ? _nonEmptyString(auth['chatgpt_account_id']) : null;
         if (account == null || !RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(account)) {
           throw const LlmOAuthFlowException();
         }
         if (claims['exp'] is int) {
           bundle['expires_at'] = DateTime.fromMillisecondsSinceEpoch(
-              (claims['exp'] as int) * 1000, isUtc: true).toIso8601String();
+                  (claims['exp'] as int) * 1000,
+                  isUtc: true)
+              .toIso8601String();
         }
-        return bundle..['account_id'] = account..['client_id'] = CodexDeviceGrant.clientId;
+        return bundle
+          ..['account_id'] = account
+          ..['client_id'] = CodexDeviceGrant.clientId;
       }
     } catch (_) {
       if (cancel.isCancelled) throw cancel.cancelError!;
@@ -758,19 +815,25 @@ class LlmOAuthTokenClient {
       ]).timeout(grant.expiresAt.difference(DateTime.now()));
       final code = InfCodeGrant.callbackCode(callback, grant._state);
       await listener?.respond(accepted: code != null && !cancel.isCancelled);
-      if (code == null || cancel.isCancelled) throw const LlmOAuthFlowException();
+      if (code == null || cancel.isCancelled)
+        throw const LlmOAuthFlowException();
       final result = await _dio.postUri<Object?>(
         Uri.https('www.tokensinfinity.com', '/acode/v1/login_by_authcode'),
-        data: {'code': code}, cancelToken: cancel,
-        options: Options(followRedirects: false, responseType: ResponseType.json),
+        data: {'code': code},
+        cancelToken: cancel,
+        options:
+            Options(followRedirects: false, responseType: ResponseType.json),
       );
       final token = _jsonObject(result.data);
       final bundle = _credentialBundle(token);
       final parts = (bundle['access_token'] as String).split('.');
       if (parts.length == 3 && !bundle.containsKey('expires_at')) {
-        final exp = jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))))['exp'];
-        if (exp is int) bundle['expires_at'] = DateTime.fromMillisecondsSinceEpoch(
-            exp * 1000, isUtc: true).toIso8601String();
+        final exp = jsonDecode(utf8
+            .decode(base64Url.decode(base64Url.normalize(parts[1]))))['exp'];
+        if (exp is int)
+          bundle['expires_at'] =
+              DateTime.fromMillisecondsSinceEpoch(exp * 1000, isUtc: true)
+                  .toIso8601String();
       }
       return bundle;
     } catch (_) {
@@ -794,25 +857,41 @@ class LlmOAuthTokenClient {
   Future<FreebuffGrant> startFreebuffAuthorization() async {
     try {
       final random = Random.secure();
-      final fingerprint = 'stroom-${base64Url.encode(List.generate(18, (_) => random.nextInt(256)))}';
+      final fingerprint =
+          'stroom-${base64Url.encode(List.generate(18, (_) => random.nextInt(256)))}';
       final response = await _dio.postUri<Object?>(
         Uri.https('freebuff.com', '/api/auth/cli/code'),
         data: {'fingerprintId': fingerprint},
-        options: Options(followRedirects: false, responseType: ResponseType.json),
+        options:
+            Options(followRedirects: false, responseType: ResponseType.json),
       );
       final data = _jsonObject(response.data);
       final login = Uri.parse(data['loginUrl'] as String);
       final expiry = data['expiresAt'].toString();
       final millis = int.tryParse(expiry);
-      final end = millis == null ? DateTime.parse(expiry) : DateTime.fromMillisecondsSinceEpoch(millis);
+      final end = millis == null
+          ? DateTime.parse(expiry)
+          : DateTime.fromMillisecondsSinceEpoch(millis);
       final hash = _nonEmptyString(data['fingerprintHash']);
-      if (!const {'https://freebuff.com', 'https://www.freebuff.com', 'https://www.codebuff.com', 'https://codebuff.com'}.contains(login.origin) ||
-          login.userInfo.isNotEmpty || hash == null || !end.isAfter(DateTime.now())) {
+      if (!const {
+            'https://freebuff.com',
+            'https://www.freebuff.com',
+            'https://www.codebuff.com',
+            'https://codebuff.com'
+          }.contains(login.origin) ||
+          login.userInfo.isNotEmpty ||
+          hash == null ||
+          !end.isAfter(DateTime.now())) {
         throw const LlmOAuthFlowException();
       }
-      return FreebuffGrant._(login, end, Uri.https('freebuff.com', '/api/auth/cli/status', {
-        'fingerprintId': fingerprint, 'fingerprintHash': hash, 'expiresAt': expiry,
-      }));
+      return FreebuffGrant._(
+          login,
+          end,
+          Uri.https('freebuff.com', '/api/auth/cli/status', {
+            'fingerprintId': fingerprint,
+            'fingerprintHash': hash,
+            'expiresAt': expiry,
+          }));
     } catch (_) {
       throw const LlmOAuthFlowException();
     }
@@ -821,17 +900,23 @@ class LlmOAuthTokenClient {
   Future<Map<String, dynamic>> pollFreebuffAuthorization(
       FreebuffGrant grant, CancelToken cancelToken) async {
     try {
-      while (!cancelToken.isCancelled && DateTime.now().isBefore(grant.expiresAt)) {
-        await _waitForKiloPollingInterval(const Duration(seconds: 5), cancelToken);
+      while (!cancelToken.isCancelled &&
+          DateTime.now().isBefore(grant.expiresAt)) {
+        await _waitForKiloPollingInterval(
+            const Duration(seconds: 5), cancelToken);
         if (!DateTime.now().isBefore(grant.expiresAt)) break;
-        final response = await _dio.getUri<Object?>(grant._status,
-          options: Options(followRedirects: false, responseType: ResponseType.json,
+        final response = await _dio.getUri<Object?>(
+          grant._status,
+          options: Options(
+              followRedirects: false,
+              responseType: ResponseType.json,
               validateStatus: (s) => s == 200 || s == 404),
           cancelToken: cancelToken,
         );
         if (response.statusCode == 404) continue;
         final data = _jsonObject(response.data);
-        if (data['error'] != null || cancelToken.isCancelled ||
+        if (data['error'] != null ||
+            cancelToken.isCancelled ||
             !DateTime.now().isBefore(grant.expiresAt)) break;
         final user = data['user'];
         final token = user is Map ? _nonEmptyString(user['authToken']) : null;
@@ -843,9 +928,11 @@ class LlmOAuthTokenClient {
     throw const LlmOAuthFlowException();
   }
 
-  Future<Map<String, dynamic>> _miniMaxForm(String host, String path,
-      Map<String, String> data, {CancelToken? cancelToken}) async {
-    final response = await _dio.postUri<Object?>(Uri.https(host, path),
+  Future<Map<String, dynamic>> _miniMaxForm(
+      String host, String path, Map<String, String> data,
+      {CancelToken? cancelToken}) async {
+    final response = await _dio.postUri<Object?>(
+      Uri.https(host, path),
       data: data,
       cancelToken: cancelToken,
       options: Options(
@@ -868,8 +955,12 @@ class LlmOAuthTokenClient {
     if (clientId.trim().isEmpty) throw const LlmOAuthFlowException();
     final host = china ? 'account.minimax.cn' : 'account.minimax.io';
     final random = Random.secure();
-    final verifier = base64Url.encode(List.generate(32, (_) => random.nextInt(256))).replaceAll('=', '');
-    final challenge = base64Url.encode(sha256.convert(ascii.encode(verifier)).bytes).replaceAll('=', '');
+    final verifier = base64Url
+        .encode(List.generate(32, (_) => random.nextInt(256)))
+        .replaceAll('=', '');
+    final challenge = base64Url
+        .encode(sha256.convert(ascii.encode(verifier)).bytes)
+        .replaceAll('=', '');
     try {
       final data = await _miniMaxForm(host, '/oauth2/device/code', {
         'client_id': clientId,
@@ -882,22 +973,36 @@ class LlmOAuthTokenClient {
       final user = _nonEmptyString(data['user_code']);
       final expiry = int.tryParse('${data['expires_in']}') ?? 300;
       final interval = int.tryParse('${data['interval']}') ?? 5;
-      if (data['error'] != null || device == null || user == null ||
-          expiry <= 0 || interval <= 0 || interval > expiry) {
+      if (data['error'] != null ||
+          device == null ||
+          user == null ||
+          expiry <= 0 ||
+          interval <= 0 ||
+          interval > expiry) {
         throw const LlmOAuthFlowException();
       }
       Uri checked(String url) {
         final uri = Uri.parse(url);
-        if (uri.origin != 'https://$host' || uri.userInfo.isNotEmpty || uri.hasFragment) {
+        if (uri.origin != 'https://$host' ||
+            uri.userInfo.isNotEmpty ||
+            uri.hasFragment) {
           throw const LlmOAuthFlowException();
         }
         return uri;
       }
+
       final page = checked(data['verification_uri'] as String);
       final complete = _nonEmptyString(data['verification_uri_complete']);
-      return MiniMaxDeviceGrant._(host, clientId, device, verifier, user,
-          page, complete == null ? page : checked(complete),
-          DateTime.now().add(Duration(seconds: expiry)), interval);
+      return MiniMaxDeviceGrant._(
+          host,
+          clientId,
+          device,
+          verifier,
+          user,
+          page,
+          complete == null ? page : checked(complete),
+          DateTime.now().add(Duration(seconds: expiry)),
+          interval);
     } catch (_) {
       throw const LlmOAuthFlowException();
     }
@@ -907,21 +1012,29 @@ class LlmOAuthTokenClient {
       MiniMaxDeviceGrant grant, CancelToken cancelToken) async {
     var seconds = grant._interval;
     try {
-      while (!cancelToken.isCancelled && DateTime.now().isBefore(grant.expiresAt)) {
-        await _waitForKiloPollingInterval(Duration(seconds: seconds), cancelToken);
-        if (cancelToken.isCancelled || !DateTime.now().isBefore(grant.expiresAt)) break;
-        final result = await _miniMaxForm(grant._host, '/oauth2/token', {
-          'grant_type': 'urn:ietf:params:oauth:grant-type:device_code',
-          'client_id': grant._clientId,
-          'device_code': grant._deviceCode,
-          'code_verifier': grant._verifier,
-        }, cancelToken: cancelToken);
+      while (!cancelToken.isCancelled &&
+          DateTime.now().isBefore(grant.expiresAt)) {
+        await _waitForKiloPollingInterval(
+            Duration(seconds: seconds), cancelToken);
+        if (cancelToken.isCancelled ||
+            !DateTime.now().isBefore(grant.expiresAt)) break;
+        final result = await _miniMaxForm(
+            grant._host,
+            '/oauth2/token',
+            {
+              'grant_type': 'urn:ietf:params:oauth:grant-type:device_code',
+              'client_id': grant._clientId,
+              'device_code': grant._deviceCode,
+              'code_verifier': grant._verifier,
+            },
+            cancelToken: cancelToken);
         if (result['error'] == 'authorization_pending') continue;
         if (result['error'] == 'slow_down') {
           seconds += 5;
           continue;
         }
-        if (result['error'] != null || cancelToken.isCancelled ||
+        if (result['error'] != null ||
+            cancelToken.isCancelled ||
             !DateTime.now().isBefore(grant.expiresAt)) break;
         return _credentialBundle({'expires_in': 3600, ...result})
           ..['client_id'] = grant._clientId
@@ -935,8 +1048,12 @@ class LlmOAuthTokenClient {
 
   Future<VibeAuthorization> startVibeAuthorization() async {
     final random = Random.secure();
-    final verifier = base64Url.encode(List.generate(32, (_) => random.nextInt(256))).replaceAll('=', '');
-    final challenge = base64Url.encode(sha256.convert(ascii.encode(verifier)).bytes).replaceAll('=', '');
+    final verifier = base64Url
+        .encode(List.generate(32, (_) => random.nextInt(256)))
+        .replaceAll('=', '');
+    final challenge = base64Url
+        .encode(sha256.convert(ascii.encode(verifier)).bytes)
+        .replaceAll('=', '');
     try {
       final result = await _dio.postUri<Object?>(
         Uri.https('console.mistral.ai', '/api/vibe/sign-in'),
@@ -948,19 +1065,24 @@ class LlmOAuthTokenClient {
       final signIn = Uri.parse(data['sign_in_url'] as String);
       final poll = Uri.parse(data['poll_url'] as String);
       for (final uri in [signIn, poll]) {
-        if (uri.origin != 'https://console.mistral.ai' || uri.userInfo.isNotEmpty || uri.hasFragment) {
+        if (uri.origin != 'https://console.mistral.ai' ||
+            uri.userInfo.isNotEmpty ||
+            uri.hasFragment) {
           throw const LlmOAuthFlowException();
         }
       }
       const page = '/codestral/cli/authenticate';
-      if (process == null || !RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(process) ||
+      if (process == null ||
+          !RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(process) ||
           !(signIn.path == page || signIn.path.startsWith('$page/')) ||
           !poll.path.startsWith('/api/')) throw const LlmOAuthFlowException();
       final now = DateTime.now();
       final limit = now.add(const Duration(minutes: 15));
-      final expiry = DateTime.tryParse(data['expires_at'] as String? ?? '') ?? limit;
+      final expiry =
+          DateTime.tryParse(data['expires_at'] as String? ?? '') ?? limit;
       if (!expiry.isAfter(now)) throw const LlmOAuthFlowException();
-      return VibeAuthorization._(process, signIn, poll, verifier, expiry.isBefore(limit) ? expiry : limit);
+      return VibeAuthorization._(process, signIn, poll, verifier,
+          expiry.isBefore(limit) ? expiry : limit);
     } catch (_) {
       throw const LlmOAuthFlowException();
     }
@@ -969,21 +1091,29 @@ class LlmOAuthTokenClient {
   Future<Map<String, dynamic>> pollVibeAuthorization(VibeAuthorization attempt,
       {required CancelToken cancelToken}) async {
     try {
-      while (!cancelToken.isCancelled && DateTime.now().isBefore(attempt.expiresAt)) {
+      while (!cancelToken.isCancelled &&
+          DateTime.now().isBefore(attempt.expiresAt)) {
         final response = await _dio.getUri<Object?>(attempt._poll,
             cancelToken: cancelToken, options: Options(followRedirects: false));
         final data = _jsonObject(response.data);
         if (data['status'] == 'pending' || data['status'] == null) {
-          await _waitForKiloPollingInterval(const Duration(seconds: 3), cancelToken);
+          await _waitForKiloPollingInterval(
+              const Duration(seconds: 3), cancelToken);
           continue;
         }
         final exchange = _nonEmptyString(data['exchange_token']);
-        if (data['status'] != 'completed' || exchange == null ||
+        if (data['status'] != 'completed' ||
+            exchange == null ||
             !DateTime.now().isBefore(attempt.expiresAt)) break;
         final issued = await _dio.postUri<Object?>(
-          Uri.https('console.mistral.ai', '/api/vibe/sign-in/${attempt._process}/exchange'),
-          data: {'exchange_token': exchange, 'code_verifier': attempt._verifier},
-          cancelToken: cancelToken, options: Options(followRedirects: false),
+          Uri.https('console.mistral.ai',
+              '/api/vibe/sign-in/${attempt._process}/exchange'),
+          data: {
+            'exchange_token': exchange,
+            'code_verifier': attempt._verifier
+          },
+          cancelToken: cancelToken,
+          options: Options(followRedirects: false),
         );
         final key = _nonEmptyString(_jsonObject(issued.data)['api_key']);
         if (key == null || cancelToken.isCancelled) break;
@@ -1098,10 +1228,10 @@ class LlmOAuthTokenClient {
   static const _megaBrainHost = 'api.getmegabrain.com';
 
   static bool _isMegaBrainVerification(Uri uri) => const {
-    'getmegabrain.com',
-    'www.getmegabrain.com',
-    'app.getmegabrain.com',
-  }.contains(uri.host);
+        'getmegabrain.com',
+        'www.getmegabrain.com',
+        'app.getmegabrain.com',
+      }.contains(uri.host);
 
   static Uri? _kiloVerificationUri(Object? value, {required bool megaBrain}) {
     if (value is! String || value.trim().isEmpty) return null;

@@ -141,7 +141,8 @@ class AssistantUpdateService {
 
   static Assistant replacementFromDefinition(
     RemoteAssistantDefinition definition,
-  ) => definition.toAssistant();
+  ) =>
+      definition.toAssistant();
 
   static Future<DownloadedRemoteAssistant?> checkForUpdate(
     Assistant assistant, {

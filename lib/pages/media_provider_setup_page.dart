@@ -29,11 +29,11 @@ class MediaProviderPreset {
 
 /// Paths shared with the production OCR, ASR, and TTS request builders.
 String mediaModuleEndpointPath(String providerType) => switch (providerType) {
-  'ocr' => '/v1/chat/completions',
-  'asr' => '/v1/audio/transcriptions',
-  'tts' => '/v1/audio/speech',
-  _ => throw ArgumentError.value(providerType, 'providerType'),
-};
+      'ocr' => '/v1/chat/completions',
+      'asr' => '/v1/audio/transcriptions',
+      'tts' => '/v1/audio/speech',
+      _ => throw ArgumentError.value(providerType, 'providerType'),
+    };
 
 Future<MediaProviderPreset?> showMediaProviderSetup({
   required BuildContext context,
@@ -54,17 +54,18 @@ Future<ProviderConfigItem?> showMediaProviderConfigEditor({
   required String providerType,
   String? configId,
   MediaProviderPreset? preset,
-}) => Navigator.push<ProviderConfigItem>(
-  context,
-  MaterialPageRoute(
-    builder: (_) => MediaProviderConfigEditorPage(
-      entryId: entryId,
-      providerType: providerType,
-      configId: configId,
-      preset: preset,
-    ),
-  ),
-);
+}) =>
+    Navigator.push<ProviderConfigItem>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => MediaProviderConfigEditorPage(
+          entryId: entryId,
+          providerType: providerType,
+          configId: configId,
+          preset: preset,
+        ),
+      ),
+    );
 
 class _MediaProviderDirectory extends StatefulWidget {
   const _MediaProviderDirectory({required this.providerType});
@@ -200,9 +201,8 @@ class _MediaProviderConfigEditorPageState
   void initState() {
     super.initState();
     final state = ref.read(providerEntriesProvider);
-    _initialEntry = state.entries
-        .where((entry) => entry.id == widget.entryId)
-        .firstOrNull;
+    _initialEntry =
+        state.entries.where((entry) => entry.id == widget.entryId).firstOrNull;
     final current = _initialEntry?.configs
         .where((config) => config.id == widget.configId)
         .firstOrNull;
@@ -214,8 +214,7 @@ class _MediaProviderConfigEditorPageState
       _loadError = 'preset-missing';
     }
 
-    _initialConfig =
-        current?.copy() ??
+    _initialConfig = current?.copy() ??
         ProviderConfigItem(
           providerName: widget.preset?.name ?? '',
           host: widget.preset?.host ?? '',
@@ -246,24 +245,24 @@ class _MediaProviderConfigEditorPageState
   }
 
   String get _initialOcrProtocol => switch (_initialConfig.apiProtocol) {
-    'openai.responses' => 'responses',
-    'openai.chat_completions' => 'openai',
-    null || '' => _initialConfig.endpointType,
-    final protocol => protocol,
-  };
+        'openai.responses' => 'responses',
+        'openai.chat_completions' => 'openai',
+        null || '' => _initialConfig.endpointType,
+        final protocol => protocol,
+      };
 
   List<String> get _availableProtocols => widget.providerType == 'ocr'
       ? [
           'openai',
           'responses',
-          if (_initialOcrProtocol != 'openai' && _initialOcrProtocol != 'responses')
+          if (_initialOcrProtocol != 'openai' &&
+              _initialOcrProtocol != 'responses')
             _initialOcrProtocol,
         ]
       : [_initialConfig.endpointType];
 
   String _storedConnector(ProviderConfigItem config) {
-    final saved =
-        config.typeConfig['credentialConnector'] as String? ??
+    final saved = config.typeConfig['credentialConnector'] as String? ??
         config.typeConfig['credentialConnectorType'] as String? ??
         config.typeConfig['providerConnectorType'] as String?;
     if (saved == 'openai' || saved == 'openai-compatibility') {
@@ -326,8 +325,8 @@ class _MediaProviderConfigEditorPageState
       .firstOrNull;
 
   String get _configFingerprint => jsonEncode(
-    _initialConfig.toMap(includeKey: true, redactCredentialFields: false),
-  );
+        _initialConfig.toMap(includeKey: true, redactCredentialFields: false),
+      );
 
   void _openPicker() async {
     final l10n = AppLocalizations.of(context)!;
@@ -411,9 +410,9 @@ class _MediaProviderConfigEditorPageState
           _hostController.text.trim().endsWith(previousPath)) {
         _settingHostProgrammatically = true;
         _hostController.text = _hostController.text.trim().replaceFirst(
-          RegExp(RegExp.escape(previousPath) + r'$'),
-          nextPath,
-        );
+              RegExp(RegExp.escape(previousPath) + r'$'),
+              nextPath,
+            );
         _settingHostProgrammatically = false;
       }
     });
@@ -421,8 +420,8 @@ class _MediaProviderConfigEditorPageState
 
   String _endpointPathFor(String endpointType) =>
       widget.providerType == 'ocr' && endpointType == 'responses'
-      ? '/v1/responses'
-      : mediaModuleEndpointPath(widget.providerType);
+          ? '/v1/responses'
+          : mediaModuleEndpointPath(widget.providerType);
 
   ProviderConfigItem _draftConfig() {
     final template = (_advancedConfig ?? _initialConfig).copy();
@@ -516,7 +515,7 @@ class _MediaProviderConfigEditorPageState
         targetConnectorType: _credentialConnector,
         allowDifferentOrigin:
             _origin(target.host) == selectedCredential.origin ||
-            _approvedOrigin == _origin(target.host),
+                _approvedOrigin == _origin(target.host),
       );
     }
     if (_replaceCredential) return _keyController.text.trim();
@@ -524,7 +523,8 @@ class _MediaProviderConfigEditorPageState
       return (await notifier.resolveServiceCredential(
         widget.entryId,
         widget.configId!,
-      )).key;
+      ))
+          .key;
     }
     if (_initialConfig.credentialRef == null &&
         _initialConfig.key.trim().isNotEmpty) {
@@ -614,9 +614,14 @@ class _MediaProviderConfigEditorPageState
       // credential metadata and vendor settings owned by the account editor.
       final options = {..._initialConfig.typeConfig}
         ..removeWhere((key, _) => const {
-          'temperature', 'topP', 'frequencyPenalty', 'presencePenalty',
-          'maxTokens', 'seed', 'requestSizeBudgetBytes',
-        }.contains(key))
+              'temperature',
+              'topP',
+              'frequencyPenalty',
+              'presencePenalty',
+              'maxTokens',
+              'seed',
+              'requestSizeBudgetBytes',
+            }.contains(key))
         ..addAll(result.typeConfig);
       _advancedConfig = _initialConfig.copy()
         ..typeConfig = options
@@ -809,19 +814,20 @@ class _MediaProviderConfigEditorPageState
     ProviderEntry entry,
     ProviderConfigItem config, {
     required String? configId,
-  }) => ProviderEntry(
-    id: entry.id,
-    type: entry.type,
-    name: entry.name,
-    enabled: entry.enabled,
-    legacyFields: entry.legacyFields,
-    configs: configId == null
-        ? [...entry.configs, config]
-        : [
-            for (final current in entry.configs)
-              if (current.id == configId) config else current,
-          ],
-  );
+  }) =>
+      ProviderEntry(
+        id: entry.id,
+        type: entry.type,
+        name: entry.name,
+        enabled: entry.enabled,
+        legacyFields: entry.legacyFields,
+        configs: configId == null
+            ? [...entry.configs, config]
+            : [
+                for (final current in entry.configs)
+                  if (current.id == configId) config else current,
+              ],
+      );
 
   Future<bool> _confirmCredentialRotation(
     ProviderEntry entry,
@@ -834,7 +840,8 @@ class _MediaProviderConfigEditorPageState
         .toList();
     final names = [
       '${entry.type.toUpperCase()} · ${config.providerName}',
-      for (final item in impact) '${item.entryType.toUpperCase()} · ${item.name}',
+      for (final item in impact)
+        '${item.entryType.toUpperCase()} · ${item.name}',
     ].join(', ');
     final l10n = AppLocalizations.of(context)!;
     return await showDialog<bool>(
@@ -878,8 +885,7 @@ class _MediaProviderConfigEditorPageState
         uri.userInfo.isNotEmpty) {
       return null;
     }
-    final normalizedPort =
-        uri.hasPort &&
+    final normalizedPort = uri.hasPort &&
         !((uri.scheme == 'https' && uri.port == 443) ||
             (uri.scheme == 'http' && uri.port == 80));
     return '${uri.scheme.toLowerCase()}://${uri.host.toLowerCase()}'
@@ -911,13 +917,12 @@ class _MediaProviderConfigEditorPageState
     final l10n = AppLocalizations.of(context)!;
     final entry = _initialEntry;
     final moduleName = entry?.name ?? widget.providerType.toUpperCase();
-    final brandName =
-        widget.preset?.name ??
+    final brandName = widget.preset?.name ??
         (_credentialConnector == 'openai-api'
             ? 'OpenAI'
             : _credentialConnector == 'openai-compatibility'
-            ? l10n.llmAccountUiCustomOpenAI
-            : _initialConfig.providerName);
+                ? l10n.llmAccountUiCustomOpenAI
+                : _initialConfig.providerName);
     final editingTitle = _isEditing
         ? l10n.mediaProviderEditAccount(brandName)
         : l10n.mediaProviderAddAccount(brandName);
@@ -928,16 +933,14 @@ class _MediaProviderConfigEditorPageState
       );
     }
 
-    final credentialReadOnly =
-        _selectedCredential != null ||
+    final credentialReadOnly = _selectedCredential != null ||
         (_initialConfig.credentialRef != null && !_replaceCredential) ||
         (_initialConfig.credentialRef == null &&
             _initialConfig.key.trim().isNotEmpty &&
             !_replaceCredential);
     final protocols = _availableProtocols;
-    final supportedProtocol = protocols.contains(_endpointType)
-        ? _endpointType
-        : protocols.first;
+    final supportedProtocol =
+        protocols.contains(_endpointType) ? _endpointType : protocols.first;
     final targetWidth = MediaQuery.sizeOf(context).width;
 
     return Scaffold(
@@ -975,10 +978,10 @@ class _MediaProviderConfigEditorPageState
                       ),
                       child: Text(
                         l10n.mediaProviderAccountService(moduleName),
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(
-                              color: Theme.of(context).colorScheme.primary,
-                            ),
+                        style:
+                            Theme.of(context).textTheme.titleMedium?.copyWith(
+                                  color: Theme.of(context).colorScheme.primary,
+                                ),
                       ),
                     ),
                     ProviderFormSurface(
@@ -1000,9 +1003,8 @@ class _MediaProviderConfigEditorPageState
                       ),
                       credentialReadOnly: credentialReadOnly,
                       credentialMaskSuffix: null,
-                      onRevealCredential: credentialReadOnly
-                          ? _revealCredential
-                          : null,
+                      onRevealCredential:
+                          credentialReadOnly ? _revealCredential : null,
                       onProtocolChanged: _handleProtocolChanged,
                     ),
                     if (credentialReadOnly)

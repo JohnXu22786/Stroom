@@ -20,7 +20,8 @@ import 'package:stroom/widgets/constrained_text.dart';
 import 'package:stroom/pages/llm_account_management_page.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/widgets/provider_surfaces/provider_surfaces.dart';
-import 'package:stroom/pages/assistant_selection_page.dart' show rootRouteObserver;
+import 'package:stroom/pages/assistant_selection_page.dart'
+    show rootRouteObserver;
 import 'package:stroom/services/llm_account_migration_service.dart';
 import 'package:stroom/ai_gateway/ai_gateway.dart';
 import 'package:stroom/src/ai_gateway/ai_gateway_facade.dart';
@@ -41,7 +42,8 @@ import 'package:stroom/services/devin_cli_acp_service.dart';
 const _devinCliTestExecutableSha256 =
     'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 
-Future<void> chooseWebsiteModel(WidgetTester tester, String site, String model) async {
+Future<void> chooseWebsiteModel(
+    WidgetTester tester, String site, String model) async {
   FocusManager.instance.primaryFocus?.unfocus();
   await tester.pump(const Duration(milliseconds: 450));
   final picker = find.byKey(ValueKey('${site}_model_picker'));
@@ -50,7 +52,8 @@ Future<void> chooseWebsiteModel(WidgetTester tester, String site, String model) 
   await tester.tap(picker.hitTestable());
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 450));
-  final item = find.byWidgetPredicate((w) => w is CheckedPopupMenuItem<String> && w.value == model);
+  final item = find.byWidgetPredicate(
+      (w) => w is CheckedPopupMenuItem<String> && w.value == model);
   await tester.ensureVisible(item);
   await tester.pump(const Duration(milliseconds: 450));
   await tester.tap(item.hitTestable());
@@ -84,8 +87,10 @@ void main() {
 
   Future<void> expandDetails(WidgetTester tester) async {
     final details = find.byKey(const ValueKey('llm_account_details'));
-    if (find.descendant(of: details, matching: find.byIcon(Icons.expand_more))
-        .evaluate().isEmpty) {
+    if (find
+        .descendant(of: details, matching: find.byIcon(Icons.expand_more))
+        .evaluate()
+        .isEmpty) {
       return;
     }
     await tester.ensureVisible(details);
@@ -133,7 +138,8 @@ void main() {
   ]) async {
     await openRoutes(tester, connectorId);
     final routes = tester
-        .widgetList<PopupMenuItem<String>>(find.byType(CheckedPopupMenuItem<String>))
+        .widgetList<PopupMenuItem<String>>(
+            find.byType(CheckedPopupMenuItem<String>))
         .where((item) => item.enabled)
         .map((item) => item.value!)
         .toList();
@@ -178,7 +184,8 @@ void main() {
   }
 
   Future<_ConsoleLauncher> openEditor(WidgetTester tester,
-      {Brightness brightness = Brightness.light, TargetPlatform platform = TargetPlatform.android}) async {
+      {Brightness brightness = Brightness.light,
+      TargetPlatform platform = TargetPlatform.android}) async {
     final original = UrlLauncherPlatform.instance;
     addTearDown(() => UrlLauncherPlatform.instance = original);
     final launcher = _ConsoleLauncher();
@@ -205,7 +212,8 @@ void main() {
     await openEditor(tester);
     await tester.enterText(find.byType(TextField).first, 'perplexity');
     await tester.pumpAndSettle();
-    expect(find.text('Import · Cookie · Web search · Auto / Sonar'), findsNothing);
+    expect(
+        find.text('Import · Cookie · Web search · Auto / Sonar'), findsNothing);
   });
 
   final console = find.text('Open official key console');
@@ -222,7 +230,9 @@ void main() {
   });
 
   for (final brightness in Brightness.values) {
-    testWidgets('official key billing notice follows the selected provider in $brightness', (tester) async {
+    testWidgets(
+        'official key billing notice follows the selected provider in $brightness',
+        (tester) async {
       await openEditor(tester, brightness: brightness);
       final notice = find.byKey(const ValueKey('llm_api_billing_notice'));
       for (final id in ['claude', 'gemini', 'deepseek', 'glm-cn']) {
@@ -232,7 +242,8 @@ void main() {
           await tester.tap(key);
           await tester.pumpAndSettle();
         }
-        expect(notice, id == 'glm-cn' ? findsNothing : findsOneWidget, reason: id);
+        expect(notice, id == 'glm-cn' ? findsNothing : findsOneWidget,
+            reason: id);
       }
     });
   }
@@ -278,7 +289,8 @@ void main() {
     await selectPreset(tester, 'groq');
     expect(console, findsOneWidget);
     final endpoint = find.byWidgetPredicate((w) =>
-        w is TextField && (w.controller?.text.startsWith('https://api.groq.com') ?? false));
+        w is TextField &&
+        (w.controller?.text.startsWith('https://api.groq.com') ?? false));
     await tester.enterText(endpoint, 'https://api.groq.com.example/v1');
     await tester.pumpAndSettle();
     expect(console, findsNothing);
@@ -292,61 +304,87 @@ void main() {
         contains('GitHub Enterprise OAuth client ID (optional)'));
   });
 
-  testWidgets('subscription gateway presets stay out of new accounts', (tester) async {
+  testWidgets('subscription gateway presets stay out of new accounts',
+      (tester) async {
     await openEditor(tester);
-    for (final id in ['claude-gateway', 'gemini-gateway', 'omniroute', ...pairedGatewayRoutes.keys]) {
+    for (final id in [
+      'claude-gateway',
+      'gemini-gateway',
+      'omniroute',
+      ...pairedGatewayRoutes.keys
+    ]) {
       await searchPicker(tester, id);
       expect(find.byKey(ValueKey('llm_service_preset_$id')), findsNothing);
     }
   });
 
   for (final site in ['Conol', 'Notion']) {
-  testWidgets('$site refresh removes revoked models and restores text capabilities', (tester) async {
-    final service = _DelayedModelDiscoveryService();
-    await service.saveAccount(
-      LlmAccount(
-        id: 'gateway',
-        connectorType: 'openai-compatibility',
-        authType: 'cookie',
-        displayName: 'Gateway account',
-        endpointConfig: {
-          'baseUrl': site == 'Notion' ? 'https://app.notion.com/api/v3' : 'https://conol.ai/api',
-        },
-        models: const [
-          LlmUpstreamModel(id: 'revoked', upstreamModelId: 'claude-old', displayName: 'Old'),
-          LlmUpstreamModel(id: 'kept', upstreamModelId: 'claude-sonnet', displayName: 'Custom',
-              capabilities: {'chat': false, 'streaming': false}),
-        ],
-      ),
-      secret: site == 'Notion' ? 'token_v2=mock; space_id=00000000-0000-4000-8000-000000000001; notion_user_id=00000000-0000-4000-8000-000000000002' : 'sid=mock',
-    );
-    service.discoveredModels.complete(const [
-      LlmUpstreamModel(id: 'new', upstreamModelId: 'claude-sonnet', displayName: 'Sonnet',
-          capabilities: {'chat': true, 'streaming': true}),
-      LlmUpstreamModel(id: 'fresh', upstreamModelId: 'claude-new', displayName: 'Fresh',
-          capabilities: {'chat': true, 'streaming': true}),
-    ]);
-    await tester.pumpWidget(MaterialApp(
-      home: LlmAccountManagementPage(gateway: _testGateway(service)),
-    ));
-    await tester.pumpAndSettle();
-    await _openManagementDetail(tester, 'Gateway account');
-    final refresh = find.text('刷新目录').first;
-    await tester.ensureVisible(refresh);
-    await tester.tap(refresh);
-    await tester.pumpAndSettle();
-    final models = (await service.listAccounts()).single.models;
-    expect(models.map((m) => m.id), unorderedEquals(['kept', 'fresh']));
-    final model = models.firstWhere((m) => m.id == 'kept');
-    final group = (await service.listModelGroups()).single;
-    expect(group.members.single.upstreamModelId, 'claude-new');
-    expect(model.id, 'kept');
-    expect(model.displayName, 'Custom');    expect(model.capabilities['chat'], isTrue);
-    expect(model.capabilities['streaming'], isTrue);
-  });
+    testWidgets(
+        '$site refresh removes revoked models and restores text capabilities',
+        (tester) async {
+      final service = _DelayedModelDiscoveryService();
+      await service.saveAccount(
+        LlmAccount(
+          id: 'gateway',
+          connectorType: 'openai-compatibility',
+          authType: 'cookie',
+          displayName: 'Gateway account',
+          endpointConfig: {
+            'baseUrl': site == 'Notion'
+                ? 'https://app.notion.com/api/v3'
+                : 'https://conol.ai/api',
+          },
+          models: const [
+            LlmUpstreamModel(
+                id: 'revoked',
+                upstreamModelId: 'claude-old',
+                displayName: 'Old'),
+            LlmUpstreamModel(
+                id: 'kept',
+                upstreamModelId: 'claude-sonnet',
+                displayName: 'Custom',
+                capabilities: {'chat': false, 'streaming': false}),
+          ],
+        ),
+        secret: site == 'Notion'
+            ? 'token_v2=mock; space_id=00000000-0000-4000-8000-000000000001; notion_user_id=00000000-0000-4000-8000-000000000002'
+            : 'sid=mock',
+      );
+      service.discoveredModels.complete(const [
+        LlmUpstreamModel(
+            id: 'new',
+            upstreamModelId: 'claude-sonnet',
+            displayName: 'Sonnet',
+            capabilities: {'chat': true, 'streaming': true}),
+        LlmUpstreamModel(
+            id: 'fresh',
+            upstreamModelId: 'claude-new',
+            displayName: 'Fresh',
+            capabilities: {'chat': true, 'streaming': true}),
+      ]);
+      await tester.pumpWidget(MaterialApp(
+        home: LlmAccountManagementPage(gateway: _testGateway(service)),
+      ));
+      await tester.pumpAndSettle();
+      await _openManagementDetail(tester, 'Gateway account');
+      final refresh = find.text('刷新目录').first;
+      await tester.ensureVisible(refresh);
+      await tester.tap(refresh);
+      await tester.pumpAndSettle();
+      final models = (await service.listAccounts()).single.models;
+      expect(models.map((m) => m.id), unorderedEquals(['kept', 'fresh']));
+      final model = models.firstWhere((m) => m.id == 'kept');
+      final group = (await service.listModelGroups()).single;
+      expect(group.members.single.upstreamModelId, 'claude-new');
+      expect(model.id, 'kept');
+      expect(model.displayName, 'Custom');
+      expect(model.capabilities['chat'], isTrue);
+      expect(model.capabilities['streaming'], isTrue);
+    });
   }
 
-  testWidgets('OmniRoute refresh drops revoked models and updates owner', (tester) async {
+  testWidgets('OmniRoute refresh drops revoked models and updates owner',
+      (tester) async {
     final service = _DelayedModelDiscoveryService();
     await service.saveAccount(
       LlmAccount(
@@ -359,16 +397,27 @@ void main() {
           'baseUrl': 'https://gateway.example/v1',
         },
         models: const [
-          LlmUpstreamModel(id: 'revoked', upstreamModelId: 'claude-old', displayName: 'Old'),
-          LlmUpstreamModel(id: 'kept', upstreamModelId: 'claude-sonnet', displayName: 'Custom',
-              config: {'extensions': {'owned_by': 'claude'}}),
+          LlmUpstreamModel(
+              id: 'revoked', upstreamModelId: 'claude-old', displayName: 'Old'),
+          LlmUpstreamModel(
+              id: 'kept',
+              upstreamModelId: 'claude-sonnet',
+              displayName: 'Custom',
+              config: {
+                'extensions': {'owned_by': 'claude'}
+              }),
         ],
       ),
       secret: 'test-key',
     );
     service.discoveredModels.complete(const [
-      LlmUpstreamModel(id: 'new', upstreamModelId: 'claude-sonnet', displayName: 'Sonnet',
-          config: {'extensions': {'owned_by': 'anthropic'}}),
+      LlmUpstreamModel(
+          id: 'new',
+          upstreamModelId: 'claude-sonnet',
+          displayName: 'Sonnet',
+          config: {
+            'extensions': {'owned_by': 'anthropic'}
+          }),
     ]);
     await tester.pumpWidget(MaterialApp(
       home: LlmAccountManagementPage(gateway: _testGateway(service)),
@@ -387,7 +436,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('编辑账号').first);
     await tester.pumpAndSettle();
-    final catalog = find.byWidgetPredicate((w) => w is TextField && w.minLines == 3);
+    final catalog =
+        find.byWidgetPredicate((w) => w is TextField && w.minLines == 3);
     final field = tester.widget<TextField>(catalog);
     expect(field.readOnly, isTrue);
     // Even a stale controller value cannot replace a discovered model.
@@ -395,26 +445,39 @@ void main() {
     await tester.ensureVisible(saveAction().last);
     await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
-    expect((await service.listAccounts()).single.models.single.upstreamModelId, 'claude-sonnet');
+    expect((await service.listAccounts()).single.models.single.upstreamModelId,
+        'claude-sonnet');
   });
 
   final cookieField = find.byWidgetPredicate(
     (w) => w is TextField && w.obscureText && fieldLabel(w) == 'Cookie',
   );
 
-  testWidgets('saving a rejected website session offers reauthorization', (tester) async {
+  testWidgets('saving a rejected website session offers reauthorization',
+      (tester) async {
     final prefs = _MemoryPreferences();
     final service = LlmAccountConnectorService(
-      preferences: prefs, credentialStore: _MemoryCredentialStore(),
+      preferences: prefs,
+      credentialStore: _MemoryCredentialStore(),
     );
-    await service.saveAccount(LlmAccount(
-      id: 'retry', displayName: 'Retry Conol', connectorType: 'openai-compatibility',
-      authType: 'cookie', endpointConfig: const {'baseUrl': 'https://conol.ai/api'},
-      models: const [LlmUpstreamModel(id: 'kept', upstreamModelId: 'mock', displayName: 'Mock')],
-    ), secret: 'sid=mock');
-    prefs.values.updateAll((_, data) => data.replaceAll('"ready"', '"needsAttention"'));
+    await service.saveAccount(
+        LlmAccount(
+          id: 'retry',
+          displayName: 'Retry Conol',
+          connectorType: 'openai-compatibility',
+          authType: 'cookie',
+          endpointConfig: const {'baseUrl': 'https://conol.ai/api'},
+          models: const [
+            LlmUpstreamModel(
+                id: 'kept', upstreamModelId: 'mock', displayName: 'Mock')
+          ],
+        ),
+        secret: 'sid=mock');
+    prefs.values
+        .updateAll((_, data) => data.replaceAll('"ready"', '"needsAttention"'));
     await tester.pumpWidget(MaterialApp(
-      locale: const Locale('en'), supportedLocales: AppLocalizations.supportedLocales,
+      locale: const Locale('en'),
+      supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       home: LlmAccountManagementPage(gateway: _testGateway(service)),
     ));
@@ -427,21 +490,38 @@ void main() {
     await tester.ensureVisible(saveAction());
     await tester.tap(saveAction());
     await tester.pumpAndSettle();
-    expect((await service.listAccounts()).single.status, LlmAccountStatus.needsAttention);
+    expect((await service.listAccounts()).single.status,
+        LlmAccountStatus.needsAttention);
     final retry = find.byType(SnackBar);
-    await tester.tap(find.descendant(of: retry, matching: find.text('Reauthorize')));
+    await tester
+        .tap(find.descendant(of: retry, matching: find.text('Reauthorize')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('llm_website_login')), findsOneWidget);
   });
 
   for (final brightness in Brightness.values) {
-    testWidgets('new accounts omit site imports in $brightness', (tester) async {
+    testWidgets('new accounts omit site imports in $brightness',
+        (tester) async {
       await openEditor(tester, brightness: brightness);
-      for (final query in ['cookie', 'notion', 'grok-web', 'twinmind', 'trae', 'uc', 'syntx']) {
+      for (final query in [
+        'cookie',
+        'notion',
+        'grok-web',
+        'twinmind',
+        'trae',
+        'uc',
+        'syntx'
+      ]) {
         await searchPicker(tester, query);
-        for (final id in ['llm_manual_website_import', 'llm_notion_cookie', 'llm_grok_cookie',
-            'llm_connector_choice_twinmind', 'llm_connector_choice_trae',
-            'llm_connector_choice_uc', 'llm_connector_choice_syntx']) {
+        for (final id in [
+          'llm_manual_website_import',
+          'llm_notion_cookie',
+          'llm_grok_cookie',
+          'llm_connector_choice_twinmind',
+          'llm_connector_choice_trae',
+          'llm_connector_choice_uc',
+          'llm_connector_choice_syntx'
+        ]) {
           expect(find.byKey(ValueKey(id)), findsNothing);
         }
       }
@@ -451,14 +531,22 @@ void main() {
   testWidgets('saved Cookie stays blank on same-origin edit', (tester) async {
     final store = _MemoryCredentialStore();
     final service = LlmAccountConnectorService(
-      preferences: _MemoryPreferences(), credentialStore: store,
+      preferences: _MemoryPreferences(),
+      credentialStore: store,
     );
-    await service.saveAccount(LlmAccount(
-      id: 'legacy-cookie', displayName: 'Cookie test',
-      connectorType: 'openai-compatibility', authType: 'cookie',
-      endpointConfig: const {'baseUrl': 'https://api.test/v1'},
-      models: const [LlmUpstreamModel(id: 'mock', upstreamModelId: 'mock', displayName: 'Mock')],
-    ), secret: 'sid=sample');
+    await service.saveAccount(
+        LlmAccount(
+          id: 'legacy-cookie',
+          displayName: 'Cookie test',
+          connectorType: 'openai-compatibility',
+          authType: 'cookie',
+          endpointConfig: const {'baseUrl': 'https://api.test/v1'},
+          models: const [
+            LlmUpstreamModel(
+                id: 'mock', upstreamModelId: 'mock', displayName: 'Mock')
+          ],
+        ),
+        secret: 'sid=sample');
     await tester.pumpWidget(MaterialApp(
       locale: const Locale('zh'),
       supportedLocales: AppLocalizations.supportedLocales,
@@ -474,7 +562,8 @@ void main() {
     await tester.tap(find.text('编辑账号'));
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(cookieField).controller!.text, isEmpty);
-    await tester.enterText(find.byType(TextField).at(1), 'https://api.test:8443/v2');
+    await tester.enterText(
+        find.byType(TextField).at(1), 'https://api.test:8443/v2');
     await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
     expect((await service.listAccounts()).single.endpointConfig['baseUrl'],
@@ -582,10 +671,12 @@ void main() {
     await tester.scrollUntilVisible(
       more,
       400,
-      scrollable: find.descendant(
-        of: find.byType(ListView),
-        matching: find.byType(Scrollable),
-      ).first,
+      scrollable: find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
     );
     await tester.pumpAndSettle();
     await tester.tap(more);
@@ -600,13 +691,15 @@ void main() {
       expectAuth(route.$2);
       expect(find.text(route.$3), findsOneWidget);
       if (route.$2 == 'api_key') {
-        expect(find.byKey(const ValueKey('llm_openrouter_login')), findsOneWidget);
+        expect(
+            find.byKey(const ValueKey('llm_openrouter_login')), findsOneWidget);
         final credential = find.byWidgetPredicate(
           (widget) => widget is TextField && widget.obscureText,
         );
         await tester.enterText(credential, 'draft-key');
         await selectPreset(tester, route.$1);
-        expect(tester.widget<TextField>(credential).controller!.text, 'draft-key');
+        expect(
+            tester.widget<TextField>(credential).controller!.text, 'draft-key');
       }
       await selectCustom(tester);
       expect(find.text(route.$3), findsNothing);
@@ -697,10 +790,18 @@ void main() {
   });
 
   for (final platform in [TargetPlatform.android, TargetPlatform.linux]) {
-    testWidgets('local CLI shortcuts stay out of creation on $platform', (tester) async {
+    testWidgets('local CLI shortcuts stay out of creation on $platform',
+        (tester) async {
       await openEditor(tester, platform: platform);
-      for (final id in ['codex-app-server', 'claude-cli', 'gemini-cli', 'agy-cli',
-          'zcode-cli', 'devin-cli-agentic', 'auggie']) {
+      for (final id in [
+        'codex-app-server',
+        'claude-cli',
+        'gemini-cli',
+        'agy-cli',
+        'zcode-cli',
+        'devin-cli-agentic',
+        'auggie'
+      ]) {
         await searchPicker(tester, id);
         expect(find.byKey(ValueKey('llm_connector_choice_$id')), findsNothing);
       }
@@ -802,8 +903,10 @@ void main() {
     expect(find.textContaining('账号名称 · DeepSeek API'), findsNothing);
     await expandDetails(tester);
     expect(
-      tester.widget<TextField>(find.byKey(const ValueKey('llm_account_name')))
-          .controller!.text,
+      tester
+          .widget<TextField>(find.byKey(const ValueKey('llm_account_name')))
+          .controller!
+          .text,
       'DeepSeek API',
     );
     await tester.tap(find.byKey(const ValueKey('llm_account_details')));
@@ -818,8 +921,10 @@ void main() {
     expect(find.textContaining('账号名称 · Moonshot AI (Kimi API)'), findsNothing);
     await expandDetails(tester);
     expect(
-      tester.widget<TextField>(find.byKey(const ValueKey('llm_account_name')))
-          .controller!.text,
+      tester
+          .widget<TextField>(find.byKey(const ValueKey('llm_account_name')))
+          .controller!
+          .text,
       'Moonshot AI (Kimi API)',
     );
     await tester.tap(find.byKey(const ValueKey('llm_account_details')));
@@ -875,9 +980,11 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('brand search retains API choices without web imports', (tester) async {
+  testWidgets('brand search retains API choices without web imports',
+      (tester) async {
     await openEditor(tester);
-    expect(find.byKey(const ValueKey('llm_manual_website_import')), findsNothing);
+    expect(
+        find.byKey(const ValueKey('llm_manual_website_import')), findsNothing);
     for (final (query, removed) in const [
       ('Anthropic', 'llm_claude_web_cookie'),
       ('xAI', 'llm_grok_cookie'),
@@ -919,13 +1026,15 @@ void main() {
     final group = find.byKey(const ValueKey('llm_connector_company_anthropic'));
     final claude = find.byKey(const ValueKey('llm_connector_choice_claude'));
     final grouped = group.evaluate().isNotEmpty;
-    expect(tester.getTopLeft(custom).dy, lessThan(tester.getTopLeft(grouped ? group : claude).dy));
+    expect(tester.getTopLeft(custom).dy,
+        lessThan(tester.getTopLeft(grouped ? group : claude).dy));
     if (grouped) {
       await tester.tap(group);
       await tester.pumpAndSettle();
     }
     expect(claude, findsOneWidget);
-    expect(find.byKey(const ValueKey('llm_connector_choice_claude-cli')), findsNothing);
+    expect(find.byKey(const ValueKey('llm_connector_choice_claude-cli')),
+        findsNothing);
     if (grouped) {
       await tester.tap(find.byKey(const ValueKey('llm_connector_picker_back')));
       await tester.pumpAndSettle();
@@ -935,10 +1044,12 @@ void main() {
     await tester.scrollUntilVisible(
       more,
       400,
-      scrollable: find.descendant(
-        of: find.byType(ListView),
-        matching: find.byType(Scrollable),
-      ).first,
+      scrollable: find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
     );
     await tester.pumpAndSettle();
     await tester.tap(more);
@@ -1008,12 +1119,16 @@ void main() {
       );
       expect(find.text('ChatGPT subscription'), findsOneWidget);
       expect(find.text('Local Codex CLI'), findsNothing);
-      expect(find.byKey(const ValueKey('llm_connector_choice_codex-device')), findsOneWidget);
-      expect(find.byKey(const ValueKey('llm_service_preset_codex-gateway')), findsNothing);
-      expect(find.descendant(
-        of: find.byKey(const ValueKey('llm_connector_choice_codex')),
-        matching: find.text('OAuth'),
-      ), findsNothing);
+      expect(find.byKey(const ValueKey('llm_connector_choice_codex-device')),
+          findsOneWidget);
+      expect(find.byKey(const ValueKey('llm_service_preset_codex-gateway')),
+          findsNothing);
+      expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('llm_connector_choice_codex')),
+            matching: find.text('OAuth'),
+          ),
+          findsNothing);
       await tester.enterText(
         find.byKey(const ValueKey('llm_connector_picker_search')),
         'codex',
@@ -1241,8 +1356,8 @@ void main() {
             (line) => line.startsWith('claude-opus-4-8')
                 ? 'claude-opus-4-8,reasoning'
                 : line.startsWith('gpt-5.6-sol')
-                ? 'gpt-5.6-sol,apiProtocolOverride=openai.responses'
-                : line,
+                    ? 'gpt-5.6-sol,apiProtocolOverride=openai.responses'
+                    : line,
           )
           .join('\n'),
     );
@@ -1274,9 +1389,8 @@ void main() {
     final reopenedModels = find.byWidgetPredicate(
       (widget) => widget is TextField && widget.minLines == 3,
     );
-    final reopenedModelsController = tester
-        .widget<TextField>(reopenedModels)
-        .controller!;
+    final reopenedModelsController =
+        tester.widget<TextField>(reopenedModels).controller!;
     expect(
       reopenedModelsController.text,
       contains('claude-opus-4-8,reasoning'),
@@ -1308,10 +1422,12 @@ void main() {
     );
   });
 
-  testWidgets('GitLab Duo PAT and OAuth are absent from creation', (tester) async {
+  testWidgets('GitLab Duo PAT and OAuth are absent from creation',
+      (tester) async {
     await openEditor(tester);
     await searchPicker(tester, 'gitlab-duo');
-    expect(find.byKey(const ValueKey('llm_connector_choice_gitlab-duo')), findsNothing);
+    expect(find.byKey(const ValueKey('llm_connector_choice_gitlab-duo')),
+        findsNothing);
   });
 
   testWidgets(
@@ -1392,59 +1508,71 @@ void main() {
   });
 
   for (final available in [false, true]) {
-  for (final dark in [true, false]) {
-    testWidgets('personal account recovery stays separate from API keys dark=$dark available=$available', (tester) async {
-      tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(360, 740);
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      final prefs = _MemoryPreferences();
-      final service = LlmAccountConnectorService(
-        personalAdapters: [if (available) _AvailablePersonal('claude')],
-        preferences: prefs,
-        credentialStore: _MemoryCredentialStore(),
-      );
-      await service.saveAccount(
-        LlmAccount(id: 'restored', connectorType: 'claude',
-          authType: 'api_key', displayName: 'Restored Claude'),
-        secret: 'mock',
-      );
-      prefs.values.updateAll((_, data) => data.replaceAll('"api_key"', '"personal"'));
-      final restored = (await service.listAccounts()).single;
-      expect(restored.authType, 'personal');
-      if (!available) expect(restored.status, LlmAccountStatus.needsAttention);
-      final recovery = _PickerAuthorization(service, 'claude')..promptClient = true;
-      await tester.pumpWidget(MaterialApp(
-        locale: const Locale('en'),
-        supportedLocales: AppLocalizations.supportedLocales,
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        theme: dark ? ThemeData.dark() : ThemeData.light(),
-        builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.5)),
-          child: child!,
-        ),
-        home: LlmAccountManagementPage(gateway: available
-            ? _testGateway(service, oauthAuthorization: recovery) : _testGateway(service)),
-      ));
-      await tester.pumpAndSettle();
-      await _openManagementDetail(tester, 'Restored Claude');
-      expect(find.text('OAuth'), findsWidgets);
-      if (available) {
-        final original = UrlLauncherPlatform.instance;
-        addTearDown(() => UrlLauncherPlatform.instance = original);
-        UrlLauncherPlatform.instance = _ConsoleLauncher()..supported = true;
-        final button = find.text('Reauthorize');
-        await tester.ensureVisible(button);
-        await tester.tap(button);
+    for (final dark in [true, false]) {
+      testWidgets(
+          'personal account recovery stays separate from API keys dark=$dark available=$available',
+          (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(360, 740);
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final prefs = _MemoryPreferences();
+        final service = LlmAccountConnectorService(
+          personalAdapters: [if (available) _AvailablePersonal('claude')],
+          preferences: prefs,
+          credentialStore: _MemoryCredentialStore(),
+        );
+        await service.saveAccount(
+          LlmAccount(
+              id: 'restored',
+              connectorType: 'claude',
+              authType: 'api_key',
+              displayName: 'Restored Claude'),
+          secret: 'mock',
+        );
+        prefs.values
+            .updateAll((_, data) => data.replaceAll('"api_key"', '"personal"'));
+        final restored = (await service.listAccounts()).single;
+        expect(restored.authType, 'personal');
+        if (!available)
+          expect(restored.status, LlmAccountStatus.needsAttention);
+        final recovery = _PickerAuthorization(service, 'claude')
+          ..promptClient = true;
+        await tester.pumpWidget(MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          theme: dark ? ThemeData.dark() : ThemeData.light(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: const TextScaler.linear(1.5)),
+            child: child!,
+          ),
+          home: LlmAccountManagementPage(
+              gateway: available
+                  ? _testGateway(service, oauthAuthorization: recovery)
+                  : _testGateway(service)),
+        ));
         await tester.pumpAndSettle();
-        expect(find.text('System browser'), findsOneWidget);
-      } else {
-        expect(find.textContaining('Personal sign-in is unavailable'), findsWidgets);
-      }
-      expect(find.text('Update API credentials'), findsNothing);
-      expect(tester.takeException(), isNull);
-    });
-  }
+        await _openManagementDetail(tester, 'Restored Claude');
+        expect(find.text('OAuth'), findsWidgets);
+        if (available) {
+          final original = UrlLauncherPlatform.instance;
+          addTearDown(() => UrlLauncherPlatform.instance = original);
+          UrlLauncherPlatform.instance = _ConsoleLauncher()..supported = true;
+          final button = find.text('Reauthorize');
+          await tester.ensureVisible(button);
+          await tester.tap(button);
+          await tester.pumpAndSettle();
+          expect(find.text('System browser'), findsOneWidget);
+        } else {
+          expect(find.textContaining('Personal sign-in is unavailable'),
+              findsWidgets);
+        }
+        expect(find.text('Update API credentials'), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+    }
   }
 
   for (final german in [false, true]) {
@@ -1457,7 +1585,8 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         theme: german ? ThemeData.dark() : ThemeData.light(),
         builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.5)),
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: const TextScaler.linear(1.5)),
           child: child!,
         ),
         home: Scaffold(body: webCookiePickerForTest()),
@@ -1465,11 +1594,21 @@ void main() {
       await tester.pumpAndSettle();
       final hint = find.byKey(const ValueKey('llm_web_cookie_hint'));
       expect(hint, findsNothing);
-      for (final query in ['cookie', 'notion', 'dola', 'v0-1.5-md', 'pplx-auto', 'heavy', 'dola-speed', 'notrack-c']) {
+      for (final query in [
+        'cookie',
+        'notion',
+        'dola',
+        'v0-1.5-md',
+        'pplx-auto',
+        'heavy',
+        'dola-speed',
+        'notrack-c'
+      ]) {
         await tester.enterText(find.byType(TextField).first, query);
         await tester.pumpAndSettle();
         expect(hint, findsNothing);
-        expect(find.textContaining(german ? 'Cookie-Header' : 'Cookie header'), findsNothing);
+        expect(find.textContaining(german ? 'Cookie-Header' : 'Cookie header'),
+            findsNothing);
         expect(find.byKey(const ValueKey('llm_notion_cookie')), findsNothing);
         expect(find.byKey(const ValueKey('llm_v0_cookie')), findsNothing);
       }
@@ -1490,14 +1629,16 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         theme: german ? ThemeData.dark() : ThemeData.light(),
         builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.5)),
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: const TextScaler.linear(1.5)),
           child: child!,
         ),
         home: LlmAccountManagementPage(gateway: gateway),
       ));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 450));
-      await tester.tap(find.byTooltip(german ? 'Konto hinzufügen' : 'Add account'));
+      await tester
+          .tap(find.byTooltip(german ? 'Konto hinzufügen' : 'Add account'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 450));
       final search = find.byType(TextField).first;
@@ -1525,27 +1666,35 @@ void main() {
       await tester.enterText(search, 'DEEPSEEK-R1');
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 450));
-      for (final key in ['llm_t3_cookie', 'llm_yuanbao_cookie', 'llm_connector_choice_uc']) {
+      for (final key in [
+        'llm_t3_cookie',
+        'llm_yuanbao_cookie',
+        'llm_connector_choice_uc'
+      ]) {
         expect(find.byKey(ValueKey(key)), findsNothing);
       }
       await tester.enterText(search, 'deepseek-r');
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 450));
       expect(find.byKey(const ValueKey('llm_t3_cookie')), findsNothing);
-      final label = german ? 'Persönliches Abonnement' : 'Personal subscription';
+      final label =
+          german ? 'Persönliches Abonnement' : 'Personal subscription';
       await tester.enterText(find.byType(TextField).first, label.toLowerCase());
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 450));
       final tile = find.byKey(const ValueKey('llm_personal_claude'));
       expect(tile.hitTestable(), findsOneWidget);
-      expect(find.descendant(of: tile, matching: find.textContaining(label)), findsOneWidget);
+      expect(find.descendant(of: tile, matching: find.textContaining(label)),
+          findsOneWidget);
       if (german) {
         await tester.enterText(search, 'Anmeldung');
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 450));
-        final results = tester.widget<ListView>(find.byKey(const ValueKey('anmeldung')));
+        final results =
+            tester.widget<ListView>(find.byKey(const ValueKey('anmeldung')));
         final rows = results.childrenDelegate as SliverChildListDelegate;
-        expect(rows.children.map((row) => row.key), contains(const ValueKey('llm_personal_claude')));
+        expect(rows.children.map((row) => row.key),
+            contains(const ValueKey('llm_personal_claude')));
       }
       expect(tester.takeException(), isNull);
     });
@@ -1601,8 +1750,9 @@ void main() {
 
   for (final dark in [false, true]) {
     const provider = 'm365-graph';
-    testWidgets('search cannot start retired $provider login dark=$dark', (tester) async {
-      tester.view.physicalSize = const Size(360,740);
+    testWidgets('search cannot start retired $provider login dark=$dark',
+        (tester) async {
+      tester.view.physicalSize = const Size(360, 740);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
@@ -1615,12 +1765,15 @@ void main() {
         preferences: prefs,
         credentialStore: store,
       );
-      final auth = _PickerAuthorization(service, provider)..hold = Completer<void>();
-      final gateway = _testGateway(service,
-          oauthAuthorization: auth);
+      final auth = _PickerAuthorization(service, provider)
+        ..hold = Completer<void>();
+      final gateway = _testGateway(service, oauthAuthorization: auth);
       await tester.pumpWidget(MaterialApp(
         theme: dark ? ThemeData.dark() : ThemeData.light(),
-        builder: (context,child)=>MediaQuery(data:MediaQuery.of(context).copyWith(textScaler:const TextScaler.linear(1.5)),child:child!),
+        builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: const TextScaler.linear(1.5)),
+            child: child!),
         home: LlmAccountManagementPage(gateway: gateway),
       ));
       await tester.pump();
@@ -1628,8 +1781,7 @@ void main() {
       await tester.tap(find.byTooltip('添加账号'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 450));
-      await tester.enterText(find.byType(TextField).first,
-          'work');
+      await tester.enterText(find.byType(TextField).first, 'work');
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 450));
       expect(find.byKey(const ValueKey('llm_graph_work')), findsNothing);
@@ -1648,7 +1800,8 @@ void main() {
 
   for (final provider in ['claude', 'gemini']) {
     for (final dark in [false, true]) {
-      testWidgets('neutral $provider routes on compact picker dark=$dark', (tester) async {
+      testWidgets('neutral $provider routes on compact picker dark=$dark',
+          (tester) async {
         final original = UrlLauncherPlatform.instance;
         addTearDown(() => UrlLauncherPlatform.instance = original);
         UrlLauncherPlatform.instance = _ConsoleLauncher()..supported = true;
@@ -1656,16 +1809,19 @@ void main() {
         addTearDown(() => tester.binding.setSurfaceSize(null));
         final service = LlmAccountConnectorService(
           personalAdapters: [_AvailablePersonal(provider)],
-          preferences: _MemoryPreferences(), credentialStore: _MemoryCredentialStore(),
+          preferences: _MemoryPreferences(),
+          credentialStore: _MemoryCredentialStore(),
         );
         await tester.pumpWidget(MaterialApp(
           theme: dark ? ThemeData.dark() : ThemeData.light(),
           builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(1.5)),
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(1.5)),
             child: child!,
           ),
-          home: LlmAccountManagementPage(gateway: _testGateway(service,
-            oauthAuthorization: _PickerAuthorization(service, provider))),
+          home: LlmAccountManagementPage(
+              gateway: _testGateway(service,
+                  oauthAuthorization: _PickerAuthorization(service, provider))),
         ));
         await tester.pumpAndSettle();
         await tester.tap(find.byTooltip('添加账号'));
@@ -1674,12 +1830,15 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
         final login = find.byKey(ValueKey('llm_personal_$provider'));
-        final gateway = find.byKey(ValueKey('llm_service_preset_$provider-gateway'));
+        final gateway =
+            find.byKey(ValueKey('llm_service_preset_$provider-gateway'));
         final direct = find.byKey(ValueKey('llm_connector_choice_$provider'));
-        final results = find.descendant(
-          of: find.byKey(ValueKey(provider)),
-          matching: find.byType(Scrollable),
-        ).first;
+        final results = find
+            .descendant(
+              of: find.byKey(ValueKey(provider)),
+              matching: find.byType(Scrollable),
+            )
+            .first;
         final directOffset = tester.getTopLeft(direct).dy;
         expect(gateway, findsNothing);
         for (final route in [login]) {
@@ -1697,8 +1856,14 @@ void main() {
     }
   }
 
-  for (final provider in ['claude', 'gemini', 'antigravity-personal', 'google-ultra']) {
-    testWidgets('closing picker cancels pending $provider login', (tester) async {
+  for (final provider in [
+    'claude',
+    'gemini',
+    'antigravity-personal',
+    'google-ultra'
+  ]) {
+    testWidgets('closing picker cancels pending $provider login',
+        (tester) async {
       final original = UrlLauncherPlatform.instance;
       addTearDown(() => UrlLauncherPlatform.instance = original);
       UrlLauncherPlatform.instance = _ConsoleLauncher()..supported = true;
@@ -1709,23 +1874,25 @@ void main() {
         preferences: prefs,
         credentialStore: store,
       );
-      final auth = _PickerAuthorization(service, provider)..hold = Completer<void>();
-      final gateway = _testGateway(service,
-          oauthAuthorization: auth);
+      final auth = _PickerAuthorization(service, provider)
+        ..hold = Completer<void>();
+      final gateway = _testGateway(service, oauthAuthorization: auth);
       await tester.pumpWidget(MaterialApp(
         home: LlmAccountManagementPage(gateway: gateway),
       ));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('添加账号'));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField).first,
+      await tester.enterText(
+          find.byType(TextField).first,
           switch (provider) {
             'antigravity-personal' => 'Antigravity',
             'google-ultra' => 'Google AI Ultra',
             _ => provider,
           });
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('llm_connector_choice_antigravity')), findsNothing);
+      expect(find.byKey(const ValueKey('llm_connector_choice_antigravity')),
+          findsNothing);
       await tester.tap(find.byKey(ValueKey('llm_personal_$provider')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('System browser'));
@@ -1739,7 +1906,8 @@ void main() {
       expect(store.values, isEmpty);
       expect(tester.takeException(), isNull);
     });
-    testWidgets('personal picker saves $provider and its eligible model', (tester) async {
+    testWidgets('personal picker saves $provider and its eligible model',
+        (tester) async {
       final original = UrlLauncherPlatform.instance;
       addTearDown(() => UrlLauncherPlatform.instance = original);
       UrlLauncherPlatform.instance = _ConsoleLauncher()..supported = true;
@@ -1752,21 +1920,22 @@ void main() {
       );
       final prompt = provider == 'claude';
       final gateway = _testGateway(service,
-          oauthAuthorization: _PickerAuthorization(service, provider)..promptClient = prompt);
+          oauthAuthorization: _PickerAuthorization(service, provider)
+            ..promptClient = prompt);
       await tester.pumpWidget(MaterialApp(
         home: LlmAccountManagementPage(gateway: gateway),
       ));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('添加账号'));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField).first,
-          '个人订阅');
+      await tester.enterText(find.byType(TextField).first, '个人订阅');
       await tester.pumpAndSettle();
       expect(find.text('个人订阅 · 使用浏览器登录'), findsOneWidget);
       await tester.tap(find.byKey(ValueKey('llm_personal_$provider')));
       await tester.pumpAndSettle();
       if (prompt) {
-        await tester.enterText(find.byKey(const ValueKey('personal_client_id')), 'app.example');
+        await tester.enterText(
+            find.byKey(const ValueKey('personal_client_id')), 'app.example');
         await tester.pump();
         await tester.testTextInput.receiveAction(TextInputAction.done);
         await tester.pumpAndSettle();
@@ -1790,90 +1959,109 @@ void main() {
       expect(prefs.values.toString(), isNot(contains('private-grant')));
       expect(find.byKey(ValueKey('llm_personal_$provider')), findsNothing);
     });
-    if (provider == 'gemini') for (final dark in [false,true]) {
-    testWidgets('Gemini project keyboard dark=$dark', (tester) async {
-      await tester.binding.setSurfaceSize(const Size(360,740));
-      addTearDown(()=>tester.binding.setSurfaceSize(null));
-      final original = UrlLauncherPlatform.instance;
-      addTearDown(() => UrlLauncherPlatform.instance = original);
-      UrlLauncherPlatform.instance = _ConsoleLauncher()..supported = true;
-      final prefs = _MemoryPreferences();
-      final service = LlmAccountConnectorService(
-        personalAdapters: [_AvailablePersonal(provider)],
-        preferences: prefs,
-        credentialStore: _MemoryCredentialStore(),
-      );
-      final auth = _PickerAuthorization(service, provider)..promptClient = true;
-      final gateway = _testGateway(service, oauthAuthorization: auth);
-      var picks = 0;
-      await tester.pumpWidget(MaterialApp(
-        theme: dark ? ThemeData.dark() : ThemeData.light(),
-        builder: (context,child)=>MediaQuery(data:MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.5), disableAnimations: true),child:child!),
-        home: LlmAccountManagementPage(gateway: gateway,
-          pickGoogleRegistration: () async => switch (picks++) {
-            0 => null,
-            1 => jsonEncode({'web': {'client_id': 'other'}}),
-            _ => jsonEncode({'installed': {'client_id': 'app.example', 'client_secret': 'runtime-test'}}),
-          }),
-      ));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('添加账号'));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField).first,
-          '个人订阅');
-      await tester.pumpAndSettle();
-      expect(find.text('个人订阅 · 使用浏览器登录'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('llm_gemini_personal_project')));
-      await tester.pumpAndSettle();
-      final field = find.byKey(const ValueKey('gemini_personal_project'));
-      await tester.enterText(field,'bad!');
-      await tester.pump();
-      await tester.testTextInput.receiveAction(TextInputAction.done);
-      await tester.pumpAndSettle();
-      expect(field, findsOneWidget);
-      await tester.enterText(field,'my-project-123');
-      await tester.pump();
-      await tester.testTextInput.receiveAction(TextInputAction.done);
-      await tester.pumpAndSettle();
-      final client = find.byKey(const ValueKey('personal_client_id'));
-      final secret = find.byKey(const ValueKey('personal_client_secret'));
-      expect(tester.widget<TextField>(secret).obscureText, isTrue);
-      await tester.enterText(secret, dark ? 'manual-test' : 'runtime-test');
-      if (dark) {
-        final pick = find.byKey(const ValueKey('google_registration_json'));
-        for (var attempt = 0; attempt < 3; attempt++) {
-          await tester.ensureVisible(pick);
+    if (provider == 'gemini')
+      for (final dark in [false, true]) {
+        testWidgets('Gemini project keyboard dark=$dark', (tester) async {
+          await tester.binding.setSurfaceSize(const Size(360, 740));
+          addTearDown(() => tester.binding.setSurfaceSize(null));
+          final original = UrlLauncherPlatform.instance;
+          addTearDown(() => UrlLauncherPlatform.instance = original);
+          UrlLauncherPlatform.instance = _ConsoleLauncher()..supported = true;
+          final prefs = _MemoryPreferences();
+          final service = LlmAccountConnectorService(
+            personalAdapters: [_AvailablePersonal(provider)],
+            preferences: prefs,
+            credentialStore: _MemoryCredentialStore(),
+          );
+          final auth = _PickerAuthorization(service, provider)
+            ..promptClient = true;
+          final gateway = _testGateway(service, oauthAuthorization: auth);
+          var picks = 0;
+          await tester.pumpWidget(MaterialApp(
+            theme: dark ? ThemeData.dark() : ThemeData.light(),
+            builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(
+                    textScaler: const TextScaler.linear(1.5),
+                    disableAnimations: true),
+                child: child!),
+            home: LlmAccountManagementPage(
+                gateway: gateway,
+                pickGoogleRegistration: () async => switch (picks++) {
+                      0 => null,
+                      1 => jsonEncode({
+                          'web': {'client_id': 'other'}
+                        }),
+                      _ => jsonEncode({
+                          'installed': {
+                            'client_id': 'app.example',
+                            'client_secret': 'runtime-test'
+                          }
+                        }),
+                    }),
+          ));
           await tester.pumpAndSettle();
-          await tester.tap(pick);
+          await tester.tap(find.byTooltip('添加账号'));
           await tester.pumpAndSettle();
-          if (attempt < 2) {
-            final input = find.descendant(of: secret, matching: find.byType(EditableText));
-            expect(tester.widget<EditableText>(input).controller.text, 'manual-test');
-          }
-        }
-      } else for (final id in ['bad id', 'app.example']) {
-        await tester.enterText(client, id);
-        await tester.pump();
-        await tester.testTextInput.receiveAction(TextInputAction.done);
-        await tester.pumpAndSettle();
+          await tester.enterText(find.byType(TextField).first, '个人订阅');
+          await tester.pumpAndSettle();
+          expect(find.text('个人订阅 · 使用浏览器登录'), findsOneWidget);
+          await tester
+              .tap(find.byKey(const ValueKey('llm_gemini_personal_project')));
+          await tester.pumpAndSettle();
+          final field = find.byKey(const ValueKey('gemini_personal_project'));
+          await tester.enterText(field, 'bad!');
+          await tester.pump();
+          await tester.testTextInput.receiveAction(TextInputAction.done);
+          await tester.pumpAndSettle();
+          expect(field, findsOneWidget);
+          await tester.enterText(field, 'my-project-123');
+          await tester.pump();
+          await tester.testTextInput.receiveAction(TextInputAction.done);
+          await tester.pumpAndSettle();
+          final client = find.byKey(const ValueKey('personal_client_id'));
+          final secret = find.byKey(const ValueKey('personal_client_secret'));
+          expect(tester.widget<TextField>(secret).obscureText, isTrue);
+          await tester.enterText(secret, dark ? 'manual-test' : 'runtime-test');
+          if (dark) {
+            final pick = find.byKey(const ValueKey('google_registration_json'));
+            for (var attempt = 0; attempt < 3; attempt++) {
+              await tester.ensureVisible(pick);
+              await tester.pumpAndSettle();
+              await tester.tap(pick);
+              await tester.pumpAndSettle();
+              if (attempt < 2) {
+                final input = find.descendant(
+                    of: secret, matching: find.byType(EditableText));
+                expect(tester.widget<EditableText>(input).controller.text,
+                    'manual-test');
+              }
+            }
+          } else
+            for (final id in ['bad id', 'app.example']) {
+              await tester.enterText(client, id);
+              await tester.pump();
+              await tester.testTextInput.receiveAction(TextInputAction.done);
+              await tester.pumpAndSettle();
+            }
+          await tester.tap(find.text('System browser'));
+          await tester.pumpAndSettle();
+          expect(auth.project, 'my-project-123');
+          final saved = (await service.listAccounts()).single;
+          expect(saved.connectorType, provider);
+          expect(saved.authType, 'personal');
+          expect(saved.models.single.upstreamModelId, 'allowed');
+          await expectInitialCatalog(service);
+          expect(saved.displayName, isNotEmpty);
+          expect(prefs.values.toString(), isNot(contains('private-grant')));
+          expect(find.byKey(ValueKey('llm_personal_$provider')), findsNothing);
+        });
       }
-      await tester.tap(find.text('System browser'));
-      await tester.pumpAndSettle();
-      expect(auth.project,'my-project-123');
-      final saved = (await service.listAccounts()).single;
-      expect(saved.connectorType, provider);
-      expect(saved.authType, 'personal');
-      expect(saved.models.single.upstreamModelId, 'allowed');
-      await expectInitialCatalog(service);
-      expect(saved.displayName, isNotEmpty);
-      expect(prefs.values.toString(), isNot(contains('private-grant')));
-      expect(find.byKey(ValueKey('llm_personal_$provider')), findsNothing);
-    });
-    }
   }
 
   for (final provider in ['claude', 'moonshot']) {
-    testWidgets('personal account recovery picker $provider cancels without saving', (tester) async {
+    testWidgets(
+        'personal account recovery picker $provider cancels without saving',
+        (tester) async {
       final original = UrlLauncherPlatform.instance;
       addTearDown(() => UrlLauncherPlatform.instance = original);
       UrlLauncherPlatform.instance = _ConsoleLauncher()..supported = true;
@@ -1888,7 +2076,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('添加账号'));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField).first, provider == 'moonshot' ? 'kimi' : 'claude');
+      await tester.enterText(find.byType(TextField).first,
+          provider == 'moonshot' ? 'kimi' : 'claude');
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('llm_personal_gemini')), findsNothing);
       await tester.tap(find.byKey(ValueKey('llm_personal_$provider')));
@@ -2158,7 +2347,8 @@ void main() {
     await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
     expect(
-      (await service.getAccount('generated-protocol-account'))!.models
+      (await service.getAccount('generated-protocol-account'))!
+          .models
           .firstWhere((model) => model.upstreamModelId == 'gpt-5.6-sol')
           .config['apiProtocolOverrideSource'],
       'provider-preset-default',
@@ -2204,7 +2394,8 @@ void main() {
     await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
     expect(
-      (await service.getAccount('generated-protocol-account'))!.models
+      (await service.getAccount('generated-protocol-account'))!
+          .models
           .firstWhere((model) => model.upstreamModelId == 'gpt-5.6-sol')
           .config['apiProtocolOverrideSource'],
       'provider-preset-inherit',
@@ -2300,7 +2491,8 @@ void main() {
     await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
     expect(
-      (await service.getAccount('edited-generated-protocol-account'))!.models
+      (await service.getAccount('edited-generated-protocol-account'))!
+          .models
           .firstWhere((model) => model.upstreamModelId == 'gpt-5.6-sol')
           .config['apiProtocolOverrideSource'],
       'provider-preset-default',
@@ -2317,10 +2509,8 @@ void main() {
     await tester.pumpAndSettle();
     await selectCustom(tester);
     await tester.pumpAndSettle();
-    final reopenedModelText = tester
-        .widget<TextField>(modelField)
-        .controller!
-        .text;
+    final reopenedModelText =
+        tester.widget<TextField>(modelField).controller!.text;
     expect(reopenedModelText, contains('gpt-5.6-sol,reasoning'));
     expect(reopenedModelText, isNot(contains('apiProtocolOverride=')));
     await tester.ensureVisible(
@@ -2936,10 +3126,8 @@ void main() {
       find.byKey(const ValueKey('llm_service_preset_agentrouter')),
     );
     await tester.pumpAndSettle();
-    final regeneratedModelLines = tester
-        .widget<TextField>(modelField)
-        .controller!
-        .text;
+    final regeneratedModelLines =
+        tester.widget<TextField>(modelField).controller!.text;
     await tester.enterText(modelField, '$regeneratedModelLines\nmanual-model');
     await tester.pumpAndSettle();
     await tester.ensureVisible(saveAction().last);
@@ -3054,10 +3242,8 @@ void main() {
       find.byKey(const ValueKey('llm_service_preset_agentrouter')),
     );
     await tester.pumpAndSettle();
-    final generatedLines = tester
-        .widget<TextField>(modelField)
-        .controller!
-        .text;
+    final generatedLines =
+        tester.widget<TextField>(modelField).controller!.text;
     final explicitLines = generatedLines.replaceFirst(
       'gpt-5.6-sol',
       'gpt-5.6-sol,apiProtocolOverride=anthropic.messages',
@@ -3330,7 +3516,8 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining('API 密钥'), findsWidgets);
-    final results = tester.widget<ListView>(find.byKey(const ValueKey('api 密钥')));
+    final results =
+        tester.widget<ListView>(find.byKey(const ValueKey('api 密钥')));
     final rows = results.childrenDelegate as SliverChildListDelegate;
     expect(rows.children.map((row) => row.key),
         contains(const ValueKey('llm_service_preset_groq')));
@@ -3728,7 +3915,8 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       expect(
-        find.descendant(of: find.byType(Dialog), matching: find.text('Add account')),
+        find.descendant(
+            of: find.byType(Dialog), matching: find.text('Add account')),
         findsOneWidget,
       );
       expect(tester.takeException(), isNull);
@@ -3759,8 +3947,7 @@ void main() {
 
       Future<void> enterField(String label, String value) async {
         final field = find.byWidgetPredicate(
-          (widget) =>
-              widget is TextField && fieldLabel(widget) == label,
+          (widget) => widget is TextField && fieldLabel(widget) == label,
         );
         await tester.ensureVisible(field);
         await tester.enterText(field, value);
@@ -3805,7 +3992,8 @@ void main() {
     },
   );
 
-  testWidgets('provider defaults bind keys before an explicit URL', (tester) async {
+  testWidgets('provider defaults bind keys before an explicit URL',
+      (tester) async {
     final service = LlmAccountConnectorService(
       preferences: _MemoryPreferences(),
       credentialStore: _MemoryCredentialStore(),
@@ -3818,12 +4006,15 @@ void main() {
     await tester.pumpAndSettle();
     for (final connector in ['openai-api', 'opencode-go', 'opencode-zen']) {
       await selectConnector(tester, connector);
-      final key = find.byWidgetPredicate((w) => w is TextField && w.obscureText);
+      final key =
+          find.byWidgetPredicate((w) => w is TextField && w.obscureText);
       await tester.enterText(key, 'default-key');
-      await tester.enterText(find.byType(TextField).at(1), 'https://custom.test/v1');
+      await tester.enterText(
+          find.byType(TextField).at(1), 'https://custom.test/v1');
       await tester.pumpAndSettle();
       expect(tester.widget<TextField>(key).controller!.text, isEmpty);
-      expect(find.byKey(const ValueKey('llm_account_protocol')), findsOneWidget);
+      expect(
+          find.byKey(const ValueKey('llm_account_protocol')), findsOneWidget);
     }
   });
 
@@ -3852,16 +4043,19 @@ void main() {
     await tester.pumpAndSettle();
     final key = find.byWidgetPredicate((w) => w is TextField && w.obscureText);
     await tester.enterText(key, 'draft-key');
-    await tester.enterText(find.widgetWithText(TextField, 'ap-southeast-1'), 'cn-beijing');
+    await tester.enterText(
+        find.widgetWithText(TextField, 'ap-southeast-1'), 'cn-beijing');
     expect(tester.widget<TextField>(key).controller!.text, isEmpty);
     await tester.ensureVisible(saveAction().last);
     await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
     expect(find.text('请输入凭据。'), findsOneWidget);
-    expect((await service.listAccounts()).single.endpointConfig['region'], 'ap-southeast-1');
+    expect((await service.listAccounts()).single.endpointConfig['region'],
+        'ap-southeast-1');
   });
 
-  testWidgets('custom Mistral host owns discovery on first save', (tester) async {
+  testWidgets('custom Mistral host owns discovery on first save',
+      (tester) async {
     final requests = <Uri>[];
     final service = LlmAccountConnectorService(
       preferences: _MemoryPreferences(),
@@ -3886,7 +4080,8 @@ void main() {
     await tester.pumpAndSettle();
     await selectPreset(tester, 'mistral');
     await tester.enterText(
-      find.widgetWithText(TextField, findLlmOpenAiProviderPreset('mistral')!.baseUrl),
+      find.widgetWithText(
+          TextField, findLlmOpenAiProviderPreset('mistral')!.baseUrl),
       'https://custom.test/v1',
     );
     await tester.enterText(
@@ -3900,11 +4095,13 @@ void main() {
     expect(saved.endpointConfig['providerPresetId'], 'mistral');
     expect(saved.endpointConfig['baseUrl'], 'https://custom.test/v1');
     expect(saved.endpointConfig, isNot(contains('modelsUrl')));
-    await tester.runAsync(() => service.discoverModels(saved, refreshRemote: true));
+    await tester
+        .runAsync(() => service.discoverModels(saved, refreshRemote: true));
     expect(requests.single.toString(), 'https://custom.test/v1/models');
   });
 
-  testWidgets('Azure host edit drops unavailable deployment override', (tester) async {
+  testWidgets('Azure host edit drops unavailable deployment override',
+      (tester) async {
     final service = LlmAccountConnectorService(
       preferences: _MemoryPreferences(),
       credentialStore: _MemoryCredentialStore(),
@@ -3955,7 +4152,8 @@ void main() {
     await tester.pump();
     await tester.enterText(host, 'https://next.services.ai.azure.com');
     await tester.pumpAndSettle();
-    expect(tester.widget<DropdownButtonFormField<String>>(protocol).initialValue,
+    expect(
+        tester.widget<DropdownButtonFormField<String>>(protocol).initialValue,
         'anthropic.messages');
     await tester.ensureVisible(protocol);
     await tester.tap(protocol);
@@ -3974,7 +4172,8 @@ void main() {
     expect(reopened.endpointConfig['baseUrl'], target);
     expect(reopened.endpointConfig, isNot(contains('headers')));
     expect(reopened.endpointConfig['apiProtocol'], 'openai.responses');
-    expect(reopened.models.single.config, isNot(contains('apiProtocolOverride')));
+    expect(
+        reopened.models.single.config, isNot(contains('apiProtocolOverride')));
   });
 
   testWidgets('scaled GLM region keeps the full host visible and selectable', (
@@ -3990,7 +4189,8 @@ void main() {
     );
     await tester.pumpWidget(MaterialApp(
       builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(1.5)),
+        data:
+            MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(1.5)),
         child: child!,
       ),
       home: LlmAccountManagementPage(gateway: _testGateway(service)),
@@ -4087,8 +4287,7 @@ void main() {
 
     Future<void> enterField(String label, String value) async {
       final field = find.byWidgetPredicate(
-        (widget) =>
-            widget is TextField && fieldLabel(widget) == label,
+        (widget) => widget is TextField && fieldLabel(widget) == label,
       );
       await tester.ensureVisible(field);
       await tester.enterText(field, value);
@@ -4166,7 +4365,8 @@ void main() {
     await tester.enterText(endpoint, 'https://f');
     await tester.enterText(endpoint, 'https://fi');
     await tester.enterText(endpoint, 'https://first.test/v1');
-    expect(tester.widget<TextField>(credential).controller!.text, 'key-before-url');
+    expect(tester.widget<TextField>(credential).controller!.text,
+        'key-before-url');
     await tester.enterText(endpoint, 'https://second.test/v1');
     expect(tester.widget<TextField>(credential).controller!.text, isEmpty);
     await tester.enterText(endpoint, '');
@@ -4340,8 +4540,11 @@ void main() {
     expect(tester.widget<FilledButton>(saveAction()).onPressed, isNull);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
-    expect(tester.widget<TextButton>(find.widgetWithText(TextButton, '取消'))
-        .onPressed, isNull);
+    expect(
+        tester
+            .widget<TextButton>(find.widgetWithText(TextButton, '取消'))
+            .onPressed,
+        isNull);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pump();
     await tester.tapAt(tester.getCenter(saveAction()));
@@ -4356,7 +4559,8 @@ void main() {
     expect(find.text('刷新目录'), findsOneWidget);
   });
 
-  testWidgets('empty preset key focuses the input and clears the error on correction', (
+  testWidgets(
+      'empty preset key focuses the input and clears the error on correction', (
     tester,
   ) async {
     final service = LlmAccountConnectorService(
@@ -4377,7 +4581,11 @@ void main() {
     await tester.tap(saveAction());
     await tester.pumpAndSettle();
     expect(await service.listAccounts(), isEmpty);
-    expect(tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus,
+    expect(
+        tester
+            .widget<EditableText>(find.byType(EditableText))
+            .focusNode
+            .hasFocus,
         isTrue);
     expect(find.text('输入 API 密钥'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'synthetic-key');
@@ -4409,16 +4617,29 @@ void main() {
     await tester.tap(saveAction());
     await tester.pumpAndSettle();
     expect(await service.listAccounts(), isEmpty);
-    expect(tester.widget<EditableText>(find.byType(EditableText))
-        .focusNode.hasFocus, isTrue);
-    expect(tester.widget<TextField>(find.byType(TextField)).decoration!.errorText,
+    expect(
+        tester
+            .widget<EditableText>(find.byType(EditableText))
+            .focusNode
+            .hasFocus,
+        isTrue);
+    expect(
+        tester.widget<TextField>(find.byType(TextField)).decoration!.errorText,
         isNotEmpty);
-    for (final invalid in ['example.test/v1', 'ftp://example.test/v1', 'https:///v1']) {
+    for (final invalid in [
+      'example.test/v1',
+      'ftp://example.test/v1',
+      'https:///v1'
+    ]) {
       await tester.enterText(find.byType(TextField), invalid);
       await tester.tap(saveAction());
       await tester.pumpAndSettle();
       expect(await service.listAccounts(), isEmpty);
-      expect(tester.widget<TextField>(find.byType(TextField)).decoration!.errorText,
+      expect(
+          tester
+              .widget<TextField>(find.byType(TextField))
+              .decoration!
+              .errorText,
           isNotEmpty);
     }
     await tester.enterText(find.byType(TextField), 'https://example.test/v1');
@@ -4505,8 +4726,8 @@ void main() {
     await tester.pumpAndSettle();
     Future<void> choose(String value) => selectPreset(tester, value);
 
-    String name() => tester.widget<TextField>(find.byType(TextField).first)
-        .controller!.text;
+    String name() =>
+        tester.widget<TextField>(find.byType(TextField).first).controller!.text;
     await choose('groq');
     expect(name(), 'Groq');
     await tester.enterText(find.byType(TextField).first, '');
@@ -4515,13 +4736,16 @@ void main() {
     await tester.tap(saveAction());
     await tester.pumpAndSettle();
     expect(find.text('请输入账号名称。'), findsOneWidget);
-    expect(tester.widget<EditableText>(find.byType(EditableText).first)
-        .focusNode.hasFocus, isTrue);
+    expect(
+        tester
+            .widget<EditableText>(find.byType(EditableText).first)
+            .focusNode
+            .hasFocus,
+        isTrue);
     await choose('fireworks');
     expect(name(), contains('Fireworks'));
-    final endpoint = tester
-        .widget<TextField>(find.byType(TextField).at(1))
-        .controller!;
+    final endpoint =
+        tester.widget<TextField>(find.byType(TextField).at(1)).controller!;
     expect(endpoint.text, contains('api.fireworks.ai'));
     await tester.enterText(find.byType(TextField).first, 'Personal');
     await choose('');
@@ -4574,9 +4798,9 @@ void main() {
     var clipboardRead = Completer<Object?>();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(SystemChannels.platform, (call) async {
-          if (call.method == 'Clipboard.getData') return clipboardRead.future;
-          return null;
-        });
+      if (call.method == 'Clipboard.getData') return clipboardRead.future;
+      return null;
+    });
     addTearDown(
       () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(SystemChannels.platform, null),
@@ -4608,7 +4832,8 @@ void main() {
     await tester.ensureVisible(
       find.byKey(const ValueKey('llm_account_paste_credential')),
     );
-    await tester.tap(find.byKey(const ValueKey('llm_account_paste_credential')));
+    await tester
+        .tap(find.byKey(const ValueKey('llm_account_paste_credential')));
     await tester.pump();
     await selectConnector(tester, 'deepseek', 'api_key');
     await tester.pumpAndSettle();
@@ -4621,12 +4846,14 @@ void main() {
     await tester.ensureVisible(
       find.byKey(const ValueKey('llm_account_paste_credential')),
     );
-    await tester.tap(find.byKey(const ValueKey('llm_account_paste_credential')));
+    await tester
+        .tap(find.byKey(const ValueKey('llm_account_paste_credential')));
     await tester.pump();
     await tester.enterText(credential, 'new-deepseek-key');
     clipboardRead.complete({'text': 'stale-qoder-paste'});
     await tester.pumpAndSettle();
-    expect(tester.widget<TextField>(credential).controller!.text, 'new-deepseek-key');
+    expect(tester.widget<TextField>(credential).controller!.text,
+        'new-deepseek-key');
     await tester.ensureVisible(saveAction().last);
     await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
@@ -4642,11 +4869,11 @@ void main() {
   ) async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(SystemChannels.platform, (call) async {
-          if (call.method == 'Clipboard.getData') {
-            return {'text': '{"client_email":"","private_key":"bad"}'};
-          }
-          return null;
-        });
+      if (call.method == 'Clipboard.getData') {
+        return {'text': '{"client_email":"","private_key":"bad"}'};
+      }
+      return null;
+    });
     addTearDown(
       () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(SystemChannels.platform, null),
@@ -4676,7 +4903,8 @@ void main() {
     await tester.ensureVisible(
       find.byKey(const ValueKey('llm_account_paste_credential')),
     );
-    await tester.tap(find.byKey(const ValueKey('llm_account_paste_credential')));
+    await tester
+        .tap(find.byKey(const ValueKey('llm_account_paste_credential')));
     await tester.pumpAndSettle();
 
     final validationMessage = find.textContaining('not valid credential JSON');
@@ -4685,15 +4913,16 @@ void main() {
     expect((await service.listAccounts()), isEmpty);
   });
 
-  testWidgets('pasting another Vertex JSON updates only auto-filled project IDs', (
+  testWidgets(
+      'pasting another Vertex JSON updates only auto-filled project IDs', (
     tester,
   ) async {
     var pastedJson = '';
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(SystemChannels.platform, (call) async {
-          if (call.method == 'Clipboard.getData') return {'text': pastedJson};
-          return null;
-        });
+      if (call.method == 'Clipboard.getData') return {'text': pastedJson};
+      return null;
+    });
     addTearDown(
       () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(SystemChannels.platform, null),
@@ -4703,7 +4932,8 @@ void main() {
       credentialStore: _MemoryCredentialStore(),
     );
     await tester.pumpWidget(
-      MaterialApp(home: LlmAccountManagementPage(gateway: _testGateway(service))),
+      MaterialApp(
+          home: LlmAccountManagementPage(gateway: _testGateway(service))),
     );
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('添加账号'));
@@ -4716,13 +4946,15 @@ void main() {
     final projectId = find.byType(TextField).at(3);
     final paste = find.byKey(const ValueKey('llm_account_paste_credential'));
 
-    pastedJson = jsonEncode({...kVertexTestServiceAccount, 'project_id': 'project-a'});
+    pastedJson =
+        jsonEncode({...kVertexTestServiceAccount, 'project_id': 'project-a'});
     await tester.ensureVisible(paste);
     await tester.tap(paste);
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(projectId).controller!.text, 'project-a');
 
-    pastedJson = jsonEncode({...kVertexTestServiceAccount, 'project_id': 'project-b'});
+    pastedJson =
+        jsonEncode({...kVertexTestServiceAccount, 'project_id': 'project-b'});
     await tester.tap(paste);
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(projectId).controller!.text, 'project-b');
@@ -4748,17 +4980,20 @@ void main() {
     expect(tester.widget<TextField>(projectId).controller!.text, isEmpty);
     await selectConnector(tester, 'vertex', 'service_account');
     await tester.pumpAndSettle();
-    pastedJson = jsonEncode({...kVertexTestServiceAccount, 'project_id': 'project-c'});
+    pastedJson =
+        jsonEncode({...kVertexTestServiceAccount, 'project_id': 'project-c'});
     await tester.ensureVisible(paste);
     await tester.tap(paste);
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(projectId).controller!.text, 'project-c');
 
     await tester.enterText(projectId, 'manual-project');
-    pastedJson = jsonEncode({...kVertexTestServiceAccount, 'project_id': 'project-e'});
+    pastedJson =
+        jsonEncode({...kVertexTestServiceAccount, 'project_id': 'project-e'});
     await tester.tap(paste);
     await tester.pumpAndSettle();
-    expect(tester.widget<TextField>(projectId).controller!.text, 'manual-project');
+    expect(
+        tester.widget<TextField>(projectId).controller!.text, 'manual-project');
   });
 
   testWidgets('OpenAI-compatible account offers named API presets', (
@@ -4873,14 +5108,22 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byWidgetPredicate(
-        (widget) => widget is TextField && (widget.key == const ValueKey('llm_account_key') || fieldLabel(widget) == '凭据'),
+        (widget) =>
+            widget is TextField &&
+            (widget.key == const ValueKey('llm_account_key') ||
+                fieldLabel(widget) == '凭据'),
       ),
       'agentrouter-test-key',
     );
 
-    expect(tester.widget<TextField>(find.widgetWithText(
-      TextField, 'https://agentrouter.org/v1/messages',
-    )).enabled, isFalse);
+    expect(
+        tester
+            .widget<TextField>(find.widgetWithText(
+              TextField,
+              'https://agentrouter.org/v1/messages',
+            ))
+            .enabled,
+        isFalse);
     expect(
       tester
           .widget<TextField>(
@@ -4978,7 +5221,9 @@ void main() {
       await tester.enterText(
         find.byWidgetPredicate(
           (widget) =>
-              widget is TextField && (widget.key == const ValueKey('llm_account_key') || fieldLabel(widget) == '凭据'),
+              widget is TextField &&
+              (widget.key == const ValueKey('llm_account_key') ||
+                  fieldLabel(widget) == '凭据'),
         ),
         'gigachat-test-key',
       );
@@ -5027,7 +5272,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byWidgetPredicate(
-        (widget) => widget is TextField && (widget.key == const ValueKey('llm_account_key') || fieldLabel(widget) == '凭据'),
+        (widget) =>
+            widget is TextField &&
+            (widget.key == const ValueKey('llm_account_key') ||
+                fieldLabel(widget) == '凭据'),
       ),
       'dahl-test-key',
     );
@@ -5131,7 +5379,9 @@ void main() {
       await tester.enterText(
         find.byWidgetPredicate(
           (widget) =>
-              widget is TextField && (widget.key == const ValueKey('llm_account_key') || fieldLabel(widget) == '凭据'),
+              widget is TextField &&
+              (widget.key == const ValueKey('llm_account_key') ||
+                  fieldLabel(widget) == '凭据'),
         ),
         'new-cheaperinference-key',
       );
@@ -5161,7 +5411,9 @@ void main() {
       await tester.enterText(
         find.byWidgetPredicate(
           (widget) =>
-              widget is TextField && (widget.key == const ValueKey('llm_account_key') || fieldLabel(widget) == '凭据'),
+              widget is TextField &&
+              (widget.key == const ValueKey('llm_account_key') ||
+                  fieldLabel(widget) == '凭据'),
         ),
         'new-bazaarlink-key',
       );
@@ -5242,7 +5494,9 @@ void main() {
       await tester.enterText(
         find.byWidgetPredicate(
           (widget) =>
-              widget is TextField && (widget.key == const ValueKey('llm_account_key') || fieldLabel(widget) == '凭据'),
+              widget is TextField &&
+              (widget.key == const ValueKey('llm_account_key') ||
+                  fieldLabel(widget) == '凭据'),
         ),
         'custom-endpoint-key',
       );
@@ -5275,7 +5529,10 @@ void main() {
 
   const routerUrl = 'https://openrouter.ai/api/v1/chat/completions';
   const otherUrl = 'https://example.test/v1/chat/completions';
-  for (final (source, target) in [(routerUrl, otherUrl), (otherUrl, routerUrl)]) {
+  for (final (source, target) in [
+    (routerUrl, otherUrl),
+    (otherUrl, routerUrl)
+  ]) {
     testWidgets('changing host from $source requires a replacement key',
         (tester) async {
       final service = LlmAccountConnectorService(
@@ -5400,7 +5657,10 @@ void main() {
 
     await tester.enterText(
       find.byWidgetPredicate(
-        (widget) => widget is TextField && (widget.key == const ValueKey('llm_account_key') || fieldLabel(widget) == '凭据'),
+        (widget) =>
+            widget is TextField &&
+            (widget.key == const ValueKey('llm_account_key') ||
+                fieldLabel(widget) == '凭据'),
       ),
       'new-bytez-key',
     );
@@ -5508,7 +5768,10 @@ void main() {
     expect(await service.readCredential('m37-preset-switch'), 'old-baidu-key');
     await tester.enterText(
       find.byWidgetPredicate(
-        (widget) => widget is TextField && (widget.key == const ValueKey('llm_account_key') || fieldLabel(widget) == '凭据'),
+        (widget) =>
+            widget is TextField &&
+            (widget.key == const ValueKey('llm_account_key') ||
+                fieldLabel(widget) == '凭据'),
       ),
       'new-agnes-key',
     );
@@ -5634,7 +5897,10 @@ void main() {
     );
     await tester.enterText(
       find.byWidgetPredicate(
-        (widget) => widget is TextField && (widget.key == const ValueKey('llm_account_key') || fieldLabel(widget) == '凭据'),
+        (widget) =>
+            widget is TextField &&
+            (widget.key == const ValueKey('llm_account_key') ||
+                fieldLabel(widget) == '凭据'),
       ),
       'new-daoxe-key',
     );
@@ -5694,7 +5960,8 @@ void main() {
         displayName: 'Fireworks account',
         endpointConfig: const {
           'baseUrl': 'https://api.fireworks.ai/inference/v1/chat/completions',
-          'modelsUrl': 'https://api.fireworks.ai/v1/accounts/fireworks/models?filter=supports_serverless=true',
+          'modelsUrl':
+              'https://api.fireworks.ai/v1/accounts/fireworks/models?filter=supports_serverless=true',
           'apiProtocol': 'openai.chat_completions',
           'providerPresetId': 'fireworks',
           'customHeader': 'retained',
@@ -5757,7 +6024,10 @@ void main() {
     );
     await tester.enterText(
       find.byWidgetPredicate(
-        (widget) => widget is TextField && (widget.key == const ValueKey('llm_account_key') || fieldLabel(widget) == '凭据'),
+        (widget) =>
+            widget is TextField &&
+            (widget.key == const ValueKey('llm_account_key') ||
+                fieldLabel(widget) == '凭据'),
       ),
       'new-heroku-key',
     );
@@ -5880,7 +6150,9 @@ void main() {
       await tester.enterText(
         find.byWidgetPredicate(
           (widget) =>
-              widget is TextField && (widget.key == const ValueKey('llm_account_key') || fieldLabel(widget) == '凭据'),
+              widget is TextField &&
+              (widget.key == const ValueKey('llm_account_key') ||
+                  fieldLabel(widget) == '凭据'),
         ),
         'new-international-key',
       );
@@ -5931,15 +6203,15 @@ void main() {
           );
         });
       final gateway = _testGateway(service, oauthDio: dio);
-      final authorization = await gateway.oauthAuthorization
-          .beginCursorAuthorization(
-            AiGatewayAccount(
-              id: 'cursor-vision-oauth',
-              connectorType: 'cursor',
-              authType: 'oauth',
-              displayName: 'Cursor',
-            ),
-          );
+      final authorization =
+          await gateway.oauthAuthorization.beginCursorAuthorization(
+        AiGatewayAccount(
+          id: 'cursor-vision-oauth',
+          connectorType: 'cursor',
+          authType: 'oauth',
+          displayName: 'Cursor',
+        ),
+      );
 
       final account = await authorization.completed;
       expect(account.models, isNotEmpty);
@@ -5981,13 +6253,12 @@ void main() {
       await selectConnector(tester, 'uncloseai');
 
       expectAuth('none');
-      final endpoint = tester
-          .widgetList<TextField>(find.byType(TextField))
-          .firstWhere(
-            (field) =>
-                field.decoration?.labelText ==
-                'UncloseAI 使用固定 OpenAI Chat Completions 端点',
-          );
+      final endpoint =
+          tester.widgetList<TextField>(find.byType(TextField)).firstWhere(
+                (field) =>
+                    field.decoration?.labelText ==
+                    'UncloseAI 使用固定 OpenAI Chat Completions 端点',
+              );
       expect(endpoint.enabled, isFalse);
       expect(endpoint.controller?.text, 'https://hermes.ai.unturf.com/v1');
       expect(find.text('无需 API key；可选 key 仅用于身份标识。'), findsOneWidget);
@@ -6041,14 +6312,22 @@ void main() {
       expect(apiProvider.supportsChatAdapter, isTrue);
 
       await searchPicker(tester, 'openference');
-      expect(find.byKey(const ValueKey('llm_connector_choice_openference')), findsNothing);
+      expect(find.byKey(const ValueKey('llm_connector_choice_openference')),
+          findsNothing);
       await selectConnector(tester, 'openference-api');
       expectAuth('api_key');
       expect(find.text('Openference API Key'), findsOneWidget);
     },
   );
 
-  for (final id in ['auggie', 'codex-app-server', 'agy-cli', 'gemini-cli', 'claude-cli', 'zcode-cli']) {
+  for (final id in [
+    'auggie',
+    'codex-app-server',
+    'agy-cli',
+    'gemini-cli',
+    'claude-cli',
+    'zcode-cli'
+  ]) {
     testWidgets('creation omits $id', (tester) async {
       await openEditor(tester);
       await searchPicker(tester, id);
@@ -6082,9 +6361,9 @@ void main() {
       );
       preferences.values[LlmAccountMigrationService.accountsPreferenceKey] =
           jsonEncode({
-            'version': 1,
-            'items': [account.toMap()],
-          });
+        'version': 1,
+        'items': [account.toMap()],
+      });
 
       await tester.pumpWidget(
         MaterialApp(
@@ -6169,7 +6448,8 @@ void main() {
   testWidgets('reauthorizes Qoder OAuth when the admin client secret changes', (
     tester,
   ) async {
-    SharedPreferences.setMockInitialValues({'stroom.oauth.browser.qoder': 'in-app'});
+    SharedPreferences.setMockInitialValues(
+        {'stroom.oauth.browser.qoder': 'in-app'});
     final service = LlmAccountConnectorService(
       preferences: _MemoryPreferences(),
       credentialStore: _MemoryCredentialStore(),
@@ -6339,8 +6619,9 @@ void main() {
       await tester.tap(modelProtocol);
       await tester.pumpAndSettle();
       Finder menuItem(String value) => find.byWidgetPredicate(
-        (widget) => widget is DropdownMenuItem<String> && widget.value == value,
-      );
+            (widget) =>
+                widget is DropdownMenuItem<String> && widget.value == value,
+          );
       expect(menuItem(''), findsOneWidget);
       expect(menuItem('anthropic.messages'), findsAtLeastNWidgets(1));
       expect(menuItem('openai.responses'), findsAtLeastNWidgets(1));
@@ -6663,7 +6944,8 @@ void main() {
     await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
     expect(
-      (await service.getAccount('discovered-preset-default-account'))!.models
+      (await service.getAccount('discovered-preset-default-account'))!
+          .models
           .firstWhere((model) => model.upstreamModelId == 'gpt-5.4')
           .config['apiProtocolOverrideSource'],
       'provider-preset-default',
@@ -7224,7 +7506,9 @@ void main() {
         return ResponseBody.fromString(
           '{"data":[{"id":"deepseek-flash"}]}',
           200,
-          headers: const {'content-type': ['application/json']},
+          headers: const {
+            'content-type': ['application/json']
+          },
         );
       });
     final service = LlmAccountConnectorService(
@@ -7250,7 +7534,8 @@ void main() {
       secret: 'fixture-key',
     );
     await tester.pumpWidget(
-      MaterialApp(home: LlmAccountManagementPage(gateway: _testGateway(service))),
+      MaterialApp(
+          home: LlmAccountManagementPage(gateway: _testGateway(service))),
     );
     await tester.pumpAndSettle();
     await _openFirstManagementDetail(tester);
@@ -7324,7 +7609,9 @@ void main() {
   );
 
   for (final preset in ['openrouter', 'poe']) {
-    testWidgets('$preset browser grant saves the selected models and secure key', (tester) async {
+    testWidgets(
+        '$preset browser grant saves the selected models and secure key',
+        (tester) async {
       final poe = preset == 'poe';
       final service = LlmAccountConnectorService(
         preferences: _MemoryPreferences(),
@@ -7343,7 +7630,8 @@ void main() {
       await tester.pumpAndSettle();
       await selectPreset(tester, preset);
       await tester.enterText(
-        find.byWidgetPredicate((w) => w is TextField && w.minLines == 3 && w.maxLines == 7),
+        find.byWidgetPredicate(
+            (w) => w is TextField && w.minLines == 3 && w.maxLines == 7),
         'openai/test,streaming',
       );
       if (poe) {
@@ -7353,12 +7641,14 @@ void main() {
       String? state;
       const channel = MethodChannel('plugins.flutter.io/url_launcher');
       Uri? callback;
-      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel,
+          (call) async {
         if (call.method == 'launch') {
           final url = Uri.parse(call.arguments['url'] as String);
           expect(url.host, poe ? 'poe.com' : 'openrouter.ai');
           state = url.queryParameters['state'];
-          callback = Uri.parse(url.queryParameters[poe ? 'redirect_uri' : 'callback_url']!);
+          callback = Uri.parse(
+              url.queryParameters[poe ? 'redirect_uri' : 'callback_url']!);
         }
         return true;
       });
@@ -7369,7 +7659,8 @@ void main() {
       );
       Future<void> pumpUntil(bool Function() ready) async {
         for (var i = 0; i < 200 && !ready(); i++) {
-          await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
+          await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 5)));
           await tester.pump(const Duration(milliseconds: 100));
         }
         expect(ready(), isTrue);
@@ -7377,25 +7668,36 @@ void main() {
 
       // Let the real loopback listener bind outside the fake widget clock.
       await tester.runAsync(() async {
-        http.runWithClient(button.onPressed!,
-            () => MockClient((request) async => http.Response(poe ? '{"api_key":"issued","api_key_expires_in":3600}' : '{"key":"issued"}', 200)));
+        http.runWithClient(
+            button.onPressed!,
+            () => MockClient((request) async => http.Response(
+                poe
+                    ? '{"api_key":"issued","api_key_expires_in":3600}'
+                    : '{"key":"issued"}',
+                200)));
         // The listener can only be launched after a frame builds its dialog.
         await Future<void>.delayed(Duration.zero);
       });
       if (poe && const String.fromEnvironment('POE_CLIENT_ID') == '') {
         await tester.pumpAndSettle();
-        await tester.enterText(find.byKey(const ValueKey('poe_client_id')), 'client');
+        await tester.enterText(
+            find.byKey(const ValueKey('poe_client_id')), 'client');
         await tester.pump();
         await tester.tap(find.text('继续').last);
         await tester.pump();
       }
       await pumpUntil(() => callback != null);
       await tester.runAsync(() async {
-        final socket = await Socket.connect(InternetAddress.loopbackIPv4, callback!.port);
-        socket.write('GET ${callback!.path}?code=sample${poe ? '&state=$state' : ''} HTTP/1.1\r\nHost: localhost:${callback!.port}\r\nConnection: close\r\n\r\n');
+        final socket =
+            await Socket.connect(InternetAddress.loopbackIPv4, callback!.port);
+        socket.write(
+            'GET ${callback!.path}?code=sample${poe ? '&state=$state' : ''} HTTP/1.1\r\nHost: localhost:${callback!.port}\r\nConnection: close\r\n\r\n');
         await socket.flush();
         try {
-          final response = await utf8.decoder.bind(socket).join().timeout(const Duration(seconds: 5));
+          final response = await utf8.decoder
+              .bind(socket)
+              .join()
+              .timeout(const Duration(seconds: 5));
           expect(response, contains('200 OK'));
         } finally {
           socket.destroy();
@@ -7407,20 +7709,29 @@ void main() {
       final account = saved.single;
       expect(account.models.single.upstreamModelId, 'openai/test');
       expect(account.endpointConfig['providerPresetId'], preset);
-      expect(account.endpointConfig['baseUrl'], poe ? 'https://api.poe.com/v1/chat/completions' : 'https://openrouter.ai/api/v1');
+      expect(
+          account.endpointConfig['baseUrl'],
+          poe
+              ? 'https://api.poe.com/v1/chat/completions'
+              : 'https://openrouter.ai/api/v1');
       expect(account.endpointConfig.toString(), isNot(contains('issued')));
       expect(await service.readCredential(account.id), 'issued');
       expect(await service.listAccounts(), hasLength(1));
       final expiry = account.endpointConfig['poeExpiresAt'];
       if (poe) {
-        expect(DateTime.parse(expiry as String).isAfter(DateTime.now()), isTrue);
+        expect(
+            DateTime.parse(expiry as String).isAfter(DateTime.now()), isTrue);
         final stored = (await service.listAccounts()).single;
         final expired = LlmAccount.fromMap({
           ...stored.toMap(),
-          'endpointConfig': {...stored.endpointConfig, 'poeExpiresAt': '2000-01-01T00:00:00Z'},
+          'endpointConfig': {
+            ...stored.endpointConfig,
+            'poeExpiresAt': '2000-01-01T00:00:00Z'
+          },
         });
         await service.saveAccount(expired);
-        expect((await service.getAccount(account.id))!.status, LlmAccountStatus.needsAttention);
+        expect((await service.getAccount(account.id))!.status,
+            LlmAccountStatus.needsAttention);
         expect(await service.readCredential(account.id), isNull);
         await service.saveAccount(stored, secret: 'renewed');
         expect(await service.readCredential(account.id), 'renewed');
@@ -7438,7 +7749,8 @@ void main() {
     });
   }
 
-  testWidgets('ChatGPT login launches once and accepts the callback', (tester) async {
+  testWidgets('ChatGPT login launches once and accepts the callback',
+      (tester) async {
     final service = LlmAccountConnectorService(
       preferences: _MemoryPreferences(),
       credentialStore: _MemoryCredentialStore(),
@@ -7447,8 +7759,10 @@ void main() {
       ..showExternalAuthorizationGuide = true;
     const channel = MethodChannel('plugins.flutter.io/url_launcher');
     final launches = <String>[];
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
-      if (call.method == 'launch') launches.add(call.arguments['url'] as String);
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel,
+        (call) async {
+      if (call.method == 'launch')
+        launches.add(call.arguments['url'] as String);
       return true;
     });
     addTearDown(() => tester.binding.defaultBinaryMessenger
@@ -7466,7 +7780,8 @@ void main() {
     await tester.tap(saveAction());
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    expect(launches, ['https://login.example.test/authorize?id_token_hint=test-token']);
+    expect(launches,
+        ['https://login.example.test/authorize?id_token_hint=test-token']);
     await tester.tap(find.text('If authorization does not return'));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Open again'), findsOneWidget);
@@ -7536,50 +7851,50 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-      final service = LlmAccountConnectorService(
-        preferences: _MemoryPreferences(),
-        credentialStore: _MemoryCredentialStore(),
-      );
-      final authorization = _RecordingOAuthAuthorization()
-        ..showExternalAuthorizationGuide = true;
-      await showDevinExternalGuide(tester, service, authorization);
-      final guideContext = tester.element(find.text('Connect Devin'));
-      final coveredDialog = showDialog<void>(
-        context: guideContext,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('Update notice'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Dismiss notice'),
-            ),
-          ],
-        ),
-      );
-      await tester.pump(const Duration(milliseconds: 250));
-      expect(find.text('Update notice'), findsOneWidget);
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    final authorization = _RecordingOAuthAuthorization()
+      ..showExternalAuthorizationGuide = true;
+    await showDevinExternalGuide(tester, service, authorization);
+    final guideContext = tester.element(find.text('Connect Devin'));
+    final coveredDialog = showDialog<void>(
+      context: guideContext,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Update notice'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Dismiss notice'),
+          ),
+        ],
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.text('Update notice'), findsOneWidget);
 
-      if (timeout) {
-        authorization.externalAuthorizationCallback!.completeError(
-          TimeoutException('authorization timed out'),
-        );
-      } else {
-        authorization.externalAuthorizationCallback!.complete(
-          Uri.parse('http://127.0.0.1/callback?code=ok&state=test'),
-        );
-      }
-      await tester.pump(const Duration(milliseconds: 250));
-      expect(find.text('Update notice'), findsOneWidget);
-      expect(find.text('Connect Devin'), findsNothing);
-      await tester.tap(find.text('Dismiss notice'));
-      await tester.pumpAndSettle();
-      await coveredDialog;
-      expect(find.text('Connect Devin'), findsNothing);
-      expect(authorization.authorizedAccounts, hasLength(timeout ? 0 : 1));
-      expect(await service.listAccounts(), isEmpty);
-      expect(tester.takeException(), isNull);
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pump(const Duration(milliseconds: 500));
+    if (timeout) {
+      authorization.externalAuthorizationCallback!.completeError(
+        TimeoutException('authorization timed out'),
+      );
+    } else {
+      authorization.externalAuthorizationCallback!.complete(
+        Uri.parse('http://127.0.0.1/callback?code=ok&state=test'),
+      );
+    }
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.text('Update notice'), findsOneWidget);
+    expect(find.text('Connect Devin'), findsNothing);
+    await tester.tap(find.text('Dismiss notice'));
+    await tester.pumpAndSettle();
+    await coveredDialog;
+    expect(find.text('Connect Devin'), findsNothing);
+    expect(authorization.authorizedAccounts, hasLength(timeout ? 0 : 1));
+    expect(await service.listAccounts(), isEmpty);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 500));
   }
 
   testWidgets('external callback result is retained under another dialog', (
@@ -7598,7 +7913,8 @@ void main() {
     await verifyExternalResultUnderAnotherDialog(tester, timeout: true);
   });
 
-  testWidgets('Kimi Code OAuth opens device sign-in and cancels without saving', (
+  testWidgets('Kimi Code OAuth opens device sign-in and cancels without saving',
+      (
     tester,
   ) async {
     final service = LlmAccountConnectorService(
@@ -7669,12 +7985,12 @@ void main() {
         ),
       );
 
-      final models = await _testGateway(service).modelDiscovery
-          .discoverGroupModels(
-            groupId: 'kilo-streaming-group',
-            localModelId: 'kilo-free',
-            requiredCapabilities: {'streaming'},
-          );
+      final models =
+          await _testGateway(service).modelDiscovery.discoverGroupModels(
+        groupId: 'kilo-streaming-group',
+        localModelId: 'kilo-free',
+        requiredCapabilities: {'streaming'},
+      );
 
       expect(models.map((model) => model.id), ['kilo-free']);
       expect(models.single.upstreamModelId, 'openrouter/free');
@@ -7682,7 +7998,8 @@ void main() {
     },
   );
 
-  testWidgets('Kilo keeps key and anonymous routes without device login', (tester) async {
+  testWidgets('Kilo keeps key and anonymous routes without device login',
+      (tester) async {
     await openEditor(tester);
     await openRoutes(tester, 'kilocode');
     expect(find.byKey(const ValueKey('llm_route_oauth')), findsNothing);
@@ -7697,14 +8014,14 @@ void main() {
     var rejectClipboardWrite = false;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(SystemChannels.platform, (call) async {
-          if (call.method == 'Clipboard.setData') {
-            expect((call.arguments as Map)['text'], 'KIMI-1234');
-            if (rejectClipboardWrite) {
-              throw PlatformException(code: 'clipboard-unavailable');
-            }
-          }
-          return null;
-        });
+      if (call.method == 'Clipboard.setData') {
+        expect((call.arguments as Map)['text'], 'KIMI-1234');
+        if (rejectClipboardWrite) {
+          throw PlatformException(code: 'clipboard-unavailable');
+        }
+      }
+      return null;
+    });
     addTearDown(
       () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(SystemChannels.platform, null),
@@ -7755,7 +8072,8 @@ void main() {
     expect(find.byTooltip('Open Kimi Code CLI in Stroom'), findsOneWidget);
     final systemText = tester.widget<Text>(find.text('System browser'));
     expect(systemText.semanticsLabel, 'Open Kimi Code CLI in system browser');
-    expect(find.byTooltip('Open Kimi Code CLI in system browser'), findsOneWidget);
+    expect(
+        find.byTooltip('Open Kimi Code CLI in system browser'), findsOneWidget);
     final systemButton = tester.widget<OutlinedButton>(
       find.byKey(const ValueKey('device_authorization_open_system')),
     );
@@ -8103,7 +8421,8 @@ void main() {
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
     await selectConnector(tester, 'ghe-copilot');
-    expect(find.byKey(const ValueKey('llm_account_paste_credential')), findsNothing);
+    expect(find.byKey(const ValueKey('llm_account_paste_credential')),
+        findsNothing);
     final endpointField = find.byWidgetPredicate(
       (widget) =>
           widget is TextField &&
@@ -8209,9 +8528,7 @@ void main() {
     );
     expect(
       oauthAuthorization
-          .metaMuseDeviceAuthorizationAccounts
-          .single
-          .connectorType,
+          .metaMuseDeviceAuthorizationAccounts.single.connectorType,
       'muse-code',
     );
     expect(find.text('META-1234'), findsOneWidget);
@@ -8327,14 +8644,11 @@ void main() {
       if (connectorId == 'github') {
         expect(
           oauthAuthorization
-              .githubDeviceAuthorizationAccounts
-              .last
-              .connectorType,
+              .githubDeviceAuthorizationAccounts.last.connectorType,
           connectorId,
         );
         expect(find.text('GITHUB-1234'), findsOneWidget);
         expect(find.text('In Stroom'), findsOneWidget);
-
       } else {
         expect(
           oauthAuthorization.xaiDeviceAuthorizationAccounts.last.connectorType,
@@ -8434,8 +8748,8 @@ void main() {
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
 
-    final claudeProvider = _testGateway(service).providerCatalog
-        .findProvider('claude')!;
+    final claudeProvider =
+        _testGateway(service).providerCatalog.findProvider('claude')!;
     expect(claudeProvider.supportedAuthTypes, contains('setup_token'));
     await selectConnector(tester, claudeProvider.id);
     expectAuth('api_key');
@@ -8762,15 +9076,15 @@ void main() {
           );
         });
       final gateway = _testGateway(service, oauthDio: oauthDio);
-      final authorization = await gateway.oauthAuthorization
-          .beginTencentDeviceAuthorization(
-            AiGatewayAccount(
-              id: 'workbuddy-cancel-discovery',
-              connectorType: 'workbuddy',
-              authType: 'oauth',
-              displayName: 'WorkBuddy',
-            ),
-          );
+      final authorization =
+          await gateway.oauthAuthorization.beginTencentDeviceAuthorization(
+        AiGatewayAccount(
+          id: 'workbuddy-cancel-discovery',
+          connectorType: 'workbuddy',
+          authType: 'oauth',
+          displayName: 'WorkBuddy',
+        ),
+      );
 
       await discoveryStarted.future;
       authorization.cancel();
@@ -9443,7 +9757,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Google OAuth Access Token'), findsNothing);
     expect(
-      _testGateway(service).providerCatalog
+      _testGateway(service)
+          .providerCatalog
           .findProvider('vertex')!
           .authTypeLimitations['oauth'],
       contains('No public third-party OAuth inference flow'),
@@ -9491,7 +9806,10 @@ void main() {
 
     expect(
       find.byWidgetPredicate(
-        (widget) => widget is TextField && (widget.key == const ValueKey('llm_account_key') || fieldLabel(widget) == '凭据'),
+        (widget) =>
+            widget is TextField &&
+            (widget.key == const ValueKey('llm_account_key') ||
+                fieldLabel(widget) == '凭据'),
       ),
       findsNothing,
     );
@@ -9513,7 +9831,10 @@ void main() {
     await chooseAuth(tester, 'api_key');
     await tester.enterText(
       find.byWidgetPredicate(
-        (widget) => widget is TextField && (widget.key == const ValueKey('llm_account_key') || fieldLabel(widget) == '凭据'),
+        (widget) =>
+            widget is TextField &&
+            (widget.key == const ValueKey('llm_account_key') ||
+                fieldLabel(widget) == '凭据'),
       ),
       'replacement-vertex-api-key',
     );
@@ -10403,12 +10724,8 @@ void main() {
       accounts: await service.listAccounts(),
       groups: [saved],
     ).single;
-    final capabilityMetadata =
-        selectorConfig
-                .models
-                .single
-                .legacyFields[kLlmModelCapabilitiesConfigField]
-            as Map;
+    final capabilityMetadata = selectorConfig
+        .models.single.legacyFields[kLlmModelCapabilitiesConfigField] as Map;
     expect(capabilityMetadata['vision'], isFalse);
   });
 
@@ -11069,7 +11386,8 @@ void main() {
     expect(find.textContaining('provider-response-with-secret'), findsNothing);
   });
 
-  testWidgets('provider groups start open and search keeps account details reachable', (
+  testWidgets(
+      'provider groups start open and search keeps account details reachable', (
     tester,
   ) async {
     final service = LlmAccountConnectorService(
@@ -11313,8 +11631,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('secret-from-service'), findsNothing);
       expect(
-        tester.widget<TextField>(find.byKey(const ValueKey('llm_account_name')))
-            .controller!.text,
+        tester
+            .widget<TextField>(find.byKey(const ValueKey('llm_account_name')))
+            .controller!
+            .text,
         'Shared voice key',
       );
       final keyField = find.byKey(const ValueKey('llm_account_key'));
@@ -11422,9 +11742,12 @@ void main() {
       await tester.tap(candidateRow);
       await tester.pumpAndSettle();
       expect(
-        tester.widget<TextField>(
-          find.byKey(const ValueKey('llm_account_name')),
-        ).controller!.text,
+        tester
+            .widget<TextField>(
+              find.byKey(const ValueKey('llm_account_name')),
+            )
+            .controller!
+            .text,
         'OpenCode key 17',
       );
       expect(find.text('private-opencode-key-17'), findsNothing);
@@ -11500,20 +11823,25 @@ void main() {
       await selectCustom(tester);
 
       expect(
-        tester.widget<TextField>(find.byKey(const ValueKey('llm_account_name')))
-            .controller!.text,
+        tester
+            .widget<TextField>(find.byKey(const ValueKey('llm_account_name')))
+            .controller!
+            .text,
         'Typed custom draft',
       );
       expect(
         tester
-            .widget<TextField>(find.byKey(const ValueKey('llm_provider_form_url')))
+            .widget<TextField>(
+                find.byKey(const ValueKey('llm_provider_form_url')))
             .controller!
             .text,
         'https://draft.example.test/v1',
       );
       expect(
-        tester.widget<TextField>(find.byKey(const ValueKey('llm_account_key')))
-            .controller!.text,
+        tester
+            .widget<TextField>(find.byKey(const ValueKey('llm_account_key')))
+            .controller!
+            .text,
         'typed-draft-key',
       );
     },
@@ -11528,9 +11856,15 @@ void main() {
         ..httpClientAdapter = _FunctionalAdapter((options) async {
           requests.add(options);
           return ResponseBody.fromString(
-            jsonEncode({'data': [{'id': 'gpt-test'}]}),
+            jsonEncode({
+              'data': [
+                {'id': 'gpt-test'}
+              ]
+            }),
             200,
-            headers: {Headers.contentTypeHeader: [Headers.jsonContentType]},
+            headers: {
+              Headers.contentTypeHeader: [Headers.jsonContentType]
+            },
           );
         });
       final service = LlmAccountConnectorService(
@@ -11595,9 +11929,15 @@ void main() {
         ..httpClientAdapter = _FunctionalAdapter((options) async {
           requests.add(options);
           return ResponseBody.fromString(
-            jsonEncode({'data': [{'id': 'custom-test-model'}]}),
+            jsonEncode({
+              'data': [
+                {'id': 'custom-test-model'}
+              ]
+            }),
             200,
-            headers: {Headers.contentTypeHeader: [Headers.jsonContentType]},
+            headers: {
+              Headers.contentTypeHeader: [Headers.jsonContentType]
+            },
           );
         });
       final service = LlmAccountConnectorService(
@@ -11670,7 +12010,8 @@ void main() {
     },
   );
 
-  test('API key connection testing blocks credential-bearing redirects', () async {
+  test('API key connection testing blocks credential-bearing redirects',
+      () async {
     final requests = <RequestOptions>[];
     final credentials = _MemoryCredentialStore();
     final dio = Dio()
@@ -11779,7 +12120,6 @@ void main() {
       );
     },
   );
-
 }
 
 Future<void> _openManagementDetail(WidgetTester tester, String title) async {
@@ -11792,12 +12132,12 @@ Future<void> _openManagementDetail(WidgetTester tester, String title) async {
 }
 
 String _testTraeJwt() => [
-  'header',
-  base64Url
-      .encode(utf8.encode(jsonEncode({'web_id': 'test-user'})))
-      .replaceAll('=', ''),
-  'signature',
-].join('.');
+      'header',
+      base64Url
+          .encode(utf8.encode(jsonEncode({'web_id': 'test-user'})))
+          .replaceAll('=', ''),
+      'signature',
+    ].join('.');
 
 Future<void> _openFirstManagementDetail(WidgetTester tester) async {
   if (find.byIcon(Icons.arrow_back).evaluate().isNotEmpty) return;
@@ -11826,15 +12166,16 @@ LlmChatRoutingRuntime _testGateway(
   GoogleCliService? googleCliService,
   ClaudeCliService? claudeCliService,
   DevinCliAcpService? devinCliAcpService,
-}) => LlmChatRoutingRuntime(
-  accountService: service,
-  routingService: LlmRoutingService(accountService: service),
-  oauthDio: oauthDio,
-  oauthAuthorization: oauthAuthorization,
-  googleCliService: googleCliService,
-  claudeCliService: claudeCliService,
-  devinCliAcpService: devinCliAcpService,
-);
+}) =>
+    LlmChatRoutingRuntime(
+      accountService: service,
+      routingService: LlmRoutingService(accountService: service),
+      oauthDio: oauthDio,
+      oauthAuthorization: oauthAuthorization,
+      googleCliService: googleCliService,
+      claudeCliService: claudeCliService,
+      devinCliAcpService: devinCliAcpService,
+    );
 
 class _RecordingDevinCliAcpService extends DevinCliAcpService {
   final loginAccounts = <AiGatewayAccount>[];
@@ -11891,8 +12232,12 @@ class _RecordingOAuthAuthorization implements AiGatewayOAuthAuthorization {
       externalAuthorizationCancellation = Completer<void>();
       try {
         final result = await openExternalAuthorization(
-          Uri.https('login.example.test', '/authorize',
-              account.connectorType == 'codex' ? {'id_token_hint': 'test-token'} : null),
+          Uri.https(
+              'login.example.test',
+              '/authorize',
+              account.connectorType == 'codex'
+                  ? {'id_token_hint': 'test-token'}
+                  : null),
           externalAuthorizationCallback!.future,
           externalAuthorizationCancellation!.future,
         );
@@ -11994,7 +12339,8 @@ class _RecordingOAuthAuthorization implements AiGatewayOAuthAuthorization {
   @override
   Future<AiGatewayOAuthCursorAuthorization> beginCursorAuthorization(
     AiGatewayAccount account,
-  ) async => cursor;
+  ) async =>
+      cursor;
 
   @override
   Future<bool> deleteAccountAndRevoke(AiGatewayAccount account) async => false;
@@ -12031,15 +12377,14 @@ class _PendingOAuthDeviceAuthorization
     bool? hasCompleteVerificationUri,
     String? userCode,
     Duration? expiresIn = const Duration(minutes: 5),
-  }) : _verificationUri =
-           verificationUri ?? Uri.parse('https://www.kimi.com/code/verify'),
-       _verificationUriComplete =
-           verificationUriComplete ??
-           verificationUri ??
-           Uri.parse('https://www.kimi.com/code/verify'),
-       _hasCompleteVerificationUri = hasCompleteVerificationUri,
-       _userCode = userCode ?? 'ABCD-EFGH',
-       _expiresAt = expiresIn == null ? null : DateTime.now().add(expiresIn);
+  })  : _verificationUri =
+            verificationUri ?? Uri.parse('https://www.kimi.com/code/verify'),
+        _verificationUriComplete = verificationUriComplete ??
+            verificationUri ??
+            Uri.parse('https://www.kimi.com/code/verify'),
+        _hasCompleteVerificationUri = hasCompleteVerificationUri,
+        _userCode = userCode ?? 'ABCD-EFGH',
+        _expiresAt = expiresIn == null ? null : DateTime.now().add(expiresIn);
 
   @override
   Uri get verificationUri => _verificationUri;
@@ -12108,7 +12453,8 @@ class _FunctionalAdapter implements HttpClientAdapter {
     RequestOptions options,
     Stream<Uint8List>? requestStream,
     Future<void>? cancelFuture,
-  ) => onFetch(options);
+  ) =>
+      onFetch(options);
 
   @override
   void close({bool force = false}) {}
@@ -12119,10 +12465,10 @@ class _DelayedModelDiscoveryService extends LlmAccountConnectorService {
   final discoveredModels = Completer<List<LlmUpstreamModel>>();
 
   _DelayedModelDiscoveryService()
-    : super(
-        preferences: _MemoryPreferences(),
-        credentialStore: _MemoryCredentialStore(),
-      );
+      : super(
+          preferences: _MemoryPreferences(),
+          credentialStore: _MemoryCredentialStore(),
+        );
 
   @override
   Future<List<LlmUpstreamModel>> discoverModels(
@@ -12135,15 +12481,21 @@ class _DelayedModelDiscoveryService extends LlmAccountConnectorService {
 }
 
 class _PickerAuthorization extends _RecordingOAuthAuthorization
-    implements PersonalGrantAvailability, GraphGrantAvailability, PersonalClientConfiguration {
+    implements
+        PersonalGrantAvailability,
+        GraphGrantAvailability,
+        PersonalClientConfiguration {
   bool promptClient = false;
   @override
   bool needsPersonalClient(String provider) => promptClient;
   @override
-  Future<Map<String, String>> personalLoginSettings(String accountId, String provider) async =>
-      accountId == 'restored' && provider == 'claude' ? const {'personalClientId':'app.example'} : const {};
+  Future<Map<String, String>> personalLoginSettings(
+          String accountId, String provider) async =>
+      accountId == 'restored' && provider == 'claude'
+          ? const {'personalClientId': 'app.example'}
+          : const {};
   @override
-  bool get supportsGraphGrant => provider=='m365-graph';
+  bool get supportsGraphGrant => provider == 'm365-graph';
   _PickerAuthorization(this.service, this.provider);
   String? project;
   Completer<void>? hold;
@@ -12175,7 +12527,8 @@ class _PickerAuthorization extends _RecordingOAuthAuthorization
     expect(account.connectorType, provider);
     final target = Uri.parse('http://127.0.0.1:31337/auth/callback');
     if (promptClient) expect(configuration['personalClientId'], 'app.example');
-    if (promptClient && provider == 'gemini') expect(configuration['personalClientSecret'], 'runtime-test');
+    if (promptClient && provider == 'gemini')
+      expect(configuration['personalClientSecret'], 'runtime-test');
     project = configuration['googleCloudProjectId'];
     observed = personalCancelToken;
     if (provider == 'm365-graph') {
@@ -12198,7 +12551,8 @@ class _PickerAuthorization extends _RecordingOAuthAuthorization
       },
     );
     if (saved == null) throw const AiGatewayOAuthException();
-    return (await _testGateway(service).accountManagement.listAccounts()).single;
+    return (await _testGateway(service).accountManagement.listAccounts())
+        .single;
   }
 }
 
@@ -12214,17 +12568,26 @@ class _AvailablePersonal extends Fake implements PersonalInferenceAdapter {
     expect(code, 'fixture-code');
     return 'private-grant';
   }
+
   @override
   Future<PersonalAccess> inspect(String credential) async => PersonalAccess(
-    subject: 'member',
-    personalInference: credential == 'private-grant',
-    expiresAt: DateTime.now().add(const Duration(hours: 1)),
-    models: [
-      if (expanded) LlmUpstreamModel(id: 'fresh', upstreamModelId: 'fresh', displayName: 'Fresh',
-          capabilities: const {'chat': true, 'streaming': true}),
-      LlmUpstreamModel(id: 'local', upstreamModelId: 'allowed', displayName: 'Allowed',
-        capabilities: const {'chat': true, 'streaming': true})],
-  );
+        subject: 'member',
+        personalInference: credential == 'private-grant',
+        expiresAt: DateTime.now().add(const Duration(hours: 1)),
+        models: [
+          if (expanded)
+            LlmUpstreamModel(
+                id: 'fresh',
+                upstreamModelId: 'fresh',
+                displayName: 'Fresh',
+                capabilities: const {'chat': true, 'streaming': true}),
+          LlmUpstreamModel(
+              id: 'local',
+              upstreamModelId: 'allowed',
+              displayName: 'Allowed',
+              capabilities: const {'chat': true, 'streaming': true})
+        ],
+      );
   bool expanded = false;
   _AvailablePersonal(this.provider);
   @override

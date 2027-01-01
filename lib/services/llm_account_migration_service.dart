@@ -171,9 +171,8 @@ class LlmAccountMigrationService {
       if (configs is! List) continue;
       for (final rawConfig in configs.whereType<Map>()) {
         final config = Map<String, dynamic>.from(rawConfig);
-        final configKey = config['key'] is String
-            ? config['key'] as String
-            : '';
+        final configKey =
+            config['key'] is String ? config['key'] as String : '';
         if (configKey.isNotEmpty || entryKey.isNotEmpty) continue;
         final accountId = config['id'];
         final account = accountId is String ? accountsById[accountId] : null;
@@ -206,14 +205,12 @@ class LlmAccountMigrationService {
       if (configs is! List) continue;
       for (final rawConfig in configs.whereType<Map>()) {
         final config = Map<String, dynamic>.from(rawConfig);
-        final configKey = config['key'] is String
-            ? config['key'] as String
-            : '';
+        final configKey =
+            config['key'] is String ? config['key'] as String : '';
         final accountId = config['id'];
         if (accountId is! String || accountId.isEmpty) continue;
         final oldAccount = source.accountsById[accountId];
-        final reference =
-            config['credentialRef'] ??
+        final reference = config['credentialRef'] ??
             oldAccount?['credentialRef'] ??
             (entryKey.isNotEmpty || configKey.isNotEmpty
                 ? _credentialReference(accountId)
@@ -248,13 +245,12 @@ class LlmAccountMigrationService {
   }
 
   Future<
-    ({
-      List<dynamic> entries,
-      Map<String, Map<String, dynamic>> accountsById,
-      Map<String, String?> snapshots,
-    })
-  >
-  _readCredentialSnapshotSource(String sourceProviderEntriesJson) async {
+          ({
+            List<dynamic> entries,
+            Map<String, Map<String, dynamic>> accountsById,
+            Map<String, String?> snapshots,
+          })>
+      _readCredentialSnapshotSource(String sourceProviderEntriesJson) async {
     final decoded = jsonDecode(sourceProviderEntriesJson);
     if (decoded is! List) throw const LlmAccountMigrationException();
     final entries = decoded
@@ -610,8 +606,7 @@ class LlmAccountMigrationService {
       );
       if (!rollback.preferencesRestored || !rollback.credentialsRestored) {
         throw LlmAccountMigrationException(
-          preferenceWriteFailure:
-              error is LlmAccountMigrationException &&
+          preferenceWriteFailure: error is LlmAccountMigrationException &&
               error.preferenceWriteFailure,
           preferenceRollbackFailure: !rollback.preferencesRestored,
           credentialRollbackFailure: !rollback.credentialsRestored,

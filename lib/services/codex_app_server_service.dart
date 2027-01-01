@@ -653,14 +653,19 @@ class CodexAppServerService {
         'clientInfo': {'name': 'stroom', 'title': 'Stroom', 'version': '0.6'},
         'capabilities': null,
       });
-      if (await _readAccount(rpc) == CodexAppServerStatus.authenticated) return true;
-      final result = await rpc.request('account/login/start', {'type': 'chatgptDeviceCode'});
-      if (result is! Map || result['type'] != 'chatgptDeviceCode') throw const FormatException();
+      if (await _readAccount(rpc) == CodexAppServerStatus.authenticated)
+        return true;
+      final result = await rpc
+          .request('account/login/start', {'type': 'chatgptDeviceCode'});
+      if (result is! Map || result['type'] != 'chatgptDeviceCode')
+        throw const FormatException();
       pending = result['loginId'] as String;
       final url = Uri.parse(result['verificationUrl'] as String);
       final code = result['userCode'] as String;
-      if (url.origin != 'https://auth.openai.com' || url.userInfo.isNotEmpty ||
-          url.path != '/codex/device' || code.isEmpty) throw const FormatException();
+      if (url.origin != 'https://auth.openai.com' ||
+          url.userInfo.isNotEmpty ||
+          url.path != '/codex/device' ||
+          code.isEmpty) throw const FormatException();
       if (!await prompt(url, code)) return false;
       if (await _readAccount(rpc) != CodexAppServerStatus.authenticated) {
         throw const FormatException();

@@ -124,19 +124,19 @@ Set<String> llmRoutedChatSupportedConnectorTypes(String endpointType) =>
           'syntx',
           'copilot-m365-web',
           'twinmind',
-    'copilot-web',
-    'chatplayground',
-    'adapta-web',
-    'venice-web',
-    'promptql',
-    'm365-graph',
-    'uc',
+          'copilot-web',
+          'chatplayground',
+          'adapta-web',
+          'venice-web',
+          'promptql',
+          'm365-graph',
+          'uc',
           'cloudflare-ai',
           'qwenwork',
-      'qwenwork-enterprise',
-      'inf-code',
-      'freebuff',
-      'mistral-vibe',
+          'qwenwork-enterprise',
+          'inf-code',
+          'freebuff',
+          'mistral-vibe',
           'megabrain',
           'kilocode',
           'vertex-partner',
@@ -240,7 +240,10 @@ String llmRoutedChatProtocolForAccountModel({
     }
     return 'openai.responses';
   }
-  if (account.connectorType == 'agy-cli' || account.connectorType == 'gemini-cli' || account.connectorType == 'claude-cli' || account.connectorType == 'zcode-cli') {
+  if (account.connectorType == 'agy-cli' ||
+      account.connectorType == 'gemini-cli' ||
+      account.connectorType == 'claude-cli' ||
+      account.connectorType == 'zcode-cli') {
     if (account.authType != 'none' || account.hasCredential) {
       throw StateError('Local CLI accounts do not store Stroom credentials.');
     }
@@ -338,8 +341,7 @@ String? llmRoutedNativeFormat(
       final model = account.models
           .where((item) => item.upstreamModelId == modelId)
           .firstOrNull;
-      final selected =
-          apiProtocolOverride ??
+      final selected = apiProtocolOverride ??
           model?.config['apiProtocolOverride'] ??
           account.endpointConfig['apiProtocol'];
       final region = account.endpointConfig['region'];
@@ -776,12 +778,15 @@ class LlmRoutedChatProvider extends BaseChatProvider {
                     ? 'openai.chat_completions'
                     : protocolId,
                 personal: candidate.account.authType == 'personal',
-          nativeEvents: candidate.account.authType == 'personal' ||
+                nativeEvents: candidate.account.authType == 'personal' ||
                     candidate.account.connectorType == 'm365-graph' ||
-                    LlmConnectorRegistry.isTextOnlyWebsiteSession(candidate.account.connectorType) ||
+                    LlmConnectorRegistry.isTextOnlyWebsiteSession(
+                        candidate.account.connectorType) ||
                     (candidate.account.authType == 'cookie' &&
-                        usesNativeCookieEvents(candidate.account.endpointConfig['baseUrl'])),
-                deepSeek: const {'deepseek', 'deepseek-web'}.contains(candidate.account.connectorType),
+                        usesNativeCookieEvents(
+                            candidate.account.endpointConfig['baseUrl'])),
+                deepSeek: const {'deepseek', 'deepseek-web'}
+                    .contains(candidate.account.connectorType),
                 returnedResponsesOutputItems: returnedResponsesOutputItems,
               );
               final returnedReasoning = StringBuffer();
@@ -1459,8 +1464,10 @@ class LlmRoutedChatProvider extends BaseChatProvider {
             ? _ndjsonData(body)
             : protocolId == kClovaStudioProtocolId
                 ? _clovaSseData(body)
-                : _sseData(body, rejectNamedErrors: nativeEvents,
-                    inspectClaudeError: personal && protocolId == 'anthropic.messages');
+                : _sseData(body,
+                    rejectNamedErrors: nativeEvents,
+                    inspectClaudeError:
+                        personal && protocolId == 'anthropic.messages');
         final claude = personal && protocolId == 'anthropic.messages';
         final gemini = personal && _isGeminiGenerateContentProtocol(protocolId);
         var completed = false;
@@ -1472,51 +1479,64 @@ class LlmRoutedChatProvider extends BaseChatProvider {
             final decoded = jsonDecode(payload);
             if (decoded is! Map) {
               if (claude || gemini) throw StateError('Invalid personal frame');
-              if (nativeEvents && deepSeek) throw StateError('Invalid DeepSeek frame');
+              if (nativeEvents && deepSeek)
+                throw StateError('Invalid DeepSeek frame');
               continue;
             }
             final data = Map<String, dynamic>.from(decoded);
             final frameError = data['error'];
             if (frameError is Map &&
                 ((claude && frameError['type'] == 'rate_limit_error') ||
-                 (gemini && frameError['code'] == 429 &&
-                     frameError['status'] == 'RESOURCE_EXHAUSTED'))) {
+                    (gemini &&
+                        frameError['code'] == 429 &&
+                        frameError['status'] == 'RESOURCE_EXHAUSTED'))) {
               throw const PersonalRateLimited();
             }
             if (gemini) {
               final feedback = data['promptFeedback'];
               if ((feedback != null &&
                       (feedback is! Map || feedback['blockReason'] != null)) ||
-                  (data.containsKey('candidates') && data['candidates'] is! List)) {
+                  (data.containsKey('candidates') &&
+                      data['candidates'] is! List)) {
                 throw _streamRequestError(null);
               }
             }
             // Personal error fields may echo credentials, including in code.
-            if (personal && (frameError is Map || (claude && data['type'] == 'error'))) {
+            if (personal &&
+                (frameError is Map || (claude && data['type'] == 'error'))) {
               throw _streamRequestError(null);
             }
             if (!personal || (frameError == null && data['type'] != 'error')) {
               _lastResponseData = data;
             }
-            if ((claude || gemini) && frameError != null && frameError is! Map &&
-                frameError != false && frameError != 0 && frameError != '') {
+            if ((claude || gemini) &&
+                frameError != null &&
+                frameError is! Map &&
+                frameError != false &&
+                frameError != 0 &&
+                frameError != '') {
               throw StateError('Personal response failed');
             }
-            if (completed && (claude || data['candidates'] is List &&
-                (data['candidates'] as List).isNotEmpty)) {
+            if (completed &&
+                (claude ||
+                    data['candidates'] is List &&
+                        (data['candidates'] as List).isNotEmpty)) {
               throw StateError('Unexpected content after personal response');
             }
             if (claude && data['type'] == 'content_block_start') {
               final block = data['content_block'];
-              if (block is Map && block['type'] == 'tool_use' &&
-                  (block['name'] is! String || (block['name'] as String).trim().isEmpty ||
+              if (block is Map &&
+                  block['type'] == 'tool_use' &&
+                  (block['name'] is! String ||
+                      (block['name'] as String).trim().isEmpty ||
                       (block.containsKey('input') && block['input'] is! Map))) {
                 throw StateError('Invalid Claude tool input');
               }
             }
             if (claude && data['type'] == 'content_block_delta') {
               final delta = data['delta'];
-              if (delta is Map && delta['type'] == 'input_json_delta' &&
+              if (delta is Map &&
+                  delta['type'] == 'input_json_delta' &&
                   delta['partial_json'] is! String) {
                 throw StateError('Invalid Claude tool input');
               }
@@ -1567,14 +1587,17 @@ class LlmRoutedChatProvider extends BaseChatProvider {
                 for (final rawPart in parts.whereType<Map>()) {
                   final part = Map<String, dynamic>.from(rawPart);
                   final call = part['functionCall'];
-                  if (gemini && part.containsKey('functionCall') &&
-                      (call is! Map || call['name'] is! String ||
+                  if (gemini &&
+                      part.containsKey('functionCall') &&
+                      (call is! Map ||
+                          call['name'] is! String ||
                           (call['name'] as String).trim().isEmpty ||
                           (call.containsKey('args') && call['args'] is! Map))) {
                     throw StateError('Invalid Gemini tool input');
                   }
                   if (part['text'] is String) {
-                    if (gemini && part['thought'] != true &&
+                    if (gemini &&
+                        part['thought'] != true &&
                         (part['text'] as String).trim().isNotEmpty) {
                       hasPersonalText = true;
                     }
@@ -1728,8 +1751,11 @@ class LlmRoutedChatProvider extends BaseChatProvider {
                   }
                   throw StateError('DeepSeek response failed');
                 }
-                if (personal && apiError != null && apiError != false &&
-                    apiError != 0 && apiError != '') {
+                if (personal &&
+                    apiError != null &&
+                    apiError != false &&
+                    apiError != 0 &&
+                    apiError != '') {
                   throw StateError('DeepSeek response failed');
                 }
                 for (final event in fragments.read(data)) {
@@ -1798,10 +1824,12 @@ class LlmRoutedChatProvider extends BaseChatProvider {
               }
             }
           } catch (error) {
-            if ((claude || gemini) && (error is FormatException || error is TypeError)) {
+            if ((claude || gemini) &&
+                (error is FormatException || error is TypeError)) {
               throw StateError('Invalid personal frame');
             }
-            if (nativeEvents && deepSeek &&
+            if (nativeEvents &&
+                deepSeek &&
                 (error is FormatException || error is TypeError)) {
               throw StateError('Invalid DeepSeek frame');
             }
@@ -1852,11 +1880,14 @@ class LlmRoutedChatProvider extends BaseChatProvider {
           }
         }
         final toolEvent = protocolId == 'anthropic.messages'
-            ? buildToolCallEvent(anthropicAccumulator, requireObjectInput: claude)
+            ? buildToolCallEvent(anthropicAccumulator,
+                requireObjectInput: claude)
             : _buildOpenAIToolCallEvent(toolsByIndex);
         if (toolEvent != null) parsedEvents.add(toolEvent);
         emitMedia();
-        if ((claude || gemini) && !hasPersonalText && toolEvent == null &&
+        if ((claude || gemini) &&
+            !hasPersonalText &&
+            toolEvent == null &&
             emittedMediaAttachments.isEmpty) {
           throw StateError('Missing personal response content');
         }
@@ -2719,7 +2750,8 @@ class LlmRoutedChatProvider extends BaseChatProvider {
     return decoded is Map ? Map<String, dynamic>.from(decoded) : null;
   }
 
-  static Stream<String> _sseData(Stream<List<int>> bytes, {
+  static Stream<String> _sseData(
+    Stream<List<int>> bytes, {
     required bool rejectNamedErrors,
     required bool inspectClaudeError,
   }) async* {
@@ -2732,13 +2764,15 @@ class LlmRoutedChatProvider extends BaseChatProvider {
       }
       throw StateError('Account generation failed');
     }
+
     final dataLines = <String>[];
     await for (final line
         in bytes.transform(utf8.decoder).transform(const LineSplitter())) {
       if (rejectNamedErrors && line.startsWith('event:')) {
         final name = line.substring(6).trim();
         if (name == 'error' || name == 'stream_error') {
-          if (!inspectClaudeError) throw StateError('Account generation failed');
+          if (!inspectClaudeError)
+            throw StateError('Account generation failed');
           namedError = true;
         }
       }

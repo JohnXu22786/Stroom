@@ -27,10 +27,14 @@ mixin PersonalSseAdapter on PersonalInferenceAdapter {
         (body.containsKey('model') && body['model'] != model)) {
       throw const InvalidPersonalRequest();
     }
-    return _turn(credential, model, {
-      ...body,
-      if (provider == 'claude') 'model': model,
-    }, cancelToken);
+    return _turn(
+        credential,
+        model,
+        {
+          ...body,
+          if (provider == 'claude') 'model': model,
+        },
+        cancelToken);
   }
 
   Stream<List<int>> _turn(

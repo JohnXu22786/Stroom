@@ -403,11 +403,9 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       if (!saveAs) {
-        for (
-          var i = 0;
-          i < 100 && find.byType(ExtendedImageEditor).evaluate().isEmpty;
-          i++
-        ) {
+        for (var i = 0;
+            i < 100 && find.byType(ExtendedImageEditor).evaluate().isEmpty;
+            i++) {
           await tester.runAsync(
             () => Future<void>.delayed(const Duration(milliseconds: 20)),
           );

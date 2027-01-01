@@ -4,7 +4,8 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/widgets.dart' show AppLifecycleListener, AppLifecycleState, WidgetsBinding;
+import 'package:flutter/widgets.dart'
+    show AppLifecycleListener, AppLifecycleState, WidgetsBinding;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
@@ -92,15 +93,20 @@ class LlmChatRoutingRuntime implements AiGatewayFacade {
     final binding = WidgetsBinding.instance;
     bool active() => binding.lifecycleState == AppLifecycleState.resumed;
     void maintain() {
-      if (active()) unawaited(_accountService.maintainWebsiteSessions(active: active));
+      if (active())
+        unawaited(_accountService.maintainWebsiteSessions(active: active));
     }
+
     void update(AppLifecycleState state) {
       _websiteTimer?.cancel();
       if (state != AppLifecycleState.resumed) return;
       maintain();
-      _websiteTimer = Timer.periodic(const Duration(minutes: 1), (_) => maintain());
+      _websiteTimer =
+          Timer.periodic(const Duration(minutes: 1), (_) => maintain());
     }
-    _websiteLifecycle = AppLifecycleListener(binding: binding, onStateChange: update);
+
+    _websiteLifecycle =
+        AppLifecycleListener(binding: binding, onStateChange: update);
     if (active()) update(AppLifecycleState.resumed);
   }
 
@@ -212,42 +218,63 @@ class LlmChatRoutingRuntime implements AiGatewayFacade {
     final preferences = _SharedPreferencesLlmAccountPreferences(
       await SharedPreferences.getInstance(),
     );
-    const claudeClient = String.fromEnvironment('STROOM_CLAUDE_PERSONAL_CLIENT_ID',
+    const claudeClient = String.fromEnvironment(
+        'STROOM_CLAUDE_PERSONAL_CLIENT_ID',
         defaultValue: LlmOAuthAuthorizationAttempt.claudeCodeClientId);
-    final personalPlans = const String.fromEnvironment('STROOM_CLAUDE_PERSONAL_PLANS')
-        .split(',').map((id) => id.trim()).where((id) => id.isNotEmpty).toSet();
+    final personalPlans =
+        const String.fromEnvironment('STROOM_CLAUDE_PERSONAL_PLANS')
+            .split(',')
+            .map((id) => id.trim())
+            .where((id) => id.isNotEmpty)
+            .toSet();
     const agClient = String.fromEnvironment('STROOM_ANTIGRAVITY_CLIENT_ID');
     const agSecret = String.fromEnvironment('STROOM_ANTIGRAVITY_CLIENT_SECRET');
     const ultraClient = String.fromEnvironment('STROOM_GOOGLE_ULTRA_CLIENT_ID',
         defaultValue: GoogleDesktopClients.ultraId);
-    const ultraSecret = String.fromEnvironment('STROOM_GOOGLE_ULTRA_CLIENT_SECRET');
-    const ultraVersion = String.fromEnvironment('STROOM_GOOGLE_ULTRA_CLIENT_VERSION',
+    const ultraSecret =
+        String.fromEnvironment('STROOM_GOOGLE_ULTRA_CLIENT_SECRET');
+    const ultraVersion = String.fromEnvironment(
+        'STROOM_GOOGLE_ULTRA_CLIENT_VERSION',
         defaultValue: 'hermes-agent');
-    const geminiClient = String.fromEnvironment('STROOM_GEMINI_PERSONAL_CLIENT_ID');
-    final personalTiers = const String.fromEnvironment('STROOM_GEMINI_PERSONAL_TIERS')
-        .split(',').map((id) => id.trim()).where((id) => id.isNotEmpty).toSet();
+    const geminiClient =
+        String.fromEnvironment('STROOM_GEMINI_PERSONAL_CLIENT_ID');
+    final personalTiers =
+        const String.fromEnvironment('STROOM_GEMINI_PERSONAL_TIERS')
+            .split(',')
+            .map((id) => id.trim())
+            .where((id) => id.isNotEmpty)
+            .toSet();
     PersonalCodeAssist geminiAdapter(String id) => PersonalCodeAssist(
-      id, Dio(), personalTierIds: personalTiers,
-      desktopClientSecret: id == geminiClient.trim() && id.isNotEmpty
-          ? const String.fromEnvironment('STROOM_GEMINI_PERSONAL_CLIENT_SECRET')
-          : '',
-    );
+          id,
+          Dio(),
+          personalTierIds: personalTiers,
+          desktopClientSecret: id == geminiClient.trim() && id.isNotEmpty
+              ? const String.fromEnvironment(
+                  'STROOM_GEMINI_PERSONAL_CLIENT_SECRET')
+              : '',
+        );
     final accountService = LlmAccountConnectorService(
       personalFactories: {
-        if (!kIsWeb) 'claude': (id) => PersonalClaude(id, Dio(), personalPlans: personalPlans),
+        if (!kIsWeb)
+          'claude': (id) =>
+              PersonalClaude(id, Dio(), personalPlans: personalPlans),
         if (!kIsWeb) 'gemini': geminiAdapter,
       },
       personalAdapters: [
         if (!kIsWeb && agClient.trim().isNotEmpty && agSecret.trim().isNotEmpty)
           PersonalAntigravity(agClient.trim(), Dio(), agSecret.trim()),
         if (!kIsWeb && claudeClient.trim().isNotEmpty)
-          PersonalClaude(claudeClient.trim(), Dio(), personalPlans: personalPlans),
+          PersonalClaude(claudeClient.trim(), Dio(),
+              personalPlans: personalPlans),
         if (!kIsWeb && geminiClient.trim().isNotEmpty)
           geminiAdapter(geminiClient.trim()),
-        if (!kIsWeb && ultraClient.trim().isNotEmpty &&
-            (ultraClient == GoogleDesktopClients.ultraId || ultraSecret.trim().isNotEmpty) &&
+        if (!kIsWeb &&
+            ultraClient.trim().isNotEmpty &&
+            (ultraClient == GoogleDesktopClients.ultraId ||
+                ultraSecret.trim().isNotEmpty) &&
             RegExp(r'^[ -~]{1,200}$').hasMatch(ultraVersion.trim()))
-          PersonalGoogleUltra(ultraClient.trim(), Dio(), ultraSecret.trim(), ultraVersion.trim()),
+          PersonalGoogleUltra(ultraClient.trim(), Dio(), ultraSecret.trim(),
+              ultraVersion.trim()),
       ],
       preferences: preferences,
       credentialStore: PlatformLlmCredentialStore(),
@@ -527,8 +554,9 @@ class LlmChatRoutingRuntime implements AiGatewayFacade {
         };
         // Restored groups can predate validation at save time. Do not let
         // filtering remove an unavailable personal route and pick a paid one.
-        if (group.members.length > 1 && group.members.any((member) =>
-            accounts[member.accountId]?.authType == 'personal')) {
+        if (group.members.length > 1 &&
+            group.members.any((member) =>
+                accounts[member.accountId]?.authType == 'personal')) {
           throw LlmRoutingUnavailableException(const []);
         }
         final eligibleMembers = <LlmModelGroupMember>[];
@@ -675,22 +703,34 @@ class LlmChatRoutingRuntime implements AiGatewayFacade {
 }
 
 class _LlmGatewayOAuthAuthorization
-    implements AiGatewayOAuthAuthorization, PersonalGrantAvailability, GraphGrantAvailability, M365WebGrantAvailability, M365WebRecovery, PersonalClientConfiguration {
+    implements
+        AiGatewayOAuthAuthorization,
+        PersonalGrantAvailability,
+        GraphGrantAvailability,
+        M365WebGrantAvailability,
+        M365WebRecovery,
+        PersonalClientConfiguration {
   @override
   Future<bool> canReconnectM365Web(String id, String reference) =>
       _accounts.canReconnectM365Web(id, reference);
 
   @override
-  bool needsPersonalClient(String provider) => _accounts.needsPersonalClient(provider);
+  bool needsPersonalClient(String provider) =>
+      _accounts.needsPersonalClient(provider);
 
   @override
-  Future<Map<String, String>> personalLoginSettings(String accountId, String provider) =>
+  Future<Map<String, String>> personalLoginSettings(
+          String accountId, String provider) =>
       _accounts.personalLoginSettings(accountId, provider);
 
   @override
-  bool get supportsM365WebGrant => !kIsWeb && _accounts.webAuthorization.configured;
+  bool get supportsM365WebGrant =>
+      !kIsWeb && _accounts.webAuthorization.configured;
   @override
-  bool get supportsGraphGrant => !kIsWeb && _accounts.graphTenant.isNotEmpty && _accounts.graphClient.isNotEmpty;
+  bool get supportsGraphGrant =>
+      !kIsWeb &&
+      _accounts.graphTenant.isNotEmpty &&
+      _accounts.graphClient.isNotEmpty;
   @override
   bool supportsPersonalGrant(String provider) =>
       !kIsWeb && _accounts.supportsPersonalGrant(provider);
@@ -736,12 +776,18 @@ class _LlmGatewayOAuthAuthorization
     )? openExternalAuthorization,
   }) async {
     final personal = account.authType == 'personal';
-    final graph = account.connectorType == 'm365-graph' && account.authType == 'graph_delegated' && supportsGraphGrant;
+    final graph = account.connectorType == 'm365-graph' &&
+        account.authType == 'graph_delegated' &&
+        supportsGraphGrant;
     final web = account.connectorType == 'copilot-m365-web' &&
-        account.authType == 'session_token' && supportsM365WebGrant;
-    if (!personal && !graph && !web &&
+        account.authType == 'session_token' &&
+        supportsM365WebGrant;
+    if (!personal &&
+        !graph &&
+        !web &&
         (account.authType != 'oauth' ||
-            !LlmOAuthProviderPolicy.forProvider(account.connectorType).supported)) {
+            !LlmOAuthProviderPolicy.forProvider(account.connectorType)
+                .supported)) {
       throw const AiGatewayOAuthException();
     }
     LlmOAuthLoopback? listener;
@@ -749,23 +795,35 @@ class _LlmGatewayOAuthAuthorization
     Completer<void>? cancelBrowser;
     try {
       if (graph || web) {
-        if (openExternalAuthorization == null) throw const AiGatewayOAuthException();
+        if (openExternalAuthorization == null)
+          throw const AiGatewayOAuthException();
         final loopback = await LlmOAuthLoopback.bind('/auth/callback');
         listener = loopback;
         final closed = Completer<void>();
         cancelBrowser = closed;
         Future<Uri?> open(Uri uri) async {
-          final callback = loopback.nextCallback().timeout(const Duration(minutes: 5));
+          final callback =
+              loopback.nextCallback().timeout(const Duration(minutes: 5));
           callback.ignore();
-          final result = await openExternalAuthorization(uri, callback, closed.future);
+          final result =
+              await openExternalAuthorization(uri, callback, closed.future);
           return personalCancelToken?.isCancelled == true ? null : result;
         }
+
         final saved = web
-            ? await _accounts.connectM365Web(id: account.id, name: account.displayName,
-                expectedReference: account.credentialRef, cancelToken: personalCancelToken,
-                redirect: loopback.redirectUri, open: open)
-            : await _accounts.connectGraph(id: account.id, name: account.displayName,
-                cancelToken: personalCancelToken, redirect: loopback.redirectUri, open: open);
+            ? await _accounts.connectM365Web(
+                id: account.id,
+                name: account.displayName,
+                expectedReference: account.credentialRef,
+                cancelToken: personalCancelToken,
+                redirect: loopback.redirectUri,
+                open: open)
+            : await _accounts.connectGraph(
+                id: account.id,
+                name: account.displayName,
+                cancelToken: personalCancelToken,
+                redirect: loopback.redirectUri,
+                open: open);
         if (saved == null) throw const AiGatewayOAuthException();
         await loopback.respond(accepted: true);
         return _gatewayAccount(saved);
@@ -775,17 +833,20 @@ class _LlmGatewayOAuthAuthorization
           throw const AiGatewayOAuthException();
         }
         final useClaudeCallback = account.connectorType == 'claude' &&
-            (configuration['personalClientId'] ?? _accounts.defaultPersonalClient('claude')) ==
+            (configuration['personalClientId'] ??
+                    _accounts.defaultPersonalClient('claude')) ==
                 LlmOAuthAuthorizationAttempt.claudeCodeClientId;
         final useUltraCallback = account.connectorType == 'google-ultra' &&
-            _accounts.defaultPersonalClient('google-ultra') == GoogleDesktopClients.ultraId;
+            _accounts.defaultPersonalClient('google-ultra') ==
+                GoogleDesktopClients.ultraId;
         final loopback = await (switch (account.connectorType) {
           'claude' when useClaudeCallback =>
             LlmOAuthLoopback.bind('/callback', host: 'localhost', port: 54545),
           'google-ultra' when useUltraCallback => LlmOAuthLoopback.bind(
-              GoogleDesktopClients.ultraCallbackPath, port: GoogleDesktopClients.ultraCallbackPort),
-          'antigravity-personal' =>
-            LlmOAuthLoopback.bind('/oauth-callback', host: 'localhost', port: 51121),
+              GoogleDesktopClients.ultraCallbackPath,
+              port: GoogleDesktopClients.ultraCallbackPort),
+          'antigravity-personal' => LlmOAuthLoopback.bind('/oauth-callback',
+              host: 'localhost', port: 51121),
           'gemini' when configuration['personalClientId'] == null =>
             LlmOAuthLoopback.bind('/oauth2callback'),
           _ => LlmOAuthLoopback.bind('/auth/callback'),
@@ -797,7 +858,9 @@ class _LlmGatewayOAuthAuthorization
           personalClientId: configuration['personalClientId'],
           personalClientSecret: configuration['personalClientSecret'],
           requestPersonalProject: requestPersonalProject,
-          fallbackProject: account.connectorType == 'gemini' ? configuration['googleCloudProjectId'] : null,
+          fallbackProject: account.connectorType == 'gemini'
+              ? configuration['googleCloudProjectId']
+              : null,
           cancelToken: personalCancelToken,
           provider: account.connectorType,
           accountId: account.id,
@@ -805,8 +868,8 @@ class _LlmGatewayOAuthAuthorization
           redirectUri: loopback.redirectUri,
           open: (uri) async {
             final callback = loopback.nextCallback().timeout(
-              const Duration(minutes: 5),
-            );
+                  const Duration(minutes: 5),
+                );
             callback.ignore();
             if (openInAppAuthorization != null &&
                 canUseInAppOAuthBrowser(account.connectorType)) {
@@ -1021,11 +1084,10 @@ class _LlmGatewayOAuthAuthorization
       if (openInAppAuthorization != null &&
           canUseInAppOAuthBrowser(account.connectorType)) {
         final callbackFuture = listener.nextCallback().timeout(
-          const Duration(minutes: 5),
-        );
+              const Duration(minutes: 5),
+            );
         cancelBrowser = Completer<void>();
-        final browserResult = Future<bool>.sync(() =>
-            openInAppAuthorization(
+        final browserResult = Future<bool>.sync(() => openInAppAuthorization(
               attempt.authorizationUri,
               listener!.redirectUri,
               cancelBrowser!.future,
@@ -1233,7 +1295,18 @@ class _LlmGatewayOAuthAuthorization
   Future<AiGatewayOAuthDeviceAuthorization> beginKiloDeviceAuthorization(
     AiGatewayAccount account,
   ) async {
-    if (!const {'amazon-q', 'kilocode', 'megabrain', 'mistral-vibe', ...qwenWorkTypes, 'codex-device', 'inf-code', 'freebuff', 'minimax-code', 'minimax-code-cn'}.contains(account.connectorType) ||
+    if (!const {
+          'amazon-q',
+          'kilocode',
+          'megabrain',
+          'mistral-vibe',
+          ...qwenWorkTypes,
+          'codex-device',
+          'inf-code',
+          'freebuff',
+          'minimax-code',
+          'minimax-code-cn'
+        }.contains(account.connectorType) ||
         account.authType != 'oauth' ||
         !LlmOAuthProviderPolicy.forProvider(account.connectorType).supported) {
       throw const AiGatewayOAuthException();
@@ -1244,11 +1317,11 @@ class _LlmGatewayOAuthAuthorization
         return _LlmKiloDeviceAuthorization(
           account: account,
           amazon: await _tokenClient.startAmazonQDevice(
-          account.endpointConfig['region'],
-          startUrl: account.endpointConfig['idcStartUrl'],
-          oidcRegion: account.endpointConfig['idcRegion'],
-          socialProvider: account.endpointConfig['kiroSocialProvider'],
-        ),
+            account.endpointConfig['region'],
+            startUrl: account.endpointConfig['idcStartUrl'],
+            oidcRegion: account.endpointConfig['idcRegion'],
+            socialProvider: account.endpointConfig['kiroSocialProvider'],
+          ),
           tokenClient: _tokenClient,
           accountManagement: _accountManagement,
         );
@@ -1265,7 +1338,9 @@ class _LlmGatewayOAuthAuthorization
         return _LlmKiloDeviceAuthorization(
           account: account,
           infCode: await InfCodeGrant.start(
-            inApp: !kIsWeb && const {TargetPlatform.android, TargetPlatform.iOS}.contains(defaultTargetPlatform),
+            inApp: !kIsWeb &&
+                const {TargetPlatform.android, TargetPlatform.iOS}
+                    .contains(defaultTargetPlatform),
           ),
           tokenClient: _tokenClient,
           accountManagement: _accountManagement,
@@ -1274,7 +1349,8 @@ class _LlmGatewayOAuthAuthorization
       if (qwenWorkTypes.contains(account.connectorType)) {
         return _LlmKiloDeviceAuthorization(
           account: account,
-          qwen: QwenWorkGrant(account.connectorType, account.endpointConfig['baseUrl']),
+          qwen: QwenWorkGrant(
+              account.connectorType, account.endpointConfig['baseUrl']),
           tokenClient: _tokenClient,
           accountManagement: _accountManagement,
         );
@@ -1291,7 +1367,8 @@ class _LlmGatewayOAuthAuthorization
         return _LlmKiloDeviceAuthorization(
           account: account,
           miniMax: await _tokenClient.startMiniMaxAuthorization(
-            clientId: const String.fromEnvironment('STROOM_MINIMAX_CODE_CLIENT_ID',
+            clientId: const String.fromEnvironment(
+                'STROOM_MINIMAX_CODE_CLIENT_ID',
                 defaultValue: 'mcode-public'),
             china: account.connectorType == 'minimax-code-cn',
           ),
@@ -1873,7 +1950,8 @@ class _LlmCursorOAuthAuthorization
   }
 }
 
-class _LlmKiloDeviceAuthorization implements AiGatewayOAuthDeviceAuthorization, InAppDeviceRedirect {
+class _LlmKiloDeviceAuthorization
+    implements AiGatewayOAuthDeviceAuthorization, InAppDeviceRedirect {
   @override
   bool Function(Uri)? get redirectHandler =>
       _infCode?.inApp == true ? _infCode!.handleRedirect : null;
@@ -1921,20 +1999,52 @@ class _LlmKiloDeviceAuthorization implements AiGatewayOAuthDeviceAuthorization, 
   }
 
   @override
-  Uri get verificationUri => _amazon?.login ?? _codex?.login ?? _infCode?.login ?? _qwen?.login ?? _freebuff?.verificationUri ?? _miniMax?.verificationUri ?? _vibe?.verificationUri ?? _deviceCode!.verificationUri;
+  Uri get verificationUri =>
+      _amazon?.login ??
+      _codex?.login ??
+      _infCode?.login ??
+      _qwen?.login ??
+      _freebuff?.verificationUri ??
+      _miniMax?.verificationUri ??
+      _vibe?.verificationUri ??
+      _deviceCode!.verificationUri;
 
   @override
-  Uri get verificationUriComplete => _amazon?.login ?? _codex?.login ?? _infCode?.login ?? _qwen?.login ?? _freebuff?.verificationUri ?? _miniMax?.verificationUriComplete ?? _vibe?.verificationUri ?? _deviceCode!.verificationUriComplete;
+  Uri get verificationUriComplete =>
+      _amazon?.login ??
+      _codex?.login ??
+      _infCode?.login ??
+      _qwen?.login ??
+      _freebuff?.verificationUri ??
+      _miniMax?.verificationUriComplete ??
+      _vibe?.verificationUri ??
+      _deviceCode!.verificationUriComplete;
 
   @override
   bool get hasCompleteVerificationUri =>
-      _infCode != null || _qwen != null || _freebuff != null || _vibe != null || verificationUriComplete != verificationUri;
+      _infCode != null ||
+      _qwen != null ||
+      _freebuff != null ||
+      _vibe != null ||
+      verificationUriComplete != verificationUri;
 
   @override
-  String get userCode => _amazon?.userCode ?? _codex?.userCode ?? _miniMax?.userCode ?? _deviceCode?.userCode ?? '';
+  String get userCode =>
+      _amazon?.userCode ??
+      _codex?.userCode ??
+      _miniMax?.userCode ??
+      _deviceCode?.userCode ??
+      '';
 
   @override
-  DateTime? get expiresAt => _amazon?.expiresAt ?? _codex?.expiresAt ?? _infCode?.expiresAt ?? _qwen?.expiresAt ?? _freebuff?.expiresAt ?? _miniMax?.expiresAt ?? _vibe?.expiresAt;
+  DateTime? get expiresAt =>
+      _amazon?.expiresAt ??
+      _codex?.expiresAt ??
+      _infCode?.expiresAt ??
+      _qwen?.expiresAt ??
+      _freebuff?.expiresAt ??
+      _miniMax?.expiresAt ??
+      _vibe?.expiresAt;
 
   @override
   bool get approvalReceived => _approvalReceived;
@@ -1958,33 +2068,47 @@ class _LlmKiloDeviceAuthorization implements AiGatewayOAuthDeviceAuthorization, 
   Future<AiGatewayAccount> _complete() async {
     try {
       final amazon = await _amazon?.complete(_cancelToken);
-      final tokenBundle = amazon != null ? amazon.bundle : _codex != null
-          ? await _tokenClient.pollCodexDevice(_codex, _cancelToken)
-          : _infCode != null
-          ? await _tokenClient.completeInfCode(_infCode, _cancelToken)
-          : _qwen != null
-          ? await _tokenClient.pollQwenWorkAuthorization(_qwen, _cancelToken)
-          : _freebuff != null
-          ? await _tokenClient.pollFreebuffAuthorization(_freebuff, _cancelToken)
-          : _miniMax != null
-          ? await _tokenClient.pollMiniMaxAuthorization(_miniMax, _cancelToken)
-          : _vibe != null
-          ? await _tokenClient.pollVibeAuthorization(_vibe, cancelToken: _cancelToken)
-          : await _tokenClient.pollKiloDeviceAuthorization(
-        _deviceCode!,
-        cancelToken: _cancelToken,
-      );
+      final tokenBundle = amazon != null
+          ? amazon.bundle
+          : _codex != null
+              ? await _tokenClient.pollCodexDevice(_codex, _cancelToken)
+              : _infCode != null
+                  ? await _tokenClient.completeInfCode(_infCode, _cancelToken)
+                  : _qwen != null
+                      ? await _tokenClient.pollQwenWorkAuthorization(
+                          _qwen, _cancelToken)
+                      : _freebuff != null
+                          ? await _tokenClient.pollFreebuffAuthorization(
+                              _freebuff, _cancelToken)
+                          : _miniMax != null
+                              ? await _tokenClient.pollMiniMaxAuthorization(
+                                  _miniMax, _cancelToken)
+                              : _vibe != null
+                                  ? await _tokenClient.pollVibeAuthorization(
+                                      _vibe,
+                                      cancelToken: _cancelToken)
+                                  : await _tokenClient
+                                      .pollKiloDeviceAuthorization(
+                                      _deviceCode!,
+                                      cancelToken: _cancelToken,
+                                    );
       if (_cancelToken.isCancelled) throw const AiGatewayOAuthException();
       _markApprovalReceived();
-      final defaults = _codex != null ? kPinnedCodexModels : _infCode != null ? infCodeModels : _qwen != null
-          ? (tokenBundle['qwork'] as Map).keys.cast<String>().toList()
-          : _freebuff != null ? freebuffAgents.keys.toList()
-          : _miniMax != null
-          ? const ['MiniMax-M3.1-Flash', 'MiniMax-M3']
-          : _vibe != null ? const ['mistral-vibe-cli-latest']
-          : _account.connectorType == 'megabrain'
-          ? const ['mb-auto/free']
-          : kPinnedKiloCodeModels;
+      final defaults = _codex != null
+          ? kPinnedCodexModels
+          : _infCode != null
+              ? infCodeModels
+              : _qwen != null
+                  ? (tokenBundle['qwork'] as Map).keys.cast<String>().toList()
+                  : _freebuff != null
+                      ? freebuffAgents.keys.toList()
+                      : _miniMax != null
+                          ? const ['MiniMax-M3.1-Flash', 'MiniMax-M3']
+                          : _vibe != null
+                              ? const ['mistral-vibe-cli-latest']
+                              : _account.connectorType == 'megabrain'
+                                  ? const ['mb-auto/free']
+                                  : kPinnedKiloCodeModels;
       final models = amazon != null
           ? AmazonQConnector.authorizedModels(
               _account.id,
@@ -1992,17 +2116,19 @@ class _LlmKiloDeviceAuthorization implements AiGatewayOAuthDeviceAuthorization, 
               _account.models.map(_legacyModel),
             ).map(_gatewayModel).toList()
           : _account.models.isNotEmpty && _account.connectorType == 'kilocode'
-          ? _account.models
-          : [
-              for (var index = 0; index < defaults.length; index++)
-                AiGatewayUpstreamModel(
-                  id: '${_account.id}:catalog:$index',
-                  upstreamModelId: defaults[index],
-                  displayName: defaults[index],
-                  capabilities: const {'chat': true, 'streaming': true},
-                  config: const {'catalogSource': 'provider_model_registry'},
-                ),
-            ];
+              ? _account.models
+              : [
+                  for (var index = 0; index < defaults.length; index++)
+                    AiGatewayUpstreamModel(
+                      id: '${_account.id}:catalog:$index',
+                      upstreamModelId: defaults[index],
+                      displayName: defaults[index],
+                      capabilities: const {'chat': true, 'streaming': true},
+                      config: const {
+                        'catalogSource': 'provider_model_registry'
+                      },
+                    ),
+                ];
       return await _accountManagement.saveAuthorizedOAuthAccount(
         AiGatewayAccount(
           id: _account.id,
@@ -2904,7 +3030,8 @@ class _LlmGatewayModelDiscovery
     }
     if (account.connectorType == 'agy-cli') {
       if (!await _googleCli.signedIn()) {
-        throw AiGatewayExecutionException(kind: AiGatewayFailureKind.authenticationRequired);
+        throw AiGatewayExecutionException(
+            kind: AiGatewayFailureKind.authenticationRequired);
       }
       return;
     }
@@ -3276,15 +3403,19 @@ class _LlmGatewayExecutor
     Duration? sendTimeout,
     Duration? receiveTimeout,
   }) async {
-    if (account.connectorType == 'claude-cli' || googleCliModels.containsKey(account.connectorType)) {
-      if (account.authType != 'none' || account.hasCredential ||
+    if (account.connectorType == 'claude-cli' ||
+        googleCliModels.containsKey(account.connectorType)) {
+      if (account.authType != 'none' ||
+          account.hasCredential ||
           account.endpointConfig.isNotEmpty) {
         throw AiGatewayExecutionException(kind: AiGatewayFailureKind.request);
       }
       if (account.connectorType != 'claude-cli') {
-        return _googleCli.request(account.connectorType, modelId, body, stream, cancelToken, onRequestSent);
+        return _googleCli.request(account.connectorType, modelId, body, stream,
+            cancelToken, onRequestSent);
       }
-      return _claudeCli.request(modelId, body, stream, cancelToken, onRequestSent);
+      return _claudeCli.request(
+          modelId, body, stream, cancelToken, onRequestSent);
     }
     if (account.connectorType == 'zcode-cli') {
       if (account.authType != 'none' || account.hasCredential) {

@@ -38,7 +38,11 @@ const notionBase = 'https://app.notion.com/api/v3';
 }
 
 String notionRouteId(String spaceId, String userId, String model) =>
-    'notion-${sha256.convert(utf8.encode(jsonEncode([spaceId, userId, model])))}';
+    'notion-${sha256.convert(utf8.encode(jsonEncode([
+          spaceId,
+          userId,
+          model
+        ])))}';
 
 /// One workspace-visible thread. No retries after an uncertain submission.
 Future<String> sendFreshNotionThread({

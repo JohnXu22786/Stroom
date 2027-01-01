@@ -57,7 +57,11 @@ final class GraphAccountSession {
   Future<GraphChatGrant>? _restoring;
   String get reference => _key;
   String get _key =>
-      'stroom.llm.graph.${base64Url.encode(utf8.encode(jsonEncode([accountId, tenantId, clientId])))}';
+      'stroom.llm.graph.${base64Url.encode(utf8.encode(jsonEncode([
+            accountId,
+            tenantId,
+            clientId
+          ])))}';
 
   GraphAccountSession({
     required this.store,
@@ -232,13 +236,18 @@ Future<GraphChatGrant> exchangeGraphChatCode(
     }
     final result = attempt.consumeCallback(callback);
     final scope = uri.queryParameters['scope']!;
-    return await _requestGrant(client, tenant, attempt.existingClientId!, {
-      'grant_type': 'authorization_code',
-      'code': result.code,
-      'redirect_uri': attempt.redirectUri.toString(),
-      'code_verifier': attempt.codeVerifier,
-      'scope': scope,
-    }, allowRenewal: scope != _scope);
+    return await _requestGrant(
+        client,
+        tenant,
+        attempt.existingClientId!,
+        {
+          'grant_type': 'authorization_code',
+          'code': result.code,
+          'redirect_uri': attempt.redirectUri.toString(),
+          'code_verifier': attempt.codeVerifier,
+          'scope': scope,
+        },
+        allowRenewal: scope != _scope);
   } catch (_) {
     throw const LlmOAuthFlowException();
   }
@@ -254,16 +263,15 @@ Future<GraphChatGrant> _requestGrant(
 }) async {
   try {
     final started = DateTime.now().toUtc();
-    final request =
-        http.Request(
-            'POST',
-            Uri.https(
-              'login.microsoftonline.com',
-              '/$tenant/oauth2/v2.0/token',
-            ),
-          )
-          ..followRedirects = false
-          ..bodyFields = {'client_id': clientId, ...fields};
+    final request = http.Request(
+      'POST',
+      Uri.https(
+        'login.microsoftonline.com',
+        '/$tenant/oauth2/v2.0/token',
+      ),
+    )
+      ..followRedirects = false
+      ..bodyFields = {'client_id': clientId, ...fields};
     const timeout = Duration(seconds: 30);
     final response = await client.send(request).timeout(timeout);
     if (response.statusCode != 200 ||
@@ -277,10 +285,9 @@ Future<GraphChatGrant> _requestGrant(
       throw const LlmOAuthFlowException();
     }
     final bytes = BytesBuilder();
-    await for (final part
-        in response.stream
-            .where((chunk) => chunk.isNotEmpty)
-            .timeout(timeout)) {
+    await for (final part in response.stream
+        .where((chunk) => chunk.isNotEmpty)
+        .timeout(timeout)) {
       if (part.length + bytes.length > 65536) {
         throw const LlmOAuthFlowException();
       }
@@ -307,9 +314,8 @@ Future<GraphChatGrant> _requestGrant(
                 scopes.contains(s) ||
                 scopes.contains('https://graph.microsoft.com/$s'),
           )) {
-        final refresh = allowRenewal
-            ? payload['refresh_token'] ?? previous
-            : null;
+        final refresh =
+            allowRenewal ? payload['refresh_token'] ?? previous : null;
         if (refresh != null &&
             (refresh is! String || !RegExp(r'^[!-~]+$').hasMatch(refresh))) {
           throw const LlmOAuthFlowException();

@@ -632,9 +632,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('No matching accounts found'), findsOneWidget);
     final noResults = find.text('No matching accounts found');
-    final noResultsSheet = find
-        .ancestor(of: noResults, matching: find.byType(Material))
-        .first;
+    final noResultsSheet =
+        find.ancestor(of: noResults, matching: find.byType(Material)).first;
     expect(tester.getRect(noResultsSheet).height, lessThan(sheetRect.height));
     await tester.tapAt(const Offset(10, 20));
     await tester.pumpAndSettle();

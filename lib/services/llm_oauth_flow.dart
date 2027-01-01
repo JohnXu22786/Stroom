@@ -90,15 +90,24 @@ class LlmOAuthProviderPolicy {
       supported: true,
     ),
     'qoder': LlmOAuthProviderPolicy._(providerId: 'qoder', supported: true),
-    'qwenwork': LlmOAuthProviderPolicy._(providerId: 'qwenwork', supported: true),
-    'qwenwork-enterprise': LlmOAuthProviderPolicy._(providerId: 'qwenwork-enterprise', supported: true),
-    'codex-device': LlmOAuthProviderPolicy._(providerId: 'codex-device', supported: true),
-    'inf-code': LlmOAuthProviderPolicy._(providerId: 'inf-code', supported: true),
-    'freebuff': LlmOAuthProviderPolicy._(providerId: 'freebuff', supported: true),
-    'minimax-code': LlmOAuthProviderPolicy._(providerId: 'minimax-code', supported: true),
-    'minimax-code-cn': LlmOAuthProviderPolicy._(providerId: 'minimax-code-cn', supported: true),
-    'mistral-vibe': LlmOAuthProviderPolicy._(providerId: 'mistral-vibe', supported: true),
-    'megabrain': LlmOAuthProviderPolicy._(providerId: 'megabrain', supported: true),
+    'qwenwork':
+        LlmOAuthProviderPolicy._(providerId: 'qwenwork', supported: true),
+    'qwenwork-enterprise': LlmOAuthProviderPolicy._(
+        providerId: 'qwenwork-enterprise', supported: true),
+    'codex-device':
+        LlmOAuthProviderPolicy._(providerId: 'codex-device', supported: true),
+    'inf-code':
+        LlmOAuthProviderPolicy._(providerId: 'inf-code', supported: true),
+    'freebuff':
+        LlmOAuthProviderPolicy._(providerId: 'freebuff', supported: true),
+    'minimax-code':
+        LlmOAuthProviderPolicy._(providerId: 'minimax-code', supported: true),
+    'minimax-code-cn': LlmOAuthProviderPolicy._(
+        providerId: 'minimax-code-cn', supported: true),
+    'mistral-vibe':
+        LlmOAuthProviderPolicy._(providerId: 'mistral-vibe', supported: true),
+    'megabrain':
+        LlmOAuthProviderPolicy._(providerId: 'megabrain', supported: true),
     'kilocode': LlmOAuthProviderPolicy._(
       providerId: 'kilocode',
       supported: true,
@@ -572,7 +581,8 @@ class LlmOAuthAuthorizationAttempt {
     required String clientId,
     required String scope,
   }) {
-    if (clientId == claudeCodeClientId && endpoint == Uri.https('claude.ai', '/oauth/authorize')) {
+    if (clientId == claudeCodeClientId &&
+        endpoint == Uri.https('claude.ai', '/oauth/authorize')) {
       return LlmOAuthAuthorizationAttempt._claude(redirectUri, scope);
     }
     return LlmOAuthAuthorizationAttempt.nativePkce(
@@ -591,23 +601,33 @@ class LlmOAuthAuthorizationAttempt {
   }) {
     if (clientId == GoogleDesktopClients.ultraId &&
         endpoint == Uri.https('accounts.google.com', '/o/oauth2/v2/auth') &&
-        scope.split(' ').contains('https://www.googleapis.com/auth/generative-language.peruserquota')) {
-      _validateLoopbackRedirect(redirectUri, GoogleDesktopClients.ultraCallbackPath,
+        scope.split(' ').contains(
+            'https://www.googleapis.com/auth/generative-language.peruserquota')) {
+      _validateLoopbackRedirect(
+          redirectUri, GoogleDesktopClients.ultraCallbackPath,
           port: GoogleDesktopClients.ultraCallbackPort);
-    } else if (endpoint == Uri.https('accounts.google.com', '/o/oauth2/v2/auth') &&
-        scope.split(' ').contains('https://www.googleapis.com/auth/cloud-platform') &&
+    } else if (endpoint ==
+            Uri.https('accounts.google.com', '/o/oauth2/v2/auth') &&
+        scope
+            .split(' ')
+            .contains('https://www.googleapis.com/auth/cloud-platform') &&
         redirectUri.path != '/auth/callback') {
       if (scope.split(' ').contains('https://www.googleapis.com/auth/cclog')) {
-        _validateLoopbackRedirect(redirectUri, '/oauth-callback', host: 'localhost', port: 51121);
+        _validateLoopbackRedirect(redirectUri, '/oauth-callback',
+            host: 'localhost', port: 51121);
       } else {
         _validateLoopbackRedirect(redirectUri, '/oauth2callback');
       }
     } else {
       _validateLoopbackRedirect(redirectUri, '/auth/callback');
     }
-    if (endpoint.scheme != 'https' || endpoint.host.isEmpty ||
-        endpoint.userInfo.isNotEmpty || endpoint.hasQuery || endpoint.hasFragment ||
-        clientId.trim().isEmpty || scope.trim().isEmpty) {
+    if (endpoint.scheme != 'https' ||
+        endpoint.host.isEmpty ||
+        endpoint.userInfo.isNotEmpty ||
+        endpoint.hasQuery ||
+        endpoint.hasFragment ||
+        clientId.trim().isEmpty ||
+        scope.trim().isEmpty) {
       throw const LlmOAuthFlowException();
     }
     final state = _secureValue();
@@ -615,7 +635,8 @@ class LlmOAuthAuthorizationAttempt {
     return LlmOAuthAuthorizationAttempt._(
       redirectUri: redirectUri,
       authorizationUri: endpoint.replace(queryParameters: {
-        if (endpoint.toString() == 'https://accounts.google.com/o/oauth2/v2/auth') ...{
+        if (endpoint.toString() ==
+            'https://accounts.google.com/o/oauth2/v2/auth') ...{
           'access_type': 'offline',
           'prompt': 'consent',
         },

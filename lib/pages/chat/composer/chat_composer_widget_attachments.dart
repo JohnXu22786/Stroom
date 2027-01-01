@@ -70,7 +70,9 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
     if (_cameraCaptureActive) return;
     _cameraCaptureActive = true;
     final key = 'camera_capture_preview_item_${UniqueKey()}';
-    bool active() => mounted && _cameraCapturePreviewMotionKey == key &&
+    bool active() =>
+        mounted &&
+        _cameraCapturePreviewMotionKey == key &&
         _capturePendingAttachmentOrigin() == origin;
     setState(() {
       _cameraCapturePreviewMotionKey = key;
@@ -142,9 +144,8 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
         }
       }
     } catch (e) {
-      if (mounted && active()) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+      if (mounted) {
+        StroomFeedback.show(context,
             content: Text(
               AppLocalizations.of(context)!
                   .chatAttachmentCameraFailed(e.toString()),
@@ -466,24 +467,11 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
     // 附件变化触发草稿保存（文字未变时原有 skip 逻辑靠签名识别）
     if (scheduleDraftSave) _scheduleDraftSave();
     if (mounted) {
-      if (showImportedSnackBar) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!.chatAttachmentImported(fileName),
-            ),
-            behavior: SnackBarBehavior.floating,
-            margin: EdgeInsets.only(
-              top: 8,
-              left: 16,
-              right: 16,
-              bottom: MediaQuery.of(context).padding.top + 48,
-            ),
-            duration: const Duration(seconds: 2),
-            dismissDirection: DismissDirection.up,
+      StroomFeedback.show(context,
+          content: Text(
+            AppLocalizations.of(context)!.chatAttachmentImported(fileName),
           ),
-        );
-      }
+          kind: IslandFeedbackKind.success);
     }
   }
 

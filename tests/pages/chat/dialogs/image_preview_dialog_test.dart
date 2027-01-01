@@ -59,7 +59,8 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('shows loading indicator then image when using dataLoader '
+    testWidgets(
+        'shows loading indicator then image when using dataLoader '
         '(no blocking disk read before the dialog opens)', (tester) async {
       final pending = Completer<Uint8List?>();
       await tester.pumpWidget(
@@ -355,7 +356,8 @@ void main() {
       expect(find.byType(Scaffold), findsOneWidget);
     });
 
-    testWidgets('synchronously-throwing dataLoader degrades to error state '
+    testWidgets(
+        'synchronously-throwing dataLoader degrades to error state '
         'instead of crashing the dialog', (tester) async {
       await tester.pumpWidget(
         MaterialApp(

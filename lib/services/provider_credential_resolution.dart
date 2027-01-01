@@ -19,24 +19,28 @@ Future<String> resolveProviderCredential({
   Future<AiGatewayFacade> Function()? gatewayFactory,
 }) async {
   final origin = _credentialOrigin(host);
-  if (reference.isEmpty || connectorType.isEmpty || origin == null ||
+  if (reference.isEmpty ||
+      connectorType.isEmpty ||
+      origin == null ||
       origin != approvedOrigin) {
     throw StateError('Credential is not approved for this destination.');
   }
   final store = credentialStore ?? PlatformLlmCredentialStore();
   if (ownerType == 'account') {
     final gateway = await (gatewayFactory ?? AiGateway.createPlatform)();
-    final owners = (await gateway.accountManagement.listAccounts()).where(
-      (account) =>
-          account.credentialRef == reference &&
-          LlmConnectorRegistry.canonicalId(
-                account.connectorType.trim().toLowerCase(),
-              ) ==
+    final owners = (await gateway.accountManagement.listAccounts())
+        .where(
+          (account) =>
+              account.credentialRef == reference &&
               LlmConnectorRegistry.canonicalId(
-                connectorType.trim().toLowerCase(),
-              ) &&
-          account.authType == 'api_key',
-    ).toList(growable: false);
+                    account.connectorType.trim().toLowerCase(),
+                  ) ==
+                  LlmConnectorRegistry.canonicalId(
+                    connectorType.trim().toLowerCase(),
+                  ) &&
+              account.authType == 'api_key',
+        )
+        .toList(growable: false);
     if (owners.isNotEmpty &&
         (owners.length != 1 ||
             owners.single.status != AiGatewayAccountStatus.ready)) {

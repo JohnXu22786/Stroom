@@ -20,29 +20,30 @@ Future<String> createM365GraphConversation(
   Dio authorizedClient, {
   required CancelToken token,
   GraphChatGrant? grant,
-}) => _request(
-  authorizedClient,
-  token,
-  grant: grant,
-  path: '',
-  data: const {},
-  status: 201,
-  accept: Headers.jsonContentType,
-  decode: (body) async {
-    final result = await _readJson(body, 65536);
-    if (result
-        case {'id': String id, 'status': 'active', 'turnCount': int count}
-        when count == 0 &&
-            _conversationId.hasMatch(id) &&
-            result['error'] == null &&
-            (result['messages'] == null ||
-                result['messages'] is List &&
-                    (result['messages'] as List).isEmpty)) {
-      return id;
-    }
-    throw const FormatException();
-  },
-);
+}) =>
+    _request(
+      authorizedClient,
+      token,
+      grant: grant,
+      path: '',
+      data: const {},
+      status: 201,
+      accept: Headers.jsonContentType,
+      decode: (body) async {
+        final result = await _readJson(body, 65536);
+        if (result
+            case {'id': String id, 'status': 'active', 'turnCount': int count}
+            when count == 0 &&
+                _conversationId.hasMatch(id) &&
+                result['error'] == null &&
+                (result['messages'] == null ||
+                    result['messages'] is List &&
+                        (result['messages'] as List).isEmpty)) {
+          return id;
+        }
+        throw const FormatException();
+      },
+    );
 
 /// Caller owns a delegated Graph client and a conversation for the same tenant.
 Future<String> sendM365GraphTurn(
@@ -92,10 +93,9 @@ Future<String> sendM365GraphTurn(
 
 Future<Object?> _readJson(ResponseBody body, int limit) async {
   final bytes = BytesBuilder();
-  await for (final chunk
-      in body.stream
-          .where((chunk) => chunk.isNotEmpty)
-          .timeout(const Duration(seconds: 30))) {
+  await for (final chunk in body.stream
+      .where((chunk) => chunk.isNotEmpty)
+      .timeout(const Duration(seconds: 30))) {
     if (bytes.length + chunk.length > limit) throw const FormatException();
     bytes.add(chunk);
   }

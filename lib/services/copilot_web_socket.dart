@@ -9,7 +9,8 @@ import '../providers/copilot_web_turn.dart';
 
 import 'llm_connector_http_client.dart';
 
-typedef CopilotSocketOpener = Future<RealtimeChannelConnection> Function(String);
+typedef CopilotSocketOpener = Future<RealtimeChannelConnection> Function(
+    String);
 
 Future<RealtimeChannelConnection> openCopilotSocket(String token) {
   if (token.isEmpty || token.contains(RegExp(r'\s'))) {
@@ -38,16 +39,15 @@ Stream<AIStreamEvent> sendCopilotSession({
   CopilotWebTurn.validate(prompt, model);
   Future<String> read() async {
     if (cancelToken.isCancelled) throw const LlmConnectorRequestCancelled();
-    final value =
-        await Future.any([
-          credential(),
-          cancelToken.whenCancel.then<String>(
-            (_) => throw const LlmConnectorRequestCancelled(),
-          ),
-        ]).timeout(
-          const Duration(seconds: 10),
-          onTimeout: () => throw const LlmConnectorAuthenticationRequired(),
-        );
+    final value = await Future.any([
+      credential(),
+      cancelToken.whenCancel.then<String>(
+        (_) => throw const LlmConnectorRequestCancelled(),
+      ),
+    ]).timeout(
+      const Duration(seconds: 10),
+      onTimeout: () => throw const LlmConnectorAuthenticationRequired(),
+    );
     if (cancelToken.isCancelled) throw const LlmConnectorRequestCancelled();
     if (value.isEmpty || value.contains(RegExp(r'\s')))
       throw const LlmConnectorAuthenticationRequired();

@@ -57,8 +57,7 @@ Stream<AIStreamEvent> sendM365Web({
     Map<String, String>,
     Duration, {
     bool followRedirects,
-  })
-  connect,
+  }) connect,
 }) async* {
   const uuid = Uuid();
   final route = m365Route(session);
@@ -130,25 +129,32 @@ Stream<AIStreamEvent> sendM365Web({
         if (token.isCancelled) throw const LlmConnectorRequestCancelled();
         channel.sink.add(
           '${jsonEncode({
-            'type': 4,
-            'target': 'chat',
-            'invocationId': '0',
-            'arguments': [
-              {
-                'conversationId': conversation,
-                'sessionId': client,
-                'traceId': key,
-                'clientCorrelationId': key,
-                'isStartOfSession': true,
-                'source': 'officeweb',
-                'productThreadType': 'Office',
-                'tone': 'Magic',
-                'allowedMessageTypes': ['Chat'],
-                'plugins': [],
-                'message': {'author': 'user', 'messageType': 'Chat', 'requestId': uuid.v4(), 'text': prompt, 'locale': 'en-us', 'inputMethod': 'Keyboard'},
-              },
-            ],
-          })}\x1e',
+                'type': 4,
+                'target': 'chat',
+                'invocationId': '0',
+                'arguments': [
+                  {
+                    'conversationId': conversation,
+                    'sessionId': client,
+                    'traceId': key,
+                    'clientCorrelationId': key,
+                    'isStartOfSession': true,
+                    'source': 'officeweb',
+                    'productThreadType': 'Office',
+                    'tone': 'Magic',
+                    'allowedMessageTypes': ['Chat'],
+                    'plugins': [],
+                    'message': {
+                      'author': 'user',
+                      'messageType': 'Chat',
+                      'requestId': uuid.v4(),
+                      'text': prompt,
+                      'locale': 'en-us',
+                      'inputMethod': 'Keyboard'
+                    },
+                  },
+                ],
+              })}\x1e',
         );
       },
     );

@@ -68,67 +68,6 @@ extension _ProviderSettingsPanelReasoningExt on _ProviderSettingsPanelState {
     });
   }
 
-  /// 添加推理力度参数（有且只有一个）。
-  void _addEffortReasoningParam() {
-    setState(() {
-      _reasoningParams.add(
-        ReasoningParam(
-          paramName: '',
-          isReasoningToggle: false,
-          isEffortParam: true,
-          enabled: true,
-          options: [],
-        ),
-      );
-    });
-  }
-
-  Widget _buildReasoningCardHeader({
-    required IconData icon,
-    required String title,
-    required ColorScheme colorScheme,
-    required List<Widget> trailingControls,
-  }) {
-    final titleRow = Row(
-      children: [
-        Icon(icon, size: 18, color: colorScheme.primary),
-        const SizedBox(width: 4),
-        Expanded(
-          child: Text(
-            title,
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: colorScheme.primary,
-            ),
-          ),
-        ),
-      ],
-    );
-    final controls = Row(
-      mainAxisAlignment: MainAxisAlignment.end,
-      children: trailingControls,
-    );
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        if (constraints.maxWidth < 400) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [titleRow, const SizedBox(height: 4), controls],
-          );
-        }
-        return Row(
-          children: [
-            Expanded(child: titleRow),
-            const SizedBox(width: 4),
-            controls,
-          ],
-        );
-      },
-    );
-  }
-
   void _removeReasoningParam(int index) {
     setState(() {
       final removed = _reasoningParams.removeAt(index);
@@ -422,47 +361,75 @@ extension _ProviderSettingsPanelReasoningExt on _ProviderSettingsPanelState {
     );
   }
 
-    final isDuplicate = _isReasoningParamNameDuplicate(toggle);
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildReasoningCardHeader(
-              icon: Icons.toggle_on_outlined,
-              title: AppLocalizations.of(context)!.providerReasoningToggle,
-              colorScheme: cs,
-              trailingControls: [
-                // 参数值类型选择
-                _buildTypeDropdown(toggle, cs),
-                const SizedBox(width: 4),
-                IconButton(
-                  icon: const Icon(Icons.delete, color: Colors.red, size: 20),
-                  onPressed: () =>
-                      _removeReasoningParam(_reasoningParams.indexOf(toggle)),
-                  tooltip: AppLocalizations.of(context)!
-                      .providerDeleteReasoningToggle,
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Builder(
-              builder: (context) {
-                final strings = AppLocalizations.of(context)!;
-                final hint = strings.providerParamNameHint(
-                  'thinking.type, reasoning',
-                );
-                final hintStates = _reasoningNameHintState(toggle);
-                return Semantics(
-                  hint: hint,
-                  child: TextFormField(
-                    initialValue: toggle.paramName,
-                    statesController: hintStates,
-                    decoration: InputDecoration(
-                      label: _buildProviderInputLabel(
-                        strings.providerParamNameLabel,
+  Widget _buildToggleValueField(
+    ReasoningParam toggle, {
+    required bool isOn,
+    required AppLocalizations strings,
+  }) {
+    final hint = strings.providerParamNameHint(
+      isOn ? 'enabled, true' : 'disabled, false',
+    );
+    final states = _reasoningValueHintStates.putIfAbsent(
+      toggle,
+      () => (MaterialStatesController(), MaterialStatesController()),
+    );
+    final controller = isOn ? states.$1 : states.$2;
+    return Semantics(
+      hint: hint,
+      child: TextFormField(
+        initialValue: isOn ? toggle.onValue ?? '' : toggle.offValue ?? '',
+        statesController: controller,
+        decoration: InputDecoration(
+          labelText: isOn
+              ? strings.providerToggleOnValueLabel
+              : strings.providerToggleOffValueLabel,
+          border: const OutlineInputBorder(),
+          hint: ExcludeSemantics(
+            child: ConstrainedInputHint(hint, statesController: controller),
+          ),
+        ),
+        onChanged: (v) => isOn ? toggle.onValue = v : toggle.offValue = v,
+      ),
+    );
+  }
+
+  Widget _buildReasoningEffortSection(ColorScheme cs) {
+    final effort = _effortReasoningParam!;
+    final strings = AppLocalizations.of(context)!;
+    final order = _reasoningOptionOrder[effort] ?? effort.options;
+    final visible = _reasoningVisibleOptions[effort] ?? effort.options.toSet();
+    return LlmParamSettingRow(
+      flat: true,
+      title: strings.chatReasoningEffort,
+      subtitle: effort.options.map(reasoningOptionDisplayName).join(' · '),
+      enabled: effort.enabled,
+      canReset: _reasoningParamChanged(effort),
+      onReset: () => _resetProviderReasoningParam(effort),
+      initiallyExpanded: true,
+      onEnabledChanged: (v) => setState(() => effort.enabled = v),
+      details: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Builder(
+            builder: (context) {
+              final hint = strings.providerParamNameHint('reasoning_effort');
+              final states = _reasoningNameHintState(effort);
+              return Semantics(
+                hint: hint,
+                child: TextFormField(
+                  initialValue: effort.paramName,
+                  statesController: states,
+                  decoration: InputDecoration(
+                    errorText: _isReasoningParamNameDuplicate(effort)
+                        ? strings
+                            .providerParamAlreadyExists(effort.paramName.trim())
+                        : null,
+                    labelText: strings.providerParamNameLabel,
+                    border: const OutlineInputBorder(),
+                    hint: ExcludeSemantics(
+                      child: ConstrainedInputHint(
+                        hint,
+                        statesController: states,
                       ),
                     ),
                   ),
@@ -563,179 +530,6 @@ extension _ProviderSettingsPanelReasoningExt on _ProviderSettingsPanelState {
     );
   }
 
-  /// Builds the reasoning effort card — a single card, same style as the
-  /// toggle card. Only editable after the toggle is complete. There is
-  /// exactly one effort param. Options are optional at the provider level:
-  /// a name-only effort param defers its value to the model config /
-  /// chat panel selection.
-  Widget _buildReasoningEffortCard(ReasoningParam effort, ColorScheme cs) {
-    final isDuplicate = _isReasoningParamNameDuplicate(effort);
-
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildReasoningCardHeader(
-              icon: Icons.tune,
-              title: AppLocalizations.of(context)!.chatReasoningEffort,
-              colorScheme: cs,
-              trailingControls: [
-                _buildTypeDropdown(effort, cs),
-                const SizedBox(width: 4),
-                IconButton(
-                  icon: const Icon(Icons.delete, color: Colors.red, size: 20),
-                  onPressed: () =>
-                      _removeReasoningParam(_reasoningParams.indexOf(effort)),
-                  tooltip: AppLocalizations.of(context)!
-                      .providerDeleteReasoningEffort,
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Builder(
-              builder: (context) {
-                final strings = AppLocalizations.of(context)!;
-                final hint = strings.providerParamNameHint('reasoning_effort');
-                final hintStates = _reasoningNameHintState(effort);
-                return Semantics(
-                  hint: hint,
-                  child: TextFormField(
-                    initialValue: effort.paramName,
-                    readOnly: false,
-                    statesController: hintStates,
-                    decoration: InputDecoration(
-                      label: _buildProviderInputLabel(
-                        strings.providerParamNameLabel,
-                      ),
-                      hint: ExcludeSemantics(
-                        child: ConstrainedInputHint(
-                          hint,
-                          statesController: hintStates,
-                        ),
-                      ),
-                      border: const OutlineInputBorder(),
-                      isDense: true,
-                      errorText: isDuplicate
-                          ? strings.providerParamAlreadyExists(
-                              effort.paramName.trim(),
-                            )
-                          : null,
-                      errorStyle: const TextStyle(fontSize: 11),
-                    ),
-                    onChanged: (v) {
-                      effort.paramName = v;
-                      setState(() {});
-                    },
-                  ),
-                );
-              },
-            ),
-            const SizedBox(height: 8),
-            // 参数值区按类型区分：string/number → 选项行；json → 大输入框；
-            // boolean → 无参数值（只有参数名）。
-            if (effort.type == 'boolean')
-              Text(
-                AppLocalizations.of(context)!.providerReasoningBooleanHelp,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: cs.onSurfaceVariant.withValues(alpha: 0.7),
-                ),
-              )
-            else if (effort.type == 'json')
-              Builder(
-                builder: (context) {
-                  final strings = AppLocalizations.of(context)!;
-                  final hint = strings.providerOptionExampleHint(
-                    '{"thinking": {"budget": 1024}}',
-                  );
-                  final hintStates = _reasoningJsonHintState(effort);
-                  return Semantics(
-                    hint: hint,
-                    child: TextFormField(
-                      initialValue: effort.options.isNotEmpty
-                          ? effort.options.first
-                          : '',
-                      readOnly: false,
-                      maxLines: 5,
-                      statesController: hintStates,
-                      decoration: InputDecoration(
-                        label: _buildProviderInputLabel(
-                          strings.providerJsonValueLabel,
-                        ),
-                        hint: ExcludeSemantics(
-                          child: ConstrainedInputHint(
-                            hint,
-                            statesController: hintStates,
-                            maxLines: 5,
-                          ),
-                        ),
-                        border: const OutlineInputBorder(),
-                        alignLabelWithHint: true,
-                        errorText:
-                            _jsonValueError(
-                              effort.options.isNotEmpty
-                                  ? effort.options.first
-                                  : '',
-                            )
-                            ? strings.codeEditorInvalidFormat
-                            : null,
-                        errorStyle: const TextStyle(fontSize: 11),
-                      ),
-                      onChanged: (v) {
-                        final text = v.trim();
-                        effort.options
-                          ..clear()
-                          ..addAll(text.isNotEmpty ? [text] : []);
-                        setState(() {});
-                      },
-                    ),
-                  );
-                },
-              )
-            else ...[
-              Text(
-                AppLocalizations.of(context)!.providerReasoningOptionsHelp,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: cs.onSurfaceVariant.withValues(alpha: 0.7),
-                ),
-              ),
-              const SizedBox(height: 8),
-              // 选项值行（长按把手拖拽排序，含目标槽位反馈与让位动画）
-              DragSortArea(
-                wrap: false,
-                values: effort.options,
-                onReorder: (from, to) => _reorderOptionInParam(
-                  _reasoningParams.indexOf(effort),
-                  from,
-                  to,
-                ),
-                itemBuilder: (context, j, value) =>
-                    _buildOptionRow(j, value, effort, cs, editable: true),
-              ),
-              const SizedBox(height: 4),
-              TextButton.icon(
-                icon: Icon(Icons.add, size: 16),
-                label: ConstrainedText(
-                  AppLocalizations.of(context)!.providerAddOption,
-                  style: Theme.of(context).textTheme.labelLarge,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                onPressed: () =>
-                    _addOptionToParam(_reasoningParams.indexOf(effort)),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// Builds a type dropdown for a reasoning param (mirrors the model page).
   Widget _buildTypeDropdown(ReasoningParam param, ColorScheme cs) {
     return SizedBox(
       width: 144,
@@ -896,9 +690,8 @@ extension _ProviderSettingsPanelReasoningExt on _ProviderSettingsPanelState {
                   return Semantics(
                     hint: hint,
                     child: TextFormField(
-                      initialValue: param.options.isNotEmpty
-                          ? param.options.first
-                          : '',
+                      initialValue:
+                          param.options.isNotEmpty ? param.options.first : '',
                       maxLines: 5,
                       statesController: hintStates,
                       decoration: InputDecoration(
@@ -914,12 +707,9 @@ extension _ProviderSettingsPanelReasoningExt on _ProviderSettingsPanelState {
                         ),
                         border: const OutlineInputBorder(),
                         alignLabelWithHint: true,
-                        errorText:
-                            _jsonValueError(
-                              param.options.isNotEmpty
-                                  ? param.options.first
-                                  : '',
-                            )
+                        errorText: _jsonValueError(
+                          param.options.isNotEmpty ? param.options.first : '',
+                        )
                             ? strings.codeEditorInvalidFormat
                             : null,
                         errorStyle: const TextStyle(fontSize: 11),

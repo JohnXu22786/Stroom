@@ -46,12 +46,12 @@ class OpenRouterAuth {
   OpenRouterAuth(int port) : this._(port, '/callback/${_randomValue()}');
 
   OpenRouterAuth._(int port, String path)
-    : _callback = Uri(
-        scheme: 'http',
-        host: 'localhost',
-        port: RangeError.checkValueInInterval(port, 1, 65535),
-        path: path,
-      ) {
+      : _callback = Uri(
+          scheme: 'http',
+          host: 'localhost',
+          port: RangeError.checkValueInInterval(port, 1, 65535),
+          path: path,
+        ) {
     authorizationUri = Uri.https('openrouter.ai', '/auth', {
       'callback_url': _callback.toString(),
       'code_challenge_method': 'S256',

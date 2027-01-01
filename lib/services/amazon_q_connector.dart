@@ -20,8 +20,7 @@ abstract final class AmazonQConnector {
       'urn:ietf:params:oauth:grant-type:device_code',
       'refresh_token',
     ],
-    'issuerUrl':
-        'https://identitycenter.amazonaws.com/ssoins-722374e8c3c8e6c6',
+    'issuerUrl': 'https://identitycenter.amazonaws.com/ssoins-722374e8c3c8e6c6',
   };
 
   static const supportedProfileRegions = {'us-east-1', 'eu-central-1'};
@@ -46,7 +45,9 @@ abstract final class AmazonQConnector {
   static String? profileRegion(Object? arn) {
     if (arn == null) return null;
     final match = arn is String
-        ? RegExp(r'^arn:aws:codewhisperer:(us-east-1|eu-central-1):[0-9]*:profile/[a-zA-Z0-9._-]+$').firstMatch(arn)
+        ? RegExp(
+                r'^arn:aws:codewhisperer:(us-east-1|eu-central-1):[0-9]*:profile/[a-zA-Z0-9._-]+$')
+            .firstMatch(arn)
         : null;
     if (match == null) throw const FormatException('Invalid Kiro profile ARN');
     return match.group(1);
@@ -75,16 +76,19 @@ abstract final class AmazonQConnector {
     List<LlmUpstreamModel> discovered,
     Iterable<LlmUpstreamModel> configured,
   ) {
-    final previous = {for (final model in configured) model.upstreamModelId: model};
+    final previous = {
+      for (final model in configured) model.upstreamModelId: model
+    };
     return [
       for (final model in discovered)
-        previous[model.upstreamModelId] ?? LlmUpstreamModel(
-          id: '$accountId:amazon-q:${model.upstreamModelId}',
-          upstreamModelId: model.upstreamModelId,
-          displayName: model.displayName,
-          capabilities: model.capabilities,
-          config: model.config,
-        ),
+        previous[model.upstreamModelId] ??
+            LlmUpstreamModel(
+              id: '$accountId:amazon-q:${model.upstreamModelId}',
+              upstreamModelId: model.upstreamModelId,
+              displayName: model.displayName,
+              capabilities: model.capabilities,
+              config: model.config,
+            ),
     ];
   }
 

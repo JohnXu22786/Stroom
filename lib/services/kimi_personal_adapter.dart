@@ -25,10 +25,13 @@ mixin KimiPersonalAdapter on PersonalInferenceAdapter {
         (body.containsKey('model') && body['model'] != model)) {
       throw const InvalidPersonalRequest();
     }
-    return _turn(credential, {
-      ...body,
-      'model': model,
-    }, cancelToken ?? CancelToken());
+    return _turn(
+        credential,
+        {
+          ...body,
+          'model': model,
+        },
+        cancelToken ?? CancelToken());
   }
 
   Stream<AIStreamEvent> _turn(

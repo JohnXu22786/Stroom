@@ -30,15 +30,14 @@ Future<(RenderRepaintBoundary, Offset)> _renderTable(
   String data = _table,
   TextDirection textDirection = TextDirection.ltr,
 }) async {
-  final colors =
-      ColorScheme.fromSeed(
-        seedColor: Colors.blue,
-        brightness: brightness,
-      ).copyWith(
-        surface: Colors.white,
-        surfaceContainerHigh: const Color(0xffff8000),
-        outlineVariant: Colors.black,
-      );
+  final colors = ColorScheme.fromSeed(
+    seedColor: Colors.blue,
+    brightness: brightness,
+  ).copyWith(
+    surface: Colors.white,
+    surfaceContainerHigh: const Color(0xffff8000),
+    outlineVariant: Colors.black,
+  );
   await tester.pumpWidget(
     MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -202,9 +201,9 @@ void main() {
     const channel = MethodChannel('plugins.flutter.io/url_launcher');
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
-          opened.add(call.arguments['url'] as String);
-          return true;
-        });
+      opened.add(call.arguments['url'] as String);
+      return true;
+    });
     for (final data in nestedTables) {
       for (final brightness in [Brightness.light, Brightness.dark]) {
         final key = GlobalKey();
@@ -306,9 +305,9 @@ void main() {
     const channel = MethodChannel('plugins.flutter.io/url_launcher');
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
-          opened.add(call.arguments['url'] as String);
-          return true;
-        });
+      opened.add(call.arguments['url'] as String);
+      return true;
+    });
     final colors = ColorScheme.fromSeed(seedColor: Colors.blue).copyWith(
       surface: Colors.white,
       surfaceContainerHigh: const Color(0xffff8000),
@@ -401,19 +400,17 @@ void main() {
   testWidgets('HTML fallback corners remain rounded in dark theme', (
     tester,
   ) async {
-    const source =
-        '<table><thead><tr><th>Header</th></tr></thead>'
+    const source = '<table><thead><tr><th>Header</th></tr></thead>'
         '<tbody><tr><td>body</td></tr></tbody></table>';
     final surface = const Color(0xff15171a);
-    final colors =
-        ColorScheme.fromSeed(
-          seedColor: Colors.blue,
-          brightness: Brightness.dark,
-        ).copyWith(
-          surface: surface,
-          surfaceContainerHigh: const Color(0xffff8000),
-          outlineVariant: const Color(0xffc4c7cc),
-        );
+    final colors = ColorScheme.fromSeed(
+      seedColor: Colors.blue,
+      brightness: Brightness.dark,
+    ).copyWith(
+      surface: surface,
+      surfaceContainerHigh: const Color(0xffff8000),
+      outlineVariant: const Color(0xffc4c7cc),
+    );
     final key = GlobalKey();
     await tester.pumpWidget(
       MaterialApp(
@@ -467,9 +464,9 @@ void main() {
     const channel = MethodChannel('plugins.flutter.io/url_launcher');
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
-          opened.add(call.arguments['url'] as String);
-          return true;
-        });
+      opened.add(call.arguments['url'] as String);
+      return true;
+    });
     await tester.pumpWidget(
       MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -497,15 +494,15 @@ void main() {
   ) async {
     const source =
         '| Header | Value |\n|---|---|\n| [open source](https://example.org) | ' +
-        r'$x$' +
-        ' |';
+            r'$x$' +
+            ' |';
     String? opened;
     const channel = MethodChannel('plugins.flutter.io/url_launcher');
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
-          opened = call.arguments['url'] as String?;
-          return true;
-        });
+      opened = call.arguments['url'] as String?;
+      return true;
+    });
     await tester.pumpWidget(
       MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,

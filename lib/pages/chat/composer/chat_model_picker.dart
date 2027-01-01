@@ -188,7 +188,8 @@ class _ModelPickerState extends State<_ModelPicker> {
               },
               icon: const Icon(Icons.sort),
               tooltip: l.ocrReorderAction),
-        if (!search && !list &&
+        if (!search &&
+            !list &&
             widget.onAccountOverrideTap == null &&
             MediaQuery.sizeOf(context).width >= 360)
           const SizedBox(width: 48),

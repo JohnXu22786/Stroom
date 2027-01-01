@@ -119,7 +119,8 @@ const providerConnectionPresets = <ProviderConnectionPreset>[
     name: 'Qwen (DashScope)',
     vendor: 'Alibaba Cloud',
     endpointType: 'openai',
-    endpoint: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions',
+    endpoint:
+        'https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions',
     iconAsset: 'assets/images/providers/alibaba_cloud.svg',
     initials: 'Q',
     brandColor: Color(0xFFFF6A00),
@@ -220,38 +221,36 @@ List<ProviderConnectionPreset> filterProviderConnectionPresets(
   String? customEndpointLabel,
 }) {
   final normalizedQuery = query.trim().toLowerCase();
-  final presets = providerConnectionPresets
-      .where((preset) {
-        final matchesFilter =
-            filter == ProviderEndpointFilter.all ||
-            (!preset.isCustom &&
-                filter == ProviderEndpointFilter.openAi &&
-                preset.endpointType == 'openai') ||
-            (!preset.isCustom &&
-                filter == ProviderEndpointFilter.anthropic &&
-                preset.endpointType == 'anthropic') ||
-            (!preset.isCustom &&
-                filter == ProviderEndpointFilter.responses &&
-                preset.endpointType == 'responses');
-        final searchText = preset.isCustom
-            ? '${customEndpointLabel ?? preset.name} ${preset.vendor}'
-            : preset.searchText;
-        return matchesFilter &&
-            (normalizedQuery.isEmpty ||
-                searchText.toLowerCase().contains(normalizedQuery));
-      })
-      .toList(growable: false);
-  return presets.toList()..sort((a, b) {
-    if (a.isCustom != b.isCustom) return a.isCustom ? -1 : 1;
-    final aVendor = a.isCustom ? customEndpointLabel ?? a.vendor : a.vendor;
-    final bVendor = b.isCustom ? customEndpointLabel ?? b.vendor : b.vendor;
-    final vendorOrder = _comparePickerText(aVendor, bVendor);
-    if (vendorOrder != 0) return vendorOrder;
-    final aName = a.isCustom ? customEndpointLabel ?? a.name : a.name;
-    final bName = b.isCustom ? customEndpointLabel ?? b.name : b.name;
-    final nameOrder = _comparePickerText(aName, bName);
-    return nameOrder != 0 ? nameOrder : a.id.compareTo(b.id);
-  });
+  final presets = providerConnectionPresets.where((preset) {
+    final matchesFilter = filter == ProviderEndpointFilter.all ||
+        (!preset.isCustom &&
+            filter == ProviderEndpointFilter.openAi &&
+            preset.endpointType == 'openai') ||
+        (!preset.isCustom &&
+            filter == ProviderEndpointFilter.anthropic &&
+            preset.endpointType == 'anthropic') ||
+        (!preset.isCustom &&
+            filter == ProviderEndpointFilter.responses &&
+            preset.endpointType == 'responses');
+    final searchText = preset.isCustom
+        ? '${customEndpointLabel ?? preset.name} ${preset.vendor}'
+        : preset.searchText;
+    return matchesFilter &&
+        (normalizedQuery.isEmpty ||
+            searchText.toLowerCase().contains(normalizedQuery));
+  }).toList(growable: false);
+  return presets.toList()
+    ..sort((a, b) {
+      if (a.isCustom != b.isCustom) return a.isCustom ? -1 : 1;
+      final aVendor = a.isCustom ? customEndpointLabel ?? a.vendor : a.vendor;
+      final bVendor = b.isCustom ? customEndpointLabel ?? b.vendor : b.vendor;
+      final vendorOrder = _comparePickerText(aVendor, bVendor);
+      if (vendorOrder != 0) return vendorOrder;
+      final aName = a.isCustom ? customEndpointLabel ?? a.name : a.name;
+      final bName = b.isCustom ? customEndpointLabel ?? b.name : b.name;
+      final nameOrder = _comparePickerText(aName, bName);
+      return nameOrder != 0 ? nameOrder : a.id.compareTo(b.id);
+    });
 }
 
 int _comparePickerText(String a, String b) {
@@ -487,8 +486,8 @@ class _ProviderConnectionSetupDialogState
                 ? null
                 : IconButton(
                     key: const ValueKey('provider_picker_clear'),
-                    tooltip: MaterialLocalizations.of(context)
-                        .clearButtonTooltip,
+                    tooltip:
+                        MaterialLocalizations.of(context).clearButtonTooltip,
                     onPressed: () {
                       _searchController.clear();
                       setState(() {});
@@ -542,7 +541,9 @@ class _ProviderConnectionSetupDialogState
                 entry.key == 'Custom'
                     ? l10n.providerSetupCustomEndpoint
                     : entry.key,
-                style: Theme.of(context).textTheme.labelLarge
+                style: Theme.of(context)
+                    .textTheme
+                    .labelLarge
                     ?.copyWith(color: cs.onSurfaceVariant),
               ),
             ),
@@ -706,13 +707,11 @@ class _ProviderConnectionSetupDialogState
     required double size,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final iconAsset =
-        preset.iconAsset ??
+    final iconAsset = preset.iconAsset ??
         (preset.endpointType == 'anthropic'
             ? 'assets/images/providers/anthropic.svg'
             : 'assets/images/providers/openai.svg');
-    final effectiveAsset =
-        isDark &&
+    final effectiveAsset = isDark &&
             (iconAsset.endsWith('/openai.svg') ||
                 iconAsset.endsWith('/anthropic.svg'))
         ? iconAsset.replaceFirst('.svg', '_white.svg')

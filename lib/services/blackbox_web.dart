@@ -17,12 +17,17 @@ const blackboxModel = 'blackbox-default';
   );
   final validation = parts.where((p) => RegExp(r'^validated=\S+$').hasMatch(p));
   if (cookies.length != 1 || validation.length != parts.length - 1) return null;
-  return (cookie: cookies.single, validation: validation.isEmpty ? '' : validation.single.substring(10));
+  return (
+    cookie: cookies.single,
+    validation: validation.isEmpty ? '' : validation.single.substring(10)
+  );
 }
 
 // OmniRoute blackbox-web.ts generates a fresh UUID per request when unset.
-String blackboxValidation(String saved, {
-  String configured = const String.fromEnvironment('BLACKBOX_WEB_VALIDATED_TOKEN'),
+String blackboxValidation(
+  String saved, {
+  String configured =
+      const String.fromEnvironment('BLACKBOX_WEB_VALIDATED_TOKEN'),
 }) {
   if (configured.trim().isNotEmpty) return configured.trim();
   return saved.isEmpty ? const Uuid().v4() : saved;
@@ -73,13 +78,16 @@ Stream<AIStreamEvent> sendBlackbox({
       error.addAll(chunk);
     }
     final message = utf8.decode(error, allowMalformed: true).toLowerCase();
-    if (message.contains('invalid validated') || message.contains('validation token') ||
+    if (message.contains('invalid validated') ||
+        message.contains('validation token') ||
         message.contains('invalid token')) {
       // A rejected request field does not imply the account needs a new login.
       throw const FormatException();
     }
-    throw DioException.badResponse(statusCode: 403,
-        requestOptions: response.requestOptions, response: response);
+    throw DioException.badResponse(
+        statusCode: 403,
+        requestOptions: response.requestOptions,
+        response: response);
   }
   if (response.statusCode != 200 ||
       response.headers

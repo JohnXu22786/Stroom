@@ -98,10 +98,11 @@ void main() {
           );
 
       Widget buildPreview(Attachment attachment) => MaterialApp(
-        home: Scaffold(
-          body: MessageAttachmentPreview(attachment: attachment, onTap: () {}),
-        ),
-      );
+            home: Scaffold(
+              body: MessageAttachmentPreview(
+                  attachment: attachment, onTap: () {}),
+            ),
+          );
 
       await tester.pumpWidget(
         buildPreview(attachmentAt('/tmp/first.png', 'first.png')),
@@ -156,13 +157,13 @@ void main() {
         };
 
         Attachment attachment(String hash, String storagePath) => Attachment(
-          fileName: '$hash.png',
-          mimeType: 'image/png',
-          fileType: 'image',
-          hash: hash,
-          storagePath: storagePath,
-          fileSize: 1024,
-        );
+              fileName: '$hash.png',
+              mimeType: 'image/png',
+              fileType: 'image',
+              hash: hash,
+              storagePath: storagePath,
+              fileSize: 1024,
+            );
 
         await tester.pumpWidget(
           buildPreview(attachment: attachment('old-content', '/tmp/old.png')),

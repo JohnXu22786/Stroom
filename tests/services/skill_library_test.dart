@@ -112,7 +112,8 @@ void main() {
     expect(restored.toMap().containsKey('defaultAllAssistants'), isFalse);
   });
 
-  test('legacy skills with blank descriptions remain readable and restorable', () async {
+  test('legacy skills with blank descriptions remain readable and restorable',
+      () async {
     const raw =
         '{"version":1,"skills":[{"id":"legacy-skill","name":"Legacy skill","description":"","body":"Existing instructions","revision":1}]}';
     // ignore: invalid_use_of_visible_for_testing_member

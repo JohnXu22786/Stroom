@@ -11,13 +11,14 @@ Widget _providerLabel(
   int maxLines = 1,
   TextStyle? style,
   TextAlign? textAlign,
-}) => ConstrainedText(
-  text,
-  maxLines: maxLines,
-  overflow: TextOverflow.ellipsis,
-  style: style,
-  textAlign: textAlign,
-);
+}) =>
+    ConstrainedText(
+      text,
+      maxLines: maxLines,
+      overflow: TextOverflow.ellipsis,
+      style: style,
+      textAlign: textAlign,
+    );
 
 AppLocalizations _providerSurfaceL10n(BuildContext context) =>
     AppLocalizations.of(context) ?? AppLocalizationsEnUs();
@@ -170,28 +171,29 @@ class _ProviderSurfaceSearchFieldState
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-    child: TextField(
-      controller: widget.controller,
-      onChanged: widget.onChanged,
-      decoration: InputDecoration(
-        prefixIcon: const Icon(Icons.search),
-        hintText: widget.hintText,
-        suffixIcon: widget.controller.text.isEmpty
-            ? null
-            : IconButton(
-                tooltip: _providerSurfaceL10n(context).providerSurfacesClear,
-                onPressed: () {
-                  widget.controller.clear();
-                  widget.onClear?.call();
-                  widget.onChanged?.call('');
-                },
-                icon: const Icon(Icons.clear),
-              ),
-        border: const OutlineInputBorder(),
-      ),
-    ),
-  );
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+        child: TextField(
+          controller: widget.controller,
+          onChanged: widget.onChanged,
+          decoration: InputDecoration(
+            prefixIcon: const Icon(Icons.search),
+            hintText: widget.hintText,
+            suffixIcon: widget.controller.text.isEmpty
+                ? null
+                : IconButton(
+                    tooltip:
+                        _providerSurfaceL10n(context).providerSurfacesClear,
+                    onPressed: () {
+                      widget.controller.clear();
+                      widget.onClear?.call();
+                      widget.onChanged?.call('');
+                    },
+                    icon: const Icon(Icons.clear),
+                  ),
+            border: const OutlineInputBorder(),
+          ),
+        ),
+      );
 }
 
 /// One brand directory option. It intentionally has no built-in provider list.
@@ -281,8 +283,8 @@ class _ProviderBrandDirectoryState extends State<ProviderBrandDirectory> {
               l10n.providerSurfacesNoResults,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
             ),
           ),
         for (final option in options)
@@ -339,7 +341,9 @@ class ProviderGroupCard extends StatelessWidget {
                 builder: (context, constraints) {
                   final count = _providerLabel(
                     l10n.providerSurfacesAccountCount(accountCount),
-                    style: Theme.of(context).textTheme.bodySmall
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodySmall
                         ?.copyWith(color: scheme.onSurfaceVariant),
                   );
                   final compact = constraints.maxWidth < 360;
@@ -358,7 +362,8 @@ class ProviderGroupCard extends StatelessWidget {
                                 children: [
                                   _providerLabel(
                                     name,
-                                    style: Theme.of(context).textTheme.titleSmall,
+                                    style:
+                                        Theme.of(context).textTheme.titleSmall,
                                   ),
                                   count,
                                 ],
@@ -430,8 +435,7 @@ class ProviderAccountRow extends StatelessWidget {
         maxLines: 2,
       ),
       onTap: onTap,
-      trailing:
-          trailing ??
+      trailing: trailing ??
           IconButton(
             tooltip: l10n.providerSurfacesAccountActions,
             onPressed: onMenu,
@@ -500,7 +504,7 @@ class ProviderModelControls extends StatelessWidget {
                   ),
                 ),
               ),
-              ?trailing,
+              if (trailing != null) trailing,
               if (onManageGroups != null)
                 IconButton(
                   tooltip: l10n.providerSurfacesManageGroups,
@@ -530,24 +534,24 @@ class ProviderAccountReuseEntry extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Card(
-    color: Theme.of(context).colorScheme.surfaceContainerLow,
-    elevation: 0,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-    child: ListTile(
-      leading: const Icon(Icons.link),
-      title: _providerLabel(
-        _providerSurfaceL10n(context).providerSurfacesReuseAccount,
-      ),
-      subtitle: _providerLabel(
-        subtitle ??
-            _providerSurfaceL10n(context)
-                .providerSurfacesAvailableAccounts(accountCount),
-        maxLines: 2,
-      ),
-      trailing: const Icon(Icons.chevron_right),
-      onTap: onPressed,
-    ),
-  );
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
+        elevation: 0,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        child: ListTile(
+          leading: const Icon(Icons.link),
+          title: _providerLabel(
+            _providerSurfaceL10n(context).providerSurfacesReuseAccount,
+          ),
+          subtitle: _providerLabel(
+            subtitle ??
+                _providerSurfaceL10n(context)
+                    .providerSurfacesAvailableAccounts(accountCount),
+            maxLines: 2,
+          ),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: onPressed,
+        ),
+      );
 }
 
 class ProviderReusableAccount {
@@ -756,35 +760,35 @@ class ProviderFormSurface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _ProviderFormSurfaceStateful(
-    nameController: nameController,
-    apiKeyController: apiKeyController,
-    urlController: urlController,
-    protocol: protocol,
-    protocols: protocols,
-    protocolLabels: protocolLabels,
-    credentialIdentity: credentialIdentity,
-    onProtocolChanged: onProtocolChanged,
-    credentialReadOnly: credentialReadOnly,
-    nameReadOnly: nameReadOnly,
-    urlReadOnly: urlReadOnly,
-    nameFieldKey: nameFieldKey,
-    apiKeyFieldKey: apiKeyFieldKey,
-    urlFieldKey: urlFieldKey,
-    protocolFieldKey: protocolFieldKey,
-    onNameChanged: onNameChanged,
-    onApiKeyChanged: onApiKeyChanged,
-    onUrlChanged: onUrlChanged,
-    nameFocusNode: nameFocusNode,
-    apiKeyFocusNode: apiKeyFocusNode,
-    urlFocusNode: urlFocusNode,
-    nameErrorText: nameErrorText,
-    apiKeyErrorText: apiKeyErrorText,
-    urlErrorText: urlErrorText,
-    credentialMaskSuffix: credentialMaskSuffix,
-    onRevealCredential: onRevealCredential,
-    advanced: advanced,
-    errorText: errorText,
-  );
+        nameController: nameController,
+        apiKeyController: apiKeyController,
+        urlController: urlController,
+        protocol: protocol,
+        protocols: protocols,
+        protocolLabels: protocolLabels,
+        credentialIdentity: credentialIdentity,
+        onProtocolChanged: onProtocolChanged,
+        credentialReadOnly: credentialReadOnly,
+        nameReadOnly: nameReadOnly,
+        urlReadOnly: urlReadOnly,
+        nameFieldKey: nameFieldKey,
+        apiKeyFieldKey: apiKeyFieldKey,
+        urlFieldKey: urlFieldKey,
+        protocolFieldKey: protocolFieldKey,
+        onNameChanged: onNameChanged,
+        onApiKeyChanged: onApiKeyChanged,
+        onUrlChanged: onUrlChanged,
+        nameFocusNode: nameFocusNode,
+        apiKeyFocusNode: apiKeyFocusNode,
+        urlFocusNode: urlFocusNode,
+        nameErrorText: nameErrorText,
+        apiKeyErrorText: apiKeyErrorText,
+        urlErrorText: urlErrorText,
+        credentialMaskSuffix: credentialMaskSuffix,
+        onRevealCredential: onRevealCredential,
+        advanced: advanced,
+        errorText: errorText,
+      );
 }
 
 class _ProviderFormSurfaceStateful extends StatefulWidget {
@@ -853,8 +857,7 @@ class _ProviderFormSurfaceStateful extends StatefulWidget {
 }
 
 class _ProviderFormSurfaceStatefulState
-    extends State<_ProviderFormSurfaceStateful>
-    with WidgetsBindingObserver {
+    extends State<_ProviderFormSurfaceStateful> with WidgetsBindingObserver {
   late final TextEditingController _readOnlyKeyController;
   bool _showKey = false;
   bool _revealPending = false;
@@ -885,9 +888,9 @@ class _ProviderFormSurfaceStatefulState
     }
     final credentialSourceChanged =
         oldWidget.credentialIdentity != widget.credentialIdentity ||
-        oldWidget.credentialReadOnly != widget.credentialReadOnly ||
-        oldWidget.credentialMaskSuffix != widget.credentialMaskSuffix ||
-        oldWidget.apiKeyController != widget.apiKeyController;
+            oldWidget.credentialReadOnly != widget.credentialReadOnly ||
+            oldWidget.credentialMaskSuffix != widget.credentialMaskSuffix ||
+            oldWidget.apiKeyController != widget.apiKeyController;
     if (credentialSourceChanged) {
       _resetCredentialVisibility();
     } else if (widget.credentialReadOnly && !_showKey) {
@@ -1001,17 +1004,18 @@ class _ProviderFormSurfaceStatefulState
     required IconData icon,
     required Color iconColor,
     required Widget field,
-  }) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Icon(icon, color: iconColor),
-        const SizedBox(width: 12),
-        Expanded(child: field),
-      ],
-    ),
-  );
+  }) =>
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Icon(icon, color: iconColor),
+            const SizedBox(width: 12),
+            Expanded(child: field),
+          ],
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -1026,8 +1030,8 @@ class _ProviderFormSurfaceStatefulState
     final keyTooltip = readOnlyKey && !canRevealReadOnlyKey
         ? l10n.providerSurfacesRevealUnavailable
         : _showKey
-        ? l10n.providerSurfacesHideKey
-        : l10n.providerSurfacesShowKey;
+            ? l10n.providerSurfacesHideKey
+            : l10n.providerSurfacesShowKey;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1081,9 +1085,8 @@ class _ProviderFormSurfaceStatefulState
                   decoration: InputDecoration(
                     label: _fieldLabel(l10n.providerSurfacesApiKey),
                     floatingLabelBehavior: FloatingLabelBehavior.always,
-                    hintText: readOnlyKey
-                        ? null
-                        : l10n.providerSurfacesApiKeyHint,
+                    hintText:
+                        readOnlyKey ? null : l10n.providerSurfacesApiKeyHint,
                     border: InputBorder.none,
                     errorText: widget.apiKeyErrorText,
                     suffixIcon: IconButton(
@@ -1091,8 +1094,8 @@ class _ProviderFormSurfaceStatefulState
                       onPressed: readOnlyKey && !canRevealReadOnlyKey
                           ? null
                           : _revealPending
-                          ? null
-                          : _toggleKeyVisibility,
+                              ? null
+                              : _toggleKeyVisibility,
                       icon: _revealPending
                           ? const SizedBox(
                               width: 18,

@@ -21,15 +21,15 @@ class PoeAuth {
   late final Uri authorizationUri;
 
   PoeAuth(int port, String clientId)
-    : this._(
-        Uri(
-          scheme: 'http',
-          host: 'localhost',
-          port: port,
-          path: '/callback/${_randomValue()}',
-        ),
-        clientId,
-      );
+      : this._(
+          Uri(
+            scheme: 'http',
+            host: 'localhost',
+            port: port,
+            path: '/callback/${_randomValue()}',
+          ),
+          clientId,
+        );
 
   PoeAuth._(this._callback, String clientId) : _state = _randomValue() {
     if (clientId.trim().isEmpty) {
@@ -116,7 +116,9 @@ class PoeAuth {
           if (key.isNotEmpty &&
               !key.contains(RegExp(r'\s')) &&
               (lifetime == null ||
-                  (lifetime is num && lifetime >= 1 && lifetime <= 253402300799))) {
+                  (lifetime is num &&
+                      lifetime >= 1 &&
+                      lifetime <= 253402300799))) {
             final expiry = lifetime == null
                 ? null
                 : started.add(Duration(seconds: (lifetime as num).floor()));

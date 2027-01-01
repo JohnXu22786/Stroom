@@ -50,7 +50,8 @@ Future<ProviderContainer> pumpConversation(
       'title': 'Test Conversation',
       'createdAt': DateTime(2025, 1, 1).toIso8601String(),
       'updatedAt': DateTime(2025, 1, 1).toIso8601String(),
-      'messages': (messages ?? _msgs(messageCount)).map((m) => m.toMap()).toList(),
+      'messages':
+          (messages ?? _msgs(messageCount)).map((m) => m.toMap()).toList(),
       'isPinned': false,
       'sortOrder': 0,
     }),

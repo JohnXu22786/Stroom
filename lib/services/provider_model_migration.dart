@@ -21,11 +21,13 @@ class ProviderModelMigration {
   static Future<String> migrateSettingsContent(String encoded) async {
     final result = _migrateSettingsSync(encoded);
     if (result['status'] != 'ok') {
-      throw FormatException('${result['error'] ?? 'Invalid provider settings'}');
+      throw FormatException(
+          '${result['error'] ?? 'Invalid provider settings'}');
     }
     if (result['changed'] != true) return encoded;
     final payload = result['payload'];
-    if (payload is! String) throw const FormatException('Invalid settings payload.');
+    if (payload is! String)
+      throw const FormatException('Invalid settings payload.');
     return payload;
   }
 

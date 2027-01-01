@@ -5,6 +5,7 @@ abstract final class GoogleDesktopClients {
   static const ultraCallbackPath = '/oauth2callback';
   static const ultraId = String.fromEnvironment(
     'STROOM_GOOGLE_ULTRA_PORTAL_CLIENT_ID',
-    defaultValue: '362107531596-6im69aj88ts1deig50d8gqr3b5k3664j.apps.googleusercontent.com',
+    defaultValue:
+        '362107531596-6im69aj88ts1deig50d8gqr3b5k3664j.apps.googleusercontent.com',
   );
 }

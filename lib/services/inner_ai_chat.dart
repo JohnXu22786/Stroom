@@ -36,7 +36,7 @@ class InnerAiChat {
       headers: {
         'Cookie': 'token=$expected',
         'USER-TOKEN': expected,
-        'USER-EMAIL': ?email,
+        if (email != null) 'USER-EMAIL': email,
         if (stream) 'Accept': 'text/event-stream',
       },
     );
@@ -49,7 +49,8 @@ class InnerAiChat {
       '$_platform/users/profile',
       options: await _options(expected),
       cancelToken: _token,
-    )).data;
+    ))
+        .data;
     if (profile is! Map) throw StateError('Invalid Inner.ai profile');
     final emails = {
       for (final o in [
@@ -68,10 +69,10 @@ class InnerAiChat {
       '$_platform/ai_models',
       options: await _options(expected, email: email),
       cancelToken: _token,
-    )).data;
-    final rows = catalog is Map
-        ? catalog['data'] ?? catalog['ai_models']
-        : catalog;
+    ))
+        .data;
+    final rows =
+        catalog is Map ? catalog['data'] ?? catalog['ai_models'] : catalog;
     if (rows is! List) throw StateError('Invalid Inner.ai models');
     final models = <String, String>{};
     for (final row in rows.whereType<Map>()) {
@@ -87,12 +88,12 @@ class InnerAiChat {
       final categories = row['ai_model_categories'];
       if (categories is! List ||
           !categories.whereType<Map>().any(
-            (c) =>
-                (c['unique_identifier'] ?? c['name'])
-                    .toString()
-                    .toLowerCase() ==
-                'text',
-          )) {
+                (c) =>
+                    (c['unique_identifier'] ?? c['name'])
+                        .toString()
+                        .toLowerCase() ==
+                    'text',
+              )) {
         continue;
       }
       final id = row['id'], model = row['llm_model'];

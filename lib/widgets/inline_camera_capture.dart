@@ -21,8 +21,7 @@ import 'package:flutter/services.dart' show DeviceOrientation;
 import 'package:image_picker/image_picker.dart';
 
 import 'camera_photo_file_stub.dart'
-    if (dart.library.io) 'camera_photo_file_io.dart'
-    as camera_photo_file;
+    if (dart.library.io) 'camera_photo_file_io.dart' as camera_photo_file;
 
 import '../l10n/app_localizations.dart';
 import '../pages/image_editor_route.dart';
@@ -57,8 +56,8 @@ abstract interface class InlineCameraSession {
   Future<void> dispose();
 }
 
-typedef InlineCameraSessionFactory =
-    Future<List<InlineCameraSession>> Function();
+typedef InlineCameraSessionFactory = Future<List<InlineCameraSession>>
+    Function();
 
 @visibleForTesting
 Future<T> initializeCameraWithHighFallback<T>({
@@ -235,27 +234,27 @@ Future<XFile?> _showAnchoredCamera(
         visible: cameraVisible,
         onOpenAdvancedEditor:
             (bytes, fileName, sourceRect, imageSize, onSaveStarted) async {
-              cameraVisible.value = false;
-              var saveStarted = false;
-              try {
-                final result = await _launchAdvancedEditor(
-                  context,
-                  bytes,
-                  fileName: fileName,
-                  sourceRect: sourceRect ?? cameraRect,
-                  surfaceRect: cameraRect,
-                  imageSize: imageSize,
-                  onSaveStarted: () async {
-                    saveStarted = true;
-                    cameraVisible.value = true;
-                    await onSaveStarted();
-                  },
-                );
-                return result;
-              } finally {
-                if (!finished && !saveStarted) cameraVisible.value = true;
-              }
-            },
+          cameraVisible.value = false;
+          var saveStarted = false;
+          try {
+            final result = await _launchAdvancedEditor(
+              context,
+              bytes,
+              fileName: fileName,
+              sourceRect: sourceRect ?? cameraRect,
+              surfaceRect: cameraRect,
+              imageSize: imageSize,
+              onSaveStarted: () async {
+                saveStarted = true;
+                cameraVisible.value = true;
+                await onSaveStarted();
+              },
+            );
+            return result;
+          } finally {
+            if (!finished && !saveStarted) cameraVisible.value = true;
+          }
+        },
         testCameraSessions: testCameraSessions,
         maxWidth: maxWidth,
         maxHeight: maxHeight,
@@ -292,8 +291,7 @@ Rect _cameraPanel(MediaQueryData media) {
   };
   final safe = media.viewPadding;
   final top = math.max(12.0, safe.top + 8);
-  final bottom =
-      window.height -
+  final bottom = window.height -
       math.max(12.0, math.max(safe.bottom, media.viewInsets.bottom) + 8);
   final aspect = media.orientation == Orientation.portrait ? .75 : 4 / 3;
   final width = math.max(
@@ -366,8 +364,7 @@ class _AnchoredInlineCamera extends StatefulWidget {
     Rect? sourceRect,
     Size? imageSize,
     Future<void> Function() onSaveStarted,
-  )
-  onOpenAdvancedEditor;
+  ) onOpenAdvancedEditor;
   final InlineCameraSessionFactory? testCameraSessions;
   final double? maxWidth;
   final double? maxHeight;
@@ -465,87 +462,89 @@ class _AnchoredInlineCameraState extends State<_AnchoredInlineCamera> {
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<bool>(
-    valueListenable: widget.visible,
-    builder: (context, visible, _) => Positioned.fill(
-      child: BlockSemantics(
-        blocking: visible,
-        child: Stack(
-          children: [
-            if (visible)
-              const Positioned.fill(
-                child: ModalBarrier(
-                  color: Colors.transparent,
-                  dismissible: false,
-                  barrierSemanticsDismissible: false,
-                ),
-              ),
-            if (visible)
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: AnimatedOpacity(
-                    key: const ValueKey('inline-camera-overlay-dimming'),
-                    opacity: _overlayVisible ? .36 : 0,
-                    duration: widget.duration,
-                    curve: Curves.easeOutCubic,
-                    child: const ColoredBox(color: Colors.black),
+        valueListenable: widget.visible,
+        builder: (context, visible, _) => Positioned.fill(
+          child: BlockSemantics(
+            blocking: visible,
+            child: Stack(
+              children: [
+                if (visible)
+                  const Positioned.fill(
+                    child: ModalBarrier(
+                      color: Colors.transparent,
+                      dismissible: false,
+                      barrierSemanticsDismissible: false,
+                    ),
                   ),
-                ),
-              ),
-            AnimatedPositioned.fromRect(
-              key: const ValueKey('inline-camera-overlay-position'),
-              rect: _overlayVisible ? widget.cameraRect : _rect,
-              duration: widget.duration,
-              curve: Curves.easeInOutCubic,
-              child: IgnorePointer(
-                ignoring: !visible,
-                child: Opacity(
-                  opacity: visible ? 1 : 0,
-                  child: Container(
-                    key: const ValueKey('inline-camera-overlay-surface'),
-                    color: Colors.transparent,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(26),
-                      child: FittedBox(
-                        fit: BoxFit.cover,
-                        child: SizedBox.fromSize(
-                          size: widget.cameraRect.size,
-                          child: InlineCameraCapture(
-                            key: _captureKey,
-                            inOverlay: true,
-                            transitionDuration: widget.duration,
-                            systemPicker: widget.systemPicker,
-                            onCapturedPreview: _animateCapturePreview,
-                            onCapturedPreviewUpdated:
-                                widget.onCapturedPreviewUpdated,
-                            onCapturedPreviewLanded:
-                                widget.onCapturedPreviewLanded,
-                            onAdvancedEditorFailure:
-                                _restoreAfterAdvancedFailure,
-                            onOpenAdvancedEditor: widget.onOpenAdvancedEditor,
-                            onComplete: _complete,
-                            testCameraSessions: widget.testCameraSessions,
-                            maxWidth: widget.maxWidth,
-                            maxHeight: widget.maxHeight,
-                            imageQuality: widget.imageQuality,
+                if (visible)
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: AnimatedOpacity(
+                        key: const ValueKey('inline-camera-overlay-dimming'),
+                        opacity: _overlayVisible ? .36 : 0,
+                        duration: widget.duration,
+                        curve: Curves.easeOutCubic,
+                        child: const ColoredBox(color: Colors.black),
+                      ),
+                    ),
+                  ),
+                AnimatedPositioned.fromRect(
+                  key: const ValueKey('inline-camera-overlay-position'),
+                  rect: _overlayVisible ? widget.cameraRect : _rect,
+                  duration: widget.duration,
+                  curve: Curves.easeInOutCubic,
+                  child: IgnorePointer(
+                    ignoring: !visible,
+                    child: Opacity(
+                      opacity: visible ? 1 : 0,
+                      child: Container(
+                        key: const ValueKey('inline-camera-overlay-surface'),
+                        color: Colors.transparent,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(26),
+                          child: FittedBox(
+                            fit: BoxFit.cover,
+                            child: SizedBox.fromSize(
+                              size: widget.cameraRect.size,
+                              child: InlineCameraCapture(
+                                key: _captureKey,
+                                inOverlay: true,
+                                transitionDuration: widget.duration,
+                                systemPicker: widget.systemPicker,
+                                onCapturedPreview: _animateCapturePreview,
+                                onCapturedPreviewUpdated:
+                                    widget.onCapturedPreviewUpdated,
+                                onCapturedPreviewLanded:
+                                    widget.onCapturedPreviewLanded,
+                                onAdvancedEditorFailure:
+                                    _restoreAfterAdvancedFailure,
+                                onOpenAdvancedEditor:
+                                    widget.onOpenAdvancedEditor,
+                                onComplete: _complete,
+                                testCameraSessions: widget.testCameraSessions,
+                                maxWidth: widget.maxWidth,
+                                maxHeight: widget.maxHeight,
+                                imageQuality: widget.imageQuality,
+                              ),
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
+                if (visible && _animatingToCapture)
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: ColoredBox(
+                          color: Colors.black.withValues(alpha: .01)),
+                    ),
+                  ),
+              ],
             ),
-            if (visible && _animatingToCapture)
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: ColoredBox(color: Colors.black.withValues(alpha: .01)),
-                ),
-              ),
-          ],
+          ),
         ),
-      ),
-    ),
-  );
+      );
 }
 
 @visibleForTesting
@@ -588,8 +587,7 @@ class InlineCameraCapture extends StatefulWidget {
     Rect? sourceRect,
     Size? imageSize,
     Future<void> Function() onSaveStarted,
-  )?
-  onOpenAdvancedEditor;
+  )? onOpenAdvancedEditor;
   final double? maxWidth;
   final double? maxHeight;
   final int? imageQuality;
@@ -868,12 +866,12 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
       final sensorTurns = controller is _CameraControllerSession
           ? controller.sensorTurns
           : mirror
-          ? 3
-          : 1;
+              ? 3
+              : 1;
       final targetAspectRatio =
           MediaQuery.orientationOf(context) == Orientation.portrait
-          ? 3 / 4
-          : 4 / 3;
+              ? 3 / 4
+              : 4 / 3;
       _cameraMetric(
         'still_bounds_requested',
         preview: previewSize,
@@ -986,8 +984,7 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
     });
     try {
       final callback = widget.onCapturedPreview;
-      final thumbnail =
-          callback != null &&
+      final thumbnail = callback != null &&
               (widget.testCameraSessions == null ||
                   widget.onCapturedPreviewUpdated != null)
           ? await _thumbnail()
@@ -1005,12 +1002,12 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
       final confirmed = widget.inOverlay && _frame != null
           ? _memoryPhoto(output)
           : _frame == null && identical(output, bytes)
-          ? file
-          : await _saveProcessedPhoto(
-              output,
-              file,
-              synchronousForTest: widget.testCameraSessions != null,
-            );
+              ? file
+              : await _saveProcessedPhoto(
+                  output,
+                  file,
+                  synchronousForTest: widget.testCameraSessions != null,
+                );
       _trackOwnedCaptureFile(confirmed);
       if (!mounted || _finished) {
         await _cleanupOwnedCaptureFiles();
@@ -1159,9 +1156,9 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
     if (!mounted || size == null || crop == null) return;
     final x = (size.width * crop.left).round().clamp(0, size.width.toInt() - 1);
     final y = (size.height * crop.top).round().clamp(
-      0,
-      size.height.toInt() - 1,
-    );
+          0,
+          size.height.toInt() - 1,
+        );
     var rect = Rect.fromLTWH(
       x.toDouble(),
       y.toDouble(),
@@ -1273,8 +1270,7 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
     final Uint8List bytes;
     final Uint8List? thumbnail;
     try {
-      thumbnail =
-          widget.onCapturedPreview != null &&
+      thumbnail = widget.onCapturedPreview != null &&
               (widget.testCameraSessions == null ||
                   widget.onCapturedPreviewUpdated != null)
           ? await _thumbnail()
@@ -1380,11 +1376,13 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
         final editedFile = widget.inOverlay
             ? _memoryPhoto(output)
             : widget.testCameraSessions != null
-            ? XFile.fromData(output, name: 'camera.jpg', mimeType: 'image/jpeg')
-            : await _writeCameraPhotoToTemp(
-                output,
-                _capturedFile ?? XFile('camera.jpg', mimeType: 'image/jpeg'),
-              );
+                ? XFile.fromData(output,
+                    name: 'camera.jpg', mimeType: 'image/jpeg')
+                : await _writeCameraPhotoToTemp(
+                    output,
+                    _capturedFile ??
+                        XFile('camera.jpg', mimeType: 'image/jpeg'),
+                  );
         _trackOwnedCaptureFile(editedFile);
         if (!mounted) {
           await _cleanupOwnedCaptureFiles();
@@ -1452,24 +1450,24 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
   }
 
   Widget _photo(Uint8List bytes) => RotatedBox(
-    quarterTurns: _rotationQuarterTurns,
-    child: Flow(
-      delegate: _PendingStillFit(
-        bytes,
-        _frame?.previewSize,
-        _frame?.mirror ?? false,
-        _frame?.sensorTurns ?? 0,
-        _frame?.targetAspectRatio,
-        _selection,
-      ),
-      children: [
-        Image(
-          image: _BoundedCaptureImage(bytes, _decodeEdge),
-          gaplessPlayback: true,
+        quarterTurns: _rotationQuarterTurns,
+        child: Flow(
+          delegate: _PendingStillFit(
+            bytes,
+            _frame?.previewSize,
+            _frame?.mirror ?? false,
+            _frame?.sensorTurns ?? 0,
+            _frame?.targetAspectRatio,
+            _selection,
+          ),
+          children: [
+            Image(
+              image: _BoundedCaptureImage(bytes, _decodeEdge),
+              gaplessPlayback: true,
+            ),
+          ],
         ),
-      ],
-    ),
-  );
+      );
 
   Future<void> _focus(
     Offset local,
@@ -1512,9 +1510,8 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
     if (_busy || _finishing || _finished) return;
     setState(() => _busy = true);
     try {
-      final pickedFile =
-          await (widget.systemPicker?.call() ??
-              ImagePicker().pickImage(source: ImageSource.camera));
+      final pickedFile = await (widget.systemPicker?.call() ??
+          ImagePicker().pickImage(source: ImageSource.camera));
       final file = await _applyPickedFileOptions(
         pickedFile,
         maxWidth: widget.maxWidth,
@@ -1652,27 +1649,25 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
             final confirmDiameter = compactReview
                 ? math.min(60.0, constraints.maxWidth * .28)
                 : 70.0;
-            final cropInset = compactCrop
-                ? math.min(4.0, constraints.maxWidth * .02)
-                : 12.0;
-            final cropConfirmDiameter = compactCrop
-                ? math.min(56.0, constraints.maxWidth * .3)
-                : 70.0;
+            final cropInset =
+                compactCrop ? math.min(4.0, constraints.maxWidth * .02) : 12.0;
+            final cropConfirmDiameter =
+                compactCrop ? math.min(56.0, constraints.maxWidth * .3) : 70.0;
             // Keep a single row on very narrow screens; the compact hit targets
             // shrink below the usual size when the layout cannot fit otherwise.
             final cropActionSize = compactCrop
                 ? (constraints.maxWidth - 2 * cropInset - cropConfirmDiameter) /
-                      2
+                    2
                 : 52.0;
             // Preserve the one-row quick controls at physically impossible
             // widths, accepting reduced touch targets there.
             final reviewButtonWidth = compactReview
                 ? ((constraints.maxWidth -
-                              confirmDiameter -
-                              2 * reviewInset -
-                              2) /
-                          4)
-                      .clamp(16.0, 56.0)
+                            confirmDiameter -
+                            2 * reviewInset -
+                            2) /
+                        4)
+                    .clamp(16.0, 56.0)
                 : 56.0;
             return Stack(
               fit: StackFit.expand,
@@ -1768,8 +1763,7 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
                         ignoring: !_cropMode,
                         child: LayoutBuilder(
                           builder: (context, cropConstraints) {
-                            final crop =
-                                _cropRect ??
+                            final crop = _cropRect ??
                                 const Rect.fromLTRB(.1, .18, .9, .77);
                             final photoSize = applyBoxFit(
                               BoxFit.contain,
@@ -1804,20 +1798,18 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
                               Offset movement = Offset.zero,
                             }) {
                               const minimum = .2;
-                              final x =
-                                  ((left ? crop.left : crop.right) +
-                                          movement.dx / photoBounds.width)
-                                      .clamp(
-                                        left ? 0.0 : crop.left + minimum,
-                                        left ? crop.right - minimum : 1.0,
-                                      );
-                              final y =
-                                  ((top ? crop.top : crop.bottom) +
-                                          movement.dy / photoBounds.height)
-                                      .clamp(
-                                        top ? 0.0 : crop.top + minimum,
-                                        top ? crop.bottom - minimum : 1.0,
-                                      );
+                              final x = ((left ? crop.left : crop.right) +
+                                      movement.dx / photoBounds.width)
+                                  .clamp(
+                                left ? 0.0 : crop.left + minimum,
+                                left ? crop.right - minimum : 1.0,
+                              );
+                              final y = ((top ? crop.top : crop.bottom) +
+                                      movement.dy / photoBounds.height)
+                                  .clamp(
+                                top ? 0.0 : crop.top + minimum,
+                                top ? crop.bottom - minimum : 1.0,
+                              );
                               return '${(x * 100).round()}%, ${(y * 100).round()}%';
                             }
 
@@ -1835,8 +1827,8 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
                                   rect: cropBounds,
                                   duration:
                                       MediaQuery.disableAnimationsOf(context)
-                                      ? Duration.zero
-                                      : const Duration(milliseconds: 220),
+                                          ? Duration.zero
+                                          : const Duration(milliseconds: 220),
                                   curve: Curves.easeInOutCubic,
                                   child: GestureDetector(
                                     onPanStart: (_) => _cropDragStart = Offset(
@@ -1906,12 +1898,12 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
                                                 .imageEditorCrop,
                                             onResize: (delta) =>
                                                 _resizeCropCorner(
-                                                  delta,
-                                                  photoBounds.size,
-                                                  crop,
-                                                  true,
-                                                  true,
-                                                ),
+                                              delta,
+                                              photoBounds.size,
+                                              crop,
+                                              true,
+                                              true,
+                                            ),
                                           ),
                                         ),
                                         Positioned(
@@ -1938,12 +1930,12 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
                                                 .imageEditorCrop,
                                             onResize: (delta) =>
                                                 _resizeCropCorner(
-                                                  delta,
-                                                  photoBounds.size,
-                                                  crop,
-                                                  true,
-                                                  false,
-                                                ),
+                                              delta,
+                                              photoBounds.size,
+                                              crop,
+                                              true,
+                                              false,
+                                            ),
                                           ),
                                         ),
                                         Positioned(
@@ -1970,12 +1962,12 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
                                                 .imageEditorCrop,
                                             onResize: (delta) =>
                                                 _resizeCropCorner(
-                                                  delta,
-                                                  photoBounds.size,
-                                                  crop,
-                                                  false,
-                                                  true,
-                                                ),
+                                              delta,
+                                              photoBounds.size,
+                                              crop,
+                                              false,
+                                              true,
+                                            ),
                                           ),
                                         ),
                                         Positioned(
@@ -2002,12 +1994,12 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
                                                 .imageEditorCrop,
                                             onResize: (delta) =>
                                                 _resizeCropCorner(
-                                                  delta,
-                                                  photoBounds.size,
-                                                  crop,
-                                                  false,
-                                                  false,
-                                                ),
+                                              delta,
+                                              photoBounds.size,
+                                              crop,
+                                              false,
+                                              false,
+                                            ),
                                           ),
                                         ),
                                       ],
@@ -2199,8 +2191,8 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
                                   icon: _flash == FlashMode.off
                                       ? Icons.flash_off
                                       : _flash == FlashMode.auto
-                                      ? Icons.flash_auto
-                                      : Icons.flash_on,
+                                          ? Icons.flash_auto
+                                          : Icons.flash_on,
                                   label: strings.inlineCameraFlash,
                                   onPressed: _busy ? null : _toggleFlash,
                                 ),
@@ -2227,9 +2219,8 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
                       key: const ValueKey('inline-camera-back'),
                       icon: Icons.arrow_back,
                       label: strings.inlineCameraBack,
-                      onPressed: _busy || _finishing
-                          ? null
-                          : () => _finish(null),
+                      onPressed:
+                          _busy || _finishing ? null : () => _finish(null),
                     ),
                   ),
                 if (_capturedBytes == null)
@@ -2287,20 +2278,19 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
                               switchOutCurve: Curves.easeInOutCubic,
                               transitionBuilder: (child, animation) =>
                                   IgnorePointer(
-                                    ignoring:
-                                        animation.status ==
-                                        AnimationStatus.reverse,
-                                    child: FadeTransition(
-                                      opacity: animation,
-                                      child: ScaleTransition(
-                                        scale: Tween<double>(
-                                          begin: .94,
-                                          end: 1,
-                                        ).animate(animation),
-                                        child: child,
-                                      ),
-                                    ),
+                                ignoring:
+                                    animation.status == AnimationStatus.reverse,
+                                child: FadeTransition(
+                                  opacity: animation,
+                                  child: ScaleTransition(
+                                    scale: Tween<double>(
+                                      begin: .94,
+                                      end: 1,
+                                    ).animate(animation),
+                                    child: child,
                                   ),
+                                ),
+                              ),
                               child: _reviewLeftAction(
                                 strings,
                                 cropMode: _cropMode,
@@ -2312,9 +2302,8 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
                             ),
                             _reviewConfirm(
                               strings,
-                              onPressed: _cropMode
-                                  ? _applyCrop
-                                  : _confirmCapture,
+                              onPressed:
+                                  _cropMode ? _applyCrop : _confirmCapture,
                               diameter: _cropMode
                                   ? cropConfirmDiameter
                                   : confirmDiameter,
@@ -2327,20 +2316,19 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
                               switchOutCurve: Curves.easeInOutCubic,
                               transitionBuilder: (child, animation) =>
                                   IgnorePointer(
-                                    ignoring:
-                                        animation.status ==
-                                        AnimationStatus.reverse,
-                                    child: FadeTransition(
-                                      opacity: animation,
-                                      child: ScaleTransition(
-                                        scale: Tween<double>(
-                                          begin: .94,
-                                          end: 1,
-                                        ).animate(animation),
-                                        child: child,
-                                      ),
-                                    ),
+                                ignoring:
+                                    animation.status == AnimationStatus.reverse,
+                                child: FadeTransition(
+                                  opacity: animation,
+                                  child: ScaleTransition(
+                                    scale: Tween<double>(
+                                      begin: .94,
+                                      end: 1,
+                                    ).animate(animation),
+                                    child: child,
                                   ),
+                                ),
+                              ),
                               child: _reviewRightAction(
                                 strings,
                                 cropMode: _cropMode,
@@ -2418,9 +2406,8 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
             maxHeight: panel.height,
           ),
           child: AspectRatio(
-            aspectRatio: media.orientation == Orientation.portrait
-                ? .75
-                : 4 / 3,
+            aspectRatio:
+                media.orientation == Orientation.portrait ? .75 : 4 / 3,
             child: cameraBody,
           ),
         ),
@@ -2505,32 +2492,33 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
     AppLocalizations strings, {
     VoidCallback? onPressed,
     double diameter = 70,
-  }) => Semantics(
-    button: true,
-    label: strings.actionSave,
-    child: Container(
-      width: diameter,
-      height: diameter,
-      padding: const EdgeInsets.all(5),
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(color: Colors.white, width: 3),
-      ),
-      child: IconButton.filled(
-        key: const ValueKey('inline-camera-confirm'),
-        onPressed: _finishing || _editingImage
-            ? null
-            : (onPressed ?? _confirmCapture),
-        style: IconButton.styleFrom(
-          backgroundColor: Colors.white,
-          foregroundColor: const Color(0xFF25334A),
-          padding: EdgeInsets.zero,
-          minimumSize: Size.zero,
+  }) =>
+      Semantics(
+        button: true,
+        label: strings.actionSave,
+        child: Container(
+          width: diameter,
+          height: diameter,
+          padding: const EdgeInsets.all(5),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: Colors.white, width: 3),
+          ),
+          child: IconButton.filled(
+            key: const ValueKey('inline-camera-confirm'),
+            onPressed: _finishing || _editingImage
+                ? null
+                : (onPressed ?? _confirmCapture),
+            style: IconButton.styleFrom(
+              backgroundColor: Colors.white,
+              foregroundColor: const Color(0xFF25334A),
+              padding: EdgeInsets.zero,
+              minimumSize: Size.zero,
+            ),
+            icon: const Icon(Icons.check, size: 32),
+          ),
         ),
-        icon: const Icon(Icons.check, size: 32),
-      ),
-    ),
-  );
+      );
 
   Widget _reviewIcon({
     Key? key,
@@ -2538,68 +2526,71 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
     required String label,
     required VoidCallback onPressed,
     Size? minimumSize,
-  }) => IconButton.filledTonal(
-    key: key,
-    tooltip: label,
-    onPressed: _finishing || _editingImage ? null : onPressed,
-    style: IconButton.styleFrom(
-      backgroundColor: const Color(0xD922242B),
-      foregroundColor: Colors.white,
-      minimumSize: minimumSize ?? const Size(52, 52),
-    ),
-    icon: Icon(icon),
-  );
+  }) =>
+      IconButton.filledTonal(
+        key: key,
+        tooltip: label,
+        onPressed: _finishing || _editingImage ? null : onPressed,
+        style: IconButton.styleFrom(
+          backgroundColor: const Color(0xD922242B),
+          foregroundColor: Colors.white,
+          minimumSize: minimumSize ?? const Size(52, 52),
+        ),
+        icon: Icon(icon),
+      );
 
   Widget _reviewCapsule(
     List<(IconData, String, VoidCallback)> actions, {
     required double buttonWidth,
-  }) => DecoratedBox(
-    decoration: BoxDecoration(
-      color: const Color(0xD922242B),
-      borderRadius: BorderRadius.circular(28),
-    ),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (var i = 0; i < actions.length; i++) ...[
-          if (i > 0) Container(width: 1, height: 24, color: Colors.white24),
-          IconButton(
-            key: actions[i].$1 == Icons.crop
-                ? const ValueKey('inline-camera-quick-crop')
-                : null,
-            tooltip: actions[i].$2,
-            onPressed: _finishing || _editingImage ? null : actions[i].$3,
-            constraints: BoxConstraints.tightFor(
-              width: buttonWidth,
-              height: 52,
-            ),
-            color: Colors.white,
-            icon: Icon(actions[i].$1),
-          ),
-        ],
-      ],
-    ),
-  );
+  }) =>
+      DecoratedBox(
+        decoration: BoxDecoration(
+          color: const Color(0xD922242B),
+          borderRadius: BorderRadius.circular(28),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < actions.length; i++) ...[
+              if (i > 0) Container(width: 1, height: 24, color: Colors.white24),
+              IconButton(
+                key: actions[i].$1 == Icons.crop
+                    ? const ValueKey('inline-camera-quick-crop')
+                    : null,
+                tooltip: actions[i].$2,
+                onPressed: _finishing || _editingImage ? null : actions[i].$3,
+                constraints: BoxConstraints.tightFor(
+                  width: buttonWidth,
+                  height: 52,
+                ),
+                color: Colors.white,
+                icon: Icon(actions[i].$1),
+              ),
+            ],
+          ],
+        ),
+      );
 
   Widget _roundAction({
     Key? key,
     required IconData icon,
     required String label,
     required VoidCallback? onPressed,
-  }) => Padding(
-    padding: const EdgeInsets.all(2),
-    child: IconButton.filledTonal(
-      key: key,
-      onPressed: onPressed,
-      tooltip: label,
-      style: IconButton.styleFrom(
-        backgroundColor: const Color(0xCC24282E),
-        foregroundColor: Colors.white,
-        minimumSize: const Size(52, 52),
-      ),
-      icon: Icon(icon),
-    ),
-  );
+  }) =>
+      Padding(
+        padding: const EdgeInsets.all(2),
+        child: IconButton.filledTonal(
+          key: key,
+          onPressed: onPressed,
+          tooltip: label,
+          style: IconButton.styleFrom(
+            backgroundColor: const Color(0xCC24282E),
+            foregroundColor: Colors.white,
+            minimumSize: const Size(52, 52),
+          ),
+          icon: Icon(icon),
+        ),
+      );
 }
 
 Future<Uint8List?> _launchAdvancedEditor(
@@ -2689,13 +2680,12 @@ class _CropCommitTransitionState extends State<_CropCommitTransition>
   @override
   void initState() {
     super.initState();
-    _controller =
-        AnimationController(
-          vsync: this,
-          duration: const Duration(milliseconds: 240),
-        )..addStatusListener((status) {
-          if (status == AnimationStatus.completed) widget.onComplete();
-        });
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 240),
+    )..addStatusListener((status) {
+        if (status == AnimationStatus.completed) widget.onComplete();
+      });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         if (MediaQuery.disableAnimationsOf(context)) {
@@ -2715,72 +2705,72 @@ class _CropCommitTransitionState extends State<_CropCommitTransition>
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final viewport = Size(constraints.maxWidth, constraints.maxHeight);
-      final photoSize = applyBoxFit(
-        BoxFit.contain,
-        widget.imageSize,
-        viewport,
-      ).destination;
-      final photo = Rect.fromCenter(
-        center: viewport.center(Offset.zero),
-        width: photoSize.width,
-        height: photoSize.height,
-      );
-      final selected = Rect.fromLTRB(
-        photo.left + widget.crop.left * photo.width,
-        photo.top + widget.crop.top * photo.height,
-        photo.left + widget.crop.right * photo.width,
-        photo.top + widget.crop.bottom * photo.height,
-      );
-      final aspect = selected.width / selected.height;
-      final destinationSize = applyBoxFit(
-        BoxFit.contain,
-        Size(viewport.width, viewport.width / aspect),
-        viewport,
-      ).destination;
-      final destination = Rect.fromCenter(
-        center: viewport.center(Offset.zero),
-        width: destinationSize.width,
-        height: destinationSize.height,
-      );
-      final finalScale = destination.width / selected.width;
-      final finalImageRect = Rect.fromLTWH(
-        destination.left - (selected.left - photo.left) * finalScale,
-        destination.top - (selected.top - photo.top) * finalScale,
-        photo.width * finalScale,
-        photo.height * finalScale,
-      );
-      return AnimatedBuilder(
-        animation: _controller,
-        builder: (context, _) {
-          final t = Curves.easeInOutCubic.transform(_controller.value);
-          final frame = Rect.lerp(photo, destination, t)!;
-          final imageRect = Rect.lerp(photo, finalImageRect, t)!;
-          return ClipRect(
-            child: Stack(
-              children: [
-                Positioned.fromRect(
-                  key: const ValueKey('inline-camera-crop-commit-frame'),
-                  rect: frame,
-                  child: ClipRect(
-                    child: Stack(
-                      children: [
-                        Positioned.fromRect(
-                          rect: imageRect.shift(-frame.topLeft),
-                          child: widget.photo,
+        builder: (context, constraints) {
+          final viewport = Size(constraints.maxWidth, constraints.maxHeight);
+          final photoSize = applyBoxFit(
+            BoxFit.contain,
+            widget.imageSize,
+            viewport,
+          ).destination;
+          final photo = Rect.fromCenter(
+            center: viewport.center(Offset.zero),
+            width: photoSize.width,
+            height: photoSize.height,
+          );
+          final selected = Rect.fromLTRB(
+            photo.left + widget.crop.left * photo.width,
+            photo.top + widget.crop.top * photo.height,
+            photo.left + widget.crop.right * photo.width,
+            photo.top + widget.crop.bottom * photo.height,
+          );
+          final aspect = selected.width / selected.height;
+          final destinationSize = applyBoxFit(
+            BoxFit.contain,
+            Size(viewport.width, viewport.width / aspect),
+            viewport,
+          ).destination;
+          final destination = Rect.fromCenter(
+            center: viewport.center(Offset.zero),
+            width: destinationSize.width,
+            height: destinationSize.height,
+          );
+          final finalScale = destination.width / selected.width;
+          final finalImageRect = Rect.fromLTWH(
+            destination.left - (selected.left - photo.left) * finalScale,
+            destination.top - (selected.top - photo.top) * finalScale,
+            photo.width * finalScale,
+            photo.height * finalScale,
+          );
+          return AnimatedBuilder(
+            animation: _controller,
+            builder: (context, _) {
+              final t = Curves.easeInOutCubic.transform(_controller.value);
+              final frame = Rect.lerp(photo, destination, t)!;
+              final imageRect = Rect.lerp(photo, finalImageRect, t)!;
+              return ClipRect(
+                child: Stack(
+                  children: [
+                    Positioned.fromRect(
+                      key: const ValueKey('inline-camera-crop-commit-frame'),
+                      rect: frame,
+                      child: ClipRect(
+                        child: Stack(
+                          children: [
+                            Positioned.fromRect(
+                              rect: imageRect.shift(-frame.topLeft),
+                              child: widget.photo,
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
-                  ),
+                  ],
                 ),
-              ],
-            ),
+              );
+            },
           );
         },
       );
-    },
-  );
 }
 
 class _CropCornerHandle extends StatelessWidget {
@@ -2803,25 +2793,25 @@ class _CropCornerHandle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: label,
-    value: positionValue,
-    increasedValue: increasedValue,
-    decreasedValue: decreasedValue,
-    button: true,
-    onIncrease: () => onResize(Offset(left ? -4 : 4, top ? -4 : 4)),
-    onDecrease: () => onResize(Offset(left ? 4 : -4, top ? 4 : -4)),
-    child: GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onPanUpdate: (details) => onResize(details.delta),
-      child: SizedBox(
-        width: 32,
-        height: 32,
-        child: CustomPaint(
-          painter: _CropCornerPainter(top: top, left: left),
+        label: label,
+        value: positionValue,
+        increasedValue: increasedValue,
+        decreasedValue: decreasedValue,
+        button: true,
+        onIncrease: () => onResize(Offset(left ? -4 : 4, top ? -4 : 4)),
+        onDecrease: () => onResize(Offset(left ? 4 : -4, top ? 4 : -4)),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onPanUpdate: (details) => onResize(details.delta),
+          child: SizedBox(
+            width: 32,
+            height: 32,
+            child: CustomPaint(
+              painter: _CropCornerPainter(top: top, left: left),
+            ),
+          ),
         ),
-      ),
-    ),
-  );
+      );
 }
 
 class _CropCornerPainter extends CustomPainter {
@@ -2855,19 +2845,21 @@ Offset mapInlineCameraFocusPoint(
   Rect sourceCrop,
   Size sourceSize, {
   bool mirrorHorizontal = false,
-}) => Offset(
-  (mirrorHorizontal
-          ? 1 -
-                (sourceCrop.left +
-                        local.dx / viewport.width * sourceCrop.width) /
-                    sourceSize.width
-          : (sourceCrop.left + local.dx / viewport.width * sourceCrop.width) /
-                sourceSize.width)
-      .clamp(0.0, 1.0),
-  ((sourceCrop.top + local.dy / viewport.height * sourceCrop.height) /
-          sourceSize.height)
-      .clamp(0.0, 1.0),
-);
+}) =>
+    Offset(
+      (mirrorHorizontal
+              ? 1 -
+                  (sourceCrop.left +
+                          local.dx / viewport.width * sourceCrop.width) /
+                      sourceSize.width
+              : (sourceCrop.left +
+                      local.dx / viewport.width * sourceCrop.width) /
+                  sourceSize.width)
+          .clamp(0.0, 1.0),
+      ((sourceCrop.top + local.dy / viewport.height * sourceCrop.height) /
+              sourceSize.height)
+          .clamp(0.0, 1.0),
+    );
 
 Future<XFile?> _pickSystemPhoto(
   SystemCameraPicker systemPicker, {
@@ -2952,8 +2944,8 @@ Future<XFile> _saveProcessedPhoto(
 }) async {
   final mimeType =
       image.findFormatForData(processedBytes) == image.ImageFormat.png
-      ? 'image/png'
-      : 'image/jpeg';
+          ? 'image/png'
+          : 'image/jpeg';
   return synchronousForTest
       ? _testPhotoFile(processedBytes, file, mimeType: mimeType)
       : _writeCameraPhotoToTemp(
@@ -2985,18 +2977,18 @@ Future<(Uint8List, Size, Size)> _applyCaptureOptions(
   bool synchronousForTest = false,
 }) async {
   (Uint8List, Size, Size) process() => _applyCaptureOptionsSync(
-    bytes,
-    maxWidth: maxWidth,
-    maxHeight: maxHeight,
-    imageQuality: imageQuality,
-    targetAspectRatio: targetAspectRatio,
-    previewAspectWidth: previewAspectWidth,
-    previewAspectHeight: previewAspectHeight,
-    mirrorHorizontally: mirrorHorizontally,
-    sensorTurns: sensorTurns,
-    selection: selection,
-    quickTurns: quickTurns,
-  );
+        bytes,
+        maxWidth: maxWidth,
+        maxHeight: maxHeight,
+        imageQuality: imageQuality,
+        targetAspectRatio: targetAspectRatio,
+        previewAspectWidth: previewAspectWidth,
+        previewAspectHeight: previewAspectHeight,
+        mirrorHorizontally: mirrorHorizontally,
+        sensorTurns: sensorTurns,
+        selection: selection,
+        quickTurns: quickTurns,
+      );
   if (synchronousForTest || kIsWeb) return process();
   return Isolate.run(process);
 }
@@ -3037,9 +3029,8 @@ Future<(Uint8List, Size, Size)> _applyCaptureOptions(
     preview,
     sensorTurns ?? (mirrorHorizontally ? 3 : 1),
   );
-  final oriented = turns == 0
-      ? upright
-      : image.copyRotate(upright, angle: turns * 90);
+  final oriented =
+      turns == 0 ? upright : image.copyRotate(upright, angle: turns * 90);
   final cropped = targetAspectRatio == null
       ? oriented
       : _cropCameraFrame(oriented, preview, targetAspectRatio);
@@ -3126,16 +3117,17 @@ Uint8List applyInlineCameraFrame(
   int? sensorTurns,
   double? maxWidth,
   double? maxHeight,
-}) => _applyCaptureOptionsSync(
-  bytes,
-  targetAspectRatio: targetAspectRatio,
-  previewAspectWidth: previewAspectWidth,
-  previewAspectHeight: previewAspectHeight,
-  mirrorHorizontally: mirrorHorizontally,
-  sensorTurns: sensorTurns,
-  maxWidth: maxWidth,
-  maxHeight: maxHeight,
-).$1;
+}) =>
+    _applyCaptureOptionsSync(
+      bytes,
+      targetAspectRatio: targetAspectRatio,
+      previewAspectWidth: previewAspectWidth,
+      previewAspectHeight: previewAspectHeight,
+      mirrorHorizontally: mirrorHorizontally,
+      sensorTurns: sensorTurns,
+      maxWidth: maxWidth,
+      maxHeight: maxHeight,
+    ).$1;
 
 // CameraX and AVFoundation apply zoom before delivering both streams.
 // Without sensor crop metadata, map the actual preview's centered field into
@@ -3187,16 +3179,16 @@ image.Image _cropCameraFrame(image.Image source, Size? preview, double aspect) {
 @visibleForTesting
 int cameraDecodeEdge(int panel, Size original, Size visible) =>
     (panel * original.longestSide / visible.longestSide).ceil().clamp(
-      1,
-      math.min(2048, original.longestSide.toInt()),
-    );
+          1,
+          math.min(2048, original.longestSide.toInt()),
+        );
 
 // Allow either sensor orientation. One decoded RGBA image costs at most 16 MiB.
 int _panelEdge(BuildContext context, Size size) =>
     (size.longestSide * MediaQuery.devicePixelRatioOf(context)).ceil().clamp(
-      1,
-      2048,
-    );
+          1,
+          2048,
+        );
 
 Future<Size> _decodeStill(
   Uint8List bytes,
@@ -3217,12 +3209,12 @@ Future<Size> _decodeStill(
 // its bounded dimensions. Weak keys preserve cache hits without retaining shots.
 class _BoundedCaptureImage extends ResizeImage {
   _BoundedCaptureImage(this.bytes, int edge)
-    : super(
-        MemoryImage(bytes),
-        width: edge,
-        height: edge,
-        policy: ResizeImagePolicy.fit,
-      );
+      : super(
+          MemoryImage(bytes),
+          width: edge,
+          height: edge,
+          policy: ResizeImagePolicy.fit,
+        );
 
   final Uint8List bytes;
   static final originalSizes = Expando<Size>();
@@ -3231,18 +3223,19 @@ class _BoundedCaptureImage extends ResizeImage {
   ImageStreamCompleter loadImage(
     ResizeImageKey key,
     ImageDecoderCallback decode,
-  ) => super.loadImage(key, (
-    ui.ImmutableBuffer buffer, {
-    ui.TargetImageSizeCallback? getTargetSize,
-  }) {
-    return decode(
-      buffer,
-      getTargetSize: (width, height) {
-        originalSizes[bytes] = Size(width.toDouble(), height.toDouble());
-        return getTargetSize!(width, height);
-      },
-    );
-  });
+  ) =>
+      super.loadImage(key, (
+        ui.ImmutableBuffer buffer, {
+        ui.TargetImageSizeCallback? getTargetSize,
+      }) {
+        return decode(
+          buffer,
+          getTargetSize: (width, height) {
+            originalSizes[bytes] = Size(width.toDouble(), height.toDouble());
+            return getTargetSize!(width, height);
+          },
+        );
+      });
 }
 
 @visibleForTesting
@@ -3267,31 +3260,31 @@ class InlineCameraPendingStill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) => Center(
-      child: AspectRatio(
-        aspectRatio: targetAspectRatio,
-        child: Flow(
-          delegate: _PendingStillFit(
-            bytes,
-            previewSize,
-            mirror,
-            sensorTurns,
-            targetAspectRatio,
-            null,
-          ),
-          children: [
-            Image(
-              image: _BoundedCaptureImage(
+        builder: (context, constraints) => Center(
+          child: AspectRatio(
+            aspectRatio: targetAspectRatio,
+            child: Flow(
+              delegate: _PendingStillFit(
                 bytes,
-                decodeEdge ?? _panelEdge(context, constraints.biggest),
+                previewSize,
+                mirror,
+                sensorTurns,
+                targetAspectRatio,
+                null,
               ),
-              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              children: [
+                Image(
+                  image: _BoundedCaptureImage(
+                    bytes,
+                    decodeEdge ?? _panelEdge(context, constraints.biggest),
+                  ),
+                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
-      ),
-    ),
-  );
+      );
 }
 
 Size? _previewSize(InlineCameraSession controller) {

@@ -75,8 +75,9 @@ void main() {
     const body = 'Do not duplicate';
     final loaded = <String>{};
     Future<List<LocalSkill>> listSkills() async => const [
-      LocalSkill(id: 'skill-id', name: 'Review', description: '', body: body),
-    ];
+          LocalSkill(
+              id: 'skill-id', name: 'Review', description: '', body: body),
+        ];
 
     final manual = await SkillToolService.loadSkill(
       'skill-id',

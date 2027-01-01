@@ -124,7 +124,8 @@ class _SharedPreferencesAccountPreferences implements LlmAccountPreferences {
   Future<SharedPreferences> get _preferences => SharedPreferences.getInstance();
 
   @override
-  Future<String?> getString(String key) async => (await _preferences).getString(key);
+  Future<String?> getString(String key) async =>
+      (await _preferences).getString(key);
 
   @override
   Future<bool> setString(String key, String value) async =>
@@ -171,7 +172,8 @@ Future<void> _seedDefaultProviderPreferences({
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('linked credentials persist only as refs and resolve after reload', () async {
+  test('linked credentials persist only as refs and resolve after reload',
+      () async {
     SharedPreferences.setMockInitialValues({});
     const entryId = 'ocr-entry';
     const configId = 'ocr-config';
@@ -220,7 +222,8 @@ void main() {
     );
   });
 
-  test('reuse candidates exclude ready accounts with missing secure secrets', () async {
+  test('reuse candidates exclude ready accounts with missing secure secrets',
+      () async {
     SharedPreferences.setMockInitialValues({});
     final entry = ProviderEntry(
       id: 'ocr-entry',
@@ -251,28 +254,46 @@ void main() {
     expect(candidates, isEmpty);
   });
 
-  test('LLM reuse candidates filter disabled sources and canonicalize connector aliases', () async {
+  test(
+      'LLM reuse candidates filter disabled sources and canonicalize connector aliases',
+      () async {
     SharedPreferences.setMockInitialValues({});
-    final credentials = _MemoryCredentials()..values['enabled-ref'] = 'fixture-key';
+    final credentials = _MemoryCredentials()
+      ..values['enabled-ref'] = 'fixture-key';
     final notifier = ProviderEntriesNotifier(
       credentialStore: credentials,
       gatewayFactory: () async => _Gateway(),
     );
     notifier.state = ProviderEntriesState(entries: [
       ProviderEntry(id: 'ocr-entry', type: 'ocr', name: 'OCR', configs: [
-        ProviderConfigItem(id: 'enabled', providerName: 'OCR API', host: 'https://api.example.test/v1', credentialRef: 'enabled-ref', typeConfig: const {
-          'credentialConnector': 'openai',
-          'credentialOwnerType': 'service',
-          'credentialOrigin': 'https://api.example.test',
-        }),
+        ProviderConfigItem(
+            id: 'enabled',
+            providerName: 'OCR API',
+            host: 'https://api.example.test/v1',
+            credentialRef: 'enabled-ref',
+            typeConfig: const {
+              'credentialConnector': 'openai',
+              'credentialOwnerType': 'service',
+              'credentialOrigin': 'https://api.example.test',
+            }),
       ]),
-      ProviderEntry(id: 'tts-entry', type: 'tts', name: 'TTS', enabled: false, configs: [
-        ProviderConfigItem(id: 'disabled', providerName: 'disabled', host: 'https://api.example.test/v1', credentialRef: 'disabled-ref', typeConfig: const {
-          'credentialConnector': 'openai-compatibility',
-          'credentialOwnerType': 'service',
-          'credentialOrigin': 'https://api.example.test',
-        }),
-      ]),
+      ProviderEntry(
+          id: 'tts-entry',
+          type: 'tts',
+          name: 'TTS',
+          enabled: false,
+          configs: [
+            ProviderConfigItem(
+                id: 'disabled',
+                providerName: 'disabled',
+                host: 'https://api.example.test/v1',
+                credentialRef: 'disabled-ref',
+                typeConfig: const {
+                  'credentialConnector': 'openai-compatibility',
+                  'credentialOwnerType': 'service',
+                  'credentialOrigin': 'https://api.example.test',
+                }),
+          ]),
     ]);
     final candidates = await notifier.eligibleLlmCredentialCandidates(
       targetConnectorType: 'openai-compatibility',
@@ -281,25 +302,34 @@ void main() {
     expect(candidates.map((item) => item.reference), ['enabled-ref']);
   });
 
-  test('credential reveal rechecks selected source and exact destination', () async {
+  test('credential reveal rechecks selected source and exact destination',
+      () async {
     SharedPreferences.setMockInitialValues({});
-    final credentials = _MemoryCredentials()..values['enabled-ref'] = 'fixture-key';
+    final credentials = _MemoryCredentials()
+      ..values['enabled-ref'] = 'fixture-key';
     final notifier = ProviderEntriesNotifier(
       credentialStore: credentials,
       gatewayFactory: () async => _Gateway(),
     );
-    final source = ProviderEntry(id: 'tts-entry', type: 'tts', name: 'TTS', configs: [
-      ProviderConfigItem(id: 'source', providerName: 'Voice key', host: 'https://api.example.test/v1', credentialRef: 'enabled-ref', typeConfig: const {
-        'credentialConnector': 'openai',
-        'credentialOwnerType': 'service',
-        'credentialOrigin': 'https://api.example.test',
-      }),
+    final source =
+        ProviderEntry(id: 'tts-entry', type: 'tts', name: 'TTS', configs: [
+      ProviderConfigItem(
+          id: 'source',
+          providerName: 'Voice key',
+          host: 'https://api.example.test/v1',
+          credentialRef: 'enabled-ref',
+          typeConfig: const {
+            'credentialConnector': 'openai',
+            'credentialOwnerType': 'service',
+            'credentialOrigin': 'https://api.example.test',
+          }),
     ]);
     notifier.state = ProviderEntriesState(entries: [source]);
     final candidate = (await notifier.eligibleLlmCredentialCandidates(
       targetConnectorType: 'openai-compatibility',
       targetOrigin: 'https://api.example.test',
-    )).single;
+    ))
+        .single;
 
     expect(
       await notifier.revealLlmCredentialCandidate(
@@ -346,7 +376,8 @@ void main() {
     );
   });
 
-  test('approved cross-origin service link resolves through its source owner', () async {
+  test('approved cross-origin service link resolves through its source owner',
+      () async {
     SharedPreferences.setMockInitialValues({
       'provider_entries': jsonEncode([
         {
@@ -405,8 +436,7 @@ void main() {
   test('shared service credential changes require explicit rotation', () async {
     SharedPreferences.setMockInitialValues({});
     const reference = 'shared-service-secret';
-    final credentials = _MemoryCredentials()
-      ..values[reference] = 'old-key';
+    final credentials = _MemoryCredentials()..values[reference] = 'old-key';
     final source = ProviderConfigItem(
       id: 'source-config',
       providerName: 'Source',
@@ -469,7 +499,8 @@ void main() {
     expect(credentials.values[reference], 'new-key');
   });
 
-  test('picker candidates add a new service config and resolve after reload', () async {
+  test('picker candidates add a new service config and resolve after reload',
+      () async {
     const reference = 'provider-credential-existing-account';
     const attachedReference = 'already-attached-credential';
     const pausedReference = 'paused-account-credential';
@@ -662,18 +693,22 @@ void main() {
       (candidate) => candidate.reference == reference,
     );
     expect(accountCandidate.displayName, 'LLM display name');
-    expect(accountCandidate.source,
-        ProviderCredentialCandidateSource.llmAccount);
     expect(
-      candidates.singleWhere(
-        (candidate) => candidate.reference == retainedReference,
-      ).displayName,
+        accountCandidate.source, ProviderCredentialCandidateSource.llmAccount);
+    expect(
+      candidates
+          .singleWhere(
+            (candidate) => candidate.reference == retainedReference,
+          )
+          .displayName,
       'Retained credential label',
     );
     expect(
-      candidates.singleWhere(
-        (candidate) => candidate.reference == serviceReference,
-      ).source,
+      candidates
+          .singleWhere(
+            (candidate) => candidate.reference == serviceReference,
+          )
+          .source,
       ProviderCredentialCandidateSource.service,
     );
     expect(candidates.map((candidate) => candidate.reference),
@@ -709,8 +744,8 @@ void main() {
     expect(prefs.getString('provider_entries'), isNot(contains(secret)));
     final serialized = jsonDecode(prefs.getString('provider_entries')!) as List;
     final savedConfigs = ((serialized.firstWhere(
-          (entry) => (entry as Map)['id'] == targetEntryId,
-        ) as Map)['configs'] as List);
+      (entry) => (entry as Map)['id'] == targetEntryId,
+    ) as Map)['configs'] as List);
     final savedConfig = savedConfigs.singleWhere(
       (config) => (config as Map)['id'] == target.id,
     ) as Map;
@@ -733,7 +768,8 @@ void main() {
     expect(resolved.key, secret);
   });
 
-  test('real Gateway creates an LLM account from a service credential', () async {
+  test('real Gateway creates an LLM account from a service credential',
+      () async {
     const reference = 'service-credential-for-llm';
     final credentials = _MemoryCredentials()..values[reference] = 'service-key';
     SharedPreferences.setMockInitialValues({
@@ -798,14 +834,18 @@ void main() {
     );
     expect(linked.id, account.id);
     expect(linked.credentialRef, reference);
-    expect((await runtime.accountManagement.listAccounts()).single.credentialRef,
+    expect(
+        (await runtime.accountManagement.listAccounts()).single.credentialRef,
         reference);
   });
 
-  test('legacy connector aliases remain compatible for account candidates and links', () async {
+  test(
+      'legacy connector aliases remain compatible for account candidates and links',
+      () async {
     const reference = 'canonical-connector-alias-account';
     const origin = 'https://api.example.test';
-    final credentials = _MemoryCredentials()..values[reference] = 'fixture-alias-key';
+    final credentials = _MemoryCredentials()
+      ..values[reference] = 'fixture-alias-key';
     SharedPreferences.setMockInitialValues({
       'provider_credential_accounts': jsonEncode({
         reference: {'connectorType': 'openai', 'origin': origin},
@@ -863,15 +903,18 @@ void main() {
       (await notifier.resolveServiceCredential(
         targetEntry.id,
         target.id,
-      )).key,
+      ))
+          .key,
       'fixture-alias-key',
     );
   });
 
-  test('paused LLM matches fall back to an active service credential source', () async {
+  test('paused LLM matches fall back to an active service credential source',
+      () async {
     const reference = 'paused-account-with-active-service-owner';
     const origin = 'https://api.example.test';
-    final credentials = _MemoryCredentials()..values[reference] = 'fixture-active-service-key';
+    final credentials = _MemoryCredentials()
+      ..values[reference] = 'fixture-active-service-key';
     final sourceEntry = ProviderEntry(
       id: 'active-source-entry',
       type: 'asr',
@@ -950,15 +993,18 @@ void main() {
       (await notifier.resolveServiceCredential(
         targetEntry.id,
         target.id,
-      )).key,
+      ))
+          .key,
       'fixture-active-service-key',
     );
   });
 
-  test('LLM account creation waits out a pending service credential save', () async {
+  test('LLM account creation waits out a pending service credential save',
+      () async {
     const reference = 'service-credential-save-in-flight';
     const origin = 'https://api.example.test';
-    final credentials = _MemoryCredentials()..values[reference] = 'fixture-pending-key';
+    final credentials = _MemoryCredentials()
+      ..values[reference] = 'fixture-pending-key';
     SharedPreferences.setMockInitialValues({
       'provider_credential_accounts': jsonEncode({
         reference: {'connectorType': 'openai', 'origin': origin},
@@ -984,7 +1030,8 @@ void main() {
         throwsA(isA<Exception>()),
       );
     } finally {
-      LlmAccountMigrationService.releasePendingServiceCredentialOwner(reference);
+      LlmAccountMigrationService.releasePendingServiceCredentialOwner(
+          reference);
     }
     expect(await runtime.accountManagement.listAccounts(), isEmpty);
   });
@@ -1143,7 +1190,8 @@ void main() {
     );
   });
 
-  test('deleting the LLM owner retains service use and explicit unused removal', () async {
+  test('deleting the LLM owner retains service use and explicit unused removal',
+      () async {
     const reference = 'account-to-service-credential';
     const secret = 'fixture-shared-key';
     final credentials = _MemoryCredentials()..values[reference] = secret;
@@ -1235,7 +1283,8 @@ void main() {
     final deletion = notifier.deleteUnusedCredential(reference);
     await credentials.firstReadReached.future;
 
-    final creation = runtime.accountManagement.createAccountWithCredentialReference(
+    final creation =
+        runtime.accountManagement.createAccountWithCredentialReference(
       account: AiGatewayAccount(
         id: 'racing-linked-account',
         connectorType: 'openai',
@@ -1378,7 +1427,8 @@ void main() {
         }),
       },
     );
-    final account = await runtime.accountManagement.createAccountWithCredentialReference(
+    final account =
+        await runtime.accountManagement.createAccountWithCredentialReference(
       account: AiGatewayAccount(
         id: 'shared-account',
         connectorType: 'openai',

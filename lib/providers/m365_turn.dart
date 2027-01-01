@@ -115,8 +115,7 @@ Stream<AIStreamEvent> decodeM365Turn(
               (message['contentType'] == null ||
                   message['contentType'] == 'Text') &&
               value is String &&
-              value.isNotEmpty)
-            snapshot = value;
+              value.isNotEmpty) snapshot = value;
         }
         String delta;
         if (snapshot != null) {

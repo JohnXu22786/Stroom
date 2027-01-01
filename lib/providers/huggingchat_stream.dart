@@ -72,9 +72,8 @@ Stream<AIStreamEvent> sendHuggingChat(
     final bytes = await send(request);
     try {
       final result = jsonDecode(await bytes.bytesToString());
-      final body = result is Map && result.containsKey('json')
-          ? result['json']
-          : result;
+      final body =
+          result is Map && result.containsKey('json') ? result['json'] : result;
       if (field == 'rootMessageId' && body is Map) {
         final models = [
           for (final key in ['model', 'modelId'])

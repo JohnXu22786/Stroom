@@ -54,19 +54,19 @@ Future<AiGatewayFacade> _gateway(_Credentials credentials) async {
 }
 
 ProviderEntry _entry(String key) => ProviderEntry(
-  id: 'llm',
-  type: 'llm',
-  name: 'LLM',
-  configs: [
-    ProviderConfigItem(
-      id: 'openai-config',
-      providerName: 'OpenAI',
-      host: 'https://api.openai.com/v1',
-      key: key,
-      models: [ModelConfig(name: 'GPT-4o', modelId: 'gpt-4o')],
-    ),
-  ],
-);
+      id: 'llm',
+      type: 'llm',
+      name: 'LLM',
+      configs: [
+        ProviderConfigItem(
+          id: 'openai-config',
+          providerName: 'OpenAI',
+          host: 'https://api.openai.com/v1',
+          key: key,
+          models: [ModelConfig(name: 'GPT-4o', modelId: 'gpt-4o')],
+        ),
+      ],
+    );
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -124,8 +124,8 @@ void main() {
     final externallyUpdated =
         jsonDecode(prefs.getString('provider_entries')!) as List;
     (externallyUpdated.whereType<Map>().singleWhere(
-      (entry) => entry['id'] == 'llm',
-    ))['name'] = 'Changed elsewhere';
+          (entry) => entry['id'] == 'llm',
+        ))['name'] = 'Changed elsewhere';
     await prefs.setString('provider_entries', jsonEncode(externallyUpdated));
     await expectLater(
       first.update('llm', _entry('stale-secret')),

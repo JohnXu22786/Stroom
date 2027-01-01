@@ -67,8 +67,7 @@ image.Image _markedPhoto(bool portrait) {
         p.y >= photo.height - (portrait ? 20 : 15)) {
       continue;
     }
-    final value =
-        40 +
+    final value = 40 +
         (p.x < photo.width ~/ 2 ? 0 : 60) +
         (p.y < photo.height ~/ 2 ? 0 : 120);
     p.setRgb(value, value, value);
@@ -77,10 +76,10 @@ image.Image _markedPhoto(bool portrait) {
 }
 
 List<int> _corners(image.Image photo) => [
-  for (final y in [5, photo.height - 6])
-    for (final x in [5, photo.width - 6])
-      (photo.getPixel(x, y).r / 10).round() * 10,
-];
+      for (final y in [5, photo.height - 6])
+        for (final x in [5, photo.width - 6])
+          (photo.getPixel(x, y).r / 10).round() * 10,
+    ];
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -195,13 +194,13 @@ void main() {
       }
     }
     image.Image frame(int w, int h) => image.decodeImage(
-      applyInlineCameraFrame(
-        image.encodePng(photo),
-        targetAspectRatio: 4 / 3,
-        previewAspectWidth: w,
-        previewAspectHeight: h,
-      ),
-    )!;
+          applyInlineCameraFrame(
+            image.encodePng(photo),
+            targetAspectRatio: 4 / 3,
+            previewAspectWidth: w,
+            previewAspectHeight: h,
+          ),
+        )!;
     final jpeg = image.encodeJpg(photo, quality: 85);
     expect(applyInlineCameraFrame(jpeg, targetAspectRatio: 4 / 3), same(jpeg));
     final native = frame(1280, 960);
@@ -351,15 +350,13 @@ void main() {
       ]) {
         final description = CameraDescription(
           name: 'camera',
-          lensDirection: front
-              ? CameraLensDirection.front
-              : CameraLensDirection.back,
+          lensDirection:
+              front ? CameraLensDirection.front : CameraLensDirection.back,
           sensorOrientation: sensorAngle,
         );
         // Landscape-left corresponds to display rotation 0 on a landscape-native
         // device and 90 on a portrait-native device. Reverse for the front lens.
-        final displayAngle =
-            (sensorAngle % 180 == 0 ? 0 : 90) +
+        final displayAngle = (sensorAngle % 180 == 0 ? 0 : 90) +
             (orientation == DeviceOrientation.landscapeRight ? 180 : 0);
         final raw = image.copyRotate(
           upright,
@@ -1687,68 +1684,70 @@ Widget _cameraHarness({
   ValueNotifier<bool>? previewVisible,
   VoidCallback? onBackgroundTap,
   bool disableAnimations = false,
-}) => MaterialApp(
-  locale: const Locale('en', 'US'),
-  supportedLocales: AppLocalizations.supportedLocales,
-  localizationsDelegates: AppLocalizations.localizationsDelegates,
-  builder: (context, child) => MediaQuery(
-    data: MediaQuery.of(context).copyWith(disableAnimations: disableAnimations),
-    child: child!,
-  ),
-  home: Builder(
-    builder: (context) => Scaffold(
-      body: Column(
-        children: [
-          Expanded(
-            child: Align(
-              alignment: onBackgroundTap == null
-                  ? Alignment.center
-                  : Alignment.topCenter,
-              child: Padding(
-                padding: const EdgeInsets.only(top: 16),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Text('Draft remains here'),
-                    if (onBackgroundTap != null)
-                      TextButton(
-                        key: const ValueKey('underlying-action'),
-                        onPressed: onBackgroundTap,
-                        child: const Text('Underlying action'),
-                      ),
-                  ],
+}) =>
+    MaterialApp(
+      locale: const Locale('en', 'US'),
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context)
+            .copyWith(disableAnimations: disableAnimations),
+        child: child!,
+      ),
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: Column(
+            children: [
+              Expanded(
+                child: Align(
+                  alignment: onBackgroundTap == null
+                      ? Alignment.center
+                      : Alignment.topCenter,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 16),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text('Draft remains here'),
+                        if (onBackgroundTap != null)
+                          TextButton(
+                            key: const ValueKey('underlying-action'),
+                            onPressed: onBackgroundTap,
+                            child: const Text('Underlying action'),
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
-            ),
+              SizedBox(
+                key: originKey,
+                width: 120,
+                height: 52,
+                child: TextButton(
+                  key: const ValueKey('open-camera'),
+                  onPressed: () => onOpen(context),
+                  child: const Text('Open'),
+                ),
+              ),
+            ],
           ),
-          SizedBox(
-            key: originKey,
-            width: 120,
-            height: 52,
-            child: TextButton(
-              key: const ValueKey('open-camera'),
-              onPressed: () => onOpen(context),
-              child: const Text('Open'),
-            ),
-          ),
-        ],
+          bottomNavigationBar: previewVisible == null
+              ? const SizedBox(height: 12)
+              : ValueListenableBuilder<bool>(
+                  valueListenable: previewVisible,
+                  builder: (context, visible, _) => visible
+                      ? SizedBox(
+                          key: destinationKey,
+                          width: 56,
+                          height: 60,
+                          child: const ColoredBox(color: Colors.blue),
+                        )
+                      : const SizedBox(height: 12),
+                ),
+        ),
       ),
-      bottomNavigationBar: previewVisible == null
-          ? const SizedBox(height: 12)
-          : ValueListenableBuilder<bool>(
-              valueListenable: previewVisible,
-              builder: (context, visible, _) => visible
-                  ? SizedBox(
-                      key: destinationKey,
-                      width: 56,
-                      height: 60,
-                      child: const ColoredBox(color: Colors.blue),
-                    )
-                  : const SizedBox(height: 12),
-            ),
-    ),
-  ),
-);
+    );
 
 class _FakeCameraSession implements InlineCameraSession {
   _FakeCameraSession({

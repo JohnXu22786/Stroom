@@ -184,9 +184,8 @@ class SkillLibrary {
   }
 
   Future<LocalSkill> duplicate(String id, {String? name}) async {
-    final original = (await list())
-        .where((skill) => skill.id == id)
-        .firstOrNull;
+    final original =
+        (await list()).where((skill) => skill.id == id).firstOrNull;
     if (original == null) throw StateError('Skill not found: $id');
     final baseName = name?.trim().isNotEmpty == true
         ? name!.trim()
@@ -368,9 +367,9 @@ class SkillLibrary {
     if (!saved || prefs.getString(_storageKey) != nextRaw) {
       final restored = previous == null
           ? await prefs.remove(_storageKey) &&
-                prefs.getString(_storageKey) == null
+              prefs.getString(_storageKey) == null
           : await prefs.setString(_storageKey, previous) &&
-                prefs.getString(_storageKey) == previous;
+              prefs.getString(_storageKey) == previous;
       if (!restored) {
         throw StateError(
           'Saving failed and the previous library could not be restored; a backup remains available.',

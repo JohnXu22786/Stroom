@@ -103,7 +103,8 @@ void main() {
     );
   });
 
-  Future<void> confirmPhoto(WidgetTester tester, {bool cancel = false, bool back = false}) async {
+  Future<void> confirmPhoto(WidgetTester tester,
+      {bool cancel = false, bool back = false}) async {
     final export = Completer<void>();
     if (cancel) {
       InlineCameraCapture.beforeExportForTesting = () => export.future;
@@ -212,7 +213,8 @@ void main() {
         await tester.binding.handlePopRoute();
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
-        expect(find.byKey(const ValueKey('inline-camera-overlay-surface')), findsOneWidget);
+        expect(find.byKey(const ValueKey('inline-camera-overlay-surface')),
+            findsOneWidget);
       } else {
         await tester.tap(remove);
       }
@@ -222,7 +224,8 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       expect(cameraPreview, findsNothing);
-      expect(find.byKey(const ValueKey('inline-camera-overlay-surface')), findsNothing);
+      expect(find.byKey(const ValueKey('inline-camera-overlay-surface')),
+          findsNothing);
       return;
     }
     final handoffBytes = (tester

@@ -179,7 +179,8 @@ void main() {
       expect((saved.single as Map)['id'], 'second');
     });
 
-    test('teardown draft keeps serialized text, refs, and attachment', () async {
+    test('teardown draft keeps serialized text, refs, and attachment',
+        () async {
       const conversationId = 'teardown-draft';
       SharedPreferences.setMockInitialValues({
         'conversations': jsonEncode([
@@ -243,7 +244,8 @@ void main() {
       expect(restored.draftText, 'typing @person');
       expect(restored.draftInlineReferences.single.toMap(), reference.toMap());
       expect(restored.draftAttachments.single.id, attachment.id);
-      expect(restored.draftAttachments.single.storagePath, attachment.storagePath);
+      expect(
+          restored.draftAttachments.single.storagePath, attachment.storagePath);
     });
 
     test('newer draft mutation supersedes staged teardown text', () async {
@@ -557,7 +559,8 @@ void main() {
       expect(expiresAt, persistedExpiry);
     });
 
-    test('a current temporary state is restored without resetting its deadline', () {
+    test('a current temporary state is restored without resetting its deadline',
+        () {
       final conversationMap = <String, dynamic>{'id': 'c1'};
       final startedAt = DateTime.parse('2026-10-03T11:30:00.000');
 
@@ -573,7 +576,8 @@ void main() {
       expect(conversationMap, isNot(contains('temporaryExpiresAt')));
     });
 
-    test('a new temporary conversation is restored without a send-time timer', () {
+    test('a new temporary conversation is restored without a send-time timer',
+        () {
       final conversationMap = <String, dynamic>{'id': 'c1'};
       final startedAt = DateTime.parse('2026-10-03T11:30:00.000');
 

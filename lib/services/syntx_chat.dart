@@ -79,7 +79,8 @@ Future<Map<String, ({String label, String aiName})>> listSyntxModels(
     rethrow;
   } catch (error) {
     check();
-    if (error is DioException && error.response?.statusCode == 401 &&
+    if (error is DioException &&
+        error.response?.statusCode == 401 &&
         error.requestOptions.uri.origin == 'https://api.syntx.ai') {
       throw const LlmConnectorAuthenticationRequired();
     }
@@ -212,7 +213,8 @@ Stream<AIStreamEvent> sendSyntx({
     rethrow;
   } catch (error) {
     check();
-    if (error is DioException && error.response?.statusCode == 401 &&
+    if (error is DioException &&
+        error.response?.statusCode == 401 &&
         error.requestOptions.uri.origin == 'https://api.syntx.ai') {
       throw const LlmConnectorAuthenticationRequired();
     }

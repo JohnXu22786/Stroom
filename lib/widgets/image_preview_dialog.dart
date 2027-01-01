@@ -31,9 +31,9 @@ Future<int?> _initialDecodeWidth(BuildContext context, Uint8List bytes) async {
     return imageExtent <= extent
         ? descriptor.width
         : (descriptor.width * extent / imageExtent).round().clamp(
-            1,
-            descriptor.width,
-          );
+              1,
+              descriptor.width,
+            );
   } catch (_) {
     return null;
   } finally {
@@ -54,34 +54,31 @@ Future<Uint8List?> previewAndEditImage(
   final reducedMotion = MediaQuery.disableAnimationsOf(context);
   final initialDecodeWidth =
       fileName.toLowerCase().endsWith('.svg') || sourceImage != null
-      ? null
-      : await _initialDecodeWidth(context, imageBytes);
+          ? null
+          : await _initialDecodeWidth(context, imageBytes);
   if (!context.mounted) return null;
-  final action = await Navigator.of(context, rootNavigator: true)
-      .push<ImageEditAction>(
-        PageRouteBuilder<ImageEditAction>(
-          opaque: true,
-          barrierDismissible: true,
-          barrierColor: Colors.black87,
-          barrierLabel: MaterialLocalizations.of(context)
-              .modalBarrierDismissLabel,
-          transitionDuration: reducedMotion
-              ? Duration.zero
-              : const Duration(milliseconds: 300),
-          reverseTransitionDuration: reducedMotion
-              ? Duration.zero
-              : const Duration(milliseconds: 260),
-          pageBuilder: (_, _, _) => ImagePreviewDialog(
-            imageData: imageBytes,
-            sourceImage: sourceImage,
-            initialDecodeWidth: initialDecodeWidth,
-            fileName: fileName,
-            sourceHeroTag: sourceHeroTag,
-          ),
-          transitionsBuilder: (_, animation, _, child) =>
-              FadeTransition(opacity: animation, child: child),
-        ),
-      );
+  final action =
+      await Navigator.of(context, rootNavigator: true).push<ImageEditAction>(
+    PageRouteBuilder<ImageEditAction>(
+      opaque: true,
+      barrierDismissible: true,
+      barrierColor: Colors.black87,
+      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+      transitionDuration:
+          reducedMotion ? Duration.zero : const Duration(milliseconds: 300),
+      reverseTransitionDuration:
+          reducedMotion ? Duration.zero : const Duration(milliseconds: 260),
+      pageBuilder: (_, _, _) => ImagePreviewDialog(
+        imageData: imageBytes,
+        sourceImage: sourceImage,
+        initialDecodeWidth: initialDecodeWidth,
+        fileName: fileName,
+        sourceHeroTag: sourceHeroTag,
+      ),
+      transitionsBuilder: (_, animation, _, child) =>
+          FadeTransition(opacity: animation, child: child),
+    ),
+  );
   if (action == null || !context.mounted) return null;
 
   final result = await openImageEditor(
@@ -365,9 +362,9 @@ class _ImagePreviewDialogState extends State<ImagePreviewDialog> {
     final data = _isSvg
         ? (originalReady ? widget.imageData : widget.sourceImage)
         : (originalReady
-              ? widget.imageData
-              : (widget.sourceImage ??
-                    (_decodeWidth == null ? null : widget.imageData)));
+            ? widget.imageData
+            : (widget.sourceImage ??
+                (_decodeWidth == null ? null : widget.imageData)));
     if (data == null || data.isEmpty) {
       return _originalFailed
           ? Center(
@@ -420,8 +417,8 @@ class _ImagePreviewDialogState extends State<ImagePreviewDialog> {
     final ImageProvider<Object> provider = _fullResolution
         ? MemoryImage(widget.imageData!) as ImageProvider<Object>
         : boundedOriginalReady && _decodeWidth != null
-        ? ResizeImage(MemoryImage(data), width: _decodeWidth!)
-        : MemoryImage(data) as ImageProvider<Object>;
+            ? ResizeImage(MemoryImage(data), width: _decodeWidth!)
+            : MemoryImage(data) as ImageProvider<Object>;
     return GestureDetector(
       onDoubleTap: _onDoubleTap,
       child: InteractiveViewer(

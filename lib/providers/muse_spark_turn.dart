@@ -15,13 +15,13 @@ Future<String> decodeMuseSparkTurn(
     }
     switch (event) {
       case {
-        'type': 'full',
-        'response': {
-          'sections': [
-            {'view_model': {'primitive': {'text': final String text}}},
-          ],
-        },
-      }:
+          'type': 'full',
+          'response': {
+            'sections': [
+              {'view_model': {'primitive': {'text': final String text}}},
+            ],
+          },
+        }:
         if (event['response']['error'] != null ||
             event['response']['errors'] != null) {
           throw StateError('Meta AI response failed');
@@ -35,11 +35,12 @@ Future<String> decodeMuseSparkTurn(
           ..write(text);
       case {'type': 'patch', 'operations': final List operations}:
         for (final op in operations) {
-          if (op case {
-            'op': 'delta',
-            'path': path,
-            'value': final String text,
-          }) {
+          if (op
+              case {
+                'op': 'delta',
+                'path': path,
+                'value': final String text,
+              }) {
             remaining -= text.length;
             if (remaining < 0) {
               throw StateError('Meta AI response too large');

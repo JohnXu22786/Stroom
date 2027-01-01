@@ -308,7 +308,7 @@ abstract final class DeepSeekChatRequest {
       'thinking_enabled': _thinkingEnabled(body),
       'search_enabled':
           (body['search_enabled'] ?? body['search'] ?? body['web_search']) ==
-          true,
+              true,
     };
   }
 }

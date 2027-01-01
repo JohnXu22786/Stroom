@@ -21,10 +21,11 @@ class DeepSeekFragmentStream {
       yield* _fragments(response['fragments']);
     } else if (path == 'response' && value is List) {
       for (final entry in value) {
-        if (entry case {
-          'p': 'response',
-          'v': {'thinking_enabled': bool mode},
-        }) {
+        if (entry
+            case {
+              'p': 'response',
+              'v': {'thinking_enabled': bool mode},
+            }) {
           _active = true;
           _acceptContent = true;
           _thinking = mode;

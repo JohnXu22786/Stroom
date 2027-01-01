@@ -32,7 +32,7 @@ class _MediaEntriesNotifier extends ProviderEntriesNotifier {
   final List<ProviderConfigItem> addedConfigs = [];
   final List<ProviderConfigItem> savedCredentials = [];
   final List<({ProviderConfigItem config, String reference, bool create})>
-  linkedCredentials = [];
+      linkedCredentials = [];
   final List<({String entryId, String configId, String secret})> rotations = [];
   String? revealedSecret;
 
@@ -55,13 +55,15 @@ class _MediaEntriesNotifier extends ProviderEntriesNotifier {
 
   @override
   Future<List<ProviderCredentialCandidate>>
-  eligibleServiceCredentialCandidates({
+      eligibleServiceCredentialCandidates({
     required String entryId,
     required ProviderConfigItem target,
     required String targetConnectorType,
-  }) async => candidates
-      .where((candidate) => candidate.connectorType == targetConnectorType)
-      .toList();
+  }) async =>
+          candidates
+              .where(
+                  (candidate) => candidate.connectorType == targetConnectorType)
+              .toList();
 
   @override
   Future<ProviderConfigItem> addServiceCredential({
@@ -180,8 +182,8 @@ class _MediaEntriesNotifier extends ProviderEntriesNotifier {
     String entryId,
     String configId,
   ) async {
-    final config = _entry(entryId).configs
-        .singleWhere((item) => item.id == configId);
+    final config =
+        _entry(entryId).configs.singleWhere((item) => item.id == configId);
     return config.copy()..key = revealedSecret ?? 'stored-secret';
   }
 
@@ -192,7 +194,8 @@ class _MediaEntriesNotifier extends ProviderEntriesNotifier {
     required ProviderCredentialCandidate candidate,
     required String targetConnectorType,
     bool allowDifferentOrigin = false,
-  }) async => revealedSecret ?? 'candidate-secret';
+  }) async =>
+      revealedSecret ?? 'candidate-secret';
 
   @override
   Future<void> rotateServiceCredential({
@@ -206,47 +209,49 @@ class _MediaEntriesNotifier extends ProviderEntriesNotifier {
 }
 
 Widget _app(_MediaEntriesNotifier notifier) => ProviderScope(
-  overrides: [providerEntriesProvider.overrideWith((ref) => notifier)],
-  child: MaterialApp(
-    locale: const Locale('zh'),
-    supportedLocales: AppLocalizations.supportedLocales,
-    localizationsDelegates: AppLocalizations.localizationsDelegates,
-    theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue)),
-    home: const ProviderConfigPage(entryId: 'media-entry'),
-  ),
-);
+      overrides: [providerEntriesProvider.overrideWith((ref) => notifier)],
+      child: MaterialApp(
+        locale: const Locale('zh'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        theme: ThemeData(
+            colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue)),
+        home: const ProviderConfigPage(entryId: 'media-entry'),
+      ),
+    );
 
 Widget _editorApp(
   _MediaEntriesNotifier notifier, {
   required String providerType,
   String? configId,
   MediaProviderPreset? preset,
-}) => ProviderScope(
-  overrides: [providerEntriesProvider.overrideWith((ref) => notifier)],
-  child: MaterialApp(
-    locale: const Locale('zh'),
-    supportedLocales: AppLocalizations.supportedLocales,
-    localizationsDelegates: AppLocalizations.localizationsDelegates,
-    theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue)),
-    home: MediaProviderConfigEditorPage(
-      entryId: 'media-entry',
-      providerType: providerType,
-      configId: configId,
-      preset:
-          preset ??
-          (configId == null
-              ? MediaProviderPreset(
-                  id: 'openai-api',
-                  name: 'OpenAI',
-                  host:
-                      'https://api.openai.com${mediaModuleEndpointPath(providerType)}',
-                  endpointType: 'openai',
-                  credentialConnector: 'openai-api',
-                )
-              : null),
-    ),
-  ),
-);
+}) =>
+    ProviderScope(
+      overrides: [providerEntriesProvider.overrideWith((ref) => notifier)],
+      child: MaterialApp(
+        locale: const Locale('zh'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        theme: ThemeData(
+            colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue)),
+        home: MediaProviderConfigEditorPage(
+          entryId: 'media-entry',
+          providerType: providerType,
+          configId: configId,
+          preset: preset ??
+              (configId == null
+                  ? MediaProviderPreset(
+                      id: 'openai-api',
+                      name: 'OpenAI',
+                      host:
+                          'https://api.openai.com${mediaModuleEndpointPath(providerType)}',
+                      endpointType: 'openai',
+                      credentialConnector: 'openai-api',
+                    )
+                  : null),
+        ),
+      ),
+    );
 
 Future<void> _openOfficialForm(WidgetTester tester) async {
   await tester.tap(find.byIcon(Icons.add));
@@ -323,7 +328,8 @@ void main() {
     });
   }
 
-  testWidgets('OCR edit preserves the declared Responses protocol', (tester) async {
+  testWidgets('OCR edit preserves the declared Responses protocol',
+      (tester) async {
     _setPortraitViewport(tester);
     final notifier = _MediaEntriesNotifier(
       type: 'ocr',
@@ -352,7 +358,8 @@ void main() {
     await tester.tap(find.text(l10n.mediaProviderAdvancedSettings));
     await tester.pumpAndSettle();
     expect(find.byType(Dialog), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, l10n.mermaidSaveButton).last);
+    await tester
+        .tap(find.widgetWithText(FilledButton, l10n.mermaidSaveButton).last);
     await tester.pumpAndSettle();
     expect(find.byType(Dialog), findsNothing);
     await tester.tap(find.widgetWithText(FilledButton, l10n.mermaidSaveButton));
@@ -625,10 +632,12 @@ void main() {
     expect(keyField.controller?.text, '••••••••');
     expect(find.text('stored-secret', skipOffstage: false), findsNothing);
     final editorScrollable = tester.state<ScrollableState>(
-      find.descendant(
-        of: find.byType(MediaProviderConfigEditorPage, skipOffstage: false),
-        matching: find.byType(Scrollable, skipOffstage: false),
-      ).first,
+      find
+          .descendant(
+            of: find.byType(MediaProviderConfigEditorPage, skipOffstage: false),
+            matching: find.byType(Scrollable, skipOffstage: false),
+          )
+          .first,
     );
     editorScrollable.position.jumpTo(editorScrollable.position.maxScrollExtent);
     await tester.pumpAndSettle();

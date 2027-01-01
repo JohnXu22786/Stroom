@@ -4,8 +4,7 @@ String poeWebText(Object? response, {required String completedState}) {
   if (response
       case {
         'data': {'chatWithBot': {'text': String text, 'state': String state}},
-      }
-      when completedState.trim().isNotEmpty && state == completedState) {
+      } when completedState.trim().isNotEmpty && state == completedState) {
     final errors = response['errors'];
     if ((errors == null || errors is List && errors.isEmpty) &&
         response['error'] == null &&

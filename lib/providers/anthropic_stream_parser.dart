@@ -41,7 +41,8 @@ List<AIStreamEvent> processAnthropicStreamData(
       final block = data['content_block'] as Map<String, dynamic>?;
       if (block == null) break;
       final blockType = block['type'];
-      if (blockType == 'text' && block['text'] is String &&
+      if (blockType == 'text' &&
+          block['text'] is String &&
           (block['text'] as String).isNotEmpty) {
         events.add(AIStreamEvent(block['text'] as String));
       } else if (blockType == 'tool_use') {

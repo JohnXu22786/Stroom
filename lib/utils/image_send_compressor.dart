@@ -65,11 +65,11 @@ const List<int> _jpegQualitySteps = [95, 90, 85, 80];
 /// the decoder's 1/2, 1/4, or 1/8 scale; other formats are rejected above it.
 // Leave modest headroom for common 12.2MP phone photos (4032×3024), which
 // should not take the old 1/2-resolution decoder cliff.
-const int _maxDecodedImagePixels = 12_600_000;
+const int _maxDecodedImagePixels = 12600000;
 const int _maxResizeAttempts = 5;
 
 final Map<({int maxBytes, Object content}), Future<ImageCompressionResult>>
-_inFlightCompressions = {};
+    _inFlightCompressions = {};
 
 /// 将 [input] 压缩到不超过 [maxBytes]。
 ///

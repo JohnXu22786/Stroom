@@ -43,11 +43,12 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
   /// serialized `@name` text stays the same.
   String _draftInlineReferenceSignature([
     List<InlineMessageReference>? references,
-  ]) => jsonEncode(
-    (references ?? _draftInlineReferenceSnapshot)
-        .map((reference) => reference.toMap())
-        .toList(),
-  );
+  ]) =>
+      jsonEncode(
+        (references ?? _draftInlineReferenceSnapshot)
+            .map((reference) => reference.toMap())
+            .toList(),
+      );
 
   /// 生成待保存的附件草稿快照（深拷贝，与 pending 列表无引用共享）。
   ///
@@ -89,8 +90,7 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
     final referenceSignature = _draftInlineReferenceSignature(references);
     final attachments = _draftAttachmentSnapshot(w);
     final attachmentSignature = _draftAttSignature(attachments);
-    final isDirty =
-        _lastDraftInMemory != _serializedEditorText ||
+    final isDirty = _lastDraftInMemory != _serializedEditorText ||
         _lastDraftInMemoryAttSignature.toString() !=
             attachmentSignature.toString() ||
         _lastDraftInMemoryInlineReferenceSignature != referenceSignature;
@@ -370,8 +370,7 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
   }
 
   void _trackDraftComposition() {
-    final composing =
-        _textController.value.composing.isValid &&
+    final composing = _textController.value.composing.isValid &&
         !_textController.value.composing.isCollapsed;
     if (!_wasDraftComposing && composing) {
       _draftTimer?.cancel();
@@ -566,8 +565,7 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
     if (widget.canSubmit?.call() == false) return;
     if (_savingImages.isNotEmpty ||
         _pendingAttachmentImports.isNotEmpty ||
-        _cameraCapturePreview != null)
-      return;
+        _cameraCapturePreview != null) return;
     if (text.trim().isEmpty && _pendingAttachments.isEmpty) return;
     if (_pendingAttachments.any((a) => a.missingOriginal)) {
       final s = AppLocalizations.of(context)!;
@@ -651,9 +649,12 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
                 List.unmodifiable(_selectedToolNames),
                 _inlineReferenceSnapshot,
               )
-            : await widget.onSendWithSkillIds!(text.trim(), [
-                ..._pendingAttachments,
-              ], List.unmodifiable(_selectedSkillIds));
+            : await widget.onSendWithSkillIds!(
+                text.trim(),
+                [
+                  ..._pendingAttachments,
+                ],
+                List.unmodifiable(_selectedSkillIds));
       } catch (_) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -687,14 +688,12 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
     final convId = widget.conversationId;
     if (convId != null) {
       _cancelDraftSaveTimers();
-      ref
-          .read(conversationsProvider.notifier)
-          .saveDraft(
-            convId,
-            '',
-            draftAttachments: const [],
-            draftInlineReferences: const [],
-          );
+      ref.read(conversationsProvider.notifier).saveDraft(
+        convId,
+        '',
+        draftAttachments: const [],
+        draftInlineReferences: const [],
+      );
       _lastDraftInMemory = '';
       _lastDraftInMemoryAttSignature = const [];
       _lastDraftInMemoryInlineReferenceSignature = '[]';
@@ -880,12 +879,11 @@ class _FullscreenComposerEditorDialogState
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final media = MediaQuery.of(context);
-    final availableHeight =
-        (media.size.height -
-                media.viewInsets.bottom -
-                media.padding.vertical -
-                16)
-            .clamp(0.0, 640.0);
+    final availableHeight = (media.size.height -
+            media.viewInsets.bottom -
+            media.padding.vertical -
+            16)
+        .clamp(0.0, 640.0);
     Widget editorField({required bool expands, required double padding}) =>
         TextField(
           controller: _editingController,
@@ -913,12 +911,10 @@ class _FullscreenComposerEditorDialogState
           builder: (context, constraints) {
             final compact = constraints.maxHeight < 240;
             final textScale = MediaQuery.textScalerOf(context).scale(18) / 18;
-            final ultraCompact =
-                constraints.maxHeight < 112 ||
+            final ultraCompact = constraints.maxHeight < 112 ||
                 (constraints.maxHeight < 320 && textScale > 1.3);
-            final ultraCompactFieldHeight = (64 * textScale)
-                .clamp(64.0, 192.0)
-                .toDouble();
+            final ultraCompactFieldHeight =
+                (64 * textScale).clamp(64.0, 192.0).toDouble();
             final header = Row(
               children: [
                 Expanded(
@@ -966,8 +962,8 @@ class _FullscreenComposerEditorDialogState
                           ultraCompact
                               ? 28
                               : compact
-                              ? 36
-                              : 40,
+                                  ? 36
+                                  : 40,
                         ),
                         padding: EdgeInsets.symmetric(
                           horizontal: compact ? 12 : 16,
@@ -1007,8 +1003,8 @@ class _FullscreenComposerEditorDialogState
                             ultraCompact
                                 ? 28
                                 : compact
-                                ? 36
-                                : 40,
+                                    ? 36
+                                    : 40,
                           ),
                           padding: EdgeInsets.symmetric(
                             horizontal: compact ? 12 : 16,
@@ -1026,28 +1022,27 @@ class _FullscreenComposerEditorDialogState
                         ),
                         onPressed:
                             snapshot.connectionState == ConnectionState.waiting
-                            ? null
-                            : _send,
+                                ? null
+                                : _send,
                       ),
                     ),
             );
             final verticalGap = ultraCompact
                 ? 2.0
                 : compact
-                ? 4.0
-                : 12.0;
+                    ? 4.0
+                    : 12.0;
             final content = Padding(
               padding: EdgeInsets.all(
                 ultraCompact
                     ? 2
                     : compact
-                    ? 8
-                    : 16,
+                        ? 8
+                        : 16,
               ),
               child: Column(
-                mainAxisSize: ultraCompact
-                    ? MainAxisSize.min
-                    : MainAxisSize.max,
+                mainAxisSize:
+                    ultraCompact ? MainAxisSize.min : MainAxisSize.max,
                 children: [
                   header,
                   SizedBox(height: verticalGap),

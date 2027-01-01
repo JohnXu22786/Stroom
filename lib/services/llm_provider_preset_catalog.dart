@@ -77,7 +77,8 @@ class LlmProviderPreset {
             normalized == 'https://api.mistral.ai/v1/chat/completions')) {
       return true;
     }
-    return normalized == baseUrl.replaceFirst(RegExp(r'/chat/completions$'), '') ||
+    return normalized ==
+            baseUrl.replaceFirst(RegExp(r'/chat/completions$'), '') ||
         protocolRoutes.values.any((route) => route.endpoint == normalized);
   }
 
@@ -85,8 +86,7 @@ class LlmProviderPreset {
   Map<String, dynamic> applyToEndpointConfig(Map<String, dynamic> existing) {
     final configuredProtocol = existing['apiProtocol'];
     final existingBase = existing['baseUrl'];
-    final keepEndpoint =
-        existing['providerPresetId'] == id &&
+    final keepEndpoint = existing['providerPresetId'] == id &&
         _featuredRoutes.containsKey(id) &&
         existingBase is String &&
         existingBase.trim().isNotEmpty;
@@ -259,8 +259,19 @@ const llmAccountShortcutPresets = <String, LlmProviderPreset>{
 
 // Picker IDs only. Keep manual session imports distinct from OAuth and API keys.
 const manualWebsiteImports = {
-  'copilot-web', 'chatplayground', 'venice-web', 'adapta-web', 'promptql', 'syntx', 'twinmind',
-  'muse-spark-web', 'inner-ai', 't3-web', 'huggingchat', 'notion-web', 'hyperagent',
+  'copilot-web',
+  'chatplayground',
+  'venice-web',
+  'adapta-web',
+  'promptql',
+  'syntx',
+  'twinmind',
+  'muse-spark-web',
+  'inner-ai',
+  't3-web',
+  'huggingchat',
+  'notion-web',
+  'hyperagent',
 };
 
 // OmniRoute d1ba822, src/shared/constants/providers/web-cookie*.ts.
@@ -306,19 +317,37 @@ const omniRouteWebAliases = {
 
 // OmniRoute b677395d registry. Keep upstream account selection explicit.
 const pairedGatewayRoutes = {
-  'deepseek-gateway': (name: 'DeepSeek', provider: 'deepseek-web', alias: 'ds-web'),
+  'deepseek-gateway': (
+    name: 'DeepSeek',
+    provider: 'deepseek-web',
+    alias: 'ds-web'
+  ),
   'megabrain-gateway': (name: 'MegaBrain', provider: 'megabrain', alias: 'mb'),
-  'mistral-vibe-gateway': (name: 'Mistral Vibe', provider: 'mistral-vibe', alias: 'mvibe'),
-  'minimax-code-gateway': (name: 'MiniMax Code', provider: 'minimax-code', alias: 'mmcode'),
+  'mistral-vibe-gateway': (
+    name: 'Mistral Vibe',
+    provider: 'mistral-vibe',
+    alias: 'mvibe'
+  ),
+  'minimax-code-gateway': (
+    name: 'MiniMax Code',
+    provider: 'minimax-code',
+    alias: 'mmcode'
+  ),
   'qwenwork-gateway': (name: 'QwenWork', provider: 'qwenwork', alias: 'qww'),
-  'qwenwork-enterprise-gateway': (name: 'QwenWork Enterprise', provider: 'qwenwork-enterprise', alias: 'qwwe'),
+  'qwenwork-enterprise-gateway': (
+    name: 'QwenWork Enterprise',
+    provider: 'qwenwork-enterprise',
+    alias: 'qwwe'
+  ),
   'freebuff-gateway': (name: 'Freebuff', provider: 'freebuff', alias: 'fb'),
   'inf-code-gateway': (name: 'Inf Code', provider: 'inf-code', alias: 'infc'),
   'codex-gateway': (name: 'Codex', provider: 'codex', alias: 'cx'),
 };
 
 final subscriptionGateways = Set.unmodifiable({
-  'claude-gateway', 'gemini-gateway', ...pairedGatewayRoutes.keys,
+  'claude-gateway',
+  'gemini-gateway',
+  ...pairedGatewayRoutes.keys,
 });
 
 bool isGatewayPreset(Object? id) =>
@@ -341,8 +370,10 @@ bool _matchesGateway(Object? preset, String id, Object? owner) {
   if (route != null) {
     if (slash <= 0) return false;
     final prefix = id.substring(0, slash);
-    bool accepts(Object? value) => value == route.provider || value == route.alias;
-    return accepts(prefix) && (owner == null || accepts(owner)) &&
+    bool accepts(Object? value) =>
+        value == route.provider || value == route.alias;
+    return accepts(prefix) &&
+        (owner == null || accepts(owner)) &&
         id.substring(slash + 1).split('/').every((segment) =>
             RegExp(r'^[a-zA-Z0-9_][a-zA-Z0-9._:+-]*$').hasMatch(segment));
   }
@@ -358,8 +389,8 @@ bool _matchesGateway(Object? preset, String id, Object? owner) {
     return id.startsWith('$family-') &&
         id.length > family.length + 1 &&
         (claude
-            ? const {null, 'claude', 'anthropic'}
-            : const {null, 'gemini', 'google', 'gemini-cli', 'antigravity'})
+                ? const {null, 'claude', 'anthropic'}
+                : const {null, 'gemini', 'google', 'gemini-cli', 'antigravity'})
             .contains(owner);
   }
   final prefix = id.substring(0, slash);
@@ -373,7 +404,8 @@ bool _matchesGateway(Object? preset, String id, Object? owner) {
   return matches(const {'gemini-web', 'gweb'}) &&
           RegExp(r'^(gemini|flash|pro|thinking)(-.+|$)').hasMatch(model) ||
       matches(const {'antigravity', 'agy'}) &&
-          model.startsWith('gemini-') && model.length > 'gemini-'.length;
+          model.startsWith('gemini-') &&
+          model.length > 'gemini-'.length;
 }
 
 bool isOmniRouteChatModel(String id, Map<String, dynamic> row,
@@ -383,7 +415,8 @@ bool isOmniRouteChatModel(String id, Map<String, dynamic> row,
   return _matchesGateway(preset, id, row['owned_by']) &&
       row['supported_in_api'] != false &&
       !(capabilities is Map &&
-          (capabilities['chat'] == false || capabilities['streaming'] == false)) &&
+          (capabilities['chat'] == false ||
+              capabilities['streaming'] == false)) &&
       const {null, 'chat', 'llm', 'text'}.contains(row['type']) &&
       (endpoints == null || endpoints is List && endpoints.contains('chat'));
 }

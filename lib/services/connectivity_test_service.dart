@@ -62,26 +62,28 @@ class ConnectivityTestService {
           localizations,
         );
       }
-      final basePath = endpoint.path
-          .replaceFirst(RegExp(r'/+$'), '')
-          .replaceFirst(
-            RegExp(r'/(?:audio/(?:speech|transcriptions)|chat/completions|responses|models)$'),
-            '',
-          );
+      final basePath =
+          endpoint.path.replaceFirst(RegExp(r'/+$'), '').replaceFirst(
+                RegExp(
+                    r'/(?:audio/(?:speech|transcriptions)|chat/completions|responses|models)$'),
+                '',
+              );
       final url = Uri(
         scheme: endpoint.scheme,
         host: endpoint.host,
         port: endpoint.hasPort ? endpoint.port : null,
         path: basePath.isEmpty ? '/v1/models' : '$basePath/models',
       );
-      final response = await (dio ?? Dio(
-        BaseOptions(
-          connectTimeout: const Duration(seconds: 12),
-          receiveTimeout: const Duration(seconds: 20),
-          sendTimeout: const Duration(seconds: 12),
-          followRedirects: false,
-        ),
-      )).getUri<dynamic>(
+      final response = await (dio ??
+              Dio(
+                BaseOptions(
+                  connectTimeout: const Duration(seconds: 12),
+                  receiveTimeout: const Duration(seconds: 20),
+                  sendTimeout: const Duration(seconds: 12),
+                  followRedirects: false,
+                ),
+              ))
+          .getUri<dynamic>(
         url,
         options: Options(
           followRedirects: false,

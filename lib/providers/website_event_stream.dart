@@ -52,9 +52,8 @@ enum WebsiteEventStream {
             break;
           }
           final frame = _checked(jsonDecode(data));
-          final payload = frame['data'] is Map
-              ? _checked(frame['data'])
-              : frame;
+          final payload =
+              frame['data'] is Map ? _checked(frame['data']) : frame;
           final patches = frame['patch_op'] ?? payload['patch_op'] ?? const [];
           if (patches is! List) throw StateError('Invalid Doubao patches');
           for (final part in [
@@ -125,8 +124,7 @@ enum WebsiteEventStream {
             answered |= !reasoning && text.trim().isNotEmpty;
             yield AIStreamEvent(text, isReasoning: reasoning);
           }
-          done =
-              body['done'] == true ||
+          done = body['done'] == true ||
               phase == 'done' ||
               phase == 'finish' ||
               frame['type'] == 'chat:completion:finish';
@@ -136,8 +134,8 @@ enum WebsiteEventStream {
           final prefix = this == arenaA
               ? 'a'
               : this == arenaB
-              ? 'b'
-              : '';
+                  ? 'b'
+                  : '';
           final code = match[2];
           if (match[1] != prefix && match[1] != '') continue;
           if (code == '3') throw StateError('Arena request failed');
@@ -159,8 +157,8 @@ enum WebsiteEventStream {
             final reasoning = code == 'g';
             final text = value is Map
                 ? ((reasoning ? value['thinking'] : null) ??
-                      value['text'] ??
-                      value['textDelta'])
+                    value['text'] ??
+                    value['textDelta'])
                 : value;
             if (text is! String) throw StateError('Invalid Arena text');
             answered |= !reasoning && text.trim().isNotEmpty;

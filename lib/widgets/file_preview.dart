@@ -109,8 +109,8 @@ class FilePreviewChip extends StatelessWidget {
                   const SizedBox(width: 4),
                   IconButton(
                     visualDensity: VisualDensity.compact,
-                    tooltip: MaterialLocalizations.of(context)
-                        .deleteButtonTooltip,
+                    tooltip:
+                        MaterialLocalizations.of(context).deleteButtonTooltip,
                     onPressed: onRemove,
                     icon: Icon(Icons.close, color: cs.onSurfaceVariant),
                   ),
@@ -125,9 +125,8 @@ class FilePreviewChip extends StatelessWidget {
 
   Widget _imagePreview() {
     final preview = ChatThumbnailPreview(
-      identity: attachment.hash.isNotEmpty
-          ? attachment.hash
-          : attachment.storagePath,
+      identity:
+          attachment.hash.isNotEmpty ? attachment.hash : attachment.storagePath,
       bytes: imageBytes,
       size: 256,
       immediate: immediateImage,

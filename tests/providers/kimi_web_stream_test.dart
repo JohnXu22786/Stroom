@@ -13,12 +13,12 @@ List<int> frame(Map<String, Object> value, {int flags = 0}) {
 }
 
 List<int> delta(String kind, String text, {bool append = false}) => frame({
-  'op': append ? 'append' : 'set',
-  'mask': 'block.$kind${append ? '.content' : ''}',
-  'block': {
-    kind: {'content': text},
-  },
-});
+      'op': append ? 'append' : 'set',
+      'mask': 'block.$kind${append ? '.content' : ''}',
+      'block': {
+        kind: {'content': text},
+      },
+    });
 
 void main() {
   final answer = delta('text', '你好');
