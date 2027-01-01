@@ -52,7 +52,8 @@ Future<Uint8List?> previewAndEditImage(
   VoidCallback? onSaving,
 }) async {
   final reducedMotion = MediaQuery.disableAnimationsOf(context);
-  final initialDecodeWidth = fileName.toLowerCase().endsWith('.svg')
+  final initialDecodeWidth =
+      fileName.toLowerCase().endsWith('.svg') || sourceImage != null
       ? null
       : await _initialDecodeWidth(context, imageBytes);
   if (!context.mounted) return null;
