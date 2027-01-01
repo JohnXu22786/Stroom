@@ -434,7 +434,13 @@ Future<bool> preCompressImageForPendingAttachment(
   bool Function()? isStillRelevant,
 }) async {
   if (rawBytes.isEmpty || rawBytes.length <= maxBytes) return false;
-  final result = await compressImageForSend(rawBytes, maxBytes: maxBytes);
+  final result = await compressImageForSend(
+    rawBytes,
+    maxBytes: maxBytes,
+    dedupeKey: att.hash.isEmpty || rawBytes.length != att.fileSize
+        ? null
+        : '${att.hash}:${rawBytes.length}',
+  );
   if (!result.decodable || result.compressed == null) return false;
   if (isStillRelevant != null && !isStillRelevant()) return false;
   att.base64Data = base64Encode(result.compressed!.bytes);
@@ -587,7 +593,13 @@ Future<AttachmentReadOutcome> readAttachmentBase64(
       mimeTypeOverride = _detectImagePayloadMimeType(bytes);
       att.compressedCachePersisted = true;
     } else {
-      final compression = await compressImageForSend(bytes, maxBytes: maxBytes);
+      final compression = await compressImageForSend(
+        bytes,
+        maxBytes: maxBytes,
+        dedupeKey: att.hash.isEmpty || bytes.length != att.fileSize
+            ? null
+            : '${att.hash}:${bytes.length}',
+      );
       if (compression.decodable && compression.compressed != null) {
         bytes = compression.compressed!.bytes;
         mimeTypeOverride = compression.compressed!.mimeType;

@@ -2875,6 +2875,42 @@ void main() {
       expect(att.compressedCachePersisted, isTrue);
     });
 
+    test('same attachment hash with stale source sizes does not share payloads',
+        () async {
+      final alternate = img.decodeImage(bigPng)!;
+      for (final pixel in alternate) {
+        pixel
+          ..r = 255 - pixel.r
+          ..g = 255 - pixel.g
+          ..b = 255 - pixel.b;
+      }
+      final alternatePng = img.encodePng(alternate, level: 6);
+      final first = Attachment(
+        fileName: 'first.png',
+        mimeType: 'image/png',
+        fileType: 'image',
+        hash: 'same-hash',
+        storagePath: '/unused/first.png',
+        fileSize: 1, // Deliberately stale: neither buffer is verified original.
+      );
+      final second = first.copyWith(fileName: 'second.png');
+
+      await Future.wait([
+        preCompressImageForPendingAttachment(
+          first,
+          bigPng,
+          maxBytes: 500 * 1024,
+        ),
+        preCompressImageForPendingAttachment(
+          second,
+          alternatePng,
+          maxBytes: 500 * 1024,
+        ),
+      ]);
+
+      expect(first.base64Data, isNot(second.base64Data));
+    });
+
     test('preCompressImageForPendingAttachment：阈值内/无法解码为 no-op', () async {
       // 阈值内：不压缩，base64Data 保持 null
       final small = img.encodePng(
