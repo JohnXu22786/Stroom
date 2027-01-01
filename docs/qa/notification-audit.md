@@ -70,7 +70,8 @@ reproduced in the covered paths.
 | Risk | Evidence inspected or exercised | Result |
 | --- | --- | --- |
 | Actionable transient feedback competing with formal notices | `tests/widgets/notification_flow_overlay_test.dart` cases for feedback replacement, expanded-banner deferral, deferred actions, feedback during flight, and clearing the inbox | Formal notification state keeps precedence; deferred feedback resumes with remaining dwell and retains its callback. |
-| Stale, removed, or moved targets | `tests/providers/notification_provider_test.dart` source-scoped target pruning and archive pruning; `tests/widgets/notification_flow_overlay_test.dart` typed-target and failed-navigation cases; service-side target revalidation tests | Removed targets are pruned or rejected at dispatch. Failed navigation leaves the event unread. |
+| Stale or removed targets | `tests/providers/notification_provider_test.dart` source-scoped target pruning and archive pruning; `tests/widgets/notification_flow_overlay_test.dart` typed-target, failed-navigation, and stale-share cases | Removed targets are pruned or rejected at dispatch. Failed navigation leaves the event unread. |
+| Moved-result path refresh | The current share action re-reads the task’s result-path metadata at dispatch and rejects a null path; it does not verify that the file exists. The selected regression removes the task but does not change its path | A moved or replaced file path was not exercised directly. |
 | Duplicate events and action attempts | Provider identity/deduplication tests and service retry/deduplication tests; overlay action guard around asynchronous dispatch | Duplicate event IDs are collapsed by source identity. Concurrent typed actions are guarded while one navigation is pending; the new double-tap regression confirms only one resolver call. |
 | Interrupted or reversed animation | Overlay tests for entry tap, drag during entry, reduced motion, inbox clear, settings disable, and opening/closing interruption | The covered transitions settle or cancel without a stale completion reopening the surface. |
 | App lifecycle and replay | `notification_lifecycle_stress_test.dart` repeated paused/resumed intervals; overlay dwell pause test; service tests for foreground persistence and deferred app-update announcements | Foreground dwell is paused while hidden. Resume surfaces pending app-update results once and does not directly open the banner. |
@@ -83,7 +84,10 @@ reproduced in the covered paths.
 - **Medium:** none reproduced.
 - **Low:** none reproduced.
 
-This is deterministic Flutter test and source evidence. It does not verify OS
+This is deterministic Flutter test and source evidence. The focused test commands
+include only the named cases; they do not execute all service-side target or
+background batch tests mentioned above. The suite does not verify a changed file
+path during a pending action, OS notification cancellation after mark-all-read,
 notification shade behavior, process death at every persistence write boundary,
 real device frame timing, or platform-specific navigator/permission behavior.
 
@@ -94,10 +98,12 @@ Commands run successfully:
 ```sh
 flutter test --no-pub tests/widgets/notification_lifecycle_stress_test.dart tests/providers/notification_provider_test.dart tests/widgets/island_feedback_test.dart
 flutter test --no-pub tests/widgets/notification_flow_overlay_test.dart --name 'typed inbox actions|clearing the formal inbox|disabling notifications|island dwell pauses|failed typed task navigation|accepted task navigation'
+flutter test --no-pub tests/widgets/notification_flow_overlay_test.dart --name 'a second typed action tap is ignored while navigation waits'
+flutter test --no-pub tests/widgets/notification_flow_overlay_test.dart tests/providers/notification_provider_test.dart tests/services/notification_service_test.dart --name 'deferred errors and actions survive routine expiry|reopening after collapse starts at the island bounds|share action rechecks the current task result at dispatch|queued arrival after mark-all-read remains unread|reading an in-app event cancels its linked system notification|clearing the formal inbox releases deferred feedback'
 ```
 
 The first command passed all three targeted files. The second passed the six
-selected overlay cases. The added double-tap regression passed individually, and
-a follow-up filter passed six cases covering actionable undo deferral, reopening,
-stale share results, queued arrivals during read-all, and OS notification
-cancellation after reading. No broad suite or device run was used as evidence.
+selected overlay cases. The added double-tap regression passed individually, and the final filter
+passed six cases covering actionable undo deferral, reopening, stale share
+results, queued arrivals during read-all, and OS notification cancellation after
+reading; both exact commands are listed above. No broad suite or device run was used as evidence.
