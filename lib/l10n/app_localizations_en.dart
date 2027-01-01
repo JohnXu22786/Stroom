@@ -14205,6 +14205,12 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   String get updateDownloadComplete => 'Download complete';
 
   @override
+  String get appUpdateReadyTitle => 'Update ready';
+
+  @override
+  String get appUpdateFailedTitle => 'Update failed';
+
+  @override
   String get appUpdateVerificationFailedTitle => 'Update verification failed';
 
   @override
@@ -14212,6 +14218,18 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
 
   @override
   String get appUpdateVerificationFailedStatus => 'Update verification failed';
+
+  @override
+  String get appUpdateOpenAction => 'View update';
+
+  @override
+  String get appUpdateRetryAction => 'Retry download';
+
+  @override
+  String get appUpdateReadyStatus => 'Ready to install';
+
+  @override
+  String get appUpdateFailedStatus => 'Download failed';
 
   @override
   String get updateClose => 'Close';
