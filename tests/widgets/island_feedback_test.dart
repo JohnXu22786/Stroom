@@ -3,10 +3,12 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/widgets/island_feedback.dart';
 import 'package:stroom/feedback/motion.dart';
 import 'package:stroom/feedback/status.dart';
 import 'package:stroom/feedback/stroom_feedback.dart';
+import 'package:stroom/services/notification_service.dart';
 
 Rect _textRunRect(WidgetTester tester, Finder finder, String text) {
   final paragraph = tester.renderObject<RenderParagraph>(finder);
@@ -69,6 +71,72 @@ double _feedbackStatusProgress(WidgetTester tester) {
 }
 
 void main() {
+  testWidgets('single facade import wires status and durable notice fields', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'in_app_notifications_enabled': true,
+      'notifications_enabled': false,
+    });
+    NotificationService().resetNotificationSettingQueueForTesting();
+    addTearDown(() {
+      NotificationService().onNotificationEvent = null;
+      NotificationService().resetNotificationSettingQueueForTesting();
+    });
+    NotificationPayload? emitted;
+    NotificationService().onNotificationEvent = (payload, announce) {
+      emitted = payload;
+      return NotificationEventResult.stored;
+    };
+
+    late BuildContext caller;
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(builder: (context) {
+        caller = context;
+        return const SizedBox.shrink();
+      }),
+    ));
+
+    final status = StroomFeedback.status(
+      caller,
+      message: 'Saving',
+      kind: FeedbackKind.progress,
+      duration: const Duration(minutes: 1),
+    );
+    await tester.pump();
+    expect(find.text('Saving'), findsOneWidget);
+    status.success('Saved');
+    await tester.pumpAndSettle();
+    expect(find.text('Saved'), findsOneWidget);
+    status.dismiss();
+    await tester.pumpAndSettle();
+
+    await StroomFeedback.notify(
+      id: 'flow-42:run-7',
+      title: 'Task flow finished',
+      typeLabel: 'Task flow',
+      body: 'All steps completed',
+      target: const NoticeTarget(
+        source: NoticeSource.taskFlow,
+        id: 'flow-42',
+        resultId: 'run-7',
+      ),
+      kind: NoticeKind.taskCompleted,
+      actions: const [NoticeAction.openResult()],
+      motion: FeedbackMotion.custom('test.facade-star'),
+    );
+    expect(emitted?.eventId, 'flow-42:run-7');
+    expect(emitted?.title, 'Task flow finished');
+    expect(emitted?.body, 'All steps completed');
+    expect(emitted?.source, NotificationSource.taskFlow);
+    expect(emitted?.targetId, 'flow-42');
+    expect(emitted?.resultId, 'run-7');
+    expect(emitted?.type, NotificationType.taskCompleted);
+    expect(emitted?.actions?.single.action, NotificationActionId.openResult);
+    expect(emitted?.motionId, 'test.facade-star');
+    expect(NotificationPayload.fromJson(emitted!.toJson()).body, isNull);
+  });
+
   testWidgets('portable status supports scoped actions and registered motion', (
     tester,
   ) async {
