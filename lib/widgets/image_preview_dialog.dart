@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -13,6 +14,34 @@ import 'constrained_text.dart';
 
 export '../pages/image_editor_route.dart' show ImageSaveProgress;
 
+Future<int?> _initialDecodeWidth(BuildContext context, Uint8List bytes) async {
+  if (bytes.isEmpty) return null;
+  ui.ImmutableBuffer? buffer;
+  ui.ImageDescriptor? descriptor;
+  try {
+    buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+    descriptor = await ui.ImageDescriptor.encoded(buffer);
+    final size = MediaQuery.sizeOf(context);
+    final extent =
+        ((size.width > size.height ? size.width : size.height) *
+                MediaQuery.devicePixelRatioOf(context))
+            .round()
+            .clamp(1, 4096);
+    final imageExtent = math.max(descriptor.width, descriptor.height);
+    return imageExtent <= extent
+        ? descriptor.width
+        : (descriptor.width * extent / imageExtent).round().clamp(
+            1,
+            descriptor.width,
+          );
+  } catch (_) {
+    return null;
+  } finally {
+    descriptor?.dispose();
+    buffer?.dispose();
+  }
+}
+
 /// Preview a pending image and edit it without overwriting the source file.
 Future<Uint8List?> previewAndEditImage(
   BuildContext context, {
@@ -23,6 +52,10 @@ Future<Uint8List?> previewAndEditImage(
   VoidCallback? onSaving,
 }) async {
   final reducedMotion = MediaQuery.disableAnimationsOf(context);
+  final initialDecodeWidth = fileName.toLowerCase().endsWith('.svg')
+      ? null
+      : await _initialDecodeWidth(context, imageBytes);
+  if (!context.mounted) return null;
   final action = await Navigator.of(context, rootNavigator: true)
       .push<ImageEditAction>(
         PageRouteBuilder<ImageEditAction>(
@@ -40,6 +73,7 @@ Future<Uint8List?> previewAndEditImage(
           pageBuilder: (_, _, _) => ImagePreviewDialog(
             imageData: imageBytes,
             sourceImage: sourceImage,
+            initialDecodeWidth: initialDecodeWidth,
             fileName: fileName,
             sourceHeroTag: sourceHeroTag,
           ),
@@ -78,6 +112,7 @@ Future<Uint8List?> previewAndEditImage(
 class ImagePreviewDialog extends StatefulWidget {
   final Uint8List? imageData;
   final Uint8List? sourceImage;
+  final int? initialDecodeWidth;
   final String fileName;
   final Object? sourceHeroTag;
 
@@ -86,6 +121,7 @@ class ImagePreviewDialog extends StatefulWidget {
     required this.imageData,
     required this.fileName,
     this.sourceImage,
+    this.initialDecodeWidth,
     this.sourceHeroTag,
   });
 
@@ -104,6 +140,7 @@ class _ImagePreviewDialogState extends State<ImagePreviewDialog> {
   @override
   void initState() {
     super.initState();
+    _decodeWidth = widget.initialDecodeWidth;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && widget.imageData != null) _prepareOriginal();
     });
@@ -115,23 +152,10 @@ class _ImagePreviewDialogState extends State<ImagePreviewDialog> {
     if (bytes == null || bytes.isEmpty) return;
     try {
       if (!_isSvg) {
-        final maxSide = MediaQuery.sizeOf(context);
-        final extent =
-            (maxSide.width > maxSide.height ? maxSide.width : maxSide.height) *
-            MediaQuery.devicePixelRatioOf(context);
-        final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
-        final descriptor = await ui.ImageDescriptor.encoded(buffer);
-        final sourceMax = descriptor.width > descriptor.height
-            ? descriptor.width
-            : descriptor.height;
-        final targetMax = extent.round().clamp(1, 4096);
-        final width = sourceMax <= targetMax
-            ? descriptor.width
-            : (descriptor.width * targetMax / sourceMax).round();
-        descriptor.dispose();
-        buffer.dispose();
+        final width = _decodeWidth ?? await _initialDecodeWidth(context, bytes);
+        if (width == null) throw StateError('Unable to read image dimensions');
         if (!mounted) return;
-        setState(() => _decodeWidth = width);
+        if (_decodeWidth == null) setState(() => _decodeWidth = width);
         await _precacheDecoded(ResizeImage(MemoryImage(bytes), width: width));
       }
       if (mounted) setState(() => _originalReady = true);
