@@ -52,7 +52,11 @@ void main() {
     await tester.enterText(
         find.widgetWithText(TextField, '添加描述（可选）'), 'draft description');
     await tester.tap(find.text('保存'));
-    await tester.pumpAndSettle();
+    // The pending save has an indeterminate indicator and cannot settle.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 750));
+    final surface = find.byKey(const ValueKey('island-feedback-surface'));
+    final saving = tester.element(surface);
 
     expect(find.byType(TaskFlowBuilderPage), findsOneWidget);
     expect(find.text('任务流已创建'), findsNothing);
@@ -66,6 +70,7 @@ void main() {
     notifier.writes.single.complete(false);
     await tester.pumpAndSettle();
     expect(find.text('保存失败，更改仍保留，请重试'), findsOneWidget);
+    expect(tester.element(surface), same(saving));
     expect(find.byType(SnackBar), findsNothing);
     expect(find.text('draft name'), findsOneWidget);
     expect(find.text('draft description'), findsOneWidget);
@@ -98,21 +103,51 @@ void main() {
     await tester.enterText(
         find.widgetWithText(TextField, '输入任务流名称'), 'changed name');
     await tester.tap(find.text('保存'));
-    await tester.pumpAndSettle();
+    // The pending save has an indeterminate indicator and cannot settle.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 750));
+    final surface = find.byKey(const ValueKey('island-feedback-surface'));
+    final saving = tester.element(surface);
     expect(find.text('任务流已更新'), findsNothing);
     notifier.writes.single.complete(false);
     await tester.pumpAndSettle();
     expect(find.widgetWithText(TextField, 'changed name'), findsOneWidget);
     expect(find.text('保存失败，更改仍保留，请重试'), findsOneWidget);
+    expect(tester.element(surface), same(saving));
 
     await tester.tap(find.text('重试'));
     await tester.pump();
+    await tester.pump(const Duration(seconds: 35));
+    expect(tester.element(surface), same(saving));
     notifier.writes.last.complete(true);
     await tester.pumpAndSettle();
     expect(find.widgetWithText(TextField, '输入任务流名称'), findsNothing);
     expect(find.text('任务流已更新'), findsOneWidget);
     expect(find.byTooltip('编辑'), findsOneWidget);
     expect(notifier.state.single.name, 'changed name');
+  });
+
+  testWidgets('closed save progress stays closed when the write fails',
+      (tester) async {
+    final notifier = _ControlledNotifier();
+    await _openBuilder(tester, notifier);
+    await tester.enterText(find.widgetWithText(TextField, '输入任务流名称'), 'draft');
+    await tester.tap(find.text('保存'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 800));
+    final surface = find.byKey(const ValueKey('island-feedback-surface'));
+    await tester
+        .tap(find.descendant(of: surface, matching: find.byIcon(Icons.close)));
+    await tester.pumpAndSettle();
+    notifier.writes.single.complete(false);
+    await tester.pumpAndSettle();
+    expect(surface, findsNothing);
+    expect(find.text('draft'), findsOneWidget);
+    expect(
+        tester
+            .widget<FilledButton>(find.widgetWithIcon(FilledButton, Icons.save))
+            .onPressed,
+        isNotNull);
   });
 
   testWidgets('discarding a failed update restores the shared saved flow',

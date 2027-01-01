@@ -349,6 +349,8 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
 
   @override
   void dispose() {
+    _saveFeedback?.dismiss();
+    _saveFeedback = null;
     // Copies made by the generic picker are only needed after submission.
     // Keep them if a launch is still settling: it may already have persisted
     // records that will read these files on a later retry.
@@ -734,7 +736,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
     }
   }
 
-  Future<void> _saveFlow() async {
+  Future<void> _saveFlow({bool isRetry = false}) async {
     if (!mounted || _isSaving || _isRunMode) return;
     final name = _nameController.text.trim();
     if (name.isEmpty) {
@@ -803,29 +805,46 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
     _editingFlowId = flow.id;
     final feedbackScope = IslandFeedback.capture(context);
     final saveRoute = ModalRoute.of(context);
+    final strings = AppLocalizations.of(context)!;
     setState(() => _isSaving = true);
-    final saved = await notifier.saveFlow(flow);
+    if (isRetry && _saveFeedback != null) {
+      _saveFeedback!.updateText(
+        strings.batchDlgSaving,
+        kind: IslandFeedbackKind.progress,
+        duration: const Duration(minutes: 5),
+      );
+    } else {
+      _saveFeedback?.dismiss();
+      _saveFeedback = feedbackScope.show(
+        content: Text(strings.batchDlgSaving),
+        kind: IslandFeedbackKind.progress,
+        duration: const Duration(minutes: 5),
+      );
+    }
+    var saved = false;
+    try {
+      saved = await notifier.saveFlow(flow);
+    } catch (_) {}
     if (!mounted) return;
     _failedSave = saved ? null : flow;
     setState(() => _isSaving = false);
-    _saveFeedback?.dismiss();
+    if (saveRoute?.isCurrent != true) {
+      _saveFeedback?.dismiss();
+      _saveFeedback = null;
+    }
     if (!saved) {
-      _saveFeedback = feedbackScope.show(
-        content: Text(AppLocalizations.of(context)!.taskFlowUiSaveFailed),
+      _saveFeedback?.updateText(
+        strings.taskFlowUiSaveFailed,
         kind: IslandFeedbackKind.error,
-        actionLabel: AppLocalizations.of(context)!.taskFlowUiRetry,
+        actionLabel: strings.taskFlowUiRetry,
         onAction: () {
-          if (mounted && saveRoute?.isCurrent == true) _saveFlow();
+          if (mounted && saveRoute?.isCurrent == true) _retrySaveFlow();
         },
       );
       return;
     }
-    _saveFeedback = feedbackScope.show(
-      content: Text(
-        _isEditing
-            ? AppLocalizations.of(context)!.taskFlowUiUpdated
-            : AppLocalizations.of(context)!.taskFlowUiCreated,
-      ),
+    _saveFeedback?.updateText(
+      _isEditing ? strings.taskFlowUiUpdated : strings.taskFlowUiCreated,
       kind: IslandFeedbackKind.success,
     );
     _isEditing = true;
@@ -841,7 +860,16 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
       setState(() => _isRunMode = true);
       return;
     }
+    if (saveRoute?.isCurrent != true) return;
+    _saveFeedback = null;
     Navigator.of(context).pop();
+  }
+
+  Future<void> _retrySaveFlow() async {
+    if (!mounted || _isSaving || ModalRoute.of(context)?.isCurrent != true) {
+      return;
+    }
+    await _saveFlow(isRetry: true);
   }
 
   // ============================================================
