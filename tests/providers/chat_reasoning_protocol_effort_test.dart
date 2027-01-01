@@ -80,6 +80,22 @@ void main() {
       expect(body['reasoning'], {'effort': 'xhigh', 'summary': 'concise'});
     });
 
+    test('selected effort does not synthesize an unspecified summary', () {
+      final provider = OpenAICompatibleChatProvider(
+        baseUrl: 'https://api.example.test/v1/responses',
+        apiKey: 'key',
+        endpointType: 'responses',
+      );
+
+      final body = provider.buildBody(
+        messages,
+        reasoning: true,
+        reasoningEffort: 'high',
+      );
+
+      expect(body['reasoning'], {'effort': 'high'});
+    });
+
     test('keeps an explicitly disabled summary sibling', () {
       final provider = OpenAICompatibleChatProvider(
         baseUrl: 'https://api.example.test/v1/responses',
@@ -143,7 +159,7 @@ void main() {
       );
 
       await provider.chat(messages, reasoning: true, reasoningEffort: 'low');
-      expect(adapter.body?['reasoning'], {'effort': 'low', 'summary': 'auto'});
+      expect(adapter.body?['reasoning'], {'effort': 'low'});
     });
 
     test('streaming HTTP request encodes effort and tools together', () async {

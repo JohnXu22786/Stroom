@@ -347,7 +347,7 @@ void main() {
         'tools': [
           {'type': 'function', 'name': 'lookup'},
         ],
-        'reasoning': {'effort': 'high', 'summary': 'auto'},
+        'reasoning': {'effort': 'high'},
       });
       expect(provider.endpointType, 'responses');
       final configured = createChatProviderFromConfig(
