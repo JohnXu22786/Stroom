@@ -1,0 +1,211 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:stroom/l10n/app_localizations.dart';
+import 'package:stroom/providers/long_running_progress_provider.dart';
+import 'package:stroom/providers/notification_provider.dart';
+import 'package:stroom/services/notification_service.dart';
+import 'package:stroom/widgets/notification_flow_overlay.dart';
+
+Future<ProviderContainer> _pumpProgressOverlay(
+  WidgetTester tester, {
+  Brightness brightness = Brightness.light,
+  bool disableAnimations = false,
+  bool notificationsEnabled = true,
+}) async {
+  // ignore: invalid_use_of_visible_for_testing_member
+  SharedPreferences.setMockInitialValues({});
+  // ignore: invalid_use_of_visible_for_testing_member
+  NotificationService().resetNotificationSettingQueueForTesting();
+  final container = ProviderContainer();
+  final navigatorKey = GlobalKey<NavigatorState>();
+  await tester.pumpWidget(
+    UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp(
+        navigatorKey: navigatorKey,
+        theme: ThemeData(
+          useMaterial3: true,
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: Colors.blue,
+            brightness: brightness,
+          ),
+        ),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            disableAnimations: disableAnimations,
+          ),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              child ?? const SizedBox.shrink(),
+              NotificationFlowOverlay(navigatorKey: navigatorKey),
+            ],
+          ),
+        ),
+        home: const Scaffold(body: SizedBox.expand()),
+      ),
+    ),
+  );
+  container.read(inAppNotificationsEnabledProvider.notifier).state =
+      notificationsEnabled;
+  await tester.pump();
+  addTearDown(container.dispose);
+  return container;
+}
+
+void main() {
+  testWidgets('progress alone uses a ring and exits when the operation ends', (
+    tester,
+  ) async {
+    final container = await _pumpProgressOverlay(tester);
+    final notifier =
+        container.read(longRunningProgressNotifierProvider.notifier);
+    notifier.startAsr(
+      'transcription',
+      startedAt: DateTime.now().subtract(const Duration(seconds: 3)),
+    );
+    notifier.setPhase('transcription', LongRunningOperationPhase.uploading,
+        progress: .4);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(milliseconds: 250));
+
+    expect(find.byKey(const ValueKey('notification-ball-reception')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('notification-ball-progress-ring')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('notification-ball-badge')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('notification-ball-shell')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('notification-banner-panel')),
+        findsOneWidget);
+    expect(find.textContaining('Audio Transcription'), findsOneWidget);
+    expect(find.textContaining('40%'), findsOneWidget);
+    expect(find.text('Mark all read'), findsNothing);
+    await tester.tap(find.byIcon(Icons.keyboard_arrow_up));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('notification-ball-progress-ring')),
+        findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('notification-banner-panel')), findsNothing);
+
+    notifier.finish('transcription');
+    await tester.pumpAndSettle();
+    expect(
+        find.byKey(const ValueKey('notification-banner-panel')), findsNothing);
+    expect(find.byKey(const ValueKey('notification-ball-reception')),
+        findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('active progress coexists with the unread count', (tester) async {
+    final container = await _pumpProgressOverlay(tester);
+    final notifier =
+        container.read(longRunningProgressNotifierProvider.notifier);
+    notifier.startAsr(
+      'transcription',
+      startedAt: DateTime.now().subtract(const Duration(seconds: 3)),
+    );
+    notifier.setPhase('transcription', LongRunningOperationPhase.processing,
+        progress: .2);
+    notifier.startAsr(
+      'transcription-2',
+      startedAt: DateTime.now().subtract(const Duration(seconds: 3)),
+    );
+    notifier.setPhase('transcription-2', LongRunningOperationPhase.receiving,
+        progress: .8);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(milliseconds: 250));
+    await container.read(notificationInboxProvider.notifier).add(
+          NotificationPayload(
+            eventId: 'task:1',
+            taskId: 'task',
+            type: NotificationType.taskCompleted,
+            title: 'Task result',
+            typeLabel: 'OCR',
+            createdAt: DateTime.utc(2026),
+          ),
+        );
+    await tester.pump();
+
+    expect(find.byKey(const ValueKey('notification-ball-progress-ring')),
+        findsOneWidget);
+    final ringPaint = tester.widget<CustomPaint>(
+      find.descendant(
+        of: find.byKey(const ValueKey('notification-ball-progress-ring')),
+        matching: find.byType(CustomPaint),
+      ),
+    );
+    expect((ringPaint.painter as dynamic).progress, .8);
+    expect(
+        find.byKey(const ValueKey('notification-ball-badge')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('notification-ball-shell')));
+    await tester.pumpAndSettle();
+    expect(find.text('Task result'), findsOneWidget);
+    expect(find.textContaining('20%'), findsOneWidget);
+    expect(find.textContaining('80%'), findsOneWidget);
+    await container.read(notificationInboxProvider.notifier).markAllRead();
+    await tester.pump();
+    expect(find.text('Task result'), findsNothing);
+    expect(find.textContaining('20%'), findsOneWidget);
+    expect(find.textContaining('80%'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('unknown progress keeps a static ring in dark reduced motion', (
+    tester,
+  ) async {
+    final container = await _pumpProgressOverlay(
+      tester,
+      brightness: Brightness.dark,
+      disableAnimations: true,
+    );
+    final notifier =
+        container.read(longRunningProgressNotifierProvider.notifier);
+    notifier.startAsr(
+      'transcription',
+      startedAt: DateTime.now().subtract(const Duration(seconds: 3)),
+    );
+    notifier.setPhase('transcription', LongRunningOperationPhase.processing);
+    await tester.pump(const Duration(milliseconds: 250));
+
+    final ring = find.byKey(const ValueKey('notification-ball-progress-ring'));
+    expect(ring, findsOneWidget);
+    final customPaint = tester.widget<CustomPaint>(
+      find.descendant(of: ring, matching: find.byType(CustomPaint)),
+    );
+    expect((customPaint.painter as dynamic).progress, isNull);
+    expect((customPaint.painter as dynamic).color,
+        Theme.of(tester.element(ring)).colorScheme.onPrimaryContainer);
+    expect(find.textContaining('%'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'disabled notifications hide progress and restore it when enabled',
+      (tester) async {
+    final container = await _pumpProgressOverlay(
+      tester,
+      notificationsEnabled: false,
+    );
+    final notifier =
+        container.read(longRunningProgressNotifierProvider.notifier);
+    notifier.startAsr(
+      'transcription',
+      startedAt: DateTime.now().subtract(const Duration(seconds: 3)),
+    );
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.byKey(const ValueKey('notification-ball-progress-ring')),
+        findsNothing);
+
+    container.read(inAppNotificationsEnabledProvider.notifier).state = true;
+    await tester.pump();
+    expect(find.byKey(const ValueKey('notification-ball-progress-ring')),
+        findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+}

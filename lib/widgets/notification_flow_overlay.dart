@@ -18,6 +18,7 @@ import '../task_flow/providers/task_flow_execution_provider.dart';
 import '../providers/background_task_provider.dart';
 import '../providers/conversation_provider.dart';
 import '../providers/notification_provider.dart';
+import '../providers/long_running_progress_provider.dart';
 import '../providers/task_provider.dart';
 import '../services/notification_service.dart';
 import 'island_feedback.dart';
@@ -385,6 +386,7 @@ class _NotificationFlowOverlayState
   bool get _ballIdleBlocked {
     if (_previewActive ||
         widget.hasActiveTaskProgress ||
+        ref.read(longRunningProgressProvider).isNotEmpty ||
         _ballHovered ||
         _ballFocused ||
         _ballHeld ||
@@ -578,7 +580,11 @@ class _NotificationFlowOverlayState
 
   void _collapseBanner() {
     if (!_previewActive && ref.read(notificationInboxProvider).isEmpty) {
-      setState(() => _mode = _OverlayMode.hidden);
+      setState(() {
+        _mode = ref.read(longRunningProgressProvider).isEmpty
+            ? _OverlayMode.hidden
+            : _OverlayMode.ball;
+      });
       _refreshDeferredFeedback();
       return;
     }
@@ -723,6 +729,7 @@ class _NotificationFlowOverlayState
         height: bounds.height,
         child: _buildBanner(
           items,
+          ref.read(longRunningProgressProvider),
           strings,
           colorScheme,
           size,
@@ -979,6 +986,7 @@ class _NotificationFlowOverlayState
   @override
   Widget build(BuildContext context) {
     final inbox = ref.watch(notificationInboxProvider);
+    final progress = ref.watch(longRunningProgressProvider);
     final preview = ref.watch(notificationPreviewProvider);
     ref.watch(notificationAnnouncementProvider);
     ref.watch(notificationBannerRequestProvider);
@@ -1006,7 +1014,10 @@ class _NotificationFlowOverlayState
         _cancelBallStatus();
         _dwellTimer?.cancel();
         setState(() => _mode = _OverlayMode.hidden);
-      } else if (enabled && inbox.isNotEmpty && _mode == _OverlayMode.hidden) {
+      } else if (enabled &&
+          (inbox.isNotEmpty ||
+              ref.read(longRunningProgressProvider).isNotEmpty) &&
+          _mode == _OverlayMode.hidden) {
         setState(() => _mode = _OverlayMode.ball);
         _wakeBall();
       }
@@ -1043,7 +1054,12 @@ class _NotificationFlowOverlayState
         _cancelBallStatus();
         _pendingIsland = false;
         _storedCount = 0;
-        setState(() => _mode = _OverlayMode.hidden);
+        final hasProgress = ref.read(longRunningProgressProvider).isNotEmpty;
+        setState(() {
+          if (_mode != _OverlayMode.banner || !hasProgress) {
+            _mode = hasProgress ? _OverlayMode.ball : _OverlayMode.hidden;
+          }
+        });
         _refreshDeferredFeedback();
       } else if (!_previewActive &&
           previous?.isEmpty == true &&
@@ -1052,7 +1068,25 @@ class _NotificationFlowOverlayState
         _wakeBall();
       }
     });
-
+    ref.listen(longRunningProgressProvider, (previous, next) {
+      final enabled = ref.read(inAppNotificationsEnabledProvider);
+      if (next.isNotEmpty && enabled && _mode == _OverlayMode.hidden) {
+        setState(() => _mode = _OverlayMode.ball);
+      } else if (next.isEmpty &&
+          ref.read(notificationInboxProvider).isEmpty &&
+          !_previewActive &&
+          (_mode == _OverlayMode.ball || _mode == _OverlayMode.banner)) {
+        _cancelSurfaceMorph();
+        setState(() => _mode = _OverlayMode.hidden);
+      }
+      if (next.isNotEmpty && enabled) {
+        _ballIdleTimer?.cancel();
+        _ballIdleTimer = null;
+        if (_ballIdle) setState(() => _ballIdle = false);
+      } else {
+        _armBallIdleTimer();
+      }
+    });
     if (preview && !_previewActive) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && ref.read(notificationPreviewProvider)) _showPreview();
@@ -1060,7 +1094,8 @@ class _NotificationFlowOverlayState
     }
 
     if (!_feedbackShowing &&
-        ((_mode == _OverlayMode.hidden && !_morphActive) || items.isEmpty)) {
+        ((_mode == _OverlayMode.hidden && !_morphActive) ||
+            (items.isEmpty && progress.isEmpty))) {
       return const SizedBox.shrink();
     }
 
@@ -1111,6 +1146,7 @@ class _NotificationFlowOverlayState
                             key: _bannerMeasureKey,
                             child: _buildBanner(
                               items,
+                              progress,
                               strings,
                               colorScheme,
                               size,
@@ -1136,6 +1172,7 @@ class _NotificationFlowOverlayState
                       key: _bannerMeasureKey,
                       child: _buildBanner(
                         morphItems,
+                        progress,
                         strings,
                         colorScheme,
                         size,
@@ -1162,7 +1199,7 @@ class _NotificationFlowOverlayState
                       shape: BoxShape.circle,
                     ),
                     child: _hasBall
-                        ? _buildBall(_storedCount, colorScheme)
+                        ? _buildBall(_storedCount, colorScheme, progress)
                         : const Icon(Icons.notifications_outlined),
                   ),
                 ),
@@ -1405,7 +1442,7 @@ class _NotificationFlowOverlayState
                                   ),
                                 ),
                               )
-                            : _buildBall(items.length, colorScheme),
+                            : _buildBall(items.length, colorScheme, progress),
                       ),
                     ),
                   ),
@@ -1532,7 +1569,11 @@ class _NotificationFlowOverlayState
                                 opacity: 1 - sourceFade,
                                 child: Center(
                                   child: _morphFromBall
-                                      ? _buildBall(items.length, colorScheme)
+                                      ? _buildBall(
+                                          items.length,
+                                          colorScheme,
+                                          ref.read(longRunningProgressProvider),
+                                        )
                                       : _buildIsland(
                                           items,
                                           colorScheme,
@@ -1700,7 +1741,11 @@ class _NotificationFlowOverlayState
     );
   }
 
-  Widget _buildBall(int count, ColorScheme colorScheme) {
+  Widget _buildBall(
+    int count,
+    ColorScheme colorScheme, [
+    List<LongRunningOperation> progress = const [],
+  ]) {
     final badgeText = count > 99 ? '99+' : '$count';
     return TweenAnimationBuilder<double>(
       key: const ValueKey('notification-ball-reception'),
@@ -1711,12 +1756,35 @@ class _NotificationFlowOverlayState
           Transform.scale(scale: scale, child: child),
       child: Semantics(
         button: true,
-        label: AppLocalizations.of(context)!.notificationInboxHeading,
-        value: count > 99 ? '99+' : '$count',
+        label: progress.isNotEmpty
+            ? _progressLabel(AppLocalizations.of(context)!, progress.last)
+            : AppLocalizations.of(context)!.notificationInboxHeading,
+        value: count == 0 ? null : (count > 99 ? '99+' : '$count'),
         child: Stack(
           clipBehavior: Clip.none,
           alignment: Alignment.center,
           children: [
+            if (progress.isNotEmpty)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: TweenAnimationBuilder<double>(
+                    key: const ValueKey('notification-ball-progress-ring'),
+                    tween: Tween(
+                      begin: 0,
+                      end: progress.last.progress ?? 0,
+                    ),
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 200),
+                    builder: (context, value, _) => CustomPaint(
+                      painter: _ProgressRingPainter(
+                        colorScheme.onPrimaryContainer,
+                        progress.last.progress == null ? null : value,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             AnimatedBuilder(
               animation: _ballStatus,
               builder: (context, _) {
@@ -1765,28 +1833,30 @@ class _NotificationFlowOverlayState
                 );
               },
             ),
-            Positioned(
-              key: const ValueKey('notification-ball-badge-position'),
-              top: -4,
-              right: -5,
-              child: Container(
-                key: const ValueKey('notification-ball-badge'),
-                constraints: const BoxConstraints(minWidth: 21, minHeight: 21),
-                padding: const EdgeInsets.symmetric(horizontal: 5),
-                decoration: BoxDecoration(
-                  color: colorScheme.error,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  badgeText,
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: colorScheme.onError,
-                        fontWeight: FontWeight.w700,
-                      ),
+            if (count > 0)
+              Positioned(
+                key: const ValueKey('notification-ball-badge-position'),
+                top: -4,
+                right: -5,
+                child: Container(
+                  key: const ValueKey('notification-ball-badge'),
+                  constraints:
+                      const BoxConstraints(minWidth: 21, minHeight: 21),
+                  padding: const EdgeInsets.symmetric(horizontal: 5),
+                  decoration: BoxDecoration(
+                    color: colorScheme.error,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    badgeText,
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: colorScheme.onError,
+                          fontWeight: FontWeight.w700,
+                        ),
+                  ),
                 ),
               ),
-            ),
           ],
         ),
       ),
@@ -1795,13 +1865,14 @@ class _NotificationFlowOverlayState
 
   Widget _buildBanner(
     List<NotificationPayload> items,
+    List<LongRunningOperation> progress,
     AppLocalizations strings,
     ColorScheme colorScheme,
     Size size,
     double bottomInset, {
     bool hideCollapseHeader = false,
   }) {
-    final single = items.length == 1;
+    final single = items.length == 1 && progress.isEmpty;
     final media = MediaQuery.of(context);
     final available = math.max(
       0.0,
@@ -1831,7 +1902,9 @@ class _NotificationFlowOverlayState
             fit: BoxFit.scaleDown,
             alignment: AlignmentDirectional.centerStart,
             child: Text(
-              '${strings.notificationInboxHeading}  ${items.length}',
+              items.isEmpty
+                  ? strings.statusInProgress
+                  : '${strings.notificationInboxHeading}  ${items.length}',
               key: !_morphActive && items.length >= 3
                   ? _collapseHeaderMeasureKey
                   : null,
@@ -1869,7 +1942,7 @@ class _NotificationFlowOverlayState
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (!single)
+            if (!single && (items.isNotEmpty || progress.isNotEmpty))
               ConstrainedBox(
                 constraints: BoxConstraints(maxHeight: barHeight),
                 child: hideCollapseHeader && items.length >= 3
@@ -1888,6 +1961,17 @@ class _NotificationFlowOverlayState
                 shrinkWrap: true,
                 padding: EdgeInsets.zero,
                 children: [
+                  for (final operation in progress)
+                    ListTile(
+                      key: ValueKey('notification-progress-${operation.id}'),
+                      leading: Icon(
+                        operation.progress == null
+                            ? Icons.sync_alt
+                            : Icons.downloading,
+                        color: colorScheme.primary,
+                      ),
+                      title: Text(_progressLabel(strings, operation)),
+                    ),
                   if (_newItemsCount > 0)
                     TextButton.icon(
                       onPressed: () {
@@ -1926,7 +2010,7 @@ class _NotificationFlowOverlayState
                 ],
               ),
             ),
-            if (!single)
+            if (!single && items.isNotEmpty)
               ConstrainedBox(
                 constraints: BoxConstraints(maxHeight: barHeight),
                 child: footer,
@@ -1990,6 +2074,22 @@ class _NotificationFlowOverlayState
           ),
         ),
       );
+
+  String _progressLabel(AppLocalizations strings, LongRunningOperation item) {
+    final title = switch (item.title) {
+      LongRunningOperationTitle.audioTranscription => strings.asrPageTitle,
+      LongRunningOperationTitle.updateDownload => strings.updateDownloading,
+    };
+    final phase = switch (item.phase) {
+      LongRunningOperationPhase.uploading => strings.asrFailureStageUploading,
+      LongRunningOperationPhase.receiving => strings.asrFailureStageReceiving,
+      _ => strings.statusInProgress,
+    };
+    final percentage = item.progress;
+    return percentage == null
+        ? '$title, $phase'
+        : '$title, $phase, ${(percentage * 100).round()}%';
+  }
 
   @override
   void dispose() {
@@ -2385,4 +2485,40 @@ class _StatusPainter extends CustomPainter {
   @override
   bool shouldRepaint(_StatusPainter old) =>
       progress != old.progress || color != old.color || success != old.success;
+}
+
+class _ProgressRingPainter extends CustomPainter {
+  const _ProgressRingPainter(this.color, this.progress);
+
+  final Color color;
+  final double? progress;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final radius = (size.shortestSide - 5) / 2;
+    final ring = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round;
+    if (progress == null) {
+      canvas.drawCircle(rect.center, radius, ring);
+    } else {
+      ring.color = color.withValues(alpha: .34);
+      canvas.drawCircle(rect.center, radius, ring);
+      ring.color = color;
+      canvas.drawArc(
+        Rect.fromCircle(center: rect.center, radius: radius),
+        -math.pi / 2,
+        math.pi * 2 * progress!.clamp(0.0, 1.0),
+        false,
+        ring,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ProgressRingPainter old) =>
+      color != old.color || progress != old.progress;
 }
