@@ -227,6 +227,17 @@ class SelectedAudio {
   bool get isUrl => format == 'url';
 }
 
+/// Applies Flutter's onReorderItem post-removal destination index to the
+/// selected source list so the same order is handed to the serial scheduler.
+void reorderAsrAudioItems<T>(List<T> items, int oldIndex, int newIndex) {
+  if (oldIndex < 0 ||
+      oldIndex >= items.length ||
+      newIndex < 0 ||
+      newIndex >= items.length) return;
+  final item = items.removeAt(oldIndex);
+  items.insert(newIndex, item);
+}
+
 // ============================================================================
 // ASR Page
 // ============================================================================
@@ -275,6 +286,7 @@ class _AsrPageState extends ConsumerState<AsrPage> with RouteAware {
   Map<String, String>? _selectedModelReference;
   bool _modelSelectionRequired = false;
   AsrRetryConfigSnapshot? _retryConfigSnapshot;
+  String? _taskCompressionOverride;
   late final AsrRetryAudioStore _retryAudioStore =
       widget.retryAudioStore ?? AsrRetryAudioStore();
 
@@ -375,6 +387,11 @@ class _AsrPageState extends ConsumerState<AsrPage> with RouteAware {
     try {
       final saveFolder = data['saveFolder'];
       _saveFolder = saveFolder is String ? saveFolder : '';
+      final compressionOverride = data['taskCompressionOverride'];
+      _taskCompressionOverride =
+          const {'none', 'flac', 'adpcm'}.contains(compressionOverride)
+              ? compressionOverride as String
+              : null;
       String? configuredApiKey;
       final reference = data['modelReference'];
       if (reference is Map &&
@@ -613,17 +630,52 @@ class _AsrPageState extends ConsumerState<AsrPage> with RouteAware {
         ),
         centerTitle: true,
         actions: [
-          if ((_selectedAudios.isNotEmpty || _retrySourcesIncomplete) &&
-              !_isProcessing)
-            TextButton.icon(
-              onPressed: _clearAll,
-              icon: const Icon(Icons.clear_all, size: 18),
-              label: ConstrainedText(
-                l10n.clear,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
+          PopupMenuButton<String>(
+            tooltip: l10n.asrCompressionTooltip,
+            enabled: !_isProcessing && !_retryLoading,
+            icon: Stack(clipBehavior: Clip.none, children: [
+              const Icon(Icons.settings_outlined),
+              if (_taskCompressionOverride != null)
+                Positioned(
+                    right: -2,
+                    top: -2,
+                    child: Icon(Icons.circle, size: 9, color: cs.primary)),
+            ]),
+            onSelected: (value) => setState(() =>
+                _taskCompressionOverride = value == 'follow' ? null : value),
+            itemBuilder: (context) => [
+              CheckedPopupMenuItem(
+                  value: 'follow',
+                  checked: _taskCompressionOverride == null,
+                  child: _compressionMenuItem(l10n.asrCompressionFollowProvider,
+                      _providerCompressionLabel())),
+              CheckedPopupMenuItem(
+                  value: 'none',
+                  checked: _taskCompressionOverride == 'none',
+                  child: _compressionMenuItem(l10n.providerCompressionNone,
+                      l10n.providerCompressionWavDescription)),
+              CheckedPopupMenuItem(
+                  value: 'flac',
+                  checked: _taskCompressionOverride == 'flac',
+                  child: _compressionMenuItem(l10n.providerCompressionFlac,
+                      l10n.providerCompressionFlacDescription)),
+              CheckedPopupMenuItem(
+                  value: 'adpcm',
+                  checked: _taskCompressionOverride == 'adpcm',
+                  child: _compressionMenuItem(l10n.providerCompressionAdpcm,
+                      l10n.providerCompressionAdpcmDescription)),
+            ],
+          ),
+          IconButton(
+              tooltip: l10n.asrClearTooltip,
+              onPressed:
+                  (_selectedAudios.isEmpty && !_retrySourcesIncomplete) ||
+                          _isProcessing ||
+                          _retryLoading
+                      ? null
+                      : _confirmClearAll,
+              icon: const Icon(Icons.delete_outline),
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48)),
         ],
       ),
       body: Column(
@@ -1048,80 +1100,131 @@ class _AsrPageState extends ConsumerState<AsrPage> with RouteAware {
             ),
           ),
           const SizedBox(height: 8),
-          ...List.generate(_selectedAudios.length, (index) {
-            final audio = _selectedAudios[index];
-            return Card(
-              key: ValueKey('audio_item_${audio.hashCode}_$index'),
-              elevation: 0,
-              margin: const EdgeInsets.symmetric(vertical: 3),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-                side: BorderSide(color: cs.outlineVariant, width: 0.5),
-              ),
+          Center(
               child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: cs.primary.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Icon(
-                        audio.isUrl ? Icons.link : Icons.audiotrack,
-                        size: 18,
-                        color: cs.primary,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          ConstrainedText(
-                            '${index + 1}. ${audio.name}',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                              color: cs.onSurface,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            audio.isUrl
-                                ? AppLocalizations.of(context)!.asrUrlLabel
-                                : '${formatDisplayName(audio.format)}  |  ${_formatFileSize(audio.byteLength)}',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: cs.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      icon: Icon(Icons.close, size: 16, color: cs.error),
-                      onPressed: _isProcessing || _retryLoading
-                          ? null
-                          : () => _removeAudio(index),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          }),
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Text(
+                      AppLocalizations.of(context)!.asrLongPressToReorder,
+                      style: TextStyle(
+                          fontSize: 12, color: cs.onSurfaceVariant)))),
+          ReorderableListView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            buildDefaultDragHandles: false,
+            itemCount: _selectedAudios.length,
+            onReorderItem: (oldIndex, newIndex) {
+              if (_isProcessing || _retryLoading) return;
+              setState(() =>
+                  reorderAsrAudioItems(_selectedAudios, oldIndex, newIndex));
+            },
+            itemBuilder: (context, index) {
+              final audio = _selectedAudios[index];
+              final card = Card(
+                  elevation: 0,
+                  margin: const EdgeInsets.symmetric(vertical: 3),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      side: BorderSide(color: cs.outlineVariant, width: 0.5)),
+                  child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 10),
+                      child: Row(children: [
+                        Container(
+                            width: 36,
+                            height: 36,
+                            decoration: BoxDecoration(
+                                color: cs.primary.withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(8)),
+                            child: Icon(
+                                audio.isUrl ? Icons.link : Icons.audiotrack,
+                                size: 18,
+                                color: cs.primary)),
+                        const SizedBox(width: 12),
+                        Expanded(
+                            child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                              ConstrainedText('${index + 1}. ${audio.name}',
+                                  style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w500,
+                                      color: cs.onSurface),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis),
+                              const SizedBox(height: 2),
+                              Text(
+                                  audio.isUrl
+                                      ? AppLocalizations.of(context)!
+                                          .asrUrlLabel
+                                      : '${formatDisplayName(audio.format)}  |  ${_formatFileSize(audio.byteLength)}',
+                                  style: TextStyle(
+                                      fontSize: 11, color: cs.onSurfaceVariant))
+                            ])),
+                        IconButton(
+                            icon: Icon(Icons.close, size: 16, color: cs.error),
+                            onPressed: _isProcessing || _retryLoading
+                                ? null
+                                : () => _removeAudio(index)),
+                      ])));
+              return KeyedSubtree(
+                  key: ValueKey(audio),
+                  child: _isProcessing || _retryLoading
+                      ? card
+                      : ReorderableDelayedDragStartListener(
+                          index: index, child: card));
+            },
+          ),
         ],
       ),
     );
+  }
+
+  Widget _compressionMenuItem(String title, String detail) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(title),
+          Text(detail,
+              style: TextStyle(
+                  fontSize: 12,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant))
+        ],
+      );
+
+  String _providerCompressionLabel() {
+    final options = _getAsrModelOptions(ref);
+    final index = _selectedModelOptionIndex(options);
+    if (index == null)
+      return AppLocalizations.of(context)!.providerCompressionAuto;
+    final compression = _configForModelOption(options[index]).compression;
+    final strings = AppLocalizations.of(context)!;
+    return switch (compression) {
+      'none' => strings.providerCompressionNone,
+      'flac' => strings.providerCompressionFlac,
+      'adpcm' => strings.providerCompressionAdpcm,
+      _ => strings.providerCompressionAuto,
+    };
+  }
+
+  Future<void> _confirmClearAll() async {
+    final strings = AppLocalizations.of(context)!;
+    final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+              title: Text(strings.asrClearTitle),
+              content: Text(strings.asrClearDescription),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.pop(context, false),
+                    child: Text(strings.cancel)),
+                TextButton(
+                    onPressed: () => Navigator.pop(context, true),
+                    style: TextButton.styleFrom(
+                        foregroundColor: Theme.of(context).colorScheme.error),
+                    child: Text(strings.clear))
+              ],
+            ));
+    if (confirmed == true && mounted) _clearAll();
   }
 
   void _removeAudio(int index) {
@@ -1705,7 +1808,10 @@ class _AsrPageState extends ConsumerState<AsrPage> with RouteAware {
     final selectedOption = modelOptions[modelIndex];
     final AsrConfig config;
     try {
-      config = _configForModelOption(selectedOption);
+      final providerConfig = _configForModelOption(selectedOption);
+      config = _taskCompressionOverride == null
+          ? providerConfig
+          : providerConfig.copyWith(compression: _taskCompressionOverride);
     } on StateError catch (error) {
       setState(() {
         _selectedModelReference = null;
@@ -1777,6 +1883,7 @@ class _AsrPageState extends ConsumerState<AsrPage> with RouteAware {
       saveFolder: saveFolder,
       modelReference: modelReference,
       sourceTaskId: _retryTaskId,
+      compressionOverride: _taskCompressionOverride,
       progress: progress,
       progressVisibilityOwner: _progressVisibilityOwner,
       isProgressOwnerVisible: () => mounted && _routeVisible,

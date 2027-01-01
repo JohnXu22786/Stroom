@@ -2464,8 +2464,10 @@
   "providerChunkSmart": "智能切块（推荐）",
   "providerChunkFixedDuration": "固定时长切块",
   "providerChunkFixedSize": "固定大小切块",
+  "providerCompressionAuto": "自动 · 无损优先",
+  "providerCompressionAutoDescription": "优先保留原音频，超出限制时尝试无损 FLAC。",
   "providerCompressionTitle": "压缩编码",
-  "providerCompressionHint": "启用后，通用兜底会先压缩完整 WAV；若编码文件或请求体仍超限，再切分源 PCM 并逐块编码。",
+  "providerCompressionHint": "启用后，通用兜底会先压缩完整 WAV；若编码文件或请求体仍超限，再切分源 PCM 并逐块编码。为限制内存占用，分片会在发送时重新编码。",
   "providerCompressionMode": "压缩方式",
   "providerCompressionNone": "无（原样发送）",
   "providerCompressionAdpcm": "ADPCM（约 4 倍压缩）",
@@ -4022,6 +4024,13 @@
       }
     }
   },
+  "asrSettingsTooltip": "设置",
+  "asrClearTooltip": "清空所选音频",
+  "asrClearTitle": "清空已选音频？",
+  "asrClearDescription": "将从本次任务中移除已选音频，原始音频仍会保留。",
+  "asrLongPressToReorder": "长按拖动排序",
+  "asrCompressionFollowProvider": "跟随供应商",
+  "asrCompressionTooltip": "本次压缩设置",
   "asrPageTitle": "音频转写",
   "clear": "清空",
   "configure": "去配置",
@@ -4191,6 +4200,34 @@
       }
     }
   },
+  "ttsImportText": "导入文本",
+  "ttsPaste": "粘贴文本",
+  "ttsImportTextFiles": "导入 TXT 或 Markdown 文件",
+  "ttsClipboardEmpty": "剪贴板中没有文本。",
+  "ttsTextImportFailed": "文本导入失败：{details}",
+  "@ttsTextImportFailed": {
+    "placeholders": {
+      "details": {
+        "type": "String"
+      }
+    }
+  },
+  "ttsLongPressToSort": "长按拖动排序",
+  "ttsReplaceText": "替换正文",
+  "ttsAppendText": "追加到末尾",
+  "ttsReplaceTextConfirm": "要用导入的文件替换当前转换文本吗？",
+  "ttsClearDraft": "清空草稿",
+  "ttsClearDraftConfirm": "将清空标题、转换文本、语气指令和自定义参数值，不会删除已保存的音频文件。",
+  "ttsRemoveImportedFile": "移除文件",
+  "ttsKeepCurrentText": "保留当前正文",
+  "ttsReplaceAfterPicking": "选择文件后确认替换",
+  "ttsImportTextDescription": "选择一个或多个文本文件",
+  "ttsPasteTextDescription": "将剪贴板文本追加到末尾",
+  "ttsTextImportUnsupportedFile": "不支持此文件类型，请选择 TXT 或 Markdown 文件。",
+  "ttsTextImportEmpty": "文本文件为空。",
+  "ttsTextImportInvalidEncoding": "文件不是有效的 UTF-8 编码。",
+  "ttsTextImportTooLarge": "文件或所选文件总大小超过 10 MB 上限。",
+  "ttsTextImportReadError": "无法读取文件，请重新选择。",
   "ttsSynthesisConfig": "合成配置",
   "ttsVoiceAndSoundHelp": "调整音色与声音表现",
   "ttsProviderSettingsLead": "在",

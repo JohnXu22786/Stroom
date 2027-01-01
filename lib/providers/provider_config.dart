@@ -6,6 +6,7 @@ import '../models/mcp.dart';
 import '../models/mcp_provider_group.dart';
 import '../models/tts_models.dart';
 import '../services/provider_model_migration.dart';
+import '../services/operation_log.dart';
 
 export '../models/tts_models.dart';
 export '../models/mcp_provider_group.dart';

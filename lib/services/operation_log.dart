@@ -13,6 +13,7 @@ enum OperationLogModule {
   storage,
   backgroundTask,
   download,
+  anki,
 }
 
 /// Safe operation names that may be written by [OperationLog].
@@ -29,6 +30,14 @@ enum OperationLogAction {
   retry,
   cancel,
   download,
+  ankiImport,
+  ankiUpload,
+  ankiDownload,
+  ankiIncrementalSync,
+  ankiMediaSync,
+  backupRecovery,
+  conversationPersist,
+  providerPersist,
 }
 
 /// Safe intermediate stage names that may be written by [OperationLog].
@@ -43,6 +52,8 @@ enum OperationLogStage {
   paused,
   resumed,
   restoring,
+  merging,
+  rollback,
 }
 
 /// Small, privacy-safe operation lifecycle logging built on [AppLogService].

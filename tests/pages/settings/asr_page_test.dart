@@ -285,6 +285,115 @@ void main() {
     ManifestDatabase.enableTestMode();
   });
 
+  test('reordering applies the dragged order to the task input list', () {
+    final audios = ['first.wav', 'second.wav', 'third.wav'];
+    reorderAsrAudioItems(audios, 0, 2);
+    expect(audios, ['second.wav', 'third.wav', 'first.wav']);
+    reorderAsrAudioItems(audios, 2, 0);
+    expect(audios, ['first.wav', 'second.wav', 'third.wav']);
+  });
+
+  testWidgets(
+      'ASR gear opens task compression choices and clear is disabled when empty',
+      (tester) async {
+    await tester.pumpWidget(_buildTestApp());
+    await tester.pumpAndSettle();
+
+    final gear = find.byTooltip('本次压缩设置');
+    expect(gear, findsOneWidget);
+    final trash = tester.widget<IconButton>(
+        find.widgetWithIcon(IconButton, Icons.delete_outline));
+    expect(trash.onPressed, isNull);
+
+    await tester.tap(gear);
+    await tester.pumpAndSettle();
+    expect(find.text('跟随供应商'), findsOneWidget);
+    expect(find.text('无（原样发送）'), findsOneWidget);
+    expect(find.textContaining('FLAC'), findsWidgets);
+    expect(find.textContaining('ADPCM'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('clear audio asks for confirmation and only clears after confirm',
+      (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          audioRecordsProvider.overrideWith((ref) => AudioRecordsNotifier()),
+        ],
+        child: const MaterialApp(
+          locale: Locale('zh', 'CN'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: AsrPage(retryData: {
+            'audios': [
+              {'url': 'https://example.test/first.wav'},
+            ],
+          }),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('first.wav'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.delete_outline));
+    await tester.pumpAndSettle();
+    expect(find.text('清空已选音频？'), findsOneWidget);
+    expect(find.textContaining('原始音频仍会保留'), findsOneWidget);
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('first.wav'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.delete_outline));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('清空').last);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('first.wav'), findsNothing);
+  });
+
+  testWidgets('reordering the audio list updates displayed task order',
+      (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          audioRecordsProvider.overrideWith((ref) => AudioRecordsNotifier()),
+        ],
+        child: const MaterialApp(
+          locale: Locale('zh', 'CN'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: AsrPage(retryData: {
+            'audios': [
+              {'url': 'https://example.test/first.wav'},
+              {'url': 'https://example.test/second.wav'},
+              {'url': 'https://example.test/third.wav'},
+            ],
+          }),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('1. https://example.test/first.wav'),
+        findsOneWidget);
+    expect(find.textContaining('2. https://example.test/second.wav'),
+        findsOneWidget);
+    expect(find.textContaining('3. https://example.test/third.wav'),
+        findsOneWidget);
+
+    final list = tester.widget<ReorderableListView>(
+      find.byType(ReorderableListView),
+    );
+    list.onReorderItem!(0, 2);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('1. https://example.test/second.wav'),
+        findsOneWidget);
+    expect(find.textContaining('2. https://example.test/third.wav'),
+        findsOneWidget);
+    expect(find.textContaining('3. https://example.test/first.wav'),
+        findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   group('AsrPage - model selector', () {
     testWidgets(
       'keeps the model selector visible with a long Portuguese label at large text scale',
