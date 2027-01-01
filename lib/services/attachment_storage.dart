@@ -35,6 +35,21 @@ class AttachmentStorage {
   static DateTime Function() _now = DateTime.now;
   static final Map<({String conversationId, String hash}), Future<void>>
       _compressedCacheOperations = {};
+  static final Set<void Function(String)> _deleteListeners = {};
+
+  static void addDeleteListener(void Function(String storagePath) listener) {
+    _deleteListeners.add(listener);
+  }
+
+  static void removeDeleteListener(void Function(String storagePath) listener) {
+    _deleteListeners.remove(listener);
+  }
+
+  static void _notifyDeleted(String storagePath) {
+    for (final listener in _deleteListeners.toList()) {
+      listener(storagePath);
+    }
+  }
 
   @visibleForTesting
   static Future<String> Function(String, Uint8List)? saveFileOverrideForTesting;
@@ -327,7 +342,11 @@ class AttachmentStorage {
 
   static Future<bool> deleteFile(String storagePath) async {
     final override = deleteFileOverrideForTesting;
-    if (override != null) return override(storagePath);
+    if (override != null) {
+      final deleted = await override(storagePath);
+      if (deleted) _notifyDeleted(storagePath);
+      return deleted;
+    }
 
     await AppLogService.info('AttachmentStorage', '删除文件: $storagePath');
     try {
@@ -336,6 +355,7 @@ class AttachmentStorage {
         if (storagePath.startsWith('temp_edited/')) {
           await WebFileStore.delete('attachments/${p.basename(storagePath)}');
         }
+        _notifyDeleted(storagePath);
         return true;
       }
       final dir = await _storagePath;
@@ -344,6 +364,7 @@ class AttachmentStorage {
       final file = File(filePath);
       if (await file.exists()) {
         await file.delete();
+        _notifyDeleted(storagePath);
         return true;
       }
       return false;

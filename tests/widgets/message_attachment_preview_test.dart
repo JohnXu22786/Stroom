@@ -2,17 +2,38 @@
 
 import 'dart:async';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
-import 'package:extended_image/extended_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/models/chat_message.dart';
 import 'package:stroom/services/attachment_storage.dart';
+import 'package:stroom/utils/chat_thumbnail_loader.dart';
 import 'package:stroom/widgets/constrained_text.dart';
 import 'package:stroom/widgets/message_attachment_preview.dart';
 
+Future<Uint8List> _png(WidgetTester tester, int width, int height) async {
+  late Uint8List bytes;
+  await tester.runAsync(() async {
+    final recorder = ui.PictureRecorder();
+    final canvas = ui.Canvas(recorder);
+    canvas.drawRect(
+      ui.Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
+      ui.Paint()..color = const ui.Color(0xff4267ac),
+    );
+    final picture = recorder.endRecording();
+    final image = await picture.toImage(width, height);
+    final data = await image.toByteData(format: ui.ImageByteFormat.png);
+    image.dispose();
+    picture.dispose();
+    bytes = data!.buffer.asUint8List();
+  });
+  return bytes;
+}
+
 void main() {
   tearDown(AttachmentStorage.resetOverridesForTesting);
+  tearDown(ChatThumbnailLoader.clearForTesting);
 
   group('MessageAttachmentPreview', () {
     Attachment createImageAttachment() {
@@ -57,17 +78,13 @@ void main() {
     testWidgets('reloads the thumbnail when its storage path changes', (
       tester,
     ) async {
-      final firstImage = Uint8List.fromList([1, 2, 3]);
-      final secondImage = Uint8List.fromList([4, 5, 6]);
-      final secondImageLoaded = Completer<Uint8List?>();
+      final imageBytes = await _png(tester, 96, 64);
       final readPaths = <String>[];
+      ChatThumbnailLoader.diskReadForTesting = (_) async => null;
+      ChatThumbnailLoader.diskWriteForTesting = (_, _) async {};
       AttachmentStorage.readFileOverrideForTesting = (path) {
         readPaths.add(path);
-        return switch (path) {
-          '/tmp/first.png' => Future.value(firstImage),
-          '/tmp/second.png' => secondImageLoaded.future,
-          _ => Future.value(null),
-        };
+        return Future.value(imageBytes);
       };
 
       Attachment attachmentAt(String storagePath, String fileName) =>
@@ -81,46 +98,105 @@ void main() {
           );
 
       Widget buildPreview(Attachment attachment) => MaterialApp(
-            home: Scaffold(
-              body: MessageAttachmentPreview(
-                attachment: attachment,
-                onTap: () {},
-              ),
-            ),
-          );
+        home: Scaffold(
+          body: MessageAttachmentPreview(attachment: attachment, onTap: () {}),
+        ),
+      );
 
       await tester.pumpWidget(
         buildPreview(attachmentAt('/tmp/first.png', 'first.png')),
       );
-      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
       await tester.pump();
 
       expect(readPaths, ['/tmp/first.png']);
-      expect(find.byType(ExtendedImage), findsOneWidget);
+      expect(find.byType(Image), findsOneWidget);
+      final originalPreviewBytes =
+          (tester.widget<Image>(find.byType(Image)).image as MemoryImage).bytes;
 
       await tester.pumpWidget(
         buildPreview(attachmentAt('/tmp/second.png', 'second.png')),
       );
       await tester.pump();
 
-      expect(readPaths, ['/tmp/first.png', '/tmp/second.png']);
-      expect(find.byType(ExtendedImage), findsNothing);
-
-      secondImageLoaded.complete(secondImage);
-      await tester.pump();
-      await tester.pump();
-
-      final displayedImage = tester.widget<ExtendedImage>(
-        find.byType(ExtendedImage),
+      expect(readPaths, ['/tmp/first.png']);
+      expect(
+        (tester.widget<Image>(find.byType(Image)).image as MemoryImage).bytes,
+        same(originalPreviewBytes),
       );
-      expect(displayedImage.image, ExtendedImage.memory(secondImage).image);
 
       await tester.pumpWidget(
         buildPreview(attachmentAt('/tmp/second.png', 'renamed.png')),
       );
       await tester.pump();
-      expect(readPaths, ['/tmp/first.png', '/tmp/second.png']);
+      expect(readPaths, ['/tmp/first.png']);
     });
+
+    testWidgets(
+      'different content clears old preview and ignores a delayed stale result',
+      (tester) async {
+        final oldBytes = await _png(tester, 100, 60);
+        final newBytes = await _png(tester, 60, 100);
+        final oldLoad = Completer<Uint8List?>();
+        final newLoad = Completer<Uint8List?>();
+        final readPaths = <String>[];
+        ChatThumbnailLoader.clearForTesting();
+        ChatThumbnailLoader.diskReadForTesting = (_) async => null;
+        ChatThumbnailLoader.diskWriteForTesting = (_, _) async {};
+        ChatThumbnailLoader.seedForTesting('old-content', oldBytes);
+        AttachmentStorage.readFileOverrideForTesting = (path) {
+          readPaths.add(path);
+          return switch (path) {
+            '/tmp/old.png' => oldLoad.future,
+            '/tmp/new.png' => newLoad.future,
+            _ => Future.value(null),
+          };
+        };
+
+        Attachment attachment(String hash, String storagePath) => Attachment(
+          fileName: '$hash.png',
+          mimeType: 'image/png',
+          fileType: 'image',
+          hash: hash,
+          storagePath: storagePath,
+          fileSize: 1024,
+        );
+
+        await tester.pumpWidget(
+          buildPreview(attachment: attachment('old-content', '/tmp/old.png')),
+        );
+        await tester.pump();
+        expect(readPaths, ['/tmp/old.png']);
+        expect(find.byType(Image), findsOneWidget);
+
+        await tester.pumpWidget(
+          buildPreview(attachment: attachment('new-content', '/tmp/new.png')),
+        );
+        await tester.pump();
+        expect(readPaths, ['/tmp/old.png', '/tmp/new.png']);
+        expect(find.byType(Image), findsNothing);
+
+        newLoad.complete(newBytes);
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 100)),
+        );
+        await tester.pump();
+        final newPreview = tester.widget<Image>(find.byType(Image));
+        final newPreviewBytes = (newPreview.image as MemoryImage).bytes;
+
+        oldLoad.complete(oldBytes);
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 100)),
+        );
+        await tester.pump();
+        expect(
+          (tester.widget<Image>(find.byType(Image)).image as MemoryImage).bytes,
+          same(newPreviewBytes),
+        );
+      },
+    );
 
     testWidgets('keeps fitting file names unchanged', (tester) async {
       final att = Attachment(
