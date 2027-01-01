@@ -119,9 +119,8 @@ void main() {
           reason: '带 alpha 的 PNG 降级为 JPEG 后必须可解码');
     });
 
-    test('q60 仍超阈值时继续降到 q50（高像素照片场景）', () async {
-      // 自校准：以 q60/q50 实测尺寸的中间值作为阈值，
-      // 保证 q60 超限而 q50 达标，验证质量阶梯会继续下探。
+    test('when quality alone cannot fit, adaptive resizing reaches the budget', () async {
+      // Calibrate a tight budget between q60 and q50 to exercise bounded resizing.
       final decoded = img.decodeImage(bigPng)!;
       final q60 =
           img.encodeJpg(decoded, quality: 60, chroma: img.JpegChroma.yuv420);
@@ -135,7 +134,7 @@ void main() {
 
       expect(outcome.decodable, isTrue);
       expect(outcome.compressed, isNotNull,
-          reason: 'q60 超限时质量阶梯必须继续降到 q50 而不是放弃');
+          reason: 'oversize quality candidates must trigger adaptive resizing');
       expect(outcome.compressed!.bytes.length, lessThanOrEqualTo(maxBytes));
       expect(img.decodeImage(outcome.compressed!.bytes), isNotNull);
     });
@@ -184,6 +183,40 @@ void main() {
       expect(decoded, isNotNull);
       expect(
           decoded!.width * decoded.height, lessThanOrEqualTo(12 * 1000 * 1000));
+    });
+
+    test('12.2MP JPEG 保持完整分辨率并优先使用高质量档', () async {
+      final rng = Random(41);
+      final image = img.Image(width: 4032, height: 3024, numChannels: 3);
+      for (final p in image) {
+        final texture = rng.nextInt(16);
+        p
+          ..r = ((p.x * 255 ~/ 4032) + texture).clamp(0, 255)
+          ..g = ((p.y * 255 ~/ 3024) + texture).clamp(0, 255)
+          ..b = ((p.x + p.y) * 255 ~/ (4032 + 3024) + texture).clamp(0, 255);
+      }
+      final jpeg = img.encodeJpg(image, quality: 98);
+      const maxBytes = 2 * 1024 * 1024;
+      expect(jpeg.length, greaterThan(maxBytes));
+
+      final outcome = await compressImageForSend(jpeg, maxBytes: maxBytes);
+
+      expect(outcome.decodable, isTrue);
+      expect(outcome.compressed, isNotNull);
+      expect(outcome.compressed!.bytes.length, lessThanOrEqualTo(maxBytes));
+      final decoded = img.decodeImage(outcome.compressed!.bytes)!;
+      expect(decoded.width, 4032);
+      expect(decoded.height, 3024);
+    });
+
+    test('simultaneous identical inputs share one compression result', () async {
+      final results = await Future.wait([
+        compressImageForSend(Uint8List.fromList(bigPng), maxBytes: 500 * 1024),
+        compressImageForSend(Uint8List.fromList(bigPng), maxBytes: 500 * 1024),
+      ]);
+      expect(results[0].compressed, isNotNull);
+      expect(results[1].compressed, isNotNull);
+      expect(identical(results[0].compressed!.bytes, results[1].compressed!.bytes), isTrue);
     });
 
     test('空输入 decodable=true 且无压缩结果', () async {
