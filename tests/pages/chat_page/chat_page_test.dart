@@ -234,9 +234,10 @@ void main() {
       final container = ProviderScope.containerOf(
         tester.element(find.byType(ChatPage)),
       );
+      final prefs = await SharedPreferences.getInstance();
       expect(container.read(reasoningEnabledProvider), isTrue);
-      expect(container.read(reasoningEffortEnabledProvider), isTrue);
-      expect(container.read(reasoningEffortProvider), 'high');
+      expect(container.read(reasoningEffortEnabledProvider), isFalse);
+      expect(container.read(reasoningEffortProvider), isEmpty);
       expect(container.read(reasoningParamValuesProvider), {
         'thinking': 'enabled',
       });
@@ -259,7 +260,6 @@ void main() {
         findsOneWidget,
       );
 
-      final prefs = await SharedPreferences.getInstance();
       expect(prefs.getStringList('model_order_identities'), [
         '{"providerConfigId":"config-stable","modelId":"model-b"}',
         '{"providerConfigId":"config-stable","modelId":"model-a"}',
@@ -308,7 +308,7 @@ void main() {
       );
       await tester.tap(rows.at(1));
       await tester.pumpAndSettle();
-      expect(container.read(reasoningEffortProvider), 'low');
+      expect(container.read(reasoningEffortProvider), isEmpty);
       expect(container.read(customParamValuesProvider), {'top_p': '0.5'});
       final finalSettings = jsonDecode(
         prefs.getString('per_model_chat_settings')!,

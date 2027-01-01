@@ -346,6 +346,7 @@ extension _ChatStreamManagerFinalizeExt on ChatStreamManager {
                 .notificationConversationReplySuccess,
         typeLabel: appLocalizationsForLocale(_ref?.read(localeProvider))
             .conversationsTitle,
+        taskKind: NotificationTaskKind.conversation,
         success: !hadStreamError,
       ));
     }

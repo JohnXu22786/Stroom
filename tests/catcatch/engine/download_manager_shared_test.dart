@@ -3,11 +3,14 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:stroom/catcatch/config/default_rules.dart';
 import 'package:stroom/catcatch/engine/download_manager_shared.dart';
 import 'package:stroom/catcatch/engine/download_manager.dart';
+import 'package:stroom/services/app_log_service.dart';
+import 'package:stroom/services/operation_log.dart';
 import 'package:stroom/services/storage_service.dart';
 
 class _ObservedCompleter implements Completer<void> {
@@ -34,6 +37,64 @@ class _ObservedCompleter implements Completer<void> {
 }
 
 void main() {
+  test('pause and resume events share the transfer lifecycle id', () async {
+    final previousDebugPrint = debugPrint;
+    final lines = <String>[];
+    AppLogService.reset();
+    AppLogService.disableFileLogging();
+    OperationLog.resetForTesting();
+    debugPrint = (message, {wrapWidth}) {
+      if (message != null) lines.add(message);
+    };
+    final requestSeen = Completer<void>();
+    final sendResponse = Completer<void>();
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final serverDone = server.listen((request) async {
+      requestSeen.complete();
+      await sendResponse.future;
+      request.response.contentLength = 4;
+      request.response.write('data');
+      await request.response.close();
+    });
+    final directory = await Directory.systemTemp.createTemp('download-log-');
+    const taskId = 'private download id';
+    try {
+      final download = DownloadManager.downloadFile(
+        url: 'http://${server.address.address}:${server.port}/file',
+        saveDir: directory.path,
+        fileName: 'download.bin',
+        taskId: taskId,
+      );
+      await requestSeen.future;
+      await DownloadManager.pauseDownload(taskId);
+      sendResponse.complete();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      DownloadManager.resumeDownload(taskId);
+      await download;
+      await Future<void>.delayed(Duration.zero);
+
+      final operations =
+          lines.where((line) => line.contains('Operation ')).toList();
+      expect(operations, hasLength(4));
+      final ids = operations
+          .map((line) => RegExp(r'id=(op-\d+)').firstMatch(line)![1])
+          .toSet();
+      expect(ids, hasLength(1));
+      expect(operations[1], contains('stage=paused'));
+      expect(operations[2], contains('stage=resumed'));
+      expect(operations.last, contains('result=success'));
+      expect(operations.join('\n'), isNot(contains(taskId)));
+    } finally {
+      if (!sendResponse.isCompleted) sendResponse.complete();
+      await serverDone.cancel();
+      await server.close(force: true);
+      await directory.delete(recursive: true);
+      debugPrint = previousDebugPrint;
+      AppLogService.reset();
+      OperationLog.resetForTesting();
+    }
+  });
+
   Future<void> verifyRangeRetry({
     required String rejectedContentRange,
     required String rejectedBody,

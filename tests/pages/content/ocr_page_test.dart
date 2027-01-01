@@ -240,6 +240,9 @@ ProviderEntry _createOcrEntry({
   bool withModels = true,
   int? providerBudgetBytes,
   int? modelBudgetBytes,
+  String? imageProcessingMode,
+  int? imageMaxDimension,
+  int? imageQuality,
 }) {
   return ProviderEntry(
     id: 'test_ocr',
@@ -253,6 +256,11 @@ ProviderEntry _createOcrEntry({
         typeConfig: {
           if (providerBudgetBytes != null)
             'requestSizeBudgetBytes': providerBudgetBytes,
+          if (imageProcessingMode != null)
+            'ocrImageProcessingMode': imageProcessingMode,
+          if (imageMaxDimension != null)
+            'ocrImageMaxDimension': imageMaxDimension,
+          if (imageQuality != null) 'ocrImageQuality': imageQuality,
         },
         models: withModels
             ? [
@@ -528,6 +536,121 @@ void main() {
     ManifestDatabase.enableTestMode();
     ImageManifest.invalidateCache();
     TextManifest.invalidateCache();
+  });
+
+  testWidgets('OCR list view is available from image settings', (tester) async {
+    await tester.pumpWidget(
+      _buildTestApp(
+        testImages: [
+          _createValidOcrTestImage(),
+          _createValidOcrTestImage(),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('ocr_page_settings')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('列表视图'));
+    await tester.pumpAndSettle();
+    expect(find.text('长按拖动排序'), findsOneWidget);
+    expect(find.byType(ReorderableListView), findsOneWidget);
+  });
+
+  testWidgets('long Chinese OCR filenames keep their extension in list mode', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(392, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      _buildTestApp(
+        testImages: [
+          SelectedImage(
+            bytes: _createValidOcrTestImage().bytes,
+            format: 'png',
+            sourceName: '田野调查记录春季调研采样数据汇总第十二页面详细备注附加说明整页目录编号与采集日期2026年.png',
+          ),
+          SelectedImage(
+            bytes: _createValidOcrTestImage().bytes,
+            format: 'png',
+            sourceName: '第二份扫描文件.png',
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('ocr_page_settings')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('列表视图'));
+    await tester.pumpAndSettle();
+
+    final visibleName = tester.widget<Text>(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Text &&
+            widget.semanticsLabel ==
+                '田野调查记录春季调研采样数据汇总第十二页面详细备注附加说明整页目录编号与采集日期2026年.png',
+      ),
+    );
+    expect(visibleName.data, endsWith('.png'));
+    expect(visibleName.data, contains('…'));
+  });
+
+  testWidgets('task custom mode starts from provider custom settings', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _buildTestApp(
+        entries: [
+          _createOcrEntry(
+            imageProcessingMode: 'custom',
+            imageMaxDimension: 1800,
+            imageQuality: 88,
+          ),
+        ],
+        testImages: [_createValidOcrTestImage()],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('ocr_page_settings')));
+    await tester.pumpAndSettle();
+    expect(find.text('跟随供应商默认'), findsOneWidget);
+    expect(find.text('自定义…'), findsOneWidget);
+    await tester.tap(find.text('自定义…'));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<TextField>(
+            find.descendant(
+                of: find.byKey(const Key('ocr_task_image_custom_dimension')),
+                matching: find.byType(TextField)),
+          )
+          .controller
+          ?.text,
+      '1800',
+    );
+    expect(
+      tester
+          .widget<TextField>(
+            find.descendant(
+                of: find.byKey(const Key('ocr_task_image_custom_quality')),
+                matching: find.byType(TextField)),
+          )
+          .controller
+          ?.text,
+      '88',
+    );
+    final quality = find.byKey(const Key('ocr_task_image_custom_quality'));
+    await tester.enterText(quality, '101');
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(find.text('1–100'), findsOneWidget);
+    await tester.enterText(quality, '95');
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(quality, findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('OCR source buttons grow for large text scaling', (
@@ -5721,7 +5844,7 @@ void main() {
       }
 
       await pickFromSystemGallery();
-      expect(calls.single, (maxWidth: 2048, maxHeight: 2048, quality: 90));
+      expect(calls.single, (maxWidth: null, maxHeight: null, quality: null));
 
       await tester.tap(find.byKey(const Key('ocr_page_settings')));
       await tester.pumpAndSettle();
@@ -5775,12 +5898,12 @@ void main() {
           );
           await tester.pumpAndSettle();
 
-          if (original) {
-            await tester.tap(find.byKey(const Key('ocr_page_settings')));
-            await tester.pumpAndSettle();
-            await tester.tap(find.text('原图 / 高细节'));
-            await tester.pumpAndSettle();
-          }
+          await tester.tap(find.byKey(const Key('ocr_page_settings')));
+          await tester.pumpAndSettle();
+          await tester.tap(
+            find.text(original ? '原图 / 高细节' : '标准画质'),
+          );
+          await tester.pumpAndSettle();
           await tester.tap(find.text('相册选择'));
           await tester.pumpAndSettle();
           await tester.tap(find.text('从应用相册选择'));
@@ -5875,6 +5998,11 @@ void main() {
           },
         ),
       );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('ocr_page_settings')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('标准画质'));
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('相册选择'));
@@ -6391,7 +6519,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.byKey(const Key("pending_image_save")), findsOneWidget);
 
-      await tester.tap(find.byKey(const Key('ocr_sort_btn')));
+      await _switchOcrLayout(tester, '列表视图');
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.byKey(const Key("pending_image_save")), findsOneWidget);
       tester
@@ -6403,7 +6531,7 @@ void main() {
       finishValidation.complete();
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const Key('ocr_sort_btn')));
+      await _switchOcrLayout(tester, '网格视图');
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('ocr_grid_item_1')));
       await tester.pumpAndSettle();
@@ -6547,7 +6675,13 @@ void main() {
 
       await tester.tap(find.text('开始识别'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
+      await _pumpUntil(
+        tester,
+        () => find
+            .byKey(const Key('ocr_shrink_copies_and_retry'))
+            .evaluate()
+            .isNotEmpty,
+      );
 
       final warning = tester.widget<Text>(find.textContaining('当前 JSON 请求约为'));
       expect(warning.data, contains('0.00300026 MiB 配置值。'));
@@ -6834,9 +6968,10 @@ void main() {
 
         await tester.tap(find.text('开始识别'));
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 300));
-
-        expect(find.textContaining('当前 JSON 请求约为'), findsOneWidget);
+        await _pumpUntil(
+          tester,
+          () => find.textContaining('当前 JSON 请求约为').evaluate().isNotEmpty,
+        );
         expect(
           find.byKey(const Key('ocr_switch_to_per_image')),
           findsOneWidget,
@@ -6846,8 +6981,10 @@ void main() {
 
         await tester.tap(find.byKey(const Key('ocr_switch_to_per_image')));
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 300));
-        expect(find.textContaining('当前 JSON 请求约为'), findsOneWidget);
+        await _pumpUntil(
+          tester,
+          () => find.textContaining('当前 JSON 请求约为').evaluate().isNotEmpty,
+        );
         expect(find.byKey(const Key('ocr_switch_to_per_image')), findsNothing);
 
         await tester.tap(find.text('知道了'));
@@ -6885,7 +7022,10 @@ void main() {
 
         await tester.tap(find.text('开始识别'));
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 300));
+        await _pumpUntil(
+          tester,
+          () => find.textContaining('供应商默认设置或模型覆盖值').evaluate().isNotEmpty,
+        );
         expect(find.textContaining('供应商默认设置或模型覆盖值'), findsOneWidget);
         await tester.tap(find.text('知道了'));
         await tester.pump();
@@ -6895,7 +7035,10 @@ void main() {
 
         await tester.tap(find.text('开始识别'));
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 300));
+        await _pumpUntil(
+          tester,
+          () => find.textContaining('当前 JSON 请求约为').evaluate().isNotEmpty,
+        );
         expect(find.textContaining('当前 JSON 请求约为'), findsOneWidget);
         expect(find.text('知道了'), findsOneWidget);
         await tester.tap(find.text('知道了'));
@@ -6904,82 +7047,119 @@ void main() {
         expect(taskNotifier.tasksForTest, isEmpty);
       },
     );
+
+    testWidgets('oversized request offers a confirmed smaller copy retry', (
+      tester,
+    ) async {
+      final taskNotifier = _InspectableBackgroundTaskNotifier();
+      await tester.pumpWidget(
+        _buildTestApp(
+          entries: [_createOcrEntry(providerBudgetBytes: 1)],
+          testImages: [_createValidOcrTestImage()],
+          backgroundTasksNotifier: taskNotifier,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('开始识别'));
+      await tester.pump();
+      await _pumpUntil(
+        tester,
+        () => find
+            .byKey(const Key('ocr_shrink_copies_and_retry'))
+            .evaluate()
+            .isNotEmpty,
+      );
+
+      await tester.tap(find.byKey(const Key('ocr_shrink_copies_and_retry')));
+      await tester.pump();
+      await _pumpUntil(
+        tester,
+        () => find.textContaining('当前 JSON 请求约为').evaluate().isNotEmpty,
+      );
+      expect(
+        tester
+            .widget<TextButton>(
+              find.byKey(const Key('ocr_shrink_copies_and_retry')),
+            )
+            .onPressed,
+        isNull,
+      );
+      await tester.tap(find.text('知道了'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(taskNotifier.tasksForTest, isEmpty);
+    });
   });
 
   // ====================================================================
-  // NEW TESTS: Sort button label
+
   // ====================================================================
 
-  group('OcrPage - sort button label', () {
-    testWidgets('sort button NOT shown when fewer than 2 images', (
+  group('OcrPage - view menu label', () {
+    testWidgets('view menu NOT shown when fewer than 2 images', (
       tester,
     ) async {
       final images = [_createTestImage()];
       await tester.pumpWidget(_buildTestApp(testImages: images));
       await tester.pumpAndSettle();
 
-      // Sort button should not appear with only 1 image
+      expect(find.text('长按拖动排序'), findsNothing);
+    });
+
+    testWidgets(
+        'grid shows a long press hint instead of a toolbar sorting button', (
+      tester,
+    ) async {
+      final images = [_createTestImage(seed: 1), _createTestImage(seed: 2)];
+      await tester.pumpWidget(_buildTestApp(testImages: images));
+      await tester.pumpAndSettle();
+
       expect(find.byKey(const Key('ocr_sort_btn')), findsNothing);
+
+      expect(find.text('长按拖动排序'), findsOneWidget);
     });
 
-    testWidgets('sort button shows text label "排序" when not in reorder mode', (
+    testWidgets('grid offers the list option in settings', (
       tester,
     ) async {
       final images = [_createTestImage(seed: 1), _createTestImage(seed: 2)];
       await tester.pumpWidget(_buildTestApp(testImages: images));
       await tester.pumpAndSettle();
 
-      // Sort button should be visible
-      expect(find.byKey(const Key('ocr_sort_btn')), findsOneWidget);
-      // Should show the "排序" text label
-      expect(find.text('排序'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('ocr_page_settings')));
+      await tester.pumpAndSettle();
+      expect(find.text('列表视图'), findsOneWidget);
     });
 
-    testWidgets('sort button shows swap_vert icon when not in reorder mode', (
+    testWidgets('list mode exposes an individual handle for each item', (
       tester,
     ) async {
       final images = [_createTestImage(seed: 1), _createTestImage(seed: 2)];
       await tester.pumpWidget(_buildTestApp(testImages: images));
       await tester.pumpAndSettle();
 
-      // Should show swap_vert icon
-      expect(find.byIcon(Icons.swap_vert), findsOneWidget);
+      await _switchOcrLayout(tester, '列表视图');
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ReorderableListView), findsOneWidget);
+
+      expect(find.byType(ReorderableDragStartListener), findsNWidgets(2));
     });
 
-    testWidgets('sort button toggles to "完成" label and check icon after tap', (
+    testWidgets('grid view can be restored from the settings menu', (
       tester,
     ) async {
       final images = [_createTestImage(seed: 1), _createTestImage(seed: 2)];
       await tester.pumpWidget(_buildTestApp(testImages: images));
       await tester.pumpAndSettle();
 
-      // Tap the sort button
-      await tester.tap(find.byKey(const Key('ocr_sort_btn')));
+      await _switchOcrLayout(tester, '列表视图');
       await tester.pumpAndSettle();
 
-      // Should now show "完成" label
-      expect(find.text('完成'), findsOneWidget);
-      // Should now show check icon
-      expect(find.byIcon(Icons.check), findsOneWidget);
-    });
-
-    testWidgets('sort button toggles back to "排序" label after second tap', (
-      tester,
-    ) async {
-      final images = [_createTestImage(seed: 1), _createTestImage(seed: 2)];
-      await tester.pumpWidget(_buildTestApp(testImages: images));
+      await _switchOcrLayout(tester, '网格视图');
       await tester.pumpAndSettle();
 
-      // Tap sort button to enter reorder mode
-      await tester.tap(find.byKey(const Key('ocr_sort_btn')));
-      await tester.pumpAndSettle();
-
-      // Tap again to exit reorder mode
-      await tester.tap(find.byKey(const Key('ocr_sort_btn')));
-      await tester.pumpAndSettle();
-
-      // Should be back to "排序" label
-      expect(find.text('排序'), findsOneWidget);
+      expect(find.byKey(const Key('ocr_grid_item_0')), findsOneWidget);
     });
   });
 
@@ -7107,15 +7287,15 @@ void main() {
         expect(find.byKey(const Key('ocr_grid_item_2')), findsOneWidget);
 
         // No DragTargets should have active hover state (all drag state cleaned up)
-        // Verify the sort button still works normally after the drag
-        await tester.tap(find.byKey(const Key('ocr_sort_btn')));
+
+        await _switchOcrLayout(tester, '列表视图');
         await tester.pumpAndSettle();
-        expect(find.text('完成'), findsOneWidget);
+        expect(find.byType(ReorderableListView), findsOneWidget);
       },
     );
 
     testWidgets(
-      'sort button list reorder works independently of grid long-press',
+      'view menu list reorder works independently of grid long-press',
       (tester) async {
         final images = [
           _createTestImage(seed: 1),
@@ -7125,20 +7305,16 @@ void main() {
         await tester.pumpWidget(_buildTestApp(testImages: images));
         await tester.pumpAndSettle();
 
-        // Tap sort button — should switch to list reorder mode
-        await tester.tap(find.byKey(const Key('ocr_sort_btn')));
+        await _switchOcrLayout(tester, '列表视图');
         await tester.pumpAndSettle();
 
-        // Should be in reorder mode now (list view), with "完成" label
-        expect(find.byKey(const Key('ocr_sort_btn')), findsOneWidget);
-        expect(find.text('完成'), findsOneWidget);
+        expect(find.byKey(const Key('ocr_page_settings')), findsOneWidget);
+        expect(find.byType(ReorderableListView), findsOneWidget);
 
-        // Tap again to exit reorder mode
-        await tester.tap(find.byKey(const Key('ocr_sort_btn')));
+        await _switchOcrLayout(tester, '网格视图');
         await tester.pumpAndSettle();
 
-        // Grid should be back to normal view with "排序" label
-        expect(find.text('排序'), findsOneWidget);
+        expect(find.byKey(const Key('ocr_grid_item_0')), findsOneWidget);
 
         // Grid items should still be present
         expect(find.byKey(const Key('ocr_grid_item_0')), findsOneWidget);
@@ -7152,7 +7328,6 @@ void main() {
       await tester.pumpWidget(_buildTestApp(testImages: images));
       await tester.pumpAndSettle();
 
-      // Sort button should not appear (need >1 images)
       expect(find.byKey(const Key('ocr_sort_btn')), findsNothing);
 
       // Grid item should be present
@@ -7177,7 +7352,8 @@ void main() {
       expect(find.byKey(const Key('ocr_grid_item_0')), findsOneWidget);
     });
 
-    testWidgets('clear button hidden during reorder mode', (tester) async {
+    testWidgets('cancel clearing in list mode retains both images',
+        (tester) async {
       final images = [_createTestImage(seed: 1), _createTestImage(seed: 2)];
       await tester.pumpWidget(_buildTestApp(testImages: images));
       await tester.pumpAndSettle();
@@ -7185,12 +7361,15 @@ void main() {
       // Clear action visible initially
       expect(find.byKey(const Key('ocr_clear_button')), findsOneWidget);
 
-      // Enter reorder mode via sort button
-      await tester.tap(find.byKey(const Key('ocr_sort_btn')));
+      await _switchOcrLayout(tester, '列表视图');
       await tester.pumpAndSettle();
 
-      // Clear button should be hidden during reorder mode
-      expect(find.byKey(const Key('ocr_clear_button')), findsNothing);
+// List view offers the same confirmation as the grid.
+      await tester.tap(find.byKey(const Key('ocr_clear_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('ocr_cancel_clear')));
+      await tester.pumpAndSettle();
+      expect(find.byType(ReorderableDragStartListener), findsNWidgets(2));
     });
 
     testWidgets(
@@ -7547,7 +7726,7 @@ void main() {
       expect(find.byKey(const Key('ocr_grid_item_1')), findsOneWidget);
     });
 
-    testWidgets('after drop, all items remain visible and sort button works', (
+    testWidgets('after drop, all items remain visible and view menu works', (
       tester,
     ) async {
       final images = [
@@ -7585,12 +7764,11 @@ void main() {
       expect(find.byKey(const Key('ocr_grid_item_2')), findsOneWidget);
 
       // No crash — operation completed
-      expect(find.byKey(const Key('ocr_sort_btn')), findsOneWidget);
+      expect(find.byKey(const Key('ocr_page_settings')), findsOneWidget);
 
-      // Verify sort button toggles (confirming clean state after reorder)
-      await tester.tap(find.byKey(const Key('ocr_sort_btn')));
+      await _switchOcrLayout(tester, '列表视图');
       await tester.pumpAndSettle();
-      expect(find.text('完成'), findsOneWidget);
+      expect(find.byType(ReorderableListView), findsOneWidget);
     });
 
     testWidgets('no crash during rapid drag and drop', (tester) async {
@@ -7675,8 +7853,7 @@ void main() {
         expect(item.isHoverTarget, isFalse);
       }
 
-      // Sort button still functional after drag cancel
-      expect(find.byKey(const Key('ocr_sort_btn')), findsOneWidget);
+      expect(find.byKey(const Key('ocr_page_settings')), findsOneWidget);
     });
 
     testWidgets('reorder completes correctly after drag-and-drop', (
@@ -7714,10 +7891,9 @@ void main() {
       expect(find.byKey(const Key('ocr_grid_item_1')), findsOneWidget);
       expect(find.byKey(const Key('ocr_grid_item_2')), findsOneWidget);
 
-      // Verify sort button still works after reorder
-      await tester.tap(find.byKey(const Key('ocr_sort_btn')));
+      await _switchOcrLayout(tester, '列表视图');
       await tester.pumpAndSettle();
-      expect(find.text('完成'), findsOneWidget);
+      expect(find.byType(ReorderableListView), findsOneWidget);
     });
   });
 
@@ -8144,4 +8320,13 @@ void main() {
       },
     );
   });
+}
+
+Future<void> _switchOcrLayout(WidgetTester tester, String option) async {
+  await tester.tap(find.byKey(const Key('ocr_page_settings')));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+  await tester.tap(find.widgetWithText(CheckedPopupMenuItem<String>, option));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
 }

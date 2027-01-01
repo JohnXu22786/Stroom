@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:uuid/uuid.dart';
 
 import '../providers/background_task_provider.dart';
+import '../providers/long_running_progress_provider.dart';
 import '../providers/task_provider.dart';
 import '../utils/asr_audio_stream.dart';
 import '../utils/text_manifest.dart';
@@ -130,6 +131,9 @@ class AsrTaskScheduler {
   final AsrService Function(AsrConfig) _serviceFactory;
   final AsrTextWriter _writeText;
   final void Function() _onSaved;
+  final LongRunningProgressNotifier? progress;
+  final Object? progressVisibilityOwner;
+  final bool Function()? isProgressOwnerVisible;
   late final String _configSnapshotSha256 =
       AsrRetryConfigSnapshot.fingerprintFromConfig(config);
 
@@ -145,6 +149,9 @@ class AsrTaskScheduler {
     required Map<String, String> modelReference,
     this.sourceTaskId,
     this.compressionOverride,
+    this.progress,
+    this.progressVisibilityOwner,
+    this.isProgressOwnerVisible,
     AsrRetryAudioStore? retryStore,
     AsrService Function(AsrConfig)? serviceFactory,
     AsrTextWriter? writeText,
@@ -940,6 +947,11 @@ class AsrTaskScheduler {
   Future<void> _runTask(_AsrTaskJob job) async {
     AsrService? service;
     var hasResult = false;
+    progress?.startAsr(job.taskId);
+    final progressOwner = progressVisibilityOwner;
+    if (progressOwner != null && isProgressOwnerVisible?.call() == true) {
+      progress?.setHidden(job.taskId, true, owner: progressOwner);
+    }
     try {
       _checkActive(job);
       final uncertainChunk = job.chunks
@@ -978,6 +990,11 @@ class AsrTaskScheduler {
             );
       _checkActive(job);
       hasResult = true;
+      progress?.setPhase(
+        job.taskId,
+        LongRunningOperationPhase.finalizing,
+        progress: 1,
+      );
       notifier.setResult(job.taskId, result.text, folder: saveFolder);
       _checkActive(job);
       for (var index = 0; index < 4; index++) {
@@ -1081,6 +1098,7 @@ class AsrTaskScheduler {
         rawResponse: rawResponse,
       );
     } finally {
+      progress?.finish(job.taskId);
       if (_isCurrentGeneration(job)) {
         _unregisterCancellation(job);
       }
@@ -1091,6 +1109,7 @@ class AsrTaskScheduler {
 
   void _reportProgress(_AsrTaskJob job, AsrRequestProgress event) {
     _checkActive(job);
+    progress?.reportAsr(job.taskId, event);
     final strings = notifier.localizations;
     final chunk = event.chunkCount > 1
         ? strings.bgTaskAsrChunk(

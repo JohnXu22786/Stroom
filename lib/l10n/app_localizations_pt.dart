@@ -507,6 +507,32 @@ class AppLocalizationsPt extends AppLocalizations {
   String get ocrImageQualitySettings => 'Configurações de qualidade da imagem';
 
   @override
+  String get ocrImageQualityAutomatic => 'Automático · sem perdas primeiro';
+
+  @override
+  String get ocrImageQualityCustom => 'Personalizado…';
+
+  @override
+  String get ocrImageCustomDimension => 'Maior lado (pixels)';
+
+  @override
+  String get ocrImageCustomQuality => 'Qualidade de compressão';
+
+  @override
+  String get ocrImageCustomProcessingHint =>
+      'Ajuste o lado máximo e a qualidade de compressão';
+
+  @override
+  String get ocrImageQualityNewImportsOnly =>
+      'Aplica-se apenas às novas imagens importadas';
+
+  @override
+  String get ocrImageProcessingDefault => 'Processamento de imagem padrão';
+
+  @override
+  String get ocrImageProcessingFollowProvider => 'Seguir o padrão do provedor';
+
+  @override
   String get ocrImageQualityStandard => 'Qualidade padrão';
 
   @override
@@ -527,7 +553,20 @@ class AppLocalizationsPt extends AppLocalizations {
   String get ocrReorderAction => 'Reordenar';
 
   @override
+  String get ocrListView => 'Visualização em lista';
+
+  @override
+  String get ocrGridView => 'Visualização em grade';
+
+  @override
+  String get ocrLongPressToReorder =>
+      'Toque e segure para arrastar e reordenar';
+
+  @override
   String get ocrClearAction => 'Limpar';
+
+  @override
+  String get ocrRemoveImage => 'Remover imagem';
 
   @override
   String ocrLegacyModelHint(Object modelId) {
@@ -789,6 +828,10 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get ocrRequestSizeHelp =>
       'Ajuste o tamanho da solicitação nos padrões do provedor ou nas substituições do modelo, ou escolha outra qualidade de imagem. Depois de alterar a qualidade, limpe e importe as imagens novamente.';
+
+  @override
+  String get ocrShrinkCopiesAndRetry =>
+      'Criar cópias menores e tentar novamente';
 
   @override
   String get ocrUsePerImageMode => 'Reconhecer cada imagem separadamente';
@@ -13033,6 +13076,66 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get notificationSettingsInAppDescription =>
       'Mostrar atualizações no app como ilha, bola flutuante e lista não lida.';
+
+  @override
+  String get notificationReadArchiveTitle => 'Histórico de leitura';
+
+  @override
+  String get notificationReadArchiveEmpty => 'Ainda não há notificações lidas.';
+
+  @override
+  String get notificationReadArchiveClear => 'Limpar histórico';
+
+  @override
+  String get notificationReadArchiveClearTitle =>
+      'Limpar o histórico de leitura?';
+
+  @override
+  String get notificationReadArchiveClearMessage =>
+      'Todos os registros salvos de notificações lidas serão removidos.';
+
+  @override
+  String get notificationReadArchiveCancel => 'Cancelar';
+
+  @override
+  String get notificationReadArchiveTask => 'Tarefa';
+
+  @override
+  String get notificationReadArchiveSynthesis => 'Síntese';
+
+  @override
+  String get notificationReadArchiveCatCatch => 'CatCatch';
+
+  @override
+  String get notificationReadArchiveTaskFlow => 'Fluxo de tarefas';
+
+  @override
+  String get notificationReadArchiveConversation => 'Conversa';
+
+  @override
+  String get notificationReadArchiveUnknown => 'Notificação';
+
+  @override
+  String get notificationReadArchiveSucceeded => 'Concluído';
+
+  @override
+  String get notificationReadArchiveFailed => 'Falhou';
+
+  @override
+  String get notificationReadArchiveOpen => 'Abrir';
+
+  @override
+  String get notificationReadArchiveOpenUnavailable =>
+      'Esta notificação não está mais disponível.';
+
+  @override
+  String notificationReadArchiveSavedCount(int count) {
+    return '$count notificações salvas';
+  }
+
+  @override
+  String get notificationReadArchiveClearFailed =>
+      'Não foi possível limpar o histórico. Tente novamente.';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -13537,6 +13640,32 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get ocrImageQualitySettings => 'Configurações de qualidade da imagem';
 
   @override
+  String get ocrImageQualityAutomatic => 'Automático · sem perdas primeiro';
+
+  @override
+  String get ocrImageQualityCustom => 'Personalizado…';
+
+  @override
+  String get ocrImageCustomDimension => 'Maior lado (pixels)';
+
+  @override
+  String get ocrImageCustomQuality => 'Qualidade de compressão';
+
+  @override
+  String get ocrImageCustomProcessingHint =>
+      'Ajuste o lado máximo e a qualidade de compressão';
+
+  @override
+  String get ocrImageQualityNewImportsOnly =>
+      'Aplica-se apenas às novas imagens importadas';
+
+  @override
+  String get ocrImageProcessingDefault => 'Processamento de imagem padrão';
+
+  @override
+  String get ocrImageProcessingFollowProvider => 'Seguir o padrão do provedor';
+
+  @override
   String get ocrImageQualityStandard => 'Qualidade padrão';
 
   @override
@@ -13557,7 +13686,20 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get ocrReorderAction => 'Reordenar';
 
   @override
+  String get ocrListView => 'Visualização em lista';
+
+  @override
+  String get ocrGridView => 'Visualização em grade';
+
+  @override
+  String get ocrLongPressToReorder =>
+      'Toque e segure para arrastar e reordenar';
+
+  @override
   String get ocrClearAction => 'Limpar';
+
+  @override
+  String get ocrRemoveImage => 'Remover imagem';
 
   @override
   String ocrLegacyModelHint(Object modelId) {
@@ -13819,6 +13961,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get ocrRequestSizeHelp =>
       'Ajuste o tamanho da solicitação nos padrões do provedor ou nas substituições do modelo, ou escolha outra qualidade de imagem. Depois de alterar a qualidade, limpe e importe as imagens novamente.';
+
+  @override
+  String get ocrShrinkCopiesAndRetry =>
+      'Criar cópias menores e tentar novamente';
 
   @override
   String get ocrUsePerImageMode => 'Reconhecer cada imagem separadamente';
@@ -26064,4 +26210,64 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get notificationSettingsInAppDescription =>
       'Mostrar atualizações no app como ilha, bola flutuante e lista não lida.';
+
+  @override
+  String get notificationReadArchiveTitle => 'Histórico de leitura';
+
+  @override
+  String get notificationReadArchiveEmpty => 'Ainda não há notificações lidas.';
+
+  @override
+  String get notificationReadArchiveClear => 'Limpar histórico';
+
+  @override
+  String get notificationReadArchiveClearTitle =>
+      'Limpar o histórico de leitura?';
+
+  @override
+  String get notificationReadArchiveClearMessage =>
+      'Todos os registros salvos de notificações lidas serão removidos.';
+
+  @override
+  String get notificationReadArchiveCancel => 'Cancelar';
+
+  @override
+  String get notificationReadArchiveTask => 'Tarefa';
+
+  @override
+  String get notificationReadArchiveSynthesis => 'Síntese';
+
+  @override
+  String get notificationReadArchiveCatCatch => 'CatCatch';
+
+  @override
+  String get notificationReadArchiveTaskFlow => 'Fluxo de tarefas';
+
+  @override
+  String get notificationReadArchiveConversation => 'Conversa';
+
+  @override
+  String get notificationReadArchiveUnknown => 'Notificação';
+
+  @override
+  String get notificationReadArchiveSucceeded => 'Concluído';
+
+  @override
+  String get notificationReadArchiveFailed => 'Falhou';
+
+  @override
+  String get notificationReadArchiveOpen => 'Abrir';
+
+  @override
+  String get notificationReadArchiveOpenUnavailable =>
+      'Esta notificação não está mais disponível.';
+
+  @override
+  String notificationReadArchiveSavedCount(int count) {
+    return '$count notificações salvas';
+  }
+
+  @override
+  String get notificationReadArchiveClearFailed =>
+      'Não foi possível limpar o histórico. Tente novamente.';
 }

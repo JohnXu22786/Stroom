@@ -21,7 +21,7 @@ void chatServiceStreamingGroup1() {
       );
     });
 
-    test('sendStream passes reasoning=true and default reasoningEffort',
+    test('sendStream omits reasoningEffort when no selection is supplied',
         () async {
       final service = ChatService(provider: provider, modelConfig: modelConfig);
 
@@ -36,7 +36,7 @@ void chatServiceStreamingGroup1() {
 
       expect(provider.capturedBody, isNotNull);
       expect(provider.capturedBody!['reasoning'], isTrue);
-      expect(provider.capturedBody!['reasoningEffort'], 'medium');
+      expect(provider.capturedBody!['reasoningEffort'], '');
     });
 
     test('sendStream passes reasoning=false to provider', () async {
@@ -53,7 +53,7 @@ void chatServiceStreamingGroup1() {
 
       expect(provider.capturedBody, isNotNull);
       expect(provider.capturedBody!['reasoning'], isFalse);
-      expect(provider.capturedBody!['reasoningEffort'], 'medium');
+      expect(provider.capturedBody!['reasoningEffort'], '');
     });
 
     test('sendStream passes custom reasoningEffort value', () async {
@@ -94,7 +94,7 @@ void chatServiceStreamingGroup1() {
       expect(provider.capturedBody!['reasoningEffort'], 'low');
     });
 
-    test('ChatService.sendStreamWithTools passes default reasoningEffort',
+    test('sendStreamWithTools omits reasoningEffort without a selection',
         () async {
       final service = ChatService(provider: provider, modelConfig: modelConfig);
 
@@ -109,7 +109,7 @@ void chatServiceStreamingGroup1() {
 
       expect(provider.capturedBody, isNotNull);
       expect(provider.capturedBody!['reasoning'], isTrue);
-      expect(provider.capturedBody!['reasoningEffort'], 'medium');
+      expect(provider.capturedBody!['reasoningEffort'], '');
     });
   });
 

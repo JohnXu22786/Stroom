@@ -144,6 +144,9 @@ class _ApplicationState extends ConsumerState<Application>
     };
     notifications.onInAppNotification = (payload) {
       if (!mounted) return;
+      ref.read(notificationAnnouncementPayloadProvider.notifier).state =
+          NotificationAnnouncement(
+              payload: payload, receivedAt: DateTime.now());
       final provider = notificationAnnouncementProvider.notifier;
       ref.read(provider).state++;
     };
@@ -461,6 +464,11 @@ class _ApplicationState extends ConsumerState<Application>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
+      unawaited(AppLogService.flushBestEffort());
+    }
     if (state != AppLifecycleState.resumed) return;
     unawaited(NotificationService().retryPendingNotificationTap());
 
@@ -559,16 +567,19 @@ class _ApplicationState extends ConsumerState<Application>
 
   /// Exits the application (triggers clean cold start on next launch).
   void _exitApp() {
-    try {
-      if (defaultTargetPlatform == TargetPlatform.android ||
-          defaultTargetPlatform == TargetPlatform.iOS) {
-        SystemNavigator.pop();
-      } else if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) {
-        exit(0);
+    unawaited(() async {
+      await AppLogService.flushBestEffort();
+      try {
+        if (defaultTargetPlatform == TargetPlatform.android ||
+            defaultTargetPlatform == TargetPlatform.iOS) {
+          SystemNavigator.pop();
+        } else if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) {
+          exit(0);
+        }
+      } catch (e) {
+        debugPrint('[Application] Failed to exit app: $e');
       }
-    } catch (e) {
-      debugPrint('[Application] Failed to exit app: $e');
-    }
+    }());
   }
 
   Future<void> _checkForUpdatesOnStartup() async {

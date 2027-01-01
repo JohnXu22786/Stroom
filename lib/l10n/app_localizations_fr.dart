@@ -509,6 +509,33 @@ class AppLocalizationsFr extends AppLocalizations {
   String get ocrImageQualitySettings => 'Paramètres de qualité de l’image';
 
   @override
+  String get ocrImageQualityAutomatic => 'Automatique · sans perte en priorité';
+
+  @override
+  String get ocrImageQualityCustom => 'Personnalisé…';
+
+  @override
+  String get ocrImageCustomDimension => 'Côté maximal (pixels)';
+
+  @override
+  String get ocrImageCustomQuality => 'Qualité de compression';
+
+  @override
+  String get ocrImageCustomProcessingHint =>
+      'Ajustez le côté maximal et la qualité de compression';
+
+  @override
+  String get ocrImageQualityNewImportsOnly =>
+      'S’applique uniquement aux nouvelles images importées';
+
+  @override
+  String get ocrImageProcessingDefault => 'Traitement d’image par défaut';
+
+  @override
+  String get ocrImageProcessingFollowProvider =>
+      'Suivre la valeur par défaut du fournisseur';
+
+  @override
   String get ocrImageQualityStandard => 'Qualité standard';
 
   @override
@@ -529,7 +556,20 @@ class AppLocalizationsFr extends AppLocalizations {
   String get ocrReorderAction => 'Réorganiser';
 
   @override
+  String get ocrListView => 'Vue en liste';
+
+  @override
+  String get ocrGridView => 'Vue en grille';
+
+  @override
+  String get ocrLongPressToReorder =>
+      'Maintenez puis faites glisser pour réorganiser';
+
+  @override
   String get ocrClearAction => 'Effacer';
+
+  @override
+  String get ocrRemoveImage => 'Supprimer l’image';
 
   @override
   String ocrLegacyModelHint(Object modelId) {
@@ -795,6 +835,10 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get ocrRequestSizeHelp =>
       'Ajustez la taille de la requête dans les paramètres par défaut du fournisseur ou les réglages du modèle, ou choisissez une autre qualité d’image. Après avoir modifié la qualité, effacez les images et importez-les à nouveau.';
+
+  @override
+  String get ocrShrinkCopiesAndRetry =>
+      'Créer des copies réduites et réessayer';
 
   @override
   String get ocrUsePerImageMode => 'Utiliser la reconnaissance image par image';
@@ -13099,6 +13143,68 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get notificationSettingsInAppDescription =>
       'Afficher les mises à jour dans l’application sous forme d’îlot, de bulle et de liste non lue.';
+
+  @override
+  String get notificationReadArchiveTitle =>
+      'Historique des notifications lues';
+
+  @override
+  String get notificationReadArchiveEmpty =>
+      'Aucune notification lue pour le moment.';
+
+  @override
+  String get notificationReadArchiveClear => 'Effacer l’historique';
+
+  @override
+  String get notificationReadArchiveClearTitle =>
+      'Effacer l’historique de lecture ?';
+
+  @override
+  String get notificationReadArchiveClearMessage =>
+      'Tous les enregistrements de notifications lues seront supprimés.';
+
+  @override
+  String get notificationReadArchiveCancel => 'Annuler';
+
+  @override
+  String get notificationReadArchiveTask => 'Tâche';
+
+  @override
+  String get notificationReadArchiveSynthesis => 'Synthèse';
+
+  @override
+  String get notificationReadArchiveCatCatch => 'CatCatch';
+
+  @override
+  String get notificationReadArchiveTaskFlow => 'Flux de tâches';
+
+  @override
+  String get notificationReadArchiveConversation => 'Conversation';
+
+  @override
+  String get notificationReadArchiveUnknown => 'Notification';
+
+  @override
+  String get notificationReadArchiveSucceeded => 'Réussi';
+
+  @override
+  String get notificationReadArchiveFailed => 'Échec';
+
+  @override
+  String get notificationReadArchiveOpen => 'Ouvrir';
+
+  @override
+  String get notificationReadArchiveOpenUnavailable =>
+      'Cette notification n’est plus disponible.';
+
+  @override
+  String notificationReadArchiveSavedCount(int count) {
+    return '$count notifications enregistrées';
+  }
+
+  @override
+  String get notificationReadArchiveClearFailed =>
+      'Impossible d’effacer l’historique. Veuillez réessayer.';
 }
 
 /// The translations for French, as used in France (`fr_FR`).
@@ -13605,6 +13711,33 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
   String get ocrImageQualitySettings => 'Paramètres de qualité de l’image';
 
   @override
+  String get ocrImageQualityAutomatic => 'Automatique · sans perte en priorité';
+
+  @override
+  String get ocrImageQualityCustom => 'Personnalisé…';
+
+  @override
+  String get ocrImageCustomDimension => 'Côté maximal (pixels)';
+
+  @override
+  String get ocrImageCustomQuality => 'Qualité de compression';
+
+  @override
+  String get ocrImageCustomProcessingHint =>
+      'Ajustez le côté maximal et la qualité de compression';
+
+  @override
+  String get ocrImageQualityNewImportsOnly =>
+      'S’applique uniquement aux nouvelles images importées';
+
+  @override
+  String get ocrImageProcessingDefault => 'Traitement d’image par défaut';
+
+  @override
+  String get ocrImageProcessingFollowProvider =>
+      'Suivre la valeur par défaut du fournisseur';
+
+  @override
   String get ocrImageQualityStandard => 'Qualité standard';
 
   @override
@@ -13625,7 +13758,20 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
   String get ocrReorderAction => 'Réorganiser';
 
   @override
+  String get ocrListView => 'Vue en liste';
+
+  @override
+  String get ocrGridView => 'Vue en grille';
+
+  @override
+  String get ocrLongPressToReorder =>
+      'Maintenez puis faites glisser pour réorganiser';
+
+  @override
   String get ocrClearAction => 'Effacer';
+
+  @override
+  String get ocrRemoveImage => 'Supprimer l’image';
 
   @override
   String ocrLegacyModelHint(Object modelId) {
@@ -13891,6 +14037,10 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
   @override
   String get ocrRequestSizeHelp =>
       'Ajustez la taille de la requête dans les paramètres par défaut du fournisseur ou les réglages du modèle, ou choisissez une autre qualité d’image. Après avoir modifié la qualité, effacez les images et importez-les à nouveau.';
+
+  @override
+  String get ocrShrinkCopiesAndRetry =>
+      'Créer des copies réduites et réessayer';
 
   @override
   String get ocrUsePerImageMode => 'Utiliser la reconnaissance image par image';
@@ -26195,4 +26345,66 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
   @override
   String get notificationSettingsInAppDescription =>
       'Afficher les mises à jour dans l’application sous forme d’îlot, de bulle et de liste non lue.';
+
+  @override
+  String get notificationReadArchiveTitle =>
+      'Historique des notifications lues';
+
+  @override
+  String get notificationReadArchiveEmpty =>
+      'Aucune notification lue pour le moment.';
+
+  @override
+  String get notificationReadArchiveClear => 'Effacer l’historique';
+
+  @override
+  String get notificationReadArchiveClearTitle =>
+      'Effacer l’historique de lecture ?';
+
+  @override
+  String get notificationReadArchiveClearMessage =>
+      'Tous les enregistrements de notifications lues seront supprimés.';
+
+  @override
+  String get notificationReadArchiveCancel => 'Annuler';
+
+  @override
+  String get notificationReadArchiveTask => 'Tâche';
+
+  @override
+  String get notificationReadArchiveSynthesis => 'Synthèse';
+
+  @override
+  String get notificationReadArchiveCatCatch => 'CatCatch';
+
+  @override
+  String get notificationReadArchiveTaskFlow => 'Flux de tâches';
+
+  @override
+  String get notificationReadArchiveConversation => 'Conversation';
+
+  @override
+  String get notificationReadArchiveUnknown => 'Notification';
+
+  @override
+  String get notificationReadArchiveSucceeded => 'Réussi';
+
+  @override
+  String get notificationReadArchiveFailed => 'Échec';
+
+  @override
+  String get notificationReadArchiveOpen => 'Ouvrir';
+
+  @override
+  String get notificationReadArchiveOpenUnavailable =>
+      'Cette notification n’est plus disponible.';
+
+  @override
+  String notificationReadArchiveSavedCount(int count) {
+    return '$count notifications enregistrées';
+  }
+
+  @override
+  String get notificationReadArchiveClearFailed =>
+      'Impossible d’effacer l’historique. Veuillez réessayer.';
 }

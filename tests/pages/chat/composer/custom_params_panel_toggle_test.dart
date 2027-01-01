@@ -221,7 +221,7 @@ void main() {
   });
 
   group('Reasoning panel effort toggle syncs the value map', () {
-    testWidgets('effort toggle ON writes the default option into the map',
+    testWidgets('effort toggle ON does not choose a default option',
         (tester) async {
       await pumpComposer(
         tester,
@@ -253,8 +253,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       final container = containerOf(tester);
-      expect(container.read(reasoningParamValuesProvider),
-          {'reasoning_effort': 'low'});
+      expect(container.read(reasoningParamValuesProvider), isEmpty);
     });
 
     testWidgets('effort toggle OFF removes the value from the map',
@@ -284,6 +283,12 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       final container = containerOf(tester);
+      expect(container.read(reasoningParamValuesProvider), isEmpty);
+
+      // Explicitly selecting an effort seeds the active value.
+      await tester.tap(find.text('low'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
       expect(container.read(reasoningParamValuesProvider),
           {'reasoning_effort': 'low'});
 
@@ -304,9 +309,8 @@ void main() {
         overrides: [
           reasoningEnabledProvider.overrideWith((ref) => true),
           reasoningEffortEnabledProvider.overrideWith((ref) => false),
-          reasoningParamValuesProvider.overrideWith(
-            (ref) => const {'reasoning_effort': 'high'},
-          ),
+          reasoningParamValuesProvider.overrideWith((ref) => const {}),
+          reasoningEffortMemoryProvider.overrideWith((ref) => 'high'),
           conversationsProvider.overrideWith((ref) {
             return ConversationsNotifier(ref);
           }),

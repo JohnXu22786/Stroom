@@ -18,6 +18,7 @@ import '../providers/provider_config.dart';
 import '../utils/provider_models.dart';
 import '../providers/tts_state_provider.dart';
 import '../providers/background_task_provider.dart';
+import '../providers/long_running_progress_provider.dart';
 import '../providers/text_provider.dart';
 import '../services/asr_service.dart';
 import '../services/asr_retry_storage.dart';
@@ -32,6 +33,7 @@ import '../utils/system_pick_utils.dart';
 import '../utils/text_manifest.dart';
 import '../widgets/app_media_picker_dialog.dart';
 import '../widgets/folder_picker_dialog.dart';
+import 'assistant_selection_page.dart' show rootRouteObserver;
 import 'ocr/ocr_shared.dart';
 import 'provider_config_page.dart';
 
@@ -266,10 +268,15 @@ class AsrPage extends ConsumerStatefulWidget {
   ConsumerState<AsrPage> createState() => _AsrPageState();
 }
 
-class _AsrPageState extends ConsumerState<AsrPage> {
+class _AsrPageState extends ConsumerState<AsrPage> with RouteAware {
   final CancelToken _retryLoadCancelToken = CancelToken();
   final List<SelectedAudio> _selectedAudios = [];
   bool _isProcessing = false;
+  LongRunningProgressNotifier? _progressNotifier;
+  final Object _progressVisibilityOwner = Object();
+  final Set<String> _visibleProgressTaskIds = {};
+  ModalRoute<dynamic>? _route;
+  bool _routeVisible = true;
   bool _retryLoading = false;
   bool _retrySourcesIncomplete = false;
   String? _retryTaskId;
@@ -301,6 +308,13 @@ class _AsrPageState extends ConsumerState<AsrPage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (!identical(route, _route)) {
+      if (_route != null) rootRouteObserver.unsubscribe(this);
+      _route = route;
+      _routeVisible = route?.isCurrent ?? true;
+      if (route != null) rootRouteObserver.subscribe(this, route);
+    }
     if (_retryDataLoadStarted) return;
     _retryDataLoadStarted = true;
     unawaited(_loadRetryData());
@@ -309,7 +323,60 @@ class _AsrPageState extends ConsumerState<AsrPage> {
   @override
   void dispose() {
     _retryLoadCancelToken.cancel('ASR page disposed');
+    rootRouteObserver.unsubscribe(this);
+    _releaseProgressVisibility();
     super.dispose();
+  }
+
+  @override
+  void didPushNext() {
+    _routeVisible = false;
+    _scheduleProgressVisibility(false);
+  }
+
+  @override
+  void didPopNext() {
+    _routeVisible = true;
+    _scheduleProgressVisibility(true);
+  }
+
+  void _scheduleProgressVisibility(bool visible) {
+    final progress = _progressNotifier;
+    if (progress == null) return;
+    final taskIds = _visibleProgressTaskIds.toList(growable: false);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      for (final taskId in taskIds) {
+        try {
+          progress.setHidden(
+            taskId,
+            visible,
+            owner: _progressVisibilityOwner,
+          );
+        } on StateError {
+          // A completed task or disposed provider has no visible entry.
+        }
+      }
+    });
+  }
+
+  void _releaseProgressVisibility() {
+    final progress = _progressNotifier;
+    if (progress == null) return;
+    final taskIds = _visibleProgressTaskIds.toList(growable: false);
+    _visibleProgressTaskIds.clear();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      for (final taskId in taskIds) {
+        try {
+          progress.setHidden(
+            taskId,
+            false,
+            owner: _progressVisibilityOwner,
+          );
+        } on StateError {
+          // The root provider container may have disposed with this route.
+        }
+      }
+    });
   }
 
   /// Pre-populate form from retry data if available.
@@ -1808,6 +1875,7 @@ class _AsrPageState extends ConsumerState<AsrPage> {
     final saveFolder = _saveFolder;
     final bgNotifier = ref.read(backgroundTasksProvider.notifier);
     final textNotifier = ref.read(textRecordsProvider.notifier);
+    final progress = ref.read(longRunningProgressNotifierProvider.notifier);
     final scheduler = AsrTaskScheduler(
       notifier: bgNotifier,
       config: config,
@@ -1816,6 +1884,9 @@ class _AsrPageState extends ConsumerState<AsrPage> {
       modelReference: modelReference,
       sourceTaskId: _retryTaskId,
       compressionOverride: _taskCompressionOverride,
+      progress: progress,
+      progressVisibilityOwner: _progressVisibilityOwner,
+      isProgressOwnerVisible: () => mounted && _routeVisible,
       retryStore: _retryAudioStore,
       serviceFactory: widget.asrServiceFactory,
       onSaved: () => unawaited(textNotifier.loadRecords()),
@@ -1826,7 +1897,17 @@ class _AsrPageState extends ConsumerState<AsrPage> {
       _errorMessage = null;
     });
     try {
-      unawaited(scheduler.start());
+      final running = scheduler.start();
+      _progressNotifier = progress;
+      _visibleProgressTaskIds.addAll(scheduler.taskIds);
+      for (final taskId in _visibleProgressTaskIds) {
+        progress.setHidden(
+          taskId,
+          true,
+          owner: _progressVisibilityOwner,
+        );
+      }
+      unawaited(running.whenComplete(_releaseProgressVisibility));
     } catch (error) {
       if (mounted) {
         setState(() {
