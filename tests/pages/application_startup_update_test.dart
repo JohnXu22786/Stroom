@@ -19,11 +19,7 @@ class _OfflineUpdateNotifier extends UpdateNotifier {
 
   @override
   Future<void> checkForUpdate({bool silent = false, bool manual = true}) async {
-    state = state.copyWith(
-      isChecking: false,
-      updateAvailable: false,
-      error: 'offline',
-    );
+    state = silent ? const UpdateState() : const UpdateState(error: 'offline');
   }
 }
 
@@ -296,6 +292,7 @@ void main() {
       final container = ProviderScope.containerOf(
         tester.element(find.byType(MaterialApp)),
       );
+      container.read(updateProvider.notifier).state = const UpdateState();
       container.read(taskNotificationTargetsReadyProvider.notifier).state = true;
       final payload = NotificationPayload(
         eventId: 'offline-attempt:updateFailed',

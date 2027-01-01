@@ -267,7 +267,7 @@ class _ApplicationState extends ConsumerState<Application>
           if (payload.type != NotificationType.updateReady &&
               (update.latestVersion != version || !update.updateAvailable)) {
             if (update.error == null) {
-              await notifier.checkForUpdate(silent: true, manual: true);
+              await notifier.checkForUpdate(silent: false, manual: true);
               update = ref.read(updateProvider);
             }
             if (update.error != null) {
