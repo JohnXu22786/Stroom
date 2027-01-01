@@ -168,15 +168,17 @@ extension _ProviderSettingsPanelCustomParamsExt on _ProviderSettingsPanelState {
 
   List<Widget> _buildCustomParamsSection(ColorScheme cs) {
     return [
-      LayoutBuilder(
-        builder: (context, constraints) {
-          final header = ConstrainedText(
+      Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        children: [
+          ConstrainedText(
             AppLocalizations.of(context)!.chatCustomParameters,
             style: const TextStyle(fontWeight: FontWeight.w600),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-          );
-          final addButton = TextButton.icon(
+          ),
+          TextButton.icon(
             icon: const Icon(Icons.add, size: 18),
             label: ConstrainedText(
               AppLocalizations.of(context)!.providerAddCustomParam,
@@ -184,34 +186,8 @@ extension _ProviderSettingsPanelCustomParamsExt on _ProviderSettingsPanelState {
               overflow: TextOverflow.ellipsis,
             ),
             onPressed: _addCustomParam,
-          );
-          if (MediaQuery.sizeOf(context).width < 800) {
-            final availableWidth = MediaQuery.sizeOf(context).width - 80;
-            final maxWidth = constraints.hasBoundedWidth
-                ? constraints.maxWidth.clamp(0.0, availableWidth)
-                : availableWidth;
-            return SizedBox(
-              width: maxWidth,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(width: maxWidth, child: header),
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: addButton,
-                  ),
-                ],
-              ),
-            );
-          }
-          return Row(
-            children: [
-              Expanded(child: header),
-              const SizedBox(width: 8),
-              addButton,
-            ],
-          );
-        },
+          ),
+        ],
       ),
       const SizedBox(height: 8),
       if (_customParams.isEmpty)

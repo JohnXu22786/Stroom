@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/l10n/app_localizations.dart';
+import 'package:stroom/providers/provider_config.dart';
+import 'provider_test_store.dart';
 import 'package:stroom/models/assistant.dart';
 import 'package:stroom/models/local_skill.dart';
 import 'package:stroom/models/built_in_prompts.dart';
@@ -2767,6 +2769,9 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            providerEntriesProvider.overrideWith((ref) =>
+                ProviderEntriesNotifier(credentialStore: ProviderTestStore())
+                  ..load()),
             assistantProvider.overrideWith((ref) {
               final notifier = AssistantsNotifier();
               notifier.createAssistant(name: '助手编辑', prompt: 'P1');
@@ -2818,6 +2823,9 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            providerEntriesProvider.overrideWith((ref) =>
+                ProviderEntriesNotifier(credentialStore: ProviderTestStore())
+                  ..load()),
             assistantProvider.overrideWith((ref) {
               final notifier = AssistantsNotifier();
               final assistant = notifier.createAssistant(
@@ -2882,6 +2890,9 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            providerEntriesProvider.overrideWith((ref) =>
+                ProviderEntriesNotifier(credentialStore: ProviderTestStore())
+                  ..load()),
             assistantProvider.overrideWith((ref) {
               final notifier = AssistantsNotifier();
               notifier.createAssistant(name: '助手编辑', prompt: 'P1');
@@ -2967,6 +2978,9 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            providerEntriesProvider.overrideWith((ref) =>
+                ProviderEntriesNotifier(credentialStore: ProviderTestStore())
+                  ..load()),
             assistantProvider.overrideWith((ref) {
               final notifier = AssistantsNotifier();
               notifier.createAssistant(name: '助手编辑', prompt: 'P1');

@@ -96,26 +96,41 @@ void main() {
     expect(tester.takeException(), isNull);
 
     final strings = AppLocalizations.of(tester.element(find.byType(Dialog)))!;
-    for (final hint in [
-      strings.providerNameHint,
-      strings.providerApiUrlHint,
-      strings.providerApiKeyInputHint,
-    ]) {
-      final finder = find.byWidgetPredicate(
-        (widget) => widget is ConstrainedInputHint && widget.data == hint,
-      );
-      expect(finder, findsOneWidget);
-      final field = find.ancestor(of: finder, matching: find.byType(TextField));
-      expect(field, findsOneWidget);
-      final input = tester.widget<TextField>(field);
-      expect(
-        input.statesController,
-        tester.widget<ConstrainedInputHint>(finder).statesController,
-      );
-      expect(
-        find.descendant(of: field, matching: find.byType(EditableText)),
-        findsOneWidget,
-      );
+    if (providerType == 'ocr') {
+      for (final hint in [
+        strings.providerSurfacesAccountNameHint,
+        strings.providerSurfacesServiceUrlHint,
+        strings.providerSurfacesApiKeyHint,
+      ]) {
+        final field = find.byWidgetPredicate(
+            (w) => w is TextField && w.decoration?.hintText == hint);
+        expect(field, findsOneWidget);
+        expect(find.descendant(of: field, matching: find.byType(EditableText)),
+            findsOneWidget);
+      }
+    } else {
+      for (final hint in [
+        strings.providerNameHint,
+        strings.providerApiUrlHint,
+        strings.providerApiKeyInputHint,
+      ]) {
+        final finder = find.byWidgetPredicate(
+          (widget) => widget is ConstrainedInputHint && widget.data == hint,
+        );
+        expect(finder, findsOneWidget);
+        final field =
+            find.ancestor(of: finder, matching: find.byType(TextField));
+        expect(field, findsOneWidget);
+        final input = tester.widget<TextField>(field);
+        expect(
+          input.statesController,
+          tester.widget<ConstrainedInputHint>(finder).statesController,
+        );
+        expect(
+          find.descendant(of: field, matching: find.byType(EditableText)),
+          findsOneWidget,
+        );
+      }
     }
     if (checkOcrRequestSize) {
       final tabs = tester.widget<TabBar>(find.byType(TabBar));

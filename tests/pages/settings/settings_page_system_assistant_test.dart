@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/models/built_in_assistants.dart';
 import 'package:stroom/pages/settings_page.dart';
 import 'package:stroom/providers/provider_config.dart';
+import '../provider_test_store.dart';
 import 'package:stroom/providers/theme_provider.dart';
 import 'package:stroom/providers/update_provider.dart';
 
@@ -70,7 +71,8 @@ Widget _buildSettingsTestApp() {
     overrides: [
       themeProvider.overrideWith((ref) => ThemeNotifier()),
       providerEntriesProvider.overrideWith((ref) {
-        final notifier = ProviderEntriesNotifier();
+        final notifier =
+            ProviderEntriesNotifier(credentialStore: ProviderTestStore());
         notifier.load();
         return notifier;
       }),

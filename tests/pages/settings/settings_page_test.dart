@@ -26,6 +26,7 @@ import 'package:stroom/pages/notification_settings_page.dart';
 import 'package:stroom/pages/settings_page.dart';
 import 'package:stroom/providers/context_management_provider.dart';
 import 'package:stroom/providers/provider_config.dart';
+import '../provider_test_store.dart';
 import 'package:stroom/providers/theme_provider.dart';
 import 'package:stroom/providers/update_provider.dart';
 import 'package:stroom/services/notification_service.dart';
@@ -43,7 +44,8 @@ Widget _buildSettingsTestApp({
     overrides: [
       themeProvider.overrideWith((ref) => ThemeNotifier()),
       providerEntriesProvider.overrideWith((ref) {
-        final notifier = ProviderEntriesNotifier();
+        final notifier =
+            ProviderEntriesNotifier(credentialStore: ProviderTestStore());
         // load() is normally called in the provider factory, so we call it here too.
         notifier.load();
         return notifier;
