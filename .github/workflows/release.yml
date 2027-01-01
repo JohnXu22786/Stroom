@@ -235,33 +235,38 @@ jobs:
       - name: Trust the restored Flutter SDK in the container
         run: git config --global --add safe.directory "$FLUTTER_ROOT"
       - run: flutter pub get
-      - run: flutter build linux --release --dart-define=APP_VERSION=${{ needs.prepare-version.outputs.app_version }} --dart-define=APP_RELEASE_TIME=${{ needs.prepare-version.outputs.release_time }} --dart-define=APP_RELEASE_NOTES_B64=${{ needs.prepare-version.outputs.release_notes_b64 }}
+      - name: Shared Linux and Web setup complete
+        id: ready
+        run: echo "Flutter setup is ready for Linux and Web release builds."
+      - name: Build Linux app
+        id: linux_build
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: flutter build linux --release --dart-define=APP_VERSION=${{ needs.prepare-version.outputs.app_version }} --dart-define=APP_RELEASE_TIME=${{ needs.prepare-version.outputs.release_time }} --dart-define=APP_RELEASE_NOTES_B64=${{ needs.prepare-version.outputs.release_notes_b64 }}
       - name: Create Linux archive
+        id: linux_archive
+        if: ${{ !cancelled() && steps.linux_build.outcome == 'success' }}
         run: |
           cd build/linux/x64/release/bundle
           zip -r "$GITHUB_WORKSPACE/stroom-linux-x64-release-$TAG.zip" .
-      - uses: softprops/action-gh-release@v2
+      - name: Upload Linux release artifact
+        if: ${{ !cancelled() && steps.linux_archive.outcome == 'success' }}
+        uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.TAG }}
           files: stroom-linux-x64-release-*.zip
-
-  web:
-    needs: prepare-version
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
-          pub-cache: true
-      - run: flutter pub get
-      - run: flutter build web --release --dart-define=APP_VERSION=${{ needs.prepare-version.outputs.app_version }} --dart-define=APP_RELEASE_TIME=${{ needs.prepare-version.outputs.release_time }} --dart-define=APP_RELEASE_NOTES_B64=${{ needs.prepare-version.outputs.release_notes_b64 }}
+      - name: Build Web app
+        id: web_build
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: flutter build web --release --dart-define=APP_VERSION=${{ needs.prepare-version.outputs.app_version }} --dart-define=APP_RELEASE_TIME=${{ needs.prepare-version.outputs.release_time }} --dart-define=APP_RELEASE_NOTES_B64=${{ needs.prepare-version.outputs.release_notes_b64 }}
       - name: Create Web archive
+        id: web_archive
+        if: ${{ !cancelled() && steps.web_build.outcome == 'success' }}
         run: |
           cd build/web
           zip -r "$GITHUB_WORKSPACE/stroom-web-release-$TAG.zip" .
-      - uses: softprops/action-gh-release@v2
+      - name: Upload Web release artifact
+        if: ${{ !cancelled() && steps.web_archive.outcome == 'success' }}
+        uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.TAG }}
           files: stroom-web-release-*.zip
