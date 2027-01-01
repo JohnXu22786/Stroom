@@ -5329,11 +5329,18 @@ class AppLocalizationsFr extends AppLocalizations {
   String get providerChunkFixedSize => 'Segments de taille fixe';
 
   @override
+  String get providerCompressionAuto => 'Automatique · sans perte en priorité';
+
+  @override
+  String get providerCompressionAutoDescription =>
+      'Envoie l’original s’il respecte la limite ; essaie le FLAC sans perte si elle est dépassée.';
+
+  @override
   String get providerCompressionTitle => 'Encodage de compression';
 
   @override
   String get providerCompressionHint =>
-      'Lorsque cette option est activée, le mécanisme de repli général compresse d’abord le fichier WAV entier. Si le fichier encodé ou le corps de la requête dépasse toujours la limite, le PCM source est découpé en segments puis encodé.';
+      'Lorsque cette option est activée, le mécanisme de repli général compresse d’abord le fichier WAV entier. Si le fichier encodé ou le corps de la requête dépasse toujours la limite, le PCM source est découpé en segments puis encodé. Les segments sont réencodés lors de l’envoi afin de limiter l’utilisation de la mémoire.';
 
   @override
   String get providerCompressionMode => 'Méthode de compression';
@@ -7448,6 +7455,28 @@ class AppLocalizationsFr extends AppLocalizations {
   String ankiSyncSchemaStatus(int schema, int usn, String modified) {
     return 'Version du schéma $schema · USN $usn · Modifié le $modified';
   }
+
+  @override
+  String get asrSettingsTooltip => 'Paramètres';
+
+  @override
+  String get asrClearTooltip => 'Effacer les fichiers audio sélectionnés';
+
+  @override
+  String get asrClearTitle => 'Effacer les fichiers audio sélectionnés ?';
+
+  @override
+  String get asrClearDescription =>
+      'Les fichiers sélectionnés seront retirés de cette tâche. Les originaux sont conservés.';
+
+  @override
+  String get asrLongPressToReorder => 'Appuyez longuement pour réorganiser';
+
+  @override
+  String get asrCompressionFollowProvider => 'Suivre le fournisseur';
+
+  @override
+  String get asrCompressionTooltip => 'Compression de cette tâche';
 
   @override
   String get asrPageTitle => 'Transcription audio';
@@ -18608,11 +18637,18 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
   String get providerChunkFixedSize => 'Segments de taille fixe';
 
   @override
+  String get providerCompressionAuto => 'Automatique · sans perte en priorité';
+
+  @override
+  String get providerCompressionAutoDescription =>
+      'Envoie l’original s’il respecte la limite ; essaie le FLAC sans perte si elle est dépassée.';
+
+  @override
   String get providerCompressionTitle => 'Encodage de compression';
 
   @override
   String get providerCompressionHint =>
-      'Lorsque cette option est activée, le mécanisme de repli général compresse d’abord le fichier WAV entier. Si le fichier encodé ou le corps de la requête dépasse toujours la limite, le PCM source est découpé en segments puis encodé.';
+      'Lorsque cette option est activée, le mécanisme de repli général compresse d’abord le fichier WAV entier. Si le fichier encodé ou le corps de la requête dépasse toujours la limite, le PCM source est découpé en segments puis encodé. Les segments sont réencodés lors de l’envoi afin de limiter l’utilisation de la mémoire.';
 
   @override
   String get providerCompressionMode => 'Méthode de compression';
@@ -20727,6 +20763,28 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
   String ankiSyncSchemaStatus(int schema, int usn, String modified) {
     return 'Version du schéma $schema · USN $usn · Modifié le $modified';
   }
+
+  @override
+  String get asrSettingsTooltip => 'Paramètres';
+
+  @override
+  String get asrClearTooltip => 'Effacer les fichiers audio sélectionnés';
+
+  @override
+  String get asrClearTitle => 'Effacer les fichiers audio sélectionnés ?';
+
+  @override
+  String get asrClearDescription =>
+      'Les fichiers sélectionnés seront retirés de cette tâche. Les originaux sont conservés.';
+
+  @override
+  String get asrLongPressToReorder => 'Appuyez longuement pour réorganiser';
+
+  @override
+  String get asrCompressionFollowProvider => 'Suivre le fournisseur';
+
+  @override
+  String get asrCompressionTooltip => 'Compression de cette tâche';
 
   @override
   String get asrPageTitle => 'Transcription audio';

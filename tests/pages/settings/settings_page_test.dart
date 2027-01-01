@@ -71,7 +71,8 @@ class _FixedErrorUpdateNotifier extends UpdateNotifier {
   }
 
   @override
-  Future<void> checkForUpdate({bool silent = false, bool manual = true}) async {}
+  Future<void> checkForUpdate(
+      {bool silent = false, bool manual = true}) async {}
 }
 
 class _BlockingInitialPrefsReadStore extends InMemorySharedPreferencesStore {

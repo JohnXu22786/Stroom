@@ -146,6 +146,13 @@ void main() {
       180,
       scrollable: find.byType(Scrollable).first,
     );
+    tester
+        .widget<IconButton>(find
+            .byWidgetPredicate(
+                (w) => w is IconButton && w.tooltip == strings.reasoningToggle)
+            .first)
+        .onPressed!();
+    await tester.pump();
     final hint = strings.reasoningOnExample;
     final hintFinder = find.byWidgetPredicate(
       (widget) => widget is ConstrainedInputHint && widget.data == hint,
@@ -192,8 +199,7 @@ void main() {
     expect(tester.widget<EditableText>(editable).controller.text, 'active');
 
     final addValue = find.byWidgetPredicate(
-      (widget) =>
-          widget is ConstrainedText && widget.data == strings.reasoningAddValue,
+      (widget) => widget is Text && widget.data == strings.reasoningAddValue,
     );
     await tester.ensureVisible(addValue.first);
     if (captureMotion) {
@@ -310,6 +316,13 @@ void main() {
       180,
       scrollable: find.byType(Scrollable).first,
     );
+    tester
+        .widget<IconButton>(find
+            .byWidgetPredicate(
+                (w) => w is IconButton && w.tooltip == strings.reasoningToggle)
+            .first)
+        .onPressed!();
+    await tester.pump();
     final hint = strings.reasoningOnExample;
     final hintFinder = find.byWidgetPredicate(
       (widget) => widget is ConstrainedInputHint && widget.data == hint,

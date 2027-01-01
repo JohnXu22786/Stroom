@@ -327,7 +327,7 @@ void main() {
     );
 
     expect(config.chunking, 'silence');
-    expect(config.compression, 'flac');
+    expect(config.compression, 'auto');
     expect(config.fallbackMethod, 'all');
   });
 

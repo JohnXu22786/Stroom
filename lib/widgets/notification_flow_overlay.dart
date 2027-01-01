@@ -143,8 +143,8 @@ class _NotificationFlowOverlayState
   void initState() {
     super.initState();
     final lifecycleState = WidgetsBinding.instance.lifecycleState;
-    _paused = lifecycleState != null &&
-        _isBackgroundLifecycleState(lifecycleState);
+    _paused =
+        lifecycleState != null && _isBackgroundLifecycleState(lifecycleState);
     _ballFocusNode = FocusNode(debugLabel: 'notification ball');
     WidgetsBinding.instance.addObserver(this);
     NotificationAvoidanceRegistry.instance.addListener(_obstaclesChanged);
@@ -2758,15 +2758,15 @@ class _NotificationRow extends ConsumerWidget {
                 : strings.unifiedTaskRetry
             : payload.source == NotificationSource.appUpdate
                 ? strings.appUpdateOpenAction
-            : payload.source == NotificationSource.conversation
-                ? strings.notificationInboxOpenConversation
-                : result == null
-                    ? strings.notificationInboxOpenTask
-                    : payload.source == NotificationSource.synthesis
-                        ? strings.unifiedTaskPlayAudio
-                        : payload.source == NotificationSource.catCatch
-                            ? strings.unifiedTaskOpenFile
-                            : strings.notificationInboxOpenResult,
+                : payload.source == NotificationSource.conversation
+                    ? strings.notificationInboxOpenConversation
+                    : result == null
+                        ? strings.notificationInboxOpenTask
+                        : payload.source == NotificationSource.synthesis
+                            ? strings.unifiedTaskPlayAudio
+                            : payload.source == NotificationSource.catCatch
+                                ? strings.unifiedTaskOpenFile
+                                : strings.notificationInboxOpenResult,
       ),
     );
     final read = TextButton(
@@ -2817,7 +2817,7 @@ class _NotificationRow extends ConsumerWidget {
                               ? safeConversationTitle
                               : payload.source == NotificationSource.appUpdate
                                   ? '${payload.typeLabel} · ${payload.success ? strings.appUpdateReadyStatus : payload.type == NotificationType.updateVerificationFailed ? strings.appUpdateVerificationFailedStatus : strings.appUpdateFailedStatus}'
-                              : '${payload.typeLabel} · ${payload.success ? strings.notificationBannerTaskCompletedHeading : strings.notificationBannerTaskFailedHeading}',
+                                  : '${payload.typeLabel} · ${payload.success ? strings.notificationBannerTaskCompletedHeading : strings.notificationBannerTaskFailedHeading}',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),

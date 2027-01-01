@@ -8868,6 +8868,18 @@ abstract class AppLocalizations {
   /// **'Fixed-size chunks'**
   String get providerChunkFixedSize;
 
+  /// No description provided for @providerCompressionAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic · lossless preferred'**
+  String get providerCompressionAuto;
+
+  /// No description provided for @providerCompressionAutoDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Sends the original when it fits the limit; tries lossless FLAC when it exceeds the limit.'**
+  String get providerCompressionAutoDescription;
+
   /// No description provided for @providerCompressionTitle.
   ///
   /// In en, this message translates to:
@@ -8877,7 +8889,7 @@ abstract class AppLocalizations {
   /// No description provided for @providerCompressionHint.
   ///
   /// In en, this message translates to:
-  /// **'When enabled, the general fallback first compresses the full WAV. If the encoded file or request body still exceeds the limit, the source PCM is chunked and encoded.'**
+  /// **'When enabled, the general fallback first compresses the full WAV. If the encoded file or request body still exceeds the limit, the source PCM is chunked and encoded. Chunks are encoded again as they are sent to keep memory use bounded.'**
   String get providerCompressionHint;
 
   /// No description provided for @providerCompressionMode.
@@ -12437,6 +12449,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Schema version {schema} · USN {usn} · Modified {modified}'**
   String ankiSyncSchemaStatus(int schema, int usn, String modified);
+
+  /// No description provided for @asrSettingsTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get asrSettingsTooltip;
+
+  /// No description provided for @asrClearTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear selected audio'**
+  String get asrClearTooltip;
+
+  /// No description provided for @asrClearTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear selected audio?'**
+  String get asrClearTitle;
+
+  /// No description provided for @asrClearDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'This removes the selected audio from this task. Original files are kept.'**
+  String get asrClearDescription;
+
+  /// No description provided for @asrLongPressToReorder.
+  ///
+  /// In en, this message translates to:
+  /// **'Long press to reorder'**
+  String get asrLongPressToReorder;
+
+  /// No description provided for @asrCompressionFollowProvider.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow provider'**
+  String get asrCompressionFollowProvider;
+
+  /// No description provided for @asrCompressionTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Compression for this task'**
+  String get asrCompressionTooltip;
 
   /// No description provided for @asrPageTitle.
   ///

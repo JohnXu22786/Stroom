@@ -5317,11 +5317,18 @@ class AppLocalizationsDe extends AppLocalizations {
   String get providerChunkFixedSize => 'Segmente mit fester Größe';
 
   @override
+  String get providerCompressionAuto => 'Automatisch · verlustfrei bevorzugt';
+
+  @override
+  String get providerCompressionAutoDescription =>
+      'Sendet die Originaldatei, wenn sie ins Limit passt; bei Überschreitung wird verlustfreies FLAC versucht.';
+
+  @override
   String get providerCompressionTitle => 'Komprimierungskodierung';
 
   @override
   String get providerCompressionHint =>
-      'Wenn aktiviert, komprimiert der allgemeine Rückfallmodus zuerst die gesamte WAV-Datei. Überschreitet die kodierte Datei oder der Anfrageinhalt weiterhin das Limit, wird das Quell-PCM segmentiert und kodiert.';
+      'Wenn aktiviert, komprimiert der allgemeine Rückfallmodus zuerst die gesamte WAV-Datei. Überschreitet die kodierte Datei oder der Anfrageinhalt weiterhin das Limit, wird das Quell-PCM segmentiert und kodiert. Chunks werden beim Senden erneut codiert, damit der Speicherbedarf begrenzt bleibt.';
 
   @override
   String get providerCompressionMode => 'Komprimierungsmethode';
@@ -7426,6 +7433,28 @@ class AppLocalizationsDe extends AppLocalizations {
   String ankiSyncSchemaStatus(int schema, int usn, String modified) {
     return 'Schemaversion $schema · USN $usn · Geändert $modified';
   }
+
+  @override
+  String get asrSettingsTooltip => 'Einstellungen';
+
+  @override
+  String get asrClearTooltip => 'Ausgewählte Audiodateien löschen';
+
+  @override
+  String get asrClearTitle => 'Ausgewählte Audiodateien löschen?';
+
+  @override
+  String get asrClearDescription =>
+      'Die Auswahl wird aus dieser Aufgabe entfernt. Originaldateien bleiben erhalten.';
+
+  @override
+  String get asrLongPressToReorder => 'Zum Sortieren lange drücken';
+
+  @override
+  String get asrCompressionFollowProvider => 'Anbietereinstellung verwenden';
+
+  @override
+  String get asrCompressionTooltip => 'Komprimierung für diesen Vorgang';
 
   @override
   String get asrPageTitle => 'Audiotranskription';
@@ -18530,11 +18559,18 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
   String get providerChunkFixedSize => 'Segmente mit fester Größe';
 
   @override
+  String get providerCompressionAuto => 'Automatisch · verlustfrei bevorzugt';
+
+  @override
+  String get providerCompressionAutoDescription =>
+      'Sendet die Originaldatei, wenn sie ins Limit passt; bei Überschreitung wird verlustfreies FLAC versucht.';
+
+  @override
   String get providerCompressionTitle => 'Komprimierungskodierung';
 
   @override
   String get providerCompressionHint =>
-      'Wenn aktiviert, komprimiert der allgemeine Rückfallmodus zuerst die gesamte WAV-Datei. Überschreitet die kodierte Datei oder der Anfrageinhalt weiterhin das Limit, wird das Quell-PCM segmentiert und kodiert.';
+      'Wenn aktiviert, komprimiert der allgemeine Rückfallmodus zuerst die gesamte WAV-Datei. Überschreitet die kodierte Datei oder der Anfrageinhalt weiterhin das Limit, wird das Quell-PCM segmentiert und kodiert. Chunks werden beim Senden erneut codiert, damit der Speicherbedarf begrenzt bleibt.';
 
   @override
   String get providerCompressionMode => 'Komprimierungsmethode';
@@ -20639,6 +20675,28 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
   String ankiSyncSchemaStatus(int schema, int usn, String modified) {
     return 'Schemaversion $schema · USN $usn · Geändert $modified';
   }
+
+  @override
+  String get asrSettingsTooltip => 'Einstellungen';
+
+  @override
+  String get asrClearTooltip => 'Ausgewählte Audiodateien löschen';
+
+  @override
+  String get asrClearTitle => 'Ausgewählte Audiodateien löschen?';
+
+  @override
+  String get asrClearDescription =>
+      'Die Auswahl wird aus dieser Aufgabe entfernt. Originaldateien bleiben erhalten.';
+
+  @override
+  String get asrLongPressToReorder => 'Zum Sortieren lange drücken';
+
+  @override
+  String get asrCompressionFollowProvider => 'Anbietereinstellung verwenden';
+
+  @override
+  String get asrCompressionTooltip => 'Komprimierung für diesen Vorgang';
 
   @override
   String get asrPageTitle => 'Audiotranskription';

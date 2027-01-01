@@ -5122,11 +5122,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get providerChunkFixedSize => '고정 크기로 분할';
 
   @override
+  String get providerCompressionAuto => '자동 · 무손실 우선';
+
+  @override
+  String get providerCompressionAutoDescription =>
+      '제한 이내면 원본을 보내고, 초과하면 무손실 FLAC을 시도합니다.';
+
+  @override
   String get providerCompressionTitle => '압축 인코딩';
 
   @override
   String get providerCompressionHint =>
-      '이 옵션을 켜면 일반 대체 처리에서 먼저 WAV 전체를 압축합니다. 인코딩된 파일이나 요청 본문이 여전히 한도를 초과하면 원본 PCM을 여러 구간으로 나누어 인코딩합니다.';
+      '이 옵션을 켜면 일반 대체 처리에서 먼저 WAV 전체를 압축합니다. 인코딩된 파일이나 요청 본문이 여전히 한도를 초과하면 원본 PCM을 여러 구간으로 나누어 인코딩합니다.메모리 사용을 제한하기 위해 분할 오디오는 전송 시 다시 인코딩합니다.';
 
   @override
   String get providerCompressionMode => '압축 방식';
@@ -7138,6 +7145,27 @@ class AppLocalizationsKo extends AppLocalizations {
   String ankiSyncSchemaStatus(int schema, int usn, String modified) {
     return '스키마 버전 $schema · USN $usn · 수정됨 $modified';
   }
+
+  @override
+  String get asrSettingsTooltip => '설정';
+
+  @override
+  String get asrClearTooltip => '선택한 오디오 지우기';
+
+  @override
+  String get asrClearTitle => '선택한 오디오를 지울까요?';
+
+  @override
+  String get asrClearDescription => '이 작업에서 선택한 오디오를 제거합니다. 원본 파일은 유지됩니다.';
+
+  @override
+  String get asrLongPressToReorder => '길게 눌러 순서 변경';
+
+  @override
+  String get asrCompressionFollowProvider => '공급자 설정 따르기';
+
+  @override
+  String get asrCompressionTooltip => '이 작업의 압축';
 
   @override
   String get asrPageTitle => '오디오 받아쓰기';
@@ -17821,11 +17849,18 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String get providerChunkFixedSize => '고정 크기로 분할';
 
   @override
+  String get providerCompressionAuto => '자동 · 무손실 우선';
+
+  @override
+  String get providerCompressionAutoDescription =>
+      '제한 이내면 원본을 보내고, 초과하면 무손실 FLAC을 시도합니다.';
+
+  @override
   String get providerCompressionTitle => '압축 인코딩';
 
   @override
   String get providerCompressionHint =>
-      '이 옵션을 켜면 일반 대체 처리에서 먼저 WAV 전체를 압축합니다. 인코딩된 파일이나 요청 본문이 여전히 한도를 초과하면 원본 PCM을 여러 구간으로 나누어 인코딩합니다.';
+      '이 옵션을 켜면 일반 대체 처리에서 먼저 WAV 전체를 압축합니다. 인코딩된 파일이나 요청 본문이 여전히 한도를 초과하면 원본 PCM을 여러 구간으로 나누어 인코딩합니다.메모리 사용을 제한하기 위해 분할 오디오는 전송 시 다시 인코딩합니다.';
 
   @override
   String get providerCompressionMode => '압축 방식';
@@ -19837,6 +19872,27 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String ankiSyncSchemaStatus(int schema, int usn, String modified) {
     return '스키마 버전 $schema · USN $usn · 수정됨 $modified';
   }
+
+  @override
+  String get asrSettingsTooltip => '설정';
+
+  @override
+  String get asrClearTooltip => '선택한 오디오 지우기';
+
+  @override
+  String get asrClearTitle => '선택한 오디오를 지울까요?';
+
+  @override
+  String get asrClearDescription => '이 작업에서 선택한 오디오를 제거합니다. 원본 파일은 유지됩니다.';
+
+  @override
+  String get asrLongPressToReorder => '길게 눌러 순서 변경';
+
+  @override
+  String get asrCompressionFollowProvider => '공급자 설정 따르기';
+
+  @override
+  String get asrCompressionTooltip => '이 작업의 압축';
 
   @override
   String get asrPageTitle => '오디오 받아쓰기';

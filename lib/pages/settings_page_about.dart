@@ -306,7 +306,9 @@ extension _SettingsPageAboutExt on _SettingsPageState {
       return;
     }
     final state = ref.read(updateProvider);
-    if (state.isDownloading || state.isVerifying || state.downloadComplete ||
+    if (state.isDownloading ||
+        state.isVerifying ||
+        state.downloadComplete ||
         state.isInstalling) {
       feedback.dismiss();
       if (identical(_updateCheckFeedback, feedback)) {
