@@ -181,6 +181,54 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('unread badge animates independently over a progress ring', (
+    tester,
+  ) async {
+    final container = await _pumpProgressOverlay(tester);
+    final progress =
+        container.read(longRunningProgressNotifierProvider.notifier);
+    progress.startAsr(
+      'transcription',
+      startedAt: DateTime.now().subtract(const Duration(seconds: 3)),
+    );
+    progress.setPhase(
+      'transcription',
+      LongRunningOperationPhase.processing,
+      progress: .4,
+    );
+    await tester.pump(const Duration(milliseconds: 250));
+    await container.read(notificationInboxProvider.notifier).add(
+          NotificationPayload(
+            eventId: 'task:badge-animation',
+            taskId: 'task',
+            type: NotificationType.taskCompleted,
+            title: 'Task result',
+            typeLabel: 'OCR',
+            createdAt: DateTime.utc(2026),
+          ),
+        );
+    await tester.pump();
+
+    final badge = find.byKey(const ValueKey('notification-ball-badge'));
+    final badgeScale = tester.widget<Transform>(
+      find.byKey(const ValueKey('notification-ball-badge-scale')),
+    );
+    expect(badgeScale.transform.storage[0], lessThan(1));
+    expect(find.byKey(const ValueKey('notification-ball-progress-ring')),
+        findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 220));
+    expect(
+      tester
+          .widget<Transform>(
+            find.byKey(const ValueKey('notification-ball-badge-scale')),
+          )
+          .transform
+          .storage[0],
+      closeTo(1, .0001),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('formal notification reception keeps the live progress ring',
       (tester) async {
     final container = await _pumpProgressOverlay(tester);
@@ -212,18 +260,124 @@ void main() {
         findsOneWidget);
     expect(find.byKey(const ValueKey('notification-ball-progress-ring')),
         findsOneWidget);
+    final ring = find.byKey(
+      const ValueKey('notification-ball-progress-ring'),
+    );
+    final ringRect = tester.getRect(ring);
     await tester.pump(const Duration(milliseconds: 700));
     await tester.pump(const Duration(seconds: 3));
-    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 350));
 
-    expect(find.byKey(const ValueKey('notification-ball-progress-ring')),
-        findsOneWidget);
+    final anticipationShell = tester.widget<Transform>(
+      find.byKey(
+        const ValueKey('notification-ball-anticipation-shell'),
+      ),
+    );
+    expect(anticipationShell.transform.getMaxScaleOnAxis(), greaterThan(1));
+    expect(tester.getRect(ring), ringRect);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(
+      tester
+          .widget<Opacity>(
+            find.byKey(const ValueKey('notification-flight-shell-opacity')),
+          )
+          .opacity,
+      lessThan(.5),
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(ring, findsOneWidget);
     expect(find.byKey(const ValueKey('notification-ball-reception')),
         findsOneWidget);
     expect(find.byKey(const ValueKey('notification-ball-task-count')),
         findsOneWidget);
     expect(
         find.byKey(const ValueKey('notification-ball-badge')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('progress handoff restores the latest task icon after status', (
+    tester,
+  ) async {
+    final container = await _pumpProgressOverlay(tester);
+    final progress =
+        container.read(longRunningProgressNotifierProvider.notifier);
+    progress.startAsr(
+      'transcription',
+      startedAt: DateTime.now().subtract(const Duration(seconds: 3)),
+    );
+    progress.setPhase(
+      'transcription',
+      LongRunningOperationPhase.processing,
+      progress: .4,
+    );
+    await tester.pump(const Duration(milliseconds: 250));
+    await container.read(notificationInboxProvider.notifier).add(
+          NotificationPayload(
+            eventId: 'task:restore-progress-icon',
+            taskId: 'task',
+            type: NotificationType.taskCompleted,
+            title: 'Task result',
+            typeLabel: 'OCR',
+            createdAt: DateTime.utc(2026),
+          ),
+        );
+    container.read(notificationAnnouncementProvider.notifier).state++;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 1250));
+
+    expect(find.byIcon(Icons.mic_none), findsOneWidget);
+    expect(find.byIcon(Icons.notifications_active), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('changing progress task fades from its visible ring value', (
+    tester,
+  ) async {
+    final container = await _pumpProgressOverlay(tester);
+    final progress =
+        container.read(longRunningProgressNotifierProvider.notifier);
+    progress.startAsr(
+      'transcription',
+      startedAt: DateTime.now().subtract(const Duration(seconds: 3)),
+    );
+    progress.setPhase(
+      'transcription',
+      LongRunningOperationPhase.processing,
+      progress: .85,
+    );
+    await tester.pump(const Duration(milliseconds: 250));
+
+    progress.finish('transcription');
+    progress.startAsr(
+      'transcription-next',
+      startedAt: DateTime.now().subtract(const Duration(seconds: 3)),
+    );
+    progress.setPhase(
+      'transcription-next',
+      LongRunningOperationPhase.processing,
+      progress: .3,
+    );
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pump(const Duration(milliseconds: 30));
+
+    final ring = find.byKey(
+      const ValueKey('notification-ball-progress-ring'),
+    );
+    final painters = tester.widgetList<CustomPaint>(
+      find.descendant(of: ring, matching: find.byType(CustomPaint)),
+    );
+    final values = painters
+        .map((paint) => (paint.painter as dynamic).progress as double?)
+        .toList();
+    expect(values, contains(.3));
+    expect(values, contains(.85));
+    await tester.pump(const Duration(milliseconds: 150));
+    final settled = tester.widgetList<CustomPaint>(
+      find.descendant(of: ring, matching: find.byType(CustomPaint)),
+    );
+    expect((settled.single.painter as dynamic).progress, .3);
     expect(tester.takeException(), isNull);
   });
 
@@ -413,6 +567,28 @@ void main() {
     expect(find.byKey(const ValueKey('notification-ball-badge')), findsNothing);
     expect(tester.takeException(), isNull);
     semantics.dispose();
+  });
+
+  testWidgets('active task count rolls to the newest task total',
+      (tester) async {
+    final container = await _pumpProgressOverlay(tester);
+    final progress =
+        container.read(longRunningProgressNotifierProvider.notifier);
+    final startedAt = DateTime.now().subtract(const Duration(seconds: 3));
+    progress.startAsr('first', startedAt: startedAt);
+    progress.startAsr('second', startedAt: startedAt);
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.text('2'), findsOneWidget);
+
+    progress.startAsr('third', startedAt: startedAt);
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pump(const Duration(milliseconds: 30));
+    expect(find.text('2'), findsOneWidget);
+    expect(find.text('3'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(find.text('2'), findsNothing);
+    expect(find.text('3'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('new progress interrupts the progress-only banner collapse',

@@ -1576,20 +1576,53 @@ class _NotificationFlowOverlayState
               top: ballTop,
               width: _ballSize,
               height: _ballSize,
-              child: Opacity(
-                opacity: _hasBall ? 1 : .45,
-                child: GestureDetector(
-                  onTap: () => _openBanner(fromBall: true),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: colorScheme.primaryContainer,
-                      shape: BoxShape.circle,
+              child: AnimatedBuilder(
+                animation: _flight,
+                builder: (context, _) {
+                  final anticipation = Curves.easeOutCubic.transform(
+                    ((_flight.value - .7) / .2).clamp(0.0, 1.0),
+                  );
+                  final shellScale =
+                      _flight.isAnimating ? 1 + .035 * anticipation : 1.0;
+                  return Opacity(
+                    opacity: _hasBall ? 1 : .45,
+                    child: GestureDetector(
+                      onTap: () => _openBanner(fromBall: true),
+                      child: Stack(
+                        alignment: Alignment.center,
+                        clipBehavior: Clip.none,
+                        children: [
+                          Transform.scale(
+                            key: const ValueKey(
+                              'notification-ball-anticipation-shell',
+                            ),
+                            scale: shellScale,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: colorScheme.primaryContainer,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const SizedBox.square(
+                                dimension: _ballSize,
+                              ),
+                            ),
+                          ),
+                          if (_hasBall)
+                            SizedBox.square(
+                              dimension: _ballSize,
+                              child: _buildBall(
+                                _storedCount,
+                                colorScheme,
+                                displayProgress,
+                              ),
+                            )
+                          else
+                            const Icon(Icons.notifications_outlined),
+                        ],
+                      ),
                     ),
-                    child: _hasBall
-                        ? _buildBall(_storedCount, colorScheme, displayProgress)
-                        : const Icon(Icons.notifications_outlined),
-                  ),
-                ),
+                  );
+                },
               ),
             ),
           if (!_feedbackShowing &&
@@ -1612,7 +1645,7 @@ class _NotificationFlowOverlayState
                     end * (approach * approach);
                 final width =
                     56 + (islandWidth - 56) * math.pow(1 - approach, 4);
-                final shellFade = ((t - .78) / .22).clamp(0.0, 1.0);
+                final shellFade = ((t - .72) / .18).clamp(0.0, 1.0);
                 final shellOpacity = 1 - Curves.easeIn.transform(shellFade);
                 final iconScale = t < .84
                     ? 1 + .04 * Curves.easeOutCubic.transform(t / .84)
@@ -2267,43 +2300,43 @@ class _NotificationFlowOverlayState
         clipBehavior: Clip.none,
         alignment: Alignment.center,
         children: [
+          if (progress.isNotEmpty)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: KeyedSubtree(
+                  key: const ValueKey('notification-ball-progress-ring'),
+                  child: AnimatedSwitcher(
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 140),
+                    child: TweenAnimationBuilder<double>(
+                      key: ValueKey(
+                        'notification-ball-progress-${progress.last.id}',
+                      ),
+                      tween: Tween(
+                        begin: progress.last.progress ?? 0,
+                        end: progress.last.progress ?? 0,
+                      ),
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 200),
+                      builder: (context, value, _) => CustomPaint(
+                        painter: _ProgressRingPainter(
+                          colorScheme.onPrimaryContainer,
+                          progress.last.progress == null ? null : value,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
           AnimatedBuilder(
             key: const ValueKey('notification-ball-reception'),
             animation: _ballReception,
             child: Stack(
               alignment: Alignment.center,
               children: [
-                if (progress.isNotEmpty)
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      child: AnimatedSwitcher(
-                        duration: MediaQuery.disableAnimationsOf(context)
-                            ? Duration.zero
-                            : const Duration(milliseconds: 140),
-                        child: TweenAnimationBuilder<double>(
-                          key: ValueKey(
-                            'notification-ball-progress-${progress.last.id}',
-                          ),
-                          tween: Tween(
-                            begin: 0,
-                            end: progress.last.progress ?? 0,
-                          ),
-                          duration: MediaQuery.disableAnimationsOf(context)
-                              ? Duration.zero
-                              : const Duration(milliseconds: 200),
-                          builder: (context, value, _) => CustomPaint(
-                            key: const ValueKey(
-                              'notification-ball-progress-ring',
-                            ),
-                            painter: _ProgressRingPainter(
-                              colorScheme.onPrimaryContainer,
-                              progress.last.progress == null ? null : value,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
                 AnimatedBuilder(
                   animation: _ballStatus,
                   builder: (context, _) {
@@ -2316,6 +2349,8 @@ class _NotificationFlowOverlayState
                           ((rawProgress - .66) / .34).clamp(0.0, 1.0),
                         );
                     final statusPayload = _ballStatusPayload;
+                    final showStatus =
+                        statusPayload != null && !_ballStatus.isCompleted;
                     return Stack(
                       alignment: Alignment.center,
                       children: [
@@ -2329,11 +2364,11 @@ class _NotificationFlowOverlayState
                                 : const Duration(milliseconds: 140),
                             child: Icon(
                               key: ValueKey(
-                                statusPayload == null && progress.isNotEmpty
+                                !showStatus && progress.isNotEmpty
                                     ? 'progress-${progress.last.id}-${progress.last.title.name}'
                                     : 'notification-bell',
                               ),
-                              statusPayload == null && progress.isNotEmpty
+                              !showStatus && progress.isNotEmpty
                                   ? _progressIcon(progress.last.title)
                                   : Icons.notifications_active,
                               color: _ballIdle
@@ -2388,21 +2423,34 @@ class _NotificationFlowOverlayState
               key: const ValueKey('notification-ball-badge-position'),
               top: -4,
               right: -5,
-              child: Container(
-                key: const ValueKey('notification-ball-badge'),
-                constraints: const BoxConstraints(minWidth: 21, minHeight: 21),
-                padding: const EdgeInsets.symmetric(horizontal: 5),
-                decoration: BoxDecoration(
-                  color: colorScheme.error,
-                  borderRadius: BorderRadius.circular(12),
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: .72, end: 1),
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 220),
+                curve: Curves.easeOutBack,
+                builder: (context, scale, child) => Transform.scale(
+                  key: const ValueKey('notification-ball-badge-scale'),
+                  scale: scale,
+                  child: child,
                 ),
-                alignment: Alignment.center,
-                child: Text(
-                  badgeText,
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: colorScheme.onError,
-                        fontWeight: FontWeight.w700,
-                      ),
+                child: Container(
+                  key: const ValueKey('notification-ball-badge'),
+                  constraints:
+                      const BoxConstraints(minWidth: 21, minHeight: 21),
+                  padding: const EdgeInsets.symmetric(horizontal: 5),
+                  decoration: BoxDecoration(
+                    color: colorScheme.error,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    badgeText,
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: colorScheme.onError,
+                          fontWeight: FontWeight.w700,
+                        ),
+                  ),
                 ),
               ),
             ),
@@ -2436,12 +2484,29 @@ class _NotificationFlowOverlayState
                         color: colorScheme.onSecondaryContainer,
                       ),
                       const SizedBox(width: 2),
-                      Text(
-                        progress.length > 99 ? '99+' : '${progress.length}',
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                              color: colorScheme.onSecondaryContainer,
-                              fontWeight: FontWeight.w700,
-                            ),
+                      AnimatedSwitcher(
+                        duration: MediaQuery.disableAnimationsOf(context)
+                            ? Duration.zero
+                            : const Duration(milliseconds: 140),
+                        transitionBuilder: (child, animation) => FadeTransition(
+                          opacity: animation,
+                          child: SlideTransition(
+                            position: Tween<Offset>(
+                              begin: const Offset(0, .25),
+                              end: Offset.zero,
+                            ).animate(animation),
+                            child: child,
+                          ),
+                        ),
+                        child: Text(
+                          progress.length > 99 ? '99+' : '${progress.length}',
+                          key: ValueKey('task-count-${progress.length}'),
+                          style:
+                              Theme.of(context).textTheme.labelSmall?.copyWith(
+                                    color: colorScheme.onSecondaryContainer,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                        ),
                       ),
                     ],
                   ),

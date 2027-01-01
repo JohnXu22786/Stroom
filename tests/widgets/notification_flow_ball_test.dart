@@ -116,6 +116,35 @@ class _AnchorHarnessState extends State<_AnchorHarness> {
 }
 
 void main() {
+  test('docking preserves safe margins on both sides', () {
+    const viewport = Size(400, 800);
+    const safeInsets =
+        EdgeInsets.only(left: 24, right: 32, top: 20, bottom: 16);
+    for (final dockLeft in [true, false]) {
+      final placement = NotificationBallPlacement.resolve(
+        viewport: Offset.zero & viewport,
+        safeInsets: safeInsets,
+        keyboardInset: 0,
+        ballSize: 56,
+        breathingRoom: 12,
+        preferredLeft: dockLeft,
+        preferredTop: 620,
+        obstacles: const [],
+      );
+      expect(placement.left, dockLeft);
+      final left = placement.left
+          ? safeInsets.left + 16
+          : viewport.width - safeInsets.right - 16 - 56;
+      expect(left, greaterThanOrEqualTo(safeInsets.left));
+      expect(left + 56, lessThanOrEqualTo(viewport.width - safeInsets.right));
+      expect(placement.top, greaterThanOrEqualTo(safeInsets.top + 8));
+      expect(
+        placement.top + 56,
+        lessThanOrEqualTo(viewport.height - safeInsets.bottom - 8),
+      );
+    }
+  });
+
   testWidgets('measures and removes a registered floating action button',
       (tester) async {
     final registry = NotificationAvoidanceRegistry.instance;

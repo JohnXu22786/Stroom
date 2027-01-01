@@ -1302,6 +1302,7 @@ void main() {
     );
     expect(reception, findsOneWidget);
     expect(tester.widget<AnimatedBuilder>(reception), isNotNull);
+    await tester.pump(const Duration(milliseconds: 250));
     final badge = find.byKey(const ValueKey('notification-ball-badge'));
     final badgeRect = tester.getRect(badge);
     await tester.pump(const Duration(milliseconds: 100));
@@ -1368,7 +1369,7 @@ void main() {
         )
         .opacity;
     expect(impactOpacity, lessThan(lateApproachOpacity));
-    expect(impactOpacity, greaterThan(0));
+    expect(impactOpacity, 0);
     expect(tester.takeException(), isNull);
   });
 
