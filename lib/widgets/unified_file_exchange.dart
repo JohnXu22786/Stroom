@@ -190,8 +190,12 @@ abstract final class UnifiedFileExchange {
   /// Reads a browser selection while preserving its relative folder structure.
   /// Selecting a folder includes its empty descendants and companion text files;
   /// selecting an audio file includes its matching sidecar when present.
-  static Future<({Map<String, Uint8List> files, Set<String> folders})>
-      collectSelectionForExport({
+  static Future<
+      ({
+        Map<String, Uint8List> files,
+        Set<String> folders,
+        Set<String> audioPaths,
+      })> collectSelectionForExport({
     required DirectoryStore store,
     required DirectorySnapshot snapshot,
     required Iterable<String> selectedPaths,
@@ -205,25 +209,30 @@ abstract final class UnifiedFileExchange {
         )
         .toSet();
     final audios = audioPaths.toSet();
-    for (final path in selected.toList()) {
-      if (!audios.contains(path)) continue;
-      for (final candidate in snapshot.files.keys) {
-        if (DirectoryFileKindClassifier.isAudioCompanion(candidate, {path})) {
-          selected.add(candidate);
-          break;
+    final companions = <String, String>{};
+    for (final candidate in snapshot.files.keys) {
+      if (!DirectoryFileKindClassifier.isAudioCompanion(candidate, audios)) {
+        continue;
+      }
+      final audio = candidate.substring(0, candidate.length - 4);
+      if (!selected.contains(audio)) continue;
+      if (companions.containsKey(audio)) {
+        throw StateError('Ambiguous export companion: $candidate');
+      }
+      companions[audio] = candidate;
+    }
+    selected.addAll(companions.values);
+    final roots = selected.where((path) {
+      for (var slash = path.indexOf('/');
+          slash >= 0;
+          slash = path.indexOf('/', slash + 1)) {
+        final parent = path.substring(0, slash);
+        if (selected.contains(parent) && snapshot.folders.contains(parent)) {
+          return false;
         }
       }
-    }
-    final roots = selected
-        .where(
-          (path) => !selected.any(
-            (folder) =>
-                folder != path &&
-                snapshot.folders.contains(folder) &&
-                path.startsWith('$folder/'),
-          ),
-        )
-        .toList();
+      return true;
+    }).toList();
     final parents = roots.map((path) {
       final parent = p.posix.dirname(path);
       return parent == '.' ? '' : parent;
@@ -277,7 +286,14 @@ abstract final class UnifiedFileExchange {
         await collectFolder(path, relativePath(path));
       }
     }
-    return (files: files, folders: folders);
+    return (
+      files: files,
+      folders: folders,
+      audioPaths: {
+        for (final path in files.keys)
+          if (audios.contains(p.posix.join(commonParent, path))) path,
+      },
+    );
   }
 
   /// Exports a mixed file and folder selection. Web and mobile use one ZIP
@@ -286,6 +302,7 @@ abstract final class UnifiedFileExchange {
     required Map<String, Uint8List> files,
     Iterable<String> folders = const [],
     required String archiveFileName,
+    Set<String> audioPaths = const {},
     String? destinationDirectory,
     String? dialogTitle,
     String? initialDirectory,
@@ -365,14 +382,39 @@ abstract final class UnifiedFileExchange {
         }
         actualRelativeBySource[source] = actualRelative;
       }
+      final actualAudioPaths = {
+        for (final entry in actualRelativeBySource.entries)
+          if (DirectoryFileKindClassifier.matches(
+            entry.key,
+            DirectoryFileKind.audio,
+            audioPaths: audioPaths,
+          ))
+            entry.value,
+      };
+      // Mapped subfolders are new. Only the root can contain an existing
+      // differently spelled companion on a case-sensitive filesystem.
+      final existing = <String>{};
+      if (actualAudioPaths.any((path) => !path.contains('/'))) {
+        await for (final entry
+            in Directory(destination).list(followLinks: false)) {
+          existing
+              .add(userVisibleExportPathComparisonKey(p.basename(entry.path)));
+        }
+      }
       final paths = await resolveNonClobberingExportPaths(
         files: actualRelativeBySource.values,
         directory: destination,
         folders: actualFolders.values,
+        audioPaths: actualAudioPaths,
         pathExists: (path) async =>
+            (p.equals(p.dirname(path), destination) &&
+                existing.contains(
+                    userVisibleExportPathComparisonKey(p.basename(path)))) ||
             await FileSystemEntity.type(path, followLinks: false) !=
-            FileSystemEntityType.notFound,
+                FileSystemEntityType.notFound,
         nameForSuffix: _numberedName,
+        audioNameForSuffix: (name, suffix) =>
+            _numberedName(name, suffix, maxUtf8Bytes: 251),
       );
       final bySource = <String, String>{};
       var index = 0;
@@ -737,6 +779,26 @@ abstract final class UnifiedFileExchange {
       }
     }
 
+    final planned = <String, Map<String, int>>{};
+    final occupied = <String, Set<String>>{};
+    for (final file in files) {
+      final names = planned.putIfAbsent(p.posix.dirname(file.path), () => {});
+      final key = userVisibleExportPathComparisonKey(
+        p.posix.basename(file.path),
+      );
+      names.update(key, (count) => count + 1, ifAbsent: () => 1);
+    }
+
+    Future<Set<String>> occupancy(String parent) async {
+      final cached = occupied[parent];
+      if (cached != null) return cached;
+      final listed = await store.list(parent);
+      return occupied[parent] = {
+        for (final entry in listed)
+          userVisibleExportPathComparisonKey(p.posix.basename(entry.path)),
+      };
+    }
+
     final pairedFiles = <UnifiedImportEntry>{};
     final filesByPath = <(String?, String), List<UnifiedImportEntry>>{};
     final filesByComparisonPath =
@@ -773,18 +835,16 @@ abstract final class UnifiedFileExchange {
         audio.familyGroup,
         userVisibleExportPathComparisonKey(companionPath),
       )];
-      final companionCandidates = (companionComparisonCandidates ?? const [])
-          .where((file) =>
-              file.path.length == audio.path.length + 4 &&
-              file.path.startsWith(audio.path) &&
-              file.path.substring(audio.path.length).toLowerCase() == '.txt')
-          .toList();
-      final companion =
-          companionCandidates.length == 1 ? companionCandidates.single : null;
+      final companion = companionComparisonCandidates?.length == 1
+          ? companionComparisonCandidates!.single
+          : null;
       if (audioCandidates?.length == 1 &&
           audioComparisonCandidates?.length == 1 &&
           companionComparisonCandidates?.length == 1 &&
           companion != null &&
+          companion.path.length == audio.path.length + 4 &&
+          companion.path.startsWith(audio.path) &&
+          companion.path.substring(audio.path.length).toLowerCase() == '.txt' &&
           companion != audio &&
           !pairedCompanions.contains(companion)) {
         families.add((audio, companion));
@@ -832,13 +892,8 @@ abstract final class UnifiedFileExchange {
           audioBytes,
           companionBytes,
           companionSuffix: companion.path.substring(audio.path.length),
-          reservedPaths: {
-            for (final other in files)
-              if (other != audio &&
-                  other != companion &&
-                  p.posix.dirname(other.path) == parent)
-                p.posix.basename(other.path),
-          },
+          planned: planned[parent]!,
+          occupied: await occupancy(actualParent),
           shouldContinue: shouldContinue,
         );
         importedFiles += 2;
@@ -909,11 +964,8 @@ abstract final class UnifiedFileExchange {
             requestedPath,
             bytes,
             null,
-            reservedPaths: {
-              for (final other in files)
-                if (other != entry && p.posix.dirname(other.path) == parent)
-                  p.posix.basename(other.path),
-            },
+            planned: planned[parent]!,
+            occupied: await occupancy(actualParent),
             shouldContinue: shouldContinue,
           );
         } else {
@@ -1001,35 +1053,34 @@ abstract final class UnifiedFileExchange {
     Uint8List audioBytes,
     Uint8List? companionBytes, {
     String companionSuffix = '.txt',
-    Set<String> reservedPaths = const {},
+    required Map<String, int> planned,
+    required Set<String> occupied,
     bool Function()? shouldContinue,
   }) async {
     final parent = p.posix.dirname(audioPath);
-    final listed = await store.list(parent == '.' ? '' : parent);
-    final reserved = {
-      ...listed.map((entry) =>
-          userVisibleExportPathComparisonKey(p.posix.basename(entry.path))),
-      ...reservedPaths.map(userVisibleExportPathComparisonKey),
-    };
     final audioName = p.posix.basename(audioPath);
+    final originalKey = userVisibleExportPathComparisonKey(audioName);
+    bool taken(String key, String? ownKey) =>
+        occupied.contains(key) || (planned[key] ?? 0) > (key == ownKey ? 1 : 0);
     for (var suffix = 0;; suffix++) {
       final candidateName = _numberedName(
         audioName,
         suffix,
         maxUtf8Bytes: companionBytes == null ? 255 : 251,
       );
-      final candidateCompanionName = '$candidateName$companionSuffix';
-      if (reserved
-              .contains(userVisibleExportPathComparisonKey(candidateName)) ||
-          reserved.contains(
-              userVisibleExportPathComparisonKey(candidateCompanionName))) {
+      final key = userVisibleExportPathComparisonKey(candidateName);
+      if (taken(key, originalKey) ||
+          taken(
+            '$key.txt',
+            companionBytes == null ? null : '$originalKey.txt',
+          )) {
         continue;
       }
       final candidateAudio =
           parent == '.' ? candidateName : p.posix.join(parent, candidateName);
       final candidateCompanion = '$candidateAudio$companionSuffix';
       try {
-        return await DirectoryMode.change(
+        final written = await DirectoryMode.change(
           'files',
           candidateAudio,
           candidateAudio,
@@ -1071,11 +1122,12 @@ abstract final class UnifiedFileExchange {
               ? null
               : (from: candidateCompanion, to: candidateCompanion),
         );
+        occupied.add(key);
+        if (companionBytes != null) occupied.add('$key.txt');
+        return written;
       } on DirectoryConflict {
-        reserved.add(userVisibleExportPathComparisonKey(candidateName));
-        reserved.add(
-          userVisibleExportPathComparisonKey(candidateCompanionName),
-        );
+        // The cached listing is only a hint. Exact writes arbitrate races.
+        occupied.add(key);
       }
     }
   }
@@ -1140,7 +1192,7 @@ abstract final class UnifiedFileExchange {
       final parent = p.posix.dirname(path);
       children
           .putIfAbsent(parent, () => <String>{})
-          .add(p.posix.basename(path));
+          .add(userVisibleExportPathComparisonKey(p.posix.basename(path)));
     }
     final sorted = logicalFolders.toList()
       ..sort((a, b) => a.split('/').length.compareTo(b.split('/').length));
@@ -1149,15 +1201,13 @@ abstract final class UnifiedFileExchange {
       final parent = p.posix.dirname(logical);
       final actualParent = parent == '.' ? '' : actual[parent]!;
       final requestedName = p.posix.basename(logical);
-      final siblings = children[parent] ?? const <String>{};
+      final siblings = children[parent]!;
       var suffix = 0;
       while (true) {
         final candidateName = _numberedName(requestedName, suffix++);
         final collidesWithPlannedSibling = candidateName != requestedName &&
-            siblings.any(
-              (name) =>
-                  userVisibleExportPathComparisonKey(name) ==
-                  userVisibleExportPathComparisonKey(candidateName),
+            siblings.contains(
+              userVisibleExportPathComparisonKey(candidateName),
             );
         final relative = actualParent.isEmpty
             ? candidateName
@@ -1167,6 +1217,7 @@ abstract final class UnifiedFileExchange {
             await FileSystemEntity.type(target, followLinks: false) !=
                 FileSystemEntityType.notFound;
         if (!collidesWithPlannedSibling && !exists) {
+          siblings.add(userVisibleExportPathComparisonKey(candidateName));
           actual[logical] = relative;
           break;
         }

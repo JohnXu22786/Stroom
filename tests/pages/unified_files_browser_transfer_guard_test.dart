@@ -7,6 +7,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:stroom/catcatch/models/media_kind.dart';
+import 'package:stroom/services/directory_library.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/pages/files_page_shared.dart';
 import 'package:stroom/pages/unified_files_browser_page.dart';
@@ -23,6 +25,22 @@ class _GuardStore extends DirectoryStore {
   Future<List<DirectoryEntry>> list([String folder = '', int? matchingSize]) {
     if (folder.isEmpty) rootLists++;
     return super.list(folder, matchingSize);
+  }
+
+  int probeVersions = 0;
+  @override
+  Future<String> nativeProbeVersion(String nativePath) async {
+    final version = await super.nativeProbeVersion(nativePath);
+    probeVersions++;
+    return version;
+  }
+
+  int fingerprints = 0;
+  @override
+  Future<String> fingerprint(String path) async {
+    final digest = await super.fingerprint(path);
+    fingerprints++;
+    return digest;
   }
 
   int scans = 0;
@@ -91,7 +109,16 @@ void main() {
       if (audio != null) {
         await Directory('$root/Songs').create();
         await File('$root/Songs/a.mp3').writeAsString('audio');
-        if (audio != 'add') {
+        if (audio == 'folder') {
+          await Directory('$root/Songs/a.mp3.txt').create();
+        }
+        if (audio == 'standalone') {
+          await File('$root/Songs/movie.mov.txt').writeAsString('notes');
+        }
+        if (audio == 'mov') {
+          await File('$root/Songs/movie.mov').writeAsString('audio');
+        }
+        if (audio != 'add' && audio != 'folder') {
           await File('$root/Songs/a.mp3.TXT').writeAsString('text');
         }
         if (audio == 'ambiguous') {
@@ -146,7 +173,8 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> drag(WidgetTester tester, String path) async {
+  Future<void> drag(WidgetTester tester, String path,
+      {Future<void> Function()? beforeDrop}) async {
     final handle = find
         .byWidgetPredicate((w) => w is Draggable<String> && w.data == path)
         .first;
@@ -156,11 +184,188 @@ void main() {
     await tester.pump();
     await gesture.moveTo(tester.getCenter(tree('Dest')));
     await tester.pump();
+    await beforeDrop?.call();
     await gesture.up();
     await tester.pump();
   }
 
-  for (final change in ['replace', 'add', 'remove', 'ambiguous']) {
+  for (final dragSource in [true, false]) {
+    browserTest('reject changed tree after selection drag=$dragSource',
+        (tester) async {
+      await open(tester);
+      await select(tester, [tree('Parent')]);
+      Future<void> change() async {
+        await tester
+            .runAsync(() => File('$root/Parent/new').writeAsString('new'));
+      }
+
+      if (dragSource) {
+        await drag(tester, 'Parent', beforeDrop: change);
+      } else {
+        await tester.tap(find.byTooltip('Move').last);
+        final dest = find.descendant(
+            of: find.byType(Dialog), matching: find.text('Dest'));
+        await until(tester, () => dest.evaluate().isNotEmpty);
+        await tester.pumpAndSettle();
+        await change();
+        await tester.tap(dest);
+        await until(
+            tester,
+            () =>
+                find.byKey(const ValueKey('Dest')).evaluate().isNotEmpty &&
+                find.byType(LinearProgressIndicator).evaluate().isEmpty);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byType(FilledButton).last);
+      }
+      await until(
+          tester,
+          () =>
+              find.byType(SnackBar).evaluate().isNotEmpty ||
+              Directory('$root/Dest/Parent').existsSync());
+      expect(File('$root/Parent/new').existsSync(), isTrue);
+    });
+  }
+
+  browserTest('rename cancel discards file replaced by directory',
+      (tester) async {
+    await open(tester);
+    await select(tester, [find.text('a.txt')]);
+    await tester.sendKeyEvent(LogicalKeyboardKey.f2);
+    final cancel = find.byKey(const Key('fm_rename_cancel_btn'));
+    await until(tester, () => cancel.evaluate().isNotEmpty);
+    await tester.pumpAndSettle();
+    final before = store.scans;
+    await tester.runAsync(() async {
+      await File('$root/a.txt').delete();
+      await Directory('$root/a.txt').create();
+    });
+    // ignore: invalid_use_of_visible_for_testing_member
+    tester.container().read(filesRefreshSignalProvider.notifier).state++;
+    await until(tester, () => store.scans > before);
+    await tester.pumpAndSettle();
+    await tester.tap(cancel);
+    await until(tester, () => store.scans > before + 1);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('unified-selection-rename')), findsNothing);
+  });
+
+  browserTest('folder named like companion remains actionable', (tester) async {
+    await open(tester, audio: 'folder');
+    await tester.tap(tree('Songs'));
+    await tester.pumpAndSettle();
+    await select(tester, [find.text('a.mp3.txt').last]);
+    expect(
+        tester
+            .widget<IconButton>(
+                find.byKey(const Key('unified-selection-rename')))
+            .onPressed,
+        isNotNull);
+  });
+
+  for (final primaryFolder in ['Songs', 'Dest']) {
+    browserTest('clipboard observes refreshed audio in $primaryFolder',
+        (tester) async {
+      addTearDown(() => DirectoryLibrary.audioProbeOverrideForTesting = null);
+      await open(tester, audio: 'standalone');
+      await tester.tap(tree('Songs'));
+      await tester.pumpAndSettle();
+      await select(tester, [find.text('movie.mov.txt')]);
+      await command(tester, LogicalKeyboardKey.keyX);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.tap(tree('Dest'));
+      await tester.pumpAndSettle();
+      await tester.runAsync(
+          () => File('$root/$primaryFolder/movie.mov').writeAsString('audio'));
+      // Wait for classification as well as the directory listing.
+      DirectoryLibrary.audioProbeOverrideForTesting =
+          (_) async => CatCatchMediaKind.audio;
+      await DirectoryMode.output(() async {});
+      await until(tester, () => store.probeVersions >= 2);
+      await tester.pumpAndSettle();
+      await command(tester, LogicalKeyboardKey.keyV);
+      final hidden = File('$root/Dest/movie.mov.txt');
+      final renamed = File('$root/Dest/movie.mov (2).txt');
+      if (primaryFolder == 'Dest') {
+        await until(
+            tester,
+            () =>
+                hidden.existsSync() || find.text('Skip').evaluate().isNotEmpty);
+        expect(hidden.existsSync(), isFalse);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byType(FilledButton).last);
+      }
+      await until(
+          tester,
+          () =>
+              hidden.existsSync() ||
+              renamed.existsSync() ||
+              find.byType(SnackBar).evaluate().isNotEmpty);
+      expect(hidden.existsSync(), isFalse);
+      expect(
+          primaryFolder == 'Songs'
+              ? File('$root/Songs/movie.mov.txt').readAsStringSync()
+              : renamed.readAsStringSync(),
+          'notes');
+    });
+  }
+
+  browserTest('refresh during conflict preserves a newly paired source',
+      (tester) async {
+    addTearDown(() => DirectoryLibrary.audioProbeOverrideForTesting = null);
+    await open(tester, audio: 'standalone');
+    await tester.runAsync(
+        () => File('$root/Dest/movie.mov.txt').writeAsString('existing'));
+    await tester.tap(tree('Songs'));
+    await tester.pumpAndSettle();
+    await select(tester, [find.text('movie.mov.txt')]);
+    await command(tester, LogicalKeyboardKey.keyX);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.tap(tree('Dest'));
+    await tester.pumpAndSettle();
+    await command(tester, LogicalKeyboardKey.keyV);
+    await until(tester, () => find.text('Skip').evaluate().isNotEmpty);
+    await tester.pumpAndSettle();
+    DirectoryLibrary.audioProbeOverrideForTesting =
+        (_) async => CatCatchMediaKind.audio;
+    await tester
+        .runAsync(() => File('$root/Songs/movie.mov').writeAsString('audio'));
+    await DirectoryMode.output(() async {});
+    await until(tester, () => store.probeVersions >= 2);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(FilledButton).last);
+    final source = File('$root/Songs/movie.mov.txt');
+    await until(
+        tester,
+        () =>
+            !source.existsSync() ||
+            find.byType(SnackBar).evaluate().isNotEmpty);
+    expect(source.readAsStringSync(), 'notes');
+    expect(File('$root/Dest/movie.mov.txt').readAsStringSync(), 'existing');
+  });
+
+  browserTest('clipboard rejects reclassified movie', (tester) async {
+    var kind = CatCatchMediaKind.video;
+    DirectoryLibrary.audioProbeOverrideForTesting = (_) async => kind;
+    addTearDown(() => DirectoryLibrary.audioProbeOverrideForTesting = null);
+    await open(tester, audio: 'mov');
+    await tester.tap(tree('Songs'));
+    await tester.pumpAndSettle();
+    await select(tester, [find.text('movie.mov')]);
+    await command(tester, LogicalKeyboardKey.keyC);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.tap(tree('Dest'));
+    await tester.pumpAndSettle();
+    kind = CatCatchMediaKind.audio;
+    await command(tester, LogicalKeyboardKey.keyV);
+    await until(
+        tester,
+        () =>
+            find.byType(SnackBar).evaluate().isNotEmpty ||
+            File('$root/Dest/movie.mov').existsSync());
+    expect(File('$root/Dest/movie.mov').existsSync(), isFalse);
+  });
+
+  for (final change in ['preserved', 'replace', 'add', 'remove', 'ambiguous']) {
     browserTest('audio clipboard rejects companion $change after refresh',
         (tester) async {
       await open(tester, audio: change, dark: change == 'replace');
@@ -172,13 +377,21 @@ void main() {
           change == 'replace'
               ? LogicalKeyboardKey.keyC
               : LogicalKeyboardKey.keyX);
+      if (change == 'preserved') {
+        // Finish the asynchronous copy-time read before the external write.
+        await until(tester, () => store.fingerprints > 0);
+      }
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.tap(tree('Dest'));
       await tester.pumpAndSettle();
       final before = store.scans;
       await tester.runAsync(() async {
         final sidecar = File('$root/Songs/a.mp3.TXT');
-        if (change == 'remove') {
+        if (change == 'preserved') {
+          final modified = await sidecar.lastModified();
+          await sidecar.writeAsString('edit');
+          await sidecar.setLastModified(modified);
+        } else if (change == 'remove') {
           await sidecar.delete();
         } else if (change == 'ambiguous') {
           await File('$root/Songs/a.mp3.txt').delete();

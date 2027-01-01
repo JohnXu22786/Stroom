@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -7,12 +8,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:idb_shim/idb_browser.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:stroom/catcatch/models/media_kind.dart';
 import 'package:stroom/models/chat_message.dart';
+import 'package:stroom/services/directory_library.dart';
 import 'package:stroom/providers/conversation_provider.dart';
 import 'package:stroom/services/task_references.dart';
 import 'package:stroom/services/directory_mode.dart';
 import 'package:stroom/services/unified_file_operations.dart';
 import 'package:stroom/utils/directory_store.dart';
+
+class _BatchKeys extends UnmodifiableSetView<String> {
+  _BatchKeys(super.source);
+
+  @override
+  Iterator<String> get iterator => throw StateError('Unexpected batch scan');
+}
 
 void main() {
   const db = 'unified_operations_test';
@@ -50,36 +60,246 @@ void main() {
     }
   });
 
-  if (!kIsWeb) {
+  for (final action in [copy, move]) {
+    test(
+        'ordinary movie without sidecars permits $action without a track probe',
+        () async {
+      await store.write('movie.mov', data);
+      final op = await plan(action, 'movie.mov',
+          destination: 'dest/movie.mov', expectedAudio: false);
+      expect(await op.commit(), 'dest/movie.mov');
+      expect(await store.read('dest/movie.mov'), data);
+      expect(
+          (await store.scanFiles()).containsKey('movie.mov'), action == copy);
+    });
+  }
+
+  if (kIsWeb) {
+    test('web treats movie and same-name text as independent files', () async {
+      await store.write('movie.mov', data);
+      await store.write('movie.mov.txt', other);
+      final video = await plan(move, 'movie.mov',
+          destination: 'dest/movie.mov', expectedAudio: false);
+      expect(await video.commit(), 'dest/movie.mov');
+      expect(await store.read('movie.mov.txt'), other);
+      final text = await plan(move, 'movie.mov.txt',
+          destination: 'dest/movie.mov.txt', expectedAudio: false);
+      expect(await text.commit(), 'dest/movie.mov.txt');
+      expect(await store.read('dest/movie.mov'), data);
+      expect(await store.read('dest/movie.mov.txt'), other);
+    });
+  } else {
     for (final action in [copy, move]) {
-      test('audio $action rejects a late companion during replacement',
+      test('unprobed movie permits $action beside a folder named like notes',
           () async {
-        await store.write('a.wav', data);
-        await store.write('dest/a.wav', other);
-        final op = await plan(action, 'a.wav', destination: 'dest/a.wav');
-        final folder = Directory('${base.path}/files/dest');
-        final text = action == copy ? 'dest/a.wav.txt' : 'a.wav.txt';
-        var edited = false;
-        await IOOverrides.runZoned(() async {
-          await expectLater(op.commit(policy: replace),
-              action == copy ? conflict : throwsStateError);
-        }, stat: (name) async {
-          final info = FileStat.statSync(name);
-          if (name == '${folder.path}/a.wav' &&
-              !edited &&
-              folder.listSync().any((entry) =>
-                  entry.path.startsWith('${folder.path}/.stroom-tmp-'))) {
-            edited = true;
-            await File('${base.path}/files/$text').writeAsBytes(Uint8List(5));
-          }
-          return info;
-        });
-        expect(edited, isTrue);
-        expect(await store.read('dest/a.wav'), other);
-        expect(await store.read('a.wav'), data);
-        expect(await store.read(text), Uint8List(5));
+        await store.write('movie.mov', data);
+        await store.createFolder('dest/movie.mov.txt');
+        final op = await plan(action, 'movie.mov',
+            destination: 'dest/movie.mov', expectedAudio: false);
+        expect(await op.commit(), 'dest/movie.mov');
+        expect(await store.read('dest/movie.mov'), data);
+        expect((await store.scanSnapshot()).folders,
+            contains('dest/movie.mov.txt'));
       });
     }
+
+    for (final atSource in [true, false]) {
+      test('unprobed movie neighbor blocks standalone text at source=$atSource',
+          () async {
+        const text = 'movie.mov.txt';
+        await store.write(text, data);
+        Future<UnifiedFilePlan> transfer() =>
+            plan(move, text, destination: 'dest/$text', expectedAudio: false);
+        if (atSource) {
+          await store.write('movie.mov', other);
+          await expectLater(
+              transfer(), throwsA(isA<DirectoryEntryUnavailable>()));
+        } else {
+          final op = await transfer();
+          await store.write('dest/movie.mov', other);
+          await expectLater(
+              op.commit(), throwsA(isA<DirectoryEntryUnavailable>()));
+        }
+        expect(await store.read(text), data);
+        expect((await store.scanFiles()).containsKey('dest/$text'), isFalse);
+      });
+    }
+
+    test('unprobed movie rejects a new destination companion at commit',
+        () async {
+      await store.write('movie.mov', data);
+      final op = await plan(move, 'movie.mov',
+          destination: 'dest/movie.mov', expectedAudio: false);
+      await store.write('dest/movie.mov.TXT', other);
+      await expectLater(op.commit(), throwsA(isA<DirectoryEntryUnavailable>()));
+      expect(await store.read('dest/movie.mov.TXT'), other);
+      expect(await store.read('movie.mov'), data);
+    });
+
+    test('reject an ambiguous container without a verified track kind',
+        () async {
+      await store.write('movie.mov', data);
+      await store.write('movie.mov.txt', other);
+      await expectLater(
+          plan(move, 'movie.mov',
+              destination: 'dest/movie.mov', expectedAudio: false),
+          throwsA(isA<DirectoryEntryUnavailable>()));
+      expect(await store.read('movie.mov.txt'), other);
+      expect(await store.list('dest'), isEmpty);
+    });
+
+    test('commit rejects preserved metadata companion edits', () async {
+      await store.write('a.wav', data);
+      await store.write('a.wav.txt', data);
+      final sidecar = File('${base.path}/files/a.wav.txt');
+      final modified = await sidecar.lastModified();
+      final op = await plan(move, 'a.wav', destination: 'dest/a.wav');
+      await sidecar.writeAsBytes([3, 2, 1]);
+      await sidecar.setLastModified(modified);
+      await expectLater(op.commit(), throwsA(isA<DirectoryEntryUnavailable>()));
+      expect(await sidecar.readAsBytes(), [3, 2, 1]);
+    });
+    test('unprobed copy rechecks source notes after publication', () async {
+      await store.write('movie.mov', data);
+      final notes = File('${base.path}/files/movie.mov.txt');
+      addTearDown(() => DirectoryLibrary.audioProbeOverrideForTesting = null);
+      DirectoryLibrary.audioProbeOverrideForTesting = (path) async {
+        if (File(path).parent.path ==
+            Directory('${base.path}/files/dest').path) {
+          await notes.writeAsBytes(other);
+        }
+        return CatCatchMediaKind.other;
+      };
+      final op = await plan(copy, 'movie.mov',
+          destination: 'dest/movie.mov', expectedAudio: false);
+      await expectLater(op.commit(), throwsA(isA<DirectoryEntryUnavailable>()));
+      expect(await notes.readAsBytes(), other);
+      expect(await store.read('movie.mov'), data);
+      expect(await store.list('dest'), isEmpty);
+    });
+    test('reject altered staged companion bytes before releasing copies',
+        () async {
+      await store.write('audio.wav', data);
+      await store.write('audio.wav.txt', data);
+      final op = await plan(copy, 'audio.wav', destination: 'dest/audio.wav');
+      final folder = Directory('${base.path}/files/dest');
+      var edited = false;
+      await IOOverrides.runZoned(() async {
+        await expectLater(
+            op.commit(), throwsA(isA<DirectoryEntryUnavailable>()));
+      }, stat: (name) async {
+        final info = FileStat.statSync(name);
+        if (!edited && name == '${base.path}/files/audio.wav') {
+          for (final entry in folder.listSync().whereType<Directory>()) {
+            final staged = File('${entry.path}/copy-1');
+            if (staged.existsSync()) {
+              edited = true;
+              await staged.writeAsBytes([3, 2, 1]);
+            }
+          }
+        }
+        return info;
+      });
+      expect(edited, isTrue);
+      expect(await store.read('audio.wav.txt'), data);
+      expect(await store.list('dest'), isEmpty);
+    });
+    for (final action in [copy, move]) {
+      test(
+          'protect a paired movie victim during $action with stale classification',
+          () async {
+        await store.write('movie.mov', data);
+        await store.write('dest/movie.mov', other);
+        addTearDown(() => DirectoryLibrary.audioProbeOverrideForTesting = null);
+        DirectoryLibrary.audioProbeOverrideForTesting = (path) async =>
+            File(path).parent.path == Directory('${base.path}/files/dest').path
+                ? CatCatchMediaKind.audio
+                : CatCatchMediaKind.video;
+        Future<UnifiedFilePlan> transfer() => plan(action, 'movie.mov',
+            destination: 'dest/movie.mov', expectedAudio: false);
+        final before = await transfer();
+        expect(before.canReplace, isTrue);
+        await store.write('dest/movie.mov.txt', data);
+        expect((await transfer()).canReplace, isFalse);
+        await expectLater(before.commit(policy: replace), conflict);
+        expect(await store.read('dest/movie.mov'), other);
+        expect(await store.read('dest/movie.mov.txt'), data);
+        expect(await store.read('movie.mov'), data);
+      });
+      test('verify published movie classification after $action', () async {
+        await store.write('movie.mov', data);
+        await store.write('movie.mov.txt', other);
+        addTearDown(() => DirectoryLibrary.audioProbeOverrideForTesting = null);
+        DirectoryLibrary.audioProbeOverrideForTesting = (path) async =>
+            File(path).parent.path == Directory('${base.path}/files/dest').path
+                ? CatCatchMediaKind.audio
+                : CatCatchMediaKind.video;
+        final op = await plan(action, 'movie.mov',
+            destination: 'dest/movie.mov', expectedAudio: false);
+        await expectLater(
+            op.commit(), throwsA(isA<DirectoryEntryUnavailable>()));
+        expect(await store.read('movie.mov'), data);
+        expect(await store.read('movie.mov.txt'), other);
+        expect(await store.list('dest'), isEmpty);
+      });
+      for (final file in ['a.wav', 'a.mov']) {
+        test('$file $action rejects a late companion during replacement',
+            () async {
+          await store.write(file, data);
+          await store.write('dest/$file', other);
+          final op = await plan(action, file,
+              destination: 'dest/$file', expectedAudio: file == 'a.wav');
+          final folder = Directory('${base.path}/files/dest');
+          final text = action == copy ? 'dest/$file.txt' : '$file.txt';
+          var edited = false;
+          await IOOverrides.runZoned(() async {
+            await expectLater(op.commit(policy: replace),
+                action == copy ? conflict : throwsStateError);
+          }, stat: (name) async {
+            final info = FileStat.statSync(name);
+            if (name == '${folder.path}/$file' &&
+                !edited &&
+                folder.listSync().any((entry) =>
+                    entry.path.startsWith('${folder.path}/.stroom-tmp-'))) {
+              edited = true;
+              await File('${base.path}/files/$text').writeAsBytes(Uint8List(5));
+            }
+            return info;
+          });
+          expect(edited, isTrue);
+          expect(await store.read('dest/$file'), other);
+          expect(await store.read(file), data);
+          expect(await store.read(text), Uint8List(5));
+        });
+      }
+    }
+    test('late movie neighbor rolls back standalone text replacement',
+        () async {
+      const name = 'movie.mov.txt';
+      await store.write(name, data);
+      await store.write('dest/$name', other);
+      final op = await plan(move, name,
+          destination: 'dest/$name', expectedAudio: false);
+      final folder = Directory('${base.path}/files/dest');
+      var edited = false;
+      await IOOverrides.runZoned(() async {
+        await expectLater(op.commit(policy: replace), throwsStateError);
+      }, stat: (path) async {
+        final info = FileStat.statSync(path);
+        if (path == '${folder.path}/$name' &&
+            !edited &&
+            folder.listSync().any((entry) =>
+                entry.path.startsWith('${folder.path}/.stroom-tmp-'))) {
+          edited = true;
+          await File('${folder.path}/movie.mov').writeAsBytes(data);
+        }
+        return info;
+      });
+      expect(edited, isTrue);
+      expect(await store.read(name), data);
+      expect(await store.read('dest/$name'), other);
+      expect(await store.read('dest/movie.mov'), data);
+    });
     test(
         'replacement restores both paths if the source changes during the destination check',
         () async {
@@ -285,6 +505,21 @@ void main() {
     expect(refs, isEmpty);
     expect(await store.read('a.mp3.txt'), data);
     expect(await store.list('dest'), isEmpty);
+  });
+
+  test('batch reservations protect companion slots without rescanning keys',
+      () async {
+    await store.write('a.wav', data);
+    await store.write('dest/a.wav', other);
+    final keys = _BatchKeys({
+      for (var i = 0; i < 10000; i++) directoryPathKey('source/$i'),
+      directoryPathKey('DEST'),
+      directoryPathKey('dest/a (2).wav.txt'),
+    });
+    final op = await plan(copy, 'a.wav',
+        destination: 'dest/a.wav', protectedKeys: keys);
+    expect(op.canReplace, isFalse);
+    expect(op.keepBothPath, 'dest/a (3).wav');
   });
 
   test(

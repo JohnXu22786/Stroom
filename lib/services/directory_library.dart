@@ -674,7 +674,8 @@ class DirectoryLibrary<T extends FileRecord> {
           String format, bool Function() cancelled) =>
       _run((s) async {
         final target = await s.importNativeFile(source,
-            pathFor(folder, outputName(title, format), format), cancelled);
+            pathFor(folder, outputName(title, format), format), cancelled,
+            reserveCompanion: _audio);
         try {
           if (_audio) await _checkCompanionDestination(s, target);
           return await _record(s, target);

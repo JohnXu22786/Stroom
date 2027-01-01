@@ -34,6 +34,52 @@ final class _StablePrimaryStat extends IOOverrides {
   }
 }
 
+final class _Race extends IOOverrides {
+  _Race({this.afterStat, this.afterType, this.afterCopy});
+  final void Function(String)? afterStat;
+  final void Function(String)? afterType;
+  final void Function(File)? afterCopy;
+
+  @override
+  Future<FileStat> stat(String path) async {
+    final value = await super.stat(path);
+    afterStat?.call(path);
+    return value;
+  }
+
+  @override
+  Future<FileSystemEntityType> fseGetType(String path, bool followLinks) async {
+    final type = await super.fseGetType(path, followLinks);
+    afterType?.call(path);
+    return type;
+  }
+
+  @override
+  File createFile(String path) {
+    final file = super.createFile(path);
+    return afterCopy != null && path.endsWith(p.join('src', 'original.bin'))
+        ? _CorruptCopy(file, afterCopy!)
+        : file;
+  }
+}
+
+class _CorruptCopy implements File {
+  _CorruptCopy(this.file, this.corrupt);
+  final File file;
+  final void Function(File) corrupt;
+  @override
+  Future<File> copy(String path) async {
+    final copied = await file.copy(path);
+    corrupt(copied);
+    return copied;
+  }
+
+  @override
+  Future<FileStat> stat() => file.stat();
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 void main() {
   late Directory base;
   late DirectoryStore store;
@@ -123,6 +169,133 @@ void main() {
   }
 
   if (!kIsWeb) {
+    for (final conflict in [false, true]) {
+      test(
+          'native safety conditional delete restores swapped file, conflict=$conflict',
+          () async {
+        await store.write('a', bytes);
+        final path = File((await store.nativePath('a'))!);
+        final version = await store.version('a');
+        final modified = path.lastModifiedSync();
+        final deletion = IOOverrides.runWithIOOverrides(
+          () => store.deleteFileIfVersion('a', version),
+          _Race(afterStat: (name) {
+            if (name == path.path) {
+              path.writeAsBytesSync([9]);
+            } else if (conflict && name.contains('.stroom-tmp-')) {
+              path.writeAsBytesSync([7]);
+            }
+          }),
+        );
+        if (conflict) {
+          await expectLater(deletion, throwsA(isA<FileSystemException>()));
+          expect(path.readAsBytesSync(), [7]);
+          final backup = path.parent
+              .listSync(recursive: true)
+              .whereType<File>()
+              .singleWhere((f) => f.path != path.path);
+          expect(backup.readAsBytesSync(), [9]);
+        } else {
+          await deletion;
+          expect(path.readAsBytesSync(), [9]);
+          path.writeAsBytesSync(bytes);
+          path.setLastModifiedSync(modified);
+          final restoredVersion = await store.version('a');
+          await IOOverrides.runWithIOOverrides(
+            () => store.deleteFileIfVersion('a', restoredVersion,
+                expectedBytes: bytes),
+            _Race(afterStat: (name) {
+              if (name.contains('.stroom-tmp-')) {
+                File(name)
+                  ..writeAsBytesSync([9, 9])
+                  ..setLastModifiedSync(modified);
+              }
+            }),
+          );
+          expect(path.readAsBytesSync(), [9, 9]);
+        }
+      });
+    }
+
+    test('native safety move preserves late writer', () async {
+      await store.write('a', bytes);
+      final target = File(p.join(base.path, 'texts', 'b'));
+      await expectLater(
+          IOOverrides.runWithIOOverrides(
+            () => store.move('a', 'b'),
+            _Race(afterType: (path) {
+              if (path == target.path) target.writeAsBytesSync([9]);
+            }),
+          ),
+          throwsA(isA<FileSystemException>()));
+      expect(target.readAsBytesSync(), [9]);
+      expect(await store.read('a'), bytes);
+    });
+
+    for (final family in [false, true]) {
+      test('native safety rejects corrupted staged tree, family=$family',
+          () async {
+        store = DirectoryStore.native('files', documentsPath: base.path);
+        await store.createFolder('src');
+        await store.write('src/original.bin', bytes);
+        final plan = await store
+            .planMutation('src', 'dst', copy: true, protectedSources: {});
+        await expectLater(
+            IOOverrides.runWithIOOverrides(
+              () async {
+                if (family) {
+                  await plan.commit(replace: false);
+                } else {
+                  await store.copy('src', 'dst');
+                }
+              },
+              _Race(afterCopy: (file) {
+                if (family) {
+                  File(p.join(file.parent.path, 'extra')).createSync();
+                } else {
+                  file.writeAsBytesSync([9]);
+                }
+              }),
+            ),
+            throwsA(isA<DirectoryEntryUnavailable>()));
+        expect(
+            Directory(p.join(base.path, 'files', 'dst')).existsSync(), isFalse);
+      });
+    }
+
+    test('native safety committed companion survives release failure',
+        () async {
+      store = _WindowsStore(base.path,
+          acquire: (path) => () {
+                // Simulate a failed temp cleanup as well as a failed handle close.
+                File(path)
+                    .parent
+                    .listSync()
+                    .whereType<Directory>()
+                    .single
+                    .deleteSync(recursive: true);
+                throw const FileSystemException('close');
+              });
+      await store.write('a.wav', bytes);
+      await store.writeCreatedWithVersion('a.wav.txt', bytes, DateTime.now(),
+          expected: (source: 'a.wav', version: await store.version('a.wav')),
+          expectedBytes: bytes);
+      expect(await store.read('a.wav.txt'), bytes);
+    });
+
+    test('native safety scan skips file disappearing before stat', () async {
+      await store.write('a', bytes);
+      await store.write('b', bytes);
+      final file = File((await store.nativePath('a'))!);
+      final snapshot = await IOOverrides.runWithIOOverrides(
+        () => store.scanFiles(),
+        _StablePrimaryStat('', file.statSync(), onStat: (path) {
+          if (path == file.path) file.deleteSync();
+        }),
+      );
+      expect(snapshot.keys, ['b']);
+    });
+
     test('native import preserves an intervening destination', () async {
       final source = await File('${base.path}/download').writeAsBytes(bytes);
       final destination = File('${base.path}/texts/movie.mp4');

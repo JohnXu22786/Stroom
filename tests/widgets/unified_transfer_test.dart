@@ -3,7 +3,9 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stroom/catcatch/models/media_kind.dart';
 import 'package:stroom/l10n/app_localizations.dart';
+import 'package:stroom/services/directory_library.dart';
 import 'package:stroom/services/directory_mode.dart';
 import 'package:stroom/utils/directory_store.dart';
 import 'package:stroom/widgets/unified_destination_panel.dart';
@@ -81,6 +83,7 @@ void main() {
     bool move = false,
     List<String> folders = const [],
     String? destinationFolder,
+    Set<String> Function()? currentAudioPaths,
   }) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -99,6 +102,9 @@ void main() {
                       : UnifiedDestinationOperation.copy,
                   sourceFolders: folders,
                   sourceFiles: files,
+                  currentAudioPaths: currentAudioPaths,
+                  expectedCompanions:
+                      currentAudioPaths == null ? null : const {},
                   destinationFolder: destinationFolder,
                 );
               },
@@ -110,6 +116,36 @@ void main() {
     );
     await tap(tester, find.text('Open'));
   }
+
+  testWidgets(
+      'conflict refresh reclassification survives an inconclusive probe',
+      (tester) async {
+    var kind = CatCatchMediaKind.video;
+    var current = <String>{};
+    DirectoryLibrary.audioProbeOverrideForTesting = (_) async => kind;
+    addTearDown(() => DirectoryLibrary.audioProbeOverrideForTesting = null);
+    await tester.runAsync(() async {
+      await store.write('movie.mov', Uint8List.fromList([1]));
+      await store.write('Dest/movie.mov', Uint8List.fromList([2]));
+    });
+    await open(tester, ['movie.mov'],
+        move: true,
+        destinationFolder: 'Dest',
+        currentAudioPaths: () => current);
+    await settle(tester, conflict);
+    current = {'movie.mov'};
+    kind = CatCatchMediaKind.other;
+    await tap(tester, confirm, done);
+    expect(result!.error, isA<DirectoryEntryUnavailable>());
+    expect(result!.completed, isEmpty);
+    await tester.runAsync(() async {
+      expect(await store.read('movie.mov'), [1]);
+      expect(await store.read('Dest/movie.mov'), [2]);
+      expect(
+          (await store.scanSnapshot()).files.containsKey('Dest/movie (2).mov'),
+          isFalse);
+    });
+  });
 
   testWidgets('nested folder creation waits for final copy confirmation', (
     tester,

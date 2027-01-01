@@ -1,3 +1,5 @@
+// ignore_for_file: invalid_use_of_visible_for_testing_member
+
 import 'package:stroom/services/task_references.dart';
 
 import 'dart:convert';
@@ -15,6 +17,93 @@ import 'package:stroom/utils/web_file_store.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('unified Web backup rebinds only restored task outputs', () async {
+    SharedPreferences.setMockInitialValues({});
+    StartupPreferences.debugUseLegacyPreferencesForTesting = true;
+    DirectoryMode.enabled = true;
+    DirectoryMode.unified = true;
+    DirectoryMode.open = (root) =>
+        DirectoryStore.web(root, databaseName: 'unified_web_task_restore');
+    const key = 'background/tasks.json';
+    addTearDown(() async {
+      DirectoryMode.unified = false;
+      DirectoryMode.enabled = false;
+      DirectoryMode.open = null;
+      StartupPreferences.debugUseLegacyPreferencesForTesting = false;
+      await WebFileStore.delete(key);
+    });
+    final store = await DirectoryMode.store('files');
+    await store.write('clip.mov', Uint8List.fromList([1]), exact: true);
+    await store.write('local.txt', Uint8List.fromList([2]), exact: true);
+    await WebTaskSnapshots.save(
+      key,
+      jsonEncode([
+        for (final name in ['clip.mov', 'local.txt', 'absent.mov'])
+          {
+            'id': name,
+            'type': 'ocr',
+            'title': 'files/title',
+            'status': 'completed',
+            'createdAt': DateTime(2026).toIso8601String(),
+            'steps': [],
+            'downloadedFilePath': 'files/$name',
+            'outputVersion': 'old',
+          },
+      ]),
+    );
+    const selection = BackupSelection(
+      chatRecordsAndAttachments: false,
+      settings: false,
+      pictures: false,
+      audio: false,
+      texts: false,
+      ankiData: false,
+      browserCookies: false,
+    );
+    final bytes = await BackupService.buildBackupBytesForTest(
+      selection: selection,
+    );
+    final zip = ZipDecoder().decodeBytes(bytes);
+    final task =
+        (jsonDecode(utf8.decode(zip.findFile(key)!.content)) as List).first;
+    expect(task['downloadedFilePath'], 'stroom-app-data:/files/clip.mov');
+    expect(task['title'], 'files/title');
+    await store.delete('clip.mov');
+    await WebTaskSnapshots.save(key, '[]');
+    await BackupService.restoreFromBytesForTest(
+      bytes,
+      selection: selection,
+      skipPostRestoreMigration: true,
+    );
+    final tasks = jsonDecode((await WebTaskSnapshots.load(key))!) as List;
+    expect(tasks.first['downloadedFilePath'], 'files/clip.mov');
+    expect(tasks.first['outputVersion'], await store.version('clip.mov'));
+    expect(tasks[1]['outputVersion'], 'old');
+    expect(tasks[2]['outputVersion'], 'old');
+
+    // A rollback republishes the selected snapshot before restoring raw task
+    // rows from the journal. Only the clip should receive its new version.
+    await store.write('clip.mov', Uint8List.fromList([3, 4]), replace: true);
+    BackupService.beforeRestoreBinaryPublishForTesting =
+        (_) => throw StateError('interrupted');
+    try {
+      await expectLater(
+        BackupService.restoreFromBytesForTest(
+          bytes,
+          selection: selection,
+          skipPostRestoreMigration: true,
+        ),
+        throwsStateError,
+      );
+    } finally {
+      BackupService.beforeRestoreBinaryPublishForTesting = null;
+    }
+    final recovered = jsonDecode((await WebTaskSnapshots.load(key))!) as List;
+    expect(await store.read('clip.mov'), [3, 4]);
+    expect(recovered.first['outputVersion'], await store.version('clip.mov'));
+    expect(recovered[1]['outputVersion'], 'old');
+  });
 
   test('browser cutover publishes a staged ordinary directory tree', () async {
     final plan = DirectoryMigrationPlan.build(

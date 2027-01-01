@@ -347,6 +347,7 @@ void main() {
     String? initialFolder,
     String? initialSelection,
     AudioPlayerAdapter Function()? miniAudioPlayerFactory,
+    bool dark = false,
     Locale locale = const Locale('en'),
   }) async {
     await tester.pumpWidget(
@@ -355,6 +356,7 @@ void main() {
           debugShowCheckedModeBanner: false,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
+          theme: dark ? ThemeData.dark() : null,
           locale: locale,
           home: UnifiedFilesBrowserPage(
             isVisible: isVisible,
@@ -1088,6 +1090,73 @@ void main() {
     );
     expect(hiddenPlayer.disposed, isTrue);
   });
+
+  testWidgets('mini close while verifying does not lose file refresh',
+      (tester) async {
+    _BrowserStore.includeAudioCompanion = true;
+    addTearDown(() => _BrowserStore.includeAudioCompanion = false);
+    await pumpBrowser(tester,
+        miniAudioPlayerFactory: () => _TestMiniAudioPlayer());
+    await tester.tap(find.text('voice.wav'));
+    await tester.pumpAndSettle();
+    final panel = find.byKey(const Key('unified-compact-preview-panel'));
+    final strings = AppLocalizations.of(tester.element(panel))!;
+    await tester.tap(find.descendant(
+        of: panel, matching: find.byTooltip(strings.audioPlayerPlaySelection)));
+    await tester.pumpAndSettle();
+    _BrowserStore.versionGate = Completer<void>();
+    _BrowserStore.replaceText = true;
+    // ignore: invalid_use_of_visible_for_testing_member
+    tester.container().read(filesRefreshSignalProvider.notifier).state++;
+    await tester.pumpAndSettle();
+    final bar = find.byKey(const Key('unified-mini-audio-bar'));
+    tester
+        .widgetList<IconButton>(
+            find.descendant(of: bar, matching: find.byType(IconButton)))
+        .last
+        .onPressed!();
+    await tester.pumpAndSettle();
+    _BrowserStore.versionGate!.complete();
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    expect(
+        find.byKey(const Key('unified-folder-row:root.txt')), findsOneWidget);
+  });
+
+  for (final (width, scale) in [(320.0, 1.0), (320.0, 2.0), (1440.0, 1.0)]) {
+    testWidgets(
+        'grid search selection keeps locate visible at $width scale $scale',
+        (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      tester.view.physicalSize = Size(width, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      // ignore: invalid_use_of_visible_for_testing_member
+      SharedPreferences.setMockInitialValues({'unifiedFiles.grid': true});
+      await pumpBrowser(tester, dark: width > 600);
+      await tester.tap(find.byTooltip('Search'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Child');
+      await tester.tap(find.text('Search').last);
+      await tester.pumpAndSettle();
+      final folder = find.byKey(const Key('unified-grid-folder:Archive/Child'));
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.tap(folder);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      final check = find.descendant(
+          of: folder, matching: find.byIcon(Icons.check_circle));
+      final locate =
+          find.descendant(of: folder, matching: find.byTooltip('Locate item'));
+      expect(tester.getRect(check).overlaps(tester.getRect(locate)), isFalse);
+      await tester.tap(locate);
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Locate item'), findsNothing);
+    });
+  }
 
   testWidgets('overlapping mini-player starts keep only the latest request', (
     tester,

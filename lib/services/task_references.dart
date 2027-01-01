@@ -7,6 +7,8 @@ import 'package:path/path.dart' as p;
 import '../utils/web_file_store.dart';
 import 'directory_mode.dart';
 
+enum AttachmentSource { rooted, legacyEdit }
+
 /// One exact, root-scoped substitution, also usable on decoded migration rows.
 /// Only schema fields identifying actual files and output folders are touched.
 class TaskReferences {
@@ -17,8 +19,58 @@ class TaskReferences {
     this.documentsPath,
     this.destinationRoot,
     this.edit,
-  });
+    this.attachmentSource,
+  }) : _index = null;
+
+  /// Resolve each original field once, preferring the deepest ancestor.
+  TaskReferences.indexed(Iterable<TaskReferences> mappings,
+      {this.documentsPath})
+      : root = '',
+        from = '',
+        to = null,
+        destinationRoot = null,
+        edit = null,
+        attachmentSource = null,
+        _index = {} {
+    for (final mapping in mappings) {
+      if (mapping.root == 'attachments' &&
+          mapping.attachmentSource != AttachmentSource.rooted &&
+          (mapping.from == 'temp_edited' ||
+              mapping.from.startsWith('temp_edited/'))) {
+        _index!
+            .putIfAbsent('temp_edited', () => {})
+            .putIfAbsent(mapping.from, () => mapping);
+        continue;
+      }
+      for (final library in mapping._resolvedRoots) {
+        _index!
+            .putIfAbsent(library, () => {})
+            .putIfAbsent(mapping.from, () => mapping);
+      }
+    }
+  }
+
+  final Map<String, Map<String, TaskReferences>>? _index;
+
+  TaskReferences? _select(String library, String path) {
+    if (_index == null) return this;
+    final entries = _index[library];
+    if (entries == null) return null;
+    final original = path;
+    while (true) {
+      final match = entries[path];
+      if (match != null &&
+          (path == original || match.attachmentSource == null)) {
+        return match;
+      }
+      final slash = path.lastIndexOf('/');
+      if (slash < 0) return null;
+      path = path.substring(0, slash);
+    }
+  }
+
   final ({String before, String after})? edit;
+  final AttachmentSource? attachmentSource;
   final String root;
   final String from;
   final String? to;
@@ -73,17 +125,39 @@ class TaskReferences {
   }
 
   String? relative(String library, String? value) {
+    if (value == null) return null;
+    if (_index != null) {
+      final match = _select(library, value);
+      return match == null ? value : match.relative(library, value);
+    }
     final applies = library == root ||
         (root == 'files' && _unifiedLibraries.contains(library));
-    if (!applies || value == null || !_matches(value)) return value;
+    if (!applies || !_matches(value)) return value;
     return to == null ? null : '$to${value.substring(from.length)}';
   }
 
   bool _matches(String value) => value == from || value.startsWith('$from/');
 
-  String? resolved(String? value) {
+  String? resolved(String? value, {bool attachmentsOnly = false}) {
     if (value == null) return null;
-    if (root == 'attachments' && value.startsWith('temp_edited/')) {
+    if (_index != null) {
+      final native = documentsPath != null && p.isWithin(documentsPath!, value);
+      final key = native
+          ? p.relative(value, from: documentsPath!).replaceAll(p.separator, '/')
+          : value;
+      final slash = key.indexOf('/');
+      if (slash < 0) return value;
+      final alias = !native && key.startsWith('temp_edited/');
+      final match = _select(
+          key.substring(0, slash), alias ? key : key.substring(slash + 1));
+      if (match == null || (attachmentsOnly && match.root != 'attachments')) {
+        return value;
+      }
+      return match.resolved(value);
+    }
+    if (root == 'attachments' &&
+        value.startsWith('temp_edited/') &&
+        _matches(value)) {
       final path = relative(root, value);
       return path == null ? null : '$root/$path';
     }
@@ -225,14 +299,15 @@ class TaskReferences {
     if (library != null) {
       final key = top ? 'inputManifestStoragePath' : 'manifestStoragePath';
       final oldPath = map[key];
-      final rootChanged = destinationRoot != null &&
-          library == root &&
-          oldPath is String &&
-          _matches(oldPath);
+      final match = oldPath is String ? _select(library, oldPath) : null;
+      final rootChanged = match != null &&
+          match.destinationRoot != null &&
+          library == match.root &&
+          match._matches(oldPath);
       if (_relative(map, key, library, required: true) || rootChanged) {
         changed = true;
         final path = map[key] as String;
-        final targetRoot = destinationRoot ?? root;
+        final targetRoot = match!.destinationRoot ?? match.root;
         map[text] = path.isEmpty
             ? ''
             : documentsPath == null
@@ -241,9 +316,12 @@ class TaskReferences {
         if (path.isNotEmpty)
           map[top ? 'inputFileName' : 'fileName'] = p.posix.basename(path);
       }
-    } else if (root == 'attachments') {
+    } else if (root == 'attachments' ||
+        _index?.containsKey('attachments') == true ||
+        _index?.containsKey('temp_edited') == true) {
       final key = top ? 'inputStoragePath' : 'ownedStoragePath';
-      if (_field(map, key, resolved, required: true)) {
+      if (_field(map, key, (value) => resolved(value, attachmentsOnly: true),
+          required: true)) {
         changed = true;
         map[text] = map[key];
       }
