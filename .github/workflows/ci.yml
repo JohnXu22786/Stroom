@@ -7,17 +7,22 @@ on:
   workflow_dispatch:
 
 concurrency:
-  # Let each pull request CI run finish independently.
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.run_id }}
-  cancel-in-progress: false
+  # Newer commits supersede older CI for the same pull request only. Manual
+  # runs keep unique groups and are never cancelled by another invocation.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Small JavaScript checks for the integrated components share one Node job.
-  components:
-    name: "Component Integration scripts"
+  # Fast repository checks share one runner to avoid spending scarce job slots
+  # on independent setup for Flutter, Node, and Python.
+  checks:
+    name: "Repository Checks"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: 3.47.8
@@ -27,41 +32,32 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test tests/widgets/mermaid_render_widget_js_test.cjs
-      - run: node --test tests/widgets/mermaid_legacy_runtime_test.cjs
-      - run: node --test tests/catcatch/js_hook_script_test.cjs
-      - run: node --test tests/services/data_migration_legacy_configs_worker_test.cjs
-
-  ocr-benchmark:
-    name: "OCR Benchmark Validation"
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
+      - name: Shared check setup complete
+        id: ready
+        run: echo "Repository check runtimes are ready."
       - name: Validate macOS native menu localizations
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         run: python3 tools/ci/validate_macos_menu_localization.py
       - name: Verify OCR benchmark fixtures
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         run: python3 tools/ocr_benchmark/evaluate.py --verify-fixtures
       - name: Test OCR benchmark evaluator
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         run: python3 -m unittest discover -s tools/ocr_benchmark -p 'test_*.py' -v
-
-  format:
-    name: "Format Check"
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: 3.47.8
-          cache: true
-          pub-cache: true
-      - run: flutter pub get
+      - run: node --test tests/catcatch/js_hook_script_test.cjs
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+      - run: node --test tests/widgets/mermaid_render_widget_js_test.cjs
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+      - run: node --test tests/widgets/mermaid_legacy_runtime_test.cjs
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+      - run: node --test tests/services/data_migration_legacy_configs_worker_test.cjs
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
       - name: Format generated localization code
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         # Flutter regenerates localization Dart files with the current SDK formatter.
         run: dart format --language-version=3.0 lib/l10n/app_localizations*.dart
       - name: Check Dart formatting
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         # Preserve the repo's Dart 3.0 formatting baseline after raising its SDK minimum.
         run: dart format --language-version=3.0 --set-exit-if-changed .
 
@@ -346,22 +342,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Keep functional ownership in the Dart runner and group related
-          # suites here to reduce repeated Flutter setup while isolating UI.
-          - label: External Components
-            suite: component-integrations
-          - label: Built-in Components
-            suite: built-in-components
-          - label: Chat and TaskFlow Core
-            suite: chat-taskflow-core
-          - label: Files and Data
-            suite: files-data
-          - label: Application and Shared
-            suite: application-shared
-          - label: Chat UI
-            suite: chat-ai-ui
-          - label: Other Feature UI
-            suite: feature-ui
+          # Keep related suites on three runners while retaining each suite's
+          # independent named step and original CLI selector.
+          - label: External Components and Chat UI
+            group: external-chat-ui
+          - label: Core, TaskFlow, and Feature UI
+            group: core-taskflow-feature-ui
+          - label: Built-in, Application, Files, and Data
+            group: builtin-app-files
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
@@ -374,28 +362,44 @@ jobs:
           sudo apt-get update -y
           sudo apt-get install -y pkg-config libgtk-3-dev libx11-dev libxi-dev
       - run: flutter pub get
-      - name: Run Web manifest locale regression
-        if: matrix.suite == 'component-integrations'
-        run: node --test tests/web/manifest_locale_test.cjs
       - uses: browser-actions/setup-chrome@v1
         id: setup-chrome
-        if: matrix.suite == 'application-shared' || matrix.suite == 'chat-ai-ui' || matrix.suite == 'built-in-components' || matrix.suite == 'chat-taskflow-core' || matrix.suite == 'component-integrations' || matrix.suite == 'files-data'
       - name: Expose test fixtures to Flutter Web's test server
-        if: matrix.suite == 'application-shared' || matrix.suite == 'chat-ai-ui' || matrix.suite == 'built-in-components' || matrix.suite == 'chat-taskflow-core' || matrix.suite == 'component-integrations' || matrix.suite == 'files-data'
         run: ln -s tests test
-      - name: Run ${{ matrix.label }} tests
-        if: matrix.suite != 'chat-taskflow-core'
-        run: python3 tools/ci/run_flutter_test_suite.py "${{ matrix.suite }}"
+      - name: Shared test setup complete
+        id: ready
+        run: echo "Flutter and Chrome test setup is ready."
+      - name: Run Web manifest locale regression
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.group == 'external-chat-ui' }}
+        run: node --test tests/web/manifest_locale_test.cjs
+      - name: Run External Components tests
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.group == 'external-chat-ui' }}
+        run: python3 tools/ci/run_flutter_test_suite.py component-integrations
+      - name: Run Chat UI tests
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.group == 'external-chat-ui' }}
+        run: python3 tools/ci/run_flutter_test_suite.py chat-ai-ui
       - name: Run Chat Core tests
-        if: matrix.suite == 'chat-taskflow-core'
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.group == 'core-taskflow-feature-ui' }}
         timeout-minutes: 45
         run: python3 tools/ci/run_flutter_test_suite.py chat-ai-core
       - name: Run TaskFlow Core tests
-        if: matrix.suite == 'chat-taskflow-core'
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.group == 'core-taskflow-feature-ui' }}
         timeout-minutes: 45
         run: python3 tools/ci/run_flutter_test_suite.py tasks-workflow
+      - name: Run Other Feature UI tests
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.group == 'core-taskflow-feature-ui' }}
+        run: python3 tools/ci/run_flutter_test_suite.py feature-ui
+      - name: Run Built-in Components tests
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.group == 'builtin-app-files' }}
+        run: python3 tools/ci/run_flutter_test_suite.py built-in-components
+      - name: Run Application and Shared tests
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.group == 'builtin-app-files' }}
+        run: python3 tools/ci/run_flutter_test_suite.py application-shared
+      - name: Run Files and Data tests
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.group == 'builtin-app-files' }}
+        run: python3 tools/ci/run_flutter_test_suite.py files-data
       - name: Run assistant catalog transport regressions in Chrome
-        if: matrix.suite == 'component-integrations'
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.group == 'external-chat-ui' }}
         run: |
           openssl req -x509 -newkey rsa:2048 -nodes -days 1 \
             -keyout "$RUNNER_TEMP/catalog-test.key" \
@@ -428,87 +432,87 @@ jobs:
         env:
           CHROME_EXECUTABLE_ORIGINAL: ${{ steps.setup-chrome.outputs.chrome-path }}
       - name: Run userscript web HTTP adapter regressions in Chrome
-        if: matrix.suite == 'component-integrations'
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.group == 'external-chat-ui' }}
         run: flutter test --reporter expanded --platform chrome test/services/userscript_http_web_test.dart
         env:
           CHROME_EXECUTABLE: ${{ steps.setup-chrome.outputs.chrome-path }}
-      - name: Run Web MCP SSE connection regressions in Chrome
-        if: matrix.suite == 'chat-taskflow-core'
-        run: flutter test --reporter expanded --platform chrome test/services/sse_client_web_connect_test.dart
-        env:
-          CHROME_EXECUTABLE: ${{ steps.setup-chrome.outputs.chrome-path }}
       - name: Run unified web file drop and import regressions in Chrome
-        if: matrix.suite == 'component-integrations'
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.group == 'external-chat-ui' }}
         run: flutter test --reporter expanded --platform chrome test/web/unified_file_exchange_web_test.dart
         env:
           CHROME_EXECUTABLE: ${{ steps.setup-chrome.outputs.chrome-path }}
-      - name: Run TaskFlow scheduler defaults in Chrome
-        if: matrix.suite == 'chat-taskflow-core'
-        run: flutter test --reporter expanded --platform chrome test/task_flow/task_flow_scheduler_web_test.dart
+      - name: Run Web MCP SSE connection regressions in Chrome
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.group == 'core-taskflow-feature-ui' }}
+        run: flutter test --reporter expanded --platform chrome test/services/sse_client_web_connect_test.dart
         env:
           CHROME_EXECUTABLE: ${{ steps.setup-chrome.outputs.chrome-path }}
       - name: Run Mermaid preview web controls regression
-        if: matrix.suite == 'chat-ai-ui'
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.group == 'external-chat-ui' }}
         run: flutter test --reporter expanded --platform chrome --plain-name 'renders clickable HTML controls above the fullscreen web preview' test/pages/chat/dialogs/mermaid_preview_dialog_zoom_test.dart
         env:
           CHROME_EXECUTABLE: ${{ steps.setup-chrome.outputs.chrome-path }}
-      - name: Run directory mode backup regressions in Chrome
-        if: matrix.suite == 'files-data'
-        run: flutter test --reporter expanded --platform chrome test/services/directory_mode_backup_web_test.dart
-        env:
-          CHROME_EXECUTABLE: ${{ steps.setup-chrome.outputs.chrome-path }}
-      - name: Run unified directory cutover regressions in Chrome
-        if: matrix.suite == 'files-data'
-        run: flutter test --reporter expanded --platform chrome test/services/unified_directory_cutover_web_test.dart
-        env:
-          CHROME_EXECUTABLE: ${{ steps.setup-chrome.outputs.chrome-path }}
-      - name: Run browser context menu regressions in Chrome
-        if: matrix.suite == 'files-data'
-        run: flutter test --reporter expanded --platform chrome test/widgets/browser_context_menu_guard_web_test.dart
+      - name: Run TaskFlow scheduler defaults in Chrome
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.group == 'core-taskflow-feature-ui' }}
+        run: flutter test --reporter expanded --platform chrome test/task_flow/task_flow_scheduler_web_test.dart
         env:
           CHROME_EXECUTABLE: ${{ steps.setup-chrome.outputs.chrome-path }}
       - name: Run Web video playback regression in Chrome
-        if: matrix.suite == 'built-in-components'
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.group == 'builtin-app-files' }}
         run: flutter test --reporter expanded --platform chrome test/pages/video_gallery_web_source_test.dart
         env:
           CHROME_EXECUTABLE: ${{ steps.setup-chrome.outputs.chrome-path }}
       - name: Run Web audio download URL lifetime regression in Chrome
-        if: matrix.suite == 'built-in-components'
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.group == 'builtin-app-files' }}
         run: flutter test --reporter expanded --platform chrome test/utils/audio_playback_web_test.dart
         env:
           CHROME_EXECUTABLE: ${{ steps.setup-chrome.outputs.chrome-path }}
       - name: Run Web attachment Blob migration regression
-        if: matrix.suite == 'built-in-components'
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.group == 'builtin-app-files' }}
         run: flutter test --reporter expanded --platform chrome test/utils/web_file_store_blob_web_test.dart
         env:
           CHROME_EXECUTABLE: ${{ steps.setup-chrome.outputs.chrome-path }}
+      - name: Run directory mode backup regressions in Chrome
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.group == 'builtin-app-files' }}
+        run: flutter test --reporter expanded --platform chrome test/services/directory_mode_backup_web_test.dart
+        env:
+          CHROME_EXECUTABLE: ${{ steps.setup-chrome.outputs.chrome-path }}
+      - name: Run unified directory cutover regressions in Chrome
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.group == 'builtin-app-files' }}
+        run: flutter test --reporter expanded --platform chrome test/services/unified_directory_cutover_web_test.dart
+        env:
+          CHROME_EXECUTABLE: ${{ steps.setup-chrome.outputs.chrome-path }}
+      - name: Run browser context menu regressions in Chrome
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.group == 'builtin-app-files' }}
+        run: flutter test --reporter expanded --platform chrome test/widgets/browser_context_menu_guard_web_test.dart
+        env:
+          CHROME_EXECUTABLE: ${{ steps.setup-chrome.outputs.chrome-path }}
       - name: Run Mermaid preview loading regressions in Chrome
-        if: matrix.suite == 'chat-ai-ui'
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.group == 'external-chat-ui' }}
         run: flutter test --reporter expanded --platform chrome test/pages/chat/dialogs/mermaid_preview_dialog_test.dart
         env:
           CHROME_EXECUTABLE: ${{ steps.setup-chrome.outputs.chrome-path }}
-      - name: Run Mermaid WebView stale load-stop regression in Chrome
-        if: matrix.suite == 'chat-ai-ui'
+      - name: Run Mermaid WebView stale load-stop regression
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.group == 'external-chat-ui' }}
         run: flutter test --reporter expanded --platform chrome --plain-name 'web source updates keep queued zoom until current load completes' test/widgets/mermaid_render_widget_test.dart
         env:
           CHROME_EXECUTABLE: ${{ steps.setup-chrome.outputs.chrome-path }}
-      - name: Run Mermaid queued zoom timestamp regression in Chrome
-        if: matrix.suite == 'chat-ai-ui'
+      - name: Run Mermaid queued zoom timestamp regression
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.group == 'external-chat-ui' }}
         run: flutter test --reporter expanded --platform chrome --plain-name 'zoom tapped while loading is applied after WebView readiness' test/widgets/mermaid_render_widget_test.dart
         env:
           CHROME_EXECUTABLE: ${{ steps.setup-chrome.outputs.chrome-path }}
-      - name: Run Mermaid inline overlay pointer regression in Chrome
-        if: matrix.suite == 'chat-ai-ui'
+      - name: Run Mermaid inline overlay pointer regression
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.group == 'external-chat-ui' }}
         run: flutter test --reporter expanded --platform chrome --plain-name 'MermaidRenderWidget - web overlay pointer routing' test/widgets/mermaid_render_widget_test.dart
         env:
           CHROME_EXECUTABLE: ${{ steps.setup-chrome.outputs.chrome-path }}
       - name: Run Web startup checks in Chrome
-        if: matrix.suite == 'application-shared'
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.group == 'builtin-app-files' }}
         run: flutter test --platform chrome test/startup/startup_check_service_web.dart
         env:
           CHROME_EXECUTABLE: ${{ steps.setup-chrome.outputs.chrome-path }}
       - name: Run Web TTS storage existence regression in Chrome
-        if: matrix.suite == 'application-shared'
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.group == 'builtin-app-files' }}
         run: flutter test --reporter expanded --platform chrome test/utils/tts_storage_service_test.dart
         env:
           CHROME_EXECUTABLE: ${{ steps.setup-chrome.outputs.chrome-path }}
