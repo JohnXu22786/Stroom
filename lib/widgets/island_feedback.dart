@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:stroom/feedback/motion.dart';
 
 /// A short, app-local confirmation shown in the top island surface.
 ///
@@ -67,6 +68,7 @@ class IslandFeedback {
     String Function(int count)? batchMessageBuilder,
     String? actionLabel,
     VoidCallback? onAction,
+    FeedbackMotion motion = FeedbackMotion.check,
     Duration? duration,
   }) {
     return capture(context).show(
@@ -77,6 +79,7 @@ class IslandFeedback {
       batchMessageBuilder: batchMessageBuilder,
       actionLabel: actionLabel,
       onAction: onAction,
+      motion: motion,
       duration: duration,
     );
   }
@@ -91,6 +94,7 @@ class IslandFeedback {
     String Function(int count)? batchMessageBuilder,
     String? actionLabel,
     VoidCallback? onAction,
+    FeedbackMotion motion = FeedbackMotion.check,
     Duration? duration,
   }) =>
       capture(context).showText(
@@ -101,6 +105,7 @@ class IslandFeedback {
         batchMessageBuilder: batchMessageBuilder,
         actionLabel: actionLabel,
         onAction: onAction,
+        motion: motion,
         duration: duration,
       );
 }
@@ -118,6 +123,7 @@ class IslandFeedbackScope {
     String Function(int count)? batchMessageBuilder,
     String? actionLabel,
     VoidCallback? onAction,
+    FeedbackMotion motion = FeedbackMotion.check,
     Duration? duration,
   }) {
     final navigator = _navigator;
@@ -136,6 +142,7 @@ class IslandFeedbackScope {
         batchMessageBuilder: batchMessageBuilder,
         actionLabel: actionLabel,
         onAction: onAction,
+        motion: motion,
         duration: duration,
       ),
     );
@@ -149,6 +156,7 @@ class IslandFeedbackScope {
     String Function(int count)? batchMessageBuilder,
     String? actionLabel,
     VoidCallback? onAction,
+    FeedbackMotion motion = FeedbackMotion.check,
     Duration? duration,
   }) =>
       show(
@@ -159,6 +167,7 @@ class IslandFeedbackScope {
         batchMessageBuilder: batchMessageBuilder,
         actionLabel: actionLabel,
         onAction: onAction,
+        motion: motion,
         duration: duration,
       );
 }
@@ -182,6 +191,7 @@ class IslandFeedbackHandle {
     required IslandFeedbackKind kind,
     String? actionLabel,
     VoidCallback? onAction,
+    FeedbackMotion motion = FeedbackMotion.check,
     Duration? duration,
   }) =>
       _host?.update(
@@ -191,6 +201,7 @@ class IslandFeedbackHandle {
         kind: kind,
         actionLabel: actionLabel,
         onAction: onAction,
+        motion: motion,
         duration: duration,
       );
 
@@ -199,6 +210,7 @@ class IslandFeedbackHandle {
     required IslandFeedbackKind kind,
     String? actionLabel,
     VoidCallback? onAction,
+    FeedbackMotion motion = FeedbackMotion.check,
     Duration? duration,
   }) =>
       update(
@@ -206,6 +218,7 @@ class IslandFeedbackHandle {
         kind: kind,
         actionLabel: actionLabel,
         onAction: onAction,
+        motion: motion,
         duration: duration,
       );
 }
@@ -219,6 +232,7 @@ class _FeedbackItem {
     required this.batchMessageBuilder,
     required this.actionLabel,
     required this.onAction,
+    required this.motion,
     required this.duration,
   });
 
@@ -229,6 +243,7 @@ class _FeedbackItem {
   String Function(int count)? batchMessageBuilder;
   String? actionLabel;
   VoidCallback? onAction;
+  FeedbackMotion motion;
   Duration? duration;
   int id = 0;
   Object operationToken = Object();
@@ -439,6 +454,7 @@ class _FeedbackHost {
     existing.duration = incoming.duration;
     existing.actionLabel = incoming.actionLabel;
     existing.onAction = incoming.onAction;
+    existing.motion = incoming.motion;
     existing.batchMessageBuilder = incoming.batchMessageBuilder;
     if (!countCompatibleBatch) {
       existing.operationToken = incoming.operationToken;
@@ -605,6 +621,7 @@ class _FeedbackHost {
     required IslandFeedbackKind kind,
     String? actionLabel,
     VoidCallback? onAction,
+    FeedbackMotion motion = FeedbackMotion.check,
     Duration? duration,
   }) {
     final item = _queue.where((queued) => queued.id == id).firstOrNull;
@@ -620,6 +637,7 @@ class _FeedbackHost {
     item.kind = kind;
     item.actionLabel = actionLabel;
     item.onAction = onAction;
+    item.motion = motion;
     item.duration = duration;
     item.revision++;
     item.transitionRevision++;
@@ -1106,14 +1124,14 @@ class _FeedbackPresentationState extends State<_FeedbackPresentation>
                                         : const Duration(milliseconds: 420),
                                     tween: Tween(begin: 0, end: 1),
                                     builder: (context, progress, _) =>
-                                        CustomPaint(
-                                      size: const Size.square(22),
-                                      painter: _FeedbackStatusPainter(
-                                        color: status.$2,
-                                        success: item.kind ==
-                                            IslandFeedbackKind.success,
-                                        progress: progress,
-                                      ),
+                                        FeedbackMotionIndicator(
+                                      motionId: item.motion.id,
+                                      color: status.$2,
+                                      size: 22,
+                                      progress: progress,
+                                      reducedMotion: media.disableAnimations,
+                                      success: item.kind ==
+                                          IslandFeedbackKind.success,
                                     ),
                                   )
                                 : Icon(
@@ -1308,59 +1326,4 @@ class _FeedbackPresentationState extends State<_FeedbackPresentation>
       ),
     );
   }
-}
-
-class _FeedbackStatusPainter extends CustomPainter {
-  const _FeedbackStatusPainter({
-    required this.color,
-    required this.success,
-    required this.progress,
-  });
-
-  final Color color;
-  final bool success;
-  final double progress;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.scale(size.width / 24);
-    final pen = Paint()
-      ..color = color
-      ..strokeWidth = 2.2
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-    canvas.drawArc(
-      const Rect.fromLTWH(1.5, 1.5, 21, 21),
-      -math.pi / 2,
-      2 * math.pi * progress,
-      false,
-      pen,
-    );
-    final path = success
-        ? (Path()
-          ..moveTo(7, 12)
-          ..lineTo(10.5, 15.5)
-          ..lineTo(17, 8.5))
-        : (Path()
-          ..moveTo(12, 7)
-          ..lineTo(12, 13));
-    final metric = path.computeMetrics().first;
-    canvas.drawPath(
-      metric.extractPath(
-        0,
-        metric.length * ((progress - .35) * 2.4).clamp(0, 1),
-      ),
-      pen,
-    );
-    if (!success && progress > .7) {
-      canvas.drawCircle(const Offset(12, 17), 1.2, Paint()..color = color);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_FeedbackStatusPainter oldDelegate) =>
-      color != oldDelegate.color ||
-      success != oldDelegate.success ||
-      progress != oldDelegate.progress;
 }
