@@ -228,8 +228,8 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const ValueKey('chat-jump')));
-    await tester.pumpAndSettle();
-    expect(find.byType(BottomSheet), findsOneWidget);
+    await _pumpHomeTransitions(tester);
+    expect(find.byKey(const ValueKey('chat-jump-panel')), findsOneWidget);
     expect(
       find
           .descendant(

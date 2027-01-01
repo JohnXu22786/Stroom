@@ -3972,7 +3972,7 @@ void main() {
         find.byType(ConstrainedText).first,
       );
       expect(nameLabel.data, longName);
-      expect(tester.getSize(find.byType(ConstrainedText).first).width, 64);
+      expect(tester.getSize(find.byType(ConstrainedText).first).width, 120);
     });
 
     testWidgets('onTap is called when chip is tapped', (tester) async {

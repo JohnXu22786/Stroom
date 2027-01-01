@@ -7649,5 +7649,54 @@
   "assistantImportFileSection": "Direkte URL zur Assistentendatei",
   "assistantImportLoadCatalog": "Katalog lesen",
   "assistantImportFileAction": "Assistentendatei importieren",
-  "assistantGoToChat": "Zum Chat"
+  "assistantGoToChat": "Zum Chat",
+  "chatReferenceSearch": "Skills oder Werkzeuge suchen",
+  "chatReferenceNoMatches": "Keine passenden Skills oder Werkzeuge.",
+  "@providerSearchServicesAndTools": {
+    "placeholders": {}
+  },
+  "@providerClearSearch": {
+    "placeholders": {}
+  },
+  "@providerManageGroups": {
+    "placeholders": {}
+  },
+  "@providerSearchGroupSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@providerMcpGroupSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@providerTodoToolTitle": {
+    "placeholders": {}
+  },
+  "@capabilitiesAssistantUsage": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@skillLoadedLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@skillFailedLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

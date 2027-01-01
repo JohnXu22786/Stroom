@@ -3586,47 +3586,49 @@ extension _ChatPageUiExt on _ChatPageState {
 
   /// Banner shown when no chat API is configured.
   Widget _buildUnconfiguredBanner() {
+    final colors = Theme.of(context).colorScheme;
+    final strings = AppLocalizations.of(context)!;
+    final notice = Row(
+      children: [
+        Icon(Icons.warning_amber_rounded, size: 16, color: colors.error),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(strings.chatApiMissingSettings,
+              style: TextStyle(fontSize: 12, color: colors.onErrorContainer)),
+        ),
+      ],
+    );
+    final settings = TextButton(
+      onPressed: _navigateToProviderConfig,
+      style: TextButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        minimumSize: Size.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+      child: Text(strings.appSettings,
+          style: TextStyle(fontSize: 12, color: colors.error)),
+    );
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      color:
-          Theme.of(context).colorScheme.errorContainer.withValues(alpha: 0.3),
-      child: Row(
-        children: [
-          Icon(
-            Icons.warning_amber_rounded,
-            size: 16,
-            color: Theme.of(context).colorScheme.error,
+      color: colors.errorContainer.withValues(alpha: 0.3),
+      child: LayoutBuilder(builder: (context, constraints) {
+        // Keep room for the warning when the localized action grows.
+        if (constraints.maxWidth <
+            18 * MediaQuery.textScalerOf(context).scale(12)) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [notice, settings],
+          );
+        }
+        return Row(children: [
+          Expanded(child: notice),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: constraints.maxWidth * .45),
+            child: settings,
           ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              AppLocalizations.of(context)!.chatApiMissingSettings,
-              style: TextStyle(
-                fontSize: 12,
-                color: Theme.of(context).colorScheme.onErrorContainer,
-              ),
-            ),
-          ),
-          TextButton(
-            onPressed: _navigateToProviderConfig,
-            style: TextButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
-            child: ConstrainedText(
-              AppLocalizations.of(context)!.appSettings,
-              style: TextStyle(
-                fontSize: 12,
-                color: Theme.of(context).colorScheme.error,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        ],
-      ),
+        ]);
+      }),
     );
   }
 

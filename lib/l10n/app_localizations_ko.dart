@@ -12527,10 +12527,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get skillPickerSearch => '스킬 검색';
 
   @override
-  String get chatReferenceSearch => 'Search skills or tools';
+  String get chatReferenceSearch => '스킬 또는 도구 검색';
 
   @override
-  String get chatReferenceNoMatches => 'No matching skills or tools.';
+  String get chatReferenceNoMatches => '일치하는 스킬이나 도구가 없습니다.';
 
   @override
   String skillPickerSelected(int count) {
@@ -25522,6 +25522,12 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get skillPickerSearch => '스킬 검색';
+
+  @override
+  String get chatReferenceSearch => '스킬 또는 도구 검색';
+
+  @override
+  String get chatReferenceNoMatches => '일치하는 스킬이나 도구가 없습니다.';
 
   @override
   String skillPickerSelected(int count) {

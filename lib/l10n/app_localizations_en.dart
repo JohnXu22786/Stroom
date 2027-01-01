@@ -26245,6 +26245,59 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   String get chatSkillsClear => 'Clear selected skills';
 
   @override
+  String get skillPickerTitle => 'Choose skills';
+
+  @override
+  String get skillPickerSearch => 'Search skills';
+
+  @override
+  String get chatReferenceSearch => 'Search skills or tools';
+
+  @override
+  String get chatReferenceNoMatches => 'No matching skills or tools.';
+
+  @override
+  String skillPickerSelected(int count) {
+    return '$count selected';
+  }
+
+  @override
+  String get skillPickerNew => 'New skill';
+
+  @override
+  String get skillPickerManage => 'Manage skills';
+
+  @override
+  String get skillPickerEmpty => 'No skills yet. Create one to get started.';
+
+  @override
+  String get skillPickerNoMatches => 'No matching skills.';
+
+  @override
+  String get skillNameLabel => 'Name';
+
+  @override
+  String get skillDescriptionLabel => 'Description';
+
+  @override
+  String get skillDescriptionRequired => 'A description is required.';
+
+  @override
+  String get skillInstructionsLabel => 'Instructions';
+
+  @override
+  String get skillCreateAction => 'Create';
+
+  @override
+  String get skillPickerOptions => 'Skill options';
+
+  @override
+  String get skillPickerCancel => 'Cancel';
+
+  @override
+  String get skillPickerDone => 'Done';
+
+  @override
   String get skillEditTitle => 'Edit skill';
 
   @override
@@ -26421,6 +26474,100 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
 
   @override
   String get settingsDestinationAbout => 'About Stroom';
+
+  @override
+  String get providerSearchServicesAndTools => 'Search services and tools';
+
+  @override
+  String get providerClearSearch => 'Clear search';
+
+  @override
+  String get providerManageGroups => 'Manage groups';
+
+  @override
+  String providerSearchGroupSummary(int count) {
+    return '$count tools · web search and search services';
+  }
+
+  @override
+  String providerMcpGroupSummary(int count) {
+    return '$count services';
+  }
+
+  @override
+  String get providerTodoToolTitle => 'To-do';
+
+  @override
+  String get capabilitiesPageTitle => 'Capabilities';
+
+  @override
+  String get capabilitiesSkillsTab => 'Skills';
+
+  @override
+  String get capabilitiesToolsTab => 'Tools';
+
+  @override
+  String get capabilitiesBuiltInSection => 'Built-in skills';
+
+  @override
+  String get capabilitiesMySkillsSection => 'My skills';
+
+  @override
+  String get capabilitiesGlobalSkills => 'Skills enabled globally';
+
+  @override
+  String get capabilitiesNewSkillsDefaultAll =>
+      'New skills are enabled for all assistants by default.';
+
+  @override
+  String get capabilitiesIntelligentUiDescription =>
+      'Create interactive charts, forms and demos on demand.';
+
+  @override
+  String get capabilitiesAllAssistants => 'Available to all assistants';
+
+  @override
+  String get capabilitiesManageAssistants => 'Manage assistant permissions';
+
+  @override
+  String get capabilitiesAssistantAccessSubtitle =>
+      'Follow global permissions unless disabled here.';
+
+  @override
+  String get capabilitiesMcpServices => 'Services';
+
+  @override
+  String get capabilitiesRestoreGlobal => 'Restore global settings';
+
+  @override
+  String get capabilitiesResetAssistant => 'Restore assistant defaults';
+
+  @override
+  String capabilitiesAssistantUsage(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count assistants',
+      one: '1 assistant',
+      zero: 'no assistants',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get capabilitiesAssistantScope => 'Assistant scope';
+
+  @override
+  String get capabilitiesAssistantFollowGlobal => 'Follows global settings';
+
+  @override
+  String get capabilitiesAssistantEnabled => 'Enabled for this assistant';
+
+  @override
+  String get capabilitiesAssistantDisabled => 'Disabled for this assistant';
+
+  @override
+  String get capabilitiesDisabledGlobally => 'Disabled globally';
 
   @override
   String skillLoadedLabel(String name) {

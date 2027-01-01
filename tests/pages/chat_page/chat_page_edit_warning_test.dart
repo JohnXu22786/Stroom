@@ -256,6 +256,9 @@ void main() {
         for (var frame = 0; frame < 12; frame++) {
           await tester.pump(const Duration(milliseconds: 50));
         }
+        await tester.tap(find.byKey(const ValueKey('chat-input-hit-target')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
         expect(find.text('Fixture model'), findsOneWidget);
         expect(tester.takeException(), isNull);
 

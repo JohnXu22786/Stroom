@@ -13046,10 +13046,11 @@ class AppLocalizationsPt extends AppLocalizations {
   String get skillPickerSearch => 'Buscar habilidades';
 
   @override
-  String get chatReferenceSearch => 'Search skills or tools';
+  String get chatReferenceSearch => 'Pesquisar habilidades ou ferramentas';
 
   @override
-  String get chatReferenceNoMatches => 'No matching skills or tools.';
+  String get chatReferenceNoMatches =>
+      'Nenhuma habilidade ou ferramenta encontrada.';
 
   @override
   String skillPickerSelected(int count) {
@@ -26589,6 +26590,13 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get skillPickerSearch => 'Buscar habilidades';
+
+  @override
+  String get chatReferenceSearch => 'Pesquisar habilidades ou ferramentas';
+
+  @override
+  String get chatReferenceNoMatches =>
+      'Nenhuma habilidade ou ferramenta encontrada.';
 
   @override
   String skillPickerSelected(int count) {

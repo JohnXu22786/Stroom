@@ -90,7 +90,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 16));
     }
 
-    expect(find.text('Nachricht konnte nicht gesendet werden'), findsOneWidget);
+    expect(find.bySemanticsLabel('Nachricht konnte nicht gesendet werden'),
+        findsOneWidget);
+    expect(find.text('Example error details'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

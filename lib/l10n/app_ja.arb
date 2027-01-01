@@ -7649,5 +7649,54 @@
   "assistantImportFileSection": "アシスタントファイルの直接 URL",
   "assistantImportLoadCatalog": "カタログを読み込む",
   "assistantImportFileAction": "アシスタントファイルをインポート",
-  "assistantGoToChat": "チャットへ移動"
+  "assistantGoToChat": "チャットへ移動",
+  "chatReferenceSearch": "スキルやツールを検索",
+  "chatReferenceNoMatches": "一致するスキルやツールはありません。",
+  "@providerSearchServicesAndTools": {
+    "placeholders": {}
+  },
+  "@providerClearSearch": {
+    "placeholders": {}
+  },
+  "@providerManageGroups": {
+    "placeholders": {}
+  },
+  "@providerSearchGroupSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@providerMcpGroupSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@providerTodoToolTitle": {
+    "placeholders": {}
+  },
+  "@capabilitiesAssistantUsage": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@skillLoadedLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@skillFailedLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

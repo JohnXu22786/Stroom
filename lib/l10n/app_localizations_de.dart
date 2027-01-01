@@ -1426,7 +1426,8 @@ class AppLocalizationsDe extends AppLocalizations {
       locale: localeName,
       other:
           'Die $count ausgewählten Gespräche löschen? Dies kann nicht rückgängig gemacht werden.',
-      one: 'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
+      one:
+          'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
     );
     return '$_temp0';
   }
@@ -13049,10 +13050,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get skillPickerSearch => 'Skills suchen';
 
   @override
-  String get chatReferenceSearch => 'Search skills or tools';
+  String get chatReferenceSearch => 'Skills oder Werkzeuge suchen';
 
   @override
-  String get chatReferenceNoMatches => 'No matching skills or tools.';
+  String get chatReferenceNoMatches => 'Keine passenden Skills oder Werkzeuge.';
 
   @override
   String skillPickerSelected(int count) {
@@ -14972,7 +14973,8 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
       locale: localeName,
       other:
           'Die $count ausgewählten Gespräche löschen? Dies kann nicht rückgängig gemacht werden.',
-      one: 'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
+      one:
+          'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
     );
     return '$_temp0';
   }
@@ -26593,6 +26595,12 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
 
   @override
   String get skillPickerSearch => 'Skills suchen';
+
+  @override
+  String get chatReferenceSearch => 'Skills oder Werkzeuge suchen';
+
+  @override
+  String get chatReferenceNoMatches => 'Keine passenden Skills oder Werkzeuge.';
 
   @override
   String skillPickerSelected(int count) {

@@ -45,7 +45,7 @@ void main() {
     final notificationDestination = find.text(
       strings.settingsDestinationNotificationsBackground,
     );
-    expect(find.byType(ListTile), findsNWidgets(7));
+    expect(find.byType(ListTile), findsNWidgets(8));
     expect(find.text(strings.temporaryConversationRetention), findsNothing);
     expect(find.text(strings.settingsBackgroundOptimization), findsNothing);
     await tester.scrollUntilVisible(

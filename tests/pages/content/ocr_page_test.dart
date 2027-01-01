@@ -5617,12 +5617,18 @@ void main() {
     testWidgets('tapping camera button does NOT show choice panel', (
       tester,
     ) async {
-      await tester.pumpWidget(_buildTestApp());
+      var captures = 0;
+      await tester.pumpWidget(_buildTestApp(
+        testCameraPicker: ({maxWidth, maxHeight, imageQuality}) async {
+          captures++;
+          return null;
+        },
+      ));
       await tester.pumpAndSettle();
 
-      // Tap the camera button - it now directly opens system camera
       await tester.tap(find.text('拍照识别'));
       await tester.pumpAndSettle();
+      expect(captures, 1);
 
       // The old choice panel should NOT appear
       expect(find.text('应用相机'), findsNothing);

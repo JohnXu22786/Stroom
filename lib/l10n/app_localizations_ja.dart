@@ -12536,10 +12536,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get skillPickerSearch => 'スキルを検索';
 
   @override
-  String get chatReferenceSearch => 'Search skills or tools';
+  String get chatReferenceSearch => 'スキルやツールを検索';
 
   @override
-  String get chatReferenceNoMatches => 'No matching skills or tools.';
+  String get chatReferenceNoMatches => '一致するスキルやツールはありません。';
 
   @override
   String skillPickerSelected(int count) {
@@ -25539,6 +25539,12 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get skillPickerSearch => 'スキルを検索';
+
+  @override
+  String get chatReferenceSearch => 'スキルやツールを検索';
+
+  @override
+  String get chatReferenceNoMatches => '一致するスキルやツールはありません。';
 
   @override
   String skillPickerSelected(int count) {

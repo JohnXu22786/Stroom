@@ -240,7 +240,7 @@ void main() {
       expect(find.text('General Assistant'), findsOneWidget);
       expect(
         find.text(
-          'Browse ready-to-use assistants. Tap one to preview it before adding.',
+          'Search built-in assistants',
         ),
         findsOneWidget,
       );
@@ -251,7 +251,7 @@ void main() {
       expect(find.text('内置助手'), findsOneWidget);
       expect(find.text('导入助手'), findsOneWidget);
       expect(find.text('通用助手'), findsOneWidget);
-      expect(find.text('浏览可直接使用的内置助手，点击条目可预览后再添加。'), findsOneWidget);
+      expect(find.text('搜索内置助手'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await pumpMarket(const Locale('de', 'DE'));
@@ -259,7 +259,7 @@ void main() {
       expect(find.text('Allgemeiner Assistent'), findsOneWidget);
       expect(
         find.text(
-          'Durchsuche fertige Assistenten und sieh sie dir vor dem Hinzufügen an.',
+          'Integrierte Assistenten suchen',
         ),
         findsOneWidget,
       );

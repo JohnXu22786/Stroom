@@ -7696,5 +7696,7 @@
   "assistantImportFileSection": "عنوان مباشر لملف المساعد",
   "assistantImportLoadCatalog": "قراءة الكتالوج",
   "assistantImportFileAction": "استيراد ملف المساعد",
-  "assistantGoToChat": "الانتقال إلى الدردشة"
+  "assistantGoToChat": "الانتقال إلى الدردشة",
+  "chatReferenceSearch": "البحث عن مهارات أو أدوات",
+  "chatReferenceNoMatches": "لا توجد مهارات أو أدوات مطابقة."
 }

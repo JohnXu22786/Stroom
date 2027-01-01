@@ -7668,5 +7668,19 @@
   "assistantImportFileSection": "助手文件 URL",
   "assistantImportLoadCatalog": "读取目录",
   "assistantImportFileAction": "导入助手文件",
-  "assistantGoToChat": "去聊天"
+  "assistantGoToChat": "去聊天",
+  "@skillLoadedLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@skillFailedLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }
