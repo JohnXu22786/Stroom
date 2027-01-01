@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/pages/mobile_mcp_package_panel.dart';
 import 'package:stroom/services/mobile_mcp_packages.dart';
@@ -83,6 +85,7 @@ void main() {
     final calls = <String>[];
     const spec = '@team/long-mobile-server-name@latest';
     await tester.pumpWidget(MaterialApp(
+        locale: const Locale('en'),
         theme: ThemeData.dark(),
         home: Scaffold(
             body: ListView(children: [
@@ -100,23 +103,24 @@ void main() {
         ]))));
     await tester.pumpAndSettle();
     Future<void> tap(String label) async {
+      await tester.ensureVisible(find.text(label));
       await tester.tap(find.text(label));
       await tester.pumpAndSettle();
     }
 
-    await tap('安装');
-    await tap('取消');
+    await tap('Install');
+    await tap('Cancel');
     expect(calls, ['status']);
-    await tap('安装');
-    await tap('确认');
+    await tap('Install');
+    await tap('Confirm');
     expect(find.textContaining('1.0.0'), findsOneWidget);
     expect(find.textContaining('2.0 KB'), findsOneWidget);
-    await tap('更新');
-    await tap('确认');
+    await tap('Update');
+    await tap('Confirm');
     expect(find.textContaining('2.0.0'), findsOneWidget);
-    await tap('卸载');
-    await tap('确认');
-    expect(find.text('未安装'), findsOneWidget);
+    await tap('Remove');
+    await tap('Confirm');
+    expect(find.text('Not installed'), findsOneWidget);
     expect(calls, ['status', 'install', 'update', 'remove']);
   });
 
@@ -125,6 +129,7 @@ void main() {
     final gate = Completer<MobilePackageStatus>();
     final calls = <String>[];
     await tester.pumpWidget(MaterialApp(
+        locale: const Locale('en'),
         home: Scaffold(
             body: MobileMcpPackagePanel(
                 spec: 'server',
@@ -134,18 +139,146 @@ void main() {
                   return (version: null, bytes: 0);
                 }))));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('安装'));
+    await tester.ensureVisible(find.text('Install'));
+    await tester.tap(find.text('Install'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('确认'));
+    await tester.tap(find.text('Confirm'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('安装'), findsNothing);
+    expect(find.text('Install'), findsNothing);
     gate.completeError(StateError('private data'));
     await tester.pumpAndSettle();
     expect(find.textContaining('private data'), findsNothing);
-    await tester.tap(find.text('重试'));
+    await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
     expect(calls, ['status', 'install', 'status']);
-    expect(find.text('未安装'), findsOneWidget);
+    expect(find.text('Not installed'), findsOneWidget);
+  });
+
+  testWidgets(
+      'English package panel explains platform incompatibility and retry',
+      (tester) async {
+    final calls = <String>[];
+    await tester.pumpWidget(MaterialApp(
+      locale: const Locale('en'),
+      home: Scaffold(
+        body: MobileMcpPackagePanel(
+          spec: 'server@latest',
+          manage: (action, spec) async {
+            calls.add(action);
+            if (action == 'status') {
+              throw PlatformException(code: 'MCP_PACKAGE_RESOLUTION');
+            }
+            return (version: null, bytes: 0);
+          },
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Local npm package'), findsOneWidget);
+    expect(
+        find.text(
+            'This package or one of its dependencies may not support this device. Check package compatibility and version.'),
+        findsOneWidget);
+    expect(find.text('Retry'), findsOneWidget);
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(calls, ['status', 'status']);
+  });
+
+  testWidgets('English status progress uses an English label', (tester) async {
+    final status = Completer<MobilePackageStatus>();
+    await tester.pumpWidget(MaterialApp(
+      locale: const Locale('en'),
+      home: Scaffold(
+        body: MobileMcpPackagePanel(
+          spec: 'server@latest',
+          manage: (_, __) => status.future,
+        ),
+      ),
+    ));
+    await tester.pump();
+    expect(find.text('Working: Checking package status…'), findsOneWidget);
+    status.complete((version: null, bytes: 0));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('TLS package errors point to npm connectivity', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      locale: const Locale('en'),
+      home: Scaffold(
+        body: MobileMcpPackagePanel(
+          spec: 'server@latest',
+          manage: (_, __) async => throw PlatformException(
+              code: 'NODE_BROKER_ERROR', message: 'MCP_PACKAGE_TLS'),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Could not reach npm. Check your connection and retry.'),
+        findsOneWidget);
+  });
+
+  testWidgets('npm HTTP errors point to package access', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      locale: const Locale('en'),
+      home: Scaffold(
+        body: MobileMcpPackagePanel(
+          spec: 'server@latest',
+          manage: (_, __) async => throw PlatformException(
+              code: 'NODE_BROKER_ERROR', message: 'MCP_PACKAGE_HTTP'),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(
+        find.text(
+            'npm rejected the request. Check the package name and access, then retry.'),
+        findsOneWidget);
+  });
+
+  testWidgets('Chinese install controls work in dark large-text layout',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final calls = <String>[];
+    await tester.pumpWidget(MaterialApp(
+      locale: const Locale('zh', 'CN'),
+      supportedLocales: const [Locale('zh', 'CN')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      theme: ThemeData.dark(),
+      home: MediaQuery(
+        data: const MediaQueryData(textScaler: TextScaler.linear(1.7)),
+        child: Scaffold(
+          body: ListView(
+            children: [
+              MobileMcpPackagePanel(
+                spec: 'server@latest',
+                manage: (action, spec) async {
+                  calls.add(action);
+                  return action == 'install'
+                      ? (version: '1.0.0', bytes: 512)
+                      : (version: null, bytes: 0);
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('安装'));
+    await tester.tap(find.text('安装'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('确认'));
+    await tester.pumpAndSettle();
+
+    expect(calls, ['status', 'install']);
+    expect(find.textContaining('已安装 1.0.0'), findsOneWidget);
   });
 }

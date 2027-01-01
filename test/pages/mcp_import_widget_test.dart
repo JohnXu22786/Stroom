@@ -101,10 +101,22 @@ void main() {
 
   testWidgets('direct import skips review and persists into a disabled group',
       (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     final notifier = _ImportNotifier();
     await tester.pumpWidget(ProviderScope(
       overrides: [providerEntriesProvider.overrideWith((ref) => notifier)],
-      child: const MaterialApp(home: ProviderConfigPage(entryId: 'mcp')),
+      child: MaterialApp(
+        theme: ThemeData.dark(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: const TextScaler.linear(1.7)),
+          child: child!,
+        ),
+        home: const ProviderConfigPage(entryId: 'mcp'),
+      ),
     ));
     await tester.tap(find.byTooltip(McpImportStrings.current.importTitle));
     await tester.pumpAndSettle();
@@ -112,8 +124,11 @@ void main() {
       find.byType(TextField),
       '{"mcpServers":{"local":{"command":"npx","args":["-y","@safe/server"]}}}',
     );
+    await tester
+        .ensureVisible(find.text(McpImportStrings.current.reviewCheckbox));
     await tester.tap(find.text(McpImportStrings.current.reviewCheckbox));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('导入'));
     await tester.tap(find.text('导入'));
     await tester.pumpAndSettle();
 
