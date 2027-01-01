@@ -50,6 +50,7 @@ class _NotificationFlowOverlayState
   static const _islandHeight = 48.0;
   static const _islandWidth = 224.0;
   static const _islandDwell = Duration(seconds: 3);
+  static const _islandGroupWindow = Duration(seconds: 3);
   static const _flightDuration = Duration(milliseconds: 480);
   static const _sideKey = 'in_app_notification_ball_left';
   static const _verticalKey = 'in_app_notification_ball_y';
@@ -91,6 +92,10 @@ class _NotificationFlowOverlayState
   bool _pendingIsland = false;
   int _storedCount = 0;
   final _burst = Stopwatch();
+  DateTime? _islandGroupStartedAt;
+  NotificationSource? _islandGroupSource;
+  String? _islandGroupTypeLabel;
+  int _islandGroupCompletedCount = 0;
   bool _paused = false;
   Timer? _dwellTimer;
   DateTime? _dwellDeadline;
@@ -708,6 +713,23 @@ class _NotificationFlowOverlayState
     _openIsland();
   }
 
+  void _recordIslandAnnouncement(NotificationPayload payload) {
+    if (!payload.success) return;
+    final now = DateTime.now();
+    final isFreshIsland = _mode != _OverlayMode.island ||
+        _islandGroupStartedAt == null ||
+        now.difference(_islandGroupStartedAt!) > _islandGroupWindow;
+    if (isFreshIsland) {
+      _islandGroupStartedAt = now;
+      _islandGroupSource = payload.source;
+      _islandGroupTypeLabel = payload.typeLabel;
+      _islandGroupCompletedCount = 1;
+    } else if (payload.source == _islandGroupSource &&
+        payload.typeLabel == _islandGroupTypeLabel) {
+      _islandGroupCompletedCount++;
+    }
+  }
+
   List<NotificationPayload> _orderedBannerItems(
     List<NotificationPayload> items,
   ) {
@@ -937,6 +959,12 @@ class _NotificationFlowOverlayState
       if (_mode == _OverlayMode.banner || (_morphActive && _morphToBanner)) {
         setState(() => _newItemsCount++);
       } else {
+        if (!_draggingIsland && !_draggingBall && !_openingAction) {
+          final announcedItems = ref.read(notificationInboxProvider);
+          if (announcedItems.isNotEmpty) {
+            _recordIslandAnnouncement(announcedItems.first);
+          }
+        }
         _queueIslandReminder();
       }
     });
@@ -1517,8 +1545,12 @@ class _NotificationFlowOverlayState
       orElse: () => latest,
     );
     final failures = items.where((e) => !e.success).length;
-    final title =
-        items.length < 3 ? latest.title : strings.notificationInboxHeading;
+    final groupedTitle = _islandGroupCompletedCount > 1
+        ? strings.notificationGroupSummary(
+            _islandGroupTypeLabel!, _islandGroupCompletedCount, 0)
+        : null;
+    final title = groupedTitle ??
+        (items.length < 3 ? latest.title : strings.notificationInboxHeading);
     final counter = items.length == 2
         ? '+1'
         : '${items.length}${failures > 0 ? " · ! $failures" : ""}';
@@ -1556,14 +1588,25 @@ class _NotificationFlowOverlayState
               ),
               SizedBox(width: items.length >= 3 ? 10 * detailOpacity : 10),
               Expanded(
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        color: colorScheme.onSurface,
-                        fontWeight: FontWeight.w600,
-                      ),
+                child: AnimatedSwitcher(
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 180),
+                  transitionBuilder: (child, animation) => SizeTransition(
+                    sizeFactor: animation,
+                    axis: Axis.vertical,
+                    child: child,
+                  ),
+                  child: Text(
+                    title,
+                    key: ValueKey(title),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          color: colorScheme.onSurface,
+                          fontWeight: FontWeight.w600,
+                        ),
+                  ),
                 ),
               ),
               if (items.length > 1)
@@ -1573,9 +1616,20 @@ class _NotificationFlowOverlayState
                     constraints: const BoxConstraints(maxWidth: 72),
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
-                      child: Text(
-                        counter,
-                        style: Theme.of(context).textTheme.labelLarge,
+                      child: AnimatedSwitcher(
+                        duration: MediaQuery.disableAnimationsOf(context)
+                            ? Duration.zero
+                            : const Duration(milliseconds: 180),
+                        transitionBuilder: (child, animation) => SizeTransition(
+                          sizeFactor: animation,
+                          axis: Axis.vertical,
+                          child: child,
+                        ),
+                        child: Text(
+                          counter,
+                          key: ValueKey(counter),
+                          style: Theme.of(context).textTheme.labelLarge,
+                        ),
                       ),
                     ),
                   ),

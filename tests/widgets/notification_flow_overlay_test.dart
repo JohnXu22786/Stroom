@@ -16,13 +16,16 @@ import 'package:stroom/widgets/notification_flow_overlay.dart';
 import 'package:stroom/widgets/island_feedback.dart';
 
 NotificationPayload _payload(String eventId, String title,
-        {NotificationType type = NotificationType.taskCompleted}) =>
+        {NotificationType type = NotificationType.taskCompleted,
+        NotificationSource source = NotificationSource.backgroundTask,
+        String typeLabel = 'OCR'}) =>
     NotificationPayload(
       eventId: eventId,
+      source: source,
       taskId: eventId.split(':').first,
       type: type,
       title: title,
-      typeLabel: 'OCR',
+      typeLabel: typeLabel,
       createdAt: DateTime.utc(2026, 2, 1),
     );
 
@@ -640,7 +643,7 @@ void main() {
         )
         .painter as dynamic;
     expect(finishedStatus.progress, 1);
-    expect(find.text('Second result'), findsOneWidget);
+    expect(find.text('OCR: 2 completed, 0 failed'), findsOneWidget);
     semantics.dispose();
   });
 
@@ -658,6 +661,24 @@ void main() {
     expect(find.byKey(const ValueKey('notification-banner-panel')),
         findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('groups foreground successes by source and type during island',
+      (tester) async {
+    final container = await _pumpOverlay(tester);
+    await _announce(tester, container, _payload('group1:1', 'First result'));
+    await tester.pump(const Duration(milliseconds: 700));
+    await _announce(tester, container, _payload('group2:1', 'Second result'));
+    expect(find.text('OCR: 2 completed, 0 failed'), findsOneWidget);
+
+    await _announce(
+      tester,
+      container,
+      _payload('group3:1', 'Other kind', typeLabel: 'TTS'),
+    );
+    expect(find.text('OCR: 2 completed, 0 failed'), findsOneWidget);
+    expect(find.text('Other kind'), findsNothing);
+    expect(container.read(notificationInboxProvider), hasLength(3));
   });
 
   testWidgets('flinging during island entry follows the existing ball flight',
