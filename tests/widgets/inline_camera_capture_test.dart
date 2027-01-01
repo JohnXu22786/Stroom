@@ -515,7 +515,93 @@ void main() {
     },
   );
 
-  testWidgets('quick crop changes the confirmed photo bytes', (tester) async {
+  testWidgets('rapid turns reach editor and attachment after editor cancel', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    Uint8List? editorBytes;
+    Size? editorSize;
+    Uint8List? preview;
+    XFile? result;
+    final camera = _FakeCameraSession(
+      pictureFuture: Future.value(
+        XFile.fromData(
+          image.encodePng(_markedPhoto(true)),
+          name: 'capture.png',
+        ),
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData.dark(),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 320,
+              height: 426,
+              child: InlineCameraCapture(
+                inOverlay: true,
+                testCameraSessions: () async => [camera],
+                onOpenAdvancedEditor: (bytes, name, rect, size, save) async {
+                  editorBytes = bytes;
+                  editorSize = size;
+                  return null;
+                },
+                onCapturedPreview: (bytes) async {
+                  preview = bytes;
+                },
+                onComplete: (file) => result = file,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('inline-camera-shutter')));
+    final confirm = find.byKey(const ValueKey('inline-camera-confirm'));
+    await _pumpUntilFound(tester, confirm);
+    await tester.tap(find.byKey(const ValueKey('inline-camera-quick-edit')));
+    await tester.pumpAndSettle();
+    final original = tester.widget<Image>(find.byType(Image)).image;
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(find.byIcon(Icons.rotate_right).hitTestable());
+      await tester.pump();
+      expect(tester.widget<Image>(find.byType(Image)).image, original);
+      expect(tester.widget<IconButton>(confirm).onPressed, isNotNull);
+    }
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.auto_awesome));
+    await tester.pump();
+    await _pumpUntilEnabled(tester, confirm);
+    expect(editorSize, const Size(160, 120));
+    final expected = image.copyRotate(
+      image.decodeImage((original as MemoryImage).bytes)!,
+      angle: 270,
+    );
+    expect(image.decodeImage(editorBytes!)!.getBytes(), expected.getBytes());
+    await tester.pumpAndSettle();
+    await tester.tap(confirm);
+    for (var attempt = 0; attempt < 50 && result == null; attempt++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
+    expect(preview, editorBytes);
+    expect(await result!.readAsBytes(), preview);
+  });
+
+  Future<({Future<XFile?> capture, GlobalKey origin})> openQuickActions(
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final originKey = GlobalKey();
     final destinationKey = GlobalKey();
     final session = _FakeCameraSession();
@@ -551,6 +637,31 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('inline-camera-quick-edit')));
     await tester.pump(const Duration(milliseconds: 250));
     await tester.pump(const Duration(milliseconds: 250));
+    return (capture: capture!, origin: originKey);
+  }
+
+  testWidgets('back during a pending turn prevents editor launch', (
+    tester,
+  ) async {
+    final camera = await openQuickActions(tester);
+    final navigator = Navigator.of(camera.origin.currentContext!);
+    await tester.tap(find.byIcon(Icons.rotate_right).hitTestable());
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.auto_awesome));
+    navigator.pop();
+    await tester.pump();
+    // Let the rotation isolate finish while the dismissal animation is paused.
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 200)),
+    );
+    await tester.pump();
+    expect(navigator.canPop(), isFalse);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(await camera.capture, isNull);
+  });
+
+  testWidgets('quick crop changes the confirmed photo bytes', (tester) async {
+    final capture = (await openQuickActions(tester)).capture;
     await tester.tap(find.byKey(const ValueKey('inline-camera-quick-crop')));
     await tester.pump();
     expect(
@@ -591,6 +702,14 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('inline-camera-quick-crop')));
     await tester.pumpAndSettle();
     expect(tester.getSize(cropSelection), initialSelectionSize);
+    await tester.tap(
+      find.byKey(const ValueKey('inline-camera-crop-rotate-right')),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.getSize(cropSelection).aspectRatio,
+      closeTo((16 * .8) / (12 * .59), .01),
+    );
     await tester.tap(find.byKey(const ValueKey('inline-camera-confirm')));
     await tester.pump();
     final cropCommitFrame = find.byKey(
@@ -614,8 +733,8 @@ void main() {
     expect(result, isNotNull);
     final bytes = await tester.runAsync(() => result!.readAsBytes());
     final decoded = image.decodeImage(bytes!);
-    expect(decoded?.width, lessThan(12));
-    expect(decoded?.height, lessThan(16));
+    expect(decoded?.width, 13);
+    expect(decoded?.height, 7);
   });
 
   testWidgets('back cancels the camera overlay and returns no image', (

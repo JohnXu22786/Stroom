@@ -355,6 +355,7 @@ class _AnchoredInlineCamera extends StatefulWidget {
 }
 
 class _AnchoredInlineCameraState extends State<_AnchoredInlineCamera> {
+  final _captureKey = GlobalKey<_InlineCameraCaptureState>();
   late Rect _rect = widget.origin;
   bool _animatingToCapture = false;
   bool _overlayVisible = false;
@@ -408,7 +409,15 @@ class _AnchoredInlineCameraState extends State<_AnchoredInlineCamera> {
     });
   }
 
-  void dismiss() => unawaited(_complete(null));
+  void dismiss() {
+    // Cancel pending edits before the overlay starts its reverse animation.
+    final capture = _captureKey.currentState;
+    if (capture == null) {
+      unawaited(_complete(null));
+    } else {
+      capture._finish(null);
+    }
+  }
 
   Future<void> _animateCapturePreview(Uint8List bytes) async {
     final composerTransition = widget.onCapturedPreview?.call(bytes);
@@ -481,6 +490,7 @@ class _AnchoredInlineCameraState extends State<_AnchoredInlineCamera> {
                         child: SizedBox.fromSize(
                           size: widget.cameraRect.size,
                           child: InlineCameraCapture(
+                            key: _captureKey,
                             inOverlay: true,
                             transitionDuration: widget.duration,
                             systemPicker: widget.systemPicker,
@@ -591,8 +601,6 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
   bool _quickActionsExpanded = false;
   bool _cropMode = false;
   Rect? _cropRect;
-  Uint8List? _cropDraftBytes;
-  Uint8List? _editSourceBytes;
   bool _capturedEdited = false;
   bool _reviewControlsHidden = false;
   bool _advancedEditorOpen = false;
@@ -876,7 +884,6 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
         _quickActionsExpanded = false;
         _cropMode = false;
         _cropRect = null;
-        _editSourceBytes = bytes;
         _rotationQuarterTurns = 0;
         _imageSize = imageSize;
       });
@@ -912,8 +919,12 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
       _reviewControlsHidden = true;
     });
     try {
-      final output = bytes;
-      final confirmed = _capturedEdited
+      final output = await _reviewBytes(bytes);
+      if (!mounted || _finished) return;
+      if (!widget.inOverlay && ModalRoute.of(context)?.isActive == false) {
+        return;
+      }
+      final confirmed = _capturedEdited || _rotationQuarterTurns != 0
           ? widget.testCameraSessions != null
                 ? _testPhotoFile(output, file)
                 : await _writeCameraPhotoToTemp(output, file)
@@ -946,7 +957,6 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
     }
     setState(() {
       _rotationTransitionGeneration = 0;
-      _cropDraftBytes = _capturedBytes;
       _cropDraftTurns = _rotationQuarterTurns;
       _cropDraftImageSize = _imageSize;
       _cropMode = true;
@@ -962,12 +972,10 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
         _rotationTransitionDirection = turnDelta == 1 ? -1 : 1;
         _rotationTransitionGeneration++;
       }
-      _capturedBytes = _cropDraftBytes ?? _capturedBytes;
       _rotationQuarterTurns = _cropDraftTurns;
       _imageSize = _cropDraftImageSize ?? _imageSize;
       _editingImage = false;
       if (exitCrop) {
-        _cropDraftBytes = null;
         _cropDraftImageSize = null;
         _cropMode = false;
         _editingImage = false;
@@ -975,47 +983,28 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
     });
   }
 
-  Future<void> _rotateQuick(int direction) async {
-    final source = _editSourceBytes ?? _capturedBytes;
-    if (source == null || _finishing || _editingImage) return;
-    final nextTurns = (_rotationQuarterTurns + direction) % 4;
-    final turns = nextTurns < 0 ? nextTurns + 4 : nextTurns;
-    final name = _capturedFile?.name ?? '';
-    final generation = ++_editGeneration;
-    setState(() => _editingImage = true);
-    try {
-      final output = await compute(_rotateImageBytes, <Object?>[
-        source,
-        turns,
-        fileExtension(name),
-      ]);
-      if (!mounted || _finishing || generation != _editGeneration) return;
-      await precacheImage(MemoryImage(output), context);
-      final dimensions = await compute(_imageDimensions, output);
-      final imageSize = Size(dimensions[0], dimensions[1]);
-      if (!mounted || _finishing || generation != _editGeneration) return;
-      setState(() {
-        _capturedBytes = output;
-        _rotationQuarterTurns = turns;
-        _rotationTransitionDirection = direction;
-        _rotationTransitionGeneration++;
-        _capturedEdited = true;
-        _imageSize = imageSize;
-        _cropRect = null;
-        _editingImage = false;
-      });
-    } catch (error) {
-      if (mounted && generation == _editGeneration) {
-        setState(() {
-          _editingImage = false;
-          _error = error;
-        });
-      }
-    }
+  void _rotateQuick(int direction) {
+    if (_capturedBytes == null || _finishing || _editingImage) return;
+    setState(() {
+      _rotationQuarterTurns = (_rotationQuarterTurns + direction) % 4;
+      _rotationTransitionDirection = direction;
+      _rotationTransitionGeneration++;
+      _imageSize = _imageSize?.flipped;
+      _cropRect = null;
+    });
+  }
+
+  Future<Uint8List> _reviewBytes(Uint8List bytes) async {
+    if (_rotationQuarterTurns == 0) return bytes;
+    return compute(_rotateImageBytes, <Object?>[
+      bytes,
+      _rotationQuarterTurns,
+      fileExtension(_capturedFile?.name ?? ''),
+    ]);
   }
 
   Future<void> _applyCrop() async {
-    final bytes = _editSourceBytes ?? _capturedBytes;
+    final bytes = _capturedBytes;
     if (bytes == null || _finishing || _editingImage) return;
     final generation = ++_editGeneration;
     setState(() => _editingImage = true);
@@ -1031,23 +1020,13 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
         fileExtension(_capturedFile?.name ?? ''),
       ]);
       if (!mounted || generation != _editGeneration) return;
-      final transitionSource = _rotationQuarterTurns == 0
-          ? bytes
-          : await compute(_rotateImageBytes, <Object?>[
-              bytes,
-              _rotationQuarterTurns,
-              fileExtension(_capturedFile?.name ?? ''),
-            ]);
-      if (!mounted || generation != _editGeneration) return;
-      if (!mounted) return;
-      await precacheImage(MemoryImage(transitionSource), context);
-      if (!mounted || generation != _editGeneration) return;
       await precacheImage(MemoryImage(output), context);
       final dimensions = await compute(_imageDimensions, output);
       final imageSize = Size(dimensions[0], dimensions[1]);
       if (!mounted || generation != _editGeneration) return;
       setState(() {
-        _cropTransitionSource = transitionSource;
+        _cropTransitionSource = bytes;
+        _rotationTransitionGeneration = 0;
         _cropTransitionRect = crop;
         _cropTransitionImageSize = _imageSize;
         _cropMode = false;
@@ -1073,11 +1052,9 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
     if (!mounted || result == null) return;
     setState(() {
       _capturedBytes = result.$1;
-      _editSourceBytes = result.$1;
       _capturedEdited = true;
       _imageSize = result.$2;
       _rotationQuarterTurns = 0;
-      _cropDraftBytes = null;
       _cropDraftImageSize = null;
       _cropRect = null;
       _quickActionsExpanded = true;
@@ -1118,8 +1095,23 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
   }
 
   Future<void> _openAdvancedEditor() async {
-    final bytes = _capturedBytes;
-    if (bytes == null || _finishing) return;
+    final source = _capturedBytes;
+    if (source == null || _finishing || _editingImage) return;
+    setState(() => _editingImage = true);
+    final Uint8List bytes;
+    try {
+      bytes = await _reviewBytes(source);
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _editingImage = false;
+          _error = error;
+        });
+      }
+      return;
+    }
+    if (!mounted || _finishing) return;
+    if (!widget.inOverlay && ModalRoute.of(context)?.isActive == false) return;
     final renderObject = _capturePreviewKey.currentContext?.findRenderObject();
     Rect? sourceRect;
     if (renderObject is RenderBox && renderObject.hasSize) {
@@ -1143,6 +1135,7 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
     setState(() {
       _reviewControlsHidden = true;
       _advancedEditorOpen = true;
+      _editingImage = false;
       _rotationTransitionGeneration = 0;
     });
     var saveStarted = false;
@@ -1213,7 +1206,6 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
           _capturedBytes = output;
           _capturedFile = editedFile;
           _capturedEdited = true;
-          _editSourceBytes = output;
           _rotationQuarterTurns = 0;
           _imageSize = imageSize;
           _cropRect = null;
@@ -1245,10 +1237,8 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
       _capturedEdited = false;
       _reviewControlsHidden = false;
       _capturedFile = null;
-      _editSourceBytes = null;
       _imageSize = null;
       _rotationQuarterTurns = 0;
-      _cropDraftBytes = null;
       _cropDraftImageSize = null;
       _cropRect = null;
       _cropMode = false;
@@ -1337,7 +1327,6 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
         _quickActionsExpanded = false;
         _cropMode = false;
         _cropRect = null;
-        _editSourceBytes = bytes;
         _rotationQuarterTurns = 0;
         _imageSize = imageSize;
       });
@@ -1505,17 +1494,21 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
                           );
                         },
                       ),
-                      child: Image.memory(
-                        _capturedBytes!,
+                      child: RotatedBox(
                         key: _capturePreviewKey,
-                        fit: BoxFit.contain,
-                        gaplessPlayback: true,
+                        quarterTurns: _rotationQuarterTurns,
+                        child: Image.memory(
+                          _capturedBytes!,
+                          fit: BoxFit.contain,
+                          gaplessPlayback: true,
+                        ),
                       ),
                     ),
                   ),
                 if (_cropTransitionSource case final source?)
                   Positioned.fill(
                     child: _CropCommitTransition(
+                      quarterTurns: _rotationQuarterTurns,
                       bytes: source,
                       crop: _cropTransitionRect!,
                       imageSize: _cropTransitionImageSize!,
@@ -2490,6 +2483,7 @@ class _CropGridPainter extends CustomPainter {
 
 class _CropCommitTransition extends StatefulWidget {
   const _CropCommitTransition({
+    required this.quarterTurns,
     required this.bytes,
     required this.crop,
     required this.imageSize,
@@ -2497,6 +2491,7 @@ class _CropCommitTransition extends StatefulWidget {
   });
 
   final Uint8List bytes;
+  final int quarterTurns;
   final Rect crop;
   final Size imageSize;
   final VoidCallback onComplete;
@@ -2591,10 +2586,13 @@ class _CropCommitTransitionState extends State<_CropCommitTransition>
                       children: [
                         Positioned.fromRect(
                           rect: imageRect.shift(-frame.topLeft),
-                          child: Image.memory(
-                            widget.bytes,
-                            fit: BoxFit.fill,
-                            gaplessPlayback: true,
+                          child: RotatedBox(
+                            quarterTurns: widget.quarterTurns,
+                            child: Image.memory(
+                              widget.bytes,
+                              fit: BoxFit.fill,
+                              gaplessPlayback: true,
+                            ),
                           ),
                         ),
                       ],
