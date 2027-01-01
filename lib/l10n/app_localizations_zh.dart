@@ -19513,6 +19513,71 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   }
 
   @override
+  String get ttsImportText => '导入文本';
+
+  @override
+  String get ttsPaste => '粘贴文本';
+
+  @override
+  String get ttsImportTextFiles => '导入 TXT 或 Markdown 文件';
+
+  @override
+  String get ttsClipboardEmpty => '剪贴板中没有文本。';
+
+  @override
+  String ttsTextImportFailed(String details) {
+    return '文本导入失败：$details';
+  }
+
+  @override
+  String get ttsLongPressToSort => '长按拖动排序';
+
+  @override
+  String get ttsReplaceText => '替换正文';
+
+  @override
+  String get ttsAppendText => '追加到末尾';
+
+  @override
+  String get ttsReplaceTextConfirm => '要用导入的文件替换当前转换文本吗？';
+
+  @override
+  String get ttsClearDraft => '清空草稿';
+
+  @override
+  String get ttsClearDraftConfirm => '将清空标题、转换文本、语气指令和自定义参数值，不会删除已保存的音频文件。';
+
+  @override
+  String get ttsRemoveImportedFile => '移除文件';
+
+  @override
+  String get ttsKeepCurrentText => '保留当前正文';
+
+  @override
+  String get ttsReplaceAfterPicking => '选择文件后确认替换';
+
+  @override
+  String get ttsImportTextDescription => '选择一个或多个文本文件';
+
+  @override
+  String get ttsPasteTextDescription => '将剪贴板文本追加到末尾';
+
+  @override
+  String get ttsTextImportUnsupportedFile => '不支持此文件类型，请选择 TXT 或 Markdown 文件。';
+
+  @override
+  String get ttsTextImportEmpty => '文本文件为空。';
+
+  @override
+  String get ttsTextImportInvalidEncoding => '文件不是有效的 UTF-8 编码。';
+
+  @override
+  String get ttsTextImportTooLarge => '文件或所选文件总大小超过 10 MB 上限。';
+
+  @override
+  String get ttsTextImportReadError => '无法读取文件，请重新选择。';
+
+  @override
   String get ttsSynthesisConfig => '合成配置';
 
   @override
