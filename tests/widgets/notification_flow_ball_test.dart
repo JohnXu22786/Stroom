@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -219,7 +221,27 @@ void main() {
     expect(_ballShellColor(tester), colorScheme.primaryContainer);
   });
 
-  testWidgets('focused ball shows a focus ring and remains bright',
+  testWidgets('re-enabled notifications resume the idle timer', (tester) async {
+    final container = await _pumpOverlay(tester);
+    container.read(inAppNotificationsEnabledProvider.notifier).state = true;
+    await tester.pump();
+    await container.read(notificationInboxProvider.notifier).add(_payload());
+    await tester.pump();
+    container.read(inAppNotificationsEnabledProvider.notifier).state = false;
+    await tester.pump();
+    expect(find.byKey(const ValueKey('notification-ball-shell')), findsNothing);
+
+    container.read(inAppNotificationsEnabledProvider.notifier).state = true;
+    await tester.pump();
+    expect(
+        find.byKey(const ValueKey('notification-ball-shell')), findsOneWidget);
+    final awakeColor = _ballShellColor(tester);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(_ballShellColor(tester), isNot(awakeColor));
+  });
+
+  testWidgets('focus and hover wake the ball, then release after reopen',
       (tester) async {
     final container = await _pumpOverlay(tester);
     await container.read(notificationInboxProvider.notifier).add(_payload());
@@ -239,5 +261,44 @@ void main() {
     final normalColor = _ballShellColor(tester);
     await tester.pump(const Duration(seconds: 6));
     expect(_ballShellColor(tester), normalColor);
+
+    final ball = find.byKey(const ValueKey('notification-ball-reception'));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: tester.getCenter(ball));
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('notification-banner-panel')),
+      findsOneWidget,
+    );
+    await mouse.moveTo(Offset.zero);
+    await mouse.removePointer();
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.keyboard_arrow_up));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+    expect(
+        find.byKey(const ValueKey('notification-ball-shell')), findsOneWidget);
+    final awakeColor = _ballShellColor(tester);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(_ballShellColor(tester), isNot(awakeColor));
+
+    final reopenedFocus = tester.widget<Focus>(
+      find.byKey(const ValueKey('notification-ball-focus')),
+    );
+    reopenedFocus.focusNode!.requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('notification-banner-panel')),
+      findsOneWidget,
+    );
   });
 }
