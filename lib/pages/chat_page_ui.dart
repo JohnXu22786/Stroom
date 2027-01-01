@@ -189,6 +189,38 @@ extension _ChatPageUiExt on _ChatPageState {
       final selectedIndex = messages.indexWhere(
         (message) => message.id == selectedMessageId,
       );
+      Future<void> jump(String id, _MarkdownJumpEntry? entry) async {
+        if (jumpInProgress) return;
+        jumpInProgress = true;
+        try {
+          final panelRoute = ModalRoute.of(panelContext);
+          final succeeded = await _jumpToDestination(id, entry);
+          if (!mounted ||
+              !panelContext.mounted ||
+              panelRoute?.isCurrent != true)
+            return;
+          if (!succeeded) {
+            _showJumpRetry(
+              id,
+              entry: entry,
+              panelRoute: panelRoute,
+              selectionContext: panelContext,
+              onSelectionChanged: (key) =>
+                  update(() => selectedHeadingKey = key),
+            );
+            return;
+          }
+          _jumpPanelSelectedConversationId = activeId;
+          _jumpPanelSelectedMessageId = id;
+          _jumpPanelSelectedHeadingKey = entry == null
+              ? null
+              : '$id\u0000${entry.needle}\u0000${entry.occurrence}';
+          Navigator.of(panelContext).pop();
+        } finally {
+          jumpInProgress = false;
+        }
+      }
+
       void revealMessage(String id, int index, [int attempt = 0]) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!panelContext.mounted || !messageListController.hasClients) {
@@ -659,67 +691,49 @@ extension _ChatPageUiExt on _ChatPageState {
                                             ' ',
                                           ),
                                         ),
-                                        onTap: () {
-                                          update(() {
-                                            selectedMessageId = message.id;
-                                            selectedHeadingKey =
-                                                _headingKeyAtReadingPosition(
-                                                  message.id,
-                                                  message: message,
-                                                );
-                                            _jumpPanelSelectedConversationId =
-                                                activeId;
-                                            _jumpPanelSelectedMessageId =
-                                                message.id;
-                                            _jumpPanelSelectedHeadingKey =
-                                                selectedHeadingKey;
-                                          });
-                                          revealHeading(
-                                            message.id,
-                                            selectedHeadingKey,
-                                          );
-                                        },
+                                        trailing:
+                                            !user &&
+                                                _markdownJumpEntriesForMessage(
+                                                  message,
+                                                ).isNotEmpty
+                                            ? IconButton(
+                                                key: ValueKey(
+                                                  'chat-jump-outline-${message.id}',
+                                                ),
+                                                tooltip: l.chatJumpParagraphs,
+                                                visualDensity:
+                                                    VisualDensity.compact,
+                                                onPressed: () {
+                                                  update(() {
+                                                    selectedMessageId =
+                                                        message.id;
+                                                    selectedHeadingKey =
+                                                        _headingKeyAtReadingPosition(
+                                                          message.id,
+                                                          message: message,
+                                                        );
+                                                    _jumpPanelSelectedConversationId =
+                                                        activeId;
+                                                    _jumpPanelSelectedMessageId =
+                                                        message.id;
+                                                    _jumpPanelSelectedHeadingKey =
+                                                        selectedHeadingKey;
+                                                  });
+                                                  revealHeading(
+                                                    message.id,
+                                                    selectedHeadingKey,
+                                                  );
+                                                },
+                                                icon: const Icon(
+                                                  Icons.format_list_bulleted,
+                                                ),
+                                              )
+                                            : null,
+                                        onTap: () => jump(message.id, null),
                                       ),
                                     );
                                   },
                                 );
-                          Future<void> jump(
-                            String id,
-                            _MarkdownJumpEntry? entry,
-                          ) async {
-                            if (jumpInProgress) return;
-                            jumpInProgress = true;
-                            try {
-                              final panelRoute = ModalRoute.of(panelContext);
-                              final succeeded = entry == null
-                                  ? await _jumpToChatMessage(id, alignment: 0)
-                                  : await _jumpToMarkdownBlock(id, entry);
-                              if (!mounted ||
-                                  !panelContext.mounted ||
-                                  panelRoute?.isCurrent != true)
-                                return;
-                              if (!succeeded) {
-                                _showJumpRetry(
-                                  id,
-                                  entry: entry,
-                                  panelRoute: panelRoute,
-                                  selectionContext: panelContext,
-                                  onSelectionChanged: (key) =>
-                                      update(() => selectedHeadingKey = key),
-                                );
-                                return;
-                              }
-                              _jumpPanelSelectedConversationId = activeId;
-                              _jumpPanelSelectedMessageId = id;
-                              _jumpPanelSelectedHeadingKey = entry == null
-                                  ? null
-                                  : '$id\u0000${entry.needle}\u0000${entry.occurrence}';
-                              Navigator.of(panelContext).pop();
-                            } finally {
-                              jumpInProgress = false;
-                            }
-                          }
-
                           final headingsList = AnimatedSwitcher(
                             duration: MediaQuery.disableAnimationsOf(context)
                                 ? Duration.zero
@@ -1043,9 +1057,7 @@ extension _ChatPageUiExt on _ChatPageState {
         action: SnackBarAction(
           label: l.actionRetry,
           onPressed: () async {
-            final succeeded = entry == null
-                ? await _jumpToChatMessage(messageId, alignment: 0)
-                : await _jumpToMarkdownBlock(messageId, entry);
+            final succeeded = await _jumpToDestination(messageId, entry);
             if (!succeeded || !mounted) {
               return;
             }
@@ -2038,6 +2050,59 @@ extension _ChatPageUiExt on _ChatPageState {
         .replaceAll(RegExp(r'\*{1,3}|_{1,3}|~~'), ''),
   );
 
+  // Capture once, before paging changes the timeline. A detached target
+  // needs layout work, but the user should only see its final position.
+  Future<bool> _jumpToDestination(String id, _MarkdownJumpEntry? entry) async {
+    final lazy = _messageKeys[id]?.currentContext?.mounted != true;
+    ui.Image? captured;
+    if (lazy) {
+      final boundary = _chatContentStackKey.currentContext?.findRenderObject();
+      if (boundary is RenderRepaintBoundary && boundary.attached) {
+        try {
+          final snapshot = boundary.toImageSync(
+            pixelRatio: View.of(context).devicePixelRatio,
+          );
+          captured = snapshot;
+          final previous = _jumpViewportSnapshot;
+          setState(() {
+            _jumpViewportSnapshot = snapshot;
+            _jumpViewportSnapshotVisible = true;
+          });
+          if (previous != null) {
+            WidgetsBinding.instance.addPostFrameCallback(
+              (_) => previous.dispose(),
+            );
+          }
+        } on Object {
+          // Navigation still works on platforms without layer capture.
+        }
+      }
+    }
+    var landed = false;
+    try {
+      landed = entry == null
+          ? await _jumpToChatMessage(id, alignment: 0, animate: !lazy)
+          : await _jumpToMarkdownBlock(id, entry);
+      return landed;
+    } finally {
+      if (mounted &&
+          captured != null &&
+          identical(_jumpViewportSnapshot, captured)) {
+        if (landed && !MediaQuery.disableAnimationsOf(context)) {
+          setState(() => _jumpViewportSnapshotVisible = false);
+        } else {
+          _releaseJumpSnapshot(captured);
+        }
+      }
+    }
+  }
+
+  void _releaseJumpSnapshot(ui.Image image) {
+    if (!mounted || !identical(image, _jumpViewportSnapshot)) return;
+    setState(() => _jumpViewportSnapshot = null);
+    WidgetsBinding.instance.addPostFrameCallback((_) => image.dispose());
+  }
+
   Future<bool> _jumpToMarkdownBlock(
     String messageId,
     _MarkdownJumpEntry entry,
@@ -2049,41 +2114,11 @@ extension _ChatPageUiExt on _ChatPageState {
     if (mounted && _jumpTargetMessageId != null) {
       setState(() => _jumpTargetMessageId = null);
     }
-    void clearFailedMessageHighlight() {
-      final snapshot = _jumpViewportSnapshot;
-      if (snapshot != null && mounted) {
-        setState(() => _jumpViewportSnapshot = null);
-        WidgetsBinding.instance.addPostFrameCallback((_) => snapshot.dispose());
-      }
-      if (mounted && _jumpTargetMessageId == messageId) {
-        setState(() => _jumpTargetMessageId = null);
-      }
-    }
-
     final hasAttachedMessage =
         _messageKeys[messageId]?.currentContext?.mounted == true;
-    if (!hasAttachedMessage) {
-      final boundary = _chatContentStackKey.currentContext?.findRenderObject();
-      if (boundary is RenderRepaintBoundary && boundary.attached) {
-        // Keep lazy-list materialization behind the last painted frame.
-        // toImageSync schedules rasterization without waiting for GPU readback.
-        try {
-          final snapshot = boundary.toImageSync(
-            pixelRatio: View.of(context).devicePixelRatio,
-          );
-          final previous = _jumpViewportSnapshot;
-          setState(() => _jumpViewportSnapshot = snapshot);
-          if (previous != null) {
-            WidgetsBinding.instance.addPostFrameCallback(
-              (_) => previous.dispose(),
-            );
-          }
-        } on Object {
-          // The heading jump still works if the transient viewport capture
-          // cannot be produced on a platform without a readable layer.
-        }
-      }
-    }
+    // Expand the turn during materialization so its first layout already
+    // contains the requested heading.
+    if (!hasAttachedMessage) _keptOpenTurnId = messageId;
     if ((!hasAttachedMessage &&
             !await _jumpToChatMessage(
               messageId,
@@ -2093,7 +2128,6 @@ extension _ChatPageUiExt on _ChatPageState {
         !mounted ||
         generation != _conversationLoadGeneration ||
         (wasStreamingTarget && _streamingMsgId != messageId)) {
-      clearFailedMessageHighlight();
       return false;
     }
     if (_keptOpenTurnId != messageId) {
@@ -2101,13 +2135,11 @@ extension _ChatPageUiExt on _ChatPageState {
       setState(() {});
       await WidgetsBinding.instance.endOfFrame;
       if (!mounted || generation != _conversationLoadGeneration) {
-        clearFailedMessageHighlight();
         return false;
       }
     }
     final messageContext = _messageKeys[messageId]?.currentContext;
     if (messageContext == null || !messageContext.mounted) {
-      clearFailedMessageHighlight();
       return false;
     }
     final paragraphs = <RenderParagraph>[];
@@ -2122,7 +2154,6 @@ extension _ChatPageUiExt on _ChatPageState {
 
     final markdownKeys = _jumpMarkdownKeys[messageId];
     if (markdownKeys == null || markdownKeys.isEmpty) {
-      clearFailedMessageHighlight();
       return false;
     }
     final orderedMarkdownKeys = markdownKeys.entries.toList()
@@ -2132,7 +2163,6 @@ extension _ChatPageUiExt on _ChatPageState {
       if (renderObject != null) visit(renderObject);
     }
     if (paragraphs.isEmpty && formulas.isEmpty && tables.isEmpty) {
-      clearFailedMessageHighlight();
       return false;
     }
     final needle = _plainJumpText(entry.needle);
@@ -2204,7 +2234,6 @@ extension _ChatPageUiExt on _ChatPageState {
         )
         .toList();
     if (!_chatScrollController.hasClients) {
-      clearFailedMessageHighlight();
       return false;
     }
     final selectedParagraph = entry.occurrence < matches.length
@@ -2222,7 +2251,6 @@ extension _ChatPageUiExt on _ChatPageState {
               : null)
         : selectedParagraph;
     if (targetRender == null) {
-      clearFailedMessageHighlight();
       return false;
     }
     final viewport =
@@ -2230,7 +2258,6 @@ extension _ChatPageUiExt on _ChatPageState {
                 ?.findRenderObject()
             as RenderBox?;
     if (viewport == null || !viewport.attached || !targetRender.attached) {
-      clearFailedMessageHighlight();
       return false;
     }
     final top =
@@ -2241,8 +2268,10 @@ extension _ChatPageUiExt on _ChatPageState {
       0.0,
       _chatScrollController.position.maxScrollExtent,
     );
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (!hasAttachedMessage || MediaQuery.disableAnimationsOf(context)) {
       _chatScrollController.position.jumpTo(target);
+      // Read the highlight bounds from the new layout, not the pre-jump transform.
+      await WidgetsBinding.instance.endOfFrame;
     } else {
       await _chatScrollController.position.animateTo(
         target,
@@ -2251,7 +2280,6 @@ extension _ChatPageUiExt on _ChatPageState {
       );
     }
     if (!mounted || generation != _conversationLoadGeneration) {
-      clearFailedMessageHighlight();
       return false;
     }
     final stack =
@@ -2271,24 +2299,10 @@ extension _ChatPageUiExt on _ChatPageState {
           setState(() => _jumpTargetBlockVisible = false);
           _jumpBlockClearTimer = Timer(const Duration(milliseconds: 220), () {
             if (!mounted || _jumpTargetBlockRect != rect) return;
-            final snapshot = _jumpViewportSnapshot;
-            setState(() {
-              _jumpTargetBlockRect = null;
-              _jumpViewportSnapshot = null;
-            });
-            if (snapshot != null) {
-              WidgetsBinding.instance.addPostFrameCallback(
-                (_) => snapshot.dispose(),
-              );
-            }
+            setState(() => _jumpTargetBlockRect = null);
           });
         }
       });
-      final snapshot = _jumpViewportSnapshot;
-      if (snapshot != null) {
-        setState(() => _jumpViewportSnapshot = null);
-        WidgetsBinding.instance.addPostFrameCallback((_) => snapshot.dispose());
-      }
     }
     return true;
   }
@@ -2318,7 +2332,7 @@ extension _ChatPageUiExt on _ChatPageState {
     final messageJumpDuration =
         !animate || MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
-        : const Duration(milliseconds: 220);
+        : const Duration(milliseconds: 180);
     final targetConversationId = ref.read(activeConversationIdProvider);
     bool isCurrentTarget() =>
         mounted &&
@@ -2379,11 +2393,28 @@ extension _ChatPageUiExt on _ChatPageState {
       clearFailedTarget();
       return false;
     }
+    // The leading loaded message has a known offset. Avoid an estimated
+    // index seek and its correction passes when the user jumps to the start.
+    if (!liveMessage &&
+        index == _loadedUpToIndex &&
+        _messageKeys[messageId]?.currentContext == null &&
+        _chatScrollController.hasClients &&
+        _jumpViewportSnapshot != null) {
+      final position = _chatScrollController.position;
+      position.jumpTo(position.minScrollExtent);
+      await WidgetsBinding.instance.endOfFrame;
+      // Prepending history can correct the sliver offset on its first layout.
+      if (isCurrentTarget()) await WidgetsBinding.instance.endOfFrame;
+      if (!isCurrentTarget()) {
+        clearFailedTarget();
+        return false;
+      }
+    }
     final target = _messageKeys[messageId]?.currentContext;
     if (target != null && target.mounted && mounted) {
       try {
         if (messageJumpDuration == Duration.zero) {
-          jumpToContextImmediately(target);
+          if (highlightMessage) jumpToContextImmediately(target);
         } else {
           await Scrollable.ensureVisible(
             target,
@@ -2402,31 +2433,22 @@ extension _ChatPageUiExt on _ChatPageState {
     } else {
       final controller = _controller;
       if (controller != null) {
-        final scrolled = Completer<void>();
         final wasSwallowingScrolls = _chatScrollController.swallowScrolls;
         _chatScrollController.swallowScrolls = false;
-        WidgetsBinding.instance.addPostFrameCallback((_) async {
-          try {
-            await controller.scrollToMessage(
-              messageId,
-              alignment: alignment,
-              duration: messageJumpDuration == Duration.zero
-                  ? const Duration(milliseconds: 1)
-                  : messageJumpDuration,
-            );
-          } catch (error, stack) {
-            if (!scrolled.isCompleted) scrolled.completeError(error, stack);
-          } finally {
-            _chatScrollController.swallowScrolls = wasSwallowingScrolls;
-            if (!scrolled.isCompleted) scrolled.complete();
-          }
-        });
-        WidgetsBinding.instance.scheduleFrame();
         try {
-          await scrolled.future;
+          // The frame above has already laid out the updated list.
+          await controller.scrollToMessage(
+            messageId,
+            alignment: alignment,
+            duration: messageJumpDuration == Duration.zero
+                ? const Duration(milliseconds: 1)
+                : messageJumpDuration,
+          );
         } on Object {
           clearFailedTarget();
           return false;
+        } finally {
+          _chatScrollController.swallowScrolls = wasSwallowingScrolls;
         }
         if (!isCurrentTarget()) {
           clearFailedTarget();
@@ -2436,7 +2458,7 @@ extension _ChatPageUiExt on _ChatPageState {
         if (mounted && loadedTarget != null && loadedTarget.mounted) {
           try {
             if (messageJumpDuration == Duration.zero) {
-              jumpToContextImmediately(loadedTarget);
+              if (highlightMessage) jumpToContextImmediately(loadedTarget);
             } else {
               await Scrollable.ensureVisible(
                 loadedTarget,
@@ -2682,15 +2704,10 @@ extension _ChatPageUiExt on _ChatPageState {
     if (_jumpTargetBlockRect != null) {
       _jumpBlockClearTimer?.cancel();
       _jumpBlockClearTimer = null;
-      final snapshot = _jumpViewportSnapshot;
       setState(() {
         _jumpTargetBlockRect = null;
         _jumpTargetBlockVisible = false;
-        _jumpViewportSnapshot = null;
       });
-      if (snapshot != null) {
-        WidgetsBinding.instance.addPostFrameCallback((_) => snapshot.dispose());
-      }
     }
     // While the initial positioning pass runs the list is hidden and all
     // scroll events are programmatic — skip auto-scroll/button bookkeeping
