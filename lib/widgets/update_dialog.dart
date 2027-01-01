@@ -416,7 +416,22 @@ class _UpdateDialogState extends ConsumerState<UpdateDialog> {
           _actionColumn(
             primary: FilledButton(
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-              onPressed: () => notifier.downloadUpdate(),
+              onPressed: () async {
+                final attemptId = state.updateAttemptId;
+                final version = state.latestVersion;
+                if (state.downloadUrl != null) {
+                  await notifier.downloadUpdate();
+                  return;
+                }
+                if (attemptId == null || version == null) return;
+                final canRetry = await notifier.retryFailedUpdate(
+                  attemptId: attemptId,
+                  version: version,
+                );
+                if (!canRetry && context.mounted) {
+                  Navigator.of(context).pop();
+                }
+              },
               child: ConstrainedText(strings.updateRetryDownload, maxLines: 1),
             ),
             secondary: TextButton(

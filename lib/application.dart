@@ -266,21 +266,40 @@ class _ApplicationState extends ConsumerState<Application>
           }
           if (payload.type != NotificationType.updateReady &&
               (update.latestVersion != version || !update.updateAvailable)) {
-            await notifier.checkForUpdate(silent: true, manual: true);
-            update = ref.read(updateProvider);
-            final matchingReleaseIndex = update.availableVersions?.indexWhere(
-                  (release) => release.version == version,
-                ) ??
-                -1;
-            if (matchingReleaseIndex < 0) {
-              await ref
-                  .read(notificationInboxProvider.notifier)
-                  .removeEvent(payload.source, payload.eventId);
-              accepted.complete(false);
-              return;
+            if (update.error == null) {
+              await notifier.checkForUpdate(silent: true, manual: true);
+              update = ref.read(updateProvider);
             }
-            notifier.selectVersion(matchingReleaseIndex);
-            update = ref.read(updateProvider);
+            if (update.error != null) {
+              final restored = notifier.restoreFailedUpdateAttempt(
+                attemptId: attemptId,
+                version: version,
+                verificationFailed:
+                    payload.type == NotificationType.updateVerificationFailed,
+              );
+              if (!restored) {
+                await ref
+                    .read(notificationInboxProvider.notifier)
+                    .removeEvent(payload.source, payload.eventId);
+                accepted.complete(false);
+                return;
+              }
+              update = ref.read(updateProvider);
+            } else {
+              final matchingReleaseIndex = update.availableVersions?.indexWhere(
+                    (release) => release.version == version,
+                  ) ??
+                  -1;
+              if (matchingReleaseIndex < 0) {
+                await ref
+                    .read(notificationInboxProvider.notifier)
+                    .removeEvent(payload.source, payload.eventId);
+                accepted.complete(false);
+                return;
+              }
+              notifier.selectVersion(matchingReleaseIndex);
+              update = ref.read(updateProvider);
+            }
           }
           if (update.updateAttemptId != attemptId ||
               (!update.downloadComplete && update.downloadError == null)) {

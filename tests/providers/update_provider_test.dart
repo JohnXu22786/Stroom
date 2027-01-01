@@ -890,6 +890,94 @@ void main() {
       expect(chinese.state.error, '检查更新失败：HTTP 503');
     });
 
+    test('restored update failures reject the installed version', () {
+      UpdateNotifier.debugAppVersionOverride = '0.2.14';
+      addTearDown(() => UpdateNotifier.debugAppVersionOverride = null);
+      final notifier = UpdateNotifier(dio: _createFailingDio());
+
+      expect(
+        notifier.restoreFailedUpdateAttempt(
+          attemptId: 'stale-attempt',
+          version: 'v0.2.14',
+          verificationFailed: false,
+        ),
+        false,
+      );
+      expect(notifier.state.updateAttemptId, isNull);
+      expect(notifier.state.downloadError, isNull);
+
+      UpdateNotifier.debugAppVersionOverride = '0.2.13';
+      final staleUrlNotifier = UpdateNotifier(dio: _createFailingDio())
+        ..state = const UpdateState(
+          updateAvailable: true,
+          latestVersion: '0.2.15',
+          downloadUrl: 'https://example.com/other-version.zip',
+          error: 'offline',
+        );
+      expect(
+        staleUrlNotifier.restoreFailedUpdateAttempt(
+          attemptId: 'stale-attempt',
+          version: '0.2.14',
+          verificationFailed: false,
+        ),
+        true,
+      );
+      expect(staleUrlNotifier.state.latestVersion, '0.2.14');
+      expect(staleUrlNotifier.state.downloadUrl, isNull);
+    });
+
+    test('failed restored retry preserves verification status while offline',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      UpdateNotifier.debugAppVersionOverride = '0.2.13';
+      addTearDown(() => UpdateNotifier.debugAppVersionOverride = null);
+      final notifier = UpdateNotifier(dio: _createFailingDio())
+        ..state = const UpdateState(
+          updateAvailable: true,
+          latestVersion: '0.2.14',
+          updateAttemptId: 'cold-attempt',
+          downloadError: 'Update verification failed',
+        );
+
+      expect(
+        await notifier.retryFailedUpdate(
+          attemptId: 'cold-attempt',
+          version: '0.2.14',
+        ),
+        true,
+      );
+      expect(notifier.state.updateAttemptId, 'cold-attempt');
+      expect(notifier.state.downloadError, 'Update verification failed');
+      expect(notifier.state.downloadUrl, isNull);
+    });
+
+    test('restored update failure refreshes its exact release before retry',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      UpdateNotifier.debugAppVersionOverride = '0.2.13';
+      addTearDown(() => UpdateNotifier.debugAppVersionOverride = null);
+      final notifier = UpdateNotifier(
+        dio: _createMockDio(_githubRelease('v0.2.14')),
+      )..state = const UpdateState(
+          updateAvailable: true,
+          latestVersion: '0.2.14',
+          updateAttemptId: 'cold-attempt',
+          downloadError: 'download failed',
+        );
+
+      expect(
+        await notifier.retryFailedUpdate(
+          attemptId: 'cold-attempt',
+          version: '0.2.14',
+        ),
+        true,
+      );
+      expect(notifier.state.updateAttemptId, isNot('cold-attempt'));
+      expect(notifier.state.latestVersion, '0.2.14');
+      expect(notifier.state.downloadUrl, contains('/releases/tag/v0.2.14'));
+      expect(notifier.state.downloadError, isNotNull);
+    });
+
     test('localizes download errors and preserves exception details', () async {
       SharedPreferences.setMockInitialValues({});
       final english = UpdateNotifier(

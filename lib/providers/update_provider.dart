@@ -2026,14 +2026,26 @@ rm -- "\$0"
     }
   }
 
-  void restoreFailedUpdateAttempt({
+  bool restoreFailedUpdateAttempt({
     required String attemptId,
     required String version,
     required bool verificationFailed,
   }) {
-    state = state.copyWith(
+    final installedVersion =
+        (debugAppVersionOverride ?? appVersion).replaceFirst(RegExp(r'^v'), '');
+    final failedVersion = version.replaceFirst(RegExp(r'^v'), '');
+    if (failedVersion.isEmpty ||
+        failedVersion == installedVersion ||
+        (state.updateAttemptId != null && state.updateAttemptId != attemptId) ||
+        state.isDownloading ||
+        state.isVerifying ||
+        state.downloadComplete ||
+        state.isInstalling) {
+      return false;
+    }
+    state = _resetState().copyWith(
       updateAvailable: true,
-      latestVersion: version,
+      latestVersion: failedVersion,
       updateAttemptId: attemptId,
       downloadComplete: false,
       isDownloading: false,
@@ -2042,6 +2054,49 @@ rm -- "\$0"
           ? _localizations().appUpdateVerificationFailedStatus
           : _localizations().appUpdateFailedStatus,
     );
+    return true;
+  }
+
+  /// Refreshes release metadata before retrying a restored failure so an old
+  /// notification can never supply a stale download URL.
+  Future<bool> retryFailedUpdate({
+    required String attemptId,
+    required String version,
+  }) async {
+    if (state.updateAttemptId != attemptId ||
+        state.latestVersion != version ||
+        state.downloadError == null ||
+        state.downloadUrl != null ||
+        state.isDownloading ||
+        state.isVerifying ||
+        state.downloadComplete ||
+        state.isInstalling) {
+      return false;
+    }
+
+    final verificationFailed = state.downloadError ==
+        _localizations().appUpdateVerificationFailedStatus;
+    await checkForUpdate(silent: false, manual: true);
+    if (state.error != null) {
+      return restoreFailedUpdateAttempt(
+        attemptId: attemptId,
+        version: version,
+        verificationFailed: verificationFailed,
+      );
+    }
+    if (state.updateAttemptId != null && state.updateAttemptId != attemptId) {
+      return false;
+    }
+    final matchingReleaseIndex = state.availableVersions?.indexWhere(
+          (release) => release.version == version,
+        ) ??
+        -1;
+    if (matchingReleaseIndex < 0) return false;
+
+    selectVersion(matchingReleaseIndex);
+    if (state.latestVersion != version || state.downloadUrl == null) return false;
+    await downloadUpdate(targetVersion: version);
+    return true;
   }
 
   Future<void> _clearPersistedDownloadedPackage({required bool deleteFile}) async {

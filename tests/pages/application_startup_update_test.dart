@@ -14,6 +14,19 @@ import 'package:stroom/providers/conversation_provider.dart';
 import 'package:stroom/providers/notification_provider.dart';
 import 'package:stroom/services/notification_service.dart';
 
+class _OfflineUpdateNotifier extends UpdateNotifier {
+  _OfflineUpdateNotifier() : super();
+
+  @override
+  Future<void> checkForUpdate({bool silent = false, bool manual = true}) async {
+    state = state.copyWith(
+      isChecking: false,
+      updateAvailable: false,
+      error: 'offline',
+    );
+  }
+}
+
 /// Creates a mock [Dio] that returns the given [jsonResponse] wrapped in
 /// a list (matching the [/releases] array response from the unified endpoint).
 Dio _createMockDio(String jsonResponse, {int statusCode = 200}) {
@@ -94,11 +107,13 @@ List<Map<String, String>> _allPlatformAssets(String tagName) {
 /// runs in [Application.initState]. showDialog must use the
 /// MaterialApp's navigatorKey.currentContext (not the outer context)
 /// because the Application widget lives ABOVE the Navigator.
-Widget _buildTestApp({Dio? dio}) {
+Widget _buildTestApp({Dio? dio, UpdateNotifier? updateNotifier}) {
   return ProviderScope(
     overrides: [
       themeProvider.overrideWith((ref) => ThemeNotifier()),
-      updateProvider.overrideWith((ref) => UpdateNotifier(dio: dio)),
+      updateProvider.overrideWith(
+        (ref) => updateNotifier ?? UpdateNotifier(dio: dio),
+      ),
     ],
     child: const Application(),
   );
@@ -112,6 +127,7 @@ Widget _buildTestApp({Dio? dio}) {
 /// [extraPrefs] allows setting additional SharedPreferences keys.
 Future<void> _pumpThroughStartup(WidgetTester tester,
     {required Dio dio,
+    UpdateNotifier? updateNotifier,
     int dataFormatVersion = 2,
     Map<String, Object>? extraPrefs}) async {
   final prefs = <String, Object>{
@@ -127,7 +143,9 @@ Future<void> _pumpThroughStartup(WidgetTester tester,
   // Let Application load its saved locale before startup dialogs are allowed
   // to run, so their labels are deterministic in tests.
   startupReadyNotifier.value = false;
-  await tester.pumpWidget(_buildTestApp(dio: dio));
+  await tester.pumpWidget(
+    _buildTestApp(dio: dio, updateNotifier: updateNotifier),
+  );
   var localeLoaded = false;
   for (int i = 0; i < 20 && !localeLoaded; i++) {
     await tester.runAsync(
@@ -261,6 +279,47 @@ void main() {
       expect(container.read(updateProvider).updateAttemptId, 'cold-attempt');
       expect(container.read(updateProvider).downloadError, isNotNull);
       await tester.pump();
+      expect(find.text('更新下载失败'), findsAtLeastNWidgets(1));
+      expect(find.text('重试下载'), findsOneWidget);
+    });
+
+    testWidgets(
+        'persisted update failure restores after the startup check was offline',
+        (tester) async {
+      NotificationService().resetNotificationSettingQueueForTesting();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await _pumpThroughStartup(
+        tester,
+        dio: _createMockDio(_githubRelease('v0.2.13')),
+        updateNotifier: _OfflineUpdateNotifier(),
+      );
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(MaterialApp)),
+      );
+      container.read(taskNotificationTargetsReadyProvider.notifier).state = true;
+      final payload = NotificationPayload(
+        eventId: 'offline-attempt:updateFailed',
+        targetId: 'app-update',
+        source: NotificationSource.appUpdate,
+        type: NotificationType.updateFailed,
+        title: 'Update download failed',
+        typeLabel: 'v0.2.14',
+        createdAt: DateTime.now(),
+      );
+      await container.read(notificationInboxProvider.notifier).add(payload);
+
+      final opening = NotificationService().resolveNotificationTarget(
+        NotificationTapTarget(
+          source: payload.source,
+          targetId: payload.targetId,
+          eventId: payload.eventId,
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(await opening, isTrue);
+      expect(container.read(updateProvider).updateAttemptId, 'offline-attempt');
+      expect(container.read(updateProvider).downloadError, isNotNull);
       expect(find.text('更新下载失败'), findsAtLeastNWidgets(1));
       expect(find.text('重试下载'), findsOneWidget);
     });
