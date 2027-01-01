@@ -43,3 +43,12 @@ XFile testPhotoFile(Uint8List bytes, XFile source, {String? mimeType}) {
     mimeType: mimeType ?? source.mimeType,
   );
 }
+
+/// Only fresh, app-private camera plugin captures, never picker results.
+Future<void> releaseNativeCapture(XFile source) async {
+  try {
+    await File(source.path).delete();
+  } on FileSystemException {
+    // The OS can reclaim the plugin's cache entry.
+  }
+}

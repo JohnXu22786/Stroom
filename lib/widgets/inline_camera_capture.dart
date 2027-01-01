@@ -873,8 +873,15 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
         preview: previewSize,
         format: 'jpeg',
       );
-      if (!mounted || _finishing || _finished) return;
-      final original = await source.readAsBytes();
+      final Uint8List original;
+      try {
+        if (!mounted || _finishing || _finished) return;
+        original = await source.readAsBytes();
+      } finally {
+        if (controller is _CameraControllerSession) {
+          unawaited(camera_photo_file.releaseNativeCapture(source));
+        }
+      }
       _cameraMetric(
         'still_bytes_ready',
         byteCount: original.length,
@@ -968,11 +975,16 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
           : null;
       if (!mounted || _finished) return;
       final transition = thumbnail == null ? null : callback!(thumbnail);
-      final output = await _reviewBytes(bytes);
+      final (output, _) = await (
+        _reviewBytes(bytes),
+        transition ?? Future<void>.value(),
+      ).wait;
       if (!mounted || _finished) return;
       if (!widget.inOverlay && ModalRoute.of(context)?.isActive == false)
         return;
-      final confirmed = _frame == null && identical(output, bytes)
+      final confirmed = widget.inOverlay && _frame != null
+          ? _memoryPhoto(output)
+          : _frame == null && identical(output, bytes)
           ? file
           : await _saveProcessedPhoto(
               output,
@@ -984,9 +996,7 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
         await _cleanupOwnedCaptureFiles();
         return;
       }
-      if (transition != null) {
-        await transition;
-      } else {
+      if (transition == null) {
         await callback?.call(output);
       }
       transitionTiming.instant('Return transition preview delivered');
@@ -1176,6 +1186,8 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
     final source = _capturedBytes;
     if (source == null || _finishing || _editingImage) return;
     setState(() => _editingImage = true);
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted || _finishing) return;
     final Uint8List bytes;
     try {
       bytes = await _reviewBytes(source);
@@ -1307,6 +1319,7 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
 
   void _retake() {
     if (_busy || _finishing) return;
+    _evictStill();
     unawaited(_cleanupOwnedCaptureFiles());
     setState(() {
       _capturedBytes = null;
@@ -1481,8 +1494,21 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
     }
   }
 
+  void _evictStill() {
+    final bytes = _capturedBytes ?? _pendingStill?.bytes;
+    if (bytes != null) {
+      unawaited(
+        _BoundedCaptureImage(
+          bytes,
+          _pendingStill?.decodeEdge ?? _decodeEdge,
+        ).evict(),
+      );
+    }
+  }
+
   @override
   void dispose() {
+    _evictStill();
     WidgetsBinding.instance.removeObserver(this);
     _cameraGeneration++;
     unawaited(_cleanupOwnedCaptureFiles());
@@ -2757,6 +2783,15 @@ Future<XFile?> _applyPickedFileOptions(
     processedBytes,
     file,
     synchronousForTest: synchronousForTest,
+  );
+}
+
+XFile _memoryPhoto(Uint8List bytes) {
+  final png = image.findFormatForData(bytes) == image.ImageFormat.png;
+  return XFile.fromData(
+    bytes,
+    mimeType: png ? 'image/png' : 'image/jpeg',
+    name: png ? 'camera.png' : 'camera.jpg',
   );
 }
 

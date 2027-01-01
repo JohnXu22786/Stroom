@@ -2492,6 +2492,8 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
       // import finishes.
       if (oldWidget.editingMessageId != null) {
         _pendingAttachmentDraftGeneration++;
+        _cameraCapturePreview = null;
+        _cameraCapturePreviewSaving = false;
         _cameraPreviewAttachmentKeys.clear();
         _pendingAttachmentImports.clear();
         _savingImages.clear();

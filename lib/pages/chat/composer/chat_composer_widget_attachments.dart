@@ -62,8 +62,12 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
 
   Future<void> _pickFromCamera() async {
     final origin = _capturePendingAttachmentOrigin();
+    if (_cameraCapturePreview != null) return;
+    final key = 'camera_capture_preview_item_${UniqueKey()}';
+    bool active() => mounted && _cameraCapturePreviewMotionKey == key &&
+        _capturePendingAttachmentOrigin() == origin;
     setState(() {
-      _cameraCapturePreviewMotionKey = null;
+      _cameraCapturePreviewMotionKey = key;
       _cameraCapturePreviewSaving = false;
     });
     final restoreFocus = _focusNode.hasFocus;
@@ -78,15 +82,13 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
               originKey: _cameraOriginKey,
               captureDestinationKey: _cameraPreviewDestinationKey,
               onCapturedPreview: (bytes) async {
-                if (!mounted) return;
+                if (!active()) return;
                 setState(() {
                   _cameraCapturePreview = bytes;
                   _cameraCapturePreviewSaving = false;
-                  _cameraCapturePreviewMotionKey =
-                      'camera_capture_preview_item_${UniqueKey()}';
                 });
                 await WidgetsBinding.instance.endOfFrame;
-                if (!mounted) return;
+                if (!active()) return;
                 final destination = _cameraPreviewDestinationKey.currentContext;
                 if (destination != null && destination.mounted) {
                   await Scrollable.ensureVisible(
@@ -100,11 +102,11 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
                 }
               },
               onCapturedPreviewLanded: () {
-                if (!mounted) return;
+                if (!active()) return;
                 setState(() => _cameraCapturePreviewSaving = true);
               },
               onCapturedPreviewUpdated: (bytes) async {
-                if (!mounted) return;
+                if (!active()) return;
                 setState(() {
                   _cameraCapturePreview = bytes;
                   _cameraCapturePreviewSaving = true;
@@ -115,7 +117,9 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
             );
       if (file == null) return;
       try {
+        if (!active()) return;
         final bytes = await file.readAsBytes();
+        if (!active()) return;
         await _addPendingAttachment(
           _cameraCaptureFileName(file),
           bytes,
@@ -131,7 +135,7 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
         }
       }
     } catch (e) {
-      if (mounted) {
+      if (active()) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -143,8 +147,8 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
         );
       }
     } finally {
-      if (mounted && restoreFocus) _focusNode.requestFocus();
-      if (mounted && _cameraCapturePreview != null) {
+      if (active() && restoreFocus) _focusNode.requestFocus();
+      if (active() && _cameraCapturePreview != null) {
         setState(() {
           _cameraCapturePreview = null;
           _cameraCapturePreviewSaving = false;

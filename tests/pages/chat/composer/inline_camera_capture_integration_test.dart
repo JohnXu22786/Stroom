@@ -103,7 +103,8 @@ void main() {
     );
   });
 
-  testWidgets('captured thumbnail stays visible through attachment import', (
+  for (final cancel in [false, true]) {
+  testWidgets(cancel ? 'cancel pending camera preview discards completed export' : 'captured thumbnail stays visible through attachment import', (
     tester,
   ) async {
     final thumbnailDiskRead = Completer<Uint8List?>();
@@ -199,6 +200,16 @@ void main() {
       find.descendant(of: cameraPreview, matching: find.byType(Image)),
       findsOneWidget,
     );
+    if (cancel) {
+      final remove = find.byKey(const ValueKey('cancel-camera-preview'));
+      tester.widget<IconButton>(remove).onPressed!();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+      expect(cameraPreview, findsNothing);
+      expect(find.byKey(const ValueKey('inline-camera-overlay-surface')), findsNothing);
+      return;
+    }
     final handoffBytes = (tester
             .widget<Image>(
               find
@@ -249,6 +260,7 @@ void main() {
             );
     expect(cameraMotionWrappers, hasLength(1));
   });
+  }
 }
 
 class _FakeCameraSession implements InlineCameraSession {
