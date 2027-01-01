@@ -189,6 +189,40 @@ test('failed update preserves previous install and rejects links and nonregistry
   assert.deepEqual(await run('status'), installed);
 });
 
+test('network failures preserve the installed package and a later retry recovers', async t => {
+  const { run, publish } = registry(t);
+  publish('@demo/tool', '1.0.0');
+  const installed = await run('install');
+  publish('@demo/tool', '2.0.0');
+  const registryFetch = global.fetch;
+  let failNext = true;
+  t.mock.method(global, 'fetch', async (url, options) => {
+    if (failNext) {
+      failNext = false;
+      throw Object.assign(new Error('fetch failed'), {
+        cause: Object.assign(new Error('network unavailable'), { code: 'ENETUNREACH' }),
+      });
+    }
+    return registryFetch(url, options);
+  });
+
+  await assert.rejects(run('update'), error => error.cause?.code === 'ENETUNREACH');
+  assert.deepEqual(await run('status'), installed);
+  assert.equal((await run('update')).version, '2.0.0');
+});
+
+test('a corrupt installed manifest can be replaced and read successfully', async t => {
+  const { run, root, publish } = registry(t);
+  publish('@demo/tool', '1.0.0');
+  await run('install');
+  fs.writeFileSync(path.join(root, '@demo', 'tool', 'package.json'), '{broken');
+  await assert.rejects(run('status'), SyntaxError);
+
+  publish('@demo/tool', '2.0.0');
+  assert.equal((await run('install')).version, '2.0.0');
+  assert.equal((await run('status')).version, '2.0.0');
+});
+
 test('rejects paths, unsupported versions, and symlinked scopes', async t => {
   const { run, root } = registry(t);
   for (const spec of ['.', '..', '@demo/..', 'a/b', 'tool@', 'tool@^1', 'tool@1.0.0\n']) {
