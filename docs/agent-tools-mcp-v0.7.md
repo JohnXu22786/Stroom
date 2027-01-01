@@ -1,7 +1,7 @@
 # In-App Agent Tools for v0.7
 
-**Status:** v0.7 implementation record; delivery status is tracked per PR
-**Baseline reviewed:** `v0.7` at `6f8834c50c6d51b1a89dc44093b408756465faea` (2026-11-05)
+**Status:** v0.7 implementation record; see the [student MCP roadmap](roadmap/v0.7-mcp.md) and [release acceptance checklist](v0.7-release-acceptance.md) for current scope and evidence boundaries.
+**Baseline reviewed:** historical Text Storage baseline `6f8834c50c6d51b1a89dc44093b408756465faea` (2026-11-05).
 
 ## Goal
 
@@ -24,7 +24,7 @@ The separate [student MCP tools roadmap](roadmap/v0.7-mcp.md) tracks reviewed np
 - PR #1436 is merged to `v0.7` as `1ab1fc82a992b2ab79d15641dbe9f71dfb6fb65a`. It adds persisted, conversation-scoped `todowrite`; `stroom_media_list`, `stroom_ocr`, and `stroom_asr`; `stroom_tts`; and `stroom_taskflow_list`, `stroom_taskflow_run`, `stroom_taskflow_status`, and `stroom_taskflow_control`.
 - Text Storage tools (`stroom_space_list`, `stroom_space_search`, `stroom_space_read`, and `stroom_space_write`) were merged in PR #1395 as `6f8834c50c6d51b1a89dc44093b408756465faea`. CI run [42086514364](https://github.com/JohnXu22786/Stroom/actions/runs/42086514364) passed all checks, including the six platform message-view smoke tests and Text Storage service tests.
 - Stroom remains an MCP client for configured external servers. These in-app tools do not add a local MCP server endpoint or promise arbitrary npm package compatibility.
-- A separate Node Mobile feasibility prototype is tracked in [`tools/mobile-runtime-poc/README.md`](../tools/mobile-runtime-poc/README.md). Its Android and iOS Simulator checks cover a locked npm fixture, TS transpilation, and in-process MCP API calls; it is test evidence only and does not mean Stroom embeds Node/npm or supports arbitrary installed packages.
+- The mobile Node runtime and its lifecycle checks are now integrated; see [Mobile Node runtime host](mobile-node-runtime-host.md) and the [student MCP roadmap](roadmap/v0.7-mcp.md). Simulator checks are bounded evidence for specified fixtures and versions; they do not establish arbitrary npm package support, runtime isolation, physical-device behavior, or long-duration stability.
 
 ### Reusable application capabilities
 
@@ -104,12 +104,12 @@ The existing web file store uses IndexedDB and does not provide a general raw-fi
 
 PR [#2809](https://github.com/JohnXu22786/Stroom/pull/2809) merged the tool acceptance checks and MCP routing/preferences fixes into `v0.7` as `613f53e5`. The macOS CocoaPods CDN lookup failed with a DNS error on attempt 1; attempt 2, [CI run 49009144578](https://github.com/JohnXu22786/Stroom/actions/runs/49009144578), passed all 28 checks on the same PR head, including Android, iOS Simulator, Windows, macOS, Linux, and Web message-view build/smoke jobs. The acceptance checks cover tool discovery and enablement, text documents, todo persistence, media provider boundaries, and saved-flow execution, status, and control. They use disposable native SQLite/documents fixtures or a unique Web IndexedDB database. Todo persistence/isolation is exercised with an injected JSON encode/decode callback; media and saved-flow behavior uses injected provider/execution callbacks and in-memory flow fixtures, not live external services. These checks do not use production user data. Desktop first-write preference behavior is covered with isolated real file I/O, including protection of corrupt files.
 
-The checks verify Stroom's in-app first-party tool path. They do not add or verify an MCP server endpoint or arbitrary npm MCP package support; those remain deferred below. See the [message UI final validation record](dsh-message-ui-migration.md#v07-final-validation-record-2026-12-12) for the per-platform CI host, WebView bridge, and fixture matrix and the interaction-test limits.
+The checks verify Stroom's in-app first-party tool path. They do not add or verify an MCP server endpoint or arbitrary npm MCP package support; those remain deferred below. See the [message UI final validation record](dsh-message-ui-migration.md#v07-final-validation-record-2026-12-12) for its per-platform CI host, WebView bridge, and fixture matrix. The v0.7 release checklist records current acceptance boundaries and follow-up references.
 
 ## Deferred
 
 - A standalone MCP server endpoint for other applications to connect to Stroom.
 - Arbitrary device filesystem access, shell execution, hidden settings access, and tool-driven flow editing.
 - Additional app capabilities (for example, image/video generation or browser control) until their user-facing scope and permission model are defined.
-- Embedding a Node/npm runtime in Stroom and running arbitrary user-installed npm MCP packages on mobile remain separate product work; the feasibility prototype does not claim that capability.
+- Arbitrary user-installed npm MCP package compatibility on mobile is not established; the runtime and package flow support only specific tested cases, not general npm compatibility.
 
