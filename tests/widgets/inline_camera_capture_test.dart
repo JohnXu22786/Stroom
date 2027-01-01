@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
@@ -684,6 +685,20 @@ void main() {
       expect(resizedProvider.width, cameraSize.longestSide.ceil());
       expect(resizedProvider.height, resizedProvider.width);
       expect(resizedProvider.policy, ResizeImagePolicy.fit);
+
+      tester.view.physicalSize = const Size(800, 1800);
+      tester.view.devicePixelRatio = 2;
+      await tester.pump();
+      ui.Image? displayed() =>
+          tester.widget<RawImage>(find.byType(RawImage).first).image;
+      final firstWidth = displayed()!.width;
+      for (var i = 0; i < 40 && displayed()!.width == firstWidth; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+      }
+      expect(displayed()!.width, greaterThan(firstWidth));
 
       tester
           .widget<IconButton>(

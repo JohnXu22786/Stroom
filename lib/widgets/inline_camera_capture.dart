@@ -1200,6 +1200,7 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
   }
 
   bool _sharpening = false;
+  int _lastPanelEdge = 0;
 
   // Coalesce repeated crop commits while the decoder is busy. Keep the current
   // provider mounted until its higher-resolution replacement has a frame.
@@ -1635,6 +1636,13 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
         color: Colors.black,
         child: LayoutBuilder(
           builder: (context, constraints) {
+            final edge = _panelEdge(context, constraints.biggest);
+            if (_capturedBytes != null && edge > _lastPanelEdge) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) unawaited(_sharpenReview());
+              });
+            }
+            _lastPanelEdge = edge;
             final compactCamera = constraints.maxWidth < 220;
             final compactReview = constraints.maxWidth < 330;
             final compactCrop = constraints.maxWidth < 220;
