@@ -183,6 +183,7 @@ final class DefaultCamera: NSObject, Camera {
     flashMode = captureDevice.hasFlash ? .auto : .off
 
     capturePhotoOutput = AVCapturePhotoOutput()
+    Self.configureZeroShutterLag(capturePhotoOutput)
     if #unavailable(iOS 16.0) {
       capturePhotoOutput.isHighResolutionCaptureEnabled = true
     }
@@ -258,6 +259,14 @@ final class DefaultCamera: NSObject, Camera {
         selector: #selector(captureSessionRuntimeError),
         name: AVCaptureSession.runtimeErrorNotification,
         object: session)
+    }
+  }
+
+  /// Enables AVFoundation's rolling-buffer capture path where the active device supports it.
+  /// Older OS versions and devices without support keep the default capture behavior.
+  static func configureZeroShutterLag(_ output: CapturePhotoOutput) {
+    if #available(iOS 17.0, *), output.isZeroShutterLagSupported {
+      output.isZeroShutterLagEnabled = true
     }
   }
 

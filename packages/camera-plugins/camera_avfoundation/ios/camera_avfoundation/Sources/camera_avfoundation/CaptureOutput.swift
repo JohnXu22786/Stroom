@@ -61,6 +61,14 @@ protocol CapturePhotoOutput: CaptureOutput {
   /// Corresponds to the `supportedFlashModes` property of `AVCapturePhotoOutput`
   var supportedFlashModes: [AVCaptureDevice.FlashMode] { get }
 
+  /// Corresponds to the `isZeroShutterLagSupported` property of `AVCapturePhotoOutput`.
+  @available(iOS 17.0, *)
+  var isZeroShutterLagSupported: Bool { get }
+
+  /// Corresponds to the `isZeroShutterLagEnabled` property of `AVCapturePhotoOutput`.
+  @available(iOS 17.0, *)
+  var isZeroShutterLagEnabled: Bool { get set }
+
   /// Corresponds to the `capturePhotoWithSettings` method of `AVCapturePhotoOutput`
   func capturePhoto(with settings: AVCapturePhotoSettings, delegate: AVCapturePhotoCaptureDelegate)
 }

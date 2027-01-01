@@ -14,6 +14,26 @@ import XCTest
 
 /// Includes test cases related to photo capture operations for FLTCam class.
 final class PhotoCaptureTests: XCTestCase {
+  @available(iOS 17.0, *)
+  func testConfigureZeroShutterLag_enablesSupportedCaptureOutput() {
+    let output = MockCapturePhotoOutput()
+    output.isZeroShutterLagSupported = true
+
+    DefaultCamera.configureZeroShutterLag(output)
+
+    XCTAssertTrue(output.isZeroShutterLagEnabled)
+  }
+
+  @available(iOS 17.0, *)
+  func testConfigureZeroShutterLag_leavesUnsupportedCaptureOutputDisabled() {
+    let output = MockCapturePhotoOutput()
+    output.isZeroShutterLagSupported = false
+
+    DefaultCamera.configureZeroShutterLag(output)
+
+    XCTAssertFalse(output.isZeroShutterLagEnabled)
+  }
+
   private func createCam(with captureSessionQueue: DispatchQueue) -> DefaultCamera {
     let configuration = CameraTestUtils.createTestCameraConfiguration()
     configuration.captureSessionQueue = captureSessionQueue
