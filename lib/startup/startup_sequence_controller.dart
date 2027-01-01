@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart'
     show debugPrint, immutable, kIsWeb, visibleForTesting;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/app_localizations.dart';
 import '../providers/locale_provider.dart';
@@ -14,6 +15,7 @@ import '../services/data_safety_manager.dart';
 import '../services/directory_cutover_migration.dart';
 import '../services/directory_mode.dart';
 import '../services/unified_directory_cutover.dart';
+import '../utils/startup_migration_lock.dart';
 import '../utils/web_file_store.dart';
 import '../services/storage_service.dart';
 import '../services/startup_data_validation_unavailable.dart';
@@ -164,11 +166,49 @@ class StartupSequenceController {
       throw StateError('StartupSequenceController can only run once.');
     }
     _hasRun = true;
+    try {
+      return await StartupMigrationLock.withLock(
+        _runLocked,
+        hasPendingWork: _hasPendingWebStartupWork,
+      );
+    } catch (error) {
+      final message =
+          _localizations().startupSafetyCheckFailed(error.toString());
+      final block = StartupBlock(
+        reason: StartupBlockReason.startupCheckFailed,
+        message: message,
+      );
+      _publish(
+        message,
+        '',
+        isWorking: false,
+        blockedMessage: message,
+        block: block,
+      );
+      return StartupCheckOutcome(blockedMessage: message, block: block);
+    }
+  }
+
+  Future<bool> _hasPendingWebStartupWork() async {
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.reload();
+    if (await BackupService.hasInterruptedWebRestore()) return true;
+    if (!_enableDirectoryCutover) return false;
+    return await DirectoryCutoverCoordinator.hasPendingWebCutover() ||
+        await UnifiedDirectoryCutover.hasPendingWebCutover();
+  }
+
+  Future<StartupCheckOutcome> _runLocked() async {
     AttachmentRecovery.setStartupChecksPassed(false);
     final l10n = _localizations();
     final stopwatch = Stopwatch()..start();
 
     try {
+      // Another tab may have updated the cached preferences while this tab
+      // waited for the origin-wide startup lock. Refresh before journal reads.
+      if (kIsWeb) {
+        await (await SharedPreferences.getInstance()).reload();
+      }
       await Future<void>.delayed(const Duration(milliseconds: 50));
 
       // This noncritical update hint must not block data-safety checks.

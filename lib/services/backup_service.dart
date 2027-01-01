@@ -45,6 +45,7 @@ import '../utils/app_version.dart';
 import '../utils/atomic_file.dart';
 import '../utils/backup_archive_path.dart';
 import '../utils/system_pick_utils.dart';
+import '../utils/startup_migration_lock.dart';
 import '../utils/web_file_store.dart';
 import 'app_log_service.dart';
 import '../catcatch/models/catcatch_task.dart' show CatCatchTask;
@@ -195,6 +196,48 @@ class _RestorePathOverlapIndex {
 
   bool hasEqualOrDescendant(String path) =>
       originalPathsByComparablePath.containsKey(path) || hasDescendant(path);
+}
+
+// Keep distinct source indices even when two aliases share a destination.
+// Native keys only narrow the search. The device probe remains authoritative.
+class _AttachmentPathIndex {
+  final _children = <String, _AttachmentPathIndex>{};
+  final _byKey = <String, List<_AttachmentPathIndex>>{};
+  final _exact = <int>[];
+  final _descendants = <int>[];
+
+  void add(Map<String, Set<String>> keys, List<String> parts, int index) {
+    var node = this;
+    for (final part in parts) {
+      node._descendants.add(index);
+      node = node._children.putIfAbsent(part, () {
+        final child = _AttachmentPathIndex();
+        for (final key in keys[part]!) {
+          (node._byKey[key] ??= []).add(child);
+        }
+        return child;
+      });
+    }
+    node._exact.add(index);
+  }
+
+  Iterable<int> overlaps(
+      Map<String, Set<String>> keys, List<String> parts) sync* {
+    var candidates = {this};
+    for (final part in parts) {
+      candidates = {
+        for (final node in candidates)
+          for (final key in keys[part]!) ...?node._byKey[key],
+      };
+      if (candidates.isEmpty) return;
+      for (final node in candidates) {
+        yield* node._exact;
+      }
+    }
+    for (final node in candidates) {
+      yield* node._descendants;
+    }
+  }
 }
 
 class _UnifiedLibraryFilesSnapshot {
@@ -597,6 +640,12 @@ class BackupService {
       await entity.delete(recursive: true);
     }
   }
+
+  /// Read-only preflight for the Web startup lock fallback. A restore journal
+  /// must never be replayed concurrently by tabs when origin-wide locks are
+  /// unavailable.
+  static Future<bool> hasInterruptedWebRestore() async =>
+      (await WebFileStore.keysWithPrefix(_webRestoreRollbackPrefix)).isNotEmpty;
 
   /// Replays WebFileStore snapshots left by an interrupted selected restore.
   /// The journal marker is written only after every snapshot entry is durable.
@@ -3130,21 +3179,37 @@ class BackupService {
     bool skipRollbackSnapshot = false,
     bool skipAnkiMigrationMarkerInvalidation = false,
     bool replaceBrowserCookiesExactly = false,
-  }) =>
-      AttachmentRecovery.duringRestore(
-        () => _restoreFromBytesImpl(
-          bytes,
-          publishedPaths: publishedPaths,
-          selection: selection,
-          onProgress: onProgress,
-          skipPostRestoreMigration: skipPostRestoreMigration,
-          skipMissingCategories: skipMissingCategories,
-          skipRollbackSnapshot: skipRollbackSnapshot,
-          skipAnkiMigrationMarkerInvalidation:
-              skipAnkiMigrationMarkerInvalidation,
-          replaceBrowserCookiesExactly: replaceBrowserCookiesExactly,
-        ),
-      );
+  }) {
+    Future<List<String>> restore() => AttachmentRecovery.duringRestore(
+          () => _restoreFromBytesImpl(
+            bytes,
+            publishedPaths: publishedPaths,
+            selection: selection,
+            onProgress: onProgress,
+            skipPostRestoreMigration: skipPostRestoreMigration,
+            skipMissingCategories: skipMissingCategories,
+            skipRollbackSnapshot: skipRollbackSnapshot,
+            skipAnkiMigrationMarkerInvalidation:
+                skipAnkiMigrationMarkerInvalidation,
+            replaceBrowserCookiesExactly: replaceBrowserCookiesExactly,
+          ),
+        );
+
+    // Internal rollback and startup replay already own the origin lock.
+    if (!kIsWeb || skipRollbackSnapshot) return restore();
+    return StartupMigrationLock.withLock(
+      () async {
+        if (await hasInterruptedWebRestore()) {
+          throw StateError(
+            'Restart Stroom to recover an interrupted restore before importing.',
+          );
+        }
+        await (await SharedPreferences.getInstance()).reload();
+        return restore();
+      },
+      hasPendingWork: () async => true,
+    );
+  }
 
   static Future<List<String>> _restoreFromBytesImpl(
     Uint8List bytes, {
@@ -6527,6 +6592,18 @@ class BackupService {
 
   /// Prevent restoring attachment files from overwriting files referenced by
   /// categories or task flows the user left untouched.
+  @visibleForTesting
+  static Future<void> validateAttachmentRestoreTargetsForTest(
+    Iterable<String> entries,
+    Set<String> protectedKeys,
+  ) =>
+      _validateAttachmentRestoreTargets(
+        BackupSelection.all,
+        entries,
+        entryFingerprint: (_) => null,
+        taskFlowAttachmentKeysToPreserve: protectedKeys,
+      );
+
   static Future<void> _validateAttachmentRestoreTargets(
     BackupSelection selection,
     Iterable<String> archiveEntries, {
@@ -6587,22 +6664,39 @@ class BackupService {
       protectedKeys.addAll(chatAttachmentKeys);
     }
 
-    Future<bool> pathsOverlap(String left, String right) async {
-      return kIsWeb || WebFileStore.isTestMode
-          ? _webAttachmentPathsOverlapForTesting(left, right)
-          : _attachmentTargetPathsOverlap(
-              left,
-              right,
-              appDirectory: appDirectory!,
-            );
+    final index = _AttachmentPathIndex();
+    final keys = <String, Set<String>>{};
+    List<String> components(String path) {
+      final parts =
+          (appDirectory == null ? _webAttachmentComparablePath(path) : path)
+              .split('/');
+      for (final part in parts) {
+        keys.putIfAbsent(
+            part,
+            () => appDirectory == null
+                ? {part}
+                : {
+                    unorm.nfc(part),
+                    _caseInsensitiveRestorePath(part),
+                    _expandedCaseInsensitiveRestorePath(part),
+                    if (Platform.isWindows ||
+                        restorePathsWindowsNameNormalizationInsensitiveForTesting ==
+                            true)
+                      _windowsNormalizedCaseInsensitiveRestorePath(part),
+                  });
+      }
+      return parts;
     }
 
-    for (var i = 0; i < archivedAttachmentKeys.length; i++) {
-      for (var j = i + 1; j < archivedAttachmentKeys.length; j++) {
-        if (await pathsOverlap(
-          archivedAttachmentKeys[i],
-          archivedAttachmentKeys[j],
-        )) {
+    for (var j = 0; j < archivedAttachmentKeys.length; j++) {
+      final parts = components(archivedAttachmentKeys[j]);
+      for (final i in index.overlaps(keys, parts)) {
+        if (appDirectory == null ||
+            await _attachmentTargetPathsOverlap(
+              archivedAttachmentKeys[i],
+              archivedAttachmentKeys[j],
+              appDirectory: appDirectory,
+            )) {
           final destination = archivedAttachmentKeys[i];
           final taskAlias = 'task_flow_attachments/'
               '${destination.substring('attachments/'.length)}';
@@ -6624,18 +6718,17 @@ class BackupService {
           );
         }
       }
+      index.add(keys, parts, j);
     }
 
-    for (final archiveKey in archivedAttachmentKeys) {
-      for (final protectedKey in protectedKeys) {
-        final overlaps = kIsWeb || WebFileStore.isTestMode
-            ? _webAttachmentPathsOverlapForTesting(archiveKey, protectedKey)
-            : await _attachmentTargetPathsOverlap(
-                archiveKey,
-                protectedKey,
-                appDirectory: appDirectory!,
-              );
-        if (overlaps) {
+    for (final protectedKey in protectedKeys) {
+      for (final i in index.overlaps(keys, components(protectedKey))) {
+        if (appDirectory == null ||
+            await _attachmentTargetPathsOverlap(
+              archivedAttachmentKeys[i],
+              protectedKey,
+              appDirectory: appDirectory,
+            )) {
           throw const DataManagementPreflightException(
             '备份中的附件与本机未选中的聊天或任务附件路径重名。为保护未选中的数据，已取消导入。',
           );
@@ -6644,29 +6737,21 @@ class BackupService {
     }
   }
 
-  static bool _webAttachmentPathsOverlapForTesting(String left, String right) {
-    String comparable(String path) {
-      var result = path;
-      if (restorePathsNormalizationInsensitiveForTesting == true) {
-        result = unorm.nfc(result);
-      }
-      if (restorePathsWindowsNameNormalizationInsensitiveForTesting == true) {
-        result = _windowsNormalizedRestorePath(result);
-      }
-      if (restorePathsCaseInsensitiveForTesting == true) {
-        result = _caseInsensitiveRestorePath(result);
-      }
-      if (restorePathsCaseExpansionInsensitiveForTesting == true) {
-        result = _expandedCaseInsensitiveRestorePath(result);
-      }
-      return result;
+  static String _webAttachmentComparablePath(String path) {
+    var result = path;
+    if (restorePathsNormalizationInsensitiveForTesting == true) {
+      result = unorm.nfc(result);
     }
-
-    final comparableLeft = comparable(left);
-    final comparableRight = comparable(right);
-    return comparableLeft == comparableRight ||
-        comparableLeft.startsWith('$comparableRight/') ||
-        comparableRight.startsWith('$comparableLeft/');
+    if (restorePathsWindowsNameNormalizationInsensitiveForTesting == true) {
+      result = _windowsNormalizedRestorePath(result);
+    }
+    if (restorePathsCaseInsensitiveForTesting == true) {
+      result = _caseInsensitiveRestorePath(result);
+    }
+    if (restorePathsCaseExpansionInsensitiveForTesting == true) {
+      result = _expandedCaseInsensitiveRestorePath(result);
+    }
+    return result;
   }
 
   static Future<bool> _attachmentTargetPathsOverlap(
@@ -6939,8 +7024,14 @@ class BackupService {
       final uniqueAttachmentEntries = attachmentEntries
           .where((entry) => seenStagedPaths.add(entry.fileName))
           .toList();
+
       final attachmentPlan = DirectoryMigrationPlan.build(
         root: 'attachments',
+        reservedFileTargets: preferredNames.keys.where(
+          (path) =>
+              !seenStagedPaths.contains(path) &&
+              DirectoryStore.isValidPath(path),
+        ),
         files: [
           for (final entry in uniqueAttachmentEntries)
             LegacyDirectoryFile(
@@ -7230,6 +7321,8 @@ class BackupService {
             mapping.from,
             mapping.to,
             attachmentSource: mapping.attachmentSource,
+            isFolder: mapping.isFolder,
+            isRecordId: mapping.isRecordId,
             destinationRoot: DirectoryMode.canonicalRoot(
               mapping.destinationRoot ?? mapping.root,
             ),
@@ -7293,8 +7386,9 @@ class BackupService {
         : 'attachments/$normalized';
   }
 
-  static Map<String, String> _legacyAttachmentNames(_RestoreMetadata metadata) {
-    final preferredNames = <String, String>{};
+  static Map<String, String?> _legacyAttachmentNames(
+      _RestoreMetadata metadata) {
+    final preferredNames = <String, String?>{};
     for (final prefs in [metadata.chatPrefs, metadata.v1Prefs]) {
       final raw = prefs?['conversations'];
       if (raw is! String) continue;
@@ -7304,7 +7398,7 @@ class BackupService {
         if (rawItems is! List) return;
         for (final rawItem in rawItems.whereType<Map>()) {
           final name = rawItem['fileName'];
-          if (name is! String || name.isEmpty) continue;
+          // A nameless reference still reserves its missing source path.
           for (final key in ['storagePath', 'thumbnailPath']) {
             final path = rawItem[key];
             if (path is! String) continue;
@@ -7312,7 +7406,8 @@ class BackupService {
             final relative = canonical.startsWith('temp_edited/')
                 ? p.posix.basename(canonical)
                 : canonical.substring('attachments/'.length);
-            preferredNames.putIfAbsent(relative, () => name);
+            preferredNames[relative] ??=
+                name is String && name.isNotEmpty ? name : null;
           }
         }
       }
@@ -7597,8 +7692,14 @@ class BackupService {
         }
         return true;
       }).toList();
+      final present = {
+        for (final entry in uniqueAttachmentSources) entry.fileName
+      };
       final plan = DirectoryMigrationPlan.build(
         root: 'attachments',
+        reservedFileTargets: preferredNames.keys.where(
+          (path) => !present.contains(path) && DirectoryStore.isValidPath(path),
+        ),
         files: [
           for (final entry in uniqueAttachmentSources)
             LegacyDirectoryFile(
@@ -7842,19 +7943,11 @@ class BackupService {
           ]) {
             final path = value[pathKey];
             if (path is! String || value[versionKey] is! String) continue;
-            var location = await DirectoryMode.locate(path);
-            if (location == null &&
-                (pathKey == 'ownedStoragePath' ||
-                    pathKey == 'inputStoragePath') &&
-                path.startsWith('attachments/')) {
-              final relative = path.substring('attachments/'.length);
-              if (DirectoryStore.isValidPath(relative)) {
-                location = (root: 'attachments', relative: relative);
-              }
-            }
-            if (location == null &&
-                (pathKey == 'manifestStoragePath' ||
-                    pathKey == 'inputManifestStoragePath')) {
+            ({String root, String relative})? location;
+            // Manifest paths are relative, even when the first folder is
+            // named after a Web storage root.
+            if (pathKey == 'manifestStoragePath' ||
+                pathKey == 'inputManifestStoragePath') {
               final type = value[pathKey == 'manifestStoragePath'
                   ? 'manifestType'
                   : 'inputManifestType'];
@@ -7864,8 +7957,18 @@ class BackupService {
                 'video' => 'videos',
                 _ => null,
               };
-              if (root != null && DirectoryStore.isValidPath(path)) {
-                location = (root: root, relative: path);
+              if (root == null || !DirectoryStore.isValidPath(path)) continue;
+              location = (root: root, relative: path);
+            } else {
+              location = await DirectoryMode.locate(path);
+            }
+            if (location == null &&
+                (pathKey == 'ownedStoragePath' ||
+                    pathKey == 'inputStoragePath') &&
+                path.startsWith('attachments/')) {
+              final relative = path.substring('attachments/'.length);
+              if (DirectoryStore.isValidPath(relative)) {
+                location = (root: 'attachments', relative: relative);
               }
             }
             if (location == null &&

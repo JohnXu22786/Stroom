@@ -15,6 +15,96 @@ import 'package:stroom/services/task_references.dart';
 import 'package:idb_shim/idb_browser.dart' show idbFactoryBrowser;
 
 void main() {
+  test('task folders never resolve to colliding record IDs or storage aliases',
+      () async {
+    // ignore: invalid_use_of_visible_for_testing_member
+    SharedPreferences.setMockInitialValues({});
+    WebFileStore.enableTestMode();
+    addTearDown(WebFileStore.disableTestMode);
+    final plans = {
+      for (final root in ['texts', 'tts_audio', 'videos'])
+        root: DirectoryMigrationPlan.build(root: root, folders: const {
+          'same',
+          'Same',
+          'same/child'
+        }, files: [
+          LegacyDirectoryFile(
+              id: 'same',
+              folder: '',
+              fileName: 'record.wav',
+              legacyStoragePath: '$root/first.wav',
+              bytes: Uint8List(1)),
+          LegacyDirectoryFile(
+              id: 'other',
+              folder: '',
+              fileName: 'stored.wav',
+              legacyStoragePath: '$root/second.wav',
+              legacyAliases: ['$root/same'],
+              bytes: Uint8List(1)),
+        ]),
+    };
+    final folder = plans['texts']!.folderTargets['same']!;
+    expect(folder, isNot('same'));
+    final tasks = {
+      'synthesis/tasks.json': {
+        'folder': 'same',
+        'replaceRecordId': 'same',
+        'downloadedFilePath': 'tts_audio/same',
+        'customParams': {'saveFolder': 'same'}
+      },
+      'background/tasks.json': {
+        'type': 'asr',
+        'resultFolder': 'same',
+        'retryData': {'saveFolder': 'same/child'}
+      },
+      'catcatch/tasks.json': {
+        'metadata': {'videoFolder': 'same', 'audioFolder': 'same'}
+      },
+      'task_flows/executions.json': {
+        'inputManifestType': 'audio',
+        'inputManifestStoragePath': 'same',
+        'snapshot': {
+          'flow': {
+            'blocks': [
+              for (final type in ['tts', 'asr', 'ocr', 'audioSeparation'])
+                {
+                  'typeKey': type,
+                  'params': {'saveFolder': 'same'}
+                }
+            ]
+          }
+        }
+      },
+    };
+    for (final entry in tasks.entries) {
+      await WebFileStore.write(
+          entry.key, utf8.encode(jsonEncode([entry.value])));
+    }
+    await DirectoryReferenceMigration.rewriteMappings([
+      for (final plan in plans.values) ...plan.referenceMappings,
+      for (var i = 0; i < 10000; i++)
+        DirectoryReferenceMapping('texts', 'other$i', 'unused'),
+      DirectoryReferenceMapping('texts', folder, 'chained'),
+    ]);
+    Future<dynamic> row(String key) async =>
+        jsonDecode(utf8.decode((await WebFileStore.read(key))!))[0];
+    final synthesis = await row('synthesis/tasks.json');
+    expect(synthesis['folder'], folder);
+    expect(synthesis['customParams']['saveFolder'], folder);
+    expect(synthesis['replaceRecordId'], 'record.wav');
+    expect(synthesis['downloadedFilePath'], 'tts_audio/stored.wav');
+    final background = await row('background/tasks.json');
+    expect(background['resultFolder'], folder);
+    expect(background['retryData']['saveFolder'], '$folder/child');
+    expect((await row('catcatch/tasks.json'))['metadata'],
+        {'videoFolder': folder, 'audioFolder': folder});
+    final execution = await row('task_flows/executions.json');
+    expect(execution['inputManifestStoragePath'], 'stored.wav');
+    for (final block in execution['snapshot']['flow']['blocks']) {
+      expect(block['params']['saveFolder'], folder);
+    }
+  });
+
   void nativeTest(String description, FutureOr<void> Function() body) {
     test(
       description,

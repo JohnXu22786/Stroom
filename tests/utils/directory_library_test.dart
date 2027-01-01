@@ -216,6 +216,37 @@ void main() {
   });
 
   if (!kIsWeb) {
+    for (final swap in [false, true]) {
+      test('failed native registration cleans only its own import, swap=$swap',
+          () async {
+        DirectoryMode.unified = true;
+        addTearDown(() => DirectoryMode.unified = false);
+        final source = await File('${base.path}/download').writeAsBytes(bytes);
+        final target = File('${base.path}/files/clip.wav');
+        final subscription = DirectoryStore.invalidations.listen((event) {
+          if (event.path != 'clip.wav' ||
+              !target.existsSync() ||
+              File('${target.path}.txt').existsSync()) {
+            return;
+          }
+          if (swap) {
+            final modified = target.lastModifiedSync();
+            target.deleteSync();
+            target
+              ..writeAsBytesSync([9, 8])
+              ..setLastModifiedSync(modified);
+          }
+          File('${target.path}.txt').writeAsBytesSync(bytes);
+        });
+        addTearDown(subscription.cancel);
+        await expectLater(
+            FileManifest.library
+                .importNativeFile(source.path, '', 'clip', 'wav', () => false),
+            throwsA(isA<DirectoryConflict>()));
+        expect(target.existsSync(), swap);
+        if (swap) expect(target.readAsBytesSync(), [9, 8]);
+      });
+    }
     for (final late in [false, true]) {
       test('native safety unified audio reserves companion, late=$late',
           () async {

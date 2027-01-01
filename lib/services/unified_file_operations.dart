@@ -23,6 +23,7 @@ abstract final class UnifiedFileOperations {
     // Batch callers supply directoryPathKey values once for the entire plan.
     Set<String> protectedKeys = const {},
     bool? expectedAudio,
+    DirectoryPreflight? preflight,
     Set<String> audioPaths = const {},
   }) async {
     if ((action == UnifiedFileAction.delete) != (destination == null) ||
@@ -33,7 +34,7 @@ abstract final class UnifiedFileOperations {
       throw ArgumentError.value(destination);
     }
     final protected = protectedSources.toSet();
-    return DirectoryMode.read(() async {
+    Future<UnifiedFilePlan> prepare() async {
       final store = await DirectoryMode.store('files');
       final entry = await store.planMutation(
         source,
@@ -67,7 +68,10 @@ abstract final class UnifiedFileOperations {
           _ambiguous(source.substring(0, source.length - 4));
       return UnifiedFilePlan._(
           action, entry, digest, verifyKind, checkNeighbors);
-    });
+    }
+
+    return DirectoryMode.read(
+        () => preflight == null ? prepare() : preflight.read(prepare));
   }
 
   static bool _ambiguous(String path) => const {
@@ -82,24 +86,14 @@ abstract final class UnifiedFileOperations {
       DirectoryStore store, String path) async {
     final primary = path.substring(0, path.length - 4);
     if (!_ambiguous(primary)) return;
-    final key = directoryPathKey(primary);
-    final siblings =
-        await store.list(FolderPathUtils.getParentFolderPath(path));
-    for (final sibling in siblings) {
-      if (!sibling.isFolder && directoryPathKey(sibling.path) == key) {
-        await _verifyTracks(store, sibling.path, false);
-      }
+    for (final sibling in await store.matchingFiles(primary)) {
+      await _verifyTracks(store, sibling, false);
     }
   }
 
   static Future<bool> _hasCompanion(
-      DirectoryStore store, String primary) async {
-    final key = directoryPathKey('$primary.txt');
-    final siblings =
-        await store.list(FolderPathUtils.getParentFolderPath(primary));
-    return siblings
-        .any((entry) => !entry.isFolder && directoryPathKey(entry.path) == key);
-  }
+          DirectoryStore store, String primary) async =>
+      (await store.matchingFiles('$primary.txt')).isNotEmpty;
 
   static Future<CatCatchMediaKind> _verifyTracks(
       DirectoryStore store, String path, bool expectedAudio,

@@ -14,6 +14,7 @@ import 'package:stroom/services/directory_mode.dart';
 import 'package:stroom/services/startup_preferences.dart';
 import 'package:stroom/utils/directory_store.dart';
 import 'package:stroom/utils/web_file_store.dart';
+import 'package:stroom/utils/startup_migration_lock.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -35,6 +36,9 @@ void main() {
     });
     final store = await DirectoryMode.store('files');
     await store.write('clip.mov', Uint8List.fromList([1]), exact: true);
+    await store.createFolder('files', exact: true);
+    await store.write('files/clip.mov', Uint8List.fromList([1, 2, 3]),
+        exact: true);
     await store.write('local.txt', Uint8List.fromList([2]), exact: true);
     await WebTaskSnapshots.save(
       key,
@@ -49,6 +53,12 @@ void main() {
             'steps': [],
             'downloadedFilePath': 'files/$name',
             'outputVersion': 'old',
+            'manifestType': 'video',
+            'manifestStoragePath': 'files/$name',
+            'fileVersion': 'old',
+            'inputManifestType': 'video',
+            'inputManifestStoragePath': 'files/$name',
+            'inputFileVersion': 'old',
           },
       ]),
     );
@@ -71,14 +81,31 @@ void main() {
     expect(task['title'], 'files/title');
     await store.delete('clip.mov');
     await WebTaskSnapshots.save(key, '[]');
+    // Simulate a second tab entering startup after the rollback journal is
+    // durable but before the first tab publishes the restored files.
+    late Future<bool> recoverySawJournal;
     await BackupService.restoreFromBytesForTest(
       bytes,
+      onProgress: (progress) {
+        if (progress == 0.55) {
+          recoverySawJournal = StartupMigrationLock.withLock(
+            BackupService.hasInterruptedWebRestore,
+            hasPendingWork: () async => true,
+          );
+        }
+      },
       selection: selection,
       skipPostRestoreMigration: true,
     );
+    expect(await recoverySawJournal, isFalse);
     final tasks = jsonDecode((await WebTaskSnapshots.load(key))!) as List;
     expect(tasks.first['downloadedFilePath'], 'files/clip.mov');
     expect(tasks.first['outputVersion'], await store.version('clip.mov'));
+    final nestedVersion = await store.version('files/clip.mov');
+    expect(tasks.first['fileVersion'], nestedVersion);
+    expect(tasks.first['inputFileVersion'], nestedVersion);
+    expect(tasks[1]['fileVersion'], 'old');
+    expect(tasks[1]['inputFileVersion'], 'old');
     expect(tasks[1]['outputVersion'], 'old');
     expect(tasks[2]['outputVersion'], 'old');
 
@@ -405,6 +432,19 @@ void main() {
         BackupService.beforeRestoreBinaryPublishForTesting = null;
       }
       expect(await pictures.scanFiles(), isNot(contains('latest.jpg')));
+      // Another already-open tab must not commit over an interrupted import.
+      await expectLater(
+        BackupService.restoreFromBytesForTest(
+          bytes,
+          selection: selected,
+          skipPostRestoreMigration: true,
+        ),
+        throwsA(isA<StateError>().having(
+          (error) => error.message,
+          'message',
+          contains('interrupted restore'),
+        )),
+      );
       await BackupService.recoverInterruptedRestores();
       expect(await pictures.read('latest.jpg'), [9]);
       expect(await attachments.read('chat/task.bin'), [6, 7]);

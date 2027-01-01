@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:idb_shim/idb_browser.dart';
+import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/catcatch/models/media_kind.dart';
 import 'package:stroom/models/chat_message.dart';
@@ -22,6 +23,93 @@ class _BatchKeys extends UnmodifiableSetView<String> {
 
   @override
   Iterator<String> get iterator => throw StateError('Unexpected batch scan');
+}
+
+final class _CopyRollbackSwap extends IOOverrides {
+  _CopyRollbackSwap(this.bytes);
+
+  final List<int> bytes;
+  bool swapped = false;
+
+  @override
+  File createFile(String path) {
+    final file = super.createFile(path);
+    return path.endsWith('copy-0') ? _CopyRollbackSwapFile(file, this) : file;
+  }
+}
+
+final class _CopyRollbackSwapFile implements File {
+  _CopyRollbackSwapFile(this.file, this.race);
+
+  final File file;
+  final _CopyRollbackSwap race;
+
+  @override
+  String get path => file.path;
+
+  @override
+  Future<FileStat> stat() => file.stat();
+
+  @override
+  Future<RandomAccessFile> open({FileMode mode = FileMode.read}) =>
+      file.open(mode: mode);
+
+  @override
+  int lengthSync() => file.lengthSync();
+
+  @override
+  Future<int> length() => file.length();
+
+  @override
+  void deleteSync({bool recursive = false}) =>
+      file.deleteSync(recursive: recursive);
+
+  @override
+  Future<FileSystemEntity> delete({bool recursive = false}) =>
+      file.delete(recursive: recursive);
+
+  @override
+  Stream<List<int>> openRead([int? start, int? end]) async* {
+    var first = true;
+    await for (final chunk in file.openRead(start, end)) {
+      if (first && !race.swapped) {
+        first = false;
+        race.swapped = true;
+        final modified = file.lastModifiedSync();
+        file.deleteSync();
+        file
+          ..writeAsBytesSync(race.bytes)
+          ..setLastModifiedSync(modified);
+      }
+      yield chunk;
+    }
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+final class _CountingIO extends IOOverrides {
+  final scans = <String, int>{};
+  @override
+  Directory createDirectory(String path) =>
+      _CountDirectory(super.createDirectory(path), scans);
+}
+
+class _CountDirectory implements Directory {
+  _CountDirectory(this.directory, this.scans);
+  final Directory directory;
+  final Map<String, int> scans;
+
+  @override
+  Stream<FileSystemEntity> list(
+      {bool recursive = false, bool followLinks = true}) {
+    scans.update(directory.path, (n) => n + 1, ifAbsent: () => 1);
+    return directory.list(recursive: recursive, followLinks: followLinks);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 void main() {
@@ -177,33 +265,155 @@ void main() {
       expect(await store.read('movie.mov'), data);
       expect(await store.list('dest'), isEmpty);
     });
-    test('reject altered staged companion bytes before releasing copies',
+    test('rollback preserves a swap during original source verification',
         () async {
-      await store.write('audio.wav', data);
-      await store.write('audio.wav.txt', data);
-      final op = await plan(copy, 'audio.wav', destination: 'dest/audio.wav');
+      await store.write('movie.mov', data);
       final folder = Directory('${base.path}/files/dest');
+      var published = false;
       var edited = false;
+      addTearDown(() => DirectoryLibrary.audioProbeOverrideForTesting = null);
+      DirectoryLibrary.audioProbeOverrideForTesting = (path) async {
+        published = File(path).parent.path == folder.path;
+        return published ? CatCatchMediaKind.audio : CatCatchMediaKind.video;
+      };
+      final op = await plan(copy, 'movie.mov',
+          destination: 'dest/movie.mov', expectedAudio: false);
       await IOOverrides.runZoned(() async {
         await expectLater(
             op.commit(), throwsA(isA<DirectoryEntryUnavailable>()));
-      }, stat: (name) async {
-        final info = FileStat.statSync(name);
-        if (!edited && name == '${base.path}/files/audio.wav') {
-          for (final entry in folder.listSync().whereType<Directory>()) {
-            final staged = File('${entry.path}/copy-1');
-            if (staged.existsSync()) {
-              edited = true;
-              await staged.writeAsBytes([3, 2, 1]);
-            }
-          }
+      }, stat: (path) async {
+        if (published && !edited && path == '${base.path}/files/movie.mov') {
+          final candidate = File(
+              '${folder.listSync().whereType<Directory>().single.path}/copy-0');
+          final modified = candidate.lastModifiedSync();
+          candidate.deleteSync();
+          candidate
+            ..writeAsBytesSync([3, 2, 1])
+            ..setLastModifiedSync(modified);
+          edited = true;
         }
-        return info;
+        return FileStat.statSync(path);
       });
       expect(edited, isTrue);
-      expect(await store.read('audio.wav.txt'), data);
-      expect(await store.list('dest'), isEmpty);
+      expect(await store.read('dest/movie.mov'), [3, 2, 1]);
     });
+
+    test('rollback preserves an identical replacement made during copy digest',
+        () async {
+      if (kIsWeb) return;
+      await store.write('movie.mov', data);
+      final folder = Directory('${base.path}/files/dest');
+      final race = _CopyRollbackSwap(data);
+      addTearDown(() => DirectoryLibrary.audioProbeOverrideForTesting = null);
+      DirectoryLibrary.audioProbeOverrideForTesting = (path) async =>
+          File(path).parent.path == folder.path
+              ? CatCatchMediaKind.audio
+              : CatCatchMediaKind.video;
+      final op = await plan(copy, 'movie.mov',
+          destination: 'dest/movie.mov', expectedAudio: false);
+
+      await IOOverrides.runWithIOOverrides(
+        () =>
+            expectLater(op.commit(), throwsA(isA<DirectoryEntryUnavailable>())),
+        race,
+      );
+
+      expect(race.swapped, isTrue);
+      expect(await store.read('dest/movie.mov'), data);
+      expect(await store.read('movie.mov'), data);
+    });
+
+    for (final companion in [false, true]) {
+      test(
+          'rollback preserves an external publication swap, companion=$companion',
+          () async {
+        await store.write('movie.mov', data);
+        if (companion) {
+          await store.write('movie.mov.txt', data);
+        } else {
+          await store.write('dest/movie.mov', other);
+        }
+        final folder = Directory('${base.path}/files/dest');
+        final swapped =
+            File('${folder.path}/movie.mov${companion ? '.txt' : ''}');
+        var edited = false;
+        addTearDown(() => DirectoryLibrary.audioProbeOverrideForTesting = null);
+        DirectoryLibrary.audioProbeOverrideForTesting = (path) async {
+          if (File(path).parent.path == folder.path &&
+              swapped.existsSync() &&
+              File(path).lengthSync() == data.length) {
+            final modified = swapped.lastModifiedSync();
+            swapped.deleteSync();
+            swapped
+              ..writeAsBytesSync([3, 2, 1])
+              ..setLastModifiedSync(modified);
+            edited = true;
+            return CatCatchMediaKind.audio;
+          }
+          return companion ? CatCatchMediaKind.audio : CatCatchMediaKind.video;
+        };
+        final op = await plan(copy, 'movie.mov',
+            destination: 'dest/movie.mov',
+            expectedAudio: companion,
+            audioPaths: companion ? {'movie.mov'} : {});
+        if (companion) {
+          await expectLater(
+              op.commit(), throwsA(isA<DirectoryEntryUnavailable>()));
+          expect(File('${folder.path}/movie.mov').existsSync(), isFalse);
+        } else {
+          await expectLater(
+              op.commit(policy: replace),
+              throwsA(isA<FileSystemException>().having(
+                  (e) => File('${e.path}/previous').readAsBytesSync(),
+                  'retained victim',
+                  other)));
+        }
+        expect(edited, isTrue);
+        expect(swapped.readAsBytesSync(), [3, 2, 1]);
+        expect(await store.read('movie.mov'), data);
+      });
+    }
+    for (final earlyFailure in [false, true]) {
+      test(
+          'reject altered staged companion bytes before releasing copies, earlyFailure=$earlyFailure',
+          () async {
+        await store.write('audio.wav', data);
+        await store.write('audio.wav.txt', data);
+        final op = await plan(copy, 'audio.wav', destination: 'dest/audio.wav');
+        final folder = Directory('${base.path}/files/dest');
+        var edited = false;
+        await IOOverrides.runZoned(() async {
+          await expectLater(
+              op.commit(), throwsA(isA<DirectoryEntryUnavailable>()));
+        }, stat: (name) async {
+          final info = FileStat.statSync(name);
+          if (!edited && name == '${base.path}/files/audio.wav') {
+            for (final entry in folder.listSync().whereType<Directory>()) {
+              final staged = File('${entry.path}/copy-1');
+              if (staged.existsSync()) {
+                edited = true;
+                await staged.writeAsBytes([3, 2, 1]);
+                if (earlyFailure) {
+                  await File('${base.path}/files/audio.wav.txt')
+                      .writeAsBytes(other);
+                }
+              }
+            }
+          }
+          return info;
+        });
+        expect(edited, isTrue);
+        expect(await store.read('audio.wav.txt'), earlyFailure ? other : data);
+        expect(
+            folder
+                .listSync(recursive: true)
+                .whereType<File>()
+                .singleWhere((file) => file.path.endsWith('/copy-1'))
+                .readAsBytesSync(),
+            [3, 2, 1]);
+        expect(await store.list('dest'), isEmpty);
+      });
+    }
     for (final action in [copy, move]) {
       test(
           'protect a paired movie victim during $action with stale classification',
@@ -505,6 +715,39 @@ void main() {
     expect(refs, isEmpty);
     expect(await store.read('a.mp3.txt'), data);
     expect(await store.list('dest'), isEmpty);
+  });
+
+  test(
+      'wide preflight scans each parent once and commit notices late conflicts',
+      () async {
+    for (var i = 0; i < 32; i++) {
+      await store.write('$i.txt', data);
+    }
+    final batch = DirectoryPreflight();
+    late UnifiedFilePlan first;
+    Future<void> prepare() async {
+      for (var i = 0; i < 24; i++) {
+        final source = '$i.txt';
+        await batch.read(() => store.version(source));
+        final op = await plan(i.isEven ? copy : delete, source,
+            destination: i.isEven ? 'dest/$source' : null, preflight: batch);
+        if (i == 0) first = op;
+      }
+    }
+
+    if (kIsWeb) {
+      await prepare();
+    } else {
+      final io = _CountingIO();
+      await IOOverrides.runWithIOOverrides(prepare, io);
+      expect(io.scans, {
+        p.join(base.path, 'files'): 1,
+        p.join(base.path, 'files', 'dest'): 1
+      });
+    }
+    await store.write('dest/0.txt', other);
+    await expectLater(first.commit(), conflict);
+    expect(await store.read('dest/0.txt'), other);
   });
 
   test('batch reservations protect companion slots without rescanning keys',

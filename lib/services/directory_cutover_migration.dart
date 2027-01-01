@@ -103,12 +103,16 @@ class DirectoryReferenceMapping {
     this.to, {
     this.destinationRoot,
     this.attachmentSource,
+    this.isFolder = false,
+    this.isRecordId = false,
   });
   final String root;
   final String from;
   final String to;
   final String? destinationRoot;
   final AttachmentSource? attachmentSource;
+  final bool isFolder;
+  final bool isRecordId;
 }
 
 /// Pure, preflightable conversion from indexed records to ordinary paths.
@@ -150,7 +154,8 @@ class DirectoryMigrationPlan {
         // relative paths would also match a different file one level deeper.
         if (root != 'attachments')
           for (final entry in recordTargets.entries)
-            DirectoryReferenceMapping(root, entry.key, entry.value),
+            DirectoryReferenceMapping(root, entry.key, entry.value,
+                isRecordId: true),
         for (final entry in storageTargets.entries)
           DirectoryReferenceMapping(
             root,
@@ -167,7 +172,8 @@ class DirectoryMigrationPlan {
         // Chat references identify files, never a folder or its descendants.
         if (root != 'attachments')
           for (final entry in folderTargets.entries)
-            DirectoryReferenceMapping(root, entry.key, entry.value),
+            DirectoryReferenceMapping(root, entry.key, entry.value,
+                isFolder: true),
       ];
 
   /// Translate one concrete value only. Shared legacy hashes resolve to the
@@ -656,6 +662,18 @@ abstract final class DirectoryCutoverCoordinator {
     return true;
   }
 
+  /// Read-only check used when Web Locks is unavailable. Startup may proceed
+  /// without a cross-tab lock only after the cutover marker is durable and no
+  /// reference journal remains to replay.
+  static Future<bool> hasPendingWebCutover() async {
+    final marker = await WebFileStore.read(_webMarker);
+    final journal = await WebFileStore.read(_webJournal);
+    return marker == null ||
+        marker.length != 1 ||
+        marker.single != 1 ||
+        journal != null;
+  }
+
   static Future<void> migrateNative({
     required String documentsPath,
     required Map<String, DirectoryMigrationPlan> plans,
@@ -1007,7 +1025,9 @@ abstract final class DirectoryReferenceMigration {
         TaskReferences(mapping.root, mapping.from, mapping.to,
             documentsPath: documentsPath,
             attachmentSource: mapping.attachmentSource,
-            destinationRoot: mapping.destinationRoot),
+            destinationRoot: mapping.destinationRoot,
+            isFolder: mapping.isFolder,
+            isRecordId: mapping.isRecordId),
     ], documentsPath: documentsPath);
     for (final taskFile in _taskFiles) {
       await _rewriteFile(
