@@ -1163,31 +1163,6 @@ class _ChatPageState extends ConsumerState<ChatPage>
                                       FocusScope.of(context).unfocus(),
                                 ),
                               ),
-                              if (_jumpViewportSnapshot case final snapshot?)
-                                Positioned.fill(
-                                  key: const ValueKey(
-                                    'chat-jump-seek-viewport-freeze',
-                                  ),
-                                  child: IgnorePointer(
-                                    child: AnimatedOpacity(
-                                      duration:
-                                          MediaQuery.disableAnimationsOf(
-                                            context,
-                                          )
-                                          ? Duration.zero
-                                          : const Duration(milliseconds: 180),
-                                      curve: Curves.easeOutCubic,
-                                      opacity: _jumpViewportSnapshotVisible
-                                          ? 1
-                                          : 0,
-                                      child: RawImage(
-                                        image: snapshot,
-                                        fit: BoxFit.fill,
-                                        filterQuality: FilterQuality.low,
-                                      ),
-                                    ),
-                                  ),
-                                ),
                               if (_jumpTargetBlockRect case final rect?)
                                 Positioned.fromRect(
                                   key: const ValueKey(
@@ -1220,6 +1195,37 @@ class _ChatPageState extends ConsumerState<ChatPage>
                                             6,
                                           ),
                                         ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              if (_jumpViewportSnapshot case final snapshot?)
+                                Positioned.fill(
+                                  key: const ValueKey(
+                                    'chat-jump-seek-viewport-freeze',
+                                  ),
+                                  child: IgnorePointer(
+                                    child: AnimatedOpacity(
+                                      key: ObjectKey(snapshot),
+                                      onEnd: () {
+                                        if (!_jumpViewportSnapshotVisible) {
+                                          _releaseJumpSnapshot(snapshot);
+                                        }
+                                      },
+                                      duration:
+                                          MediaQuery.disableAnimationsOf(
+                                            context,
+                                          )
+                                          ? Duration.zero
+                                          : const Duration(milliseconds: 180),
+                                      curve: Curves.easeOutCubic,
+                                      opacity: _jumpViewportSnapshotVisible
+                                          ? 1
+                                          : 0,
+                                      child: RawImage(
+                                        image: snapshot,
+                                        fit: BoxFit.fill,
+                                        filterQuality: FilterQuality.low,
                                       ),
                                     ),
                                   ),

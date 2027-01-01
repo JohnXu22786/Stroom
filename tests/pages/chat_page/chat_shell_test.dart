@@ -3325,6 +3325,79 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
+  for (final width in [390.0, 1100.0]) {
+    testWidgets('lazy Jump fades to the exact heading at $width', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = Size(width, 800);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        shell(
+          initialMessages: [
+            ChatMessage(
+              id: 'old',
+              role: 'assistant',
+              content: '## First section\n\nA paragraph before the target.\n\n## Destination\n\nDetails.',
+            ),
+            for (var i = 0; i < 24; i++)
+              ChatMessage(id: 'q$i', role: 'user', content: 'Question $i'),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+      Finder by(String id) => find.byKey(ValueKey(id));
+      final panel = by('chat-jump-panel');
+      await tester.tap(by('chat-jump'));
+      await tester.pumpAndSettle();
+      if (width < 600) {
+        await tester.tap(
+          find.descendant(of: panel, matching: find.byIcon(Icons.more_horiz)),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('First message'));
+      } else {
+        await tester.tap(find.byIcon(Icons.first_page));
+      }
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(of: panel, matching: find.text('Destination')),
+        findsOneWidget,
+      );
+      await tester.tap(by('chat-jump-block-1'));
+      final cover = by('chat-jump-seek-viewport-freeze');
+      await tester.pump();
+      expect(cover, findsOneWidget);
+      var faded = false;
+      for (int i = 0; i < 25; i++) {
+        await tester.pump(const Duration(milliseconds: 20));
+        if (cover.evaluate().isEmpty) break;
+        final fade = find.descendant(
+          of: cover,
+          matching: find.byType(FadeTransition),
+        );
+        if (fade.evaluate().isNotEmpty) {
+          final opacity = tester
+              .widget<FadeTransition>(fade.first)
+              .opacity
+              .value;
+          if (opacity > 0 && opacity < 1) faded = true;
+        }
+      }
+      expect(faded, isTrue);
+      expect(cover, findsNothing);
+      final heading = tester.getRect(find.text('Destination'));
+      expect(heading.top, closeTo(68, 3));
+      expect(
+        tester.getRect(by('chat-jump-target-highlight')).overlaps(heading),
+        isTrue,
+      );
+      await tester.pumpAndSettle();
+      expect(panel, findsNothing);
+      await tester.pump(const Duration(seconds: 2));
+    });
+  }
+
   testWidgets('outline jumps to a heading in the selected message', (
     tester,
   ) async {
@@ -4650,7 +4723,9 @@ void main() {
     await tester.tap(
       find.descendant(
         of: initialPanel,
-        matching: find.text('Chosen short message'),
+        matching: find.byKey(
+          const ValueKey('chat-jump-outline-short-outline-selection'),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -5810,7 +5885,7 @@ void main() {
       findsOneWidget,
     );
     await tester.tap(
-      find.byKey(const ValueKey('chat-jump-message-first-outline-message')),
+      find.byKey(const ValueKey('chat-jump-outline-first-outline-message')),
     );
     await tester.pumpAndSettle();
     var headingRow = find.byKey(const ValueKey('chat-jump-block-0'));
@@ -5826,7 +5901,7 @@ void main() {
     );
 
     await tester.tap(
-      find.byKey(const ValueKey('chat-jump-message-second-outline-message')),
+      find.byKey(const ValueKey('chat-jump-outline-second-outline-message')),
     );
     await tester.pumpAndSettle();
     expect(
@@ -5870,16 +5945,6 @@ void main() {
     await tester.ensureVisible(shortReply);
     await tester.pumpAndSettle();
     await tester.tap(shortReply);
-    await tester.pumpAndSettle();
-    expect(panel, findsOneWidget);
-    expect(
-      find.descendant(
-        of: panel,
-        matching: find.text(strings.chatJumpNoHeadings),
-      ),
-      findsOneWidget,
-    );
-    await tester.tap(find.byTooltip(strings.actionClose));
     await tester.pumpAndSettle();
     expect(panel, findsNothing);
 
