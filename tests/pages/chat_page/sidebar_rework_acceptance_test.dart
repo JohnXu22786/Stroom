@@ -27,16 +27,32 @@ void main() {
         await t.pump(const Duration(milliseconds: 65));
         expect(find.text('Writing'), findsWidgets);
         expect(find.text('Old notes'), findsWidgets);
-        final names = find.byKey(
-          const PageStorageKey<String>('chat-sidebar-assistant-names'),
+        final namesLayer = find.byKey(const ValueKey('sidebar-names-layer'));
+        final namesSlide = t.widget<SlideTransition>(
+          find.descendant(
+            of: namesLayer,
+            matching: find.byType(SlideTransition),
+          ),
         );
-        final fade = find.ancestor(
-          of: names,
-          matching: find.byType(FadeTransition),
+        expect(namesSlide.position.value.dx, greaterThan(-1));
+        expect(namesSlide.position.value.dx, lessThan(0));
+        final topicsLayer = find.byKey(const ValueKey('sidebar-topics-layer'));
+        final topicsSlide = t.widget<SlideTransition>(
+          find.descendant(
+            of: topicsLayer,
+            matching: find.byType(SlideTransition),
+          ),
         );
-        final opacity = t.widget<FadeTransition>(fade.first).opacity.value;
-        expect(opacity, greaterThan(0));
-        expect(opacity, lessThan(1));
+        expect(topicsSlide.position.value.dx, greaterThan(0));
+        expect(topicsSlide.position.value.dx, lessThan(.18));
+        final topicsFade = t.widget<FadeTransition>(
+          find.descendant(
+            of: topicsLayer,
+            matching: find.byType(FadeTransition),
+          ),
+        );
+        expect(topicsFade.opacity.value, greaterThan(.75));
+        expect(topicsFade.opacity.value, lessThan(1));
         await t.pumpAndSettle();
         expect(find.text('Old notes'), findsNothing);
 
@@ -77,28 +93,39 @@ void main() {
     final names = find.byKey(
       const PageStorageKey<String>('chat-sidebar-assistant-names'),
     );
-    expect(
-      find.descendant(of: names, matching: find.text('Research')),
-      findsNothing,
-    );
-    expect(find.text('Writing'), findsWidgets);
+    void expectWritingFilter(Finder namesList) {
+      final assistantSearch = find.byKey(const ValueKey(true));
+      expect(assistantSearch, findsOneWidget);
+      expect(t.widget<TextField>(assistantSearch).controller!.text, 'Writing');
+      final assistantRows = find.descendant(
+        of: namesList,
+        matching: find.byType(ListTile),
+      );
+      expect(assistantRows, findsOneWidget);
+      expect(
+        find.descendant(of: assistantRows, matching: find.text('Writing')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: namesList, matching: find.text('Research')),
+        findsNothing,
+      );
+      expect(find.text('Old notes'), findsNothing);
+    }
 
-    // X returns to topics; reopening names must restore the assistant field
-    // and its filter instead of applying it invisibly.
-    await t.tap(find.byTooltip('Close').last);
+    expectWritingFilter(names);
+
+    // The header back action returns to topics and preserves the assistant
+    // query so reopening names restores both the field and filtered results.
+    await t.tap(find.byIcon(Icons.arrow_back_rounded));
     await t.pumpAndSettle();
     expect(find.text('Old notes'), findsOneWidget);
     await t.tap(find.byIcon(CupertinoIcons.sidebar_left).first);
     await t.pumpAndSettle();
-    expect(find.byKey(const ValueKey(true)), findsOneWidget);
     final reopenedNames = find.byKey(
       const PageStorageKey<String>('chat-sidebar-assistant-names'),
     );
-    expect(
-      find.descendant(of: reopenedNames, matching: find.text('Research')),
-      findsNothing,
-    );
-    expect(find.text('Writing'), findsWidgets);
+    expectWritingFilter(reopenedNames);
 
     await t.tapAt(const Offset(375, 300));
     await t.pumpAndSettle();
@@ -203,11 +230,23 @@ void main() {
     final names = find.byKey(
       const PageStorageKey<String>('chat-sidebar-assistant-names'),
     );
-    final switcherFinder = find
-        .ancestor(of: names, matching: find.byType(AnimatedSwitcher))
-        .first;
-    final switcher = t.widget<AnimatedSwitcher>(switcherFinder);
-    expect(switcher.duration, Duration.zero);
+    expect(names, findsOneWidget);
+    final namesLayer = find.byKey(const ValueKey('sidebar-names-layer'));
+    final namesSlide = t.widget<SlideTransition>(
+      find.descendant(
+        of: namesLayer,
+        matching: find.byType(SlideTransition),
+      ),
+    );
+    expect(namesSlide.position.value, Offset.zero);
+    final namesRect = t.getRect(names);
+    final layerRect = t.getRect(namesLayer);
+    expect(namesRect.left, greaterThanOrEqualTo(layerRect.left));
+    expect(namesRect.right, lessThanOrEqualTo(layerRect.right));
+    expect(
+      find.byKey(const PageStorageKey<String>('chat-sidebar-topics')),
+      findsNothing,
+    );
     expect(find.text('Writing'), findsWidgets);
     expect(find.text('Old notes'), findsNothing);
     expect(t.takeException(), isNull);

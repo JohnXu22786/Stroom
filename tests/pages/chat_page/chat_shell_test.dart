@@ -490,9 +490,19 @@ void main() {
       );
       final rail = find.byKey(const ValueKey('rail-b'));
       final press = await tester.startGesture(tester.getCenter(rail));
+      // Preserve the delayed first frame: the hold timer can expire before
+      // the OverlayEntry gets its first mounted frame.
       await tester.pump(const Duration(milliseconds: 650));
       await tester.pump();
-      expect(find.byType(BackdropFilter), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<Opacity>(
+              find.byKey(const ValueKey('assistant-hold-label-opacity')),
+            )
+            .opacity,
+        1,
+      );
       expect(find.text('Writing'), findsOneWidget);
       expect(
         tester.getCenter(find.text('Writing')).dy,
@@ -500,18 +510,50 @@ void main() {
       );
       await press.up();
       await tester.pumpAndSettle();
-      expect(find.byType(BackdropFilter), findsNothing);
+      expect(
+        tester
+            .widget<Opacity>(
+              find.byKey(const ValueKey('assistant-hold-label-opacity')),
+            )
+            .opacity,
+        1,
+      );
+      await tester.tapAt(tester.getCenter(rail));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('assistant-hold-label-opacity')),
+        findsNothing,
+      );
+      expect(scope.read(activeConversationIdProvider), 'current');
+      expect(scope.read(conversationsProvider), hasLength(2));
       final first = find.byKey(const ValueKey('rail-a'));
       final firstPress = await tester.startGesture(tester.getCenter(first));
+      await tester.pump();
       await tester.pump(const Duration(milliseconds: 650));
       await tester.pump();
+      await tester.pumpAndSettle();
       expect(
         tester.getCenter(find.text('Research').last).dy,
         closeTo(tester.getCenter(first).dy, 8),
       );
       await firstPress.up();
       await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<Opacity>(
+              find.byKey(const ValueKey('assistant-hold-label-opacity')),
+            )
+            .opacity,
+        1,
+      );
+      await tester.tapAt(tester.getCenter(first));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('assistant-hold-label-opacity')),
+        findsNothing,
+      );
       expect(scope.read(activeConversationIdProvider), 'current');
+      expect(scope.read(conversationsProvider), hasLength(2));
       await tester.tap(rail);
       await tester.pumpAndSettle();
       final added = scope.read(activeConversationIdProvider);
