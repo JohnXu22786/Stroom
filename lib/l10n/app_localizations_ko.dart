@@ -1061,6 +1061,33 @@ class AppLocalizationsKo extends AppLocalizations {
   String get updateDownloadComplete => '다운로드 완료';
 
   @override
+  String get appUpdateReadyTitle => '업데이트 준비 완료';
+
+  @override
+  String get appUpdateFailedTitle => '업데이트 다운로드 실패';
+
+  @override
+  String get appUpdateVerificationFailedTitle => '업데이트 검증 실패';
+
+  @override
+  String get appUpdateVerificationRetryAction => '다시 다운로드';
+
+  @override
+  String get appUpdateVerificationFailedStatus => '검증 실패';
+
+  @override
+  String get appUpdateOpenAction => '업데이트 보기';
+
+  @override
+  String get appUpdateRetryAction => '다운로드 다시 시도';
+
+  @override
+  String get appUpdateReadyStatus => '설치할 수 있습니다';
+
+  @override
+  String get appUpdateFailedStatus => '다운로드 실패';
+
+  @override
   String get updateClose => '닫기';
 
   @override
@@ -1082,7 +1109,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get updateOpenBrowser => '브라우저에서 다운로드';
 
   @override
-  String get updateNow => '지금 업데이트';
+  String get updateNow => '업데이트 다운로드';
 
   @override
   String get updatePreviewBadge => '프리뷰';
@@ -13567,6 +13594,33 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String get updateDownloadComplete => '다운로드 완료';
 
   @override
+  String get appUpdateReadyTitle => '업데이트 준비 완료';
+
+  @override
+  String get appUpdateFailedTitle => '업데이트 다운로드 실패';
+
+  @override
+  String get appUpdateVerificationFailedTitle => '업데이트 검증 실패';
+
+  @override
+  String get appUpdateVerificationRetryAction => '다시 다운로드';
+
+  @override
+  String get appUpdateVerificationFailedStatus => '검증 실패';
+
+  @override
+  String get appUpdateOpenAction => '업데이트 보기';
+
+  @override
+  String get appUpdateRetryAction => '다운로드 다시 시도';
+
+  @override
+  String get appUpdateReadyStatus => '설치할 수 있습니다';
+
+  @override
+  String get appUpdateFailedStatus => '다운로드 실패';
+
+  @override
   String get updateClose => '닫기';
 
   @override
@@ -13588,7 +13642,7 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String get updateOpenBrowser => '브라우저에서 다운로드';
 
   @override
-  String get updateNow => '지금 업데이트';
+  String get updateNow => '업데이트 다운로드';
 
   @override
   String get updatePreviewBadge => '프리뷰';

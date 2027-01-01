@@ -70,7 +70,7 @@ import 'app_localizations_zh.dart';
 /// property.
 abstract class AppLocalizations {
   AppLocalizations(String locale)
-      : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -93,11 +93,11 @@ abstract class AppLocalizations {
   /// of delegates is preferred or required.
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
-    delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
-  ];
+        delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ];
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
@@ -1897,6 +1897,60 @@ abstract class AppLocalizations {
   /// **'Download complete'**
   String get updateDownloadComplete;
 
+  /// No description provided for @appUpdateReadyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update ready'**
+  String get appUpdateReadyTitle;
+
+  /// No description provided for @appUpdateFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update download failed'**
+  String get appUpdateFailedTitle;
+
+  /// No description provided for @appUpdateVerificationFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update verification failed'**
+  String get appUpdateVerificationFailedTitle;
+
+  /// No description provided for @appUpdateVerificationRetryAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Download again'**
+  String get appUpdateVerificationRetryAction;
+
+  /// No description provided for @appUpdateVerificationFailedStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Update verification failed'**
+  String get appUpdateVerificationFailedStatus;
+
+  /// No description provided for @appUpdateOpenAction.
+  ///
+  /// In en, this message translates to:
+  /// **'View update'**
+  String get appUpdateOpenAction;
+
+  /// No description provided for @appUpdateRetryAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry download'**
+  String get appUpdateRetryAction;
+
+  /// No description provided for @appUpdateReadyStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready to install'**
+  String get appUpdateReadyStatus;
+
+  /// No description provided for @appUpdateFailedStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Download failed'**
+  String get appUpdateFailedStatus;
+
   /// No description provided for @updateClose.
   ///
   /// In en, this message translates to:
@@ -1942,7 +1996,7 @@ abstract class AppLocalizations {
   /// No description provided for @updateNow.
   ///
   /// In en, this message translates to:
-  /// **'Update now'**
+  /// **'Download update'**
   String get updateNow;
 
   /// No description provided for @updatePreviewBadge.
@@ -21340,16 +21394,16 @@ class _AppLocalizationsDelegate
 
   @override
   bool isSupported(Locale locale) => <String>[
-        'ar',
-        'de',
-        'en',
-        'es',
-        'fr',
-        'ja',
-        'ko',
-        'pt',
-        'zh',
-      ].contains(locale.languageCode);
+    'ar',
+    'de',
+    'en',
+    'es',
+    'fr',
+    'ja',
+    'ko',
+    'pt',
+    'zh',
+  ].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;

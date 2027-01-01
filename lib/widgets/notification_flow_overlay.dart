@@ -92,6 +92,7 @@ class _NotificationFlowOverlayState
   int _storedCount = 0;
   final _burst = Stopwatch();
   bool _paused = false;
+  final Set<String> _pendingAppUpdateResumeEvents = <String>{};
   Timer? _dwellTimer;
   DateTime? _dwellDeadline;
   Duration? _dwellRemaining;
@@ -105,6 +106,7 @@ class _NotificationFlowOverlayState
   @override
   void initState() {
     super.initState();
+    _paused = WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed;
     WidgetsBinding.instance.addObserver(this);
     NotificationAvoidanceRegistry.instance.addListener(_obstaclesChanged);
     _flight = AnimationController(vsync: this, duration: _flightDuration)
@@ -196,11 +198,23 @@ class _NotificationFlowOverlayState
     if (state == AppLifecycleState.resumed) {
       _paused = false;
       _burst.start();
+      final inbox = ref.read(notificationInboxProvider);
+      final liveUpdateEvents = inbox
+          .where((item) => item.source == NotificationSource.appUpdate)
+          .map((item) => item.identityKey)
+          .toSet();
+      final hasDeferredUpdate =
+          _pendingAppUpdateResumeEvents.any(liveUpdateEvents.contains);
+      _pendingAppUpdateResumeEvents
+        ..retainAll(liveUpdateEvents)
+        ..clear();
       if (_flight.value > 0 && !_flight.isCompleted) {
         _flight.forward();
       } else if (_pendingIsland && !_draggingIsland && !_draggingBall) {
         _pendingIsland = false;
         _openIsland();
+      } else if (hasDeferredUpdate) {
+        _queueIslandReminder();
       } else {
         _resumeDwellTimer();
       }
@@ -944,6 +958,20 @@ class _NotificationFlowOverlayState
       if (next != previous && inbox.isNotEmpty) _openBanner();
     });
     ref.listen(notificationInboxProvider, (previous, next) {
+      final liveUpdateEvents = next
+          .where((item) => item.source == NotificationSource.appUpdate)
+          .map((item) => item.identityKey)
+          .toSet();
+      _pendingAppUpdateResumeEvents.retainAll(liveUpdateEvents);
+      if (_paused) {
+        for (final item in next) {
+          if (item.source == NotificationSource.appUpdate &&
+              !(previous ?? const <NotificationPayload>[])
+                  .any((old) => old.identityKey == item.identityKey)) {
+            _pendingAppUpdateResumeEvents.add(item.identityKey);
+          }
+        }
+      }
       if (!_previewActive &&
           next.isEmpty &&
           (_mode != _OverlayMode.hidden || _morphActive)) {
@@ -1932,20 +1960,21 @@ class _NotificationRow extends ConsumerWidget {
       _ => null,
     };
     final retry = !isPreview &&
-        taskFlowReady &&
-        !flowManaged &&
         !payload.success &&
-        switch (payload.source) {
-          NotificationSource.backgroundTask =>
-            backgroundTask?.status == TaskStatus.failed &&
-                backgroundTask?.type != BackgroundTaskType.chat,
-          NotificationSource.synthesis =>
-            synthesisTask?.status == TaskStatus.failed,
-          NotificationSource.catCatch =>
-            catCatchTask?.status == catcatch.TaskStatus.failed &&
-                catCatchTask?.groupParentId == null,
-          _ => false,
-        };
+        (payload.source == NotificationSource.appUpdate ||
+            (taskFlowReady &&
+                !flowManaged &&
+                switch (payload.source) {
+                  NotificationSource.backgroundTask =>
+                    backgroundTask?.status == TaskStatus.failed &&
+                        backgroundTask?.type != BackgroundTaskType.chat,
+                  NotificationSource.synthesis =>
+                    synthesisTask?.status == TaskStatus.failed,
+                  NotificationSource.catCatch =>
+                    catCatchTask?.status == catcatch.TaskStatus.failed &&
+                        catCatchTask?.groupParentId == null,
+                  _ => false,
+                }));
     void openRetry() {
       switch (payload.source) {
         case NotificationSource.backgroundTask:
@@ -1983,7 +2012,9 @@ class _NotificationRow extends ConsumerWidget {
           onRead();
         case NotificationSource.taskFlow:
         case NotificationSource.conversation:
+        case NotificationSource.appUpdate:
         case NotificationSource.unknown:
+          if (payload.source == NotificationSource.appUpdate) onOpenTask();
           break;
       }
     }
@@ -2007,7 +2038,13 @@ class _NotificationRow extends ConsumerWidget {
                   : onOpenTask,
       child: Text(
         retry
-            ? strings.unifiedTaskRetry
+            ? payload.source == NotificationSource.appUpdate
+                ? payload.type == NotificationType.updateVerificationFailed
+                    ? strings.appUpdateVerificationRetryAction
+                    : strings.appUpdateRetryAction
+                : strings.unifiedTaskRetry
+            : payload.source == NotificationSource.appUpdate
+                ? strings.appUpdateOpenAction
             : payload.source == NotificationSource.conversation
                 ? strings.notificationInboxOpenConversation
                 : result == null
@@ -2065,6 +2102,8 @@ class _NotificationRow extends ConsumerWidget {
                         Text(
                           payload.source == NotificationSource.conversation
                               ? safeConversationTitle
+                              : payload.source == NotificationSource.appUpdate
+                                  ? '${payload.typeLabel} · ${payload.success ? strings.appUpdateReadyStatus : payload.type == NotificationType.updateVerificationFailed ? strings.appUpdateVerificationFailedStatus : strings.appUpdateFailedStatus}'
                               : '${payload.typeLabel} · ${payload.success ? strings.notificationBannerTaskCompletedHeading : strings.notificationBannerTaskFailedHeading}',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,

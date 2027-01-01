@@ -94,6 +94,31 @@ class _ApplicationState extends ConsumerState<Application>
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
   MacOSMenuService? _macOSMenuService;
   bool _desktopQuitConfirmationRegistered = false;
+  bool _updateDialogOpen = false;
+
+  Future<void> _showUpdateDialog() async {
+    if (!mounted || _updateDialogOpen) return;
+    _updateDialogOpen = true;
+    try {
+      ref.read(updateProvider.notifier).keepDownloadInForeground();
+      if (ref.read(notificationInboxProvider).any(
+            (item) => item.source == NotificationSource.appUpdate,
+          )) {
+        await ref
+            .read(notificationInboxProvider.notifier)
+            .removeTarget(NotificationSource.appUpdate, 'app-update');
+      }
+      final context = _navigatorKey.currentContext;
+      if (context == null || !context.mounted) return;
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: true,
+        builder: (_) => const UpdateDialog(),
+      );
+    } finally {
+      _updateDialogOpen = false;
+    }
+  }
 
   @override
   void initState() {
@@ -191,6 +216,7 @@ class _ApplicationState extends ConsumerState<Application>
           NotificationSource.catCatch,
           NotificationSource.taskFlow,
           NotificationSource.conversation,
+          NotificationSource.appUpdate,
         }.contains(target.source) ||
         !_hasNotificationTarget(target)) {
       return false;
@@ -207,6 +233,90 @@ class _ApplicationState extends ConsumerState<Application>
         return;
       }
       try {
+        if (target.source == NotificationSource.appUpdate) {
+          if (target.targetId != 'app-update' || target.eventId == null) {
+            accepted.complete(false);
+            return;
+          }
+          final payload = ref
+              .read(notificationInboxProvider)
+              .where((item) => item.source == target.source)
+              .where((item) => item.eventId == target.eventId)
+              .firstOrNull;
+          if (payload == null) {
+            accepted.complete(false);
+            return;
+          }
+          final typeSuffix = ':${payload.type.name}';
+          if (!payload.eventId.endsWith(typeSuffix)) {
+            accepted.complete(false);
+            return;
+          }
+          final attemptId =
+              payload.eventId.substring(0, payload.eventId.length - typeSuffix.length);
+          final version = payload.typeLabel.replaceFirst(RegExp(r'^v'), '');
+          final notifier = ref.read(updateProvider.notifier);
+          var update = ref.read(updateProvider);
+          if (update.updateAttemptId != null &&
+              update.updateAttemptId != attemptId) {
+            await ref
+                .read(notificationInboxProvider.notifier)
+                .removeEvent(payload.source, payload.eventId);
+            accepted.complete(false);
+            return;
+          }
+          if (payload.type != NotificationType.updateReady &&
+              (update.latestVersion != version || !update.updateAvailable)) {
+            await notifier.checkForUpdate(silent: true, manual: true);
+            update = ref.read(updateProvider);
+            final matchingReleaseIndex = update.availableVersions?.indexWhere(
+                  (release) => release.version == version,
+                ) ??
+                -1;
+            if (matchingReleaseIndex < 0) {
+              await ref
+                  .read(notificationInboxProvider.notifier)
+                  .removeEvent(payload.source, payload.eventId);
+              accepted.complete(false);
+              return;
+            }
+            notifier.selectVersion(matchingReleaseIndex);
+            update = ref.read(updateProvider);
+          }
+          if (update.updateAttemptId != attemptId ||
+              (!update.downloadComplete && update.downloadError == null)) {
+            if (payload.type == NotificationType.updateReady) {
+              final restored = await notifier.restoreCompletedUpdateAttempt(
+                attemptId: attemptId,
+                version: version,
+              );
+              if (!restored) {
+                await ref
+                    .read(notificationInboxProvider.notifier)
+                    .removeEvent(payload.source, payload.eventId);
+                accepted.complete(false);
+                return;
+              }
+            } else if (payload.type == NotificationType.updateFailed ||
+                payload.type == NotificationType.updateVerificationFailed) {
+              notifier.restoreFailedUpdateAttempt(
+                attemptId: attemptId,
+                version: version,
+                verificationFailed:
+                    payload.type == NotificationType.updateVerificationFailed,
+              );
+            }
+            update = ref.read(updateProvider);
+          }
+          if (update.updateAttemptId != attemptId ||
+              (!update.downloadComplete && update.downloadError == null)) {
+            accepted.complete(false);
+            return;
+          }
+          unawaited(_showUpdateDialog());
+          accepted.complete(true);
+          return;
+        }
         if (target.source == NotificationSource.conversation) {
           if (_isConversationVisible(target.targetId)) {
             accepted.complete(true);
@@ -272,7 +382,17 @@ class _ApplicationState extends ConsumerState<Application>
       ref.read(visibleChatConversationIdsProvider).contains(conversationId);
 
   Map<NotificationSource, Set<String>> _notificationTargets() {
+    final update = ref.read(updateProvider);
+    final hasPersistedUpdateEvent = ref
+        .read(notificationInboxProvider)
+        .any((payload) => payload.source == NotificationSource.appUpdate);
+    final updateTargetIds = hasPersistedUpdateEvent ||
+            (update.updateAttemptId != null &&
+                (update.downloadComplete || update.downloadError != null))
+        ? <String>{'app-update'}
+        : <String>{};
     return {
+      NotificationSource.appUpdate: updateTargetIds,
       ...validTaskNotificationTargets(
         flowExecutions: ref.read(taskFlowExecutionsProvider),
         backgroundTasks: ref.read(backgroundTasksProvider),
@@ -580,29 +700,32 @@ class _ApplicationState extends ConsumerState<Application>
     // Load persisted pre-release preference before checking
     await notifier.loadAcceptPreRelease();
 
-    // 在 HTTP 请求之前捕获 Navigator context，
-    // 确保异步等待后 context 仍然有效。
-    final navigatorContext = _navigatorKey.currentContext;
-
     // 直接请求 GitHub API 检查最新版本
     // silent=false 表示有更新时必须弹窗通知用户
-    await notifier.checkForUpdate(silent: false);
+    await notifier.checkForUpdate(silent: false, manual: false);
 
     // 如果发现有新版本，弹出更新面板
-    if (mounted && navigatorContext != null && navigatorContext.mounted) {
+    if (mounted) {
       final state = ref.read(updateProvider);
       if (state.updateAvailable) {
-        showDialog(
-          context: navigatorContext,
-          barrierDismissible: true,
-          builder: (context) => const UpdateDialog(),
-        );
+        unawaited(_showUpdateDialog());
       }
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(updateProvider, (previous, next) {
+      final oldAttempt = previous?.updateAttemptId;
+      final newAttempt = next.updateAttemptId;
+      if (newAttempt != null && oldAttempt != newAttempt) {
+        unawaited(
+          ref
+              .read(notificationInboxProvider.notifier)
+              .removeTarget(NotificationSource.appUpdate, 'app-update'),
+        );
+      }
+    });
     ref.listen(taskNotificationTargetsReadyProvider, (_, ready) {
       if (!ready) return;
       _retainNotificationTargets();

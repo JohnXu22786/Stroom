@@ -1105,6 +1105,34 @@ class AppLocalizationsPt extends AppLocalizations {
   String get updateDownloadComplete => 'Download concluído';
 
   @override
+  String get appUpdateReadyTitle => 'Atualização pronta';
+
+  @override
+  String get appUpdateFailedTitle => 'Falha ao baixar a atualização';
+
+  @override
+  String get appUpdateVerificationFailedTitle =>
+      'Falha na verificação da atualização';
+
+  @override
+  String get appUpdateVerificationRetryAction => 'Baixar novamente';
+
+  @override
+  String get appUpdateVerificationFailedStatus => 'Falha na verificação';
+
+  @override
+  String get appUpdateOpenAction => 'Ver atualização';
+
+  @override
+  String get appUpdateRetryAction => 'Tentar baixar novamente';
+
+  @override
+  String get appUpdateReadyStatus => 'Pronta para instalar';
+
+  @override
+  String get appUpdateFailedStatus => 'Falha no download';
+
+  @override
   String get updateClose => 'Fechar';
 
   @override
@@ -1126,7 +1154,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get updateOpenBrowser => 'Baixar pelo navegador';
 
   @override
-  String get updateNow => 'Atualizar agora';
+  String get updateNow => 'Baixar atualização';
 
   @override
   String get updatePreviewBadge => 'Pré-lançamento';
@@ -14106,6 +14134,34 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get updateDownloadComplete => 'Download concluído';
 
   @override
+  String get appUpdateReadyTitle => 'Atualização pronta';
+
+  @override
+  String get appUpdateFailedTitle => 'Falha ao baixar a atualização';
+
+  @override
+  String get appUpdateVerificationFailedTitle =>
+      'Falha na verificação da atualização';
+
+  @override
+  String get appUpdateVerificationRetryAction => 'Baixar novamente';
+
+  @override
+  String get appUpdateVerificationFailedStatus => 'Falha na verificação';
+
+  @override
+  String get appUpdateOpenAction => 'Ver atualização';
+
+  @override
+  String get appUpdateRetryAction => 'Tentar baixar novamente';
+
+  @override
+  String get appUpdateReadyStatus => 'Pronta para instalar';
+
+  @override
+  String get appUpdateFailedStatus => 'Falha no download';
+
+  @override
   String get updateClose => 'Fechar';
 
   @override
@@ -14127,7 +14183,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get updateOpenBrowser => 'Baixar pelo navegador';
 
   @override
-  String get updateNow => 'Atualizar agora';
+  String get updateNow => 'Baixar atualização';
 
   @override
   String get updatePreviewBadge => 'Pré-lançamento';

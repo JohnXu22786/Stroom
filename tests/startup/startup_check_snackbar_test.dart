@@ -18,7 +18,7 @@ class _PendingUpdateNotifier extends UpdateNotifier {
   final Completer<void> check = Completer<void>();
 
   @override
-  Future<void> checkForUpdate({bool silent = false}) async {
+  Future<void> checkForUpdate({bool silent = false, bool manual = true}) async {
     state = state.copyWith(isChecking: true);
     await check.future;
     state = result;

@@ -1121,6 +1121,33 @@ class AppLocalizationsAr extends AppLocalizations {
   String get updateDownloadComplete => 'اكتمل التنزيل';
 
   @override
+  String get appUpdateReadyTitle => 'التحديث جاهز';
+
+  @override
+  String get appUpdateFailedTitle => 'فشل تنزيل التحديث';
+
+  @override
+  String get appUpdateVerificationFailedTitle => 'فشل التحقق من التحديث';
+
+  @override
+  String get appUpdateVerificationRetryAction => 'إعادة التنزيل';
+
+  @override
+  String get appUpdateVerificationFailedStatus => 'فشل التحقق';
+
+  @override
+  String get appUpdateOpenAction => 'عرض التحديث';
+
+  @override
+  String get appUpdateRetryAction => 'إعادة محاولة التنزيل';
+
+  @override
+  String get appUpdateReadyStatus => 'جاهز للتثبيت';
+
+  @override
+  String get appUpdateFailedStatus => 'فشل التنزيل';
+
+  @override
   String get updateClose => 'إغلاق';
 
   @override
@@ -1142,7 +1169,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get updateOpenBrowser => 'التنزيل في المتصفح';
 
   @override
-  String get updateNow => 'التحديث الآن';
+  String get updateNow => 'تنزيل التحديث';
 
   @override
   String get updatePreviewBadge => 'معاينة';
@@ -14064,6 +14091,33 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   String get updateDownloadComplete => 'اكتمل التنزيل';
 
   @override
+  String get appUpdateReadyTitle => 'التحديث جاهز';
+
+  @override
+  String get appUpdateFailedTitle => 'فشل تنزيل التحديث';
+
+  @override
+  String get appUpdateVerificationFailedTitle => 'فشل التحقق من التحديث';
+
+  @override
+  String get appUpdateVerificationRetryAction => 'إعادة التنزيل';
+
+  @override
+  String get appUpdateVerificationFailedStatus => 'فشل التحقق';
+
+  @override
+  String get appUpdateOpenAction => 'عرض التحديث';
+
+  @override
+  String get appUpdateRetryAction => 'إعادة محاولة التنزيل';
+
+  @override
+  String get appUpdateReadyStatus => 'جاهز للتثبيت';
+
+  @override
+  String get appUpdateFailedStatus => 'فشل التنزيل';
+
+  @override
   String get updateClose => 'إغلاق';
 
   @override
@@ -14085,7 +14139,7 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   String get updateOpenBrowser => 'التنزيل في المتصفح';
 
   @override
-  String get updateNow => 'التحديث الآن';
+  String get updateNow => 'تنزيل التحديث';
 
   @override
   String get updatePreviewBadge => 'معاينة';

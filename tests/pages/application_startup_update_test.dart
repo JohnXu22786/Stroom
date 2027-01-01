@@ -166,6 +166,103 @@ void main() {
   });
 
   group('Application - Startup Update Check', () {
+    testWidgets('background update becomes an actionable island notice on resume',
+        (tester) async {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await _pumpThroughStartup(
+        tester,
+        dio: _createMockDio(_githubRelease('v0.2.13')),
+        extraPrefs: {
+          'in_app_notifications_enabled': true,
+          'notifications_enabled': true,
+        },
+      );
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(MaterialApp)),
+      );
+      container.read(taskNotificationTargetsReadyProvider.notifier).state = true;
+      const attemptId = 'background-attempt';
+      container.read(updateProvider.notifier).state = const UpdateState(
+        updateAvailable: true,
+        latestVersion: '0.2.14',
+        downloadComplete: true,
+        updateAttemptId: attemptId,
+      );
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await NotificationService().updateReady(
+        attemptId: attemptId,
+        version: '0.2.14',
+        isAttemptCurrent: () =>
+            container.read(updateProvider).updateAttemptId == attemptId,
+      );
+      await tester.pump();
+      expect(container.read(notificationInboxProvider), hasLength(1));
+      expect(container.read(notificationAnnouncementProvider), 0);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump(const Duration(milliseconds: 700));
+      final payload = container.read(notificationInboxProvider).single;
+      expect(find.text('更新已就绪'), findsAtLeastNWidgets(1));
+      final opening = NotificationService().resolveNotificationTarget(
+        NotificationTapTarget(
+          source: NotificationSource.appUpdate,
+          targetId: payload.targetId,
+          eventId: payload.eventId,
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(await opening, isTrue);
+      await tester.pump();
+      expect(find.text('更新已就绪'), findsAtLeastNWidgets(1));
+      expect(find.text('打开安装包'), findsOneWidget);
+    });
+
+    testWidgets('persisted update failure remains actionable after cold start',
+        (tester) async {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await _pumpThroughStartup(
+        tester,
+        dio: _createMockDio(_githubRelease('v0.2.13')),
+      );
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(MaterialApp)),
+      );
+      container.read(taskNotificationTargetsReadyProvider.notifier).state = true;
+      container.read(updateProvider.notifier).state = const UpdateState(
+        updateAvailable: true,
+        latestVersion: '0.2.14',
+        downloadUrl: 'https://example.com/v0.2.14/update.zip',
+      );
+      final payload = NotificationPayload(
+        eventId: 'cold-attempt:updateFailed',
+        targetId: 'app-update',
+        source: NotificationSource.appUpdate,
+        type: NotificationType.updateFailed,
+        title: '更新下载失败',
+        typeLabel: 'v0.2.14',
+        createdAt: DateTime.now(),
+      );
+      await container.read(notificationInboxProvider.notifier).add(payload);
+      await tester.pump();
+
+      final opening = NotificationService().resolveNotificationTarget(
+        NotificationTapTarget(
+          source: payload.source,
+          targetId: payload.targetId,
+          eventId: payload.eventId,
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(await opening, isTrue);
+      expect(container.read(updateProvider).updateAttemptId, 'cold-attempt');
+      expect(container.read(updateProvider).downloadError, isNotNull);
+      await tester.pump();
+      expect(find.text('更新下载失败'), findsAtLeastNWidgets(1));
+      expect(find.text('重试下载'), findsOneWidget);
+    });
+
     testWidgets('conversation notification opens and tracks the matching chat',
         (tester) async {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
@@ -331,9 +428,9 @@ void main() {
       await _pumpThroughStartup(tester, dio: dio);
 
       // The update dialog should appear
-      expect(find.text('发现新版本'), findsOneWidget);
-      expect(find.text('最新版本: 0.2.14'), findsOneWidget);
-      expect(find.text('立即更新'), findsOneWidget);
+      expect(find.text('发现新版本'), findsAtLeastNWidgets(1));
+      expect(find.text('v0.5.7 → v0.2.14'), findsOneWidget);
+      expect(find.text('下载更新'), findsOneWidget);
       expect(find.text('跳过此版本'), findsOneWidget);
       expect(find.text('稍后提醒'), findsOneWidget);
     });

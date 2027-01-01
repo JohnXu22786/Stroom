@@ -55,6 +55,8 @@ extension _SettingsPageAboutExt on _SettingsPageState {
   }
 
   Widget _buildAboutMenu(ThemeData theme, UpdateState updateState) {
+    final strings = AppLocalizations.of(context)!;
+    final cs = theme.colorScheme;
     return Column(
       children: [
         if (!kIsWeb) ...[
@@ -66,42 +68,77 @@ extension _SettingsPageAboutExt on _SettingsPageState {
                       height: 24,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Icon(Icons.update, color: Colors.blue),
-              title: AppLocalizations.of(context)!.aboutCheckUpdates,
-              subtitle: updateState.updateAvailable
-                  ? updateState.isDownloading
-                      ? _downloadProgressLabel(updateState)
-                      : updateState.downloadComplete
-                          ? AppLocalizations.of(context)!.updateDownloadComplete
-                          : updateState.downloadError ??
-                              AppLocalizations.of(context)!
-                                  .aboutNewVersionFound(
-                                      updateState.latestVersion!)
-                  : null,
-              trailing: updateState.updateAvailable
-                  ? Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.red,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        AppLocalizations.of(context)!.aboutNewVersion,
-                        style: TextStyle(color: Colors.white, fontSize: 12),
-                      ),
+                  : Icon(Icons.system_update_alt, color: cs.primary),
+              title: strings.aboutCheckUpdates,
+              subtitle: _updateStatusLabel(updateState),
+              trailing: updateState.updateAvailable &&
+                      !updateState.isDownloading &&
+                      !updateState.downloadComplete &&
+                      updateState.downloadError == null
+                  ? Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 96),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: cs.primaryContainer,
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Text(
+                              'v${updateState.latestVersion}',
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: cs.onPrimaryContainer,
+                              ),
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: strings.actionRetry,
+                          visualDensity: VisualDensity.compact,
+                          onPressed: _checkForUpdate,
+                          icon: const Icon(Icons.refresh, size: 19),
+                        ),
+                        const Icon(Icons.chevron_right, size: 20),
+                      ],
                     )
                   : const Icon(Icons.chevron_right),
-              onTap: updateState.isChecking
-                  ? () {}
-                  : updateState.isDownloading ||
-                          updateState.downloadComplete ||
-                          updateState.downloadError != null
-                      ? _showUpdateDialog
-                      : () => _checkForUpdate(),
+              onTap: updateState.isDownloading
+                  ? _showUpdateDialog
+                  : updateState.isChecking
+                      ? () {}
+                      : updateState.updateAvailable ||
+                              updateState.downloadComplete ||
+                              updateState.downloadError != null
+                          ? _showUpdateDialog
+                          : _checkForUpdate,
             ),
+            if (updateState.isDownloading)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(72, 0, 16, 12),
+                child: LinearProgressIndicator(
+                  value: updateState.downloadTotalBytes == null
+                      ? null
+                      : updateState.downloadProgress,
+                  minHeight: 3,
+                ),
+              ),
+            if (updateState.downloadError != null)
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: updateState.downloadError != null
+                      ? _showUpdateDialog
+                      : _checkForUpdate,
+                  icon: const Icon(Icons.refresh, size: 18),
+                  label: Text(strings.actionRetry),
+                ),
+              ),
             _buildListTile(
               leading: Icon(
                 Icons.science,
@@ -113,8 +150,11 @@ extension _SettingsPageAboutExt on _SettingsPageState {
                   AppLocalizations.of(context)!.aboutPreviewUpdatesDescription,
               trailing: Switch(
                 value: updateState.acceptPreRelease,
-                onChanged: (value) {
-                  ref.read(updateProvider.notifier).setAcceptPreRelease(value);
+                onChanged: (value) async {
+                  await ref
+                      .read(updateProvider.notifier)
+                      .setAcceptPreRelease(value);
+                  if (mounted) await _checkForUpdate();
                 },
                 activeThumbColor: Colors.orange,
               ),
@@ -163,6 +203,19 @@ extension _SettingsPageAboutExt on _SettingsPageState {
         ]),
       ],
     );
+  }
+
+  String _updateStatusLabel(UpdateState state) {
+    final strings = AppLocalizations.of(context)!;
+    if (state.isChecking) return strings.aboutCheckingUpdates;
+    if (state.isDownloading) return _downloadProgressLabel(state);
+    if (state.downloadComplete) return strings.updateDownloadComplete;
+    if (state.downloadError != null) return state.downloadError!;
+    if (state.error != null) return strings.aboutUpdateCheckFailed;
+    if (state.updateAvailable && state.latestVersion != null) {
+      return '$appVersion → ${state.latestVersion}';
+    }
+    return appVersion;
   }
 
   int _downloadPercent(double progress) => (progress * 100).toInt();
@@ -284,11 +337,21 @@ extension _SettingsPageAboutExt on _SettingsPageState {
   }
 
   void _showUpdateDialog() {
-    showDialog(
+    if (_updateDialogOpen) return;
+    _updateDialogOpen = true;
+    ref.read(updateProvider.notifier).keepDownloadInForeground();
+    if (ref.read(notificationInboxProvider).any(
+          (item) => item.source == NotificationSource.appUpdate,
+        )) {
+      ref
+          .read(notificationInboxProvider.notifier)
+          .removeTarget(NotificationSource.appUpdate, 'app-update');
+    }
+    showDialog<void>(
       context: context,
       barrierDismissible: true,
       builder: (context) => const UpdateDialog(),
-    );
+    ).whenComplete(() => _updateDialogOpen = false);
   }
 
   void _showLicenseDialog() {

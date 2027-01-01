@@ -1109,6 +1109,33 @@ class AppLocalizationsDe extends AppLocalizations {
   String get updateDownloadComplete => 'Download abgeschlossen';
 
   @override
+  String get appUpdateReadyTitle => 'Update bereit';
+
+  @override
+  String get appUpdateFailedTitle => 'Update-Download fehlgeschlagen';
+
+  @override
+  String get appUpdateVerificationFailedTitle => 'Updateprüfung fehlgeschlagen';
+
+  @override
+  String get appUpdateVerificationRetryAction => 'Erneut herunterladen';
+
+  @override
+  String get appUpdateVerificationFailedStatus => 'Prüfung fehlgeschlagen';
+
+  @override
+  String get appUpdateOpenAction => 'Update ansehen';
+
+  @override
+  String get appUpdateRetryAction => 'Download erneut versuchen';
+
+  @override
+  String get appUpdateReadyStatus => 'Installationsbereit';
+
+  @override
+  String get appUpdateFailedStatus => 'Download fehlgeschlagen';
+
+  @override
   String get updateClose => 'Schließen';
 
   @override
@@ -1130,7 +1157,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get updateOpenBrowser => 'Im Browser herunterladen';
 
   @override
-  String get updateNow => 'Jetzt aktualisieren';
+  String get updateNow => 'Update herunterladen';
 
   @override
   String get updatePreviewBadge => 'Vorabversion';
@@ -1393,8 +1420,7 @@ class AppLocalizationsDe extends AppLocalizations {
       locale: localeName,
       other:
           'Die $count ausgewählten Gespräche löschen? Dies kann nicht rückgängig gemacht werden.',
-      one:
-          'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
+      one: 'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
     );
     return '$_temp0';
   }
@@ -14117,6 +14143,33 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
   String get updateDownloadComplete => 'Download abgeschlossen';
 
   @override
+  String get appUpdateReadyTitle => 'Update bereit';
+
+  @override
+  String get appUpdateFailedTitle => 'Update-Download fehlgeschlagen';
+
+  @override
+  String get appUpdateVerificationFailedTitle => 'Updateprüfung fehlgeschlagen';
+
+  @override
+  String get appUpdateVerificationRetryAction => 'Erneut herunterladen';
+
+  @override
+  String get appUpdateVerificationFailedStatus => 'Prüfung fehlgeschlagen';
+
+  @override
+  String get appUpdateOpenAction => 'Update ansehen';
+
+  @override
+  String get appUpdateRetryAction => 'Download erneut versuchen';
+
+  @override
+  String get appUpdateReadyStatus => 'Installationsbereit';
+
+  @override
+  String get appUpdateFailedStatus => 'Download fehlgeschlagen';
+
+  @override
   String get updateClose => 'Schließen';
 
   @override
@@ -14138,7 +14191,7 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
   String get updateOpenBrowser => 'Im Browser herunterladen';
 
   @override
-  String get updateNow => 'Jetzt aktualisieren';
+  String get updateNow => 'Update herunterladen';
 
   @override
   String get updatePreviewBadge => 'Vorabversion';
@@ -14401,8 +14454,7 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
       locale: localeName,
       other:
           'Die $count ausgewählten Gespräche löschen? Dies kann nicht rückgängig gemacht werden.',
-      one:
-          'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
+      one: 'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
     );
     return '$_temp0';
   }

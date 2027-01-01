@@ -1110,6 +1110,35 @@ class AppLocalizationsFr extends AppLocalizations {
   String get updateDownloadComplete => 'Téléchargement terminé';
 
   @override
+  String get appUpdateReadyTitle => 'Mise à jour prête';
+
+  @override
+  String get appUpdateFailedTitle =>
+      'Échec du téléchargement de la mise à jour';
+
+  @override
+  String get appUpdateVerificationFailedTitle =>
+      'Échec de la vérification de la mise à jour';
+
+  @override
+  String get appUpdateVerificationRetryAction => 'Télécharger à nouveau';
+
+  @override
+  String get appUpdateVerificationFailedStatus => 'Vérification échouée';
+
+  @override
+  String get appUpdateOpenAction => 'Voir la mise à jour';
+
+  @override
+  String get appUpdateRetryAction => 'Réessayer le téléchargement';
+
+  @override
+  String get appUpdateReadyStatus => 'Prête à installer';
+
+  @override
+  String get appUpdateFailedStatus => 'Échec du téléchargement';
+
+  @override
   String get updateClose => 'Fermer';
 
   @override
@@ -1131,7 +1160,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get updateOpenBrowser => 'Télécharger dans le navigateur';
 
   @override
-  String get updateNow => 'Mettre à jour maintenant';
+  String get updateNow => 'Télécharger la mise à jour';
 
   @override
   String get updatePreviewBadge => 'Aperçu';
@@ -14177,6 +14206,35 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
   String get updateDownloadComplete => 'Téléchargement terminé';
 
   @override
+  String get appUpdateReadyTitle => 'Mise à jour prête';
+
+  @override
+  String get appUpdateFailedTitle =>
+      'Échec du téléchargement de la mise à jour';
+
+  @override
+  String get appUpdateVerificationFailedTitle =>
+      'Échec de la vérification de la mise à jour';
+
+  @override
+  String get appUpdateVerificationRetryAction => 'Télécharger à nouveau';
+
+  @override
+  String get appUpdateVerificationFailedStatus => 'Vérification échouée';
+
+  @override
+  String get appUpdateOpenAction => 'Voir la mise à jour';
+
+  @override
+  String get appUpdateRetryAction => 'Réessayer le téléchargement';
+
+  @override
+  String get appUpdateReadyStatus => 'Prête à installer';
+
+  @override
+  String get appUpdateFailedStatus => 'Échec du téléchargement';
+
+  @override
   String get updateClose => 'Fermer';
 
   @override
@@ -14198,7 +14256,7 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
   String get updateOpenBrowser => 'Télécharger dans le navigateur';
 
   @override
-  String get updateNow => 'Mettre à jour maintenant';
+  String get updateNow => 'Télécharger la mise à jour';
 
   @override
   String get updatePreviewBadge => 'Aperçu';

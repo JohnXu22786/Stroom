@@ -1094,6 +1094,33 @@ class AppLocalizationsEn extends AppLocalizations {
   String get updateDownloadComplete => 'Download complete';
 
   @override
+  String get appUpdateReadyTitle => 'Update ready';
+
+  @override
+  String get appUpdateFailedTitle => 'Update download failed';
+
+  @override
+  String get appUpdateVerificationFailedTitle => 'Update verification failed';
+
+  @override
+  String get appUpdateVerificationRetryAction => 'Download again';
+
+  @override
+  String get appUpdateVerificationFailedStatus => 'Update verification failed';
+
+  @override
+  String get appUpdateOpenAction => 'View update';
+
+  @override
+  String get appUpdateRetryAction => 'Retry download';
+
+  @override
+  String get appUpdateReadyStatus => 'Ready to install';
+
+  @override
+  String get appUpdateFailedStatus => 'Download failed';
+
+  @override
   String get updateClose => 'Close';
 
   @override
@@ -1115,7 +1142,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get updateOpenBrowser => 'Download in browser';
 
   @override
-  String get updateNow => 'Update now';
+  String get updateNow => 'Download update';
 
   @override
   String get updatePreviewBadge => 'Preview';
@@ -13929,6 +13956,15 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   String get updateDownloadComplete => 'Download complete';
 
   @override
+  String get appUpdateVerificationFailedTitle => 'Update verification failed';
+
+  @override
+  String get appUpdateVerificationRetryAction => 'Download again';
+
+  @override
+  String get appUpdateVerificationFailedStatus => 'Update verification failed';
+
+  @override
   String get updateClose => 'Close';
 
   @override
@@ -13950,7 +13986,7 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   String get updateOpenBrowser => 'Download in browser';
 
   @override
-  String get updateNow => 'Update now';
+  String get updateNow => 'Download update';
 
   @override
   String get updatePreviewBadge => 'Preview';

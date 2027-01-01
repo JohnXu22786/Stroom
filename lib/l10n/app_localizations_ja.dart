@@ -1048,6 +1048,33 @@ class AppLocalizationsJa extends AppLocalizations {
   String get updateDownloadComplete => 'ダウンロード完了';
 
   @override
+  String get appUpdateReadyTitle => '更新の準備ができました';
+
+  @override
+  String get appUpdateFailedTitle => '更新のダウンロードに失敗しました';
+
+  @override
+  String get appUpdateVerificationFailedTitle => 'アップデートの検証に失敗しました';
+
+  @override
+  String get appUpdateVerificationRetryAction => '再ダウンロード';
+
+  @override
+  String get appUpdateVerificationFailedStatus => '検証に失敗しました';
+
+  @override
+  String get appUpdateOpenAction => '更新を表示';
+
+  @override
+  String get appUpdateRetryAction => 'ダウンロードを再試行';
+
+  @override
+  String get appUpdateReadyStatus => 'インストールできます';
+
+  @override
+  String get appUpdateFailedStatus => 'ダウンロードに失敗しました';
+
+  @override
   String get updateClose => '閉じる';
 
   @override
@@ -1069,7 +1096,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get updateOpenBrowser => 'ブラウザでダウンロード';
 
   @override
-  String get updateNow => '今すぐアップデートしてください';
+  String get updateNow => '更新をダウンロード';
 
   @override
   String get updatePreviewBadge => 'プレビュー';
@@ -13563,6 +13590,33 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get updateDownloadComplete => 'ダウンロード完了';
 
   @override
+  String get appUpdateReadyTitle => '更新の準備ができました';
+
+  @override
+  String get appUpdateFailedTitle => '更新のダウンロードに失敗しました';
+
+  @override
+  String get appUpdateVerificationFailedTitle => 'アップデートの検証に失敗しました';
+
+  @override
+  String get appUpdateVerificationRetryAction => '再ダウンロード';
+
+  @override
+  String get appUpdateVerificationFailedStatus => '検証に失敗しました';
+
+  @override
+  String get appUpdateOpenAction => '更新を表示';
+
+  @override
+  String get appUpdateRetryAction => 'ダウンロードを再試行';
+
+  @override
+  String get appUpdateReadyStatus => 'インストールできます';
+
+  @override
+  String get appUpdateFailedStatus => 'ダウンロードに失敗しました';
+
+  @override
   String get updateClose => '閉じる';
 
   @override
@@ -13584,7 +13638,7 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get updateOpenBrowser => 'ブラウザでダウンロード';
 
   @override
-  String get updateNow => '今すぐアップデートしてください';
+  String get updateNow => '更新をダウンロード';
 
   @override
   String get updatePreviewBadge => 'プレビュー';

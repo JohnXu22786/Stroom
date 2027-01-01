@@ -71,7 +71,7 @@ class _FixedErrorUpdateNotifier extends UpdateNotifier {
   }
 
   @override
-  Future<void> checkForUpdate({bool silent = false}) async {}
+  Future<void> checkForUpdate({bool silent = false, bool manual = true}) async {}
 }
 
 class _BlockingInitialPrefsReadStore extends InMemorySharedPreferencesStore {
@@ -806,8 +806,10 @@ void main() {
         updateNotifier: notifier,
       ),
     );
-    await tester.pumpAndSettle();
-    await _scrollSettingsToEnd(tester);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.drag(find.byType(ListView).first, const Offset(0, -10000));
+    await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('Downloading update… 1.0 KB'), findsOneWidget);
     notifier.state = notifier.state.copyWith(downloadTotalBytes: 2048);
@@ -845,7 +847,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await _scrollSettingsToEnd(tester);
+    await tester.drag(find.byType(ListView).first, const Offset(0, -10000));
+    await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('Download failed: no network'), findsOneWidget);
     await tester.tap(find.text('Check for Updates'));

@@ -308,7 +308,7 @@
   "updateSkipVersion": "Skip this version",
   "updateRemindLater": "Remind me later",
   "updateOpenBrowser": "Download in browser",
-  "updateNow": "Update now",
+  "updateNow": "Download update",
   "updatePreviewBadge": "Preview",
   "updateLatestBadge": "Latest",
   "updateSelectVersion": "Select version",
@@ -7446,4 +7446,8 @@
   "notificationSystemTypeConversation": "Conversation",
   "notificationSystemTypeUnknown": "Task",
   "notificationTaskFlowInterrupted": "This flow was interrupted and needs manual recovery."
+,
+  "appUpdateVerificationFailedTitle": "Update verification failed",
+  "appUpdateVerificationRetryAction": "Download again",
+  "appUpdateVerificationFailedStatus": "Update verification failed"
 }
