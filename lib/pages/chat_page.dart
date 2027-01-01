@@ -101,6 +101,7 @@ import '../services/app_log_service.dart';
 import '../services/chat_adapter.dart';
 import '../services/skill_tool_service.dart';
 import '../services/assistant_tool_policy.dart';
+import '../services/assistant_update_service.dart';
 import '../services/capability_permissions.dart';
 import '../providers/capability_permissions_provider.dart';
 import '../providers/conversation_provider.dart';

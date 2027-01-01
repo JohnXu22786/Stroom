@@ -48,11 +48,17 @@ class AssistantEntryUpdate {
       mounted &&
       ref.read(assistantProvider).any((item) => identical(item, assistant));
 
-  Future<void> check(Assistant assistant) async {
+  Future<void> check(Assistant assistant, {bool manual = false}) async {
     try {
+      if (!AssistantUpdateService.shouldCheckOnOpen(assistant, manual: manual)) {
+        return;
+      }
       if (assistant.pendingOfficialPrompt != null &&
           assistant.pendingOfficialVersion != null) {
         final isZh = Localizations.localeOf(context).languageCode == 'zh';
+        final pendingSkills = assistant.pendingOfficialSkills;
+        final pendingSkillsChanged = pendingSkills != null &&
+            AssistantUpdateService.skillsChanged(assistant.skills, pendingSkills);
         final applyPending = await showDialog<bool>(
           context: context,
           builder: (dialogContext) => AlertDialog(
@@ -75,6 +81,18 @@ class AssistantEntryUpdate {
                   SelectableText(
                     '--- ${isZh ? '本地' : 'Local'} ---\n${assistant.prompt}\n\n+++ ${isZh ? '来源' : 'Source'} +++\n${assistant.pendingOfficialPrompt}',
                   ),
+                  if (pendingSkillsChanged) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      isZh
+                          ? '助手技能已更改，请审阅差异后再更新。'
+                          : 'Assistant skills changed. Review the differences before applying the update.',
+                    ),
+                    const SizedBox(height: 8),
+                    SelectableText(
+                      '--- ${isZh ? '本地技能' : 'Local skills'} ---\n${assistant.skills.map((skill) => '${skill.name}\n${skill.description}\n${skill.body}').join('\n\n')}\n\n+++ ${isZh ? '来源技能' : 'Source skills'} +++\n${pendingSkills.map((skill) => '${skill.name}\n${skill.description}\n${skill.body}').join('\n\n')}',
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -97,7 +115,10 @@ class AssistantEntryUpdate {
             assistantId: assistant.officialCatalogId ??
                 assistant.remoteAssistantId ??
                 assistant.id,
-            prompt: prompt,
+            prompt: AssistantUpdateService.safetyReviewContent(
+              prompt,
+              pendingSkills,
+            ),
             settings: assistant.settings.toMap(),
           );
           if (!approved || !_unchanged(assistant)) return;
@@ -117,74 +138,99 @@ class AssistantEntryUpdate {
       }
       if (!_unchanged(assistant)) return;
       final promptEdited = AssistantUpdateService.promptWasEdited(assistant);
-      final officialVersionIsHigher = assistant.official &&
+      final promptChanged =
+          promptEdited || update.definition.prompt != assistant.prompt;
+      final skillsChanged = AssistantUpdateService.skillsChanged(
+        assistant.skills,
+        update.definition.skills,
+      );
+      final officialVersionIsHigher =
+          assistant.official &&
           AssistantUpdateService.isHigherVersion(
             assistant.remoteVersion,
             update.definition.version,
           );
-      final shouldAutoApply = assistant.official
-          ? officialVersionIsHigher
-          : assistant.remoteUpdatePolicy == 'automatic';
-      if (shouldAutoApply && !promptEdited) {
+      if (AssistantUpdateService.shouldAutoApply(
+        assistant: assistant,
+        officialVersionIsHigher: officialVersionIsHigher,
+        promptEdited: promptEdited,
+        promptChanged: promptChanged,
+        skillsChanged: skillsChanged,
+        manual: manual,
+      )) {
         await _applyRemoteUpdate(assistant, update);
-      } else {
-        final isZh = Localizations.localeOf(context).languageCode == 'zh';
-        final apply = await showDialog<bool>(
-          context: context,
-          builder: (dialogContext) => AlertDialog(
-            title: ConstrainedText(
-              isZh ? '助手有更新' : 'Assistant update available',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            content: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    isZh
-                        ? '${assistant.name} 有新版本 ${update.definition.version}。现在查看并更新吗？'
-                        : '${assistant.name} has version ${update.definition.version}. Review and update now?',
-                  ),
-                  if (promptEdited) ...[
-                    const SizedBox(height: 12),
+        return;
+      }
+      final isZh = Localizations.localeOf(context).languageCode == 'zh';
+      final apply = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: ConstrainedText(
+            isZh ? '助手有更新' : 'Assistant update available',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  isZh
+                      ? '${assistant.name} 有新版本 ${update.definition.version}。现在查看并更新吗？'
+                      : '${assistant.name} has version ${update.definition.version}. Review and update now?',
+                ),
+                if (promptChanged || skillsChanged) ...[
+                  const SizedBox(height: 12),
+                  if (promptChanged) ...[
                     Text(
                       isZh
-                          ? '检测到本地提示词编辑；请先审阅差异。'
-                          : 'Local prompt edits were detected. Review the prompt diff before applying.',
+                          ? '提示词已更改，请审阅差异后再更新。'
+                          : 'The prompt changed. Review the differences before applying the update.',
                     ),
                     const SizedBox(height: 8),
                     SelectableText(
                       '--- ${isZh ? '本地' : 'Local'} ---\n${assistant.prompt}\n\n+++ ${isZh ? '来源' : 'Source'} +++\n${update.definition.prompt}',
                     ),
                   ],
+                  if (skillsChanged) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      isZh
+                          ? '助手技能已更改，请审阅差异后再更新。'
+                          : 'Assistant skills changed. Review the differences before applying the update.',
+                    ),
+                    const SizedBox(height: 8),
+                    SelectableText(
+                      '--- ${isZh ? '本地技能' : 'Local skills'} ---\n${assistant.skills.map((skill) => '${skill.name}\n${skill.description}\n${skill.body}').join('\n\n')}\n\n+++ ${isZh ? '来源技能' : 'Source skills'} +++\n${update.definition.skills.map((skill) => '${skill.name}\n${skill.description}\n${skill.body}').join('\n\n')}',
+                    ),
+                  ],
                 ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: ConstrainedText(
+                isZh ? '稍后' : 'Later',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(false),
-                child: ConstrainedText(
-                  isZh ? '稍后' : 'Later',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: ConstrainedText(
+                isZh ? '更新' : 'Update',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
-              FilledButton(
-                onPressed: () => Navigator.of(dialogContext).pop(true),
-                child: ConstrainedText(
-                  isZh ? '更新' : 'Update',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-        );
-        if (apply == true && mounted) {
-          await _applyRemoteUpdate(assistant, update);
-        }
+            ),
+          ],
+        ),
+      );
+      if (apply == true && mounted) {
+        await _applyRemoteUpdate(assistant, update);
       }
     } catch (error) {
       if (mounted) {
@@ -208,7 +254,10 @@ class AssistantEntryUpdate {
     final approved = await _reviewPromptIfRequired(
       assistant,
       assistantId: definition.id,
-      prompt: definition.prompt,
+      prompt: AssistantUpdateService.safetyReviewContent(
+        definition.prompt,
+        definition.skills,
+      ),
       settings: assistant.settings.toMap(),
     );
     if (!approved || !_unchanged(assistant)) return;

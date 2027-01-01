@@ -13026,6 +13026,24 @@ class AppLocalizationsKo extends AppLocalizations {
   String get assistantImportAutomaticUpdatesHint => '가져온 어시스턴트의 업데이트를 확인합니다.';
 
   @override
+  String get assistantUpdateSubscription => '이 어시스턴트 업데이트 구독';
+
+  @override
+  String get assistantCheckForUpdates => '업데이트 확인';
+
+  @override
+  String get assistantRestorePreviousVersion => '이전 버전 복원';
+
+  @override
+  String get assistantUpdatePreferenceSaveFailed => '업데이트 설정을 저장할 수 없습니다';
+
+  @override
+  String get assistantRestoreSaveFailed => '이전 버전 복원을 저장할 수 없습니다';
+
+  @override
+  String get assistantPreviousVersionRestored => '이전 버전을 복원했습니다';
+
+  @override
   String get assistantImportSafetyReview => '안전성 검토';
 
   @override
@@ -26176,6 +26194,24 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get assistantImportAutomaticUpdatesHint => '가져온 어시스턴트의 업데이트를 확인합니다.';
+
+  @override
+  String get assistantUpdateSubscription => '이 어시스턴트 업데이트 구독';
+
+  @override
+  String get assistantCheckForUpdates => '업데이트 확인';
+
+  @override
+  String get assistantRestorePreviousVersion => '이전 버전 복원';
+
+  @override
+  String get assistantUpdatePreferenceSaveFailed => '업데이트 설정을 저장할 수 없습니다';
+
+  @override
+  String get assistantRestoreSaveFailed => '이전 버전 복원을 저장할 수 없습니다';
+
+  @override
+  String get assistantPreviousVersionRestored => '이전 버전을 복원했습니다';
 
   @override
   String get assistantImportSafetyReview => '안전성 검토';

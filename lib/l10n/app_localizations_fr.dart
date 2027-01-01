@@ -13661,6 +13661,28 @@ class AppLocalizationsFr extends AppLocalizations {
       'Vérifier les mises à jour des assistants importés.';
 
   @override
+  String get assistantUpdateSubscription =>
+      'S’abonner aux mises à jour de cet assistant';
+
+  @override
+  String get assistantCheckForUpdates => 'Rechercher des mises à jour';
+
+  @override
+  String get assistantRestorePreviousVersion =>
+      'Restaurer la version précédente';
+
+  @override
+  String get assistantUpdatePreferenceSaveFailed =>
+      'Impossible d’enregistrer la préférence de mise à jour';
+
+  @override
+  String get assistantRestoreSaveFailed =>
+      'Impossible d’enregistrer la restauration de la version précédente';
+
+  @override
+  String get assistantPreviousVersionRestored => 'Version précédente restaurée';
+
+  @override
   String get assistantImportSafetyReview => 'Examen de sécurité';
 
   @override
@@ -27446,6 +27468,28 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
   @override
   String get assistantImportAutomaticUpdatesHint =>
       'Vérifier les mises à jour des assistants importés.';
+
+  @override
+  String get assistantUpdateSubscription =>
+      'S’abonner aux mises à jour de cet assistant';
+
+  @override
+  String get assistantCheckForUpdates => 'Rechercher des mises à jour';
+
+  @override
+  String get assistantRestorePreviousVersion =>
+      'Restaurer la version précédente';
+
+  @override
+  String get assistantUpdatePreferenceSaveFailed =>
+      'Impossible d’enregistrer la préférence de mise à jour';
+
+  @override
+  String get assistantRestoreSaveFailed =>
+      'Impossible d’enregistrer la restauration de la version précédente';
+
+  @override
+  String get assistantPreviousVersionRestored => 'Version précédente restaurée';
 
   @override
   String get assistantImportSafetyReview => 'Examen de sécurité';

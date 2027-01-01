@@ -13425,6 +13425,26 @@ class AppLocalizationsEn extends AppLocalizations {
       'Check for updates to imported assistants.';
 
   @override
+  String get assistantUpdateSubscription => 'Subscribe to assistant updates';
+
+  @override
+  String get assistantCheckForUpdates => 'Check for updates';
+
+  @override
+  String get assistantRestorePreviousVersion => 'Restore previous version';
+
+  @override
+  String get assistantUpdatePreferenceSaveFailed =>
+      'Could not save update preference';
+
+  @override
+  String get assistantRestoreSaveFailed =>
+      'Could not save the restored assistant version';
+
+  @override
+  String get assistantPreviousVersionRestored => 'Previous version restored';
+
+  @override
   String get assistantImportSafetyReview => 'Safety review';
 
   @override
