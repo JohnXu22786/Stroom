@@ -13,7 +13,6 @@ import '../providers/provider_config.dart';
 import '../services/assistant_catalog_service.dart';
 import '../services/assistant_prompt_safety_review.dart';
 import '../services/assistant_update_service.dart';
-import '../services/assistant_tool_policy.dart';
 import '../widgets/llm/assistant_avatar.dart';
 import '../widgets/search_panel.dart';
 import '../widgets/topic_item.dart';
@@ -206,24 +205,16 @@ class AssistantEntryUpdate {
     DownloadedRemoteAssistant update,
   ) async {
     final definition = update.definition;
-    final requestedTools = definition.defaultToolNames;
-    final supportedTools = supportedAssistantToolNames(
-      ref.read(providerEntriesProvider),
-    );
-    if (requestedTools != null && !supportedTools.containsAll(requestedTools)) {
-      throw FormatException('Update contains unsupported Stroom tool names.');
-    }
     final approved = await _reviewPromptIfRequired(
       assistant,
       assistantId: definition.id,
       prompt: definition.prompt,
-      settings: definition.settings.toMap(),
+      settings: assistant.settings.toMap(),
     );
     if (!approved || !_unchanged(assistant)) return;
 
     final replacement = AssistantUpdateService.replacementFromDefinition(
       definition,
-      resolvedModel: null,
     );
     final saved =
         await ref.read(assistantProvider.notifier).updateRemoteAssistant(

@@ -26,6 +26,7 @@ class RemoteAssistantDefinition {
   final Set<String>? defaultToolNames;
   final Map<String, dynamic> extensions;
   final List<LocalSkill> skills;
+  final Map<String, String> metadata;
 
   const RemoteAssistantDefinition({
     required this.schemaVersion,
@@ -42,9 +43,14 @@ class RemoteAssistantDefinition {
     required this.defaultToolNames,
     required this.extensions,
     required this.skills,
+    required this.metadata,
   });
 
-  factory RemoteAssistantDefinition.parse(String source, {String? format}) {
+  factory RemoteAssistantDefinition.parse(
+    String source, {
+    String? format,
+    String? sourceKey,
+  }) {
     final parsed = _parseAssistantSource(source, format: format);
     final allowed = <String>{
       'schemaVersion',
@@ -61,6 +67,11 @@ class RemoteAssistantDefinition {
       'defaultToolNames',
       'extensions',
       'skills',
+      'author',
+      'homepage',
+      'license',
+      'language',
+      'changelog',
     };
     _rejectUnknownKeys(parsed, allowed, 'assistant');
 
@@ -80,7 +91,7 @@ class RemoteAssistantDefinition {
     _validateSettings(settingsMap);
     final defaultToolNames = _optionalStringSet(parsed, 'defaultToolNames');
     final extensions = _optionalMap(parsed, 'extensions') ?? const {};
-    final skills = _optionalSkills(parsed['skills'], id);
+    final skills = _optionalSkills(parsed['skills'], id, sourceKey: sourceKey);
 
     return RemoteAssistantDefinition(
       schemaVersion: schemaVersion,
@@ -97,26 +108,20 @@ class RemoteAssistantDefinition {
       defaultToolNames: defaultToolNames,
       extensions: Map<String, dynamic>.from(extensions),
       skills: skills,
+      metadata: _optionalTextMetadata(parsed),
     );
   }
 
-  Assistant toAssistant({
-    required String? defaultModelName,
-    required String? defaultModelId,
-    required String? defaultProviderName,
-    required Set<String>? defaultToolNames,
-  }) =>
+  Assistant toAssistant() =>
       Assistant(
         name: name,
         description: description,
         emoji: emoji,
         prompt: prompt,
-        settings: settings,
+        settings: AssistantSettings.defaults(),
         skills: skills,
-        defaultModelName: defaultModelName,
-        defaultModelId: defaultModelId,
-        defaultProviderName: defaultProviderName,
-        defaultToolNames: defaultToolNames,
+        skillIds: skills.map((skill) => skill.id).toList(),
+        remoteMetadata: metadata,
       );
 }
 
@@ -285,7 +290,11 @@ Map<String, dynamic> _parseAssistantSource(String source, {String? format}) {
   return data;
 }
 
-List<LocalSkill> _optionalSkills(dynamic raw, String assistantId) {
+List<LocalSkill> _optionalSkills(
+  dynamic raw,
+  String assistantId, {
+  String? sourceKey,
+}) {
   if (raw == null) return const [];
   if (raw is! List) throw const FormatException('skills must be an array.');
   final ids = <String>{};
@@ -293,10 +302,7 @@ List<LocalSkill> _optionalSkills(dynamic raw, String assistantId) {
   return raw.map((value) {
     if (value is! Map) throw const FormatException('Each skill must be an object.');
     final skill = Map<String, dynamic>.from(value);
-    _rejectUnknownKeys(skill, {
-      'id', 'name', 'description', 'body', 'author', 'homepage', 'license',
-      'language', 'changelog',
-    }, 'skill');
+    _rejectUnknownKeys(skill, {'id', 'name', 'description', 'body'}, 'skill');
     final id = _requiredString(skill, 'id');
     final name = _requiredString(skill, 'name').trim();
     final description = _optionalString(skill, 'description') ?? '';
@@ -307,22 +313,26 @@ List<LocalSkill> _optionalSkills(dynamic raw, String assistantId) {
         body.length > 100000 || !ids.add(id) || !names.add(name.toLowerCase())) {
       throw const FormatException('Invalid or duplicate assistant skill.');
     }
-    for (final field in const ['author', 'homepage', 'license', 'language', 'changelog']) {
-      if (skill[field] != null && skill[field] is! String) {
-        throw FormatException('skill.$field must be a string.');
-      }
-    }
-    final metadata = <String, String>{};
-    for (final field in const ['author', 'homepage', 'license', 'language', 'changelog']) {
-      if (skill[field] is String) metadata[field] = skill[field] as String;
-    }
     return LocalSkill(
-      id: 'assistant-${sha256.convert(utf8.encode('$assistantId:$id'))}',
+      id: 'assistant-${sha256.convert(utf8.encode('${sourceKey ?? ''}:$assistantId:$id'))}',
       name: name, description: description,
       body: body.replaceAll('\r\n', '\n').replaceAll('\r', '\n'),
-      metadata: metadata,
     );
   }).toList(growable: false);
+}
+
+Map<String, String> _optionalTextMetadata(Map<String, dynamic> source) {
+  final metadata = <String, String>{};
+  for (final field in const [
+    'author', 'homepage', 'license', 'language', 'changelog',
+  ]) {
+    final value = source[field];
+    if (value != null && value is! String) {
+      throw FormatException('$field must be a string.');
+    }
+    if (value is String) metadata[field] = value;
+  }
+  return metadata;
 }
 
 Map<String, dynamic> _decodeStructured(String source) {

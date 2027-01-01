@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/models/assistant.dart';
+import 'package:stroom/models/local_skill.dart';
 import 'package:stroom/models/built_in_prompts.dart';
 import 'package:stroom/pages/assistant/assistant_defaults_tab.dart';
 import 'package:stroom/pages/assistant/assistant_shared.dart'
@@ -20,6 +21,7 @@ import 'package:stroom/pages/assistant_selection_page.dart'
 import 'package:stroom/providers/assistant_provider.dart';
 import 'package:stroom/services/assistant_catalog_service.dart'
     show kDefaultAssistantCatalogUrl;
+import 'package:stroom/services/capability_permissions.dart';
 import 'package:stroom/services/skill_library.dart';
 import 'package:stroom/services/intelligent_ui_skill.dart';
 import 'package:stroom/services/builtin_skills.dart';
@@ -3042,6 +3044,49 @@ void main() {
         reason: '未触碰默认设置 tab 的保存（如仅改名）不得把助手标记为'
             '"已配置默认工具"——否则新话题会从自动启用全部工具变成全部关闭',
       );
+    });
+
+    testWidgets('editing while skills are disabled preserves owner skill IDs', (
+      tester,
+    ) async {
+      // ignore: invalid_use_of_visible_for_testing_member
+      SharedPreferences.setMockInitialValues({});
+      const ownerSkill = LocalSkill(
+        id: 'assistant-source-skill',
+        name: 'Source skill',
+        description: '',
+        body: 'Instructions.',
+      );
+      const ownerSkillId = 'assistant-source-skill';
+      final notifier = AssistantsNotifier();
+      notifier.createAssistant(
+        name: 'Remote assistant',
+        prompt: 'P1',
+        skills: const [ownerSkill],
+        skillIds: const [ownerSkillId],
+      );
+      await CapabilityPermissionStore.instance.write(
+        const CapabilityPermissions(skillsEnabled: false),
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [assistantProvider.overrideWith((ref) => notifier)],
+          child: _localizedAssistantDialogApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byIcon(Icons.more_vert).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('编辑'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'Renamed assistant');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('保存'));
+      await tester.pumpAndSettle();
+
+      expect(notifier.state.single.name, 'Renamed assistant');
+      expect(notifier.state.single.skillIds, [ownerSkill.id]);
     });
 
     testWidgets('⋮ menu 删除 shows confirmation dialog', (tester) async {

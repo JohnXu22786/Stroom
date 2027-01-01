@@ -4,7 +4,6 @@ import 'package:crypto/crypto.dart';
 
 import '../models/assistant.dart';
 import '../models/remote_assistant_catalog.dart';
-import 'chat_adapter.dart' show AvailableModel;
 import 'assistant_catalog_service.dart';
 
 class AssistantUpdateService {
@@ -115,17 +114,8 @@ class AssistantUpdateService {
   }
 
   static Assistant replacementFromDefinition(
-    RemoteAssistantDefinition definition, {
-    required AvailableModel? resolvedModel,
-  }) =>
-      definition.toAssistant(
-        defaultModelName:
-            resolvedModel?.displayName ?? definition.defaultModelName,
-        defaultModelId: resolvedModel?.modelId ?? definition.defaultModelId,
-        defaultProviderName:
-            resolvedModel?.providerName ?? definition.defaultProviderName,
-        defaultToolNames: definition.defaultToolNames,
-      );
+    RemoteAssistantDefinition definition,
+  ) => definition.toAssistant();
 
   static Future<DownloadedRemoteAssistant?> checkForUpdate(
     Assistant assistant, {

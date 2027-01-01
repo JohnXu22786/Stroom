@@ -64,33 +64,35 @@ Be helpful.
         throwsA(isA<FormatException>()),
       );
       final assistant = RemoteAssistantDefinition.parse(_assistantJson())
-          .toAssistant(
-            defaultModelName: null,
-            defaultModelId: null,
-            defaultProviderName: null,
-            defaultToolNames: null,
-          );
+          .toAssistant();
       expect(assistant.skillIds, isEmpty);
     });
 
     test('loads portable text skills into the assistant-owned scope', () async {
       final definition = RemoteAssistantDefinition.parse(
         _assistantJson(
-          extra: '''"skills": [{"id":"teach","name":"Teach","description":"Steps","body":"Explain each step.","author":"A"}]''',
+          settings: '"temperature": 0.2',
+          extra: '''"author":"A","homepage":"https://example.com","license":"MIT","language":"en","changelog":"1.0","defaultModelName":"remote-model","defaultToolNames":[],"skills": [{"id":"teach","name":"Teach","description":"Steps","body":"Explain each step."}]''',
         ),
       );
-      final assistant = definition.toAssistant(
-        defaultModelName: null,
-        defaultModelId: null,
-        defaultProviderName: null,
-        defaultToolNames: null,
-      );
+      final assistant = definition.toAssistant();
       expect(assistant.skills.single.id, startsWith('assistant-'));
       expect(assistant.skills.single.body, 'Explain each step.');
+      expect(assistant.skillIds, [assistant.skills.single.id]);
+      expect(assistant.settings.temperature, 1.0);
+      expect(assistant.defaultModelName, isNull);
+      expect(assistant.defaultToolNames, isNull);
       final restored = Assistant.fromMap(assistant.toMap());
       expect(restored.skills.single.id, assistant.skills.single.id);
       expect(restored.skills.single.body, assistant.skills.single.body);
-      expect(restored.skills.single.metadata['author'], 'A');
+      expect(restored.remoteMetadata['author'], 'A');
+      expect(restored.remoteMetadata, {
+        'author': 'A',
+        'homepage': 'https://example.com',
+        'license': 'MIT',
+        'language': 'en',
+        'changelog': '1.0',
+      });
       expect(
         await SkillToolService.skillById(
           assistant.skills.single.id,
@@ -107,20 +109,34 @@ Be helpful.
           _assistantJson(extra:
               '''"skills": [{"id":"teach","name":"Teach","body":"Explain."}]''')
               .replaceFirst('"stroom.test"', '"$assistantId"'),
-        ).toAssistant(
-          defaultModelName: null,
-          defaultModelId: null,
-          defaultProviderName: null,
-          defaultToolNames: null,
-        );
+        ).toAssistant();
         expect(imported.skills.single.id.length, lessThanOrEqualTo(128));
         expect(Assistant.fromMap(imported.toMap()).skills.single.id,
             imported.skills.single.id);
       }
+      final sourceA = RemoteAssistantDefinition.parse(
+        _assistantJson(extra:
+            '''"skills": [{"id":"teach","name":"Teach","body":"Explain."}]'''),
+        sourceKey: 'https://one.example/catalog.json',
+      ).toAssistant();
+      final sourceB = RemoteAssistantDefinition.parse(
+        _assistantJson(extra:
+            '''"skills": [{"id":"teach","name":"Teach","body":"Explain."}]'''),
+        sourceKey: 'https://two.example/catalog.json',
+      ).toAssistant();
+      expect(sourceA.skills.single.id, isNot(sourceB.skills.single.id));
       expect(
         () => RemoteAssistantDefinition.parse(
           _assistantJson(
             extra: '''"skills": [{"id":"same","name":"One","body":"A"},{"id":"same","name":"Two","body":"B"}]''',
+          ),
+        ),
+        throwsA(isA<FormatException>()),
+      );
+      expect(
+        () => RemoteAssistantDefinition.parse(
+          _assistantJson(
+            extra: '''"skills": [{"id":"teach","name":"Teach","body":"Explain.","author":"Wrong level"}]''',
           ),
         ),
         throwsA(isA<FormatException>()),

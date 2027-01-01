@@ -227,6 +227,8 @@ class Assistant {
   /// shared skill library. IDs are assistant-scoped.
   final List<LocalSkill> skills;
   final List<LocalSkill>? previousRemoteSkills;
+  final List<String>? previousRemoteSkillIds;
+  final Map<String, String>? previousRemoteMetadata;
 
   /// Assistant-specific exceptions persist when global permissions change.
   final Set<String> deniedSkillIds;
@@ -244,6 +246,7 @@ class Assistant {
 
   /// Local fingerprint of the prompt at the last trusted source update.
   final String? remotePromptFingerprint;
+  final Map<String, String> remoteMetadata;
 
   /// Last successfully applied prompt/version, retained for rollback.
   final String? previousPrompt;
@@ -263,6 +266,7 @@ class Assistant {
   final String? pendingOfficialEmoji;
   final String? pendingOfficialSha256;
   final List<LocalSkill>? pendingOfficialSkills;
+  final Map<String, String> pendingOfficialMetadata;
 
   /// Official bundled version the user explicitly rolled back from.
   final String? suppressedOfficialVersion;
@@ -295,6 +299,8 @@ class Assistant {
     this.skillIds = const [],
     this.skills = const [],
     this.previousRemoteSkills,
+    this.previousRemoteSkillIds,
+    this.previousRemoteMetadata,
     this.deniedSkillIds = const {},
     this.deniedToolNames = const {},
     this.deniedMcpServiceIds = const {},
@@ -305,6 +311,7 @@ class Assistant {
     this.remoteFormat,
     this.remoteSha256,
     this.remotePromptFingerprint,
+    this.remoteMetadata = const {},
     this.previousPrompt,
     this.previousRemoteVersion,
     this.previousRemotePromptFingerprint,
@@ -322,6 +329,7 @@ class Assistant {
     this.pendingOfficialEmoji,
     this.pendingOfficialSha256,
     this.pendingOfficialSkills,
+    this.pendingOfficialMetadata = const {},
     this.suppressedOfficialVersion,
     this.remoteUpdatePolicy,
     this.remoteSecurityReview = false,
@@ -357,6 +365,10 @@ class Assistant {
         if (skills.isNotEmpty) 'skills': skills.map((skill) => skill.toMap()).toList(),
         if (previousRemoteSkills != null)
           'previousRemoteSkills': previousRemoteSkills!.map((skill) => skill.toMap()).toList(),
+        if (previousRemoteSkillIds != null)
+          'previousRemoteSkillIds': previousRemoteSkillIds,
+        if (previousRemoteMetadata != null && previousRemoteMetadata!.isNotEmpty)
+          'previousRemoteMetadata': previousRemoteMetadata,
         if (deniedSkillIds.isNotEmpty) 'deniedSkillIds': deniedSkillIds.toList()..sort(),
         if (deniedToolNames.isNotEmpty) 'deniedToolNames': deniedToolNames.toList()..sort(),
         if (deniedMcpServiceIds.isNotEmpty) 'deniedMcpServiceIds': deniedMcpServiceIds.toList()..sort(),
@@ -368,6 +380,7 @@ class Assistant {
         if (remoteSha256 != null) 'remoteSha256': remoteSha256,
         if (remotePromptFingerprint != null)
           'remotePromptFingerprint': remotePromptFingerprint,
+        if (remoteMetadata.isNotEmpty) 'remoteMetadata': remoteMetadata,
         if (previousPrompt != null) 'previousPrompt': previousPrompt,
         if (previousRemoteVersion != null)
           'previousRemoteVersion': previousRemoteVersion,
@@ -401,6 +414,8 @@ class Assistant {
           'pendingOfficialSha256': pendingOfficialSha256,
         if (pendingOfficialSkills != null)
           'pendingOfficialSkills': pendingOfficialSkills!.map((skill) => skill.toMap()).toList(),
+        if (pendingOfficialMetadata.isNotEmpty)
+          'pendingOfficialMetadata': pendingOfficialMetadata,
         if (suppressedOfficialVersion != null)
           'suppressedOfficialVersion': suppressedOfficialVersion,
         if (remoteUpdatePolicy != null)
@@ -455,6 +470,10 @@ class Assistant {
       skillIds: (map['skillIds'] as List?)?.whereType<String>().toList() ?? const [],
       skills: (map['skills'] as List?)?.whereType<Map>().map((skill) => LocalSkill.fromMap(Map<String, Object?>.from(skill))).toList() ?? const [],
       previousRemoteSkills: (map['previousRemoteSkills'] as List?)?.whereType<Map>().map((skill) => LocalSkill.fromMap(Map<String, Object?>.from(skill))).toList(),
+      previousRemoteSkillIds: (map['previousRemoteSkillIds'] as List?)?.whereType<String>().toList(),
+      previousRemoteMetadata: map['previousRemoteMetadata'] is Map
+          ? Map<String, String>.from(map['previousRemoteMetadata'] as Map)
+          : null,
       deniedSkillIds: (map['deniedSkillIds'] as List?)?.whereType<String>().toSet() ?? const {},
       deniedToolNames: (map['deniedToolNames'] as List?)?.whereType<String>().toSet() ?? const {},
       deniedMcpServiceIds: (map['deniedMcpServiceIds'] as List?)?.whereType<String>().toSet() ?? const {},
@@ -465,6 +484,9 @@ class Assistant {
       remoteFormat: map['remoteFormat'] as String?,
       remoteSha256: map['remoteSha256'] as String?,
       remotePromptFingerprint: map['remotePromptFingerprint'] as String?,
+      remoteMetadata: map['remoteMetadata'] is Map
+          ? Map<String, String>.from(map['remoteMetadata'] as Map)
+          : const {},
       previousPrompt: map['previousPrompt'] as String?,
       previousRemoteVersion: map['previousRemoteVersion'] as String?,
       previousRemotePromptFingerprint:
@@ -485,6 +507,9 @@ class Assistant {
       pendingOfficialEmoji: map['pendingOfficialEmoji'] as String?,
       pendingOfficialSha256: map['pendingOfficialSha256'] as String?,
       pendingOfficialSkills: (map['pendingOfficialSkills'] as List?)?.whereType<Map>().map((skill) => LocalSkill.fromMap(Map<String, Object?>.from(skill))).toList(),
+      pendingOfficialMetadata: map['pendingOfficialMetadata'] is Map
+          ? Map<String, String>.from(map['pendingOfficialMetadata'] as Map)
+          : const {},
       suppressedOfficialVersion: map['suppressedOfficialVersion'] as String?,
       remoteUpdatePolicy: map['remoteUpdatePolicy'] as String?,
       remoteSecurityReview: (map['remoteSecurityReview'] as bool?) ?? false,
@@ -522,6 +547,9 @@ class Assistant {
     List<String>? skillIds,
     List<LocalSkill>? skills,
     List<LocalSkill>? previousRemoteSkills,
+    List<String>? previousRemoteSkillIds,
+    Map<String, String>? previousRemoteMetadata,
+    bool clearPreviousRemoteMetadata = false,
     Set<String>? deniedSkillIds,
     Set<String>? deniedToolNames,
     Set<String>? deniedMcpServiceIds,
@@ -537,6 +565,7 @@ class Assistant {
     String? remoteFormat,
     String? remoteSha256,
     String? remotePromptFingerprint,
+    Map<String, String>? remoteMetadata,
     String? previousPrompt,
     String? previousRemoteVersion,
     String? previousRemotePromptFingerprint,
@@ -555,6 +584,7 @@ class Assistant {
     String? pendingOfficialEmoji,
     String? pendingOfficialSha256,
     List<LocalSkill>? pendingOfficialSkills,
+    Map<String, String>? pendingOfficialMetadata,
     String? suppressedOfficialVersion,
     bool clearPendingOfficialUpdate = false,
     bool clearOfficialRollbackSuppression = false,
@@ -590,6 +620,10 @@ class Assistant {
         skillIds: skillIds ?? this.skillIds,
         skills: skills ?? this.skills,
         previousRemoteSkills: previousRemoteSkills ?? this.previousRemoteSkills,
+        previousRemoteSkillIds: previousRemoteSkillIds ?? this.previousRemoteSkillIds,
+        previousRemoteMetadata: clearPreviousRemoteMetadata
+            ? null
+            : previousRemoteMetadata ?? this.previousRemoteMetadata,
         deniedSkillIds: deniedSkillIds ?? this.deniedSkillIds,
         deniedToolNames: deniedToolNames ?? this.deniedToolNames,
         deniedMcpServiceIds: deniedMcpServiceIds ?? this.deniedMcpServiceIds,
@@ -606,6 +640,7 @@ class Assistant {
         remotePromptFingerprint: clearRemotePromptFingerprint
             ? null
             : remotePromptFingerprint ?? this.remotePromptFingerprint,
+        remoteMetadata: remoteMetadata ?? this.remoteMetadata,
         previousPrompt: previousPrompt ?? this.previousPrompt,
         previousRemoteVersion:
             previousRemoteVersion ?? this.previousRemoteVersion,
@@ -643,6 +678,9 @@ class Assistant {
         pendingOfficialSkills: clearPendingOfficialUpdate
             ? null
             : pendingOfficialSkills ?? this.pendingOfficialSkills,
+        pendingOfficialMetadata: clearPendingOfficialUpdate
+            ? const {}
+            : pendingOfficialMetadata ?? this.pendingOfficialMetadata,
         suppressedOfficialVersion: clearOfficialRollbackSuppression
             ? null
             : suppressedOfficialVersion ?? this.suppressedOfficialVersion,

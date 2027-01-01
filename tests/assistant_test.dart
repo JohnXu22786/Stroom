@@ -804,18 +804,22 @@ void main() {
           remoteUpdatePolicy: 'manual',
           remoteSecurityReview: true,
         );
+        notifier.state = [local.copyWith(remoteMetadata: {'author': 'Old'})];
         final definition = RemoteAssistantDefinition.parse('''
         {
           "schemaVersion": 1,
           "id": "remote-assistant",
           "name": "Updated remote assistant",
           "version": "2.0.0",
-          "prompt": "Updated prompt"
+          "prompt": "Updated prompt",
+          "settings": {"temperature": 0.2},
+          "defaultModelName": "remote-model",
+          "defaultToolNames": [],
+          "author": "New"
         }
       ''');
         final replacement = AssistantUpdateService.replacementFromDefinition(
           definition,
-          resolvedModel: null,
         );
 
         await notifier.updateRemoteAssistant(
@@ -835,11 +839,14 @@ void main() {
         expect(updated.defaultModelId, 'gpt-4o');
         expect(updated.defaultProviderName, 'OpenAI');
         expect(updated.defaultToolNames, {'web_search'});
+        expect(updated.settings.temperature, 1.0);
         expect(updated.previousPrompt, 'Old prompt');
         expect(updated.previousRemoteVersion, isNull);
         expect(updated.remoteSha256, 'abc123');
         expect(updated.remoteUpdatePolicy, 'manual');
         expect(updated.remoteSecurityReview, isTrue);
+        expect(updated.remoteMetadata, {'author': 'New'});
+        expect(updated.previousRemoteMetadata, {'author': 'Old'});
 
         expect(await notifier.restoreRemoteAssistant(local.id), isTrue);
         final restored = notifier.state.single;
@@ -851,6 +858,7 @@ void main() {
         expect(restored.remoteFormat, isNull);
         expect(restored.defaultModelId, 'gpt-4o');
         expect(restored.defaultToolNames, {'web_search'});
+        expect(restored.remoteMetadata, {'author': 'Old'});
       },
     );
 
@@ -872,6 +880,8 @@ void main() {
       notifier.state = [
         local.copyWith(
           skills: [oldSkill],
+          skillIds: [],
+          remoteMetadata: {'author': 'Old'},
           official: true,
           pendingOfficialName: 'New name',
           pendingOfficialDescription: 'New description',
@@ -879,6 +889,7 @@ void main() {
           pendingOfficialSha256: 'digest-2',
           pendingOfficialPrompt: 'New prompt',
           pendingOfficialSkills: [newSkill],
+          pendingOfficialMetadata: {'author': 'New'},
           pendingOfficialVersion: '2.0.0',
         ),
       ];
@@ -893,9 +904,15 @@ void main() {
       expect(updated.remoteSha256, 'digest-2');
       expect(updated.pendingOfficialPrompt, isNull);
       expect(updated.skills.single.id, newSkill.id);
+      expect(updated.skillIds, [newSkill.id]);
+      expect(updated.remoteMetadata, {'author': 'New'});
       expect(updated.previousRemoteSkills!.single.id, oldSkill.id);
+      expect(updated.previousRemoteSkillIds, isEmpty);
+      expect(updated.previousRemoteMetadata, {'author': 'Old'});
       expect(await notifier.restoreRemoteAssistant(local.id), isTrue);
       expect(notifier.state.single.skills.single.id, oldSkill.id);
+      expect(notifier.state.single.skillIds, isEmpty);
+      expect(notifier.state.single.remoteMetadata, {'author': 'Old'});
     });
 
     test('bundled update can apply without a published digest', () async {
@@ -967,10 +984,19 @@ void main() {
       const oldSkill = LocalSkill(
         id: 'assistant:source:old', name: 'Old', description: '', body: 'Old body',
       );
+      const disabledSkill = LocalSkill(
+        id: 'assistant:source:disabled', name: 'Disabled', description: '', body: 'Disabled body',
+      );
       const newSkill = LocalSkill(
         id: 'assistant:source:new', name: 'New', description: '', body: 'New body',
       );
-      notifier.state = [local.copyWith(skills: [oldSkill])];
+      notifier.state = [
+        local.copyWith(
+          skills: [oldSkill, disabledSkill],
+          skillIds: [oldSkill.id],
+          remoteMetadata: {'author': 'Old publisher'},
+        ),
+      ];
       expect(
         await notifier.refreshRemoteAssistantSource(
           localId: local.id,
@@ -979,7 +1005,8 @@ void main() {
             description: 'New description',
             emoji: '🧭',
             prompt: 'New prompt',
-            skills: [newSkill],
+            skills: [oldSkill, disabledSkill, newSkill],
+            remoteMetadata: {'author': 'New publisher'},
           ),
           remoteVersion: '2.0.0',
           remoteFileUrl: 'https://example.com/new.md',
@@ -989,6 +1016,10 @@ void main() {
         ),
         isTrue,
       );
+      final refreshed = notifier.state.single;
+      expect(refreshed.remoteMetadata, {'author': 'New publisher'});
+      expect(refreshed.skillIds, [oldSkill.id, newSkill.id]);
+      expect(refreshed.skillIds, isNot(contains(disabledSkill.id)));
       notifier.updateAssistantDefaults(
         id: local.id,
         defaultModelName: 'new local model',
@@ -1005,7 +1036,9 @@ void main() {
       expect(restored.remoteFormat, 'json');
       expect(restored.remoteSha256, 'sha-old');
       expect(restored.remoteExtensions, {'owner': 'old'});
-      expect(restored.skills.single.id, oldSkill.id);
+      expect(restored.skills.map((skill) => skill.id).toList(), [oldSkill.id, disabledSkill.id]);
+      expect(restored.skillIds, [oldSkill.id]);
+      expect(restored.remoteMetadata, {'author': 'Old publisher'});
       expect(restored.defaultModelName, 'new local model');
       expect(
         Assistant.fromMap(restored.toMap()).remoteExtensions,

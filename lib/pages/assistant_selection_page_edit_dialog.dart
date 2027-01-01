@@ -475,6 +475,7 @@ Future<void> showAssistantFullEditDialog(
             skills = [
               ...await SkillLibrary.instance.list(),
               ...BuiltinSkills.listings,
+              ...assistant.skills,
             ];
             permissions = await CapabilityPermissionStore.instance.read();
             skillIdsById = {for (final skill in skills) skill.id: skill};

@@ -10,9 +10,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/app_localizations.dart';
 import '../models/assistant.dart';
+import '../models/local_skill.dart';
 import 'locale_provider.dart';
-import '../services/assistant_catalog_service.dart';
-import '../services/assistant_update_service.dart';
 
 // ============================================================================
 // Provider: selected assistant ID for the current session
@@ -62,6 +61,17 @@ Assistant? resolveAssistantForSend({
   }
   if (sessionAssistant != null) return sessionAssistant;
   return assistants.isEmpty ? null : assistants.first;
+}
+
+List<String> _mergeAssistantSkillIds(Assistant current, Assistant next) {
+  final currentOwned = current.skills.map((skill) => skill.id).toSet();
+  final nextOwned = next.skills.map((skill) => skill.id).toSet();
+  return {
+    ...current.skillIds.where(
+      (id) => !currentOwned.contains(id) || nextOwned.contains(id),
+    ),
+    ...nextOwned.where((id) => !currentOwned.contains(id)),
+  }.toList();
 }
 
 // ============================================================================
@@ -282,6 +292,9 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
     String? defaultModelId,
     String? defaultProviderName,
     Set<String>? defaultToolNames,
+    List<LocalSkill> skills = const [],
+    List<String> skillIds = const [],
+    Map<String, String> remoteMetadata = const {},
     String? modelId,
     String? remoteCatalogUrl,
     String? remoteFileUrl,
@@ -308,6 +321,9 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
       defaultModelId: defaultModelId,
       defaultProviderName: defaultProviderName,
       defaultToolNames: defaultToolNames,
+      skills: skills,
+      skillIds: skillIds,
+      remoteMetadata: remoteMetadata,
       modelId: modelId,
       remoteCatalogUrl: remoteCatalogUrl,
       remoteFileUrl: remoteFileUrl,
@@ -371,6 +387,8 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
       return assistant.copyWith(
         prompt: replacement.prompt,
         skills: replacement.skills,
+        skillIds: _mergeAssistantSkillIds(assistant, replacement),
+        remoteMetadata: replacement.remoteMetadata,
         remoteVersion: remoteVersion,
         remoteFileUrl: remoteFileUrl,
         remoteFormat: remoteFormat,
@@ -385,6 +403,8 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         previousRemoteDescription: assistant.description,
         previousRemoteEmoji: assistant.emoji,
         previousRemoteSkills: assistant.skills,
+        previousRemoteSkillIds: assistant.skillIds,
+        previousRemoteMetadata: assistant.remoteMetadata,
         previousRemoteExtensions: assistant.remoteExtensions,
         clearPreviousRemoteExtensions: assistant.remoteExtensions == null,
         remotePromptFingerprint:
@@ -407,6 +427,14 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
       return assistant.copyWith(
         prompt: assistant.previousPrompt,
         skills: assistant.previousRemoteSkills ?? assistant.skills,
+        skillIds: assistant.previousRemoteSkillIds ??
+            _mergeAssistantSkillIds(
+              assistant,
+              assistant.copyWith(
+                skills: assistant.previousRemoteSkills ?? assistant.skills,
+              ),
+            ),
+        remoteMetadata: assistant.previousRemoteMetadata ?? const {},
         name: assistant.previousRemoteName,
         description: assistant.previousRemoteDescription,
         emoji: assistant.previousRemoteEmoji,
@@ -431,6 +459,8 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         previousRemoteDescription: assistant.description,
         previousRemoteEmoji: assistant.emoji,
         previousRemoteSkills: assistant.skills,
+        previousRemoteSkillIds: assistant.skillIds,
+        previousRemoteMetadata: assistant.remoteMetadata,
         previousRemoteExtensions: assistant.remoteExtensions,
         clearPreviousRemoteExtensions: assistant.remoteExtensions == null,
         remoteExtensions: assistant.previousRemoteExtensions,
@@ -452,6 +482,7 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
       final version = assistant.pendingOfficialVersion;
       final digest = assistant.pendingOfficialSha256;
       final skills = assistant.pendingOfficialSkills;
+      final metadata = assistant.pendingOfficialMetadata;
       if (assistant.id != localId || prompt == null || version == null) {
         return assistant;
       }
@@ -461,8 +492,14 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         emoji: assistant.pendingOfficialEmoji,
         prompt: prompt,
         skills: skills ?? assistant.skills,
+        skillIds: skills == null
+            ? assistant.skillIds
+            : _mergeAssistantSkillIds(assistant, assistant.copyWith(skills: skills)),
+        remoteMetadata: metadata,
         previousPrompt: assistant.prompt,
         previousRemoteSkills: assistant.skills,
+        previousRemoteSkillIds: assistant.skillIds,
+        previousRemoteMetadata: assistant.remoteMetadata,
         previousRemoteVersion: assistant.remoteVersion,
         previousRemotePromptFingerprint: assistant.remotePromptFingerprint,
         previousRemoteSha256: assistant.remoteSha256,
@@ -504,6 +541,8 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         name: replacement.name,
         prompt: replacement.prompt,
         skills: replacement.skills,
+        skillIds: _mergeAssistantSkillIds(assistant, replacement),
+        remoteMetadata: replacement.remoteMetadata,
         emoji: replacement.emoji,
         description: replacement.description,
         remoteVersion: remoteVersion,
@@ -512,6 +551,8 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         remoteSha256: remoteSha256,
         previousPrompt: assistant.prompt,
         previousRemoteSkills: assistant.skills,
+        previousRemoteSkillIds: assistant.skillIds,
+        previousRemoteMetadata: assistant.remoteMetadata,
         previousRemoteVersion: assistant.remoteVersion,
         previousRemotePromptFingerprint: assistant.remotePromptFingerprint,
         previousRemoteSha256: assistant.remoteSha256,
@@ -668,6 +709,8 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         skillIds: a.skillIds,
         skills: a.skills,
         previousRemoteSkills: a.previousRemoteSkills,
+        previousRemoteSkillIds: a.previousRemoteSkillIds,
+        previousRemoteMetadata: a.previousRemoteMetadata,
         deniedSkillIds: a.deniedSkillIds,
         deniedToolNames: a.deniedToolNames,
         deniedMcpServiceIds: a.deniedMcpServiceIds,
@@ -680,6 +723,7 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         remoteFormat: a.remoteFormat,
         remoteSha256: a.remoteSha256,
         remotePromptFingerprint: a.remotePromptFingerprint,
+        remoteMetadata: a.remoteMetadata,
         previousPrompt: a.previousPrompt,
         previousRemoteVersion: a.previousRemoteVersion,
         previousRemotePromptFingerprint: a.previousRemotePromptFingerprint,
@@ -696,6 +740,8 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         pendingOfficialDescription: a.pendingOfficialDescription,
         pendingOfficialEmoji: a.pendingOfficialEmoji,
         pendingOfficialSha256: a.pendingOfficialSha256,
+        pendingOfficialSkills: a.pendingOfficialSkills,
+        pendingOfficialMetadata: a.pendingOfficialMetadata,
         suppressedOfficialVersion: a.suppressedOfficialVersion,
         remoteUpdatePolicy: a.remoteUpdatePolicy,
         remoteSecurityReview: a.remoteSecurityReview,
