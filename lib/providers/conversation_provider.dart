@@ -504,6 +504,9 @@ final activeConversationIdProvider = StateProvider<String?>((ref) => null);
 
 final conversationSearchQueryProvider = StateProvider<String>((ref) => '');
 
+final temporaryConversationClockProvider =
+    Provider<DateTime Function()>((ref) => DateTime.now);
+
 /// 每秒递增一次（只要存在任意未到期临时对话）。仅倒计时胶囊等需要
 /// **周期性刷新**的 UI 监听它，避免按秒重建整个对话列表/聊天页。
 final temporaryCountdownTickProvider = StateProvider<int>((ref) => 0);
@@ -573,7 +576,7 @@ class ConversationsNotifier extends StateNotifier<List<Conversation>> {
   Future<void> checkTemporaryExpiryNow() => _checkTemporaryExpiry();
 
   Future<void> _checkTemporaryExpiry() async {
-    final now = DateTime.now();
+    final now = _ref.read(temporaryConversationClockProvider)();
     final expired = state
         .where(
           (c) =>

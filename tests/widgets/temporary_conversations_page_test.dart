@@ -9,20 +9,21 @@ import 'package:stroom/pages/conversations_page.dart';
 import 'package:stroom/providers/conversation_provider.dart';
 import 'package:stroom/widgets/temporary_countdown_capsule.dart';
 
-Conversation _conv(String id, {bool isTemporary = false}) {
+Conversation _conv(String id, {DateTime? temporaryStart}) {
   return Conversation(
     id: id,
     title: '对话$id',
-    isTemporary: isTemporary,
-    temporaryExpiresAt:
-        isTemporary ? DateTime.now().add(kTemporaryConversationDuration) : null,
+    isTemporary: temporaryStart != null,
+    temporaryExpiresAt: temporaryStart?.add(kTemporaryConversationDuration),
   );
 }
 
-Widget _testApp(List<Conversation> conversations) {
+Widget _testApp(WidgetTester tester, List<Conversation> conversations) {
   SharedPreferences.setMockInitialValues({});
   return ProviderScope(
     overrides: [
+      temporaryConversationClockProvider
+          .overrideWithValue(tester.binding.clock.now),
       conversationsProvider.overrideWith((ref) {
         final notifier = ConversationsNotifier(ref);
         notifier.state = conversations;
@@ -37,8 +38,8 @@ void main() {
   testWidgets(
       'temporary conversation shows countdown capsule and '
       'checked-bubble leading icon', (tester) async {
-    await tester.pumpWidget(_testApp([
-      _conv('temp-1', isTemporary: true),
+    await tester.pumpWidget(_testApp(tester, [
+      _conv('temp-1', temporaryStart: tester.binding.clock.now()),
       _conv('normal-1'),
     ]));
     await tester.pump();
@@ -57,7 +58,8 @@ void main() {
 
   testWidgets('three-dot menu can enable temporary mode on a conversation',
       (tester) async {
-    await tester.pumpWidget(_testApp([_conv('target-1'), _conv('other-1')]));
+    await tester
+        .pumpWidget(_testApp(tester, [_conv('target-1'), _conv('other-1')]));
     await tester.pump();
 
     // 初始无临时对话：无胶囊、无勾选气泡图标。
@@ -77,6 +79,9 @@ void main() {
     expect(find.text('60:00'), findsOneWidget);
     expect(find.byIcon(Icons.mark_chat_read_outlined), findsOneWidget);
     expect(find.byIcon(Icons.drag_handle), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('59:59'), findsOneWidget);
 
     // 卸载页面以释放 notifier 的周期性临时对话计时器。
     await tester.pumpWidget(const SizedBox());

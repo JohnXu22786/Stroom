@@ -193,7 +193,7 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
       final turnOn = !c.isTemporary;
       c.isTemporary = turnOn;
       if (turnOn) {
-        c.resetTemporaryExpiry(DateTime.now());
+        c.resetTemporaryExpiry(_ref.read(temporaryConversationClockProvider)());
       } else {
         c.temporaryExpiresAt = null;
       }

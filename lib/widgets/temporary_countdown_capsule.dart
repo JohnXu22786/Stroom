@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/conversation_provider.dart'
-    show temporaryCountdownTickProvider;
+    show temporaryCountdownTickProvider, temporaryConversationClockProvider;
 
 String formatTemporaryCountdown(Duration remaining) {
   final totalSeconds = remaining <= Duration.zero
@@ -34,7 +34,8 @@ class TemporaryCountdownCapsule extends ConsumerWidget {
 
     // 向上取整到秒：刚开启时显示完整的 60:00，归零后显示 00:00，
     // 随后由过期清理删除。
-    final remaining = expiresAt.difference(DateTime.now());
+    final remaining =
+        expiresAt.difference(ref.watch(temporaryConversationClockProvider)());
     final text = formatTemporaryCountdown(remaining);
 
     return Container(
