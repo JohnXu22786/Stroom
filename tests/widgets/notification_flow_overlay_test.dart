@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -1270,6 +1272,51 @@ void main() {
     expect(resolvedTarget?.source, NotificationSource.conversation);
     expect(resolvedTarget?.targetId, 'conversation-9');
     expect(resolvedTarget?.resultId, 'run-4');
+    expect(container.read(notificationInboxProvider), isEmpty);
+  });
+
+  testWidgets('a second typed action tap is ignored while navigation waits',
+      (tester) async {
+    final container = await _pumpOverlay(tester);
+    final navigationStarted = Completer<void>();
+    final finishNavigation = Completer<bool>();
+    var resolverCalls = 0;
+    NotificationService().onNotificationTap = (target) {
+      resolverCalls++;
+      navigationStarted.complete();
+      return finishNavigation.future;
+    };
+    addTearDown(() => NotificationService().onNotificationTap = null);
+
+    await _announce(
+      tester,
+      container,
+      _payload(
+        'double-action:1',
+        'Double action result',
+        source: NotificationSource.conversation,
+        taskKind: null,
+      ),
+    );
+    await _waitForBall(tester);
+    await tester.tap(find.byIcon(Icons.notifications_active));
+    await tester.pumpAndSettle();
+
+    final openButton = tester.widget<TextButton>(
+      find
+          .ancestor(
+            of: find.text('Open conversation'),
+            matching: find.byType(TextButton),
+          )
+          .first,
+    );
+    openButton.onPressed!();
+    await navigationStarted.future;
+    openButton.onPressed!();
+    expect(resolverCalls, 1);
+
+    finishNavigation.complete(true);
+    await tester.pumpAndSettle();
     expect(container.read(notificationInboxProvider), isEmpty);
   });
 
