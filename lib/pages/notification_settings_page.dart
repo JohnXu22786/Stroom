@@ -11,6 +11,7 @@ import 'package:permission_handler/permission_handler.dart';
 import '../l10n/app_localizations.dart';
 import '../providers/notification_provider.dart';
 import '../services/notification_service.dart';
+import 'notification_read_archive_page.dart';
 
 import '../widgets/constrained_text.dart';
 
@@ -47,6 +48,7 @@ class _NotificationSettingsPageState
     super.initState();
     _detectPlatform();
     _loadSettings();
+    ref.read(notificationReadArchiveProvider.notifier).load();
   }
 
   // ── Platform Detection ───────────────────────────────────────────────
@@ -349,6 +351,8 @@ class _NotificationSettingsPageState
           const SizedBox(height: 8),
           _buildInAppNotificationCard(theme),
           const SizedBox(height: 24),
+          _buildReadArchiveEntry(theme),
+          const SizedBox(height: 24),
           _buildSectionHeader(
             _strings.notificationSettingsPlatformGuides,
             theme,
@@ -359,6 +363,31 @@ class _NotificationSettingsPageState
           _buildPlatformGuideCard(theme),
           const SizedBox(height: 24),
         ],
+      ),
+    );
+  }
+
+  Widget _buildReadArchiveEntry(ThemeData theme) {
+    final records = ref.watch(notificationReadArchiveProvider);
+    return Card(
+      child: ListTile(
+        key: const ValueKey('notification-read-archive-entry'),
+        leading: Icon(
+          Icons.history,
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+        title: Text(_strings.notificationReadArchiveTitle),
+        subtitle: Text(
+          records.isEmpty
+              ? _strings.notificationReadArchiveEmpty
+              : _strings.notificationReadArchiveSavedCount(records.length),
+        ),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => Navigator.of(context).push<void>(
+          MaterialPageRoute<void>(
+            builder: (_) => const NotificationReadArchivePage(),
+          ),
+        ),
       ),
     );
   }

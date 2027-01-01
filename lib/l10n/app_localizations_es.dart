@@ -13070,6 +13070,67 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get notificationSettingsInAppDescription =>
       'Mostrar actualizaciones dentro de la aplicación como isla, burbuja y lista sin leer.';
+
+  @override
+  String get notificationReadArchiveTitle => 'Historial de lectura';
+
+  @override
+  String get notificationReadArchiveEmpty =>
+      'Aún no hay notificaciones leídas.';
+
+  @override
+  String get notificationReadArchiveClear => 'Borrar historial';
+
+  @override
+  String get notificationReadArchiveClearTitle =>
+      '¿Borrar el historial de lectura?';
+
+  @override
+  String get notificationReadArchiveClearMessage =>
+      'Se eliminarán todos los registros de notificaciones leídas guardados.';
+
+  @override
+  String get notificationReadArchiveCancel => 'Cancelar';
+
+  @override
+  String get notificationReadArchiveTask => 'Tarea';
+
+  @override
+  String get notificationReadArchiveSynthesis => 'Síntesis';
+
+  @override
+  String get notificationReadArchiveCatCatch => 'CatCatch';
+
+  @override
+  String get notificationReadArchiveTaskFlow => 'Flujo de tareas';
+
+  @override
+  String get notificationReadArchiveConversation => 'Conversación';
+
+  @override
+  String get notificationReadArchiveUnknown => 'Notificación';
+
+  @override
+  String get notificationReadArchiveSucceeded => 'Correcto';
+
+  @override
+  String get notificationReadArchiveFailed => 'Error';
+
+  @override
+  String get notificationReadArchiveOpen => 'Abrir';
+
+  @override
+  String get notificationReadArchiveOpenUnavailable =>
+      'Esta notificación ya no está disponible.';
+
+  @override
+  String notificationReadArchiveSavedCount(int count) {
+    return '$count notificaciones guardadas';
+  }
+
+  @override
+  String get notificationReadArchiveClearFailed =>
+      'No se pudo borrar el historial. Inténtalo de nuevo.';
 }
 
 /// The translations for Spanish Castilian, as used in Spain (`es_ES`).
@@ -26139,4 +26200,65 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
   @override
   String get notificationSettingsInAppDescription =>
       'Mostrar actualizaciones dentro de la aplicación como isla, burbuja y lista sin leer.';
+
+  @override
+  String get notificationReadArchiveTitle => 'Historial de lectura';
+
+  @override
+  String get notificationReadArchiveEmpty =>
+      'Aún no hay notificaciones leídas.';
+
+  @override
+  String get notificationReadArchiveClear => 'Borrar historial';
+
+  @override
+  String get notificationReadArchiveClearTitle =>
+      '¿Borrar el historial de lectura?';
+
+  @override
+  String get notificationReadArchiveClearMessage =>
+      'Se eliminarán todos los registros de notificaciones leídas guardados.';
+
+  @override
+  String get notificationReadArchiveCancel => 'Cancelar';
+
+  @override
+  String get notificationReadArchiveTask => 'Tarea';
+
+  @override
+  String get notificationReadArchiveSynthesis => 'Síntesis';
+
+  @override
+  String get notificationReadArchiveCatCatch => 'CatCatch';
+
+  @override
+  String get notificationReadArchiveTaskFlow => 'Flujo de tareas';
+
+  @override
+  String get notificationReadArchiveConversation => 'Conversación';
+
+  @override
+  String get notificationReadArchiveUnknown => 'Notificación';
+
+  @override
+  String get notificationReadArchiveSucceeded => 'Correcto';
+
+  @override
+  String get notificationReadArchiveFailed => 'Error';
+
+  @override
+  String get notificationReadArchiveOpen => 'Abrir';
+
+  @override
+  String get notificationReadArchiveOpenUnavailable =>
+      'Esta notificación ya no está disponible.';
+
+  @override
+  String notificationReadArchiveSavedCount(int count) {
+    return '$count notificaciones guardadas';
+  }
+
+  @override
+  String get notificationReadArchiveClearFailed =>
+      'No se pudo borrar el historial. Inténtalo de nuevo.';
 }

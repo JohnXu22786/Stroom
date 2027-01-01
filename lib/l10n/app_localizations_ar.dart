@@ -12976,6 +12976,66 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get notificationSettingsInAppDescription =>
       'عرض تحديثات المهام داخل التطبيق كجزيرة وفقاعة عائمة وقائمة غير مقروءة.';
+
+  @override
+  String get notificationReadArchiveTitle => 'سجل الإشعارات المقروءة';
+
+  @override
+  String get notificationReadArchiveEmpty => 'لا توجد إشعارات مقروءة بعد.';
+
+  @override
+  String get notificationReadArchiveClear => 'مسح السجل';
+
+  @override
+  String get notificationReadArchiveClearTitle =>
+      'هل تريد مسح سجل الإشعارات المقروءة؟';
+
+  @override
+  String get notificationReadArchiveClearMessage =>
+      'سيؤدي ذلك إلى حذف جميع سجلات الإشعارات المقروءة المحفوظة.';
+
+  @override
+  String get notificationReadArchiveCancel => 'إلغاء';
+
+  @override
+  String get notificationReadArchiveTask => 'مهمة';
+
+  @override
+  String get notificationReadArchiveSynthesis => 'توليف';
+
+  @override
+  String get notificationReadArchiveCatCatch => 'CatCatch';
+
+  @override
+  String get notificationReadArchiveTaskFlow => 'تدفق المهام';
+
+  @override
+  String get notificationReadArchiveConversation => 'محادثة';
+
+  @override
+  String get notificationReadArchiveUnknown => 'إشعار';
+
+  @override
+  String get notificationReadArchiveSucceeded => 'نجاح';
+
+  @override
+  String get notificationReadArchiveFailed => 'فشل';
+
+  @override
+  String get notificationReadArchiveOpen => 'فتح';
+
+  @override
+  String get notificationReadArchiveOpenUnavailable =>
+      'هذا الإشعار لم يعد متاحًا.';
+
+  @override
+  String notificationReadArchiveSavedCount(int count) {
+    return 'عدد الإشعارات المحفوظة: $count';
+  }
+
+  @override
+  String get notificationReadArchiveClearFailed =>
+      'تعذّر مسح سجل الإشعارات المقروءة. يُرجى المحاولة مرة أخرى.';
 }
 
 /// The translations for Arabic, as used in Saudi Arabia (`ar_SA`).
@@ -25949,4 +26009,64 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   @override
   String get notificationSettingsInAppDescription =>
       'عرض تحديثات المهام داخل التطبيق كجزيرة وفقاعة عائمة وقائمة غير مقروءة.';
+
+  @override
+  String get notificationReadArchiveTitle => 'سجل الإشعارات المقروءة';
+
+  @override
+  String get notificationReadArchiveEmpty => 'لا توجد إشعارات مقروءة بعد.';
+
+  @override
+  String get notificationReadArchiveClear => 'مسح السجل';
+
+  @override
+  String get notificationReadArchiveClearTitle =>
+      'هل تريد مسح سجل الإشعارات المقروءة؟';
+
+  @override
+  String get notificationReadArchiveClearMessage =>
+      'سيؤدي ذلك إلى حذف جميع سجلات الإشعارات المقروءة المحفوظة.';
+
+  @override
+  String get notificationReadArchiveCancel => 'إلغاء';
+
+  @override
+  String get notificationReadArchiveTask => 'مهمة';
+
+  @override
+  String get notificationReadArchiveSynthesis => 'توليف';
+
+  @override
+  String get notificationReadArchiveCatCatch => 'CatCatch';
+
+  @override
+  String get notificationReadArchiveTaskFlow => 'تدفق المهام';
+
+  @override
+  String get notificationReadArchiveConversation => 'محادثة';
+
+  @override
+  String get notificationReadArchiveUnknown => 'إشعار';
+
+  @override
+  String get notificationReadArchiveSucceeded => 'نجاح';
+
+  @override
+  String get notificationReadArchiveFailed => 'فشل';
+
+  @override
+  String get notificationReadArchiveOpen => 'فتح';
+
+  @override
+  String get notificationReadArchiveOpenUnavailable =>
+      'هذا الإشعار لم يعد متاحًا.';
+
+  @override
+  String notificationReadArchiveSavedCount(int count) {
+    return 'عدد الإشعارات المحفوظة: $count';
+  }
+
+  @override
+  String get notificationReadArchiveClearFailed =>
+      'تعذّر مسح سجل الإشعارات المقروءة. يُرجى المحاولة مرة أخرى.';
 }

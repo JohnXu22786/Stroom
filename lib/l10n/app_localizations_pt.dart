@@ -13035,6 +13035,66 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get notificationSettingsInAppDescription =>
       'Mostrar atualizações no app como ilha, bola flutuante e lista não lida.';
+
+  @override
+  String get notificationReadArchiveTitle => 'Histórico de leitura';
+
+  @override
+  String get notificationReadArchiveEmpty => 'Ainda não há notificações lidas.';
+
+  @override
+  String get notificationReadArchiveClear => 'Limpar histórico';
+
+  @override
+  String get notificationReadArchiveClearTitle =>
+      'Limpar o histórico de leitura?';
+
+  @override
+  String get notificationReadArchiveClearMessage =>
+      'Todos os registros salvos de notificações lidas serão removidos.';
+
+  @override
+  String get notificationReadArchiveCancel => 'Cancelar';
+
+  @override
+  String get notificationReadArchiveTask => 'Tarefa';
+
+  @override
+  String get notificationReadArchiveSynthesis => 'Síntese';
+
+  @override
+  String get notificationReadArchiveCatCatch => 'CatCatch';
+
+  @override
+  String get notificationReadArchiveTaskFlow => 'Fluxo de tarefas';
+
+  @override
+  String get notificationReadArchiveConversation => 'Conversa';
+
+  @override
+  String get notificationReadArchiveUnknown => 'Notificação';
+
+  @override
+  String get notificationReadArchiveSucceeded => 'Concluído';
+
+  @override
+  String get notificationReadArchiveFailed => 'Falhou';
+
+  @override
+  String get notificationReadArchiveOpen => 'Abrir';
+
+  @override
+  String get notificationReadArchiveOpenUnavailable =>
+      'Esta notificação não está mais disponível.';
+
+  @override
+  String notificationReadArchiveSavedCount(int count) {
+    return '$count notificações salvas';
+  }
+
+  @override
+  String get notificationReadArchiveClearFailed =>
+      'Não foi possível limpar o histórico. Tente novamente.';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -26068,4 +26128,64 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get notificationSettingsInAppDescription =>
       'Mostrar atualizações no app como ilha, bola flutuante e lista não lida.';
+
+  @override
+  String get notificationReadArchiveTitle => 'Histórico de leitura';
+
+  @override
+  String get notificationReadArchiveEmpty => 'Ainda não há notificações lidas.';
+
+  @override
+  String get notificationReadArchiveClear => 'Limpar histórico';
+
+  @override
+  String get notificationReadArchiveClearTitle =>
+      'Limpar o histórico de leitura?';
+
+  @override
+  String get notificationReadArchiveClearMessage =>
+      'Todos os registros salvos de notificações lidas serão removidos.';
+
+  @override
+  String get notificationReadArchiveCancel => 'Cancelar';
+
+  @override
+  String get notificationReadArchiveTask => 'Tarefa';
+
+  @override
+  String get notificationReadArchiveSynthesis => 'Síntese';
+
+  @override
+  String get notificationReadArchiveCatCatch => 'CatCatch';
+
+  @override
+  String get notificationReadArchiveTaskFlow => 'Fluxo de tarefas';
+
+  @override
+  String get notificationReadArchiveConversation => 'Conversa';
+
+  @override
+  String get notificationReadArchiveUnknown => 'Notificação';
+
+  @override
+  String get notificationReadArchiveSucceeded => 'Concluído';
+
+  @override
+  String get notificationReadArchiveFailed => 'Falhou';
+
+  @override
+  String get notificationReadArchiveOpen => 'Abrir';
+
+  @override
+  String get notificationReadArchiveOpenUnavailable =>
+      'Esta notificação não está mais disponível.';
+
+  @override
+  String notificationReadArchiveSavedCount(int count) {
+    return '$count notificações salvas';
+  }
+
+  @override
+  String get notificationReadArchiveClearFailed =>
+      'Não foi possível limpar o histórico. Tente novamente.';
 }
