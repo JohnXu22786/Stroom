@@ -122,8 +122,7 @@ extension _ChatPageModelsExt on _ChatPageState {
       final names = prefs.getStringList('model_order');
       final identities = prefs.getStringList('model_order_identities');
       if (listEquals(names, _savedModelOrder) &&
-          listEquals(identities, _savedModelIdentityOrder))
-        return;
+          listEquals(identities, _savedModelIdentityOrder)) return;
       setState(() {
         _savedModelOrder = names;
         _savedModelIdentityOrder = identities;
@@ -136,9 +135,8 @@ extension _ChatPageModelsExt on _ChatPageState {
 
   void _navigateToProviderConfig() {
     final entriesState = ref.read(providerEntriesProvider);
-    final llmEntry = entriesState.entries
-        .where((e) => e.type == 'llm')
-        .firstOrNull;
+    final llmEntry =
+        entriesState.entries.where((e) => e.type == 'llm').firstOrNull;
     if (llmEntry != null) {
       Navigator.of(context, rootNavigator: true)
           .push(
@@ -230,20 +228,14 @@ extension _ChatPageModelsExt on _ChatPageState {
     final selectedName = model.displayName;
     final previousRoutedModelIdentity = _effectiveRoutedModelIdentity();
     _adapter.selectModel(entriesState, model.configIndex, model.modelIndex);
-    setState(() {
-      _selectedModelIndex = idx;
-      if (_effectiveRoutedModelIdentity() != previousRoutedModelIdentity) {
-        _resetNextRequestAccount();
-      }
-    });
+    setState(() => _selectedModelIndex = idx);
+    _applyRememberedEffortForCurrentModel();
     // Persist the choice for THIS conversation so the user's switch survives
     // re-entry, without affecting other conversations. 同时记录绝对身份
     // （模型ID + 供应商名）：显示名重命名后该记录仍能解析回同一模型。
     final convId = ref.read(activeConversationIdProvider);
     if (convId != null) {
-      ref
-          .read(conversationsProvider.notifier)
-          .updateLastUsedModel(
+      ref.read(conversationsProvider.notifier).updateLastUsedModel(
             convId,
             selectedName,
             modelId: model.modelId,
@@ -587,142 +579,22 @@ extension _ChatPageModelsExt on _ChatPageState {
     setState(() {});
   }
 
-    final allSettings = _loadPerModelSettingsMap(prefs);
-    final modelSettings =
-        allSettings[_modelSettingsKey(model)] ?? allSettings[model.displayName];
-    if (modelSettings case {
-          'reasoningEnabled': bool re,
-          'reasoningEffort': String refEff,
-          'reasoningParamValues': Map<String, dynamic> rpv,
-        }) {
-      ref.read(reasoningEnabledProvider.notifier).state = re;
-      // Restore reasoning effort enabled state (with default false)
-      final bool ree =
-          modelSettings['reasoningEffortEnabled'] as bool? ?? false;
-      ref.read(reasoningEffortEnabledProvider.notifier).state = ree;
-      // Validate reasoningEffort against known values
-      const validEfforts = {'low', 'medium', 'high'};
-      ref.read(reasoningEffortProvider.notifier).state =
-          validEfforts.contains(refEff) ? refEff : 'medium';
-      // Cast from Map<String, dynamic> (jsonDecode result) to Map<String, String>
-      ref.read(reasoningParamValuesProvider.notifier).state = rpv.map(
-        (k, v) => MapEntry(k, v.toString()),
-      );
-    } else {
-      // No saved settings for this model — activate configured defaults so
-      // the composer reflects the parameters that the request sends by default.
-      final reasoningParams = _adapter.reasoningParams;
-      final reasoningValues = <String, String>{};
-      for (final param in reasoningParams) {
-        if (!param.enabled || param.isReasoningToggle || !param.isUsable) {
-          continue;
-        }
-        if (param.options.isNotEmpty) {
-          reasoningValues[param.paramName] = param.options.first;
-        } else if (param.type == 'boolean') {
-          reasoningValues[param.paramName] = 'true';
-        }
-      }
-      final effortParam = findEffortParam(reasoningParams);
-      final effortEnabled =
-          effortParam != null && effortParam.enabled && effortParam.isUsable;
-      final reasoningToggle = reasoningParams
-          .where((param) => param.isReasoningToggle && param.isFilledToggle)
-          .firstOrNull;
-      ref.read(reasoningEnabledProvider.notifier).state =
-          reasoningToggle?.enabled ?? reasoningValues.isNotEmpty;
-      ref.read(reasoningEffortEnabledProvider.notifier).state = effortEnabled;
-      ref.read(reasoningEffortProvider.notifier).state =
-          effortParam != null &&
-              (reasoningValues[effortParam.paramName]?.isNotEmpty ?? false)
-          ? reasoningValues[effortParam.paramName]!
-          : 'medium';
-      ref.read(reasoningParamValuesProvider.notifier).state = reasoningValues;
-    }
-    final savedCustomValues = modelSettings is Map
-        ? modelSettings['customParamValues']
-        : null;
-    ref
-        .read(customParamValuesProvider.notifier)
-        .state = savedCustomValues is Map
-        ? savedCustomValues.map(
-            (key, value) => MapEntry(key.toString(), value.toString()),
-          )
-        : _adapter.customParams.fold<Map<String, String>>(<String, String>{}, (
-            values,
-            param,
-          ) {
-            final name = param.paramName;
-            if (name.trim().isEmpty) return values;
-            final value = param.type == 'json'
-                ? param.defaultValue
-                : param.options.isNotEmpty
-                    ? param.options.first
-                    : param.optionOrder.isEmpty &&
-                            param.defaultValue.trim().isNotEmpty
-                        ? param.defaultValue
-                        : param.type == 'boolean'
-                            ? 'true'
-                            : '';
-            if (value.isNotEmpty) values[name] = value;
-            return values;
-          });
+  void _saveParameterEdits() {
+    final ids = ref
+        .read(conversationsProvider)
+        .where((c) => !c.isTemporary)
+        .map((c) => c.id)
+        .toSet();
+    _parameterPrefs?.setString(
+        'conversation_model_chat_settings', _parameterEdits.encode(ids));
+  }
 
-    // Heal sessions where the effort toggle is on but no effort value was
-    // ever written to the map (the panel previously only saved explicitly
-    // tapped options). Without this, the reasoning chip keeps showing "推理"
-    // after restart even though the effort section looks configured.
-    // Symmetrically, a leftover effort value with the toggle off is pruned
-    // so the request stops sending it.
-    // NOTE: custom params are deliberately NOT auto-healed here — writing
-    // defaults for them would silently start sending params the user never
-    // engaged; the custom params panel writes values on switch interaction.
-    // The heal looks up the effort param from the adapter's CURRENT model;
-    // skip it when the adapter is not configured for the restored model
-    // (its cached reasoning params would belong to a different model).
-    final adapterModels = _adapter.availableModels(
-      ref.read(providerEntriesProvider),
-    );
-    final adapterMatchesRestoredModel = adapterModels.any(
-      (m) =>
-          m.configIndex == _adapter.currentConfigIndex &&
-          m.modelIndex == _adapter.currentModelIndex &&
-          m.displayName == modelName,
-    );
-    final restoredValues = ref.read(reasoningParamValuesProvider);
-    final normalized = adapterMatchesRestoredModel
-        ? ensureEffortValue(
-            _adapter.reasoningParams,
-            restoredValues,
-            effortEnabled: ref.read(reasoningEffortEnabledProvider),
-          )
-        : restoredValues;
-    if (normalized != restoredValues) {
-      ref.read(reasoningParamValuesProvider.notifier).state = normalized;
-    }
-    // 模型当前没有可用推理参数（开关未填满 / 无选项值 / 非布尔）时，
-    // 残留的开启标记一并清除：否则每次重启都会重新持久化陈旧状态，
-    // 且配置恢复选项后会「悄悄」重新生效（与面板灰色不可用一致）。
-    // 以适配器当前模型为准（与 ensureEffortValue 相同的守卫条件）。
-    if (adapterMatchesRestoredModel) {
-      final currentParams = _adapter.reasoningParams;
-      if (!currentParams.any((p) => p.isUsable) &&
-          ref.read(reasoningEnabledProvider)) {
-        ref.read(reasoningEnabledProvider.notifier).state = false;
-      }
-      final currentEffort = findEffortParam(currentParams);
-      final currentValue = normalized[currentEffort?.paramName];
-      if (currentValue != null &&
-          currentEffort != null &&
-          currentEffort.options.contains(currentValue)) {
-        ref.read(reasoningEffortProvider.notifier).state = currentValue;
-      }
-      if (currentEffort != null &&
-          !currentEffort.isUsable &&
-          ref.read(reasoningEffortEnabledProvider)) {
-        ref.read(reasoningEffortEnabledProvider.notifier).state = false;
-      }
-    }
+  void _editParameter(String name, Map<String, dynamic> delta) {
+    final model = _getCurrentAvailableModel();
+    if (model == null) return;
+    _parameterEdits.change(ref.read(activeConversationIdProvider),
+        _modelSettingsKey(model), name, delta);
+    _saveParameterEdits();
   }
 
   /// Loads the per-model settings map from SharedPreferences.
@@ -737,16 +609,15 @@ extension _ChatPageModelsExt on _ChatPageState {
 
     final models = _adapter.availableModels(ref.read(providerEntriesProvider));
     final legacyNamesByConfig = legacyProviderNamesByConfig([
-        ...?prefs.getStringList(providerModelIdentityAliasesPreferenceKey),
-        ...?prefs.getStringList('model_order_identities'),
+      ...?prefs.getStringList(providerModelIdentityAliasesPreferenceKey),
+      ...?prefs.getStringList('model_order_identities'),
     ]);
     final migratedKeys = <String>{};
     var changed = false;
     for (final model in models) {
       final stableKey = _modelSettingsKey(model);
       if (settings.containsKey(stableKey)) continue;
-      final uniqueDisplayName =
-          models
+      final uniqueDisplayName = models
               .where((candidate) => candidate.displayName == model.displayName)
               .length ==
           1;
@@ -792,50 +663,9 @@ extension _ChatPageModelsExt on _ChatPageState {
     required String currentDraftText,
     required List<Attachment> currentDraftAttachments,
   }) {
-    final assistants = ref.watch(assistantProvider);
-    final conversationAssistantId = activeId == null
-        ? null
-        : ref
-            .watch(conversationsProvider)
-            .where((conversation) => conversation.id == activeId)
-            .firstOrNull
-            ?.assistantId;
-    final composerAssistant = resolveAssistantForSend(
-      conversationAssistantId: conversationAssistantId,
-      sessionAssistant: ref.watch(selectedAssistantProvider),
-      assistants: assistants,
-    );
-    final entriesState = ref.watch(providerEntriesProvider);
-    final composerSkillIds = composerAssistant == null
-        ? const <String>[]
-        : ref
-                  .watch(
-                    effectiveAssistantSkillIdsProvider(composerAssistant.id),
-                  )
-                  .asData
-                  ?.value
-                  .toList() ??
-              const <String>[];
-    final composerTools = _adapter
-        .getAllToolDefinitions()
-        .where((tool) {
-          final configId =
-              _adapter.mcpConfigIdForToolName(tool.name) ??
-          mcpConfigIdForToolName(tool.name, entriesState);
-      return assistantAllowsTool(
-            composerAssistant,
-            tool.name,
-            mcpConfigId: configId,
-          ) &&
-          toolIsGloballyAvailable(
-            tool.name,
-            entriesState,
-            mcpConfigId: configId,
-          );
-        })
-        .toList(growable: false);
+    final view = _parameters(activeId);
     return ChatComposerWidget(
-      key: _composerStateKey,
+      onParameterEdit: _editParameter,
       conversationId: activeId,
       assistantId: composerAssistant?.id,
       skillIds: composerSkillIds,
@@ -869,7 +699,8 @@ extension _ChatPageModelsExt on _ChatPageState {
             !result.failed &&
             result.assistantMessage?.isError != true;
       },
-      onSendWithReferences: (text, attachments, skillIds, toolNames, inlineReferences) async {
+      onSendWithReferences:
+          (text, attachments, skillIds, toolNames, inlineReferences) async {
         final result = await _onMessageSend(
           text,
           attachments,
@@ -882,14 +713,11 @@ extension _ChatPageModelsExt on _ChatPageState {
             !result.failed &&
             result.assistantMessage?.isError != true;
       },
-      mcpTools: composerTools
-          .where((tool) {
-            final configId =
-                _adapter.mcpConfigIdForToolName(tool.name) ??
-                mcpConfigIdForToolName(tool.name, entriesState);
-            return configId != null && tool.name != kLoadSkillToolName;
-          })
-          .toList(growable: false),
+      mcpTools: composerTools.where((tool) {
+        final configId = _adapter.mcpConfigIdForToolName(tool.name) ??
+            mcpConfigIdForToolName(tool.name, entriesState);
+        return configId != null && tool.name != kLoadSkillToolName;
+      }).toList(growable: false),
       enabledTools: const {},
       onEnabledToolsChanged: (_) {},
       availableModels: _orderedAvailableModels(
