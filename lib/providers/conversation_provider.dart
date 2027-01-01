@@ -16,6 +16,7 @@ import '../models/tool_call.dart';
 import '../services/app_log_service.dart';
 import '../services/attachment_storage.dart';
 import '../services/attachment_recovery.dart';
+import '../services/operation_log.dart';
 import '../services/storage_service.dart';
 import '../utils/web_file_store.dart';
 import 'assistant_provider.dart';

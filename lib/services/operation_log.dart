@@ -5,13 +5,44 @@ import 'dart:io' show IOException;
 import 'app_log_service.dart';
 
 /// Safe module names that may be written by [OperationLog].
-enum OperationLogModule { backup, assistant, attachment, taskFlow, storage }
+enum OperationLogModule {
+  backup,
+  assistant,
+  attachment,
+  taskFlow,
+  storage,
+  anki,
+}
 
 /// Safe operation names that may be written by [OperationLog].
-enum OperationLogAction { export, import, restore, save, load, delete, process }
+enum OperationLogAction {
+  export,
+  import,
+  restore,
+  save,
+  load,
+  delete,
+  process,
+  ankiImport,
+  ankiUpload,
+  ankiDownload,
+  ankiIncrementalSync,
+  ankiMediaSync,
+  backupRecovery,
+  conversationPersist,
+  providerPersist,
+}
 
 /// Safe intermediate stage names that may be written by [OperationLog].
-enum OperationLogStage { preparing, copying, retry, validating, writing }
+enum OperationLogStage {
+  preparing,
+  copying,
+  retry,
+  validating,
+  writing,
+  merging,
+  rollback,
+}
 
 /// Small, privacy-safe operation lifecycle logging built on [AppLogService].
 ///
@@ -38,7 +69,7 @@ enum OperationLogStage { preparing, copying, retry, validating, writing }
 /// process-local throttle to bound repeated events across recurring calls.
 class OperationLog {
   OperationLog._(this._module, this._operation, this._id)
-    : _stopwatch = Stopwatch()..start();
+      : _stopwatch = Stopwatch()..start();
 
   static const Duration _throttleWindow = Duration(seconds: 10);
   static const int _maxThrottleKeys = 256;

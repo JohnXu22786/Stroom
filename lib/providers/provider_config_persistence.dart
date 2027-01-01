@@ -778,11 +778,16 @@ extension _ProviderEntriesNotifierPersistenceExt on ProviderEntriesNotifier {
     bool persistMcpGroups = true,
     ProviderEntriesState? stateToPersist,
   }) async {
+    final operation = OperationLog.start(
+      OperationLogModule.storage,
+      OperationLogAction.providerPersist,
+    );
     SharedPreferences? prefs;
     String? previousEntries;
     String? previousGroups;
     var attemptedEntriesWrite = false;
     var attemptedGroupsWrite = false;
+    var partialWrite = false;
     try {
       prefs = await SharedPreferences.getInstance();
       final pendingCorruptEntries = _corruptProviderEntriesAwaitingBackup;
@@ -809,6 +814,10 @@ extension _ProviderEntriesNotifierPersistenceExt on ProviderEntriesNotifier {
           jsonEncode(persistedState.entries.map((e) => e.toMap()).toList());
       attemptedEntriesWrite = true;
       final entriesSaved = await prefs.setString('provider_entries', json);
+      if (!entriesSaved) {
+        partialWrite = true;
+        operation.warn(OperationLogStage.writing);
+      }
       if (rethrowOnFailure && !entriesSaved) {
         throw StateError('Failed to persist provider configuration.');
       }
@@ -820,11 +829,23 @@ extension _ProviderEntriesNotifierPersistenceExt on ProviderEntriesNotifier {
             persistedState.mcpGroups.map((group) => group.toMap()).toList(),
           ),
         );
+        if (!groupsSaved) {
+          partialWrite = true;
+          operation.warn(OperationLogStage.writing);
+        }
         if (rethrowOnFailure && !groupsSaved) {
           throw StateError('Failed to persist provider configuration.');
         }
       }
+      if (partialWrite) {
+        operation
+            .fail(StateError('provider configuration persistence incomplete'));
+      } else {
+        operation.success();
+      }
     } catch (e) {
+      if (rethrowOnFailure) operation.warn(OperationLogStage.rollback);
+      operation.fail(e);
       debugPrint('Failed to persist provider entries: $e');
       if (rethrowOnFailure) {
         var rollbackFailed = false;

@@ -11,6 +11,7 @@ import 'package:unorm_dart/unorm_dart.dart' as unorm;
 
 import '../database/anki_database.dart';
 import '../database/sqlite_error_classifier.dart';
+import '../../services/operation_log.dart';
 import 'anki_full_download_recovery.dart';
 import 'anki_sync_protocol_client.dart';
 
@@ -68,6 +69,34 @@ class AnkiMediaSync {
     String? documentsPath,
     AnkiDatabase? database,
   }) async {
+    final operation = OperationLog.start(
+      OperationLogModule.anki,
+      OperationLogAction.ankiMediaSync,
+    );
+    try {
+      final result = await _sync(
+        client,
+        syncIdentity: syncIdentity,
+        documentsPath: documentsPath,
+        database: database,
+        operation: operation,
+      );
+      operation.success();
+      return result;
+    } catch (error) {
+      operation.fail(error);
+      rethrow;
+    }
+  }
+
+  static Future<AnkiMediaSyncResult> _sync(
+    AnkiSyncProtocolClient client, {
+    String? syncIdentity,
+    String? documentsPath,
+    AnkiDatabase? database,
+    required OperationLog operation,
+  }) async {
+    operation.debug(OperationLogStage.preparing);
     final docs =
         documentsPath ?? (await getApplicationDocumentsDirectory()).path;
     final requestedMediaPath = p.join(docs, 'collection.media');

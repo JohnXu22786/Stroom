@@ -41,6 +41,7 @@ import '../utils/image_thumbnail_loader.dart';
 import '../utils/system_pick_utils.dart';
 import '../utils/web_file_store.dart';
 import 'app_log_service.dart';
+import 'operation_log.dart';
 import '../catcatch/models/catcatch_task.dart' show CatCatchTask;
 import '../providers/background_task_provider.dart' show BackgroundTask;
 import '../providers/task_provider_shared.dart' show SynthesisTask;
@@ -292,11 +293,9 @@ class BackupService {
     bool useStartupPreferenceAdapter = false,
     bool skipMissingSelectedFiles = false,
   }) async {
-    final operationClock = Stopwatch()..start();
-    await AppLogService.info(
-      'BackupService',
-      'createBackup: start, selectedCategories=${selection.selectedLabels.length}, '
-          'includeMediaFiles=${selection.includeMediaFiles}',
+    final operation = OperationLog.start(
+      OperationLogModule.backup,
+      OperationLogAction.export,
     );
     try {
       if (kIsWeb) {
@@ -328,24 +327,13 @@ class BackupService {
         useStartupPreferenceAdapter: useStartupPreferenceAdapter,
         skipMissingSelectedFiles: skipMissingSelectedFiles,
       );
-      await AppLogService.info(
-        'BackupService',
-        'createBackup: success, elapsedMs=${operationClock.elapsedMilliseconds}',
-      );
+      operation.success();
       return outputPath;
     } on BackupCancelledException {
-      await AppLogService.info(
-        'BackupService',
-        'createBackup: cancelled, elapsedMs=${operationClock.elapsedMilliseconds}',
-      );
+      operation.cancel();
       rethrow;
-    } catch (error, stackTrace) {
-      await AppLogService.error(
-        'BackupService',
-        'createBackup: failed, elapsedMs=${operationClock.elapsedMilliseconds}',
-        error.runtimeType,
-        stackTrace,
-      );
+    } catch (error) {
+      operation.fail(error);
       rethrow;
     }
   }
@@ -359,10 +347,9 @@ class BackupService {
     bool trustEmptyLegacyTaskPayloads = false,
     bool useStartupPreferenceAdapter = false,
   }) async {
-    final operationClock = Stopwatch()..start();
-    await AppLogService.info(
-      'BackupService',
-      'restoreBackup: start, selectedCategories=${selection.selectedLabels.length}',
+    final operation = OperationLog.start(
+      OperationLogModule.backup,
+      OperationLogAction.restore,
     );
     try {
       if (kIsWeb) {
@@ -372,7 +359,7 @@ class BackupService {
       }
       // 流式恢复：只解析中央目录 + 按条目分块解压落盘，
       // 峰值内存 O(块大小)，不再把整个备份包 readAsBytes 进内存。
-      await _restoreFromZipFile(
+      final skippedCategories = await _restoreFromZipFile(
         zipPath,
         onProgress: onProgress,
         selection: selection,
@@ -380,18 +367,14 @@ class BackupService {
         skipMissingCategories: skipMissingCategories,
         trustEmptyLegacyTaskPayloads: trustEmptyLegacyTaskPayloads,
         useStartupPreferenceAdapter: useStartupPreferenceAdapter,
+        operationLog: operation,
       );
-      await AppLogService.info(
-        'BackupService',
-        'restoreBackup: success, elapsedMs=${operationClock.elapsedMilliseconds}',
-      );
-    } catch (error, stackTrace) {
-      await AppLogService.error(
-        'BackupService',
-        'restoreBackup: failed, elapsedMs=${operationClock.elapsedMilliseconds}',
-        error.runtimeType,
-        stackTrace,
-      );
+      if (skippedCategories.isNotEmpty) {
+        operation.warn(OperationLogStage.validating);
+      }
+      operation.success();
+    } catch (error) {
+      operation.fail(error);
       rethrow;
     }
   }
@@ -402,6 +385,20 @@ class BackupService {
   /// changed. The marker remains until the restore (or its in-process rollback)
   /// completes, so startup can safely replay the snapshot after a crash.
   static Future<void> recoverInterruptedRestores() async {
+    final operation = OperationLog.start(
+      OperationLogModule.backup,
+      OperationLogAction.backupRecovery,
+    );
+    try {
+      await _recoverInterruptedRestores();
+      operation.success();
+    } catch (error) {
+      operation.fail(error);
+      rethrow;
+    }
+  }
+
+  static Future<void> _recoverInterruptedRestores() async {
     if (kIsWeb || WebFileStore.isTestMode) {
       await _recoverInterruptedWebStoreRestores();
       return;
@@ -2818,6 +2815,7 @@ class BackupService {
   ///       attachments/ 作为聊天记录和附件的一部分
   static Future<List<String>> _restoreFromBytes(
     Uint8List bytes, {
+    OperationLog? operationLog,
     void Function(double progress)? onProgress,
     BackupSelection selection = BackupSelection.all,
     bool skipPostRestoreMigration = false,
@@ -2827,6 +2825,7 @@ class BackupService {
     bool replaceBrowserCookiesExactly = false,
   }) =>
       AttachmentRecovery.duringRestore(() => _restoreFromBytesImpl(bytes,
+          operationLog: operationLog,
           selection: selection,
           onProgress: onProgress,
           skipPostRestoreMigration: skipPostRestoreMigration,
@@ -2838,6 +2837,7 @@ class BackupService {
 
   static Future<List<String>> _restoreFromBytesImpl(
     Uint8List bytes, {
+    OperationLog? operationLog,
     void Function(double progress)? onProgress,
     BackupSelection selection = BackupSelection.all,
     bool skipPostRestoreMigration = false,
@@ -3027,6 +3027,7 @@ class BackupService {
         Error.throwWithStackTrace(restoreError, restoreStackTrace);
       }
       if (rollbackBytes != null) {
+        operationLog?.warn(OperationLogStage.rollback);
         final publishHook = beforeRestoreBinaryPublishForTesting;
         beforeRestoreBinaryPublishForTesting = null;
         Object? rollbackError;
@@ -3035,6 +3036,7 @@ class BackupService {
           try {
             await _restoreFromBytes(
               rollbackBytes,
+              operationLog: operationLog,
               selection: restoreSelection,
               skipPostRestoreMigration: true,
               skipMissingCategories: true,
@@ -3055,6 +3057,8 @@ class BackupService {
             }
           }
           if (rollbackError != null) {
+            operationLog?.warn(OperationLogStage.rollback,
+                error: rollbackError);
             debugPrint(
               '[BackupService] byte restore rollback failed: $rollbackError\n'
               '${rollbackStackTrace ?? StackTrace.current}',
@@ -3094,6 +3098,7 @@ class BackupService {
   /// 手动导入含数百 MB 视频的备份不再 OOM（与旧自动备份的流式创建对称）。
   static Future<List<String>> _restoreFromZipFile(
     String zipPath, {
+    OperationLog? operationLog,
     void Function(double progress)? onProgress,
     BackupSelection selection = BackupSelection.all,
     bool skipPostRestoreMigration = false,
@@ -3106,6 +3111,7 @@ class BackupService {
     bool replaceBrowserCookiesExactly = false,
   }) =>
       AttachmentRecovery.duringRestore(() => _restoreFromZipFileImpl(zipPath,
+          operationLog: operationLog,
           selection: selection,
           onProgress: onProgress,
           skipPostRestoreMigration: skipPostRestoreMigration,
@@ -3120,6 +3126,7 @@ class BackupService {
 
   static Future<List<String>> _restoreFromZipFileImpl(
     String zipPath, {
+    OperationLog? operationLog,
     void Function(double progress)? onProgress,
     BackupSelection selection = BackupSelection.all,
     bool skipPostRestoreMigration = false,
@@ -3409,6 +3416,7 @@ class BackupService {
             }
             Error.throwWithStackTrace(restoreError, restoreStackTrace);
           }
+          operationLog?.warn(OperationLogStage.rollback);
           Object? rollbackError;
           StackTrace? rollbackStackTrace;
           try {
@@ -3426,6 +3434,7 @@ class BackupService {
               await rollbackMarker.delete();
             }
           } catch (error, stackTrace) {
+            operationLog?.warn(OperationLogStage.rollback, error: error);
             rollbackError = error;
             rollbackStackTrace = stackTrace;
             retainRollbackSnapshot = true;
@@ -6679,10 +6688,9 @@ class BackupService {
     void Function(Object error)? onError,
   }) async {
     final l10n = AppLocalizations.of(context)!;
-    final operationClock = Stopwatch()..start();
-    await AppLogService.info(
-      'BackupService',
-      'importBackup: start, selectedCategories=${selection.selectedLabels.length}',
+    final operation = OperationLog.start(
+      OperationLogModule.backup,
+      OperationLogAction.import,
     );
     try {
       final file = await FilePicker.pickFile(
@@ -6691,10 +6699,7 @@ class BackupService {
         initialDirectory: SystemPickDirectories.documents(),
       );
       if (file == null) {
-        await AppLogService.info(
-          'BackupService',
-          'importBackup: cancelled, elapsedMs=${operationClock.elapsedMilliseconds}',
-        );
+        operation.cancel();
         return false;
       }
 
@@ -6703,6 +6708,7 @@ class BackupService {
       if (file.path != null) {
         skippedCategories = await _restoreFromZipFile(
           file.path!,
+          operationLog: operation,
           selection: selection,
           skipMissingCategories: true,
         );
@@ -6710,6 +6716,7 @@ class BackupService {
         final bytes = await file.readAsBytes();
         skippedCategories = await _restoreFromBytes(
           bytes,
+          operationLog: operation,
           selection: selection,
           skipMissingCategories: true,
         );
@@ -6730,6 +6737,7 @@ class BackupService {
           }
           skippedCategories = await _restoreFromZipFile(
             tempPath,
+            operationLog: operation,
             selection: selection,
             skipMissingCategories: true,
           );
@@ -6743,19 +6751,13 @@ class BackupService {
       onSkippedCategories?.call(skippedCategories);
 
       // 恢复成功 — 让调用方处理重启提示
-      await AppLogService.info(
-        'BackupService',
-        'importBackup: success, skippedCategories=${skippedCategories.length}, '
-            'elapsedMs=${operationClock.elapsedMilliseconds}',
-      );
+      if (skippedCategories.isNotEmpty) {
+        operation.warn(OperationLogStage.validating);
+      }
+      operation.success();
       return true;
-    } catch (e, s) {
-      await AppLogService.error(
-        'BackupService',
-        'importBackup: failed, elapsedMs=${operationClock.elapsedMilliseconds}',
-        e.runtimeType,
-        s,
-      );
+    } catch (e) {
+      operation.fail(e);
       if (context.mounted) {
         if (onError != null) {
           onError(e);
