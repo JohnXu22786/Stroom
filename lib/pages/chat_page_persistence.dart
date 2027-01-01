@@ -406,6 +406,10 @@ extension _ChatPagePersistenceExt on _ChatPageState {
         await AppLogService.info('ChatPage', '无活跃对话，创建新对话');
         ref.read(conversationsProvider.notifier).createConversation();
         convId = ref.read(activeConversationIdProvider);
+        if (convId != null) {
+          _parameterEdits.bindDraft(convId);
+          _saveParameterEdits();
+        }
         await AppLogService.info('ChatPage', '新对话创建完成: $convId');
       }
       if (convId == null) return null;
