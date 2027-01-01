@@ -51,6 +51,21 @@ void main() {
       );
 
   group('LogViewerPage localization', () {
+    testWidgets('shows current-hour log content in the viewer', (
+      tester,
+    ) async {
+      const fileName = 'app_2026-04-12-09.log';
+      const content =
+          '[2026-04-12 09:00:00.000000] [INFO] [ViewerTest] Visible log entry\n';
+
+      await tester.pumpWidget(
+        localizationTestApp(
+          home: const LogContentPage(fileName: fileName, content: content),
+        ),
+      );
+      expect(find.textContaining('Visible log entry'), findsOneWidget);
+    });
+
     testWidgets('constrains localized log settings and filter field labels', (
       tester,
     ) async {

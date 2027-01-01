@@ -12,6 +12,7 @@ import 'package:file_picker/file_picker.dart';
 
 import '../l10n/app_localizations.dart';
 import '../services/backup_service.dart';
+import '../services/app_log_service.dart';
 import '../startup/app_restart.dart';
 import 'attachment_health_page.dart';
 import '../anki/apkg/apkg_exporter.dart';
@@ -721,16 +722,21 @@ class _BackupRestorePageState extends ConsumerState<BackupRestorePage> {
 
   /// 退出应用（与启动迁移弹窗的行为一致）。
   void _exitApp() {
-    try {
-      if (defaultTargetPlatform == TargetPlatform.android ||
-          defaultTargetPlatform == TargetPlatform.iOS) {
-        SystemNavigator.pop();
-      } else if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) {
-        exit(0);
+    unawaited(() async {
+      await AppLogService.flushBestEffort();
+      try {
+        if (defaultTargetPlatform == TargetPlatform.android ||
+            defaultTargetPlatform == TargetPlatform.iOS) {
+          SystemNavigator.pop();
+        } else if (Platform.isWindows ||
+            Platform.isMacOS ||
+            Platform.isLinux) {
+          exit(0);
+        }
+      } catch (e) {
+        debugPrint('[BackupRestorePage] Failed to exit app: $e');
       }
-    } catch (e) {
-      debugPrint('[BackupRestorePage] Failed to exit app: $e');
-    }
+    }());
   }
 
   @override

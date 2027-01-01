@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
+import 'package:stroom/services/app_log_service.dart';
 import 'package:stroom/services/background_service.dart' as background_service;
 import 'package:stroom/services/desktop_app_service.dart';
 import 'package:tray_manager/legacy.dart' show Menu, TrayListener;
@@ -1006,6 +1007,30 @@ void main() {
           .where((c) => c.method == 'setIcon')
           .length;
       expect(setIconCount, 1);
+    });
+
+    test('drains buffered logs before destroying the window on quit', () async {
+      SharedPreferences.setMockInitialValues({});
+      AppLogService.reset();
+      AppLogService.enableFileLogging();
+      final events = <String>[];
+      AppLogService.debugFlushEntriesWriter = (_) async {
+        events.add('flush');
+        return true;
+      };
+      await AppLogService.info('DesktopTest', 'Quit drain');
+      final mocks = registerChannelMocks();
+      DesktopAppService.exitApp = (_) => events.add('exit');
+
+      await withDesktopPlatform(TargetPlatform.windows, () async {
+        await DesktopAppService.instance.setupTrayAndCloseBehavior();
+        await DesktopAppService.instance.quitApplication();
+      });
+
+      final destroyIndex = mocks['window_manager']!.calls
+          .indexWhere((call) => call.method == 'destroy');
+      expect(events, ['flush', 'exit']);
+      expect(destroyIndex, greaterThanOrEqualTo(0));
     });
   });
 }
