@@ -9,9 +9,19 @@ extension _ChatPageAttachmentsExt on _ChatPageState {
           defaultTargetPlatform == TargetPlatform.windows);
 
   Widget _buildMessageAttachmentPreview(Attachment att) {
+    final identity = att.hash.isNotEmpty ? att.hash : att.storagePath;
+    final heroTag = ValueKey('chat-message-image-preview-${att.id}-$identity');
     return MessageAttachmentPreview(
       attachment: att,
-      onTap: () => _showAttachmentPreview(att),
+      previewHeroTag: att.fileType == 'image' ? heroTag : null,
+      onTap: () => _showAttachmentPreview(
+        att,
+        sourceImage: att.fileType == 'image'
+            ? ChatThumbnailLoader.peek(identity, size: 768) ??
+                  ChatThumbnailLoader.peek(identity, size: 256)
+            : null,
+        sourceHeroTag: att.fileType == 'image' ? heroTag : null,
+      ),
       onMore: () => _showAttachmentActions(att),
     );
   }
@@ -270,13 +280,19 @@ extension _ChatPageAttachmentsExt on _ChatPageState {
     return p.extension(att.fileName).toLowerCase() == '.pdf';
   }
 
-  void _showAttachmentPreview(Attachment att) async {
+  void _showAttachmentPreview(
+    Attachment att, {
+    Uint8List? sourceImage,
+    Object? sourceHeroTag,
+  }) async {
     // 图片附件：立即弹出预览对话框，字节由 dataLoader 在对话框内异步
     // 加载 —— 大图（数 MB）不再阻塞弹窗前读盘，这是预览卡顿的来源
     if (att.fileType == 'image') {
       showImagePreviewDialog(
         context: context,
         fileName: att.fileName,
+        sourceImage: sourceImage,
+        sourceHeroTag: sourceHeroTag,
         dataLoader: () => AttachmentStorage.readFile(att.storagePath),
       );
       return;

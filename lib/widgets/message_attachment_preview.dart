@@ -16,12 +16,14 @@ import 'constrained_text.dart';
 class MessageAttachmentPreview extends StatelessWidget {
   final Attachment attachment;
   final VoidCallback onTap;
+  final Object? previewHeroTag;
   final VoidCallback? onMore;
 
   const MessageAttachmentPreview({
     super.key,
     required this.attachment,
     required this.onTap,
+    this.previewHeroTag,
     this.onMore,
   });
 
@@ -89,6 +91,7 @@ class MessageAttachmentPreview extends StatelessWidget {
                               ? attachment.hash
                               : attachment.storagePath,
                           fileIcon: _fileIcon(),
+                          heroTag: previewHeroTag,
                         ),
                       ),
                     ),
@@ -174,11 +177,13 @@ class _ImageThumbnail extends StatefulWidget {
   final String storagePath;
   final String identity;
   final IconData fileIcon;
+  final Object? heroTag;
 
   const _ImageThumbnail({
     required this.storagePath,
     required this.identity,
     required this.fileIcon,
+    this.heroTag,
   });
 
   @override
@@ -189,11 +194,13 @@ class _ImageThumbnailState extends State<_ImageThumbnail> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return ChatThumbnailPreview(
+    final preview = ChatThumbnailPreview(
       identity: widget.identity,
       storagePath: widget.storagePath,
       size: 768,
       placeholder: Icon(widget.fileIcon, size: 36, color: cs.onSurfaceVariant),
     );
+    final heroTag = widget.heroTag;
+    return heroTag == null ? preview : Hero(tag: heroTag, child: preview);
   }
 }

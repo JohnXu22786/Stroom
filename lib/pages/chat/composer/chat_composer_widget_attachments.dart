@@ -112,7 +112,7 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
       try {
         final bytes = await file.readAsBytes();
         await _addPendingAttachment(
-          file.name,
+          _cameraCaptureFileName(file),
           bytes,
           origin: origin,
           clearCameraPreview: true,
@@ -430,8 +430,12 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
       );
     }
     if (pending.previewBytes != null) {
-      _cameraPreviewAttachmentKeys[att.id] =
-          pending.previewMotionKey ?? 'camera_capture_preview_item_${att.id}';
+      _cameraPreviewAttachmentKeys[att.id] = _CameraPreviewHandoff(
+        motionKey:
+            pending.previewMotionKey ?? 'camera_capture_preview_item_${att.id}',
+        finalHash: hash,
+        previewBytes: pending.previewBytes!,
+      );
     }
     setState(() {
       _pendingAttachments.add(att);
@@ -655,6 +659,17 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
     _scheduleDraftSave();
   }
 
+  void _clearCameraPreviewHandoff(String attachmentId) {
+    final handoff = _cameraPreviewAttachmentKeys[attachmentId];
+    if (handoff == null || handoff.previewBytes == null) return;
+    _cameraPreviewAttachmentKeys[attachmentId] = _CameraPreviewHandoff(
+      motionKey: handoff.motionKey,
+      finalHash: handoff.finalHash,
+      previewBytes: null,
+    );
+    if (mounted) setState(() {});
+  }
+
   /// Delete an unreferenced composer attachment file from storage.
   Future<bool> _deletePendingAttachmentFile(String storagePath) async {
     try {
@@ -747,11 +762,16 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
         mounted &&
         generation == _pendingAttachmentDraftGeneration &&
         _pendingAttachments.contains(att);
+    final thumbnailIdentity = att.hash.isNotEmpty ? att.hash : att.storagePath;
     try {
       final edited = await previewAndEditImage(
         context,
         imageBytes: imageBytes,
         fileName: att.fileName,
+        sourceHeroTag: ValueKey('chat-composer-image-preview-${att.id}'),
+        sourceImage:
+            ChatThumbnailLoader.peek(thumbnailIdentity, size: 256) ??
+            ChatThumbnailLoader.peek(thumbnailIdentity, size: 768),
         onSaving: () {
           if (current()) {
             setState(
@@ -966,6 +986,18 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
     }
     return fallback;
   }
+}
+
+String _cameraCaptureFileName(XFile file) {
+  final name = file.name.trim();
+  if (name.isNotEmpty) return name;
+  return switch (file.mimeType?.toLowerCase()) {
+    'image/png' => 'camera.png',
+    'image/webp' => 'camera.webp',
+    'image/heic' => 'camera.heic',
+    'image/heif' => 'camera.heif',
+    _ => 'camera.jpg',
+  };
 }
 
 typedef _PendingAttachmentOrigin = ({
