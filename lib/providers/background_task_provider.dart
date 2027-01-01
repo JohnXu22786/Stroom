@@ -6018,6 +6018,13 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
         taskId: task.id,
         title: task.title,
         typeLabel: task.type.localizedLabel(localizations),
+        taskKind: switch (task.type) {
+          BackgroundTaskType.ocr => NotificationTaskKind.ocr,
+          BackgroundTaskType.asr => NotificationTaskKind.asr,
+          BackgroundTaskType.audioSeparation =>
+            NotificationTaskKind.audioSeparation,
+          BackgroundTaskType.chat => NotificationTaskKind.chat,
+        },
         success: status == TaskStatus.completed,
         error: error,
         occurredAt: task.completedAt,

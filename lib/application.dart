@@ -144,6 +144,9 @@ class _ApplicationState extends ConsumerState<Application>
     };
     notifications.onInAppNotification = (payload) {
       if (!mounted) return;
+      ref.read(notificationAnnouncementPayloadProvider.notifier).state =
+          NotificationAnnouncement(
+              payload: payload, receivedAt: DateTime.now());
       final provider = notificationAnnouncementProvider.notifier;
       ref.read(provider).state++;
     };
