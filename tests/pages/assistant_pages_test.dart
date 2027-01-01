@@ -19,8 +19,6 @@ import 'package:stroom/pages/assistant_selection_page.dart'
         showCreateAssistantDialog,
         showDeleteAssistantConfirmation;
 import 'package:stroom/providers/assistant_provider.dart';
-import 'package:stroom/services/assistant_catalog_service.dart'
-    show kDefaultAssistantCatalogUrl;
 import 'package:stroom/services/capability_permissions.dart';
 import 'package:stroom/services/skill_library.dart';
 import 'package:stroom/services/intelligent_ui_skill.dart';
@@ -220,7 +218,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Paper review'), findsOneWidget);
 
-    await tester.tap(find.text('Paper review'));
+    final skillOption = find.text('Paper review');
+    await tester.ensureVisible(skillOption);
+    await tester.pumpAndSettle();
+    await tester.tap(skillOption);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
@@ -1335,6 +1336,8 @@ void main() {
       // Open the dialog
       await tester.tap(find.byIcon(Icons.storefront));
       await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.article_outlined));
+      await tester.pumpAndSettle();
 
       // Should show the first built-in prompt's name
       final firstPrompt = _firstLocalizedPrompt(tester);
@@ -1347,6 +1350,8 @@ void main() {
       await tester.pumpWidget(createTestApp(assistants: []));
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.storefront));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.article_outlined));
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('编程'));
@@ -1367,69 +1372,36 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.storefront));
       await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.article_outlined));
+      await tester.pumpAndSettle();
 
-      expect(find.byType(TextField), findsOneWidget);
+      expect(find.byType(TextField), findsNWidgets(2));
       expect(find.text('搜索内置助手'), findsOneWidget);
       expect(find.text('技能搜索'), findsNothing);
     });
 
-    testWidgets('import tab opens the existing remote assistant flow', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        createTestApp(
-          assistants: [Assistant(name: '助手1', prompt: 'P1', emoji: '🤖')],
-        ),
-      );
+    testWidgets('link import validates HTTPS and shows the format guide', (tester) async {
+      await tester.pumpWidget(createTestApp(assistants: []));
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.storefront));
       await tester.pumpAndSettle();
-
-      await tester.tap(find.text('导入助手'));
+      await tester.tap(find.text('链接导入'));
       await tester.pumpAndSettle();
-      expect(find.text('连接远程助手目录，或通过助手文件 URL 导入。'), findsOneWidget);
-      expect(
-        tester.widget<TextField>(find.byType(TextField).last).controller!.text,
-        kDefaultAssistantCatalogUrl,
-      );
-      await tester.enterText(find.byType(TextField).last, 'https://example.com/catalog.json');
+      final preview = find.widgetWithText(FilledButton, '预览助手');
+      expect(tester.widget<FilledButton>(preview).onPressed, isNull);
+      await tester.enterText(find.byType(TextField).last, 'http://example.com/tutor.md');
       await tester.pumpAndSettle();
-      expect(find.text('读取目录'), findsOneWidget);
-      await tester.tap(find.widgetWithText(SwitchListTile, '自动更新'));
-      await tester.tap(find.widgetWithText(SwitchListTile, '安全审查'));
+      expect(tester.widget<FilledButton>(preview).onPressed, isNull);
+      await tester.enterText(find.byType(TextField).last, 'https://example.com/tutor.md');
       await tester.pumpAndSettle();
-
-      await tester.tap(find.text('读取目录'));
+      expect(tester.widget<FilledButton>(preview).onPressed, isNotNull);
+      await tester.tap(find.text('查看文件格式示例'));
       await tester.pumpAndSettle();
-      expect(find.text('连接远程助手'), findsOneWidget);
-      expect(find.text('目录清单或助手文件 URL'), findsWidgets);
-      expect(
-        tester.widgetList<SwitchListTile>(find.byType(SwitchListTile)).map((tile) => tile.value),
-        everyElement(isTrue),
-      );
+      expect(find.text('助手文件格式'), findsOneWidget);
+      expect(find.textContaining('skills:'), findsOneWidget);
       await tester.tap(find.widgetWithText(TextButton, '关闭'));
       await tester.pumpAndSettle();
-      expect(find.text('连接远程助手'), findsNothing);
-      expect(
-        tester.getTopLeft(find.text('助手文件 URL')).dy,
-        greaterThan(tester.getTopLeft(find.text('读取目录')).dy),
-      );
-      final directImport = find.text('导入助手文件');
-      await tester.ensureVisible(directImport);
-      await tester.pumpAndSettle();
-      await tester.tap(directImport);
-      await tester.pumpAndSettle();
-      expect(find.text('导入助手文件'), findsWidgets);
-      expect(find.text('助手文件 URL'), findsWidgets);
-      final remoteDialog = find.byType(AlertDialog);
-      expect(
-        find.descendant(of: remoteDialog, matching: find.text('导入文件')),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(of: remoteDialog, matching: find.text('读取目录')),
-        findsNothing,
-      );
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('source tabs fit a narrow mobile viewport', (tester) async {
@@ -1447,14 +1419,14 @@ void main() {
       await tester.tap(find.byIcon(Icons.storefront));
       await tester.pumpAndSettle();
 
-      expect(find.text('内置助手'), findsOneWidget);
+      expect(find.text('官方助手'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
-      await tester.tap(find.text('导入助手'));
+      await tester.tap(find.text('链接导入'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).last, 'https://example.com/catalog.json');
       await tester.pumpAndSettle();
-      expect(find.text('读取目录'), findsOneWidget);
+      expect(find.text('预览助手'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       await tester.tap(find.byIcon(Icons.arrow_back));
@@ -1462,44 +1434,24 @@ void main() {
       expect(find.byIcon(Icons.search), findsOneWidget);
     });
 
-    testWidgets('import instructions wrap naturally instead of being clipped', (
-      tester,
-    ) async {
+    testWidgets('link import controls remain reachable when narrow', (tester) async {
       tester.view.physicalSize = const Size(320, 640);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
-
-      await tester.pumpWidget(
-        createTestApp(
-          assistants: [Assistant(name: '助手1', prompt: 'P1', emoji: '🤖')],
-        ),
-      );
+      await tester.pumpWidget(createTestApp(assistants: []));
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.storefront));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('导入助手'));
+      await tester.tap(find.text('链接导入'));
       await tester.pumpAndSettle();
-
-      final hint = AppLocalizations.of(
-        tester.element(find.byType(_AssistantDialogTestHarness)),
-      )!
-          .assistantImportHint;
-      final hintText = tester.widget<Text>(
-        find.byWidgetPredicate(
-          (widget) => widget is Text && widget.data == hint,
-        ),
-      );
-      expect(hintText.maxLines, isNull);
-      expect(hintText.overflow, isNull);
       expect(find.byType(SingleChildScrollView), findsWidgets);
-      await tester.enterText(find.byType(TextField).last, 'https://example.com/catalog.json');
+      await tester.enterText(find.byType(TextField).last, 'https://example.com/tutor.md');
       await tester.pumpAndSettle();
-      final importAction = find.text('读取目录');
-      expect(importAction, findsOneWidget);
-      await tester.ensureVisible(importAction);
+      final preview = find.text('预览助手');
+      await tester.ensureVisible(preview);
       await tester.pumpAndSettle();
-      expect(tester.getTopLeft(importAction).dy, greaterThanOrEqualTo(0));
+      expect(tester.getTopLeft(preview).dy, greaterThanOrEqualTo(0));
       expect(tester.takeException(), isNull);
     });
 
@@ -1514,8 +1466,10 @@ void main() {
       // Open the dialog
       await tester.tap(find.byIcon(Icons.storefront));
       await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.article_outlined));
+      await tester.pumpAndSettle();
 
-      expect(find.byType(TextField), findsOneWidget);
+      expect(find.byType(TextField), findsNWidgets(2));
       await tester.tap(find.text(_firstLocalizedPrompt(tester).name).first);
       await tester.pumpAndSettle();
       expect(find.byType(TextFormField), findsOneWidget);
@@ -1533,6 +1487,8 @@ void main() {
 
       // Open the dialog
       await tester.tap(find.byIcon(Icons.storefront));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.article_outlined));
       await tester.pumpAndSettle();
 
       // The prompt code must NOT be visible on the card; only the
@@ -1572,6 +1528,8 @@ void main() {
       // Open the dialog
       await tester.tap(find.byIcon(Icons.storefront));
       await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.article_outlined));
+      await tester.pumpAndSettle();
 
       // Tap the first card — this must NOT import directly
       final firstPrompt = _firstLocalizedPrompt(tester);
@@ -1590,7 +1548,9 @@ void main() {
       expect(find.text('添加助手'), findsOneWidget);
 
       // Close the market dialog and verify nothing was added to the grid
-      await tester.tap(find.byIcon(Icons.close));
+      await tester.tap(find.byIcon(Icons.close).last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.close).last);
       await tester.pumpAndSettle();
       expect(find.text('添加助手'), findsNothing);
       expect(find.text('助手1'), findsOneWidget);
@@ -1613,6 +1573,8 @@ void main() {
 
         // Open the dialog
         await tester.tap(find.byIcon(Icons.storefront));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.article_outlined));
         await tester.pumpAndSettle();
 
         // Open the detail panel of the first prompt
@@ -1643,6 +1605,8 @@ void main() {
       // Open the dialog
       await tester.tap(find.byIcon(Icons.storefront));
       await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.article_outlined));
+      await tester.pumpAndSettle();
 
       // Tap the 添加 button on the first card (not the card itself)
       final firstPrompt = _firstLocalizedPrompt(tester);
@@ -1671,6 +1635,8 @@ void main() {
         tester.element(find.byType(_AssistantDialogTestHarness)),
       )!;
       await tester.tap(find.byIcon(Icons.storefront));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.article_outlined));
       await tester.pumpAndSettle();
       final firstPrompt = _firstLocalizedPrompt(tester);
 
@@ -1709,6 +1675,8 @@ void main() {
       );
       await tester.tap(find.byIcon(Icons.storefront));
       await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.article_outlined));
+      await tester.pumpAndSettle();
 
       expect(find.text('已添加'), findsOneWidget);
       await tester.tap(find.text('已添加'));
@@ -1738,6 +1706,8 @@ void main() {
         builtInPromptId: 'general',
       );
       await tester.tap(find.byIcon(Icons.storefront));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.article_outlined));
       await tester.pumpAndSettle();
       final prompt = _firstLocalizedPrompt(tester);
 
@@ -1775,6 +1745,8 @@ void main() {
       )!;
       await tester.tap(find.byIcon(Icons.storefront));
       await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.article_outlined));
+      await tester.pumpAndSettle();
       final prompt = _firstLocalizedPrompt(tester);
       await tester.tap(find.text(prompt.name).first);
       await tester.pumpAndSettle();
@@ -1809,6 +1781,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.storefront));
       await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.article_outlined));
+      await tester.pumpAndSettle();
       final prompt = _firstLocalizedPrompt(tester);
       await tester.tap(find.widgetWithText(FilledButton, '添加').first);
       await tester.pumpAndSettle();
@@ -1838,6 +1812,8 @@ void main() {
 
       // Open the market dialog and the detail panel of the first prompt
       await tester.tap(find.byIcon(Icons.storefront));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.article_outlined));
       await tester.pumpAndSettle();
       final firstPrompt = _firstLocalizedPrompt(tester);
       await tester.tap(find.text(firstPrompt.name).first);
