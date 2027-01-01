@@ -23,6 +23,7 @@ protocol Camera: FlutterTexture, AVCaptureVideoDataOutputSampleBufferDelegate,
 
   /// Format used for video and image streaming.
   var videoFormat: FourCharCode { get set }
+  func preparePhotoPreview()
 
   var isPreviewPaused: Bool { get }
   var isStreamingImages: Bool { get }

@@ -64,6 +64,8 @@ final class MockCamera: NSObject, Camera {
   }
 
   var videoFormat: FourCharCode = kCVPixelFormatType_32BGRA
+  private(set) var preparedPhotoPreview = false
+  func preparePhotoPreview() { preparedPhotoPreview = true }
 
   var isPreviewPaused: Bool = false
   var isStreamingImages: Bool = false

@@ -504,6 +504,7 @@ class AVFoundationCamera extends CameraPlatform {
       case ImageFormatGroup.yuv420:
         return PlatformImageFormatGroup.yuv420;
       case ImageFormatGroup.jpeg:
+        return PlatformImageFormatGroup.jpeg;
       case ImageFormatGroup.nv21:
       // Fall through.
     }

@@ -210,6 +210,29 @@ void main() {
       expect(verification.captured[1], PlatformImageFormatGroup.bgra8888);
     });
 
+    test('JPEG requests a dedicated photo preview', () async {
+      final mockApi = MockCameraApi();
+      final camera = AVFoundationCamera(api: mockApi);
+      final initialized = camera.initializeCamera(
+        1,
+        imageFormatGroup: ImageFormatGroup.jpeg,
+      );
+      camera.cameraEventStreamController.add(
+        CameraInitializedEvent(
+          1,
+          1280,
+          960,
+          ExposureMode.auto,
+          true,
+          FocusMode.auto,
+          true,
+        ),
+      );
+      await initialized;
+      final result = verify(mockApi.initialize(1, captureAny));
+      expect(result.captured.single, PlatformImageFormatGroup.jpeg);
+    });
+
     test('Should send a disposal call on dispose', () async {
       // Arrange
       final mockApi = MockCameraApi();

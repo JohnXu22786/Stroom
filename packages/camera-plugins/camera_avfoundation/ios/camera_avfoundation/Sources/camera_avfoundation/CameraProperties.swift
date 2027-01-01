@@ -72,7 +72,7 @@ func getPigeonDeviceOrientation(
 /// imageFormat - the Pigeon image format.
 func getPixelFormat(for imageFormat: FCPPlatformImageFormatGroup) -> OSType {
   switch imageFormat {
-  case .bgra8888:
+  case .bgra8888, .jpeg:
     return kCVPixelFormatType_32BGRA
   case .yuv420:
     return kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange

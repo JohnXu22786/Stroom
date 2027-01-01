@@ -35,6 +35,15 @@ final class CameraPluginInitializeCameraTests: XCTestCase {
     return (cameraPlugin, mockCamera, mockGlobalEventApi, captureSessionQueue)
   }
 
+  func testOnlyJPEGEnablesPhotoPreview() {
+    for format in [FCPPlatformImageFormatGroup.bgra8888, .yuv420, .jpeg] {
+      let (plugin, camera, _, queue) = createCameraPlugin()
+      plugin.initializeCamera(0, withImageFormat: format) { XCTAssertNil($0) }
+      waitForQueueRoundTrip(with: queue)
+      XCTAssertEqual(camera.preparedPhotoPreview, format == .jpeg)
+    }
+  }
+
   func testInitializeCamera_setsCameraOnFrameAvailableCallback() {
     let (cameraPlugin, mockCamera, _, _) = createCameraPlugin()
     let expectation = expectation(description: "Initialization completed")
