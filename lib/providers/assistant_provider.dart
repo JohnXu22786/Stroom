@@ -155,6 +155,7 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
     // between the two providers. See conversation_provider.dart.
   }
 
+
   Future<bool> _backupCorruptAssistantData(
     SharedPreferences prefs,
     String corruptJson,
@@ -369,6 +370,7 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
       if (assistant.id != localId) return assistant;
       return assistant.copyWith(
         prompt: replacement.prompt,
+        skills: replacement.skills,
         remoteVersion: remoteVersion,
         remoteFileUrl: remoteFileUrl,
         remoteFormat: remoteFormat,
@@ -382,6 +384,7 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         previousRemoteName: assistant.name,
         previousRemoteDescription: assistant.description,
         previousRemoteEmoji: assistant.emoji,
+        previousRemoteSkills: assistant.skills,
         previousRemoteExtensions: assistant.remoteExtensions,
         clearPreviousRemoteExtensions: assistant.remoteExtensions == null,
         remotePromptFingerprint:
@@ -403,6 +406,7 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
       }
       return assistant.copyWith(
         prompt: assistant.previousPrompt,
+        skills: assistant.previousRemoteSkills ?? assistant.skills,
         name: assistant.previousRemoteName,
         description: assistant.previousRemoteDescription,
         emoji: assistant.previousRemoteEmoji,
@@ -426,6 +430,7 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         previousRemoteName: assistant.name,
         previousRemoteDescription: assistant.description,
         previousRemoteEmoji: assistant.emoji,
+        previousRemoteSkills: assistant.skills,
         previousRemoteExtensions: assistant.remoteExtensions,
         clearPreviousRemoteExtensions: assistant.remoteExtensions == null,
         remoteExtensions: assistant.previousRemoteExtensions,
@@ -446,6 +451,7 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
       final prompt = assistant.pendingOfficialPrompt;
       final version = assistant.pendingOfficialVersion;
       final digest = assistant.pendingOfficialSha256;
+      final skills = assistant.pendingOfficialSkills;
       if (assistant.id != localId || prompt == null || version == null) {
         return assistant;
       }
@@ -454,7 +460,9 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         description: assistant.pendingOfficialDescription,
         emoji: assistant.pendingOfficialEmoji,
         prompt: prompt,
+        skills: skills ?? assistant.skills,
         previousPrompt: assistant.prompt,
+        previousRemoteSkills: assistant.skills,
         previousRemoteVersion: assistant.remoteVersion,
         previousRemotePromptFingerprint: assistant.remotePromptFingerprint,
         previousRemoteSha256: assistant.remoteSha256,
@@ -495,6 +503,7 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
       return assistant.copyWith(
         name: replacement.name,
         prompt: replacement.prompt,
+        skills: replacement.skills,
         emoji: replacement.emoji,
         description: replacement.description,
         remoteVersion: remoteVersion,
@@ -502,6 +511,7 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         remoteFormat: remoteFormat,
         remoteSha256: remoteSha256,
         previousPrompt: assistant.prompt,
+        previousRemoteSkills: assistant.skills,
         previousRemoteVersion: assistant.remoteVersion,
         previousRemotePromptFingerprint: assistant.remotePromptFingerprint,
         previousRemoteSha256: assistant.remoteSha256,
@@ -656,6 +666,8 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
                 ? Set<String>.from(defaultToolNames)
                 : a.defaultToolNames,
         skillIds: a.skillIds,
+        skills: a.skills,
+        previousRemoteSkills: a.previousRemoteSkills,
         deniedSkillIds: a.deniedSkillIds,
         deniedToolNames: a.deniedToolNames,
         deniedMcpServiceIds: a.deniedMcpServiceIds,

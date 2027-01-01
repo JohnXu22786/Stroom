@@ -572,7 +572,9 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
     _mentionCatalogFailed = false;
     _mentionOverlayEntry?.markNeedsBuild();
     try {
-      final catalog = await SkillToolService.availableSkillCatalog();
+      final catalog = await SkillToolService.availableSkillCatalog(
+        assistantSkills: widget.assistantSkills,
+      );
       if (!mounted || requestId != _mentionCatalogRequestId) return;
       _mentionSkillCatalog = catalog;
       _mentionCatalogLoaded = true;

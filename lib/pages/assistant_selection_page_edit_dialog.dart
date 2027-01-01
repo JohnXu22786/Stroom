@@ -138,6 +138,7 @@ Future<void> showAssistantFullEditDialog(
   var skills = [
     ...await SkillLibrary.instance.list(),
     ...BuiltinSkills.listings,
+    ...assistant.skills,
   ];
   final effectiveSkillIds = await CapabilityPermissionStore.instance
       .allowedSkillIdsFor(assistant);
@@ -254,7 +255,7 @@ Future<void> showAssistantFullEditDialog(
           );
           permissions = await CapabilityPermissionStore.instance.read();
           final currentSkills = await SkillLibrary.instance.list();
-          skills = [...currentSkills, ...BuiltinSkills.listings];
+          skills = [...currentSkills, ...BuiltinSkills.listings, ...assistant.skills];
           skillIdsById = {for (final skill in skills) skill.id: skill};
           lockedSkillIds = permissions.skillsEnabled
               ? Set<String>.from(permissions.disabledSkillIds)
@@ -363,6 +364,7 @@ Future<void> showAssistantFullEditDialog(
                 selectedEmoji: selectedEmoji,
                 onEmojiSelected: (e) => setDlgState(() => selectedEmoji = e),
                 skillIds: selectedSkillIds,
+                assistantSkills: assistant.skills,
                 lockedSkillIds: lockedSkillIds,
                 effectiveSkillCount: selectedSkillIds
                     .where((id) =>
@@ -372,7 +374,7 @@ Future<void> showAssistantFullEditDialog(
                 assistantName: nameController.text.trim(),
                 onSkillIdsChanged: (ids) async {
                   final currentSkills = await SkillLibrary.instance.list();
-                  skills = [...currentSkills, ...BuiltinSkills.listings];
+                  skills = [...currentSkills, ...BuiltinSkills.listings, ...assistant.skills];
                   skillIdsById = {for (final skill in skills) skill.id: skill};
                   permissions = await CapabilityPermissionStore.instance.read();
                   if (!ctx.mounted) return;

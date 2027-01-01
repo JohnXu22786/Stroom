@@ -17,6 +17,13 @@ Required: `schemaVersion` (currently `1`), `id`, `name`, `version`, and
 `prompt`. Optional fields are `description`, `emoji`, `settings`,
 `defaultModelName`, `defaultModelId`, `defaultProviderName`,
 `defaultToolNames`, and `extensions`.
+`skills` is an optional array of portable, assistant-scoped instruction
+records. Each record requires `id`, `name`, and non-empty `body`; `description`
+and the plain-text metadata fields `author`, `homepage`, `license`, `language`,
+and `changelog` are optional. IDs and names must be unique within one assistant.
+Skills contain text only: tool definitions, scripts, permissions, and remote
+execution settings are not accepted. Imported skills stay inside that
+assistant and do not enter the shared skill library.
 
 The `settings` keys match the assistant editor UI and persisted model:
 
@@ -65,6 +72,15 @@ the existing default behavior; an empty list explicitly disables all tools.
     "customParameters": []
   },
   "defaultToolNames": [],
+  "skills": [
+    {
+      "id": "explain-steps",
+      "name": "Explain each step",
+      "description": "Use when teaching a multi-step solution.",
+      "body": "Explain the reasoning behind each step in plain language.",
+      "author": "Stroom"
+    }
+  ],
   "extensions": {},
   "prompt": "你是一位耐心的作业辅导老师。先帮助学生理解题目，再循序渐进地引导解题。"
 }

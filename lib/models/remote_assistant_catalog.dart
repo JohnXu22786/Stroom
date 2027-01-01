@@ -1,8 +1,10 @@
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart';
 import 'package:yaml/yaml.dart';
 
 import 'assistant.dart';
+import 'local_skill.dart';
 
 const int kRemoteAssistantSchemaVersion = 1;
 const String kRemoteAssistantMarkdownFormat = 'stroom-markdown-yaml-v1';
@@ -23,6 +25,7 @@ class RemoteAssistantDefinition {
   final String? defaultProviderName;
   final Set<String>? defaultToolNames;
   final Map<String, dynamic> extensions;
+  final List<LocalSkill> skills;
 
   const RemoteAssistantDefinition({
     required this.schemaVersion,
@@ -38,6 +41,7 @@ class RemoteAssistantDefinition {
     required this.defaultProviderName,
     required this.defaultToolNames,
     required this.extensions,
+    required this.skills,
   });
 
   factory RemoteAssistantDefinition.parse(String source, {String? format}) {
@@ -56,6 +60,7 @@ class RemoteAssistantDefinition {
       'defaultProviderName',
       'defaultToolNames',
       'extensions',
+      'skills',
     };
     _rejectUnknownKeys(parsed, allowed, 'assistant');
 
@@ -75,6 +80,7 @@ class RemoteAssistantDefinition {
     _validateSettings(settingsMap);
     final defaultToolNames = _optionalStringSet(parsed, 'defaultToolNames');
     final extensions = _optionalMap(parsed, 'extensions') ?? const {};
+    final skills = _optionalSkills(parsed['skills'], id);
 
     return RemoteAssistantDefinition(
       schemaVersion: schemaVersion,
@@ -90,6 +96,7 @@ class RemoteAssistantDefinition {
       defaultProviderName: _optionalString(parsed, 'defaultProviderName'),
       defaultToolNames: defaultToolNames,
       extensions: Map<String, dynamic>.from(extensions),
+      skills: skills,
     );
   }
 
@@ -105,6 +112,7 @@ class RemoteAssistantDefinition {
         emoji: emoji,
         prompt: prompt,
         settings: settings,
+        skills: skills,
         defaultModelName: defaultModelName,
         defaultModelId: defaultModelId,
         defaultProviderName: defaultProviderName,
@@ -275,6 +283,46 @@ Map<String, dynamic> _parseAssistantSource(String source, {String? format}) {
     throw const FormatException('stroom-yaml-v1 must be YAML.');
   }
   return data;
+}
+
+List<LocalSkill> _optionalSkills(dynamic raw, String assistantId) {
+  if (raw == null) return const [];
+  if (raw is! List) throw const FormatException('skills must be an array.');
+  final ids = <String>{};
+  final names = <String>{};
+  return raw.map((value) {
+    if (value is! Map) throw const FormatException('Each skill must be an object.');
+    final skill = Map<String, dynamic>.from(value);
+    _rejectUnknownKeys(skill, {
+      'id', 'name', 'description', 'body', 'author', 'homepage', 'license',
+      'language', 'changelog',
+    }, 'skill');
+    final id = _requiredString(skill, 'id');
+    final name = _requiredString(skill, 'name').trim();
+    final description = _optionalString(skill, 'description') ?? '';
+    final body = _requiredString(skill, 'body');
+    if (!RegExp(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$').hasMatch(id) ||
+        name.isEmpty || name.length > 120 || name.contains('/') ||
+        name.contains('\\') || description.length > 500 || body.trim().isEmpty ||
+        body.length > 100000 || !ids.add(id) || !names.add(name.toLowerCase())) {
+      throw const FormatException('Invalid or duplicate assistant skill.');
+    }
+    for (final field in const ['author', 'homepage', 'license', 'language', 'changelog']) {
+      if (skill[field] != null && skill[field] is! String) {
+        throw FormatException('skill.$field must be a string.');
+      }
+    }
+    final metadata = <String, String>{};
+    for (final field in const ['author', 'homepage', 'license', 'language', 'changelog']) {
+      if (skill[field] is String) metadata[field] = skill[field] as String;
+    }
+    return LocalSkill(
+      id: 'assistant-${sha256.convert(utf8.encode('$assistantId:$id'))}',
+      name: name, description: description,
+      body: body.replaceAll('\r\n', '\n').replaceAll('\r', '\n'),
+      metadata: metadata,
+    );
+  }).toList(growable: false);
 }
 
 Map<String, dynamic> _decodeStructured(String source) {

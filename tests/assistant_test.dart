@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 import 'package:stroom/models/assistant.dart';
+import 'package:stroom/models/local_skill.dart';
 import 'package:stroom/models/built_in_prompts.dart';
 import 'package:stroom/models/remote_assistant_catalog.dart';
 import 'package:stroom/providers/assistant_provider.dart';
@@ -752,11 +753,18 @@ void main() {
       expect(prefs.getString('assistants'), originalJson);
     });
 
-    test('updateAssistantDefaults can clear model and tool defaults', () {
+    test('updateAssistantDefaults preserves assistant-owned skills', () {
       SharedPreferences.setMockInitialValues({});
       final notifier = AssistantsNotifier();
 
       final a1 = notifier.createAssistant(name: '助手1', prompt: 'P1');
+      final skill = LocalSkill(
+        id: 'assistant:local:one',
+        name: 'Owned skill',
+        description: '',
+        body: 'Private instructions',
+      );
+      notifier.state = [a1.copyWith(skills: [skill], previousRemoteSkills: [skill])];
       notifier.updateAssistantDefaults(
         id: a1.id,
         defaultModelName: 'gpt-4o | OpenAI',
@@ -777,6 +785,8 @@ void main() {
       expect(updated.defaultModelId, isNull);
       expect(updated.defaultProviderName, isNull);
       expect(updated.defaultToolNames, isEmpty);
+      expect(updated.skills.single.id, skill.id);
+      expect(updated.previousRemoteSkills!.single.id, skill.id);
     });
 
     test(
@@ -853,14 +863,22 @@ void main() {
         emoji: '🤖',
         prompt: 'Old prompt',
       );
+      const oldSkill = LocalSkill(
+        id: 'assistant:local:old', name: 'Old', description: '', body: 'Old body',
+      );
+      const newSkill = LocalSkill(
+        id: 'assistant:local:new', name: 'New', description: '', body: 'New body',
+      );
       notifier.state = [
         local.copyWith(
+          skills: [oldSkill],
           official: true,
           pendingOfficialName: 'New name',
           pendingOfficialDescription: 'New description',
           pendingOfficialEmoji: '🧭',
           pendingOfficialSha256: 'digest-2',
           pendingOfficialPrompt: 'New prompt',
+          pendingOfficialSkills: [newSkill],
           pendingOfficialVersion: '2.0.0',
         ),
       ];
@@ -874,6 +892,10 @@ void main() {
       expect(updated.remoteVersion, '2.0.0');
       expect(updated.remoteSha256, 'digest-2');
       expect(updated.pendingOfficialPrompt, isNull);
+      expect(updated.skills.single.id, newSkill.id);
+      expect(updated.previousRemoteSkills!.single.id, oldSkill.id);
+      expect(await notifier.restoreRemoteAssistant(local.id), isTrue);
+      expect(notifier.state.single.skills.single.id, oldSkill.id);
     });
 
     test('bundled update can apply without a published digest', () async {
@@ -942,6 +964,13 @@ void main() {
         remoteSha256: 'sha-old',
         remoteExtensions: {'owner': 'old'},
       );
+      const oldSkill = LocalSkill(
+        id: 'assistant:source:old', name: 'Old', description: '', body: 'Old body',
+      );
+      const newSkill = LocalSkill(
+        id: 'assistant:source:new', name: 'New', description: '', body: 'New body',
+      );
+      notifier.state = [local.copyWith(skills: [oldSkill])];
       expect(
         await notifier.refreshRemoteAssistantSource(
           localId: local.id,
@@ -950,6 +979,7 @@ void main() {
             description: 'New description',
             emoji: '🧭',
             prompt: 'New prompt',
+            skills: [newSkill],
           ),
           remoteVersion: '2.0.0',
           remoteFileUrl: 'https://example.com/new.md',
@@ -975,6 +1005,7 @@ void main() {
       expect(restored.remoteFormat, 'json');
       expect(restored.remoteSha256, 'sha-old');
       expect(restored.remoteExtensions, {'owner': 'old'});
+      expect(restored.skills.single.id, oldSkill.id);
       expect(restored.defaultModelName, 'new local model');
       expect(
         Assistant.fromMap(restored.toMap()).remoteExtensions,

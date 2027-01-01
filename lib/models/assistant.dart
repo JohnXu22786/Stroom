@@ -1,4 +1,5 @@
 import 'package:uuid/uuid.dart';
+import 'local_skill.dart';
 
 // ============================================================================
 // Custom parameter — user-defined model parameters
@@ -222,6 +223,11 @@ class Assistant {
   /// Ordered local skill IDs granted to this assistant.
   final List<String> skillIds;
 
+  /// Skills authored as part of this assistant definition, kept out of the
+  /// shared skill library. IDs are assistant-scoped.
+  final List<LocalSkill> skills;
+  final List<LocalSkill>? previousRemoteSkills;
+
   /// Assistant-specific exceptions persist when global permissions change.
   final Set<String> deniedSkillIds;
   final Set<String> deniedToolNames;
@@ -256,6 +262,7 @@ class Assistant {
   final String? pendingOfficialDescription;
   final String? pendingOfficialEmoji;
   final String? pendingOfficialSha256;
+  final List<LocalSkill>? pendingOfficialSkills;
 
   /// Official bundled version the user explicitly rolled back from.
   final String? suppressedOfficialVersion;
@@ -286,6 +293,8 @@ class Assistant {
     this.defaultProviderName,
     this.defaultToolNames,
     this.skillIds = const [],
+    this.skills = const [],
+    this.previousRemoteSkills,
     this.deniedSkillIds = const {},
     this.deniedToolNames = const {},
     this.deniedMcpServiceIds = const {},
@@ -312,6 +321,7 @@ class Assistant {
     this.pendingOfficialDescription,
     this.pendingOfficialEmoji,
     this.pendingOfficialSha256,
+    this.pendingOfficialSkills,
     this.suppressedOfficialVersion,
     this.remoteUpdatePolicy,
     this.remoteSecurityReview = false,
@@ -344,6 +354,9 @@ class Assistant {
         if (defaultToolNames != null)
           'defaultToolNames': defaultToolNames!.toList(),
         if (skillIds.isNotEmpty) 'skillIds': skillIds,
+        if (skills.isNotEmpty) 'skills': skills.map((skill) => skill.toMap()).toList(),
+        if (previousRemoteSkills != null)
+          'previousRemoteSkills': previousRemoteSkills!.map((skill) => skill.toMap()).toList(),
         if (deniedSkillIds.isNotEmpty) 'deniedSkillIds': deniedSkillIds.toList()..sort(),
         if (deniedToolNames.isNotEmpty) 'deniedToolNames': deniedToolNames.toList()..sort(),
         if (deniedMcpServiceIds.isNotEmpty) 'deniedMcpServiceIds': deniedMcpServiceIds.toList()..sort(),
@@ -386,6 +399,8 @@ class Assistant {
           'pendingOfficialEmoji': pendingOfficialEmoji,
         if (pendingOfficialSha256 != null)
           'pendingOfficialSha256': pendingOfficialSha256,
+        if (pendingOfficialSkills != null)
+          'pendingOfficialSkills': pendingOfficialSkills!.map((skill) => skill.toMap()).toList(),
         if (suppressedOfficialVersion != null)
           'suppressedOfficialVersion': suppressedOfficialVersion,
         if (remoteUpdatePolicy != null)
@@ -438,6 +453,8 @@ class Assistant {
       defaultProviderName: map['defaultProviderName'] as String?,
       defaultToolNames: defaultToolNames,
       skillIds: (map['skillIds'] as List?)?.whereType<String>().toList() ?? const [],
+      skills: (map['skills'] as List?)?.whereType<Map>().map((skill) => LocalSkill.fromMap(Map<String, Object?>.from(skill))).toList() ?? const [],
+      previousRemoteSkills: (map['previousRemoteSkills'] as List?)?.whereType<Map>().map((skill) => LocalSkill.fromMap(Map<String, Object?>.from(skill))).toList(),
       deniedSkillIds: (map['deniedSkillIds'] as List?)?.whereType<String>().toSet() ?? const {},
       deniedToolNames: (map['deniedToolNames'] as List?)?.whereType<String>().toSet() ?? const {},
       deniedMcpServiceIds: (map['deniedMcpServiceIds'] as List?)?.whereType<String>().toSet() ?? const {},
@@ -467,6 +484,7 @@ class Assistant {
       pendingOfficialDescription: map['pendingOfficialDescription'] as String?,
       pendingOfficialEmoji: map['pendingOfficialEmoji'] as String?,
       pendingOfficialSha256: map['pendingOfficialSha256'] as String?,
+      pendingOfficialSkills: (map['pendingOfficialSkills'] as List?)?.whereType<Map>().map((skill) => LocalSkill.fromMap(Map<String, Object?>.from(skill))).toList(),
       suppressedOfficialVersion: map['suppressedOfficialVersion'] as String?,
       remoteUpdatePolicy: map['remoteUpdatePolicy'] as String?,
       remoteSecurityReview: (map['remoteSecurityReview'] as bool?) ?? false,
@@ -502,6 +520,8 @@ class Assistant {
     Set<String>? defaultToolNames,
     bool clearDefaultToolNames = false,
     List<String>? skillIds,
+    List<LocalSkill>? skills,
+    List<LocalSkill>? previousRemoteSkills,
     Set<String>? deniedSkillIds,
     Set<String>? deniedToolNames,
     Set<String>? deniedMcpServiceIds,
@@ -534,6 +554,7 @@ class Assistant {
     String? pendingOfficialDescription,
     String? pendingOfficialEmoji,
     String? pendingOfficialSha256,
+    List<LocalSkill>? pendingOfficialSkills,
     String? suppressedOfficialVersion,
     bool clearPendingOfficialUpdate = false,
     bool clearOfficialRollbackSuppression = false,
@@ -567,6 +588,8 @@ class Assistant {
             ? null
             : defaultToolNames ?? this.defaultToolNames,
         skillIds: skillIds ?? this.skillIds,
+        skills: skills ?? this.skills,
+        previousRemoteSkills: previousRemoteSkills ?? this.previousRemoteSkills,
         deniedSkillIds: deniedSkillIds ?? this.deniedSkillIds,
         deniedToolNames: deniedToolNames ?? this.deniedToolNames,
         deniedMcpServiceIds: deniedMcpServiceIds ?? this.deniedMcpServiceIds,
@@ -617,6 +640,9 @@ class Assistant {
         pendingOfficialSha256: clearPendingOfficialUpdate
             ? null
             : pendingOfficialSha256 ?? this.pendingOfficialSha256,
+        pendingOfficialSkills: clearPendingOfficialUpdate
+            ? null
+            : pendingOfficialSkills ?? this.pendingOfficialSkills,
         suppressedOfficialVersion: clearOfficialRollbackSuppression
             ? null
             : suppressedOfficialVersion ?? this.suppressedOfficialVersion,

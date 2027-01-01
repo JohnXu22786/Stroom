@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stroom/models/assistant.dart';
 import 'package:stroom/models/remote_assistant_catalog.dart';
+import 'package:stroom/services/skill_tool_service.dart';
 
 void main() {
   group('RemoteAssistantDefinition', () {
@@ -69,6 +71,68 @@ Be helpful.
             defaultToolNames: null,
           );
       expect(assistant.skillIds, isEmpty);
+    });
+
+    test('loads portable text skills into the assistant-owned scope', () async {
+      final definition = RemoteAssistantDefinition.parse(
+        _assistantJson(
+          extra: '''"skills": [{"id":"teach","name":"Teach","description":"Steps","body":"Explain each step.","author":"A"}]''',
+        ),
+      );
+      final assistant = definition.toAssistant(
+        defaultModelName: null,
+        defaultModelId: null,
+        defaultProviderName: null,
+        defaultToolNames: null,
+      );
+      expect(assistant.skills.single.id, startsWith('assistant-'));
+      expect(assistant.skills.single.body, 'Explain each step.');
+      final restored = Assistant.fromMap(assistant.toMap());
+      expect(restored.skills.single.id, assistant.skills.single.id);
+      expect(restored.skills.single.body, assistant.skills.single.body);
+      expect(restored.skills.single.metadata['author'], 'A');
+      expect(
+        await SkillToolService.skillById(
+          assistant.skills.single.id,
+          assistantSkills: assistant.skills,
+        ),
+        same(assistant.skills.single),
+      );
+      final oddIds = [
+        'stroom/assistant',
+        List<String>.filled(160, 'x').join(),
+      ];
+      for (final assistantId in oddIds) {
+        final imported = RemoteAssistantDefinition.parse(
+          _assistantJson(extra:
+              '''"skills": [{"id":"teach","name":"Teach","body":"Explain."}]''')
+              .replaceFirst('"stroom.test"', '"$assistantId"'),
+        ).toAssistant(
+          defaultModelName: null,
+          defaultModelId: null,
+          defaultProviderName: null,
+          defaultToolNames: null,
+        );
+        expect(imported.skills.single.id.length, lessThanOrEqualTo(128));
+        expect(Assistant.fromMap(imported.toMap()).skills.single.id,
+            imported.skills.single.id);
+      }
+      expect(
+        () => RemoteAssistantDefinition.parse(
+          _assistantJson(
+            extra: '''"skills": [{"id":"same","name":"One","body":"A"},{"id":"same","name":"Two","body":"B"}]''',
+          ),
+        ),
+        throwsA(isA<FormatException>()),
+      );
+      expect(
+        () => RemoteAssistantDefinition.parse(
+          _assistantJson(
+            extra: '''"skills": [{"id":"danger","name":"Danger","body":"Use","tools":["shell"]}]''',
+          ),
+        ),
+        throwsA(isA<FormatException>()),
+      );
     });
 
     test('rejects unknown aliases and out-of-range settings', () {

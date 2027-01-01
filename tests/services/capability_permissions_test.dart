@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/models/assistant.dart';
+import 'package:stroom/models/local_skill.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/services/builtin_skills.dart';
 import 'package:stroom/services/capability_permissions.dart';
@@ -66,7 +67,18 @@ void main() {
     'built-in Intelligent UI is granted by default and follows gates',
     () async {
       final store = CapabilityPermissionStore.instance;
-      final assistant = Assistant(name: 'Assistant', prompt: '');
+      const owned = LocalSkill(
+        id: 'assistant:local:owned',
+        name: 'Owned',
+        description: '',
+        body: 'Private instructions',
+      );
+      final assistant = Assistant(
+        name: 'Assistant',
+        prompt: '',
+        skills: [owned],
+        skillIds: [owned.id],
+      );
       expect(
         await store.allowedSkillIdsFor(assistant),
         contains(kIntelligentUiCapabilityId),
@@ -79,13 +91,14 @@ void main() {
       );
       await store.write(
         (await store.read()).copyWith(
-          disabledSkillIds: {kIntelligentUiCapabilityId},
+          disabledSkillIds: {kIntelligentUiCapabilityId, owned.id},
         ),
       );
       expect(
         await store.allowedSkillIdsFor(assistant),
         isNot(contains(kIntelligentUiCapabilityId)),
       );
+      expect(await store.allowedSkillIdsFor(assistant), isNot(contains(owned.id)));
     },
   );
 
