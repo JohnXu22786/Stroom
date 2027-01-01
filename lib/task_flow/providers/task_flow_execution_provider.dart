@@ -391,6 +391,7 @@ class TaskFlowExecutionNotifier extends StateNotifier<List<TaskFlowExecution>>
             if (interrupted) strings.notificationTaskFlowInterrupted,
           ].join(' · '),
           typeLabel: strings.homeTaskFlowTitle,
+          taskKind: NotificationTaskKind.taskFlow,
           success: current.status == FlowExecutionStatus.completed,
           completedCount: completedCount,
           failedCount: failedCount,

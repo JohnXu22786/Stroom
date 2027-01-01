@@ -573,6 +573,7 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
               failedCount,
             ),
             typeLabel: strings.taskFlowBlockCatCatch,
+            taskKind: NotificationTaskKind.catCatch,
             success: failedCount == 0,
             completedCount: completedCount,
             failedCount: failedCount,
@@ -1561,6 +1562,7 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
           title: current.title,
           typeLabel: appLocalizationsForLocale(ref.read(localeProvider))
               .taskFlowBlockCatCatch,
+          taskKind: NotificationTaskKind.catCatch,
           success: current.status == TaskStatus.completed,
           error: current.error,
           occurredAt: current.completedAt ?? current.statusChangedAt,

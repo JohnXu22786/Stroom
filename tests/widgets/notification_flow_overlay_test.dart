@@ -16,13 +16,18 @@ import 'package:stroom/widgets/notification_flow_overlay.dart';
 import 'package:stroom/widgets/island_feedback.dart';
 
 NotificationPayload _payload(String eventId, String title,
-        {NotificationType type = NotificationType.taskCompleted}) =>
+        {NotificationType type = NotificationType.taskCompleted,
+        NotificationSource source = NotificationSource.backgroundTask,
+        String typeLabel = 'OCR',
+        NotificationTaskKind? taskKind = NotificationTaskKind.ocr}) =>
     NotificationPayload(
       eventId: eventId,
+      source: source,
+      taskKind: taskKind,
       taskId: eventId.split(':').first,
       type: type,
       title: title,
-      typeLabel: 'OCR',
+      typeLabel: typeLabel,
       createdAt: DateTime.utc(2026, 2, 1),
     );
 
@@ -136,9 +141,15 @@ class _FixedCompletedTaskNotifier extends BackgroundTaskNotifier {
 Future<void> _announce(
   WidgetTester tester,
   ProviderContainer container,
-  NotificationPayload payload,
-) async {
+  NotificationPayload payload, {
+  DateTime? receivedAt,
+}) async {
   await container.read(notificationInboxProvider.notifier).add(payload);
+  container.read(notificationAnnouncementPayloadProvider.notifier).state =
+      NotificationAnnouncement(
+    payload: payload,
+    receivedAt: receivedAt ?? DateTime.now(),
+  );
   container.read(notificationAnnouncementProvider.notifier).state++;
   await tester.pump();
 }
@@ -270,7 +281,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Drag paused feedback'), findsOneWidget);
-    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('Drag paused feedback'), findsOneWidget);
   });
 
@@ -446,13 +457,14 @@ void main() {
       container,
       _payload('feedback-remaining:1', 'Formal task completed'),
     );
+    await _waitForIsland(tester);
     IslandFeedback.showText(
       tester.element(find.text('Task list')),
       'Remaining dwell',
       duration: const Duration(milliseconds: 500),
     );
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('Remaining dwell'), findsOneWidget);
 
     container.read(notificationBannerRequestProvider.notifier).state++;
@@ -598,7 +610,7 @@ void main() {
     );
     final semantics = tester.ensureSemantics();
     final titleBefore = tester.getRect(title);
-    await _announce(tester, container, _payload('entry:1', 'New result'));
+    await _announce(tester, container, _payload('entry-1:1', 'New result'));
 
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('New result'), findsOneWidget);
@@ -606,7 +618,7 @@ void main() {
       tester.getSemantics(find.text('New result')).label,
       contains('New result'),
     );
-    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 300));
     final partial = tester.getRect(
       find.byKey(const ValueKey('notification-island-surface')),
     );
@@ -625,7 +637,7 @@ void main() {
         .painter as dynamic;
     expect(earlyStatus.progress, lessThan(1 / 1.3));
 
-    await _announce(tester, container, _payload('entry:2', 'Second result'));
+    await _announce(tester, container, _payload('entry-2:1', 'Second result'));
     await tester.pump(const Duration(milliseconds: 362));
     final complete = tester.getRect(
       find.byKey(const ValueKey('notification-island-surface')),
@@ -643,7 +655,7 @@ void main() {
         )
         .painter as dynamic;
     expect(finishedStatus.progress, 1);
-    expect(find.text('Second result'), findsOneWidget);
+    expect(find.text('OCR × 2 completed'), findsOneWidget);
     semantics.dispose();
   });
 
@@ -661,6 +673,152 @@ void main() {
     expect(find.byKey(const ValueKey('notification-banner-panel')),
         findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('groups foreground successes by source and type during island',
+      (tester) async {
+    final container = await _pumpOverlay(tester);
+    await _announce(tester, container, _payload('group1:1', 'First result'));
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('notification-island-surface')),
+        matching: find.text('1'),
+      ),
+      findsNothing,
+    );
+    await tester.pump(const Duration(milliseconds: 700));
+    await _announce(tester, container, _payload('group2:1', 'Second result'));
+    expect(find.text('OCR × 2 completed'), findsOneWidget);
+    expect(find.text('+1'), findsNothing);
+    await _announce(
+      tester,
+      container,
+      _payload('group2:1', 'Duplicate result'),
+    );
+    expect(find.text('OCR × 2 completed'), findsOneWidget);
+    await _announce(tester, container, _payload('group2:2', 'Retried result'));
+    expect(find.text('OCR × 2 completed'), findsOneWidget);
+
+    await _announce(
+      tester,
+      container,
+      _payload(
+        'group3:1',
+        'Other kind',
+        typeLabel: 'ASR',
+        taskKind: NotificationTaskKind.asr,
+      ),
+    );
+    expect(find.text('OCR × 2 completed'), findsNothing);
+    expect(find.text('Other kind'), findsOneWidget);
+
+    await _announce(
+      tester,
+      container,
+      _payload(
+        'unknown:1',
+        'Unknown source',
+        source: NotificationSource.unknown,
+      ),
+    );
+    expect(find.text('Other kind'), findsNothing);
+    expect(find.text('Unknown source'), findsOneWidget);
+
+    await _announce(
+      tester,
+      container,
+      _payload(
+        'unknown-kind:1',
+        'Unknown kind',
+        taskKind: null,
+      ),
+    );
+    expect(find.text('Unknown source'), findsNothing);
+    expect(find.text('Unknown kind'), findsOneWidget);
+
+    await _announce(
+      tester,
+      container,
+      _payload(
+        'group4:1',
+        'OCR failed',
+        type: NotificationType.taskFailed,
+      ),
+    );
+    expect(find.text('Unknown kind'), findsNothing);
+    expect(find.text('Task failed'), findsOneWidget);
+    await _announce(
+      tester,
+      container,
+      _payload('recovered:1', 'Recovered result'),
+    );
+    expect(find.text('Task failed'), findsNothing);
+    expect(find.text('Recovered result'), findsOneWidget);
+    expect(find.textContaining('! 1'), findsOneWidget);
+
+    await container
+        .read(notificationInboxProvider.notifier)
+        .markRead('group4:1');
+    await tester.pump();
+    expect(find.text('Recovered result'), findsOneWidget);
+    expect(container.read(notificationInboxProvider), hasLength(6));
+  });
+
+  testWidgets(
+      'freezes island content during a drag and releases queued content',
+      (tester) async {
+    final container = await _pumpOverlay(tester);
+    await _announce(tester, container, _payload('drag1:1', 'First result'));
+    await tester.pump(const Duration(milliseconds: 700));
+    final gesture = await tester.startGesture(
+      tester.getCenter(
+        find.byKey(const ValueKey('notification-island-surface')),
+      ),
+    );
+    await gesture.moveBy(const Offset(20, 0));
+    await _announce(tester, container, _payload('drag2:1', 'Second result'));
+    expect(find.text('First result'), findsOneWidget);
+    expect(find.text('Second result'), findsNothing);
+
+    await gesture.moveBy(const Offset(1, 0));
+    await gesture.up();
+    await tester.pump();
+    expect(find.text('OCR × 2 completed'), findsOneWidget);
+
+    final delayedGesture = await tester.startGesture(
+      tester.getCenter(
+        find.byKey(const ValueKey('notification-island-surface')),
+      ),
+    );
+    await delayedGesture.moveBy(const Offset(20, 0));
+    await tester.pump(const Duration(seconds: 4));
+    await _announce(
+      tester,
+      container,
+      _payload('drag3:1', 'Third result'),
+      receivedAt: DateTime.now().add(const Duration(seconds: 4)),
+    );
+    expect(find.text('OCR × 2 completed'), findsOneWidget);
+    await delayedGesture.moveBy(const Offset(1, 0));
+    await delayedGesture.up();
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    expect(find.text('OCR × 2 completed'), findsNothing);
+    expect(find.text('Third result'), findsOneWidget);
+  });
+
+  testWidgets('latest success preserves the unread failure count',
+      (tester) async {
+    final container = await _pumpOverlay(tester);
+    await _announce(
+      tester,
+      container,
+      _payload('failure:1', 'Failure details',
+          type: NotificationType.taskFailed),
+    );
+    await _announce(tester, container, _payload('success:1', 'Recovered'));
+
+    expect(find.text('Recovered'), findsOneWidget);
+    expect(find.text('+1 · ! 1'), findsOneWidget);
   });
 
   testWidgets('flinging during island entry follows the existing ball flight',
@@ -1597,7 +1755,7 @@ void main() {
     await tester.pump();
     final after = tester.getRect(find.descendant(
         of: find.byKey(const ValueKey('notification-collapse-target')),
-        matching: heading));
+        matching: find.textContaining('Unread notifications')));
     expect(after.left, closeTo(before.left, 2));
     expect(after.center.dy, closeTo(before.center.dy, 2));
     await tester.pumpAndSettle();
