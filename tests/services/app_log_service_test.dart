@@ -59,6 +59,40 @@ void main() {
   // ==================================================================
 
   group('AppLogService — memory buffer flushing', () {
+    test('bounded drain includes a log whose policy load is still pending',
+        () async {
+      final logDir = await AppLogService.getLogDir();
+      AppLogService.debugTimestampOverride = DateTime(2026, 4, 12, 9);
+      unawaited(AppLogService.info('TestSource', 'Immediate drain entry'));
+
+      expect(await AppLogService.flushBestEffort(), isTrue);
+      final file = File('${logDir.path}/app_2026-04-12-09.log');
+      expect(await file.readAsString(), contains('Immediate drain entry'));
+    });
+
+    test('bounded drain returns on a hung writer and preserves its retry data',
+        () async {
+      final writer = Completer<bool>();
+      AppLogService.debugFlushEntriesWriter = (_) => writer.future;
+      await AppLogService.info('TestSource', 'Retain after timeout');
+
+      expect(
+        await AppLogService.flushBestEffort(
+          timeout: const Duration(milliseconds: 10),
+        ),
+        isFalse,
+      );
+      writer.complete(false);
+      await Future<void>.delayed(Duration.zero);
+      var retriedMessages = <String>[];
+      AppLogService.debugFlushEntriesWriter = (messages) async {
+        retriedMessages = messages;
+        return true;
+      };
+      expect(await AppLogService.flushBestEffort(), isTrue);
+      expect(retriedMessages, contains('Retain after timeout'));
+    });
+
     test('flush timer stops when drained and restarts for later logs',
         () async {
       final logDir = await AppLogService.getLogDir();
