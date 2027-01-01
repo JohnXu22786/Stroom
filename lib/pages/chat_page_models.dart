@@ -179,6 +179,7 @@ extension _ChatPageModelsExt on _ChatPageState {
       try {
         // Restore the new model's per-model settings
         _restorePerModelSettings(prefs, idx);
+        _restoreRememberedEffortForCurrentModel();
       } catch (e) {
         debugPrint('_onModelSelectionChanged save index failed: $e');
       }
@@ -256,6 +257,7 @@ extension _ChatPageModelsExt on _ChatPageState {
     SharedPreferences.getInstance().then((prefs) {
       try {
         _restorePerModelSettings(prefs, displayIdx);
+        _restoreRememberedEffortForCurrentModel();
       } catch (e) {
         debugPrint('_selectModelByName restore settings failed: $e');
       }
@@ -289,27 +291,38 @@ extension _ChatPageModelsExt on _ChatPageState {
   /// completes, without writing any preference during restoration.
   void _applyRememberedEffortForCurrentModel() {
     final effortParam = findEffortParam(_adapter.reasoningParams);
-    final remembered = ref.read(reasoningEffortMemoryProvider);
-    final enabled =
-        effortParam != null && effortParam.isUsable && effortParam.enabled;
-    final selected = effortParam != null &&
-            enabled &&
-            effortParam.options.contains(remembered)
-        ? remembered
-        : '';
-    ref.read(reasoningEffortEnabledProvider.notifier).state = enabled;
-    ref.read(reasoningEffortProvider.notifier).state = selected;
+    // The target model's saved toggle state is restored asynchronously below.
+    // Keep effort inactive until that read finishes so a send during the
+    // transition cannot use the remembered value for a model whose toggle is
+    // saved off. The global value is still ready to restore if that model's
+    // per-model settings enable it.
+    ref.read(reasoningEffortEnabledProvider.notifier).state = false;
+    ref.read(reasoningEffortProvider.notifier).state = '';
     final values = Map<String, String>.from(
       ref.read(reasoningParamValuesProvider),
     );
     if (effortParam != null) {
-      if (selected.isNotEmpty) {
-        values[effortParam.paramName] = selected;
-      } else {
-        values.remove(effortParam.paramName);
-      }
+      values.remove(effortParam.paramName);
       ref.read(reasoningParamValuesProvider.notifier).state = values;
     }
+  }
+
+  /// Restores the remembered global choice only after the target model's
+  /// saved toggle state has loaded, so an off model cannot send it in flight.
+  void _restoreRememberedEffortForCurrentModel() {
+    if (!ref.read(reasoningEffortEnabledProvider)) return;
+    final effortParam = findEffortParam(_adapter.reasoningParams);
+    final remembered = ref.read(reasoningEffortMemoryProvider);
+    if (effortParam == null ||
+        !effortParam.isUsable ||
+        !effortParam.options.contains(remembered)) {
+      return;
+    }
+    final values = Map<String, String>.from(
+      ref.read(reasoningParamValuesProvider),
+    )..[effortParam.paramName] = remembered;
+    ref.read(reasoningParamValuesProvider.notifier).state = values;
+    ref.read(reasoningEffortProvider.notifier).state = remembered;
   }
 
   /// Stable per-model settings key, with display names retained as a legacy
