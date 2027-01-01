@@ -13,10 +13,10 @@ import 'package:flutter/foundation.dart'
         kIsWeb,
         defaultTargetPlatform,
         TargetPlatform,
-        compute,
         debugPrint,
         visibleForTesting;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/services.dart' show DeviceOrientation;
 import 'package:image_picker/image_picker.dart';
 
@@ -104,6 +104,7 @@ Future<XFile?> pickPhotoWithStroomCamera(
   required SystemCameraPicker systemPicker,
   GlobalKey? originKey,
   GlobalKey? captureDestinationKey,
+  bool Function()? isCaptureCurrent,
   Future<void> Function(Uint8List bytes)? onCapturedPreview,
   Future<void> Function(Uint8List bytes)? onCapturedPreviewUpdated,
   VoidCallback? onCapturedPreviewLanded,
@@ -144,6 +145,7 @@ Future<XFile?> pickPhotoWithStroomCamera(
       context,
       originKey: originKey,
       captureDestinationKey: captureDestinationKey,
+      isCaptureCurrent: isCaptureCurrent,
       systemPicker: systemPicker,
       onCapturedPreview: onCapturedPreview,
       onCapturedPreviewUpdated: onCapturedPreviewUpdated,
@@ -179,6 +181,7 @@ Future<XFile?> _showAnchoredCamera(
   BuildContext context, {
   required GlobalKey originKey,
   required GlobalKey captureDestinationKey,
+  required bool Function()? isCaptureCurrent,
   required SystemCameraPicker systemPicker,
   required Future<void> Function(Uint8List bytes)? onCapturedPreview,
   required Future<void> Function(Uint8List bytes)? onCapturedPreviewUpdated,
@@ -222,6 +225,7 @@ Future<XFile?> _showAnchoredCamera(
         originKey: originKey,
         cameraRect: cameraRect,
         destinationKey: captureDestinationKey,
+        isCaptureCurrent: isCaptureCurrent,
         overlayBox: overlayBox,
         duration: transitionDuration,
         systemPicker: systemPicker,
@@ -247,9 +251,6 @@ Future<XFile?> _showAnchoredCamera(
                     await onSaveStarted();
                   },
                 );
-                if (result == null && saveStarted) {
-                  cameraKey.currentState?._restoreAfterAdvancedFailure();
-                }
                 return result;
               } finally {
                 if (!finished && !saveStarted) cameraVisible.value = true;
@@ -331,6 +332,7 @@ class _AnchoredInlineCamera extends StatefulWidget {
     required this.originKey,
     required this.cameraRect,
     required this.destinationKey,
+    required this.isCaptureCurrent,
     required this.overlayBox,
     required this.duration,
     required this.systemPicker,
@@ -350,6 +352,7 @@ class _AnchoredInlineCamera extends StatefulWidget {
   final GlobalKey originKey;
   final Rect cameraRect;
   final GlobalKey destinationKey;
+  final bool Function()? isCaptureCurrent;
   final RenderBox overlayBox;
   final Duration duration;
   final SystemCameraPicker systemPicker;
@@ -405,11 +408,20 @@ class _AnchoredInlineCameraState extends State<_AnchoredInlineCamera> {
       });
       await Future<void>.delayed(widget.duration);
     }
+    if (file == null) {
+      // Keep the composer session reserved while a dismissed export settles.
+      if (mounted) widget.visible.value = false;
+      await _captureKey.currentState?._exportSettled;
+    }
     widget.onComplete(file);
   }
 
   void _restoreAfterAdvancedFailure() {
     if (!mounted) return;
+    if (widget.isCaptureCurrent?.call() == false) {
+      dismiss();
+      return;
+    }
     widget.visible.value = true;
     setState(() {
       _animatingToCapture = false;
@@ -539,6 +551,9 @@ class _AnchoredInlineCameraState extends State<_AnchoredInlineCamera> {
 @visibleForTesting
 class InlineCameraCapture extends StatefulWidget {
   @visibleForTesting
+  static Future<void> Function()? beforeExportForTesting;
+
+  @visibleForTesting
   const InlineCameraCapture({
     super.key,
     this.testPreview,
@@ -609,7 +624,10 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
   bool _quickActionsExpanded = false;
   bool _cropMode = false;
   Rect? _cropRect;
-  bool _capturedEdited = false;
+  // Pixel bounds in the original framed (and mirrored) photo, before quick turns.
+  Rect? _selection;
+  InlineCameraPendingStill? _frame;
+  int _decodeEdge = 1;
   bool _reviewControlsHidden = false;
   bool _advancedEditorOpen = false;
   int _rotationQuarterTurns = 0;
@@ -617,7 +635,6 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
   int _rotationTransitionGeneration = 0;
   int _cropDraftTurns = 0;
   Size? _cropDraftImageSize;
-  int _editGeneration = 0;
   bool _editingImage = false;
   Size? _imageSize;
   Offset? _cropDragStart;
@@ -649,7 +666,7 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
       unawaited(_disposeController());
     } else if (state == AppLifecycleState.resumed && mounted && !_finishing) {
       _inactive = false;
-      unawaited(_openCamera());
+      if (_capturedBytes == null) unawaited(_openCamera());
     }
   }
 
@@ -833,6 +850,7 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
       _takingPicture = true;
     });
     try {
+      final request = controller.takePicture();
       final shutterDuration = MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
           : const Duration(milliseconds: 100);
@@ -861,7 +879,7 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
         preview: previewSize,
         bound: '${widget.maxWidth ?? 'none'}x${widget.maxHeight ?? 'none'}',
       );
-      final source = await controller.takePicture();
+      final source = await request;
       timing.instant('Native capture complete');
       _cameraMetric(
         'native_capture_complete',
@@ -870,57 +888,45 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
         preview: previewSize,
         format: 'jpeg',
       );
-      if (!mounted || _finishing || _finished) return;
-      final original = await source.readAsBytes();
+      final Uint8List original;
+      try {
+        if (!mounted || _finishing || _finished) return;
+        original = await source.readAsBytes();
+      } finally {
+        if (controller is _CameraControllerSession) {
+          unawaited(camera_photo_file.releaseNativeCapture(source));
+        }
+      }
       _cameraMetric(
         'still_bytes_ready',
         byteCount: original.length,
         format: image.findFormatForData(original).name,
       );
       if (!mounted || _finishing || _finished) return;
-      setState(
-        () => _pendingStill = InlineCameraPendingStill(
-          key: const ValueKey('inline-camera-still'),
-          bytes: original,
-          targetAspectRatio: targetAspectRatio,
-          previewSize: previewSize,
-          mirror: mirror,
-          sensorTurns: sensorTurns,
-        ),
-      );
-      timing.instant('Still bytes ready');
-      final (bytes, originalSize, imageSize) = await _applyCaptureOptions(
-        original,
-        maxWidth: widget.maxWidth,
-        maxHeight: widget.maxHeight,
-        imageQuality: widget.imageQuality,
+      final edge = _panelEdge(context, _cameraSurfaceKey.currentContext!.size!);
+      final frame = InlineCameraPendingStill(
+        key: const ValueKey('inline-camera-still'),
+        bytes: original,
         targetAspectRatio: targetAspectRatio,
-        previewAspectWidth: previewSize?.width.round(),
-        previewAspectHeight: previewSize?.height.round(),
-        mirrorHorizontally: mirror,
+        previewSize: previewSize,
+        mirror: mirror,
         sensorTurns: sensorTurns,
-        synchronousForTest: widget.testCameraSessions != null,
+        decodeEdge: edge,
       );
-      timing.instant('Frame processed');
-      _cameraMetric('still_source_dimensions', dimensions: originalSize);
-      _cameraMetric('still_bounded', dimensions: imageSize);
+      setState(() => _pendingStill = frame);
+      final originalSize = await _decodeStill(original, edge, context);
       if (!mounted || _finishing || _finished) return;
-      final file = await _saveProcessedPhoto(
-        bytes,
-        source,
-        synchronousForTest: widget.testCameraSessions != null,
-      );
-      timing.instant('File saved');
-      _cameraMetric('file_ready', dimensions: imageSize);
-      _trackOwnedCaptureFile(file);
-      if (!mounted || _finishing || _finished) {
-        await _cleanupOwnedCaptureFiles();
-        return;
-      }
-      await precacheImage(_BoundedCaptureImage(bytes), context);
-      if (!mounted || _finishing || _finished) {
-        await _cleanupOwnedCaptureFiles();
-        return;
+      final turns = _stillTurns(originalSize, previewSize, sensorTurns);
+      final imageSize = _frameRect(
+        turns.isOdd ? originalSize.flipped : originalSize,
+        previewSize,
+        targetAspectRatio,
+      ).size;
+      if (imageSize.isEmpty) throw const FormatException('Empty frame');
+      _cameraMetric('still_source_dimensions', dimensions: originalSize);
+      if (controller is _CameraControllerSession &&
+          identical(controller, _controller)) {
+        unawaited(controller.freeze());
       }
       timing.instant('Review image ready');
       _cameraMetric(
@@ -931,10 +937,11 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
       setState(() {
         _pendingStill = null;
         _takingPicture = false;
-        _capturedBytes = bytes;
-        _capturedEdited = false;
+        _capturedBytes = original;
+        _frame = frame;
+        _decodeEdge = edge;
         _reviewControlsHidden = false;
-        _capturedFile = file;
+        _capturedFile = source;
         _busy = false;
         _quickActionsExpanded = false;
         _cropMode = false;
@@ -942,6 +949,7 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
         _rotationQuarterTurns = 0;
         _imageSize = imageSize;
       });
+      unawaited(_sharpenReview());
     } catch (error) {
       _cameraMetric('capture_failed', reason: error.runtimeType.toString());
       await _disposeController();
@@ -970,7 +978,6 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
         _editingImage) {
       return;
     }
-    _editGeneration++;
     final transitionTiming = TimelineTask()..start('Inline camera return');
     transitionTiming.instant('Return transition started');
     setState(() {
@@ -978,27 +985,44 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
       _reviewControlsHidden = true;
     });
     try {
-      final output = await _reviewBytes(bytes);
+      final callback = widget.onCapturedPreview;
+      final thumbnail =
+          callback != null &&
+              (widget.testCameraSessions == null ||
+                  widget.onCapturedPreviewUpdated != null)
+          ? await _thumbnail()
+          : null;
+      if (!mounted || _finished) return;
+      final transition = thumbnail == null ? null : callback!(thumbnail);
+      final (output, _) = await (
+        _reviewBytes(bytes),
+        transition ?? Future<void>.value(),
+      ).wait;
       if (!mounted || _finished) return;
       if (!widget.inOverlay && ModalRoute.of(context)?.isActive == false) {
         return;
       }
-      final confirmed = _capturedEdited || _rotationQuarterTurns != 0
-          ? widget.testCameraSessions != null
-                ? _testPhotoFile(output, file)
-                : await _writeCameraPhotoToTemp(output, file)
-          : file;
+      final confirmed = widget.inOverlay && _frame != null
+          ? _memoryPhoto(output)
+          : _frame == null && identical(output, bytes)
+          ? file
+          : await _saveProcessedPhoto(
+              output,
+              file,
+              synchronousForTest: widget.testCameraSessions != null,
+            );
       _trackOwnedCaptureFile(confirmed);
       if (!mounted || _finished) {
         await _cleanupOwnedCaptureFiles();
         return;
       }
-      final callback = widget.onCapturedPreview;
-      if (callback != null) await callback(output);
+      if (transition == null) {
+        await callback?.call(output);
+      }
       transitionTiming.instant('Return transition preview delivered');
       if (mounted) _finish(confirmed);
     } catch (error) {
-      if (mounted) {
+      if (mounted && !_finished) {
         setState(() {
           _finishing = false;
           _reviewControlsHidden = false;
@@ -1006,13 +1030,15 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
         });
       }
     } finally {
+      if (mounted && !_finished && !_finishing) {
+        widget.onAdvancedEditorFailure?.call();
+      }
       transitionTiming.finish();
     }
   }
 
   void _toggleCrop() {
     if (_finishing || _editingImage) return;
-    _editGeneration++;
     if (_cropMode) {
       _restoreCropDraft(exitCrop: true);
       return;
@@ -1056,67 +1082,112 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
     });
   }
 
-  Future<Uint8List> _reviewBytes(Uint8List bytes) async {
-    if (_rotationQuarterTurns == 0) return bytes;
-    return compute(_rotateImageBytes, <Object?>[
-      bytes,
-      _rotationQuarterTurns,
-      fileExtension(_capturedFile?.name ?? ''),
-    ]);
-  }
-
-  Future<void> _applyCrop() async {
-    final bytes = _capturedBytes;
-    if (bytes == null || _finishing || _editingImage) return;
-    final generation = ++_editGeneration;
-    setState(() => _editingImage = true);
+  Future<Uint8List?> _thumbnail() async {
+    final boundary = _capturePreviewKey.currentContext?.findRenderObject();
+    if (boundary is! RenderRepaintBoundary || boundary.size.isEmpty) {
+      return null;
+    }
+    final shot = await boundary.toImage(
+      pixelRatio: 192 / boundary.size.longestSide,
+    );
     try {
-      final crop = _cropRect ?? const Rect.fromLTRB(.1, .18, .9, .77);
-      final output = await compute(_processQuickEditBytes, <Object?>[
-        bytes,
-        _rotationQuarterTurns,
-        crop.left,
-        crop.top,
-        crop.right,
-        crop.bottom,
-        fileExtension(_capturedFile?.name ?? ''),
-      ]);
-      if (!mounted || generation != _editGeneration) return;
-      await precacheImage(_BoundedCaptureImage(output), context);
-      final dimensions = await compute(_imageDimensions, output);
-      final imageSize = Size(dimensions[0], dimensions[1]);
-      if (!mounted || generation != _editGeneration) return;
-      setState(() {
-        _cropTransitionSource = bytes;
-        _rotationTransitionGeneration = 0;
-        _cropTransitionRect = crop;
-        _cropTransitionImageSize = _imageSize;
-        _cropMode = false;
-        _reviewControlsHidden = true;
-        _editingImage = false;
-      });
-      // The transition widget owns its controller and calls _finishCropTransition.
-      _pendingCropResult = (output, imageSize);
-    } catch (error) {
-      if (mounted && generation == _editGeneration) {
-        setState(() {
-          _editingImage = false;
-          _error = error;
-        });
-      }
+      final data = await shot.toByteData(format: ui.ImageByteFormat.png);
+      return data?.buffer.asUint8List();
+    } finally {
+      shot.dispose();
     }
   }
 
-  (Uint8List, Size)? _pendingCropResult;
+  Future<void>? _exportSettled;
+
+  Future<T> _trackExport<T>(Future<T> task) {
+    _exportSettled = task.then<void>((_) {}, onError: (Object _) {});
+    return task;
+  }
+
+  Future<Uint8List> _reviewBytes(Uint8List bytes) =>
+      _trackExport(_exportPhoto(bytes));
+
+  Future<Uint8List> _exportPhoto(Uint8List bytes) async {
+    final beforeExport = InlineCameraCapture.beforeExportForTesting;
+    if (beforeExport != null) await beforeExport();
+    final frame = _frame;
+    if (_selection == null && _rotationQuarterTurns == 0) {
+      if (frame == null) return bytes;
+      final original = _BoundedCaptureImage.originalSizes[bytes];
+      if (!frame.mirror &&
+          original != null &&
+          original == _imageSize &&
+          widget.imageQuality == null &&
+          (widget.maxWidth == null || original.width <= widget.maxWidth!) &&
+          (widget.maxHeight == null || original.height <= widget.maxHeight!)) {
+        return bytes;
+      }
+    }
+    final result = await _applyCaptureOptions(
+      bytes,
+      maxWidth: frame == null ? null : widget.maxWidth,
+      maxHeight: frame == null ? null : widget.maxHeight,
+      imageQuality: frame == null ? null : widget.imageQuality,
+      targetAspectRatio: frame?.targetAspectRatio,
+      previewAspectWidth: frame?.previewSize?.width.round(),
+      previewAspectHeight: frame?.previewSize?.height.round(),
+      mirrorHorizontally: frame?.mirror ?? false,
+      sensorTurns: frame?.sensorTurns,
+      selection: _selection,
+      quickTurns: _rotationQuarterTurns,
+      synchronousForTest: widget.testCameraSessions != null,
+    );
+    return result.$1;
+  }
+
+  void _applyCrop() {
+    if (_capturedBytes == null || _finishing || _editingImage) return;
+    setState(() {
+      _cropTransitionSource = _capturedBytes;
+      _rotationTransitionGeneration = 0;
+      _cropTransitionRect = _cropRect ?? const Rect.fromLTRB(.1, .18, .9, .77);
+      _cropTransitionImageSize = _imageSize;
+      _cropMode = false;
+      _reviewControlsHidden = true;
+    });
+  }
 
   void _finishCropTransition() {
-    final result = _pendingCropResult;
-    if (!mounted || result == null) return;
+    final size = _cropTransitionImageSize;
+    final crop = _cropTransitionRect;
+    if (!mounted || size == null || crop == null) return;
+    final x = (size.width * crop.left).round().clamp(0, size.width.toInt() - 1);
+    final y = (size.height * crop.top).round().clamp(
+      0,
+      size.height.toInt() - 1,
+    );
+    var rect = Rect.fromLTWH(
+      x.toDouble(),
+      y.toDouble(),
+      (crop.width * size.width)
+          .round()
+          .clamp(1, size.width.toInt() - x)
+          .toDouble(),
+      (crop.height * size.height)
+          .round()
+          .clamp(1, size.height.toInt() - y)
+          .toDouble(),
+    );
+    final result = rect.size;
+    var bounds = size;
+    for (var i = 0; i < _rotationQuarterTurns; i++) {
+      rect = Rect.fromLTWH(
+        rect.top,
+        bounds.width - rect.right,
+        rect.height,
+        rect.width,
+      );
+      bounds = bounds.flipped;
+    }
     setState(() {
-      _capturedBytes = result.$1;
-      _capturedEdited = true;
-      _imageSize = result.$2;
-      _rotationQuarterTurns = 0;
+      _selection = rect.shift(_selection?.topLeft ?? Offset.zero);
+      _imageSize = result;
       _cropDraftImageSize = null;
       _cropRect = null;
       _quickActionsExpanded = true;
@@ -1124,8 +1195,42 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
       _cropTransitionSource = null;
       _cropTransitionRect = null;
       _cropTransitionImageSize = null;
-      _pendingCropResult = null;
     });
+    unawaited(_sharpenReview());
+  }
+
+  bool _sharpening = false;
+  int _lastPanelEdge = 0;
+
+  // Coalesce repeated crop commits while the decoder is busy. Keep the current
+  // provider mounted until its higher-resolution replacement has a frame.
+  Future<void> _sharpenReview() async {
+    if (_sharpening) return;
+    _sharpening = true;
+    try {
+      while (mounted && !_finishing && _capturedBytes != null) {
+        final bytes = _capturedBytes!;
+        final original = _BoundedCaptureImage.originalSizes[bytes]!;
+        final panel = _panelEdge(
+          context,
+          _cameraSurfaceKey.currentContext!.size!,
+        );
+        final edge = cameraDecodeEdge(panel, original, _imageSize!);
+        if (edge <= _decodeEdge) break;
+        await _decodeStill(bytes, edge, context);
+        if (!mounted || _finishing || bytes != _capturedBytes) {
+          unawaited(_BoundedCaptureImage(bytes, edge).evict());
+          continue;
+        }
+        final previous = _BoundedCaptureImage(bytes, _decodeEdge);
+        setState(() => _decodeEdge = edge);
+        unawaited(previous.evict());
+      }
+    } catch (_) {
+      // A failed refinement must not invalidate a usable capture.
+    } finally {
+      _sharpening = false;
+    }
   }
 
   void _resizeCropCorner(
@@ -1159,14 +1264,28 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
   Future<void> _openAdvancedEditor() async {
     final source = _capturedBytes;
     if (source == null || _finishing || _editingImage) return;
-    setState(() => _editingImage = true);
+    setState(() {
+      _editingImage = true;
+      _reviewControlsHidden = true;
+    });
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted || _finishing) return;
     final Uint8List bytes;
+    final Uint8List? thumbnail;
     try {
+      thumbnail =
+          widget.onCapturedPreview != null &&
+              (widget.testCameraSessions == null ||
+                  widget.onCapturedPreviewUpdated != null)
+          ? await _thumbnail()
+          : null;
+      if (!mounted || _finishing) return;
       bytes = await _reviewBytes(source);
     } catch (error) {
       if (mounted) {
         setState(() {
           _editingImage = false;
+          _reviewControlsHidden = false;
           _error = error;
         });
       }
@@ -1209,26 +1328,29 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
           _advancedEditorOpen = false;
         });
       }
-      await widget.onCapturedPreview?.call(bytes);
+      await widget.onCapturedPreview?.call(thumbnail ?? bytes);
     }
 
-    final output = widget.onOpenAdvancedEditor == null
-        ? await _launchAdvancedEditor(
-            context,
-            bytes,
-            fileName: _capturedFile?.name ?? 'camera.jpg',
-            sourceRect: sourceRect,
-            surfaceRect: surfaceRect,
-            imageSize: _imageSize,
-            onSaveStarted: onSaveStarted,
-          )
-        : await widget.onOpenAdvancedEditor!(
-            bytes,
-            _capturedFile?.name ?? 'camera.jpg',
-            sourceRect,
-            _imageSize,
-            onSaveStarted,
-          );
+    final output = await _trackExport(
+      widget.onOpenAdvancedEditor == null
+          ? _launchAdvancedEditor(
+              context,
+              bytes,
+              fileName: _capturedFile?.name ?? 'camera.jpg',
+              sourceRect: sourceRect,
+              surfaceRect: surfaceRect,
+              imageSize: _imageSize,
+              onSaveStarted: onSaveStarted,
+            )
+          : widget.onOpenAdvancedEditor!(
+              bytes,
+              _capturedFile?.name ?? 'camera.jpg',
+              sourceRect,
+              _imageSize,
+              onSaveStarted,
+            ),
+    );
+    if (_finished) return;
     if (output == null && mounted && !saveStarted) {
       setState(() {
         _reviewControlsHidden = false;
@@ -1244,11 +1366,20 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
     }
     if (output != null && mounted) {
       try {
-        await precacheImage(_BoundedCaptureImage(output), context);
-        final dimensions = await compute(_imageDimensions, output);
-        final imageSize = Size(dimensions[0], dimensions[1]);
+        if (saveStarted &&
+            widget.inOverlay &&
+            widget.onCapturedPreviewUpdated != null) {
+          final preview = await _editedThumbnail(output);
+          if (!mounted || _finished) return;
+          await widget.onCapturedPreviewUpdated!(preview);
+          if (mounted && !_finished) _finish(_memoryPhoto(output));
+          return;
+        }
+        final imageSize = await _decodeStill(output, _decodeEdge, context);
         if (!mounted) return;
-        final editedFile = widget.testCameraSessions != null
+        final editedFile = widget.inOverlay
+            ? _memoryPhoto(output)
+            : widget.testCameraSessions != null
             ? XFile.fromData(output, name: 'camera.jpg', mimeType: 'image/jpeg')
             : await _writeCameraPhotoToTemp(
                 output,
@@ -1259,7 +1390,9 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
           await _cleanupOwnedCaptureFiles();
           return;
         }
-        if (saveStarted) await widget.onCapturedPreviewUpdated?.call(output);
+        if (saveStarted && thumbnail == null) {
+          await widget.onCapturedPreviewUpdated?.call(output);
+        }
         if (!mounted) {
           await _cleanupOwnedCaptureFiles();
           return;
@@ -1267,7 +1400,8 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
         setState(() {
           _capturedBytes = output;
           _capturedFile = editedFile;
-          _capturedEdited = true;
+          _selection = null;
+          _frame = null;
           _rotationQuarterTurns = 0;
           _imageSize = imageSize;
           _cropRect = null;
@@ -1292,11 +1426,12 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
 
   void _retake() {
     if (_busy || _finishing) return;
+    _evictStill();
     unawaited(_cleanupOwnedCaptureFiles());
-    _editGeneration++;
     setState(() {
       _capturedBytes = null;
-      _capturedEdited = false;
+      _selection = null;
+      _frame = null;
       _reviewControlsHidden = false;
       _capturedFile = null;
       _imageSize = null;
@@ -1308,7 +1443,33 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
       _editingImage = false;
       _error = null;
     });
+    final controller = _controller;
+    if (controller is _CameraControllerSession) {
+      unawaited(controller.thaw());
+    } else if (controller == null && !_inactive) {
+      unawaited(_openCamera());
+    }
   }
+
+  Widget _photo(Uint8List bytes) => RotatedBox(
+    quarterTurns: _rotationQuarterTurns,
+    child: Flow(
+      delegate: _PendingStillFit(
+        bytes,
+        _frame?.previewSize,
+        _frame?.mirror ?? false,
+        _frame?.sensorTurns ?? 0,
+        _frame?.targetAspectRatio,
+        _selection,
+      ),
+      children: [
+        Image(
+          image: _BoundedCaptureImage(bytes, _decodeEdge),
+          gaplessPlayback: true,
+        ),
+      ],
+    ),
+  );
 
   Future<void> _focus(
     Offset local,
@@ -1375,15 +1536,19 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
         await _cleanupOwnedCaptureFiles();
         return;
       }
-      final dimensions = await compute(_imageDimensions, bytes);
-      final imageSize = Size(dimensions[0], dimensions[1]);
+      _decodeEdge = _panelEdge(
+        context,
+        _cameraSurfaceKey.currentContext!.size!,
+      );
+      final imageSize = await _decodeStill(bytes, _decodeEdge, context);
       if (!mounted || _finishing || _finished) {
         await _cleanupOwnedCaptureFiles();
         return;
       }
       setState(() {
         _capturedBytes = bytes;
-        _capturedEdited = false;
+        _selection = null;
+        _frame = null;
         _capturedFile = file;
         _busy = false;
         _quickActionsExpanded = false;
@@ -1436,8 +1601,21 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
     }
   }
 
+  void _evictStill() {
+    final bytes = _capturedBytes ?? _pendingStill?.bytes;
+    if (bytes != null) {
+      unawaited(
+        _BoundedCaptureImage(
+          bytes,
+          _pendingStill?.decodeEdge ?? _decodeEdge,
+        ).evict(),
+      );
+    }
+  }
+
   @override
   void dispose() {
+    _evictStill();
     WidgetsBinding.instance.removeObserver(this);
     _cameraGeneration++;
     unawaited(_cleanupOwnedCaptureFiles());
@@ -1458,6 +1636,13 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
         color: Colors.black,
         child: LayoutBuilder(
           builder: (context, constraints) {
+            final edge = _panelEdge(context, constraints.biggest);
+            if (_capturedBytes != null && edge > _lastPanelEdge) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) unawaited(_sharpenReview());
+              });
+            }
+            _lastPanelEdge = edge;
             final compactCamera = constraints.maxWidth < 220;
             final compactReview = constraints.maxWidth < 330;
             final compactCrop = constraints.maxWidth < 220;
@@ -1556,22 +1741,16 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
                           );
                         },
                       ),
-                      child: RotatedBox(
+                      child: RepaintBoundary(
                         key: _capturePreviewKey,
-                        quarterTurns: _rotationQuarterTurns,
-                        child: Image(
-                          image: _BoundedCaptureImage(_capturedBytes!),
-                          fit: BoxFit.contain,
-                          gaplessPlayback: true,
-                        ),
+                        child: _photo(_capturedBytes!),
                       ),
                     ),
                   ),
                 if (_cropTransitionSource case final source?)
                   Positioned.fill(
                     child: _CropCommitTransition(
-                      quarterTurns: _rotationQuarterTurns,
-                      bytes: source,
+                      photo: _photo(source),
                       crop: _cropTransitionRect!,
                       imageSize: _cropTransitionImageSize!,
                       onComplete: _finishCropTransition,
@@ -1866,6 +2045,16 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
                           },
                         ),
                       ),
+                    ),
+                  ),
+                if (_editingImage)
+                  Positioned(
+                    key: const ValueKey('camera-editor-preparing'),
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: LinearProgressIndicator(
+                      semanticsLabel: strings.imageEditorDoneLoading,
                     ),
                   ),
                 if (_capturedBytes != null && _error != null)
@@ -2182,7 +2371,7 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
                     ),
                   ),
                 if (_pendingStill case final still?) still,
-                if (_takingPicture)
+                if (_takingPicture && _pendingStill == null)
                   ColoredBox(
                     color: Colors.black38,
                     child: Center(
@@ -2192,7 +2381,9 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
                       ),
                     ),
                   )
-                else if (_busy && controller?.isInitialized == true)
+                else if (!_takingPicture &&
+                    _busy &&
+                    controller?.isInitialized == true)
                   const Positioned.fill(
                     child: ColoredBox(color: Color(0x22FFFFFF)),
                   ),
@@ -2287,7 +2478,6 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
         label: strings.actionRetry,
         minimumSize: compactCrop ? Size(cropActionSize, cropActionSize) : null,
         onPressed: () {
-          _editGeneration++;
           _restoreCropDraft(exitCrop: false);
           setState(() => _cropRect = const Rect.fromLTRB(.1, .18, .9, .77));
         },
@@ -2412,69 +2602,6 @@ class _InlineCameraCaptureState extends State<InlineCameraCapture>
   );
 }
 
-List<double> _imageDimensions(Uint8List bytes) {
-  final decoded = image.decodeImage(bytes);
-  if (decoded == null) throw StateError('Could not decode captured photo');
-  return <double>[decoded.width.toDouble(), decoded.height.toDouble()];
-}
-
-Uint8List _processQuickEditBytes(List<Object?> args) {
-  final bytes = args[0] as Uint8List;
-  final turns = args[1] as int;
-  final rect = Rect.fromLTRB(
-    args[2] as double,
-    args[3] as double,
-    args[4] as double,
-    args[5] as double,
-  );
-  final extension = args[6] as String;
-  final decoded = image.decodeImage(bytes);
-  if (decoded == null) throw StateError('Could not decode captured photo');
-  final rotated = turns == 0
-      ? decoded
-      : image.copyRotate(decoded, angle: turns * 90);
-  final left = (rect.left * rotated.width).round().clamp(0, rotated.width - 1);
-  final top = (rect.top * rotated.height).round().clamp(0, rotated.height - 1);
-  final width = (rect.width * rotated.width).round().clamp(
-    1,
-    rotated.width - left,
-  );
-  final height = (rect.height * rotated.height).round().clamp(
-    1,
-    rotated.height - top,
-  );
-  final cropped = image.copyCrop(
-    rotated,
-    x: left,
-    y: top,
-    width: width,
-    height: height,
-  );
-  return Uint8List.fromList(
-    extension == 'jpg' || extension == 'jpeg'
-        ? image.encodeJpg(cropped, quality: 90)
-        : image.encodePng(cropped),
-  );
-}
-
-String fileExtension(String name) => name.split('.').last.toLowerCase();
-
-Uint8List _rotateImageBytes(List<Object?> args) {
-  final bytes = args[0] as Uint8List;
-  final turns = args[1] as int;
-  final extension = args[2] as String;
-  final decoded = image.decodeImage(bytes);
-  if (decoded == null) throw StateError('Could not decode captured photo');
-  final rotated = turns == 0
-      ? decoded
-      : image.copyRotate(decoded, angle: turns * 90);
-  return Uint8List.fromList(
-    extension == 'jpg' || extension == 'jpeg'
-        ? image.encodeJpg(rotated, quality: 90)
-        : image.encodePng(rotated),
-  );
-}
-
 Future<Uint8List?> _launchAdvancedEditor(
   BuildContext context,
   Uint8List bytes, {
@@ -2540,15 +2667,13 @@ class _CropGridPainter extends CustomPainter {
 
 class _CropCommitTransition extends StatefulWidget {
   const _CropCommitTransition({
-    required this.quarterTurns,
-    required this.bytes,
+    required this.photo,
     required this.crop,
     required this.imageSize,
     required this.onComplete,
   });
 
-  final Uint8List bytes;
-  final int quarterTurns;
+  final Widget photo;
   final Rect crop;
   final Size imageSize;
   final VoidCallback onComplete;
@@ -2643,14 +2768,7 @@ class _CropCommitTransitionState extends State<_CropCommitTransition>
                       children: [
                         Positioned.fromRect(
                           rect: imageRect.shift(-frame.topLeft),
-                          child: RotatedBox(
-                            quarterTurns: widget.quarterTurns,
-                            child: Image(
-                              image: _BoundedCaptureImage(widget.bytes),
-                              fit: BoxFit.fill,
-                              gaplessPlayback: true,
-                            ),
-                          ),
+                          child: widget.photo,
                         ),
                       ],
                     ),
@@ -2792,6 +2910,41 @@ Future<XFile?> _applyPickedFileOptions(
   );
 }
 
+Future<Uint8List> _editedThumbnail(Uint8List bytes) async {
+  final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+  final codec = await ui.instantiateImageCodecWithSize(
+    buffer,
+    getTargetSize: (w, h) {
+      final scale = math.min(1.0, 192 / math.max(w, h));
+      return ui.TargetImageSize(
+        width: math.max(1, (w * scale).round()),
+        height: math.max(1, (h * scale).round()),
+      );
+    },
+  );
+  try {
+    final frame = await codec.getNextFrame();
+    try {
+      final data = await frame.image.toByteData(format: ui.ImageByteFormat.png);
+      if (data == null) throw const FormatException('Empty editor preview');
+      return data.buffer.asUint8List();
+    } finally {
+      frame.image.dispose();
+    }
+  } finally {
+    codec.dispose();
+  }
+}
+
+XFile _memoryPhoto(Uint8List bytes) {
+  final png = image.findFormatForData(bytes) == image.ImageFormat.png;
+  return XFile.fromData(
+    bytes,
+    mimeType: png ? 'image/png' : 'image/jpeg',
+    name: png ? 'camera.png' : 'camera.jpg',
+  );
+}
+
 Future<XFile> _saveProcessedPhoto(
   Uint8List processedBytes,
   XFile file, {
@@ -2827,6 +2980,8 @@ Future<(Uint8List, Size, Size)> _applyCaptureOptions(
   int? previewAspectHeight,
   bool mirrorHorizontally = false,
   int? sensorTurns,
+  Rect? selection,
+  int quickTurns = 0,
   bool synchronousForTest = false,
 }) async {
   (Uint8List, Size, Size) process() => _applyCaptureOptionsSync(
@@ -2839,6 +2994,8 @@ Future<(Uint8List, Size, Size)> _applyCaptureOptions(
     previewAspectHeight: previewAspectHeight,
     mirrorHorizontally: mirrorHorizontally,
     sensorTurns: sensorTurns,
+    selection: selection,
+    quickTurns: quickTurns,
   );
   if (synchronousForTest || kIsWeb) return process();
   return Isolate.run(process);
@@ -2854,6 +3011,8 @@ Future<(Uint8List, Size, Size)> _applyCaptureOptions(
   int? previewAspectHeight,
   bool mirrorHorizontally = false,
   int? sensorTurns,
+  Rect? selection,
+  int quickTurns = 0,
 }) {
   final decoded = image.decodeImage(bytes);
   if (decoded == null) {
@@ -2865,7 +3024,10 @@ Future<(Uint8List, Size, Size)> _applyCaptureOptions(
     throw ArgumentError('Invalid image capture options.');
   }
   // JPEG decoding already bakes EXIF. Only correct a remaining axis mismatch.
-  final upright = image.bakeOrientation(decoded);
+  final orientation = decoded.exif.imageIfd.orientation;
+  final upright = orientation == null || orientation == 1
+      ? decoded
+      : image.bakeOrientation(decoded);
   final sourceSize = Size(decoded.width.toDouble(), decoded.height.toDouble());
   final preview = previewAspectWidth == null || previewAspectHeight == null
       ? null
@@ -2881,10 +3043,22 @@ Future<(Uint8List, Size, Size)> _applyCaptureOptions(
   final cropped = targetAspectRatio == null
       ? oriented
       : _cropCameraFrame(oriented, preview, targetAspectRatio);
-  final framed = mirrorHorizontally ? image.flipHorizontal(cropped) : cropped;
+  final mirrored = mirrorHorizontally ? image.flipHorizontal(cropped) : cropped;
+  final selected = selection == null
+      ? mirrored
+      : image.copyCrop(
+          mirrored,
+          x: selection.left.toInt(),
+          y: selection.top.toInt(),
+          width: selection.width.toInt(),
+          height: selection.height.toInt(),
+        );
+  final framed = quickTurns == 0
+      ? selected
+      : image.copyRotate(selected, angle: quickTurns * 90);
   final int width;
   final int height;
-  if (targetAspectRatio != null) {
+  if (targetAspectRatio != null && selection == null && quickTurns == 0) {
     final ratioWidth = targetAspectRatio < 1 ? 3 : 4;
     final ratioHeight = targetAspectRatio < 1 ? 4 : 3;
     var ratioUnits = math.min(
@@ -2917,7 +3091,10 @@ Future<(Uint8List, Size, Size)> _applyCaptureOptions(
   }
   final size = Size(width.toDouble(), height.toDouble());
   final resized = width != framed.width || height != framed.height;
-  if (identical(framed, decoded) && !resized && imageQuality == null) {
+  if (!mirrorHorizontally &&
+      identical(framed, decoded) &&
+      !resized &&
+      imageQuality == null) {
     return (bytes, sourceSize, size);
   }
   final output = resized
@@ -3007,14 +3184,43 @@ image.Image _cropCameraFrame(image.Image source, Size? preview, double aspect) {
   );
 }
 
+@visibleForTesting
+int cameraDecodeEdge(int panel, Size original, Size visible) =>
+    (panel * original.longestSide / visible.longestSide).ceil().clamp(
+      1,
+      math.min(2048, original.longestSide.toInt()),
+    );
+
+// Allow either sensor orientation. One decoded RGBA image costs at most 16 MiB.
+int _panelEdge(BuildContext context, Size size) =>
+    (size.longestSide * MediaQuery.devicePixelRatioOf(context)).ceil().clamp(
+      1,
+      2048,
+    );
+
+Future<Size> _decodeStill(
+  Uint8List bytes,
+  int edge,
+  BuildContext context,
+) async {
+  Object? failure;
+  await precacheImage(
+    _BoundedCaptureImage(bytes, edge),
+    context,
+    onError: (error, _) => failure = error,
+  );
+  if (failure != null) throw failure!;
+  return _BoundedCaptureImage.originalSizes[bytes]!;
+}
+
 // Remember the EXIF-oriented size from the decoder before ResizeImage rounds
 // its bounded dimensions. Weak keys preserve cache hits without retaining shots.
 class _BoundedCaptureImage extends ResizeImage {
-  _BoundedCaptureImage(this.bytes)
+  _BoundedCaptureImage(this.bytes, int edge)
     : super(
         MemoryImage(bytes),
-        width: 720,
-        height: 1280,
+        width: edge,
+        height: edge,
         policy: ResizeImagePolicy.fit,
       );
 
@@ -3048,6 +3254,7 @@ class InlineCameraPendingStill extends StatelessWidget {
     required this.targetAspectRatio,
     required this.mirror,
     required this.sensorTurns,
+    this.decodeEdge,
   });
 
   final Uint8List bytes;
@@ -3056,17 +3263,28 @@ class InlineCameraPendingStill extends StatelessWidget {
   final bool mirror;
   final int sensorTurns;
 
+  final int? decodeEdge;
+
   @override
-  Widget build(BuildContext context) => ColoredBox(
-    color: Colors.black,
-    child: Center(
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) => Center(
       child: AspectRatio(
         aspectRatio: targetAspectRatio,
         child: Flow(
-          delegate: _PendingStillFit(bytes, previewSize, mirror, sensorTurns),
+          delegate: _PendingStillFit(
+            bytes,
+            previewSize,
+            mirror,
+            sensorTurns,
+            targetAspectRatio,
+            null,
+          ),
           children: [
             Image(
-              image: _BoundedCaptureImage(bytes),
+              image: _BoundedCaptureImage(
+                bytes,
+                decodeEdge ?? _panelEdge(context, constraints.biggest),
+              ),
               errorBuilder: (_, _, _) => const SizedBox.shrink(),
             ),
           ],
@@ -3084,7 +3302,16 @@ Size? _previewSize(InlineCameraSession controller) {
 // Flutter decodes the pending image with EXIF applied. Use its natural size
 // to match the still processor without another full decode on the UI thread.
 class _PendingStillFit extends FlowDelegate {
-  _PendingStillFit(this.bytes, this.previewSize, this.mirror, this.sensorTurns);
+  _PendingStillFit(
+    this.bytes,
+    this.previewSize,
+    this.mirror,
+    this.sensorTurns,
+    this.aspect,
+    this.selection,
+  );
+  final double? aspect;
+  final Rect? selection;
 
   final Uint8List bytes;
 
@@ -3103,7 +3330,16 @@ class _PendingStillFit extends FlowDelegate {
     final original = _BoundedCaptureImage.originalSizes[bytes] ?? source;
     final turns = _stillTurns(original, previewSize, sensorTurns);
     final oriented = turns.isOdd ? original.flipped : original;
-    final crop = _frameRect(oriented, previewSize, context.size.aspectRatio);
+    final frame = aspect == null
+        ? Offset.zero & oriented
+        : _frameRect(oriented, previewSize, aspect!);
+    final region = selection ?? (Offset.zero & frame.size);
+    final crop = region.shift(
+      Offset(
+        frame.left + (mirror ? frame.width - region.right - region.left : 0),
+        frame.top,
+      ),
+    );
     if (crop.isEmpty) return;
     final scale = context.size.width / crop.width;
     final offset = oriented.center(Offset.zero) - crop.center;
@@ -3131,6 +3367,8 @@ class _PendingStillFit extends FlowDelegate {
 
   @override
   bool shouldRepaint(_PendingStillFit oldDelegate) =>
+      aspect != oldDelegate.aspect ||
+      selection != oldDelegate.selection ||
       bytes != oldDelegate.bytes ||
       previewSize != oldDelegate.previewSize ||
       mirror != oldDelegate.mirror ||
@@ -3248,6 +3486,20 @@ class _CameraControllerSession implements InlineCameraSession {
         reason: error.runtimeType.toString(),
       ),
     );
+  }
+
+  Future<void> _previewChange = Future.value();
+
+  Future<void> freeze() =>
+      _previewChange = _activeController.pausePreview().catchError((_) {});
+
+  Future<void> thaw() async {
+    await _previewChange;
+    try {
+      await _controller?.resumePreview();
+    } catch (_) {
+      // Some platforms do not implement preview suspension.
+    }
   }
 
   @override

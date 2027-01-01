@@ -19,3 +19,5 @@ XFile testPhotoFile(Uint8List bytes, XFile source, {String? mimeType}) =>
 bool isOwnedCameraPhoto(String path) => false;
 
 Future<void> deleteOwnedCameraPhoto(String path) async {}
+
+Future<void> releaseNativeCapture(XFile source) async {}

@@ -39,6 +39,22 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
                         fit: BoxFit.cover,
                         gaplessPlayback: true,
                       ),
+                      Align(
+                        alignment: Alignment.topRight,
+                        child: IconButton(
+                          key: const ValueKey('cancel-camera-preview'),
+                          tooltip: MaterialLocalizations.of(ctx).deleteButtonTooltip,
+                          style: IconButton.styleFrom(
+                            backgroundColor: Colors.black54,
+                            foregroundColor: Colors.white,
+                            minimumSize: const Size.square(28),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            padding: EdgeInsets.zero,
+                          ),
+                          onPressed: _cancelCameraPreview,
+                          icon: const Icon(Icons.close, size: 16),
+                        ),
+                      ),
                       if (_cameraCapturePreviewSaving)
                         const Center(
                           child: DecoratedBox(

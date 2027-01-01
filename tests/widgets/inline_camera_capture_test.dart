@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
@@ -201,6 +202,8 @@ void main() {
         previewAspectHeight: h,
       ),
     )!;
+    final jpeg = image.encodeJpg(photo, quality: 85);
+    expect(applyInlineCameraFrame(jpeg, targetAspectRatio: 4 / 3), same(jpeg));
     final native = frame(1280, 960);
     expect((native.width, native.height), (160, 120));
     for (final x in [0, 159]) {
@@ -396,6 +399,21 @@ void main() {
     }
   });
 
+  test('review compensates for crop magnification without upscaling', () {
+    expect(
+      cameraDecodeEdge(1000, const Size(4000, 3000), const Size(2000, 1500)),
+      2000,
+    );
+    expect(
+      cameraDecodeEdge(1000, const Size(4000, 3000), const Size(1000, 750)),
+      2048,
+    );
+    expect(
+      cameraDecodeEdge(1000, const Size(400, 300), const Size(100, 75)),
+      400,
+    );
+  });
+
   testWidgets('pending still shows the same preview corners', (tester) async {
     for (final portrait in [true, false]) {
       final upright = _markedPhoto(portrait);
@@ -435,8 +453,11 @@ void main() {
       );
       final pendingImage = tester.widget<Image>(find.byType(Image));
       final resizedImage = pendingImage.image as ResizeImage;
-      expect(resizedImage.width, 720);
-      expect(resizedImage.height, 1280);
+      expect(
+        resizedImage.width,
+        (size.longestSide * tester.view.devicePixelRatio).ceil(),
+      );
+      expect(resizedImage.height, resizedImage.width);
       expect(resizedImage.policy, ResizeImagePolicy.fit);
       await tester.runAsync(() async {
         await precacheImage(
@@ -656,13 +677,28 @@ void main() {
 
       expect(session.initializeCalls, 1);
       expect(session.captureCalls, 1);
+      final cameraSize = tester.getSize(find.byType(InlineCameraCapture));
       final reviewImage = tester.widget<Image>(
         find.byType(Image).hitTestable().first,
       );
       final resizedProvider = reviewImage.image as ResizeImage;
-      expect(resizedProvider.width, 720);
-      expect(resizedProvider.height, 1280);
+      expect(resizedProvider.width, cameraSize.longestSide.ceil());
+      expect(resizedProvider.height, resizedProvider.width);
       expect(resizedProvider.policy, ResizeImagePolicy.fit);
+
+      tester.view.physicalSize = const Size(800, 1800);
+      tester.view.devicePixelRatio = 2;
+      await tester.pump();
+      ui.Image? displayed() =>
+          tester.widget<RawImage>(find.byType(RawImage).first).image;
+      final firstWidth = displayed()!.width;
+      for (var i = 0; i < 40 && displayed()!.width == firstWidth; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+      }
+      expect(displayed()!.width, greaterThan(firstWidth));
 
       tester
           .widget<IconButton>(
@@ -744,6 +780,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.auto_awesome));
     await tester.pump();
+    expect(
+      find.byKey(const ValueKey('camera-editor-preparing')),
+      findsOneWidget,
+    );
     await _pumpUntilEnabled(tester, confirm);
     expect(editorSize, const Size(160, 120));
     final expected = image.copyRotate(
@@ -829,6 +869,7 @@ void main() {
 
   testWidgets('quick crop changes the confirmed photo bytes', (tester) async {
     final capture = (await openQuickActions(tester)).capture;
+    final originalProvider = tester.widget<Image>(find.byType(Image)).image;
     await tester.tap(find.byKey(const ValueKey('inline-camera-quick-crop')));
     await tester.pump();
     expect(
@@ -887,6 +928,7 @@ void main() {
     expect(cropCommitFrame, findsOneWidget);
     await tester.pumpAndSettle();
     expect(cropCommitFrame, findsNothing);
+    expect(tester.widget<Image>(find.byType(Image)).image, originalProvider);
     await _pumpUntilMissing(
       tester,
       find.byKey(const ValueKey('inline-camera-crop-cancel')),
