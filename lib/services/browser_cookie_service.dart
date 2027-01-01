@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'browser_profile_service.dart';
 import 'storage_service.dart';
+import 'operation_log.dart';
 import '../utils/web_file_store.dart';
 
 /// Service for managing browser cookie retention mode and persistence.
@@ -126,7 +127,8 @@ class BrowserCookieService {
       final prefs = await SharedPreferences.getInstance();
       return prefs.getBool(_retentionKey) ?? false;
     } catch (e) {
-      debugPrint('BrowserCookieService.getRetentionMode error: $e');
+      _discardUnsafeCookieDebugLog(
+          'BrowserCookieService.getRetentionMode error: $e');
       return false;
     }
   }
@@ -141,7 +143,8 @@ class BrowserCookieService {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(_retentionKey, enabled);
     } catch (e) {
-      debugPrint('BrowserCookieService.setRetentionMode error: $e');
+      _discardUnsafeCookieDebugLog(
+          'BrowserCookieService.setRetentionMode error: $e');
     }
   }
 
@@ -164,15 +167,6 @@ class BrowserCookieService {
   /// implemented, the persisted store is cleared and navigation remains usable.
   static Future<bool> prepareForBrowserPageLoad() {
     return _serializeRetentionOperation(() async {
-      try {
-        await _removeGoogleSessionCookiesFromFile();
-      } catch (_) {
-        // A bad saved snapshot must not prevent the requested browser page
-        // from loading. Restoration below is already best-effort.
-        debugPrint(
-          'BrowserCookieService.prepareForBrowserPageLoad could not scrub the saved cookie snapshot.',
-        );
-      }
       final retentionEnabled = await getRetentionMode();
       final backupRestorePending = await hasBackupRestorePending();
       if (retentionEnabled || backupRestorePending) {
@@ -194,7 +188,7 @@ class BrowserCookieService {
   ///
   /// Queuing this with preference writes ensures the final selected mode is
   /// applied before cookies are persisted or cleared.
-  static Future<void> handleBrowserClose({bool sensitive = false}) {
+  static Future<void> handleBrowserClose() {
     return _serializeRetentionOperation(() async {
       if (await BrowserProfileService.hasPendingAction()) {
         // The live WebView still uses the old profile; leave the imported
@@ -202,7 +196,6 @@ class BrowserCookieService {
         return;
       }
       if (await getRetentionMode()) {
-        if (sensitive) return;
         await _persistCookiesToFile();
         await clearBackupRestorePending();
       } else if (await consumeBackupRestorePending()) {
@@ -275,7 +268,8 @@ class BrowserCookieService {
       final prefs = await SharedPreferences.getInstance();
       return prefs.getBool(_backupRestorePendingKey) ?? false;
     } catch (e) {
-      debugPrint('BrowserCookieService.hasBackupRestorePending error: $e');
+      _discardUnsafeCookieDebugLog(
+          'BrowserCookieService.hasBackupRestorePending error: $e');
       return false;
     }
   }
@@ -288,7 +282,8 @@ class BrowserCookieService {
       if (pending) await prefs.remove(_backupRestorePendingKey);
       return pending;
     } catch (e) {
-      debugPrint('BrowserCookieService.consumeBackupRestorePending error: $e');
+      _discardUnsafeCookieDebugLog(
+          'BrowserCookieService.consumeBackupRestorePending error: $e');
       return false;
     }
   }
@@ -298,7 +293,8 @@ class BrowserCookieService {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_backupRestorePendingKey);
     } catch (e) {
-      debugPrint('BrowserCookieService.clearBackupRestorePending error: $e');
+      _discardUnsafeCookieDebugLog(
+          'BrowserCookieService.clearBackupRestorePending error: $e');
     }
   }
 
@@ -316,7 +312,8 @@ class BrowserCookieService {
       final dir = await AppStorage.directory;
       return p.join(dir, _cookiesFileName);
     } catch (e) {
-      debugPrint('BrowserCookieService._cookiesFilePath error: $e');
+      _discardUnsafeCookieDebugLog(
+          'BrowserCookieService._cookiesFilePath error: $e');
       // Never fall back to a relative path: file operations resolve relative
       // paths against the process CWD (e.g. "/" on Android) and would throw.
       return p.join(Directory.systemTemp.path, _cookiesFileName);
@@ -346,32 +343,38 @@ class BrowserCookieService {
   }
 
   static Future<void> _persistCookiesToFile() async {
-    if (!await getRetentionMode()) return;
+    final operation = OperationLog.start(
+      OperationLogModule.browser,
+      OperationLogAction.save,
+    );
     try {
+      if (!await getRetentionMode()) {
+        operation.cancel();
+        return;
+      }
       final result = await _collectPlatformCookies();
       // If enumeration was impossible (e.g. no visited domains recorded on
       // a platform without getAllCookies), don't overwrite the existing file.
       if (result.cookies == null) {
-        await _removeGoogleSessionCookiesFromFile();
+        operation.warn(OperationLogStage.fallback);
+        operation.success();
         return;
       }
-      final collected = _withoutGoogleSessionCookies(
-        result.cookies!.map(_cookieToMap).toList(),
-      );
+      final collected = result.cookies!.map(_cookieToMap).toList();
       if (result.complete) {
         await _writeCookiesFile(collected);
       } else {
-        final fileCookies = _withoutGoogleSessionCookies(
-          await _readCookiesFile(),
-        );
+        final fileCookies = await _readCookiesFile();
         fileCookies.removeWhere(
           (cookie) =>
               _rootPathCookieAppliesToAnyHost(cookie, result.queriedHosts),
         );
         await _writeCookiesFile(_mergeCookies(fileCookies, collected));
       }
+      if (!result.complete) operation.warn(OperationLogStage.fallback);
+      operation.success();
     } catch (e) {
-      debugPrint('BrowserCookieService.persistCookiesToFile error: $e');
+      operation.fail(e);
     }
   }
 
@@ -384,52 +387,29 @@ class BrowserCookieService {
     return _serializeRetentionOperation(() async {
       final retentionEnabled = await getRetentionMode();
       try {
-        try {
-          await _removeGoogleSessionCookiesFromFile();
-        } catch (e) {
-          debugPrint(
-            'BrowserCookieService.snapshotCookiesForBackup could not scrub the saved cookie snapshot: $e',
-          );
-        }
         final result = await _collectPlatformCookies();
         if (result.cookies == null) {
           if (!retentionEnabled) return null;
-          final persistedCookies = _withoutGoogleSessionCookies(
-            await _readCookiesFileForBackup(),
-          );
+          final persistedCookies = await _readCookiesFile();
           return persistedCookies.isEmpty ? null : persistedCookies;
         }
 
-        final currentCookies = _withoutGoogleSessionCookies(
-          result.cookies!.map(_cookieToMap).toList(),
-        );
+        final currentCookies = result.cookies!.map(_cookieToMap).toList();
         if (result.complete) return currentCookies;
         if (!retentionEnabled) return currentCookies;
 
-        final persistedCookies = _withoutGoogleSessionCookies(
-          await _readCookiesFileForBackup(),
-        );
+        final persistedCookies = await _readCookiesFile();
         persistedCookies.removeWhere(
           (cookie) =>
               _rootPathCookieAppliesToAnyHost(cookie, result.queriedHosts),
         );
         return _mergeCookies(persistedCookies, currentCookies);
       } catch (e) {
-        debugPrint('BrowserCookieService.snapshotCookiesForBackup error: $e');
+        _discardUnsafeCookieDebugLog(
+            'BrowserCookieService.snapshotCookiesForBackup error: $e');
         return null;
       }
     });
-  }
-
-  static Future<List<Map<String, dynamic>>> _readCookiesFileForBackup() async {
-    try {
-      return await _readCookiesFile();
-    } catch (e) {
-      debugPrint(
-        'BrowserCookieService.snapshotCookiesForBackup could not read the saved cookie snapshot: $e',
-      );
-      return [];
-    }
   }
 
   /// Restores cookies from the local JSON file to the platform CookieManager.
@@ -453,17 +433,28 @@ class BrowserCookieService {
     bool force = false,
     bool rollbackOnFailure = false,
   }) async {
-    if (!force && !await getRetentionMode()) return true;
+    final operation = OperationLog.start(
+      OperationLogModule.browser,
+      OperationLogAction.restore,
+    );
     try {
-      return await restoreCookiesFromSnapshot(
+      if (!force && !await getRetentionMode()) {
+        operation.cancel();
+        return true;
+      }
+      final restored = await restoreCookiesFromSnapshot(
         await _readCookiesFile(),
         force: true,
         rollbackOnFailure: rollbackOnFailure,
       );
+      if (restored) {
+        operation.success();
+      } else {
+        operation.fail(StateError('cookie restore incomplete'));
+      }
+      return restored;
     } catch (e) {
-      debugPrint(
-        'BrowserCookieService.restoreCookiesFromFileChecked error: $e',
-      );
+      operation.fail(e);
       return false;
     }
   }
@@ -478,26 +469,25 @@ class BrowserCookieService {
     bool rollbackOnFailure = false,
   }) async {
     if (!force && !await getRetentionMode()) return true;
-    final safeCookies = _withoutGoogleSessionCookies(cookies);
     if (rollbackOnFailure) {
       try {
-        validateCookieSnapshotForRestore(safeCookies);
+        validateCookieSnapshotForRestore(cookies);
       } catch (e) {
-        debugPrint(
+        _discardUnsafeCookieDebugLog(
           'BrowserCookieService.restoreCookiesFromSnapshot invalid snapshot: $e',
         );
         return false;
       }
     }
     final rollbackState = rollbackOnFailure
-        ? await _captureCookieRestoreRollbackState(safeCookies)
+        ? await _captureCookieRestoreRollbackState(cookies)
         : null;
     if (rollbackOnFailure && rollbackState == null) return false;
 
     final attemptedCookies = <_CookieRestoreRollbackEntry>[];
     var allCookiesRestored = true;
-    for (var index = 0; index < safeCookies.length; index++) {
-      final cookieMap = safeCookies[index];
+    for (var index = 0; index < cookies.length; index++) {
+      final cookieMap = cookies[index];
       try {
         final name = cookieMap['name'];
         final domain = cookieMap['domain'];
@@ -551,7 +541,7 @@ class BrowserCookieService {
         }
       } catch (e) {
         allCookiesRestored = false;
-        debugPrint(
+        _discardUnsafeCookieDebugLog(
           'BrowserCookieService.restoreCookiesFromSnapshot: skipping cookie: $e',
         );
         if (rollbackOnFailure) {
@@ -596,7 +586,7 @@ class BrowserCookieService {
       }
       return snapshots;
     } catch (e) {
-      debugPrint(
+      _discardUnsafeCookieDebugLog(
         'BrowserCookieService._captureCookieRestoreRollbackState error: $e',
       );
       return null;
@@ -639,13 +629,13 @@ class BrowserCookieService {
                 ),
               );
         if (!restored) {
-          debugPrint(
+          _discardUnsafeCookieDebugLog(
             'BrowserCookieService._rollbackCookieRestore could not restore '
             'cookie ${target['name']}',
           );
         }
       } catch (e) {
-        debugPrint(
+        _discardUnsafeCookieDebugLog(
           'BrowserCookieService._rollbackCookieRestore error: $e',
         );
       }
@@ -709,11 +699,16 @@ class BrowserCookieService {
   /// Returns empty map if the file doesn't exist or is empty.
   static Future<Map<String, List<Map<String, dynamic>>>>
       getCookiesFromFile() async {
+    final operation = OperationLog.start(
+      OperationLogModule.browser,
+      OperationLogAction.load,
+    );
     try {
       final list = await _readCookiesFile();
+      operation.success();
       return _groupAndSort(list);
     } catch (e) {
-      debugPrint('BrowserCookieService.getCookiesFromFile error: $e');
+      operation.fail(e);
       return {};
     }
   }
@@ -739,44 +734,55 @@ class BrowserCookieService {
   /// are still shown).
   static Future<Map<String, List<Map<String, dynamic>>>>
       getCookiesGrouped() async {
+    final operation = OperationLog.start(
+      OperationLogModule.browser,
+      OperationLogAction.load,
+    );
     final platformCookies = <Map<String, dynamic>>[];
     var platformComplete = false;
+    var platformReadSucceeded = false;
     try {
       final all = await cookiePlatform.getAllCookies();
       platformCookies.addAll(all.map(_cookieToMap));
       platformComplete = true;
+      platformReadSucceeded = true;
     } on UnimplementedError {
       // Android/Windows: no getAllCookies — enumerate per visited domain.
-      await _collectPerDomainCookies(platformCookies);
+      try {
+        final successfulHosts = await _collectPerDomainCookies(platformCookies);
+        platformReadSucceeded = successfulHosts.isNotEmpty;
+        operation.warn(OperationLogStage.fallback);
+      } catch (error) {
+        operation.fail(error);
+      }
     } catch (e) {
-      debugPrint(
-        'BrowserCookieService.getCookiesGrouped error (CookieManager): $e',
-      );
+      operation.warn(OperationLogStage.fallback, error: e);
     }
 
     List<Map<String, dynamic>> fileCookies;
+    var fileReadSucceeded = false;
     try {
       fileCookies = await _readCookiesFile();
+      fileReadSucceeded = true;
     } catch (e) {
-      debugPrint('BrowserCookieService.getCookiesGrouped read error: $e');
+      operation.warn(OperationLogStage.fallback, error: e);
       fileCookies = [];
     }
 
     if (platformComplete) {
       // Authoritative snapshot — show it as-is (even when empty, so cookies
-      // deleted on the platform do not resurface from the file). Google
-      // session cookies stay in the platform WebView store and are hidden
-      // from the browser data settings page.
-      return _groupAndSort(_withoutGoogleSessionCookies(platformCookies));
+      // deleted on the platform do not resurface from the file).
+      operation.success();
+      return _groupAndSort(platformCookies);
+    }
+    if (!platformReadSucceeded && !fileReadSucceeded) {
+      operation.fail(StateError('cookie sources unavailable'));
+      return {};
     }
     // Partial or failed platform data: merge file + platform (platform wins
     // on conflicts).
-    return _groupAndSort(
-      _mergeCookies(
-        _withoutGoogleSessionCookies(fileCookies),
-        _withoutGoogleSessionCookies(platformCookies),
-      ),
-    );
+    operation.success();
+    return _groupAndSort(_mergeCookies(fileCookies, platformCookies));
   }
 
   /// Enumerates cookies for every visited host and visited URL path (in
@@ -820,7 +826,7 @@ class BrowserCookieService {
                 hostCookies.add(map);
               }
             } catch (e) {
-              debugPrint(
+              _discardUnsafeCookieDebugLog(
                 'BrowserCookieService._collectPerDomainCookies: $url error: $e',
               );
             }
@@ -841,7 +847,8 @@ class BrowserCookieService {
     try {
       await _writeCookiesFile([]);
     } catch (e) {
-      debugPrint('BrowserCookieService.clearPersistedCookies error: $e');
+      _discardUnsafeCookieDebugLog(
+          'BrowserCookieService.clearPersistedCookies error: $e');
     }
   }
 
@@ -861,7 +868,8 @@ class BrowserCookieService {
       await clearPersistedCookies();
       return await clearPlatformCookies();
     } catch (e) {
-      debugPrint('BrowserCookieService.clearAllCookies error: $e');
+      _discardUnsafeCookieDebugLog(
+          'BrowserCookieService.clearAllCookies error: $e');
       return false;
     }
   }
@@ -877,7 +885,8 @@ class BrowserCookieService {
       await clearBackupRestorePending();
       return true;
     } catch (e) {
-      debugPrint('BrowserCookieService.clearPlatformCookies error: $e');
+      _discardUnsafeCookieDebugLog(
+          'BrowserCookieService.clearPlatformCookies error: $e');
       return false;
     }
   }
@@ -910,7 +919,7 @@ class BrowserCookieService {
       try {
         _addCookiePathsForDomain(await _readCookiesFile(), cleanDomain, paths);
       } catch (e) {
-        debugPrint(
+        _discardUnsafeCookieDebugLog(
           'BrowserCookieService.clearCookiesForDomain path read error: $e',
         );
       }
@@ -926,7 +935,7 @@ class BrowserCookieService {
         // Android/Windows do not expose a complete cookie snapshot.
         await _addPathsFromVisitedUrls(cleanDomain, paths);
       } catch (e) {
-        debugPrint(
+        _discardUnsafeCookieDebugLog(
           'BrowserCookieService.clearCookiesForDomain platform read error: $e',
         );
         await _addPathsFromVisitedUrls(cleanDomain, paths);
@@ -964,7 +973,8 @@ class BrowserCookieService {
 
       return completePlatformSnapshot && results.every((r) => r);
     } catch (e) {
-      debugPrint('BrowserCookieService.clearCookiesForDomain error: $e');
+      _discardUnsafeCookieDebugLog(
+          'BrowserCookieService.clearCookiesForDomain error: $e');
       return false;
     }
   }
@@ -1012,7 +1022,8 @@ class BrowserCookieService {
 
         return results.every((r) => r);
       } catch (e) {
-        debugPrint('BrowserCookieService.deleteCookie error: $e');
+        _discardUnsafeCookieDebugLog(
+            'BrowserCookieService.deleteCookie error: $e');
         return false;
       }
     });
@@ -1140,7 +1151,7 @@ class BrowserCookieService {
             hostForNullDomain: uri.host,
           );
         } catch (e) {
-          debugPrint(
+          _discardUnsafeCookieDebugLog(
             'BrowserCookieService._addPathsFromVisitedUrls: $url error: $e',
           );
         }
@@ -1151,44 +1162,6 @@ class BrowserCookieService {
   /// Converts a [Cookie] object to a serializable map.
   static Map<String, dynamic> _cookieToMap(Cookie cookie) {
     return cookie.toJson();
-  }
-
-  static const _googleSessionCookieDomains = <String>[
-    'google.com',
-    'googleapis.com',
-    'googleusercontent.com',
-  ];
-
-  /// Google sign-in cookies remain in the platform WebView store and must
-  /// never enter Stroom's cookie snapshot files or backups. LLM connectors use
-  /// stored API credentials independently of browser cookies.
-  static bool _isGoogleSessionCookie(Map<String, dynamic> cookie) {
-    final rawDomain = cookie['domain'];
-    if (rawDomain is! String) return false;
-    final domain =
-        rawDomain.toLowerCase().trim().replaceFirst(RegExp(r'^\.'), '');
-    if (domain.isEmpty) return false;
-    if (_googleSessionCookieDomains.any(
-      (suffix) => domain == suffix || domain.endsWith('.$suffix'),
-    )) {
-      return true;
-    }
-    return RegExp(r'(^|\.)google\.[a-z]{2,3}(\.[a-z]{2})?$').hasMatch(domain);
-  }
-
-  static List<Map<String, dynamic>> _withoutGoogleSessionCookies(
-    List<Map<String, dynamic>> cookies,
-  ) =>
-      cookies.where((cookie) => !_isGoogleSessionCookie(cookie)).toList();
-
-  /// Scrubs pre-existing Google session cookies when the browser starts and
-  /// before any snapshot or backup is written.
-  static Future<void> _removeGoogleSessionCookiesFromFile() async {
-    final cookies = await _readCookiesFile();
-    final safeCookies = _withoutGoogleSessionCookies(cookies);
-    if (safeCookies.length != cookies.length) {
-      await _writeCookiesFile(safeCookies);
-    }
   }
 
   /// Groups a flat cookie list by domain (alphabetically sorted).
@@ -1239,10 +1212,7 @@ class BrowserCookieService {
     List<Map<String, dynamic>> existing,
     List<Map<String, dynamic>> imported,
   ) =>
-      _mergeCookies(
-        _withoutGoogleSessionCookies(existing),
-        _withoutGoogleSessionCookies(imported),
-      );
+      _mergeCookies(existing, imported);
 
   /// Writes cookies atomically (temp file + rename) so a crash mid-write
   /// cannot corrupt the persisted store. The temp file gets a unique suffix
@@ -1320,7 +1290,8 @@ class BrowserCookieService {
       });
       await _writeCookiesFile(list);
     } catch (e) {
-      debugPrint('BrowserCookieService._removeDomainFromFile error: $e');
+      _discardUnsafeCookieDebugLog(
+          'BrowserCookieService._removeDomainFromFile error: $e');
     }
   }
 
@@ -1344,7 +1315,8 @@ class BrowserCookieService {
       });
       await _writeCookiesFile(list);
     } catch (e) {
-      debugPrint('BrowserCookieService._removeCookieFromFile error: $e');
+      _discardUnsafeCookieDebugLog(
+          'BrowserCookieService._removeCookieFromFile error: $e');
     }
   }
 
@@ -1538,3 +1510,5 @@ class _AndroidLikeCookiePlatform implements CookiePlatform {
   @override
   Future<bool> deleteAllCookies() async => true;
 }
+
+void _discardUnsafeCookieDebugLog(String _) {}

@@ -22,33 +22,10 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
   List<String> _draftAttSignature([List<Attachment>? attachments]) =>
       (attachments ?? _pendingAttachments)
           .map(
-            (a) => jsonEncode([
-              a.id,
-              a.hash,
-              a.fileType,
-              a.base64Data?.length,
-              a.fileName,
-              a.mimeType,
-              a.storagePath,
-              a.fileSize,
-              a.createdAt.toIso8601String(),
-              a.thumbnailPath,
-              a.missingOriginal,
-              a.conversationId,
-            ]),
+            (a) =>
+                '${a.id}:${a.hash}:${a.fileType}:${a.base64Data?.length ?? 0}',
           )
           .toList();
-
-  /// Stable signature for occurrence metadata that can change while its
-  /// serialized `@name` text stays the same.
-  String _draftInlineReferenceSignature([
-    List<InlineMessageReference>? references,
-  ]) =>
-      jsonEncode(
-        (references ?? _draftInlineReferenceSnapshot)
-            .map((reference) => reference.toMap())
-            .toList(),
-      );
 
   /// 生成待保存的附件草稿快照（深拷贝，与 pending 列表无引用共享）。
   ///
@@ -56,7 +33,9 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
   /// 发送载荷（≤ 阈值）——未压缩完的原始大 base64 不携带（体积无谓
   /// 膨胀），恢复时重新读文件并触发预压缩。文件附件只存引用，
   /// 恢复时重新读取编码。总携带量受 [_kDraftB64BudgetBytes] 预算约束。
-  List<Attachment> _draftAttachmentSnapshot([ChatComposerWidget? ownerWidget]) {
+  List<Attachment> _draftAttachmentSnapshot([
+    ChatComposerWidget? ownerWidget,
+  ]) {
     final conversationId = (ownerWidget ?? widget).conversationId;
     var budget = _kDraftB64BudgetBytes;
     return _pendingAttachments.map((a) {
@@ -77,32 +56,30 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
     }).toList();
   }
 
-  /// Persist the latest provider-owned snapshot when the app backgrounds.
-  /// Dirty composer input is copied only while the provider still matches the
-  /// last value this composer saved, so a stale composer cannot undo a newer
-  /// clear, send, or draft update.
-  Future<bool> _flushDraftForLifecycle(ChatComposerWidget w) async {
+  /// Saves the current text + attachment snapshot as draft for the given
+  /// widget's conversation, bypassing the debounce timer.
+  void _saveDraftImmediately(ChatComposerWidget w) {
     final convId = w.conversationId;
-    if (convId == null || w.editingMessageId != null) {
-      return _conversationsNotifier.persistSnapshotForAttachmentCleanup();
+    if (convId == null) return;
+    // 编辑模式不写草稿（与 _onTextChanged 的跳过一致）：否则应用
+    // 进入后台/被销毁时，正在编辑的消息文本会被当作新消息草稿
+    // 持久化，重进对话后草稿区出现陈旧的编辑文本。
+    if (w.editingMessageId != null) return;
+    // If neither the text nor the attachments changed since last save, skip
+    if (w == widget &&
+        _lastSavedDraft == _textController.text &&
+        _lastSavedDraftAttSignature.toString() ==
+            _draftAttSignature().toString()) {
+      return;
     }
-    final references = _draftInlineReferenceSnapshot;
-    final referenceSignature = _draftInlineReferenceSignature(references);
-    final attachments = _draftAttachmentSnapshot(w);
-    final attachmentSignature = _draftAttSignature(attachments);
-    final isDirty = _lastDraftInMemory != _serializedEditorText ||
-        _lastDraftInMemoryAttSignature.toString() !=
-            attachmentSignature.toString() ||
-        _lastDraftInMemoryInlineReferenceSignature != referenceSignature;
-    final providerRevision = _conversationsNotifier.draftRevision(convId);
-    final durableRevision = _lastDurableDraftConversationId == convId
-        ? _lastDurableDraftRevision
-        : -1;
-    if (providerRevision == _lastDraftMemoryRevision &&
-        (isDirty || providerRevision > durableRevision)) {
-      return _persistDraftSnapshotImmediately(w);
-    }
-    return _conversationsNotifier.persistSnapshotForAttachmentCleanup();
+    final textToSave = _textController.text;
+    _conversationsNotifier.saveDraft(
+      convId,
+      textToSave,
+      draftAttachments: _draftAttachmentSnapshot(),
+    );
+    _lastSavedDraft = textToSave;
+    _lastSavedDraftAttSignature = _draftAttSignature();
   }
 
   /// Capture the draft while this State is still alive, then update Riverpod
@@ -110,79 +87,70 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
   /// rejects synchronous provider notifications from State.dispose().
   void _saveDraftAfterDispose(ChatComposerWidget w) {
     final convId = w.conversationId;
-    if (convId == null || w.editingMessageId != null) {
+    if (convId == null || w.editingMessageId != null) return;
+    if (_lastSavedDraft == _textController.text &&
+        _lastSavedDraftAttSignature.toString() ==
+            _draftAttSignature().toString()) {
       return;
     }
-    final draftInlineReferences = _draftInlineReferenceSnapshot;
+
+    final textToSave = _textController.text;
     final draftAttachments = _draftAttachmentSnapshot(w);
-    final textToSave = _serializedEditorText;
-    final token = _conversationsNotifier.stageDraftForTeardown(
-      convId,
-      textToSave,
-      draftAttachments: draftAttachments,
-      draftInlineReferences: draftInlineReferences,
-      expectedDraftRevision: _lastDraftMemoryRevision,
-    );
-    if (token == null) return;
+    final attachmentSignature = _draftAttSignature(draftAttachments);
+    _lastSavedDraft = textToSave;
+    _lastSavedDraftAttSignature = attachmentSignature;
+
     scheduleMicrotask(() {
-      unawaited(
-        _conversationsNotifier.flushStagedDraft(convId, token).catchError((
-          Object e,
-        ) {
-          debugPrint('[ChatComposer] failed to save draft after dispose: $e');
-        }),
-      );
+      try {
+        unawaited(
+          _conversationsNotifier
+              .saveDraftAndWait(
+            convId,
+            textToSave,
+            draftAttachments: draftAttachments,
+          )
+              .then((saved) {
+            if (!saved) {
+              debugPrint('[ChatComposer] draft save after dispose failed');
+            }
+          }).catchError((Object e) {
+            debugPrint(
+              '[ChatComposer] failed to save draft after dispose: $e',
+            );
+          }),
+        );
+      } catch (e) {
+        debugPrint('[ChatComposer] failed to save draft after dispose: $e');
+      }
     });
   }
 
   /// Persists the current draft snapshot and reports whether it reached
   /// storage. File cleanup must wait for this before deleting a referenced path.
   Future<bool> _persistDraftSnapshotImmediately(
-    ChatComposerWidget w, {
-    int? expectedGeneration,
-  }) async {
+    ChatComposerWidget w,
+  ) async {
     final convId = w.conversationId;
     if (w.editingMessageId != null) return false;
     // Attachments in a composer without a conversation cannot be referenced by
     // a persisted draft, so their files are safe to clean up immediately.
     if (convId == null) return true;
-    final textToSave = _serializedEditorText;
+    final textToSave = _textController.text;
     final draftAttachments = _draftAttachmentSnapshot(w);
     final attachmentSignature = _draftAttSignature(draftAttachments);
-    final draftInlineReferences = _draftInlineReferenceSnapshot;
-    final inlineReferenceSignature = _draftInlineReferenceSignature(
-      draftInlineReferences,
-    );
-    // Only scheduled writes can wait. Lifecycle and attachment callers
-    // must hand off their snapshot synchronously, even during IME composition.
-    if (expectedGeneration != null) {
-      final expectedRevision = _lastDraftMemoryRevision;
-      await _conversationsNotifier.ready;
-      if (!_isCurrentDraftSave(expectedGeneration, convId) ||
-          _conversationsNotifier.draftRevision(convId) != expectedRevision) {
-        return false;
-      }
-    }
-    final save = _conversationsNotifier.saveDraftAndWait(
+    final saved = await _conversationsNotifier.saveDraftAndWait(
       convId,
       textToSave,
       draftAttachments: draftAttachments,
-      draftInlineReferences: draftInlineReferences,
     );
-    // saveDraftAndWait updates provider memory synchronously before starting
-    // persistence. Record that ownership now; the Future<bool> below remains
-    // the separate durability acknowledgement.
-    final memoryRevision = _conversationsNotifier.draftRevision(convId);
-    _lastDraftInMemory = textToSave;
-    _lastDraftInMemoryAttSignature = attachmentSignature;
-    _lastDraftInMemoryInlineReferenceSignature = inlineReferenceSignature;
-    _lastDraftMemoryRevision = memoryRevision;
-    // The memory baseline was recorded before the await. The result is only
-    // the durable-storage acknowledgement; there is no state access after it.
-    final saved = await save;
-    if (saved && _lastDraftMemoryRevision == memoryRevision) {
-      _lastDurableDraftConversationId = convId;
-      _lastDurableDraftRevision = memoryRevision;
+    if (saved &&
+        mounted &&
+        widget.conversationId == convId &&
+        widget.editingMessageId == null &&
+        _textController.text == textToSave &&
+        _draftAttSignature().toString() == attachmentSignature.toString()) {
+      _lastSavedDraft = textToSave;
+      _lastSavedDraftAttSignature = attachmentSignature;
     }
     return saved;
   }
@@ -203,190 +171,13 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
   /// 共用同一计时器）。文字未变时原有 skip 逻辑会拦下冗余保存，
   /// 因此这里不能只依赖文字——见 [_draftAttSignature]。
   void _scheduleDraftSave() {
-    if (widget.editingMessageId != null ||
-        widget.conversationId == null ||
-        _isDraftComposing) {
-      return;
-    }
-    _draftRetryCount = 0;
-    _draftRetryTimer?.cancel();
-    _draftRetryTimer = null;
+    if (widget.editingMessageId != null) return;
+    if (widget.conversationId == null) return;
     _draftTimer?.cancel();
-    final generation = _draftSaveGeneration;
-    final conversationId = widget.conversationId!;
-    _draftTimer = Timer(const Duration(milliseconds: 500), () {
-      _draftTimer = null;
-      if (!_isCurrentDraftSave(generation, conversationId)) return;
-      _draftMaxTimer?.cancel();
-      _draftMaxTimer = null;
-      if (_draftSnapshotIsDirty(widget)) {
-        _requestScheduledDraftPersist(
-          widget,
-          generation: generation,
-          conversationId: conversationId,
-        );
-      }
+    _draftTimer = Timer(const Duration(milliseconds: 800), () {
+      if (!mounted) return;
+      _saveDraftImmediately(widget);
     });
-    _scheduleDraftMaximum(generation, conversationId);
-  }
-
-  void _scheduleDraftMaximum(int generation, String conversationId) {
-    if (_draftMaxTimer != null ||
-        !_isCurrentDraftSaveContext(generation, conversationId)) {
-      return;
-    }
-    final delay = _draftMaximumDue ? Duration.zero : const Duration(seconds: 3);
-    _draftMaximumDue = false;
-    _draftMaxTimer = Timer(delay, () {
-      _draftMaxTimer = null;
-      if (_isDraftComposing) {
-        // Wait for commit without giving each new syllable a fresh 3s.
-        _draftMaximumDue = true;
-        return;
-      }
-      if (!_isCurrentDraftSaveContext(generation, conversationId)) return;
-      if (_draftSnapshotIsDirty(widget)) {
-        _requestScheduledDraftPersist(
-          widget,
-          generation: generation,
-          conversationId: conversationId,
-        );
-        _scheduleDraftMaximum(generation, conversationId);
-      }
-    });
-  }
-
-  bool get _isDraftComposing =>
-      _textController.value.composing.isValid &&
-      !_textController.value.composing.isCollapsed;
-
-  bool _isCurrentDraftSaveContext(int generation, String conversationId) =>
-      mounted &&
-      generation == _draftSaveGeneration &&
-      widget.conversationId == conversationId &&
-      widget.editingMessageId == null;
-
-  bool _isCurrentDraftSave(int generation, String conversationId) =>
-      _isCurrentDraftSaveContext(generation, conversationId) &&
-      !_isDraftComposing;
-
-  bool _draftSnapshotIsDirty(ChatComposerWidget w) {
-    final conversationId = w.conversationId;
-    if (conversationId == null) return false;
-    final providerRevision = _conversationsNotifier.draftRevision(
-      conversationId,
-    );
-    if (providerRevision != _lastDraftMemoryRevision) return false;
-    return _lastDraftInMemory != _serializedEditorText ||
-        _lastDraftInMemoryAttSignature.toString() !=
-            _draftAttSignature().toString() ||
-        _lastDraftInMemoryInlineReferenceSignature !=
-            _draftInlineReferenceSignature() ||
-        providerRevision >
-            (_lastDurableDraftConversationId == conversationId
-                ? _lastDurableDraftRevision
-                : -1);
-  }
-
-  void _cancelDraftSaveTimers() {
-    _draftSaveGeneration++;
-    _draftMaximumDue = false;
-    _draftTimer?.cancel();
-    _draftTimer = null;
-    _draftMaxTimer?.cancel();
-    _draftMaxTimer = null;
-    _draftRetryTimer?.cancel();
-    _draftRetryTimer = null;
-    _draftPersistPending.clear();
-  }
-
-  void _requestScheduledDraftPersist(
-    ChatComposerWidget w, {
-    required int generation,
-    required String conversationId,
-  }) {
-    if (!_isCurrentDraftSave(generation, conversationId) ||
-        !_draftSnapshotIsDirty(w)) {
-      return;
-    }
-    if (!_draftPersistInFlightConversations.add(conversationId)) {
-      _draftPersistPending[conversationId] = (
-        generation: generation,
-        conversationId: conversationId,
-      );
-      return;
-    }
-    unawaited(() async {
-      var saved = false;
-      try {
-        saved = await _persistDraftSnapshotImmediately(
-          w,
-          expectedGeneration: generation,
-        );
-      } catch (error) {
-        debugPrint('[ChatComposer] draft autosave failed: $error');
-      } finally {
-        _draftPersistInFlightConversations.remove(conversationId);
-      }
-
-      final pending = _draftPersistPending.remove(conversationId);
-      if (pending != null &&
-          _isCurrentDraftSave(pending.generation, pending.conversationId) &&
-          _draftSnapshotIsDirty(widget)) {
-        _requestScheduledDraftPersist(
-          widget,
-          generation: pending.generation,
-          conversationId: pending.conversationId,
-        );
-        return;
-      }
-      if (!_isCurrentDraftSave(generation, conversationId)) return;
-      if (saved) {
-        _draftRetryCount = 0;
-      } else {
-        _scheduleDraftRetry(generation, conversationId);
-      }
-    }());
-  }
-
-  void _scheduleDraftRetry(int generation, String conversationId) {
-    if (!_isCurrentDraftSave(generation, conversationId) ||
-        _draftRetryCount > 0) {
-      return;
-    }
-    _draftRetryCount++;
-    _draftRetryTimer?.cancel();
-    _draftRetryTimer = Timer(const Duration(milliseconds: 500), () {
-      _draftRetryTimer = null;
-      if (_isCurrentDraftSave(generation, conversationId) &&
-          _draftSnapshotIsDirty(widget)) {
-        _requestScheduledDraftPersist(
-          widget,
-          generation: generation,
-          conversationId: conversationId,
-        );
-      }
-    });
-  }
-
-  void _trackDraftComposition() {
-    final composing = _textController.value.composing.isValid &&
-        !_textController.value.composing.isCollapsed;
-    if (!_wasDraftComposing && composing) {
-      _draftTimer?.cancel();
-      _draftTimer = null;
-      _draftRetryTimer?.cancel();
-      _draftRetryTimer = null;
-      final conversationId = widget.conversationId;
-      if (widget.editingMessageId == null && conversationId != null) {
-        _scheduleDraftMaximum(_draftSaveGeneration, conversationId);
-      }
-    } else if (_wasDraftComposing &&
-        !composing &&
-        widget.editingMessageId == null) {
-      _scheduleDraftSave();
-    }
-    _wasDraftComposing = composing;
   }
 
   /// 恢复该对话的附件草稿（替换当前 pending）。
@@ -401,11 +192,6 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
   /// 对话状态，撑爆持久化。
   void _restoreDraftAttachments(List<Attachment> attachments) {
     _pendingAttachmentDraftGeneration++;
-    _cameraCapturePreview = null;
-    _cameraCapturePreviewSaving = false;
-    _cameraPreviewAttachmentKeys.clear();
-    _cameraCapturePreviewMotionKey = null;
-    _pendingAttachmentImports.clear();
     _pendingAttachmentEditRequests.clear();
     _savingImages.clear();
     final copies = attachments
@@ -496,11 +282,6 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
   /// bytes from storage so the preview chip can display the thumbnail.
   void _loadEditingAttachments(List<Attachment>? attachments) {
     _pendingAttachmentDraftGeneration++;
-    _cameraCapturePreview = null;
-    _cameraCapturePreviewSaving = false;
-    _cameraPreviewAttachmentKeys.clear();
-    _cameraCapturePreviewMotionKey = null;
-    _pendingAttachmentImports.clear();
     _pendingAttachmentEditRequests.clear();
     _savingImages.clear();
     // 新的编辑会话：无论目标消息有没有附件，都先重置本会话状态——
@@ -539,14 +320,6 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
   /// (empty ↔ non-empty) to avoid rebuilding the entire composer
   /// widget tree on every keystroke.
   void _onTextChanged(String text) {
-    if (_textController.value.composing.isValid &&
-        !_textController.value.composing.isCollapsed) {
-      return;
-    }
-    // The same live panel serves @ mentions and the Skill / Tools entries in
-    // the add menu. The controller listener tracks caret movement; email and
-    // embedded literal @ signs never open it.
-    _syncMentionPanelFromController();
     // Only rebuild when send-button enabled state changes
     final hasTextNow = text.trim().isNotEmpty;
     if (_lastHadText == null || _lastHadText != hasTextNow) {
@@ -559,21 +332,14 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
     _scheduleDraftSave();
   }
 
-  void _handleSubmitted(String text) async {
-    _clearInlineTokenExits();
-    if (_sendingSkillMessage) return;
-    if (widget.canSubmit?.call() == false) return;
-    if (_savingImages.isNotEmpty ||
-        _pendingAttachmentImports.isNotEmpty ||
-        _cameraCapturePreview != null) return;
+  void _handleSubmitted(String text) {
+    if (_savingImages.isNotEmpty) return;
     if (text.trim().isEmpty && _pendingAttachments.isEmpty) return;
     if (_pendingAttachments.any((a) => a.missingOriginal)) {
       final s = AppLocalizations.of(context)!;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
+      StroomFeedback.show(context,
           content: Text('${s.attachmentMissing} · ${s.attachmentHealth}'),
-        ),
-      );
+          kind: IslandFeedbackKind.warning);
       return;
     }
 
@@ -596,24 +362,11 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
       // 确认删除；同一张图（同 hash）在发送前又被加回时不删——
       // 新消息仍需要它的缓存。等待在途预压缩完成后删除。
       final removed = [..._removedEditAttachments];
-      if (widget.onEditSendWithReferences != null) {
-        widget.onEditSendWithReferences!(
-          widget.editingMessageId!,
-          text.trim(),
-          attachments,
-          List.unmodifiable(_selectedSkillIds),
-          Map.unmodifiable(_skillNames),
-          List.unmodifiable(_selectedToolNames),
-          Map.unmodifiable(_selectedSkillContentSnapshots),
-          _inlineReferenceSnapshot,
-        );
-      } else {
-        widget.onEditSend?.call(
-          widget.editingMessageId!,
-          text.trim(),
-          attachments,
-        );
-      }
+      widget.onEditSend?.call(
+        widget.editingMessageId!,
+        text.trim(),
+        attachments,
+      );
       for (final a in removed) {
         if (attachments.any((n) => n.hash == a.hash)) continue;
         unawaited(
@@ -626,60 +379,13 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
       _clearPendingAttachments();
       _textController.clear();
       // Cancel any pending draft timer in edit mode
-      _cancelDraftSaveTimers();
-      _lastDraftInMemory = '';
-      _lastDraftInMemoryAttSignature = const [];
-      _lastDraftInMemoryInlineReferenceSignature = '[]';
+      _draftTimer?.cancel();
+      _lastSavedDraft = '';
+      _lastSavedDraftAttSignature = const [];
       return;
     }
 
-    if ((_selectedSkillIds.isNotEmpty || _selectedToolNames.isNotEmpty) &&
-        (widget.onSendWithReferences != null ||
-            widget.onSendWithSkillIds != null)) {
-      final sendConversationId = widget.conversationId;
-      final sendAssistantId = widget.assistantId;
-      setState(() => _sendingSkillMessage = true);
-      bool accepted = false;
-      try {
-        accepted = widget.onSendWithReferences != null
-            ? await widget.onSendWithReferences!(
-                text.trim(),
-                [..._pendingAttachments],
-                List.unmodifiable(_selectedSkillIds),
-                List.unmodifiable(_selectedToolNames),
-                _inlineReferenceSnapshot,
-              )
-            : await widget.onSendWithSkillIds!(
-                text.trim(),
-                [
-                  ..._pendingAttachments,
-                ],
-                List.unmodifiable(_selectedSkillIds));
-      } catch (_) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(AppLocalizations.of(context)!.chatSkillsFailed),
-            ),
-          );
-        }
-        return;
-      } finally {
-        if (mounted) setState(() => _sendingSkillMessage = false);
-      }
-      if (!mounted ||
-          widget.conversationId != sendConversationId ||
-          widget.assistantId != sendAssistantId) {
-        return;
-      }
-      if (!accepted) return;
-    } else {
-      widget.onSend(text.trim(), [..._pendingAttachments]);
-    }
-    _selectedSkillIds = const [];
-    _selectedToolNames = const [];
-    _selectedSkillContentSnapshots.clear();
-    _dismissReferenceChooser();
+    widget.onSend(text.trim(), [..._pendingAttachments]);
     _clearPendingAttachments();
     _textController.clear();
 
@@ -687,17 +393,12 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
     // sending
     final convId = widget.conversationId;
     if (convId != null) {
-      _cancelDraftSaveTimers();
-      ref.read(conversationsProvider.notifier).saveDraft(
-        convId,
-        '',
-        draftAttachments: const [],
-        draftInlineReferences: const [],
-      );
-      _lastDraftInMemory = '';
-      _lastDraftInMemoryAttSignature = const [];
-      _lastDraftInMemoryInlineReferenceSignature = '[]';
-      _lastDraftMemoryRevision = _conversationsNotifier.draftRevision(convId);
+      _draftTimer?.cancel();
+      ref
+          .read(conversationsProvider.notifier)
+          .saveDraft(convId, '', draftAttachments: const []);
+      _lastSavedDraft = '';
+      _lastSavedDraftAttSignature = const [];
     }
   }
 
@@ -710,11 +411,6 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
   /// 编辑提交后未被引用的孤儿文件由删除整个对话时的附件清理兜底。
   void _clearPendingAttachments() {
     _pendingAttachmentDraftGeneration++;
-    _cameraCapturePreview = null;
-    _cameraCapturePreviewSaving = false;
-    _cameraPreviewAttachmentKeys.clear();
-    _cameraCapturePreviewMotionKey = null;
-    _pendingAttachmentImports.clear();
     _pendingAttachmentEditRequests.clear();
     _savingImages.clear();
     _pendingAttachments.clear();
@@ -725,42 +421,7 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
     _removedEditAttachments.clear();
   }
 
-  void _restoreFullscreenEditorValue(TextEditingValue value) {
-    final references = _mapInlineReferencesThroughEdit(
-      _serializedEditorText,
-      value.text,
-      _untrimmedInlineReferenceRanges,
-    );
-    final wasRestoringEditorSnapshot = _restoringEditorSnapshot;
-    _restoringEditorSnapshot = true;
-    try {
-      _textController.value = value;
-      _restoreInlineReferenceState(references);
-      _textController.value = TextEditingValue(
-        text: _textController.text,
-        selection: _editorSelectionFromSerialized(
-          value.selection,
-          value.text,
-          references,
-        ),
-      );
-    } finally {
-      _restoringEditorSnapshot = wasRestoringEditorSnapshot;
-    }
-    _previousInlineText = _textController.text;
-    _previousInlineSelection = _textController.selection;
-    _onTextChanged(value.text);
-  }
-
   void _showComposerFullscreenEditor() {
-    // The editor lives on the root navigator and can outlive a temporary
-    // topic. Preserve its text for copying without writing to a new topic.
-    if (_fullscreenInvalidation != null) return;
-    final invalidation = _fullscreenInvalidation = Completer<void>();
-    final initialValue = TextEditingValue(
-      text: _serializedEditorText,
-      selection: _serializedEditorSelection(_textController.selection),
-    );
     // No new image edits can start while this modal is open.
     final pending = _savingImages.isEmpty
         ? null
@@ -769,15 +430,17 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
       context: context,
       builder: (ctx) => _FullscreenComposerEditorDialog(
         pending: pending,
-        invalidation: invalidation,
-        initialValue: initialValue,
-        onClose: (value) {
+        initialText: _textController.text,
+        onClose: (text) {
           if (!mounted) return;
           // Preserve content back to the main input field
           // instead of discarding it.
-          _restoreFullscreenEditorValue(value);
+          _textController.text = text;
+          // Trigger draft save since setting text programmatically
+          // does not fire onChanged.
+          _onTextChanged(text);
         },
-        onSend: (value) {
+        onSend: (text) {
           if (!mounted) return;
           // 流式守卫（_handleSubmitted 内）可能提前 return：
           // 先把对话框文本回写主输入框，守卫拦截时不丢输入
@@ -785,16 +448,14 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
           // 对话框前的旧文本）。程序化赋值不触发 onChanged，
           // 需显式调用 _onTextChanged（与关闭按钮路径一致）
           // 以调度防抖草稿保存。
-          if (_textController.value != value) {
-            _restoreFullscreenEditorValue(value);
+          if (_textController.text != text) {
+            _textController.text = text;
+            _onTextChanged(text);
           }
-          _handleSubmitted(_serializedEditorText);
+          _handleSubmitted(text);
         },
       ),
-    ).whenComplete(() {
-      if (_fullscreenInvalidation == invalidation)
-        _fullscreenInvalidation = null;
-    });
+    );
   }
 }
 
@@ -808,23 +469,21 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
 /// 引用时触发 "A TextEditingController was used after being disposed"。
 class _FullscreenComposerEditorDialog extends StatefulWidget {
   const _FullscreenComposerEditorDialog({
-    required this.invalidation,
     required this.pending,
-    required this.initialValue,
+    required this.initialText,
     required this.onClose,
     required this.onSend,
   });
 
-  final Completer<void> invalidation;
-  final TextEditingValue initialValue;
+  final String initialText;
   final Future<List<void>>? pending;
 
   /// Called when the user closes the dialog (X button or back key).
   /// Receives the final edited text so the caller can preserve it.
-  final ValueChanged<TextEditingValue> onClose;
+  final ValueChanged<String> onClose;
 
   /// Called when the user sends. Receives the final edited text.
-  final ValueChanged<TextEditingValue> onSend;
+  final ValueChanged<String> onSend;
 
   @override
   State<_FullscreenComposerEditorDialog> createState() =>
@@ -833,21 +492,13 @@ class _FullscreenComposerEditorDialog extends StatefulWidget {
 
 class _FullscreenComposerEditorDialogState
     extends State<_FullscreenComposerEditorDialog> {
-  late final TextEditingController _editingController =
-      TextEditingController.fromValue(widget.initialValue);
+  late final TextEditingController _editingController = TextEditingController(
+    text: widget.initialText,
+  );
 
   /// Guards against double-invocation (e.g. X tapped while back key is
   /// pressed during the exit animation, or a rapid double-tap).
   bool _closed = false;
-  bool get _unavailable => widget.invalidation.isCompleted;
-
-  @override
-  void initState() {
-    super.initState();
-    widget.invalidation.future.then((_) {
-      if (mounted && !_closed) setState(() {});
-    });
-  }
 
   @override
   void dispose() {
@@ -865,229 +516,87 @@ class _FullscreenComposerEditorDialogState
     if (_closed) return;
     _closed = true;
     Navigator.pop(context);
-    if (!_unavailable) widget.onClose(_editingController.value);
+    widget.onClose(_editingController.text);
   }
 
   void _send() {
-    if (_closed || _unavailable) return;
+    if (_closed) return;
     _closed = true;
     Navigator.pop(context);
-    widget.onSend(_editingController.value);
+    widget.onSend(_editingController.text);
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final media = MediaQuery.of(context);
-    final availableHeight = (media.size.height -
-            media.viewInsets.bottom -
-            media.padding.vertical -
-            16)
-        .clamp(0.0, 640.0);
-    Widget editorField({required bool expands, required double padding}) =>
-        TextField(
-          controller: _editingController,
-          minLines: expands ? null : 1,
-          maxLines: null,
-          expands: expands,
-          textAlignVertical: TextAlignVertical.top,
-          autofocus: true,
-          decoration: InputDecoration(
-            hintText: l10n.chatMessageHint,
-            border: OutlineInputBorder(),
-            contentPadding: EdgeInsets.all(padding),
-          ),
-        );
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (didPop || _unavailable) return;
+        if (didPop) return;
         _closePreservingContent();
       },
       child: Dialog(
-        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        constraints: BoxConstraints(maxWidth: 800, maxHeight: availableHeight),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final compact = constraints.maxHeight < 240;
-            final textScale = MediaQuery.textScalerOf(context).scale(18) / 18;
-            final ultraCompact = constraints.maxHeight < 112 ||
-                (constraints.maxHeight < 320 && textScale > 1.3);
-            final ultraCompactFieldHeight =
-                (64 * textScale).clamp(64.0, 192.0).toDouble();
-            final header = Row(
-              children: [
-                Expanded(
-                  child: ConstrainedText(
-                    _unavailable
-                        ? l10n.chatDraftUnavailable
-                        : l10n.chatEditMessage,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.close),
-                  onPressed: _closePreservingContent,
-                  tooltip: l10n.actionClose,
-                  style: compact
-                      ? IconButton.styleFrom(
-                          minimumSize: Size.square(ultraCompact ? 32 : 40),
-                          padding: EdgeInsets.zero,
-                          visualDensity: VisualDensity.compact,
-                        )
-                      : null,
-                ),
-              ],
-            );
-            final editor = ultraCompact
-                ? SizedBox(
-                    height: ultraCompactFieldHeight,
-                    child: editorField(expands: false, padding: 4),
-                  )
-                : Expanded(
-                    child: editorField(
-                      expands: true,
-                      padding: compact ? 8 : 12,
-                    ),
-                  );
-            final action = Align(
-              alignment: Alignment.centerRight,
-              child: _unavailable
-                  ? FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        minimumSize: Size(
-                          48,
-                          ultraCompact
-                              ? 28
-                              : compact
-                                  ? 36
-                                  : 40,
-                        ),
-                        padding: EdgeInsets.symmetric(
-                          horizontal: compact ? 12 : 16,
-                          vertical: ultraCompact ? 0 : 8,
-                        ),
-                      ),
-                      icon: Icon(Icons.copy, size: ultraCompact ? 16 : 18),
-                      label: ConstrainedText(l10n.chatCopy, maxLines: 1),
-                      onPressed: () async {
-                        final messenger = ScaffoldMessenger.of(context);
-                        try {
-                          await Clipboard.setData(
-                            ClipboardData(text: _editingController.text),
-                          );
-                          if (mounted)
-                            messenger.showSnackBar(
-                              SnackBar(content: Text(l10n.chatCopied)),
-                            );
-                        } catch (error) {
-                          if (mounted)
-                            messenger.showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  l10n.codeCopyFailed(error.toString()),
-                                ),
-                              ),
-                            );
-                        }
-                      },
-                    )
-                  : FutureBuilder<List<void>>(
-                      future: widget.pending,
-                      builder: (_, snapshot) => FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          minimumSize: Size(
-                            48,
-                            ultraCompact
-                                ? 28
-                                : compact
-                                    ? 36
-                                    : 40,
-                          ),
-                          padding: EdgeInsets.symmetric(
-                            horizontal: compact ? 12 : 16,
-                            vertical: ultraCompact ? 0 : 8,
-                          ),
-                        ),
-                        icon: Icon(
-                          Icons.arrow_upward_rounded,
-                          size: ultraCompact ? 16 : 18,
-                        ),
-                        label: ConstrainedText(
-                          l10n.actionSend,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        onPressed:
-                            snapshot.connectionState == ConnectionState.waiting
-                                ? null
-                                : _send,
-                      ),
-                    ),
-            );
-            final verticalGap = ultraCompact
-                ? 2.0
-                : compact
-                    ? 4.0
-                    : 12.0;
-            final content = Padding(
-              padding: EdgeInsets.all(
-                ultraCompact
-                    ? 2
-                    : compact
-                        ? 8
-                        : 16,
-              ),
-              child: Column(
-                mainAxisSize:
-                    ultraCompact ? MainAxisSize.min : MainAxisSize.max,
-                children: [
-                  header,
-                  SizedBox(height: verticalGap),
-                  editor,
-                  SizedBox(height: verticalGap),
-                  action,
-                ],
-              ),
-            );
-            if (!ultraCompact) {
-              return SizedBox(
-                width: constraints.maxWidth,
-                height: constraints.maxHeight,
-                child: content,
-              );
-            }
-            return SizedBox(
-              width: constraints.maxWidth,
-              height: constraints.maxHeight,
-              child: Column(
+        insetPadding: const EdgeInsets.all(8),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            children: [
+              Row(
                 children: [
                   Expanded(
-                    child: SingleChildScrollView(
-                      child: Padding(
-                        padding: const EdgeInsets.all(2),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            header,
-                            SizedBox(height: verticalGap),
-                            editor,
-                          ],
-                        ),
+                    child: ConstrainedText(
+                      l10n.chatEditMessage,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
-                  SizedBox(height: verticalGap),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(2, 0, 2, 2),
-                    child: action,
+                  IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: _closePreservingContent,
+                    tooltip: l10n.actionClose,
                   ),
                 ],
               ),
-            );
-          },
+              const SizedBox(height: 12),
+              Expanded(
+                child: TextField(
+                  controller: _editingController,
+                  maxLines: null,
+                  expands: true,
+                  textAlignVertical: TextAlignVertical.top,
+                  autofocus: true,
+                  decoration: InputDecoration(
+                    hintText: l10n.chatMessageHint,
+                    border: OutlineInputBorder(),
+                    contentPadding: EdgeInsets.all(12),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Align(
+                alignment: Alignment.centerRight,
+                child: FutureBuilder<List<void>>(
+                  future: widget.pending,
+                  builder: (_, snapshot) => FilledButton.icon(
+                    icon: const Icon(Icons.send_rounded, size: 18),
+                    label: ConstrainedText(
+                      l10n.actionSend,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    onPressed:
+                        snapshot.connectionState == ConnectionState.waiting
+                            ? null
+                            : _send,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

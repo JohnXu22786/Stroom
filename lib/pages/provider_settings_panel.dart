@@ -1,10 +1,16 @@
 import 'dart:convert';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
+import '../widgets/island_feedback.dart';
+
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/widgets/stroom_menu_style.dart';
 
 import '../models/ocr_batch_execution.dart';
+import '../models/llm_param_overrides.dart';
 import '../providers/provider_config.dart';
 import '../services/asr_service.dart';
 import '../widgets/code_editor_field.dart';
@@ -13,7 +19,7 @@ import 'llm_model_config_shared.dart';
 import 'model_config_shared.dart';
 
 import '../widgets/constrained_text.dart';
-import '../widgets/provider_surfaces/provider_surfaces.dart';
+import 'llm_param_settings_widgets.dart';
 
 part 'provider_settings_panel_custom_params.dart';
 part 'provider_settings_panel_reasoning.dart';
@@ -79,9 +85,7 @@ Widget _buildResponsiveSettingsRow(
         maxLines: 1,
       )..layout();
       const rowGap = 16.0;
-      final useDesktopRow = MediaQuery.sizeOf(context).width >= 800;
-      final fitsSideBySide = useDesktopRow &&
-          constraints.hasBoundedWidth &&
+      final fitsSideBySide = constraints.hasBoundedWidth &&
           constraints.maxWidth >=
               labelPainter.width + rowGap + minimumControlWidth;
       if (!fitsSideBySide) {
@@ -113,48 +117,23 @@ Future<ProviderConfigItem?> showProviderSettingsPanel({
   required BuildContext context,
   required ProviderConfigItem config,
   required String providerType,
-  Future<({String accountName, String host})?> Function()? onReuseCredential,
-  int reusableAccountCount = 0,
 }) {
   return showDialog<ProviderConfigItem>(
     context: context,
     builder: (ctx) => _ProviderSettingsPanel(
       config: config.copy(),
       providerType: providerType,
-      onReuseCredential: onReuseCredential,
-      reusableAccountCount: reusableAccountCount,
     ),
   );
 }
 
-Future<ProviderConfigItem?> showProviderAdvancedSettingsPanel({
-  required BuildContext context,
-  required ProviderConfigItem config,
-  required String providerType,
-}) =>
-    showDialog<ProviderConfigItem>(
-      context: context,
-      builder: (ctx) => _ProviderSettingsPanel(
-        config: config.copy(),
-        providerType: providerType,
-        advancedOnly: true,
-      ),
-    );
-
 class _ProviderSettingsPanel extends StatefulWidget {
   final ProviderConfigItem config;
   final String providerType;
-  final Future<({String accountName, String host})?> Function()?
-      onReuseCredential;
-  final int reusableAccountCount;
-  final bool advancedOnly;
 
   const _ProviderSettingsPanel({
     required this.config,
     required this.providerType,
-    this.onReuseCredential,
-    this.reusableAccountCount = 0,
-    this.advancedOnly = false,
   });
 
   @override
@@ -166,8 +145,6 @@ class _ProviderSettingsPanelState extends State<_ProviderSettingsPanel>
   late final TextEditingController _nameController;
   late final TextEditingController _hostController;
   late final TextEditingController _keyController;
-  String? _reusedAccountName;
-  bool _replaceSavedCredential = false;
   bool _obscureKey = true;
   late String _endpointType;
 
@@ -182,6 +159,10 @@ class _ProviderSettingsPanelState extends State<_ProviderSettingsPanel>
   late bool _enablePresencePenalty;
   late bool _enableMaxTokens;
   late bool _enableSeed;
+  final Set<String> _editedLlmParamFields = {};
+  late final Map<String, LlmParamOverride> _initialLlmParamOverrides;
+  late final Map<String, dynamic> _initialLlmValues;
+  late final Map<String, bool> _initialLlmEnabled;
   late final TextEditingController _maxTokensController;
   late final TextEditingController _seedController;
   final _maxTokensHintStates = MaterialStatesController();
@@ -194,7 +175,14 @@ class _ProviderSettingsPanelState extends State<_ProviderSettingsPanel>
   final Map<ReasoningParam, MaterialStatesController> _reasoningJsonHintStates =
       {};
   late List<CustomParam> _customParams;
+  late Set<String> _initialCustomParamNames;
+  final Map<CustomParam, bool> _customParamEnabled = {};
+  final Set<CustomParam> _editedCustomParamEnabled = {};
   late List<ReasoningParam> _reasoningParams;
+  late final Map<ReasoningParam, ReasoningParam>
+      _initialReasoningParamSnapshots;
+  final Map<ReasoningParam, Set<String>> _reasoningVisibleOptions = {};
+  final Map<ReasoningParam, List<String>> _reasoningOptionOrder = {};
 
   final Map<int, String?> _jsonErrors = {};
 
@@ -204,19 +192,20 @@ class _ProviderSettingsPanelState extends State<_ProviderSettingsPanel>
   String? _maxFileSizeError;
   late final TextEditingController _maxFileSizeController;
   late final TextEditingController _ocrRequestSizeBudgetController;
+  late final TextEditingController _ocrImageMaxDimensionController;
+  late final TextEditingController _ocrImageQualityController;
+  String _ocrImageProcessingMode = 'automatic';
 
   // ASR preprocessing & chunking
   String _preprocessing = 'none'; // 'none' | 'resampleMono'
   String _chunking =
       'silence'; // 'none' | 'silence' | 'fixedDuration' | 'fixedSize'
-  String _compression = 'flac'; // 'none' | 'adpcm' | 'flac'
+  String _compression = 'auto'; // auto | none | adpcm | flac
   String _fallbackMethod = 'all'; // 'none' | 'specific' | 'generic' | 'all'
 
   bool get _isLlmType => widget.providerType == 'llm';
   bool get _isAsrType => widget.providerType == 'asr';
   bool get _isOcrType => widget.providerType == 'ocr';
-  bool get _isMediaProvider =>
-      const {'ocr', 'asr', 'tts'}.contains(widget.providerType);
 
   void _showMaxFileSizeError() {
     setState(() {
@@ -234,32 +223,69 @@ class _ProviderSettingsPanelState extends State<_ProviderSettingsPanel>
     _keyController = TextEditingController(text: c.key);
     _endpointType = c.endpointType;
 
-    _temperature = (c.typeConfig['temperature'] as num?)?.toDouble() ?? 0.7;
-    _topP = (c.typeConfig['topP'] as num?)?.toDouble() ?? 1.0;
+    _initialLlmParamOverrides = readLlmParamOverrides(c.typeConfig);
+    dynamic setting(String key, String field, String legacyKey) =>
+        _initialLlmParamOverrides[key]?[field] ?? c.typeConfig[legacyKey];
+    _temperature =
+        (setting('temperature', 'value', 'temperature') as num?)?.toDouble() ??
+            0.7;
+    _topP = (setting('top_p', 'value', 'topP') as num?)?.toDouble() ?? 1.0;
     _frequencyPenalty =
-        (c.typeConfig['frequencyPenalty'] as num?)?.toDouble() ?? 0.0;
+        (setting('frequency_penalty', 'value', 'frequencyPenalty') as num?)
+                ?.toDouble() ??
+            0.0;
     _presencePenalty =
-        (c.typeConfig['presencePenalty'] as num?)?.toDouble() ?? 0.0;
+        (setting('presence_penalty', 'value', 'presencePenalty') as num?)
+                ?.toDouble() ??
+            0.0;
 
-    _enableTemperature = c.typeConfig['enableTemperature'] as bool? ?? false;
-    _enableTopP = c.typeConfig['enableTopP'] as bool? ?? false;
+    _enableTemperature =
+        setting('temperature', 'enabled', 'enableTemperature') as bool? ??
+            false;
+    _enableTopP = setting('top_p', 'enabled', 'enableTopP') as bool? ?? false;
     _enableFrequencyPenalty =
-        c.typeConfig['enableFrequencyPenalty'] as bool? ?? false;
+        setting('frequency_penalty', 'enabled', 'enableFrequencyPenalty')
+                as bool? ??
+            false;
     _enablePresencePenalty =
-        c.typeConfig['enablePresencePenalty'] as bool? ?? false;
-    _enableMaxTokens = c.typeConfig['enableMaxTokens'] as bool? ?? false;
-    _enableSeed = c.typeConfig['enableSeed'] as bool? ?? false;
+        setting('presence_penalty', 'enabled', 'enablePresencePenalty')
+                as bool? ??
+            false;
+    _enableMaxTokens =
+        setting('max_tokens', 'enabled', 'enableMaxTokens') as bool? ?? false;
+    _enableSeed = setting('seed', 'enabled', 'enableSeed') as bool? ?? false;
 
-    final maxTokens = (c.typeConfig['maxTokens'] as num?)?.toInt();
-    _maxTokensController = TextEditingController(
-      text: maxTokens != null ? maxTokens.toString() : '',
-    );
-    final seed = c.typeConfig['seed'];
+    final maxTokens =
+        (setting('max_tokens', 'value', 'maxTokens') as num?)?.toInt() ?? 65536;
+    _maxTokensController = TextEditingController(text: maxTokens.toString());
+    final seed = setting('seed', 'value', 'seed');
     _seedController = TextEditingController(
       text: seed != null ? seed.toString() : '',
     );
+    _initialLlmValues = {
+      'temperature': _temperature,
+      'top_p': _topP,
+      'max_tokens': maxTokens,
+      'frequency_penalty': _frequencyPenalty,
+      'presence_penalty': _presencePenalty,
+      'seed': _seedController.text,
+    };
+    _initialLlmEnabled = {
+      'temperature': _enableTemperature,
+      'top_p': _enableTopP,
+      'max_tokens': _enableMaxTokens,
+      'frequency_penalty': _enableFrequencyPenalty,
+      'presence_penalty': _enablePresencePenalty,
+      'seed': _enableSeed,
+    };
 
     _customParams = c.customParams.map((p) => p.copy()).toList();
+    _initialCustomParamNames = c.customParams.map((p) => p.paramName).toSet();
+    for (final param in _customParams) {
+      _customParamEnabled[param] =
+          _initialLlmParamOverrides[param.paramName]?['enabled'] as bool? ??
+              true;
+    }
     // 旧数据升级：string/number 类型且仅有 defaultValue（无 options）时，
     // 把 defaultValue 作为第一个选项并清空 defaultValue（options 为权威）。
     // json 用默认值输入框、boolean 无参数值，均不参与。
@@ -272,7 +298,56 @@ class _ProviderSettingsPanelState extends State<_ProviderSettingsPanel>
       }
     }
     _reasoningParams = c.reasoningParams.map((p) => p.copy()).toList();
+    if (_isLlmType) {
+      final defaults = defaultLlmReasoningParams();
+      if (!_reasoningParams.any((p) => p.isReasoningToggle)) {
+        _reasoningParams.insert(0, defaults.first);
+      }
+      if (!_reasoningParams.any((p) => p.isEffortParam)) {
+        final toggleIndex = _reasoningParams.indexWhere(
+          (p) => p.isReasoningToggle,
+        );
+        _reasoningParams.insert(
+          toggleIndex < 0 ? 0 : toggleIndex + 1,
+          defaults.last,
+        );
+      }
+      final effort = _reasoningParams.firstWhere((p) => p.isEffortParam);
+      const standardValues = ['low', 'medium', 'high', 'xhigh', 'max'];
+      final oldOrder = effort.optionOrder.isNotEmpty
+          ? List<String>.of(effort.optionOrder)
+          : List<String>.of(effort.options);
+      final wasVisible = effort.options.toSet();
+      effort.optionOrder = [
+        ...oldOrder,
+        ...standardValues.where((value) => !oldOrder.contains(value)),
+      ];
+      effort.options = effort.optionOrder
+          .where((v) => wasVisible.contains(v) || !oldOrder.contains(v))
+          .toList();
+    }
+    for (final param in _reasoningParams) {
+      final order = param.optionOrder.isNotEmpty
+          ? List<String>.from(param.optionOrder)
+          : List<String>.from(param.options);
+      _reasoningOptionOrder[param] = order;
+      _reasoningVisibleOptions[param] = param.options.toSet();
+    }
+    _initialReasoningParamSnapshots = {
+      for (final param in _reasoningParams) param: param.copy(),
+    };
     final ocrRequestBudget = c.typeConfig['requestSizeBudgetBytes'];
+    final imageMode = c.typeConfig['ocrImageProcessingMode'];
+    _ocrImageProcessingMode =
+        const {'original', 'standard', 'custom'}.contains(imageMode)
+            ? imageMode as String
+            : 'automatic';
+    _ocrImageMaxDimensionController = TextEditingController(
+      text: c.typeConfig['ocrImageMaxDimension']?.toString() ?? '2048',
+    );
+    _ocrImageQualityController = TextEditingController(
+      text: c.typeConfig['ocrImageQuality']?.toString() ?? '90',
+    );
     _ocrRequestSizeBudgetController = TextEditingController(
       text: _isOcrType && ocrRequestBudget is num
           ? (ocrRequestBudget / (1024 * 1024)).toString().replaceFirst(
@@ -316,8 +391,10 @@ class _ProviderSettingsPanelState extends State<_ProviderSettingsPanel>
       // Only codecs with valid standalone output are supported
       // ('opus'/'mp3' encoders are experimental and produce undecodable
       // output — legacy saved values are normalized to 'none').
-      final savedCompression = c.typeConfig['compression'] as String? ?? 'flac';
-      _compression = (savedCompression == 'adpcm' || savedCompression == 'flac')
+      final savedCompression = c.typeConfig['compression'] as String? ?? 'auto';
+      _compression = (savedCompression == 'auto' ||
+              savedCompression == 'adpcm' ||
+              savedCompression == 'flac')
           ? savedCompression
           : 'none';
       final savedFallbackMethod =
@@ -344,6 +421,8 @@ class _ProviderSettingsPanelState extends State<_ProviderSettingsPanel>
     _seedController.dispose();
     _maxFileSizeController.dispose();
     _ocrRequestSizeBudgetController.dispose();
+    _ocrImageMaxDimensionController.dispose();
+    _ocrImageQualityController.dispose();
     _maxTokensHintStates.dispose();
     _seedHintStates.dispose();
     for (final states in _reasoningValueHintStates.values) {
@@ -357,17 +436,6 @@ class _ProviderSettingsPanelState extends State<_ProviderSettingsPanel>
       states.dispose();
     }
     super.dispose();
-  }
-
-  MaterialStatesController _reasoningHintStates(
-    ReasoningParam param, {
-    required bool onValue,
-  }) {
-    final states = _reasoningValueHintStates.putIfAbsent(
-      param,
-      () => (MaterialStatesController(), MaterialStatesController()),
-    );
-    return onValue ? states.$1 : states.$2;
   }
 
   MaterialStatesController _reasoningNameHintState(ReasoningParam param) =>
@@ -393,18 +461,16 @@ class _ProviderSettingsPanelState extends State<_ProviderSettingsPanel>
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final title = widget.advancedOnly
-        ? AppLocalizations.of(context)!.mediaProviderAdvancedSettings
-        : widget.config.providerName.isNotEmpty
-            ? widget.config.providerName
-            : AppLocalizations.of(context)!.providerSettingsTitle;
+    final title = widget.config.providerName.isNotEmpty
+        ? widget.config.providerName
+        : AppLocalizations.of(context)!.providerSettingsTitle;
 
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
       child: SizedBox(
         width: double.maxFinite,
         child: DefaultTabController(
-          length: widget.advancedOnly ? 1 : 2,
+          length: 2,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -428,38 +494,35 @@ class _ProviderSettingsPanelState extends State<_ProviderSettingsPanel>
                   ],
                 ),
               ),
-              if (!widget.advancedOnly)
-                TabBar(
-                  labelPadding: EdgeInsets.symmetric(
-                    horizontal: MediaQuery.sizeOf(context).width < 800 ? 8 : 24,
+              TabBar(
+                labelPadding: EdgeInsets.symmetric(
+                  horizontal: MediaQuery.sizeOf(context).width < 800 ? 8 : 24,
+                ),
+                tabs: [
+                  Tab(
+                    child: ConstrainedText(
+                      AppLocalizations.of(context)!.providerBasicInfoTab,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
-                  tabs: [
-                    Tab(
-                      child: ConstrainedText(
-                        AppLocalizations.of(context)!.providerBasicInfoTab,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                  Tab(
+                    child: ConstrainedText(
+                      AppLocalizations.of(context)!
+                          .providerParameterSettingsTab,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    Tab(
-                      child: ConstrainedText(
-                        AppLocalizations.of(context)!
-                            .providerParameterSettingsTab,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
+                  ),
+                ],
+              ),
+              Expanded(
+                child: TabBarView(
+                  children: [
+                    _buildBasicInfoTab(cs),
+                    _buildParameterSettingsTab(cs),
                   ],
                 ),
-              Expanded(
-                child: widget.advancedOnly
-                    ? _buildParameterSettingsTab(cs)
-                    : TabBarView(
-                        children: [
-                          _buildBasicInfoTab(cs),
-                          _buildParameterSettingsTab(cs),
-                        ],
-                      ),
               ),
               Padding(
                 padding: const EdgeInsets.all(16),

@@ -8,6 +8,7 @@ part of 'anthropic_chat_provider.dart';
 ///
 /// 由 chatStream 持有，在多个 SSE 载荷间传递；提取为类便于单测驱动
 /// 完整的事件序列。
+@visibleForTesting
 class AnthropicStreamAccumulator {
   final Map<int, Map<String, dynamic>> _toolCalls = {};
   final Map<int, StringBuffer> _toolInputBuffers = {};
@@ -29,6 +30,7 @@ class AnthropicStreamAccumulator {
 /// 处理单个 Anthropic SSE data 载荷（含跨事件状态的累计）。
 ///
 /// 返回本载荷直接产生的 [AIStreamEvent] 列表。
+@visibleForTesting
 List<AIStreamEvent> processAnthropicStreamData(
   Map<String, dynamic> data,
   AnthropicStreamAccumulator acc, {
@@ -41,24 +43,19 @@ List<AIStreamEvent> processAnthropicStreamData(
       final block = data['content_block'] as Map<String, dynamic>?;
       if (block == null) break;
       final blockType = block['type'];
-      if (blockType == 'text' &&
-          block['text'] is String &&
-          (block['text'] as String).isNotEmpty) {
-        events.add(AIStreamEvent(block['text'] as String));
-      } else if (blockType == 'tool_use') {
+      if (blockType == 'tool_use') {
         final index = data['index'] as int? ?? 0;
         acc._toolCalls[index] = {
           'id': block['id'] as String? ?? '',
           'name': block['name'] as String? ?? '',
-          if (block['input'] is Map) 'initialInput': block['input'],
         };
         acc._toolInputBuffers.remove(index);
       } else if (blockType == 'thinking') {
         // thinking 块开始：新签名槽位
-        acc.thinkingSignatures.add(block['signature'] as String? ?? '');
-        final thought = block['thinking'];
-        if (thought is String && thought.isNotEmpty) {
-          events.add(AIStreamEvent(thought, isReasoning: true));
+        acc.thinkingSignatures.add('');
+        final thinking = block['thinking'] as String?;
+        if (thinking != null && thinking.isNotEmpty) {
+          events.add(AIStreamEvent(thinking, isReasoning: true));
         }
       }
 
@@ -123,26 +120,20 @@ List<AIStreamEvent> processAnthropicStreamData(
 /// 仅在 `stop_reason == "tool_use"` 且存在累计工具块时产出
 /// （避免中断时把残缺累计块当作有效工具调用）。提取为静态方法
 /// 便于直接测试 chatStream 末尾的产出逻辑。
-AIStreamEvent? buildToolCallEvent(
-  AnthropicStreamAccumulator acc, {
-  bool requireObjectInput = false,
-}) {
+@visibleForTesting
+AIStreamEvent? buildToolCallEvent(AnthropicStreamAccumulator acc) {
   if (acc.stopReason != 'tool_use' || acc._toolCalls.isEmpty) return null;
   final toolCalls = acc._toolCalls.entries.map((e) {
     final inputJson = (acc._toolInputBuffers[e.key]?.toString() ?? '').trim();
     Object? input;
-    if (inputJson.isNotEmpty || acc._toolInputBuffers.containsKey(e.key)) {
+    if (inputJson.isNotEmpty) {
       try {
         input = jsonDecode(inputJson);
       } catch (_) {
-        if (requireObjectInput) throw StateError('Invalid Claude tool input');
         input = <String, dynamic>{};
       }
     } else {
-      input = e.value['initialInput'] ?? <String, dynamic>{};
-    }
-    if (requireObjectInput && input is! Map) {
-      throw StateError('Invalid Claude tool input');
+      input = <String, dynamic>{};
     }
     return {
       'id': e.value['id'] as String? ?? 'toolu_${e.key}',

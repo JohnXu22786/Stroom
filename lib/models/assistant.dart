@@ -1,5 +1,5 @@
 import 'package:uuid/uuid.dart';
-import 'local_skill.dart';
+import 'tts_models.dart' show ReasoningParam;
 
 // ============================================================================
 // Custom parameter — user-defined model parameters
@@ -53,6 +53,12 @@ class AssistantSettings {
   final int? seed;
   final bool enableSeed;
   final List<CustomParameter> customParameters;
+  final List<ReasoningParam> reasoningParams;
+
+  /// Sparse per-parameter overrides. Missing fields inherit from the model.
+  /// The map is intentionally kept opaque here so older assistant files can
+  /// round-trip future parameter types without losing data.
+  final Map<String, Map<String, dynamic>> llmParamOverrides;
 
   AssistantSettings({
     this.temperature = 1.0,
@@ -74,6 +80,8 @@ class AssistantSettings {
     this.seed,
     this.enableSeed = false,
     this.customParameters = const [],
+    this.reasoningParams = const [],
+    this.llmParamOverrides = const {},
   });
 
   factory AssistantSettings.defaults() => AssistantSettings();
@@ -98,6 +106,10 @@ class AssistantSettings {
         if (seed != null) 'seed': seed,
         'enableSeed': enableSeed,
         'customParameters': customParameters.map((p) => p.toMap()).toList(),
+        if (reasoningParams.isNotEmpty)
+          'reasoningParams': reasoningParams.map((p) => p.toMap()).toList(),
+        if (llmParamOverrides.isNotEmpty)
+          'llmParamOverrides': llmParamOverrides,
       };
 
   factory AssistantSettings.fromMap(
@@ -130,6 +142,19 @@ class AssistantSettings {
                     CustomParameter.fromMap(Map<String, dynamic>.from(e)))
                 .toList() ??
             [],
+        reasoningParams: (map['reasoningParams'] as List?)
+                ?.whereType<Map>()
+                .map(
+                    (p) => ReasoningParam.fromMap(Map<String, dynamic>.from(p)))
+                .toList() ??
+            const [],
+        llmParamOverrides: (map['llmParamOverrides'] as Map?)?.map(
+              (key, value) => MapEntry(
+                key.toString(),
+                Map<String, dynamic>.from(value as Map),
+              ),
+            ) ??
+            const {},
       );
 
   AssistantSettings copyWith({
@@ -153,6 +178,8 @@ class AssistantSettings {
     bool clearSeed = false,
     bool? enableSeed,
     List<CustomParameter>? customParameters,
+    List<ReasoningParam>? reasoningParams,
+    Map<String, Map<String, dynamic>>? llmParamOverrides,
   }) =>
       AssistantSettings(
         temperature: temperature ?? this.temperature,
@@ -177,6 +204,8 @@ class AssistantSettings {
         seed: clearSeed ? null : seed ?? this.seed,
         enableSeed: enableSeed ?? this.enableSeed,
         customParameters: customParameters ?? this.customParameters,
+        reasoningParams: reasoningParams ?? this.reasoningParams,
+        llmParamOverrides: llmParamOverrides ?? this.llmParamOverrides,
       );
 }
 
@@ -220,21 +249,6 @@ class Assistant {
   /// 该字段（包括空集合）。
   final Set<String>? defaultToolNames;
 
-  /// Ordered local skill IDs granted to this assistant.
-  final List<String> skillIds;
-
-  /// Skills authored as part of this assistant definition, kept out of the
-  /// shared skill library. IDs are assistant-scoped.
-  final List<LocalSkill> skills;
-  final List<LocalSkill>? previousRemoteSkills;
-  final List<String>? previousRemoteSkillIds;
-  final Map<String, String>? previousRemoteMetadata;
-
-  /// Assistant-specific exceptions persist when global permissions change.
-  final Set<String> deniedSkillIds;
-  final Set<String> deniedToolNames;
-  final Set<String> deniedMcpServiceIds;
-
   /// Remote catalog identity and update settings. These are local marketplace
   /// metadata and are deliberately not part of the assistant prompt schema.
   final String? remoteCatalogUrl;
@@ -246,7 +260,6 @@ class Assistant {
 
   /// Local fingerprint of the prompt at the last trusted source update.
   final String? remotePromptFingerprint;
-  final Map<String, String> remoteMetadata;
 
   /// Last successfully applied prompt/version, retained for rollback.
   final String? previousPrompt;
@@ -265,8 +278,6 @@ class Assistant {
   final String? pendingOfficialDescription;
   final String? pendingOfficialEmoji;
   final String? pendingOfficialSha256;
-  final List<LocalSkill>? pendingOfficialSkills;
-  final Map<String, String> pendingOfficialMetadata;
 
   /// Official bundled version the user explicitly rolled back from.
   final String? suppressedOfficialVersion;
@@ -277,9 +288,6 @@ class Assistant {
   /// True when managed by the bundled Stroom catalog.
   final bool official;
   final String? officialCatalogId;
-
-  /// Stable ID of the bundled built-in prompt this assistant was copied from.
-  final String? builtInPromptId;
 
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -296,14 +304,6 @@ class Assistant {
     this.defaultModelId,
     this.defaultProviderName,
     this.defaultToolNames,
-    this.skillIds = const [],
-    this.skills = const [],
-    this.previousRemoteSkills,
-    this.previousRemoteSkillIds,
-    this.previousRemoteMetadata,
-    this.deniedSkillIds = const {},
-    this.deniedToolNames = const {},
-    this.deniedMcpServiceIds = const {},
     this.remoteCatalogUrl,
     this.remoteFileUrl,
     this.remoteAssistantId,
@@ -311,7 +311,6 @@ class Assistant {
     this.remoteFormat,
     this.remoteSha256,
     this.remotePromptFingerprint,
-    this.remoteMetadata = const {},
     this.previousPrompt,
     this.previousRemoteVersion,
     this.previousRemotePromptFingerprint,
@@ -328,15 +327,12 @@ class Assistant {
     this.pendingOfficialDescription,
     this.pendingOfficialEmoji,
     this.pendingOfficialSha256,
-    this.pendingOfficialSkills,
-    this.pendingOfficialMetadata = const {},
     this.suppressedOfficialVersion,
     this.remoteUpdatePolicy,
     this.remoteSecurityReview = false,
     this.remoteExtensions,
     this.official = false,
     this.officialCatalogId,
-    this.builtInPromptId,
     DateTime? createdAt,
     DateTime? updatedAt,
   })  : id = id ?? const Uuid().v4(),
@@ -361,23 +357,6 @@ class Assistant {
         // 非 null 时总是写出（含空集合）：区分"配置过但全关"与"从未配置"。
         if (defaultToolNames != null)
           'defaultToolNames': defaultToolNames!.toList(),
-        if (skillIds.isNotEmpty) 'skillIds': skillIds,
-        if (skills.isNotEmpty)
-          'skills': skills.map((skill) => skill.toMap()).toList(),
-        if (previousRemoteSkills != null)
-          'previousRemoteSkills':
-              previousRemoteSkills!.map((skill) => skill.toMap()).toList(),
-        if (previousRemoteSkillIds != null)
-          'previousRemoteSkillIds': previousRemoteSkillIds,
-        if (previousRemoteMetadata != null &&
-            previousRemoteMetadata!.isNotEmpty)
-          'previousRemoteMetadata': previousRemoteMetadata,
-        if (deniedSkillIds.isNotEmpty)
-          'deniedSkillIds': deniedSkillIds.toList()..sort(),
-        if (deniedToolNames.isNotEmpty)
-          'deniedToolNames': deniedToolNames.toList()..sort(),
-        if (deniedMcpServiceIds.isNotEmpty)
-          'deniedMcpServiceIds': deniedMcpServiceIds.toList()..sort(),
         if (remoteCatalogUrl != null) 'remoteCatalogUrl': remoteCatalogUrl,
         if (remoteFileUrl != null) 'remoteFileUrl': remoteFileUrl,
         if (remoteAssistantId != null) 'remoteAssistantId': remoteAssistantId,
@@ -386,7 +365,6 @@ class Assistant {
         if (remoteSha256 != null) 'remoteSha256': remoteSha256,
         if (remotePromptFingerprint != null)
           'remotePromptFingerprint': remotePromptFingerprint,
-        if (remoteMetadata.isNotEmpty) 'remoteMetadata': remoteMetadata,
         if (previousPrompt != null) 'previousPrompt': previousPrompt,
         if (previousRemoteVersion != null)
           'previousRemoteVersion': previousRemoteVersion,
@@ -418,11 +396,6 @@ class Assistant {
           'pendingOfficialEmoji': pendingOfficialEmoji,
         if (pendingOfficialSha256 != null)
           'pendingOfficialSha256': pendingOfficialSha256,
-        if (pendingOfficialSkills != null)
-          'pendingOfficialSkills':
-              pendingOfficialSkills!.map((skill) => skill.toMap()).toList(),
-        if (pendingOfficialMetadata.isNotEmpty)
-          'pendingOfficialMetadata': pendingOfficialMetadata,
         if (suppressedOfficialVersion != null)
           'suppressedOfficialVersion': suppressedOfficialVersion,
         if (remoteUpdatePolicy != null)
@@ -431,7 +404,6 @@ class Assistant {
         if (remoteExtensions != null) 'remoteExtensions': remoteExtensions,
         if (official) 'official': true,
         if (officialCatalogId != null) 'officialCatalogId': officialCatalogId,
-        if (builtInPromptId != null) 'builtInPromptId': builtInPromptId,
         'createdAt': createdAt.toIso8601String(),
         'updatedAt': updatedAt.toIso8601String(),
       };
@@ -474,33 +446,6 @@ class Assistant {
       defaultModelId: map['defaultModelId'] as String?,
       defaultProviderName: map['defaultProviderName'] as String?,
       defaultToolNames: defaultToolNames,
-      skillIds:
-          (map['skillIds'] as List?)?.whereType<String>().toList() ?? const [],
-      skills: (map['skills'] as List?)
-              ?.whereType<Map>()
-              .map((skill) =>
-                  LocalSkill.fromMap(Map<String, Object?>.from(skill)))
-              .toList() ??
-          const [],
-      previousRemoteSkills: (map['previousRemoteSkills'] as List?)
-          ?.whereType<Map>()
-          .map((skill) => LocalSkill.fromMap(Map<String, Object?>.from(skill)))
-          .toList(),
-      previousRemoteSkillIds: (map['previousRemoteSkillIds'] as List?)
-          ?.whereType<String>()
-          .toList(),
-      previousRemoteMetadata: map['previousRemoteMetadata'] is Map
-          ? Map<String, String>.from(map['previousRemoteMetadata'] as Map)
-          : null,
-      deniedSkillIds:
-          (map['deniedSkillIds'] as List?)?.whereType<String>().toSet() ??
-              const {},
-      deniedToolNames:
-          (map['deniedToolNames'] as List?)?.whereType<String>().toSet() ??
-              const {},
-      deniedMcpServiceIds:
-          (map['deniedMcpServiceIds'] as List?)?.whereType<String>().toSet() ??
-              const {},
       remoteCatalogUrl: map['remoteCatalogUrl'] as String?,
       remoteFileUrl: map['remoteFileUrl'] as String?,
       remoteAssistantId: map['remoteAssistantId'] as String?,
@@ -508,9 +453,6 @@ class Assistant {
       remoteFormat: map['remoteFormat'] as String?,
       remoteSha256: map['remoteSha256'] as String?,
       remotePromptFingerprint: map['remotePromptFingerprint'] as String?,
-      remoteMetadata: map['remoteMetadata'] is Map
-          ? Map<String, String>.from(map['remoteMetadata'] as Map)
-          : const {},
       previousPrompt: map['previousPrompt'] as String?,
       previousRemoteVersion: map['previousRemoteVersion'] as String?,
       previousRemotePromptFingerprint:
@@ -530,13 +472,6 @@ class Assistant {
       pendingOfficialDescription: map['pendingOfficialDescription'] as String?,
       pendingOfficialEmoji: map['pendingOfficialEmoji'] as String?,
       pendingOfficialSha256: map['pendingOfficialSha256'] as String?,
-      pendingOfficialSkills: (map['pendingOfficialSkills'] as List?)
-          ?.whereType<Map>()
-          .map((skill) => LocalSkill.fromMap(Map<String, Object?>.from(skill)))
-          .toList(),
-      pendingOfficialMetadata: map['pendingOfficialMetadata'] is Map
-          ? Map<String, String>.from(map['pendingOfficialMetadata'] as Map)
-          : const {},
       suppressedOfficialVersion: map['suppressedOfficialVersion'] as String?,
       remoteUpdatePolicy: map['remoteUpdatePolicy'] as String?,
       remoteSecurityReview: (map['remoteSecurityReview'] as bool?) ?? false,
@@ -545,7 +480,6 @@ class Assistant {
           : Map<String, dynamic>.from(map['remoteExtensions'] as Map),
       official: (map['official'] as bool?) ?? false,
       officialCatalogId: map['officialCatalogId'] as String?,
-      builtInPromptId: map['builtInPromptId'] as String?,
       createdAt: map['createdAt'] != null
           ? DateTime.parse(map['createdAt'] as String)
           : null,
@@ -571,15 +505,6 @@ class Assistant {
     bool clearDefaultProviderName = false,
     Set<String>? defaultToolNames,
     bool clearDefaultToolNames = false,
-    List<String>? skillIds,
-    List<LocalSkill>? skills,
-    List<LocalSkill>? previousRemoteSkills,
-    List<String>? previousRemoteSkillIds,
-    Map<String, String>? previousRemoteMetadata,
-    bool clearPreviousRemoteMetadata = false,
-    Set<String>? deniedSkillIds,
-    Set<String>? deniedToolNames,
-    Set<String>? deniedMcpServiceIds,
     String? remoteCatalogUrl,
     String? remoteFileUrl,
     String? remoteAssistantId,
@@ -592,7 +517,6 @@ class Assistant {
     String? remoteFormat,
     String? remoteSha256,
     String? remotePromptFingerprint,
-    Map<String, String>? remoteMetadata,
     String? previousPrompt,
     String? previousRemoteVersion,
     String? previousRemotePromptFingerprint,
@@ -610,8 +534,6 @@ class Assistant {
     String? pendingOfficialDescription,
     String? pendingOfficialEmoji,
     String? pendingOfficialSha256,
-    List<LocalSkill>? pendingOfficialSkills,
-    Map<String, String>? pendingOfficialMetadata,
     String? suppressedOfficialVersion,
     bool clearPendingOfficialUpdate = false,
     bool clearOfficialRollbackSuppression = false,
@@ -621,7 +543,6 @@ class Assistant {
     bool clearRemoteExtensions = false,
     bool? official,
     String? officialCatalogId,
-    String? builtInPromptId,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) =>
@@ -644,17 +565,6 @@ class Assistant {
         defaultToolNames: clearDefaultToolNames
             ? null
             : defaultToolNames ?? this.defaultToolNames,
-        skillIds: skillIds ?? this.skillIds,
-        skills: skills ?? this.skills,
-        previousRemoteSkills: previousRemoteSkills ?? this.previousRemoteSkills,
-        previousRemoteSkillIds:
-            previousRemoteSkillIds ?? this.previousRemoteSkillIds,
-        previousRemoteMetadata: clearPreviousRemoteMetadata
-            ? null
-            : previousRemoteMetadata ?? this.previousRemoteMetadata,
-        deniedSkillIds: deniedSkillIds ?? this.deniedSkillIds,
-        deniedToolNames: deniedToolNames ?? this.deniedToolNames,
-        deniedMcpServiceIds: deniedMcpServiceIds ?? this.deniedMcpServiceIds,
         remoteCatalogUrl: remoteCatalogUrl ?? this.remoteCatalogUrl,
         remoteFileUrl:
             clearRemoteFileUrl ? null : remoteFileUrl ?? this.remoteFileUrl,
@@ -668,7 +578,6 @@ class Assistant {
         remotePromptFingerprint: clearRemotePromptFingerprint
             ? null
             : remotePromptFingerprint ?? this.remotePromptFingerprint,
-        remoteMetadata: remoteMetadata ?? this.remoteMetadata,
         previousPrompt: previousPrompt ?? this.previousPrompt,
         previousRemoteVersion:
             previousRemoteVersion ?? this.previousRemoteVersion,
@@ -703,12 +612,6 @@ class Assistant {
         pendingOfficialSha256: clearPendingOfficialUpdate
             ? null
             : pendingOfficialSha256 ?? this.pendingOfficialSha256,
-        pendingOfficialSkills: clearPendingOfficialUpdate
-            ? null
-            : pendingOfficialSkills ?? this.pendingOfficialSkills,
-        pendingOfficialMetadata: clearPendingOfficialUpdate
-            ? const {}
-            : pendingOfficialMetadata ?? this.pendingOfficialMetadata,
         suppressedOfficialVersion: clearOfficialRollbackSuppression
             ? null
             : suppressedOfficialVersion ?? this.suppressedOfficialVersion,
@@ -719,7 +622,6 @@ class Assistant {
             : remoteExtensions ?? this.remoteExtensions,
         official: official ?? this.official,
         officialCatalogId: officialCatalogId ?? this.officialCatalogId,
-        builtInPromptId: builtInPromptId ?? this.builtInPromptId,
         createdAt: createdAt ?? this.createdAt,
         updatedAt: updatedAt ?? this.updatedAt,
       );

@@ -7,91 +7,6 @@ part of 'chat_page.dart';
 // ignore_for_file: invalid_use_of_protected_member
 
 extension _ChatPageModelsExt on _ChatPageState {
-  Assistant? _assistantForNextRequest() {
-    final conversationId = ref.read(activeConversationIdProvider);
-    final conversation = conversationId == null
-        ? null
-        : ref
-            .read(conversationsProvider)
-            .where((item) => item.id == conversationId)
-            .firstOrNull;
-    return resolveAssistantForSend(
-      conversationAssistantId: conversation?.assistantId,
-      sessionAssistant: ref.read(selectedAssistantProvider),
-      assistants: ref.read(assistantProvider),
-    );
-  }
-
-  (String, String, String)? _effectiveRoutedModelIdentity() =>
-      _adapter.routedModelIdentityForAssistant(
-        _assistantForNextRequest(),
-        ref.read(providerEntriesProvider),
-      );
-
-  String? get _effectiveNextRequestAccountName {
-    final conversationId = ref.read(activeConversationIdProvider);
-    if (conversationId == null ||
-        _nextRequestAccountConversationId != conversationId ||
-        _nextRequestAccountModelIdentity != _effectiveRoutedModelIdentity()) {
-      return null;
-    }
-    return _nextRequestAccountName;
-  }
-
-  Future<void> _chooseAccountOverride() async {
-    final conversationId = ref.read(activeConversationIdProvider);
-    final entriesState = ref.read(providerEntriesProvider);
-    final assistant = _assistantForNextRequest();
-    final modelIdentity = _effectiveRoutedModelIdentity();
-    if (modelIdentity == null) return;
-    final accounts = await _adapter.routedAccountChoicesForAssistant(
-      assistant,
-      entriesState,
-    );
-    if (!mounted ||
-        accounts.isEmpty ||
-        ref.read(activeConversationIdProvider) != conversationId ||
-        _effectiveRoutedModelIdentity() != modelIdentity) {
-      return;
-    }
-    final currentAccountId =
-        _nextRequestAccountConversationId == conversationId &&
-                _nextRequestAccountModelIdentity == modelIdentity
-            ? _nextRequestAccountId
-            : null;
-    final selectedAccountId = await showDialog<String>(
-      context: context,
-      builder: (_) => ChatAccountOverrideDialog(
-        accounts: [
-          for (final account in accounts)
-            ChatAccountOverrideChoice(
-              id: account.id,
-              name: account.displayName,
-              connectorType: account.connectorType,
-            ),
-        ],
-        selectedAccountId: currentAccountId,
-      ),
-    );
-    if (selectedAccountId == null ||
-        !mounted ||
-        ref.read(activeConversationIdProvider) != conversationId ||
-        _effectiveRoutedModelIdentity() != modelIdentity) {
-      return;
-    }
-    final selectedAccount = accounts
-        .where((account) => account.id == selectedAccountId)
-        .firstOrNull;
-    setState(() {
-      _nextRequestAccountId = selectedAccount?.id;
-      _nextRequestAccountName = selectedAccount?.displayName;
-      _nextRequestAccountConversationId =
-          selectedAccount == null ? null : conversationId;
-      _nextRequestAccountModelIdentity =
-          selectedAccount == null ? null : modelIdentity;
-    });
-  }
-
   void _configureAdapter() {
     final entriesState = ref.read(providerEntriesProvider);
     _adapter.configure(entriesState);
@@ -115,24 +30,6 @@ extension _ChatPageModelsExt on _ChatPageState {
     _selectedModelIndex = idx >= 0 ? idx : 0;
   }
 
-  Future<void> _reloadModelOrder() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      if (!mounted) return;
-      final names = prefs.getStringList('model_order');
-      final identities = prefs.getStringList('model_order_identities');
-      if (listEquals(names, _savedModelOrder) &&
-          listEquals(identities, _savedModelIdentityOrder)) return;
-      setState(() {
-        _savedModelOrder = names;
-        _savedModelIdentityOrder = identities;
-        _recalculateSelectedModelIndex();
-      });
-    } catch (e) {
-      debugPrint('Failed to reload model order: $e');
-    }
-  }
-
   void _navigateToProviderConfig() {
     final entriesState = ref.read(providerEntriesProvider);
     final llmEntry =
@@ -146,7 +43,22 @@ extension _ChatPageModelsExt on _ChatPageState {
       )
           .then((_) async {
         if (!mounted) return;
-        await _reloadModelOrder();
+        // 供应商页面的模型列表可能与这里共享拖动排序（model_order），
+        // 返回时必须先重新加载保存的顺序，再按新顺序重算选中索引。
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          if (!mounted) return;
+          final savedIdentityOrder = prefs.getStringList(
+            'model_order_identities',
+          );
+          final savedOrder = prefs.getStringList('model_order');
+          setState(() {
+            _savedModelOrder = savedOrder;
+            _savedModelIdentityOrder = savedIdentityOrder;
+          });
+        } catch (e) {
+          debugPrint('_navigateToProviderConfig reload order failed: $e');
+        }
         if (mounted) _configureAdapter();
       });
     }
@@ -221,38 +133,14 @@ extension _ChatPageModelsExt on _ChatPageState {
     final models = _orderedAvailableModels(entriesState);
     if (idx < 0 || idx >= models.length) return;
 
-    // Capture the old model before setState changes _selectedModelIndex.
-    final oldModel = _getCurrentAvailableModel();
-
-    // Save current model's settings before switching, using captured identity.
-    SharedPreferences.getInstance().then((prefs) {
-      try {
-        if (oldModel != null) {
-          final allSettings = _loadPerModelSettingsMap(prefs);
-          allSettings[_modelSettingsKey(oldModel)] = {
-            'reasoningEnabled': ref.read(reasoningEnabledProvider),
-            'reasoningEffortEnabled': ref.read(reasoningEffortEnabledProvider),
-            'reasoningEffort': ref.read(reasoningEffortProvider),
-            'reasoningParamValues': ref.read(reasoningParamValuesProvider),
-            'customParamValues': ref.read(customParamValuesProvider),
-          };
-          prefs.setString('per_model_chat_settings', jsonEncode(allSettings));
-        }
-      } catch (e) {
-        debugPrint('_onModelSelectionChanged save settings failed: $e');
-      }
-    });
+    // Model switching only restores settings. It never writes the inherited
+    // state into the previous model's shared snapshot.
 
     final model = models[idx];
     final selectedName = model.displayName;
-    final previousRoutedModelIdentity = _effectiveRoutedModelIdentity();
     _adapter.selectModel(entriesState, model.configIndex, model.modelIndex);
-    setState(() {
-      _selectedModelIndex = idx;
-      if (_effectiveRoutedModelIdentity() != previousRoutedModelIdentity) {
-        _resetNextRequestAccount();
-      }
-    });
+    setState(() => _selectedModelIndex = idx);
+    _applyRememberedEffortForCurrentModel();
     // Persist the choice for THIS conversation so the user's switch survives
     // re-entry, without affecting other conversations. 同时记录绝对身份
     // （模型ID + 供应商名）：显示名重命名后该记录仍能解析回同一模型。
@@ -344,6 +232,7 @@ extension _ChatPageModelsExt on _ChatPageState {
     final model = resolved;
     _adapter.selectModel(entriesState, model.configIndex, model.modelIndex);
     setState(() => _selectedModelIndex = displayIdx);
+    _applyRememberedEffortForCurrentModel();
     // Restore per-model settings for this model
     SharedPreferences.getInstance().then((prefs) {
       try {
@@ -376,39 +265,31 @@ extension _ChatPageModelsExt on _ChatPageState {
     return null;
   }
 
+  /// Applies the global choice synchronously after an adapter model switch.
+  /// This closes the window before the asynchronous per-model preference read
+  /// completes, without writing any preference during restoration.
+  void _applyRememberedEffortForCurrentModel() {
+    final effortParam = findEffortParam(_adapter.reasoningParams);
+    // The target model's saved toggle state is restored asynchronously below.
+    // Keep effort inactive until that read finishes so a send during the
+    // transition cannot use the remembered value for a model whose toggle is
+    // saved off. The global value is still ready to restore if that model's
+    // per-model settings enable it.
+    ref.read(reasoningEffortEnabledProvider.notifier).state = false;
+    ref.read(reasoningEffortProvider.notifier).state = '';
+    final values = Map<String, String>.from(
+      ref.read(reasoningParamValuesProvider),
+    );
+    if (effortParam != null) {
+      values.remove(effortParam.paramName);
+      ref.read(reasoningParamValuesProvider.notifier).state = values;
+    }
+  }
+
   /// Stable per-model settings key, with display names retained as a legacy
   /// fallback when reading settings saved by older versions.
   String _modelSettingsKey(AvailableModel model) =>
       providerModelIdentity(model.providerConfigId, model.modelId);
-
-  void _writeCurrentModelSettings(
-    Map<String, dynamic> allSettings,
-    AvailableModel model,
-  ) {
-    allSettings[_modelSettingsKey(model)] = {
-      'reasoningEnabled': ref.read(reasoningEnabledProvider),
-      'reasoningEffortEnabled': ref.read(reasoningEffortEnabledProvider),
-      'reasoningEffort': ref.read(reasoningEffortProvider),
-      'reasoningParamValues': ref.read(reasoningParamValuesProvider),
-      'customParamValues': ref.read(customParamValuesProvider),
-    };
-  }
-
-  /// Saves the current reasoning/reasoning-effort/reasoning-param settings
-  /// to SharedPreferences, keyed by the current model's stable identity.
-  void _saveCurrentModelSettings(SharedPreferences prefs) {
-    try {
-      final model = _getCurrentAvailableModel();
-      if (model == null) return;
-
-      // Load existing per-model settings map
-      final allSettings = _loadPerModelSettingsMap(prefs);
-      _writeCurrentModelSettings(allSettings, model);
-      prefs.setString('per_model_chat_settings', jsonEncode(allSettings));
-    } catch (e) {
-      debugPrint('_saveCurrentModelSettings failed: $e');
-    }
-  }
 
   /// Restores the saved model selection (adapter state + per-model settings)
   /// from SharedPreferences. Also restores drag-sort order.
@@ -445,10 +326,9 @@ extension _ChatPageModelsExt on _ChatPageState {
     final availableModels = _adapter.availableModels(entriesState);
     List<String>? normalizedIdentityOrder = savedIdentityOrder;
     if (savedIdentityOrder != null && savedIdentityOrder.isNotEmpty) {
-      final legacyNamesByConfig = legacyProviderNamesByConfig([
-        ...savedIdentityAliases,
-        ...savedIdentityOrder,
-      ]);
+      final legacyNamesByConfig = legacyProviderNamesByConfig(
+        [...savedIdentityAliases, ...savedIdentityOrder],
+      );
       final hasMatchingIdentity = availableModels.any((model) {
         return savedIdentityOrder.any(
           (identity) => providerModelIdentityMatchesInModels(
@@ -551,148 +431,80 @@ extension _ChatPageModelsExt on _ChatPageState {
     _selectFirstDisplayModel();
   }
 
-  /// Restores the reasoning/reasoning-effort/reasoning-param settings
-  /// for the model at the given display [index].
+  void _scheduleParameterRefresh() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final prefs = _parameterPrefs;
+      if (prefs != null) _restorePerModelSettings(prefs, _selectedModelIndex);
+    });
+  }
+
+  ChatParameterState _parameters(String? id) {
+    final model = _getCurrentAvailableModel();
+    final assistant = resolveAssistantForSend(
+        conversationAssistantId: ref
+            .read(conversationsProvider)
+            .where((c) => c.id == id)
+            .firstOrNull
+            ?.assistantId,
+        sessionAssistant: ref.read(selectedAssistantProvider),
+        assistants: ref.read(assistantProvider));
+    return ChatParameterState(
+      provider: _adapter.providerParameters,
+      model: _adapter.modelConfig?.typeConfig ?? const {},
+      definitions: _adapter.customParams,
+      reasoningDefinitions: _adapter.reasoningParams,
+      assistant: assistant?.settings,
+      edits: model == null
+          ? const {}
+          : _parameterEdits.read(id, _modelSettingsKey(model)),
+      remembered: ref.read(reasoningEffortMemoryProvider),
+    );
+  }
+
   void _restorePerModelSettings(SharedPreferences prefs, int index) {
-    final models = _orderedAvailableModels(ref.read(providerEntriesProvider));
-    if (index < 0 || index >= models.length) return;
-    final model = models[index];
-    final modelName = model.displayName;
+    if (!mounted ||
+        index != _selectedModelIndex ||
+        _getCurrentAvailableModel() == null) return;
+    if (_parameterPrefs == null) {
+      _parameterPrefs = prefs;
+      _parameterEdits.load(prefs.getString('conversation_model_chat_settings'));
+      // Preserve the stable-name backup. Legacy snapshots have no chat ID
+      // or user-edit provenance; applying them to an arbitrary chat is unsafe.
+      if (prefs.containsKey('per_model_chat_settings'))
+        _loadPerModelSettingsMap(prefs);
+      if (ref.read(reasoningEffortMemoryProvider).isEmpty) {
+        ref.read(reasoningEffortMemoryProvider.notifier).state =
+            prefs.getString('global_reasoning_effort') ?? '';
+      }
+    }
+    final view = _parameters(ref.read(activeConversationIdProvider));
+    ref.read(reasoningEnabledProvider.notifier).state = view.thinking;
+    ref.read(reasoningEffortEnabledProvider.notifier).state =
+        view.effortEnabled;
+    ref.read(reasoningEffortProvider.notifier).state = view.effort;
+    ref.read(reasoningParamValuesProvider.notifier).state =
+        view.reasoningValues;
+    ref.read(customParamValuesProvider.notifier).state = view.selected;
+    setState(() {});
+  }
 
-    final allSettings = _loadPerModelSettingsMap(prefs);
-    final modelSettings =
-        allSettings[_modelSettingsKey(model)] ?? allSettings[model.displayName];
-    if (modelSettings
-        case {
-          'reasoningEnabled': bool re,
-          'reasoningEffort': String refEff,
-          'reasoningParamValues': Map<String, dynamic> rpv,
-        }) {
-      ref.read(reasoningEnabledProvider.notifier).state = re;
-      // Restore reasoning effort enabled state (with default false)
-      final bool ree =
-          modelSettings['reasoningEffortEnabled'] as bool? ?? false;
-      ref.read(reasoningEffortEnabledProvider.notifier).state = ree;
-      // Validate reasoningEffort against known values
-      const validEfforts = {'low', 'medium', 'high'};
-      ref.read(reasoningEffortProvider.notifier).state =
-          validEfforts.contains(refEff) ? refEff : 'medium';
-      // Cast from Map<String, dynamic> (jsonDecode result) to Map<String, String>
-      ref.read(reasoningParamValuesProvider.notifier).state = rpv.map(
-        (k, v) => MapEntry(k, v.toString()),
-      );
-    } else {
-      // No saved settings for this model — activate configured defaults so
-      // the composer reflects the parameters that the request sends by default.
-      final reasoningParams = _adapter.reasoningParams;
-      final reasoningValues = <String, String>{};
-      for (final param in reasoningParams) {
-        if (!param.enabled || param.isReasoningToggle || !param.isUsable) {
-          continue;
-        }
-        if (param.options.isNotEmpty) {
-          reasoningValues[param.paramName] = param.options.first;
-        } else if (param.type == 'boolean') {
-          reasoningValues[param.paramName] = 'true';
-        }
-      }
-      final effortParam = findEffortParam(reasoningParams);
-      final effortEnabled =
-          effortParam != null && effortParam.enabled && effortParam.isUsable;
-      final reasoningToggle = reasoningParams
-          .where((param) => param.isReasoningToggle && param.isFilledToggle)
-          .firstOrNull;
-      ref.read(reasoningEnabledProvider.notifier).state =
-          reasoningToggle?.enabled ?? reasoningValues.isNotEmpty;
-      ref.read(reasoningEffortEnabledProvider.notifier).state = effortEnabled;
-      ref.read(reasoningEffortProvider.notifier).state = effortParam != null &&
-              (reasoningValues[effortParam.paramName]?.isNotEmpty ?? false)
-          ? reasoningValues[effortParam.paramName]!
-          : 'medium';
-      ref.read(reasoningParamValuesProvider.notifier).state = reasoningValues;
-    }
-    final savedCustomValues =
-        modelSettings is Map ? modelSettings['customParamValues'] : null;
-    ref.read(customParamValuesProvider.notifier).state = savedCustomValues
-            is Map
-        ? savedCustomValues.map(
-            (key, value) => MapEntry(key.toString(), value.toString()),
-          )
-        : _adapter.customParams.fold<Map<String, String>>(<String, String>{}, (
-            values,
-            param,
-          ) {
-            final name = param.paramName;
-            if (name.trim().isEmpty) return values;
-            final value = param.type == 'json'
-                ? param.defaultValue
-                : param.options.isNotEmpty
-                    ? param.options.first
-                    : param.optionOrder.isEmpty &&
-                            param.defaultValue.trim().isNotEmpty
-                        ? param.defaultValue
-                        : param.type == 'boolean'
-                            ? 'true'
-                            : '';
-            if (value.isNotEmpty) values[name] = value;
-            return values;
-          });
+  void _saveParameterEdits() {
+    final ids = ref
+        .read(conversationsProvider)
+        .where((c) => !c.isTemporary)
+        .map((c) => c.id)
+        .toSet();
+    _parameterPrefs?.setString(
+        'conversation_model_chat_settings', _parameterEdits.encode(ids));
+  }
 
-    // Heal sessions where the effort toggle is on but no effort value was
-    // ever written to the map (the panel previously only saved explicitly
-    // tapped options). Without this, the reasoning chip keeps showing "推理"
-    // after restart even though the effort section looks configured.
-    // Symmetrically, a leftover effort value with the toggle off is pruned
-    // so the request stops sending it.
-    // NOTE: custom params are deliberately NOT auto-healed here — writing
-    // defaults for them would silently start sending params the user never
-    // engaged; the custom params panel writes values on switch interaction.
-    // The heal looks up the effort param from the adapter's CURRENT model;
-    // skip it when the adapter is not configured for the restored model
-    // (its cached reasoning params would belong to a different model).
-    final adapterModels = _adapter.availableModels(
-      ref.read(providerEntriesProvider),
-    );
-    final adapterMatchesRestoredModel = adapterModels.any(
-      (m) =>
-          m.configIndex == _adapter.currentConfigIndex &&
-          m.modelIndex == _adapter.currentModelIndex &&
-          m.displayName == modelName,
-    );
-    final restoredValues = ref.read(reasoningParamValuesProvider);
-    final normalized = adapterMatchesRestoredModel
-        ? ensureEffortValue(
-            _adapter.reasoningParams,
-            restoredValues,
-            effortEnabled: ref.read(reasoningEffortEnabledProvider),
-          )
-        : restoredValues;
-    if (normalized != restoredValues) {
-      ref.read(reasoningParamValuesProvider.notifier).state = normalized;
-    }
-    // 模型当前没有可用推理参数（开关未填满 / 无选项值 / 非布尔）时，
-    // 残留的开启标记一并清除：否则每次重启都会重新持久化陈旧状态，
-    // 且配置恢复选项后会「悄悄」重新生效（与面板灰色不可用一致）。
-    // 以适配器当前模型为准（与 ensureEffortValue 相同的守卫条件）。
-    if (adapterMatchesRestoredModel) {
-      final currentParams = _adapter.reasoningParams;
-      if (!currentParams.any((p) => p.isUsable) &&
-          ref.read(reasoningEnabledProvider)) {
-        ref.read(reasoningEnabledProvider.notifier).state = false;
-      }
-      final currentEffort = findEffortParam(currentParams);
-      final currentValue = normalized[currentEffort?.paramName];
-      if (currentValue != null &&
-          currentEffort != null &&
-          currentEffort.options.contains(currentValue)) {
-        ref.read(reasoningEffortProvider.notifier).state = currentValue;
-      }
-      if (currentEffort != null &&
-          !currentEffort.isUsable &&
-          ref.read(reasoningEffortEnabledProvider)) {
-        ref.read(reasoningEffortEnabledProvider.notifier).state = false;
-      }
-    }
+  void _editParameter(String name, Map<String, dynamic> delta) {
+    final model = _getCurrentAvailableModel();
+    if (model == null) return;
+    _parameterEdits.change(ref.read(activeConversationIdProvider),
+        _modelSettingsKey(model), name, delta);
+    _saveParameterEdits();
   }
 
   /// Loads the per-model settings map from SharedPreferences.
@@ -706,10 +518,12 @@ extension _ChatPageModelsExt on _ChatPageState {
     }
 
     final models = _adapter.availableModels(ref.read(providerEntriesProvider));
-    final legacyNamesByConfig = legacyProviderNamesByConfig([
-      ...?prefs.getStringList(providerModelIdentityAliasesPreferenceKey),
-      ...?prefs.getStringList('model_order_identities'),
-    ]);
+    final legacyNamesByConfig = legacyProviderNamesByConfig(
+      [
+        ...?prefs.getStringList(providerModelIdentityAliasesPreferenceKey),
+        ...?prefs.getStringList('model_order_identities'),
+      ],
+    );
     final migratedKeys = <String>{};
     var changed = false;
     for (final model in models) {
@@ -755,139 +569,41 @@ extension _ChatPageModelsExt on _ChatPageState {
     return settings;
   }
 
-  /// Persists the current reasoning settings to the current model's slot.
-  /// Called when reasoning toggle, effort, or param values change.
-  void _persistCurrentReasoningSettings() {
-    SharedPreferences.getInstance().then((prefs) {
-      _saveCurrentModelSettings(prefs);
-    });
-  }
-
   /// Chat composer rendered below the chat list, in the Column flow.
   Widget _buildComposer({
     required String? activeId,
     required String currentDraftText,
     required List<Attachment> currentDraftAttachments,
   }) {
-    final assistants = ref.watch(assistantProvider);
-    final conversationAssistantId = activeId == null
-        ? null
-        : ref
-            .watch(conversationsProvider)
-            .where((conversation) => conversation.id == activeId)
-            .firstOrNull
-            ?.assistantId;
-    final composerAssistant = resolveAssistantForSend(
-      conversationAssistantId: conversationAssistantId,
-      sessionAssistant: ref.watch(selectedAssistantProvider),
-      assistants: assistants,
-    );
-    final entriesState = ref.watch(providerEntriesProvider);
-    final composerSkillIds = composerAssistant == null
-        ? const <String>[]
-        : ref
-                .watch(
-                  effectiveAssistantSkillIdsProvider(composerAssistant.id),
-                )
-                .asData
-                ?.value
-                .toList() ??
-            const <String>[];
-    final composerTools = _adapter.getAllToolDefinitions().where((tool) {
-      final configId = _adapter.mcpConfigIdForToolName(tool.name) ??
-          mcpConfigIdForToolName(tool.name, entriesState);
-      return assistantAllowsTool(
-            composerAssistant,
-            tool.name,
-            mcpConfigId: configId,
-          ) &&
-          toolIsGloballyAvailable(
-            tool.name,
-            entriesState,
-            mcpConfigId: configId,
-          );
-    }).toList(growable: false);
+    final view = _parameters(activeId);
     return ChatComposerWidget(
-      key: _composerStateKey,
+      onParameterEdit: _editParameter,
       conversationId: activeId,
-      assistantId: composerAssistant?.id,
-      skillIds: composerSkillIds,
-      assistantSkills: composerAssistant?.skills ?? const [],
       initialDraftText: currentDraftText,
       initialDraftAttachments: currentDraftAttachments,
-      initialDraftInlineReferences: activeId == null
-          ? const []
-          : ref
-                  .read(conversationsProvider)
-                  .where((c) => c.id == activeId)
-                  .firstOrNull
-                  ?.draftInlineReferences ??
-              const [],
       onSend: _onMessageSend,
-      onPreviewAttachment: _showAttachmentPreview,
-      canSubmit: () =>
-          mounted &&
-          !_isModifyingHistory &&
-          activeId == ref.read(activeConversationIdProvider) &&
-          (activeId == null || !_pendingSendConvIds.contains(activeId)),
       onStop: _stopStreaming,
-      onSendWithSkillIds: (text, attachments, skillIds) async {
-        final result = await _onMessageSend(
-          text,
-          attachments,
-          manualSkillIds: skillIds,
-        );
-        return result != null &&
-            !result.cancelled &&
-            !result.failed &&
-            result.assistantMessage?.isError != true;
+      onPreviewAttachment: _showAttachmentPreview,
+      mcpTools: _adapter.getAllToolDefinitions(),
+      enabledTools: ref.watch(enabledToolNamesProvider),
+      onEnabledToolsChanged: (tools) {
+        ref.read(enabledToolNamesProvider.notifier).state = tools;
+        _saveEnabledToolsToConversation();
       },
-      onSendWithReferences:
-          (text, attachments, skillIds, toolNames, inlineReferences) async {
-        final result = await _onMessageSend(
-          text,
-          attachments,
-          manualSkillIds: skillIds,
-          referencedToolNames: toolNames,
-          inlineReferences: inlineReferences,
-        );
-        return result != null &&
-            !result.cancelled &&
-            !result.failed &&
-            result.assistantMessage?.isError != true;
-      },
-      mcpTools: composerTools.where((tool) {
-        final configId = _adapter.mcpConfigIdForToolName(tool.name) ??
-            mcpConfigIdForToolName(tool.name, entriesState);
-        return configId != null && tool.name != kLoadSkillToolName;
-      }).toList(growable: false),
-      enabledTools: const {},
-      onEnabledToolsChanged: (_) {},
-      availableModels: _orderedAvailableModels(
-        ref.watch(providerEntriesProvider),
-      ),
       modelNames: _getModelNames(),
       modelIdentities: _getModelIdentities(),
       selectedModelIndex: _selectedModelIndex,
-      onAccountOverrideTap: _effectiveRoutedModelIdentity() != null
-          ? _chooseAccountOverride
-          : null,
-      accountOverrideName: _effectiveNextRequestAccountName,
       onModelSelected: _onModelSelected,
       onModelIdentitySelected: _onModelIdentitySelected,
       onModelsReordered: _onModelsReordered,
       onModelIdentitiesReordered: _onModelIdentitiesReordered,
-      reasoningParams: _adapter.reasoningParams,
-      customParams: _adapter.customParams,
+      reasoningParams: view.reasoning,
+      customParams: view.custom,
+      resolvedCustomSelections: view.selected,
       editingMessageId: _editingMessageId,
       editingMessageText: _editingMessageText,
       editingMessageAttachments: _editingMessageAttachments,
-      editingReferencedSkillIds: _editingReferencedSkillIds,
-      editingInlineReferences: _editingInlineReferences,
-      editingReferencedSkillNames: _editingReferencedSkillNames,
-      editingManualSkillContentSnapshots: _editingManualSkillContentSnapshots,
-      editingReferencedToolNames: _editingReferencedToolNames,
-      onEditSendWithReferences: _handleEditSend,
+      onEditSend: _handleEditSend,
       onEditCancel: _handleEditCancel,
       showEditWarningOnEntry: _showEditWarningOnEntry,
       editWarningArmCount: _editWarningArmCount,

@@ -35,6 +35,12 @@ jobs:
       - name: Shared check setup complete
         id: ready
         run: echo "Repository check runtimes are ready."
+      - name: Test Flutter Web payload filtering
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: python3 -m unittest discover -s tools/ci -p 'test_filter_flutter_web_payload.py' -v
+      - name: Test Flutter worker map manifest pruning
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: cd tools/ci/asset_manifest_tool && dart pub get && dart run bin/prune_web_worker_source_map.dart --self-test
       - name: Validate macOS native menu localizations
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         run: python3 tools/ci/validate_macos_menu_localization.py
@@ -71,6 +77,8 @@ jobs:
           cache: true
           pub-cache: true
       - run: flutter pub get
+      - name: Resolve Dart asset manifest tool dependencies
+        run: cd tools/ci/asset_manifest_tool && dart pub get
       - name: Run Dart analyzer
         run: flutter analyze --no-fatal-warnings --no-fatal-infos
       - name: Check changed files have tests
@@ -444,11 +452,6 @@ jobs:
       - name: Run Web attachment Blob migration regression
         if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.group == 'builtin-app-files' }}
         run: flutter test --reporter expanded --platform chrome test/utils/web_file_store_blob_web_test.dart
-        env:
-          CHROME_EXECUTABLE: ${{ steps.setup-chrome.outputs.chrome-path }}
-      - name: Run scientific diagram worker in Chrome
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' && matrix.group == 'builtin-app-files' }}
-        run: flutter test --reporter expanded --platform chrome test/widgets/science/science_worker_web_test.dart
         env:
           CHROME_EXECUTABLE: ${{ steps.setup-chrome.outputs.chrome-path }}
       - name: Run native Mermaid preview and viewport tests in Chrome

@@ -18,49 +18,36 @@ extension _SettingsPageAboutExt on _SettingsPageState {
   }
 
   Widget _buildAboutHeader(ThemeData theme) {
-    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
-    final desiredDimension = 174 * scale;
-    final availableDimension = MediaQuery.sizeOf(context).width - 32;
-    final dimension = desiredDimension < availableDimension
-        ? desiredDimension
-        : availableDimension;
-    return Center(
-      child: SizedBox.square(
-        dimension: dimension,
-        child: Card(
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            key: const Key('settings-about-version-card'),
-            onTap: _showVersionInfoDialog,
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.auto_awesome,
-                    size: 42,
-                    semanticLabel:
-                        AppLocalizations.of(context)!.aboutVersionInfo,
-                    color: theme.colorScheme.primary,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Stroom',
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    appVersion,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
+    return Card(
+      // 整个卡片可点击，点击弹出版本信息面板（卡片保持紧凑尺寸，不带提示行）
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: _showVersionInfoDialog,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+          child: Column(
+            children: [
+              Icon(
+                Icons.auto_awesome,
+                size: 56,
+                semanticLabel: AppLocalizations.of(context)!.aboutVersionInfo,
+                color: theme.colorScheme.primary,
               ),
-            ),
+              const SizedBox(height: 12),
+              Text(
+                'Stroom',
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                appVersion,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -68,6 +55,8 @@ extension _SettingsPageAboutExt on _SettingsPageState {
   }
 
   Widget _buildAboutMenu(ThemeData theme, UpdateState updateState) {
+    final strings = AppLocalizations.of(context)!;
+    final cs = theme.colorScheme;
     return Column(
       children: [
         if (!kIsWeb) ...[
@@ -79,43 +68,77 @@ extension _SettingsPageAboutExt on _SettingsPageState {
                       height: 24,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Icon(Icons.update, color: Colors.blue),
-              title: AppLocalizations.of(context)!.aboutCheckUpdates,
-              subtitle: updateState.updateAvailable
-                  ? updateState.isDownloading
-                      ? _downloadProgressLabel(updateState)
-                      : updateState.downloadComplete
-                          ? AppLocalizations.of(context)!.updateDownloadComplete
-                          : updateState.downloadError ??
-                              AppLocalizations.of(context)!
-                                  .aboutNewVersionFound(
-                                updateState.latestVersion!,
-                              )
-                  : null,
-              trailing: updateState.updateAvailable
-                  ? Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.red,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        AppLocalizations.of(context)!.aboutNewVersion,
-                        style: TextStyle(color: Colors.white, fontSize: 12),
-                      ),
+                  : Icon(Icons.system_update_alt, color: cs.primary),
+              title: strings.aboutCheckUpdates,
+              subtitle: _updateStatusLabel(updateState),
+              trailing: updateState.updateAvailable &&
+                      !updateState.isDownloading &&
+                      !updateState.downloadComplete &&
+                      updateState.downloadError == null
+                  ? Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 96),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: cs.primaryContainer,
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Text(
+                              'v${updateState.latestVersion}',
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: cs.onPrimaryContainer,
+                              ),
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: strings.actionRetry,
+                          visualDensity: VisualDensity.compact,
+                          onPressed: _checkForUpdate,
+                          icon: const Icon(Icons.refresh, size: 19),
+                        ),
+                        const Icon(Icons.chevron_right, size: 20),
+                      ],
                     )
                   : const Icon(Icons.chevron_right),
-              onTap: updateState.isChecking
-                  ? () {}
-                  : updateState.isDownloading ||
-                          updateState.downloadComplete ||
-                          updateState.downloadError != null
-                      ? _showUpdateDialog
-                      : () => _checkForUpdate(),
+              onTap: updateState.isDownloading
+                  ? _showUpdateDialog
+                  : updateState.isChecking
+                      ? () {}
+                      : updateState.updateAvailable ||
+                              updateState.downloadComplete ||
+                              updateState.downloadError != null
+                          ? _showUpdateDialog
+                          : _checkForUpdate,
             ),
+            if (updateState.isDownloading)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(72, 0, 16, 12),
+                child: LinearProgressIndicator(
+                  value: updateState.downloadTotalBytes == null
+                      ? null
+                      : updateState.downloadProgress,
+                  minHeight: 3,
+                ),
+              ),
+            if (updateState.downloadError != null)
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: updateState.downloadError != null
+                      ? _showUpdateDialog
+                      : _checkForUpdate,
+                  icon: const Icon(Icons.refresh, size: 18),
+                  label: Text(strings.actionRetry),
+                ),
+              ),
             _buildListTile(
               leading: Icon(
                 Icons.science,
@@ -127,8 +150,19 @@ extension _SettingsPageAboutExt on _SettingsPageState {
                   AppLocalizations.of(context)!.aboutPreviewUpdatesDescription,
               trailing: Switch(
                 value: updateState.acceptPreRelease,
-                onChanged: (value) {
-                  ref.read(updateProvider.notifier).setAcceptPreRelease(value);
+                onChanged: (value) async {
+                  await ref
+                      .read(updateProvider.notifier)
+                      .setAcceptPreRelease(value);
+                  final updateState = ref.read(updateProvider);
+                  if (mounted &&
+                      !updateState.isDownloading &&
+                      !updateState.isVerifying &&
+                      !updateState.downloadComplete &&
+                      updateState.downloadError == null &&
+                      !updateState.isInstalling) {
+                    await _checkForUpdate();
+                  }
                 },
                 activeThumbColor: Colors.orange,
               ),
@@ -179,6 +213,19 @@ extension _SettingsPageAboutExt on _SettingsPageState {
     );
   }
 
+  String _updateStatusLabel(UpdateState state) {
+    final strings = AppLocalizations.of(context)!;
+    if (state.isChecking) return strings.aboutCheckingUpdates;
+    if (state.isDownloading) return _downloadProgressLabel(state);
+    if (state.downloadComplete) return strings.updateDownloadComplete;
+    if (state.downloadError != null) return state.downloadError!;
+    if (state.error != null) return strings.aboutUpdateCheckFailed;
+    if (state.updateAvailable && state.latestVersion != null) {
+      return '$appVersion → ${state.latestVersion}';
+    }
+    return appVersion;
+  }
+
   int _downloadPercent(double progress) => (progress * 100).toInt();
 
   String _downloadProgressLabel(UpdateState state) {
@@ -201,50 +248,93 @@ extension _SettingsPageAboutExt on _SettingsPageState {
   }
 
   Future<void> _checkForUpdate() async {
-    // Show immediate feedback that the check is starting
-    final snackBar = ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            SizedBox(
-              width: 18,
-              height: 18,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: Colors.white,
-              ),
-            ),
-            SizedBox(width: 12),
-            Flexible(
-              child: ConstrainedText(
-                AppLocalizations.of(context)!.aboutCheckingUpdates,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
-        ),
-        duration: Duration(days: 1), // Keep visible until dismissed
+    _updateCheckFeedback?.dismiss();
+    final strings = AppLocalizations.of(context)!;
+    final feedback = StroomFeedback.show(
+      context,
+      content: ConstrainedText(
+        strings.aboutCheckingUpdates,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
       ),
+      kind: IslandFeedbackKind.progress,
+      // The check dismisses this progress indicator when it completes or the
+      // Settings route is disposed.
+      duration: const Duration(minutes: 1),
     );
+    await _runUpdateCheck(feedback, showProgress: false);
+  }
 
+  Future<void> _runUpdateCheck(
+    IslandFeedbackHandle feedback, {
+    bool showProgress = true,
+  }) async {
+    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) {
+      feedback.dismiss();
+      return;
+    }
+    _updateCheckFeedback = feedback;
+    if (showProgress) {
+      feedback.update(
+        content: ConstrainedText(
+          AppLocalizations.of(context)!.aboutCheckingUpdates,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        kind: IslandFeedbackKind.progress,
+        duration: const Duration(minutes: 1),
+      );
+    }
     final notifier = ref.read(updateProvider.notifier);
+    final beforeCheck = ref.read(updateProvider);
+    if (beforeCheck.isDownloading ||
+        beforeCheck.isVerifying ||
+        beforeCheck.downloadComplete ||
+        beforeCheck.isInstalling) {
+      feedback.dismiss();
+      if (identical(_updateCheckFeedback, feedback)) {
+        _updateCheckFeedback = null;
+      }
+      _showUpdateDialog();
+      return;
+    }
     await notifier.checkForUpdate();
-    if (!mounted) {
-      snackBar.close();
+    if (!identical(_updateCheckFeedback, feedback)) return;
+    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) {
+      feedback.dismiss();
+      _updateCheckFeedback = null;
       return;
     }
     final state = ref.read(updateProvider);
+    if (state.isDownloading ||
+        state.isVerifying ||
+        state.downloadComplete ||
+        state.isInstalling) {
+      feedback.dismiss();
+      if (identical(_updateCheckFeedback, feedback)) {
+        _updateCheckFeedback = null;
+      }
+      _showUpdateDialog();
+      return;
+    }
 
-    // Dismiss the checking snackbar
-    snackBar.close();
+    if (state.error == null) _updateCheckFeedback = null;
 
     if (state.error != null) {
-      _showSnackBar(_localizedUpdateError(state.error!));
+      feedback.updateText(
+        _localizedUpdateError(state.error!),
+        kind: IslandFeedbackKind.error,
+        actionLabel: AppLocalizations.of(context)!.actionRetry,
+        onAction: () => _runUpdateCheck(feedback),
+      );
     } else if (state.updateAvailable) {
+      feedback.dismiss();
       _showUpdateDialog();
     } else {
-      _showSnackBar(AppLocalizations.of(context)!.aboutUpToDate);
+      feedback.updateText(
+        AppLocalizations.of(context)!.aboutUpToDate,
+        kind: IslandFeedbackKind.success,
+      );
     }
   }
 
@@ -252,9 +342,7 @@ extension _SettingsPageAboutExt on _SettingsPageState {
     final strings = AppLocalizations.of(context)!;
     const networkPrefix = '网络错误: ';
     if (error.startsWith(networkPrefix)) {
-      return strings.aboutUpdateNetworkError(
-        error.substring(networkPrefix.length),
-      );
+      return strings.aboutUpdateCheckFailed;
     }
 
     final httpStatus = RegExp(r'^检查更新失败: HTTP (\d+)$').firstMatch(error);
@@ -269,12 +357,6 @@ extension _SettingsPageAboutExt on _SettingsPageState {
     return strings.aboutUpdateCheckFailed;
   }
 
-  void _showSnackBar(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
-    );
-  }
-
   void _showVersionInfoDialog() {
     showDialog(
       context: context,
@@ -283,11 +365,11 @@ extension _SettingsPageAboutExt on _SettingsPageState {
     );
   }
 
-  void _showUpdateDialog() {
-    showDialog(
-      context: context,
-      barrierDismissible: true,
-      builder: (context) => const UpdateDialog(),
+  Future<void> _showUpdateDialog() async {
+    if (!mounted) return;
+    await UpdateDialogPresentation.show(
+      context,
+      beforeShow: () => UpdateDialogPresentation.prepareForShow(ref),
     );
   }
 
