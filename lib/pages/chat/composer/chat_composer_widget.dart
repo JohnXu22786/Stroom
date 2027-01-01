@@ -445,7 +445,7 @@ class _CameraPreviewHandoff {
 
   final String motionKey;
   final String finalHash;
-  final Uint8List previewBytes;
+  final Uint8List? previewBytes;
 }
 
 class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>

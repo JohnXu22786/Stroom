@@ -522,7 +522,6 @@ class _ChatThumbnailPreviewState extends State<ChatThumbnailPreview>
         ChatThumbnailLoader.peek(widget.identity, size: 256);
     if (warm != null) {
       _visible = warm;
-      _notifyFallbackConsumed();
     }
     if (widget.size <= 256 && widget.bytes != null) {
       final identity = widget.identity;
@@ -606,16 +605,31 @@ class _ChatThumbnailPreviewState extends State<ChatThumbnailPreview>
       return;
     }
     setState(() => _visible = result);
-    _notifyFallbackConsumed();
   }
 
-  void _notifyFallbackConsumed() {
+  void _notifyFallbackConsumedAfterDecode(int? frame) {
     final callback = widget.onFallbackImageConsumed;
-    if (callback == null || _fallbackConsumedNotified) return;
+    if (frame == null || callback == null || _fallbackConsumedNotified) return;
     _fallbackConsumedNotified = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _visible != null) callback();
+      if (mounted) callback();
     });
+  }
+
+  Widget _visibleImage(Uint8List bytes, {int? cacheWidth, int? cacheHeight}) {
+    return Image.memory(
+      key: ValueKey(widget.identity),
+      bytes,
+      cacheWidth: cacheWidth,
+      cacheHeight: cacheHeight,
+      fit: widget.fit,
+      gaplessPlayback: true,
+      frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+        _notifyFallbackConsumedAfterDecode(frame);
+        return child;
+      },
+      errorBuilder: (_, _, _) => widget.placeholder,
+    );
   }
 
   @override
@@ -626,6 +640,7 @@ class _ChatThumbnailPreviewState extends State<ChatThumbnailPreview>
       // Keep the source image through the cache/decode handoff. This is the
       // same MemoryImage key as the visible camera transition tile.
       return Image.memory(
+        key: ValueKey(widget.identity),
         fallback,
         fit: widget.fit,
         gaplessPlayback: true,
@@ -637,24 +652,14 @@ class _ChatThumbnailPreviewState extends State<ChatThumbnailPreview>
         widget.bytes != null &&
         _immediateDecodeSize != null) {
       final (targetWidth, targetHeight) = _immediateDecodeSize!;
-      return Image.memory(
-        key: ValueKey(widget.identity),
+      return _visibleImage(
         widget.bytes!,
         cacheWidth: targetWidth,
         cacheHeight: targetHeight,
-        fit: widget.fit,
-        gaplessPlayback: true,
-        errorBuilder: (_, _, _) => widget.placeholder,
       );
     }
     if (bytes == null) return widget.placeholder;
-    return Image.memory(
-      key: ValueKey(widget.identity),
-      bytes,
-      fit: widget.fit,
-      gaplessPlayback: true,
-      errorBuilder: (_, _, _) => widget.placeholder,
-    );
+    return _visibleImage(bytes);
   }
 }
 

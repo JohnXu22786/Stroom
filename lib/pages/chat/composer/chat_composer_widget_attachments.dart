@@ -660,9 +660,14 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
   }
 
   void _clearCameraPreviewHandoff(String attachmentId) {
-    if (_cameraPreviewAttachmentKeys.remove(attachmentId) != null && mounted) {
-      setState(() {});
-    }
+    final handoff = _cameraPreviewAttachmentKeys[attachmentId];
+    if (handoff == null || handoff.previewBytes == null) return;
+    _cameraPreviewAttachmentKeys[attachmentId] = _CameraPreviewHandoff(
+      motionKey: handoff.motionKey,
+      finalHash: handoff.finalHash,
+      previewBytes: null,
+    );
+    if (mounted) setState(() {});
   }
 
   /// Delete an unreferenced composer attachment file from storage.

@@ -24,8 +24,7 @@ void main() {
       final bytes = File('$fontDirectory/$fileName').readAsBytesSync();
       await (FontLoader(
         family,
-      )..addFont(Future.value(ByteData.sublistView(bytes))))
-          .load();
+      )..addFont(Future.value(ByteData.sublistView(bytes)))).load();
     }
   });
 
@@ -81,6 +80,7 @@ void main() {
       );
 
       final previewImage = tester.widget<Image>(find.byType(Image).first);
+      expect(previewImage.key, const ValueKey('camera-final-hash-unique'));
       expect(previewImage.image, isA<MemoryImage>());
       expect((previewImage.image as MemoryImage).bytes, handoffPng);
       expect(find.byIcon(Icons.image_outlined), findsNothing);
@@ -129,8 +129,14 @@ void main() {
       ),
     );
     await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pumpAndSettle();
 
     expect(consumed, 1);
+    final finalImage = tester.widget<Image>(find.byType(Image).first);
+    expect(finalImage.key, const ValueKey(identity));
   });
 
   testWidgets(
@@ -237,13 +243,13 @@ void main() {
 }
 
 Attachment _attachment(String name) => Attachment(
-      fileName: name,
-      mimeType: 'text/plain',
-      fileType: 'document',
-      hash: 'hash',
-      storagePath: '/tmp/$name',
-      fileSize: 1024,
-    );
+  fileName: name,
+  mimeType: 'text/plain',
+  fileType: 'document',
+  hash: 'hash',
+  storagePath: '/tmp/$name',
+  fileSize: 1024,
+);
 
 Uint8List _colorPng(int red, int green, int blue) {
   final bitmap = image.fill(
