@@ -12938,6 +12938,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get notificationReadArchiveClearFailed =>
       'Could not clear the read archive. Please try again.';
+
+  @override
+  String notificationActiveTaskCount(int count) {
+    return '$count active tasks';
+  }
 }
 
 /// The translations for English, as used in the United States (`en_US`).
@@ -25873,4 +25878,9 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   @override
   String get notificationReadArchiveClearFailed =>
       'Could not clear the read archive. Please try again.';
+
+  @override
+  String notificationActiveTaskCount(int count) {
+    return '$count active tasks';
+  }
 }

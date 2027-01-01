@@ -7478,4 +7478,7 @@
   "notificationReadArchiveSavedCount": "{count} notifications enregistrées",
   "@notificationReadArchiveSavedCount": {"placeholders": {"count": {"type": "int"}}},
   "notificationReadArchiveClearFailed": "Impossible d’effacer l’historique. Veuillez réessayer."
+,
+  "notificationActiveTaskCount": "{count} tâches actives",
+  "@notificationActiveTaskCount": {"placeholders": {"count": {"type": "int"}}}
 }

@@ -13112,6 +13112,11 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get notificationReadArchiveClearFailed =>
       'Der gelesene Verlauf konnte nicht gelöscht werden. Bitte versuche es erneut.';
+
+  @override
+  String notificationActiveTaskCount(int count) {
+    return '$count aktive Aufgaben';
+  }
 }
 
 /// The translations for German, as used in Germany (`de_DE`).
@@ -26221,4 +26226,9 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
   @override
   String get notificationReadArchiveClearFailed =>
       'Der gelesene Verlauf konnte nicht gelöscht werden. Bitte versuche es erneut.';
+
+  @override
+  String notificationActiveTaskCount(int count) {
+    return '$count aktive Aufgaben';
+  }
 }

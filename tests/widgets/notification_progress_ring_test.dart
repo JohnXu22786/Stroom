@@ -181,6 +181,51 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('formal notification reception keeps the live progress ring',
+      (tester) async {
+    final container = await _pumpProgressOverlay(tester);
+    final progress =
+        container.read(longRunningProgressNotifierProvider.notifier);
+    progress.startAsr(
+      'transcription',
+      startedAt: DateTime.now().subtract(const Duration(seconds: 3)),
+    );
+    progress.startAsr(
+      'transcription-2',
+      startedAt: DateTime.now().subtract(const Duration(seconds: 3)),
+    );
+    await tester.pump(const Duration(milliseconds: 250));
+    await container.read(notificationInboxProvider.notifier).add(
+          NotificationPayload(
+            eventId: 'task:1',
+            taskId: 'task',
+            type: NotificationType.taskCompleted,
+            title: 'Task result',
+            typeLabel: 'OCR',
+            createdAt: DateTime.utc(2026),
+          ),
+        );
+    container.read(notificationAnnouncementProvider.notifier).state++;
+    await tester.pump();
+
+    expect(find.byKey(const ValueKey('notification-island-surface')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('notification-ball-progress-ring')),
+        findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 700));
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.byKey(const ValueKey('notification-ball-progress-ring')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('notification-ball-reception')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('notification-ball-task-count')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('notification-ball-badge')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('unknown progress keeps a static ring in dark reduced motion', (
     tester,
   ) async {
@@ -306,6 +351,67 @@ void main() {
     await tester.pumpAndSettle();
     expect(shell, findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a new progress update during exit keeps the live ball',
+      (tester) async {
+    final container = await _pumpProgressOverlay(tester);
+    final notifier =
+        container.read(longRunningProgressNotifierProvider.notifier);
+    notifier.startAsr(
+      'transcription',
+      startedAt: DateTime.now().subtract(const Duration(seconds: 3)),
+    );
+    await tester.pump(const Duration(milliseconds: 250));
+
+    notifier.finish('transcription');
+    await tester.pump(const Duration(milliseconds: 100));
+    notifier.startAsr(
+      'transcription-next',
+      startedAt: DateTime.now().subtract(const Duration(seconds: 3)),
+    );
+    notifier.setPhase(
+      'transcription-next',
+      LongRunningOperationPhase.processing,
+      progress: .4,
+    );
+    await tester.pump(const Duration(milliseconds: 250));
+
+    expect(find.byKey(const ValueKey('notification-ball-shell')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('notification-ball-progress-ring')),
+        findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('multiple active tasks show a separate bounded task count',
+      (tester) async {
+    final container = await _pumpProgressOverlay(tester);
+    final notifier =
+        container.read(longRunningProgressNotifierProvider.notifier);
+    for (var index = 0; index < 102; index++) {
+      notifier.startAsr(
+        'transcription-$index',
+        startedAt: DateTime.now().subtract(const Duration(seconds: 3)),
+      );
+    }
+    await tester.pump(const Duration(milliseconds: 250));
+
+    final semantics = tester.ensureSemantics();
+    expect(find.byKey(const ValueKey('notification-ball-task-count')),
+        findsOneWidget);
+    expect(find.text('99+'), findsOneWidget);
+    expect(
+      tester
+          .getSemantics(
+            find.byKey(const ValueKey('notification-ball-task-count')),
+          )
+          .label,
+      '102 active tasks',
+    );
+    expect(find.byKey(const ValueKey('notification-ball-badge')), findsNothing);
+    expect(tester.takeException(), isNull);
+    semantics.dispose();
   });
 
   testWidgets('new progress interrupts the progress-only banner collapse',

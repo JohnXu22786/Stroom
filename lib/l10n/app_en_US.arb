@@ -7478,4 +7478,7 @@
   "notificationReadArchiveSavedCount": "{count} saved notifications",
   "@notificationReadArchiveSavedCount": {"placeholders": {"count": {"type": "int"}}},
   "notificationReadArchiveClearFailed": "Could not clear the read archive. Please try again."
+,
+  "notificationActiveTaskCount": "{count} active tasks",
+  "@notificationActiveTaskCount": {"placeholders": {"count": {"type": "int"}}}
 }

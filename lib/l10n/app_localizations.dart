@@ -21513,6 +21513,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not clear the read archive. Please try again.'**
   String get notificationReadArchiveClearFailed;
+
+  /// No description provided for @notificationActiveTaskCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} active tasks'**
+  String notificationActiveTaskCount(int count);
 }
 
 class _AppLocalizationsDelegate

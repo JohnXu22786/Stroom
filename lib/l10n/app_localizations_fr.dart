@@ -13176,6 +13176,11 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get notificationReadArchiveClearFailed =>
       'Impossible d’effacer l’historique. Veuillez réessayer.';
+
+  @override
+  String notificationActiveTaskCount(int count) {
+    return '$count tâches actives';
+  }
 }
 
 /// The translations for French, as used in France (`fr_FR`).
@@ -26349,4 +26354,9 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
   @override
   String get notificationReadArchiveClearFailed =>
       'Impossible d’effacer l’historique. Veuillez réessayer.';
+
+  @override
+  String notificationActiveTaskCount(int count) {
+    return '$count tâches actives';
+  }
 }

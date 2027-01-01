@@ -7472,4 +7472,7 @@
   "notificationReadArchiveSavedCount": "{count} gespeicherte Benachrichtigungen",
   "@notificationReadArchiveSavedCount": {"placeholders": {"count": {"type": "int"}}},
   "notificationReadArchiveClearFailed": "Der gelesene Verlauf konnte nicht gelöscht werden. Bitte versuche es erneut."
+,
+  "notificationActiveTaskCount": "{count} aktive Aufgaben",
+  "@notificationActiveTaskCount": {"placeholders": {"count": {"type": "int"}}}
 }

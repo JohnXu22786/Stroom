@@ -12614,6 +12614,11 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get notificationReadArchiveClearFailed =>
       '既読履歴を消去できませんでした。もう一度お試しください。';
+
+  @override
+  String notificationActiveTaskCount(int count) {
+    return '実行中のタスク: $count';
+  }
 }
 
 /// The translations for Japanese, as used in Japan (`ja_JP`).
@@ -25225,4 +25230,9 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   @override
   String get notificationReadArchiveClearFailed =>
       '既読履歴を消去できませんでした。もう一度お試しください。';
+
+  @override
+  String notificationActiveTaskCount(int count) {
+    return '実行中のタスク: $count';
+  }
 }

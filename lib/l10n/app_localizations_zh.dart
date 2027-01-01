@@ -12284,6 +12284,11 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get notificationReadArchiveClearFailed => '无法清除已读记录，请重试。';
+
+  @override
+  String notificationActiveTaskCount(int count) {
+    return '正在运行的任务：$count';
+  }
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -24565,4 +24570,9 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get notificationReadArchiveClearFailed => '无法清除已读记录，请重试。';
+
+  @override
+  String notificationActiveTaskCount(int count) {
+    return '正在运行的任务：$count';
+  }
 }

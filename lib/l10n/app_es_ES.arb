@@ -7478,4 +7478,7 @@
   "notificationReadArchiveSavedCount": "{count} notificaciones guardadas",
   "@notificationReadArchiveSavedCount": {"placeholders": {"count": {"type": "int"}}},
   "notificationReadArchiveClearFailed": "No se pudo borrar el historial. Inténtalo de nuevo."
+,
+  "notificationActiveTaskCount": "{count} tareas activas",
+  "@notificationActiveTaskCount": {"placeholders": {"count": {"type": "int"}}}
 }
