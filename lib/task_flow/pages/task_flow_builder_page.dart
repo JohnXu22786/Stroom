@@ -811,14 +811,14 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
       _saveFeedback!.updateText(
         strings.batchDlgSaving,
         kind: IslandFeedbackKind.progress,
+        duration: const Duration(minutes: 5),
       );
     } else {
       _saveFeedback?.dismiss();
       _saveFeedback = feedbackScope.show(
         content: Text(strings.batchDlgSaving),
         kind: IslandFeedbackKind.progress,
-        // Pin this in-flight operation until its result updates the handle.
-        onAction: () {},
+        duration: const Duration(minutes: 5),
       );
     }
     var saved = false;
@@ -826,53 +826,27 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
       saved = await notifier.saveFlow(flow);
     } catch (_) {}
     if (!mounted) return;
-    if (!saved && saveRoute?.isCurrent != true) {
-      _saveFeedback?.dismiss();
-      _saveFeedback = null;
-    }
     _failedSave = saved ? null : flow;
     setState(() => _isSaving = false);
-    if (!saved) {
-      if (saveRoute?.isCurrent == true) {
-        void retry() {
-          if (mounted && saveRoute?.isCurrent == true) _retrySaveFlow();
-        }
-
-        if (isRetry && _saveFeedback != null) {
-          _saveFeedback!.update(
-            content: Text(strings.taskFlowUiSaveFailed),
-            kind: IslandFeedbackKind.error,
-            actionLabel: strings.taskFlowUiRetry,
-            onAction: retry,
-          );
-        } else {
-          _saveFeedback = feedbackScope.show(
-            content: Text(strings.taskFlowUiSaveFailed),
-            kind: IslandFeedbackKind.error,
-            actionLabel: strings.taskFlowUiRetry,
-            onAction: retry,
-          );
-        }
-      }
-      return;
-    }
-    final successMessage = Text(
-      _isEditing ? strings.taskFlowUiUpdated : strings.taskFlowUiCreated,
-    );
-    if (saveRoute?.isCurrent == true && _saveFeedback != null) {
-      _saveFeedback!.update(
-        content: successMessage,
-        kind: IslandFeedbackKind.success,
-      );
-    } else if (saveRoute?.isCurrent == true) {
-      _saveFeedback = feedbackScope.show(
-        content: successMessage,
-        kind: IslandFeedbackKind.success,
-      );
-    } else {
+    if (saveRoute?.isCurrent != true) {
       _saveFeedback?.dismiss();
       _saveFeedback = null;
     }
+    if (!saved) {
+      _saveFeedback?.updateText(
+        strings.taskFlowUiSaveFailed,
+        kind: IslandFeedbackKind.error,
+        actionLabel: strings.taskFlowUiRetry,
+        onAction: () {
+          if (mounted && saveRoute?.isCurrent == true) _retrySaveFlow();
+        },
+      );
+      return;
+    }
+    _saveFeedback?.updateText(
+      _isEditing ? strings.taskFlowUiUpdated : strings.taskFlowUiCreated,
+      kind: IslandFeedbackKind.success,
+    );
     _isEditing = true;
 
     _initialName = flow.name;
