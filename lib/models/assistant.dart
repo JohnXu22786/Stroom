@@ -392,16 +392,22 @@ class Assistant {
         if (defaultToolNames != null)
           'defaultToolNames': defaultToolNames!.toList(),
         if (skillIds.isNotEmpty) 'skillIds': skillIds,
-        if (skills.isNotEmpty) 'skills': skills.map((skill) => skill.toMap()).toList(),
+        if (skills.isNotEmpty)
+          'skills': skills.map((skill) => skill.toMap()).toList(),
         if (previousRemoteSkills != null)
-          'previousRemoteSkills': previousRemoteSkills!.map((skill) => skill.toMap()).toList(),
+          'previousRemoteSkills':
+              previousRemoteSkills!.map((skill) => skill.toMap()).toList(),
         if (previousRemoteSkillIds != null)
           'previousRemoteSkillIds': previousRemoteSkillIds,
-        if (previousRemoteMetadata != null && previousRemoteMetadata!.isNotEmpty)
+        if (previousRemoteMetadata != null &&
+            previousRemoteMetadata!.isNotEmpty)
           'previousRemoteMetadata': previousRemoteMetadata,
-        if (deniedSkillIds.isNotEmpty) 'deniedSkillIds': deniedSkillIds.toList()..sort(),
-        if (deniedToolNames.isNotEmpty) 'deniedToolNames': deniedToolNames.toList()..sort(),
-        if (deniedMcpServiceIds.isNotEmpty) 'deniedMcpServiceIds': deniedMcpServiceIds.toList()..sort(),
+        if (deniedSkillIds.isNotEmpty)
+          'deniedSkillIds': deniedSkillIds.toList()..sort(),
+        if (deniedToolNames.isNotEmpty)
+          'deniedToolNames': deniedToolNames.toList()..sort(),
+        if (deniedMcpServiceIds.isNotEmpty)
+          'deniedMcpServiceIds': deniedMcpServiceIds.toList()..sort(),
         if (remoteCatalogUrl != null) 'remoteCatalogUrl': remoteCatalogUrl,
         if (remoteFileUrl != null) 'remoteFileUrl': remoteFileUrl,
         if (remoteAssistantId != null) 'remoteAssistantId': remoteAssistantId,
@@ -443,7 +449,8 @@ class Assistant {
         if (pendingOfficialSha256 != null)
           'pendingOfficialSha256': pendingOfficialSha256,
         if (pendingOfficialSkills != null)
-          'pendingOfficialSkills': pendingOfficialSkills!.map((skill) => skill.toMap()).toList(),
+          'pendingOfficialSkills':
+              pendingOfficialSkills!.map((skill) => skill.toMap()).toList(),
         if (pendingOfficialMetadata.isNotEmpty)
           'pendingOfficialMetadata': pendingOfficialMetadata,
         if (suppressedOfficialVersion != null)
@@ -497,16 +504,33 @@ class Assistant {
       defaultModelId: map['defaultModelId'] as String?,
       defaultProviderName: map['defaultProviderName'] as String?,
       defaultToolNames: defaultToolNames,
-      skillIds: (map['skillIds'] as List?)?.whereType<String>().toList() ?? const [],
-      skills: (map['skills'] as List?)?.whereType<Map>().map((skill) => LocalSkill.fromMap(Map<String, Object?>.from(skill))).toList() ?? const [],
-      previousRemoteSkills: (map['previousRemoteSkills'] as List?)?.whereType<Map>().map((skill) => LocalSkill.fromMap(Map<String, Object?>.from(skill))).toList(),
-      previousRemoteSkillIds: (map['previousRemoteSkillIds'] as List?)?.whereType<String>().toList(),
+      skillIds:
+          (map['skillIds'] as List?)?.whereType<String>().toList() ?? const [],
+      skills: (map['skills'] as List?)
+              ?.whereType<Map>()
+              .map((skill) =>
+                  LocalSkill.fromMap(Map<String, Object?>.from(skill)))
+              .toList() ??
+          const [],
+      previousRemoteSkills: (map['previousRemoteSkills'] as List?)
+          ?.whereType<Map>()
+          .map((skill) => LocalSkill.fromMap(Map<String, Object?>.from(skill)))
+          .toList(),
+      previousRemoteSkillIds: (map['previousRemoteSkillIds'] as List?)
+          ?.whereType<String>()
+          .toList(),
       previousRemoteMetadata: map['previousRemoteMetadata'] is Map
           ? Map<String, String>.from(map['previousRemoteMetadata'] as Map)
           : null,
-      deniedSkillIds: (map['deniedSkillIds'] as List?)?.whereType<String>().toSet() ?? const {},
-      deniedToolNames: (map['deniedToolNames'] as List?)?.whereType<String>().toSet() ?? const {},
-      deniedMcpServiceIds: (map['deniedMcpServiceIds'] as List?)?.whereType<String>().toSet() ?? const {},
+      deniedSkillIds:
+          (map['deniedSkillIds'] as List?)?.whereType<String>().toSet() ??
+              const {},
+      deniedToolNames:
+          (map['deniedToolNames'] as List?)?.whereType<String>().toSet() ??
+              const {},
+      deniedMcpServiceIds:
+          (map['deniedMcpServiceIds'] as List?)?.whereType<String>().toSet() ??
+              const {},
       remoteCatalogUrl: map['remoteCatalogUrl'] as String?,
       remoteFileUrl: map['remoteFileUrl'] as String?,
       remoteAssistantId: map['remoteAssistantId'] as String?,
@@ -536,7 +560,10 @@ class Assistant {
       pendingOfficialDescription: map['pendingOfficialDescription'] as String?,
       pendingOfficialEmoji: map['pendingOfficialEmoji'] as String?,
       pendingOfficialSha256: map['pendingOfficialSha256'] as String?,
-      pendingOfficialSkills: (map['pendingOfficialSkills'] as List?)?.whereType<Map>().map((skill) => LocalSkill.fromMap(Map<String, Object?>.from(skill))).toList(),
+      pendingOfficialSkills: (map['pendingOfficialSkills'] as List?)
+          ?.whereType<Map>()
+          .map((skill) => LocalSkill.fromMap(Map<String, Object?>.from(skill)))
+          .toList(),
       pendingOfficialMetadata: map['pendingOfficialMetadata'] is Map
           ? Map<String, String>.from(map['pendingOfficialMetadata'] as Map)
           : const {},
@@ -650,7 +677,8 @@ class Assistant {
         skillIds: skillIds ?? this.skillIds,
         skills: skills ?? this.skills,
         previousRemoteSkills: previousRemoteSkills ?? this.previousRemoteSkills,
-        previousRemoteSkillIds: previousRemoteSkillIds ?? this.previousRemoteSkillIds,
+        previousRemoteSkillIds:
+            previousRemoteSkillIds ?? this.previousRemoteSkillIds,
         previousRemoteMetadata: clearPreviousRemoteMetadata
             ? null
             : previousRemoteMetadata ?? this.previousRemoteMetadata,

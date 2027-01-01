@@ -667,7 +667,8 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
     final countdownText = conv.temporaryPausedRemainingMilliseconds == null
         ? formatTemporaryCountdown(
             conv.temporaryExpiresAt?.difference(DateTime.now()) ??
-                temporaryDuration ?? Duration.zero,
+                temporaryDuration ??
+                Duration.zero,
           )
         : formatTemporaryCountdown(
             Duration(milliseconds: conv.temporaryPausedRemainingMilliseconds!),
@@ -694,8 +695,7 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
                     padding: const EdgeInsets.only(right: 4),
                     child: Icon(Icons.push_pin, size: 14, color: cs.primary),
                   ),
-                if (includeCountdown &&
-                    conv.isTemporary)
+                if (includeCountdown && conv.isTemporary)
                   TemporaryCountdownCapsule(
                     expiresAt: conv.temporaryExpiresAt,
                     staticRemaining: conv.temporaryExpiresAt == null

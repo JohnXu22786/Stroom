@@ -43,7 +43,8 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
                         alignment: Alignment.topRight,
                         child: IconButton(
                           key: const ValueKey('cancel-camera-preview'),
-                          tooltip: MaterialLocalizations.of(ctx).deleteButtonTooltip,
+                          tooltip:
+                              MaterialLocalizations.of(ctx).deleteButtonTooltip,
                           style: IconButton.styleFrom(
                             backgroundColor: Colors.black54,
                             foregroundColor: Colors.white,

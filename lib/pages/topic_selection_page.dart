@@ -52,7 +52,8 @@ class AssistantEntryUpdate {
 
   Future<void> check(Assistant assistant, {bool manual = false}) async {
     try {
-      if (!AssistantUpdateService.shouldCheckOnOpen(assistant, manual: manual)) {
+      if (!AssistantUpdateService.shouldCheckOnOpen(assistant,
+          manual: manual)) {
         return;
       }
       if (assistant.pendingOfficialPrompt != null &&
@@ -60,7 +61,8 @@ class AssistantEntryUpdate {
         final isZh = Localizations.localeOf(context).languageCode == 'zh';
         final pendingSkills = assistant.pendingOfficialSkills;
         final pendingSkillsChanged = pendingSkills != null &&
-            AssistantUpdateService.skillsChanged(assistant.skills, pendingSkills);
+            AssistantUpdateService.skillsChanged(
+                assistant.skills, pendingSkills);
         final applyPending = await showDialog<bool>(
           context: context,
           builder: (dialogContext) => AlertDialog(
@@ -146,8 +148,7 @@ class AssistantEntryUpdate {
         assistant.skills,
         update.definition.skills,
       );
-      final officialVersionIsHigher =
-          assistant.official &&
+      final officialVersionIsHigher = assistant.official &&
           AssistantUpdateService.isHigherVersion(
             assistant.remoteVersion,
             update.definition.version,

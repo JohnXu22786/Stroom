@@ -1113,10 +1113,10 @@ class McpClientManager {
 
   /// Published aliases only. Reading settings must never connect a client.
   Map<String, String> get discoveredToolConfigIds => {
-    for (final route in _toolClientNames.entries)
-      if (_clientConfigIdsByName[route.value] case final String id)
-        route.key: id,
-  };
+        for (final route in _toolClientNames.entries)
+          if (_clientConfigIdsByName[route.value] case final String id)
+            route.key: id,
+      };
 
   /// Returns the stable provider config identity for an MCP placeholder or a
   /// discovered tool, retaining published aliases while that config remains

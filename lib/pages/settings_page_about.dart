@@ -40,8 +40,8 @@ extension _SettingsPageAboutExt on _SettingsPageState {
                   Icon(
                     Icons.auto_awesome,
                     size: 42,
-                    semanticLabel: AppLocalizations.of(context)!
-                        .aboutVersionInfo,
+                    semanticLabel:
+                        AppLocalizations.of(context)!.aboutVersionInfo,
                     color: theme.colorScheme.primary,
                   ),
                   const SizedBox(height: 8),
@@ -85,14 +85,14 @@ extension _SettingsPageAboutExt on _SettingsPageState {
               title: AppLocalizations.of(context)!.aboutCheckUpdates,
               subtitle: updateState.updateAvailable
                   ? updateState.isDownloading
-                        ? _downloadProgressLabel(updateState)
-                        : updateState.downloadComplete
-                        ? AppLocalizations.of(context)!.updateDownloadComplete
-                        : updateState.downloadError ??
+                      ? _downloadProgressLabel(updateState)
+                      : updateState.downloadComplete
+                          ? AppLocalizations.of(context)!.updateDownloadComplete
+                          : updateState.downloadError ??
                               AppLocalizations.of(context)!
                                   .aboutNewVersionFound(
-                                    updateState.latestVersion!,
-                                  )
+                                updateState.latestVersion!,
+                              )
                   : null,
               trailing: updateState.updateAvailable
                   ? Container(
@@ -113,10 +113,10 @@ extension _SettingsPageAboutExt on _SettingsPageState {
               onTap: updateState.isChecking
                   ? () {}
                   : updateState.isDownloading ||
-                        updateState.downloadComplete ||
-                        updateState.downloadError != null
-                  ? _showUpdateDialog
-                  : () => _checkForUpdate(),
+                          updateState.downloadComplete ||
+                          updateState.downloadError != null
+                      ? _showUpdateDialog
+                      : () => _checkForUpdate(),
             ),
             if (updateState.isDownloading)
               Padding(
@@ -142,13 +142,12 @@ extension _SettingsPageAboutExt on _SettingsPageState {
             _buildListTile(
               leading: Icon(
                 Icons.science,
-                color: updateState.acceptPreRelease
-                    ? Colors.orange
-                    : Colors.grey,
+                color:
+                    updateState.acceptPreRelease ? Colors.orange : Colors.grey,
               ),
               title: AppLocalizations.of(context)!.aboutPreviewUpdates,
-              subtitle: AppLocalizations.of(context)!
-                  .aboutPreviewUpdatesDescription,
+              subtitle:
+                  AppLocalizations.of(context)!.aboutPreviewUpdatesDescription,
               trailing: Switch(
                 value: updateState.acceptPreRelease,
                 onChanged: (value) async {

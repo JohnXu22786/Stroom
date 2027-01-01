@@ -534,7 +534,8 @@ void main() {
       }
     });
 
-    test('capability updates persist skill bindings and roll back on failure', () async {
+    test('capability updates persist skill bindings and roll back on failure',
+        () async {
       SharedPreferences.setMockInitialValues({});
       final original = Assistant(
         id: 'capability-update',
@@ -559,7 +560,8 @@ void main() {
         'another-legacy-skill',
       ]);
       expect(notifier.state.single.deniedSkillIds, {'private-skill'});
-      expect(notifier.state.single.deniedToolNames, {'write_file', 'delete_file'});
+      expect(
+          notifier.state.single.deniedToolNames, {'write_file', 'delete_file'});
       expect(notifier.state.single.deniedMcpServiceIds, {'mcp-config-id'});
       final persisted = jsonDecode(
         (await SharedPreferences.getInstance()).getString('assistants')!,
@@ -781,7 +783,9 @@ void main() {
         description: '',
         body: 'Private instructions',
       );
-      notifier.state = [a1.copyWith(skills: [skill], previousRemoteSkills: [skill])];
+      notifier.state = [
+        a1.copyWith(skills: [skill], previousRemoteSkills: [skill])
+      ];
       notifier.updateAssistantDefaults(
         id: a1.id,
         defaultModelName: 'gpt-4o | OpenAI',
@@ -821,7 +825,9 @@ void main() {
           remoteUpdatePolicy: 'manual',
           remoteSecurityReview: true,
         );
-        notifier.state = [local.copyWith(remoteMetadata: {'author': 'Old'})];
+        notifier.state = [
+          local.copyWith(remoteMetadata: {'author': 'Old'})
+        ];
         final definition = RemoteAssistantDefinition.parse('''
         {
           "schemaVersion": 1,
@@ -888,20 +894,24 @@ void main() {
         remoteUpdatePolicy: 'off',
       );
 
-      expect(await notifier.setRemoteUpdatePolicy(assistant.id, 'notify'), isTrue);
+      expect(
+          await notifier.setRemoteUpdatePolicy(assistant.id, 'notify'), isTrue);
       expect(notifier.state.single.remoteUpdatePolicy, 'notify');
       final stored = (jsonDecode(
         (await SharedPreferences.getInstance()).getString('assistants')!,
-      ) as List).single as Map<String, dynamic>;
+      ) as List)
+          .single as Map<String, dynamic>;
       expect(stored['remoteUpdatePolicy'], 'notify');
 
       final failing = AssistantsNotifier(persistOverride: (_) async => false);
       failing.state = [assistant];
-      expect(await failing.setRemoteUpdatePolicy(assistant.id, 'notify'), isFalse);
+      expect(
+          await failing.setRemoteUpdatePolicy(assistant.id, 'notify'), isFalse);
       expect(failing.state.single.remoteUpdatePolicy, 'off');
     });
 
-    test('catalog skill IDs keep enabled and disabled selections on update', () async {
+    test('catalog skill IDs keep enabled and disabled selections on update',
+        () async {
       SharedPreferences.setMockInitialValues({});
       final notifier = AssistantsNotifier();
       const oldEnabled = LocalSkill(
@@ -968,10 +978,16 @@ void main() {
         prompt: 'Old prompt',
       );
       const oldSkill = LocalSkill(
-        id: 'assistant:local:old', name: 'Old', description: '', body: 'Old body',
+        id: 'assistant:local:old',
+        name: 'Old',
+        description: '',
+        body: 'Old body',
       );
       const newSkill = LocalSkill(
-        id: 'assistant:local:new', name: 'New', description: '', body: 'New body',
+        id: 'assistant:local:new',
+        name: 'New',
+        description: '',
+        body: 'New body',
       );
       notifier.state = [
         local.copyWith(
@@ -1078,13 +1094,22 @@ void main() {
         remoteExtensions: {'owner': 'old'},
       );
       const oldSkill = LocalSkill(
-        id: 'assistant:source:old', name: 'Old', description: '', body: 'Old body',
+        id: 'assistant:source:old',
+        name: 'Old',
+        description: '',
+        body: 'Old body',
       );
       const disabledSkill = LocalSkill(
-        id: 'assistant:source:disabled', name: 'Disabled', description: '', body: 'Disabled body',
+        id: 'assistant:source:disabled',
+        name: 'Disabled',
+        description: '',
+        body: 'Disabled body',
       );
       const newSkill = LocalSkill(
-        id: 'assistant:source:new', name: 'New', description: '', body: 'New body',
+        id: 'assistant:source:new',
+        name: 'New',
+        description: '',
+        body: 'New body',
       );
       notifier.state = [
         local.copyWith(
@@ -1132,7 +1157,8 @@ void main() {
       expect(restored.remoteFormat, 'json');
       expect(restored.remoteSha256, 'sha-old');
       expect(restored.remoteExtensions, {'owner': 'old'});
-      expect(restored.skills.map((skill) => skill.id).toList(), [oldSkill.id, disabledSkill.id]);
+      expect(restored.skills.map((skill) => skill.id).toList(),
+          [oldSkill.id, disabledSkill.id]);
       expect(restored.skillIds, [oldSkill.id]);
       expect(restored.remoteMetadata, {'author': 'Old publisher'});
       expect(restored.defaultModelName, 'new local model');

@@ -17,9 +17,7 @@ import '../providers/provider_config.dart';
 import 'chat_protocol.dart';
 import 'provider_file_reference_cache.dart';
 import 'context_manager.dart'
-    show
-        kInterruptedToolResultPlaceholder,
-        kToolOutputMaxChars;
+    show kInterruptedToolResultPlaceholder, kToolOutputMaxChars;
 import 'chat_service_shared.dart' show setNestedParam;
 import 'chat_retry_policy.dart' show retryRateLimitedStream;
 import 'llm_parameter_resolution.dart';
@@ -119,6 +117,7 @@ class ChatService {
       provider.selectedAccountId = accountId;
     }
   }
+
   final ModelConfig? _modelConfig;
   final Locale? Function()? _localeOverride;
   final String? conversationId;
@@ -516,10 +515,10 @@ class ChatService {
       listSkills: assistantId == null
           ? null
           : () async => [
-              ...await SkillLibrary.instance.list(),
-              ...await CapabilityPermissionStore.instance
-                  .skillsForAssistantId(assistantId),
-            ],
+                ...await SkillLibrary.instance.list(),
+                ...await CapabilityPermissionStore.instance
+                    .skillsForAssistantId(assistantId),
+              ],
     );
   }
 

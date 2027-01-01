@@ -309,8 +309,7 @@ extension ChatServiceStreamingExt on ChatService {
             assistantPrompt: _assistantPrompt,
             contextSummary: _contextSummary,
             toolOutputMaxChars: toolOutputMaxChars,
-            reservedAdditionalBodyBytes:
-                utf8
+            reservedAdditionalBodyBytes: utf8
                     .encode(
                       jsonEncode({
                         if (toolDefs.isNotEmpty) 'tools': toolDefs,
@@ -667,8 +666,7 @@ extension ChatServiceStreamingExt on ChatService {
                   loadedSkillId: skillId,
                   loadedSkillName: loadedSkillNamesByCallId[neutralCalls[i].id],
                   skillContentSnapshot: skillId == null ? null : executed[i],
-                  isError:
-                      neutralCalls[i].name == kLoadSkillToolName &&
+                  isError: neutralCalls[i].name == kLoadSkillToolName &&
                       skillId == null,
                 ),
               );

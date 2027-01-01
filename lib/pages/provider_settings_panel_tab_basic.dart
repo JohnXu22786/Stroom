@@ -44,12 +44,11 @@ extension _ProviderSettingsPanelTabBasicExt on _ProviderSettingsPanelState {
                   protocol: _endpointType,
                   protocols: const ['openai'],
                   protocolLabels: {
-                    'openai': AppLocalizations.of(context)!
-                        .llmAccountUiCustomOpenAI,
+                    'openai':
+                        AppLocalizations.of(context)!.llmAccountUiCustomOpenAI,
                   },
                   credentialIdentity: widget.config.id,
-                  credentialReadOnly:
-                      widget.config.credentialRef != null &&
+                  credentialReadOnly: widget.config.credentialRef != null &&
                       !_replaceSavedCredential,
                   onProtocolChanged: (value) {
                     if (value != null && mounted) {
@@ -218,12 +217,12 @@ extension _ProviderSettingsPanelTabBasicExt on _ProviderSettingsPanelState {
                   Text(
                     _endpointType == 'anthropic'
                         ? AppLocalizations.of(context)!
-                              .providerAnthropicEndpointHelp
+                            .providerAnthropicEndpointHelp
                         : _endpointType == 'responses'
-                        ? AppLocalizations.of(context)!
-                              .providerResponsesEndpointHelp
-                        : AppLocalizations.of(context)!
-                              .providerOpenAiEndpointHelp,
+                            ? AppLocalizations.of(context)!
+                                .providerResponsesEndpointHelp
+                            : AppLocalizations.of(context)!
+                                .providerOpenAiEndpointHelp,
                     style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
                   ),
                 ],
@@ -417,7 +416,9 @@ extension _ProviderSettingsPanelTabBasicExt on _ProviderSettingsPanelState {
       const SizedBox(height: 8),
       Text(
         AppLocalizations.of(context)!.providerUploadMethodHelp,
-        style: Theme.of(context).textTheme.bodyMedium
+        style: Theme.of(context)
+            .textTheme
+            .bodyMedium
             ?.copyWith(color: cs.onSurfaceVariant, height: 1.4),
       ),
       const SizedBox(height: 16),
@@ -489,8 +490,8 @@ extension _ProviderSettingsPanelTabBasicExt on _ProviderSettingsPanelState {
         _uploadMethod == AudioUploadMethod.multipart
             ? AppLocalizations.of(context)!.providerUploadMultipartHelp
             : _uploadMethod == AudioUploadMethod.base64Json
-            ? AppLocalizations.of(context)!.providerUploadBase64Help
-            : AppLocalizations.of(context)!.providerUploadUrlHelp,
+                ? AppLocalizations.of(context)!.providerUploadBase64Help
+                : AppLocalizations.of(context)!.providerUploadUrlHelp,
         style: TextStyle(
           fontSize: 12,
           color: cs.onSurfaceVariant.withAlpha(180),
@@ -568,7 +569,9 @@ extension _ProviderSettingsPanelTabBasicExt on _ProviderSettingsPanelState {
       const SizedBox(height: 8),
       Text(
         AppLocalizations.of(context)!.providerFallbackTriggerHelp,
-        style: Theme.of(context).textTheme.bodyMedium
+        style: Theme.of(context)
+            .textTheme
+            .bodyMedium
             ?.copyWith(color: cs.onSurfaceVariant, height: 1.4),
       ),
       const SizedBox(height: 16),
@@ -604,7 +607,9 @@ extension _ProviderSettingsPanelTabBasicExt on _ProviderSettingsPanelState {
                 _buildAsrSelectedDropdownText(
                   context,
                   AppLocalizations.of(context)!.providerFallbackAll,
-                  style: Theme.of(context).textTheme.labelLarge
+                  style: Theme.of(context)
+                      .textTheme
+                      .labelLarge
                       ?.copyWith(fontWeight: FontWeight.w600),
                 ),
               ],
@@ -640,7 +645,9 @@ extension _ProviderSettingsPanelTabBasicExt on _ProviderSettingsPanelState {
                   value: 'all',
                   child: ConstrainedText(
                     AppLocalizations.of(context)!.providerFallbackAll,
-                    style: Theme.of(context).textTheme.labelLarge
+                    style: Theme.of(context)
+                        .textTheme
+                        .labelLarge
                         ?.copyWith(fontWeight: FontWeight.w600),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -659,10 +666,10 @@ extension _ProviderSettingsPanelTabBasicExt on _ProviderSettingsPanelState {
         _fallbackMethod == 'specific'
             ? AppLocalizations.of(context)!.providerFallbackSpecificHelp
             : _fallbackMethod == 'generic'
-            ? AppLocalizations.of(context)!.providerFallbackGenericHelp
-            : _fallbackMethod == 'all'
-            ? AppLocalizations.of(context)!.providerFallbackAllHelp
-            : AppLocalizations.of(context)!.providerFallbackRejectHelp,
+                ? AppLocalizations.of(context)!.providerFallbackGenericHelp
+                : _fallbackMethod == 'all'
+                    ? AppLocalizations.of(context)!.providerFallbackAllHelp
+                    : AppLocalizations.of(context)!.providerFallbackRejectHelp,
         style: TextStyle(
           fontSize: 12,
           color: cs.onSurfaceVariant.withAlpha(180),
@@ -686,7 +693,9 @@ extension _ProviderSettingsPanelTabBasicExt on _ProviderSettingsPanelState {
       const SizedBox(height: 8),
       Text(
         AppLocalizations.of(context)!.providerPreprocessingHelp,
-        style: Theme.of(context).textTheme.bodyMedium
+        style: Theme.of(context)
+            .textTheme
+            .bodyMedium
             ?.copyWith(color: cs.onSurfaceVariant, height: 1.4),
       ),
       const SizedBox(height: 16),

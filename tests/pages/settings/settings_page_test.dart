@@ -200,7 +200,8 @@ String _llmEntryWithModels() {
 }
 
 void main() {
-  testWidgets('settings responsive screenshots render in light and dark themes', (
+  testWidgets('settings responsive screenshots render in light and dark themes',
+      (
     tester,
   ) async {
     await loadRound14QaFonts();
@@ -208,9 +209,10 @@ void main() {
       '/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc',
     );
     if (cjkFont.existsSync()) {
-      await (FontLoader('Noto')..addFont(
-            Future.value(ByteData.sublistView(cjkFont.readAsBytesSync())),
-          ))
+      await (FontLoader('Noto')
+            ..addFont(
+              Future.value(ByteData.sublistView(cjkFont.readAsBytesSync())),
+            ))
           .load();
     }
     for (final width in [390.0, 820.0, 1280.0]) {
@@ -252,9 +254,8 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byKey(const Key('settings-search-field')), findsOneWidget);
         await tester.runAsync(() async {
-          final boundary =
-              captureKey.currentContext!.findRenderObject()!
-                  as RenderRepaintBoundary;
+          final boundary = captureKey.currentContext!.findRenderObject()!
+              as RenderRepaintBoundary;
           final image = await boundary.toImage(pixelRatio: 1);
           final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
           final file = File(
@@ -278,9 +279,9 @@ void main() {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(permissionsChannel, (call) async {
-          if (call.method == 'checkPermissionStatus') return 0;
-          return true;
-        });
+      if (call.method == 'checkPermissionStatus') return 0;
+      return true;
+    });
     addTearDown(() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(permissionsChannel, null);
@@ -321,9 +322,8 @@ void main() {
     final strings = AppLocalizations.of(
       tester.element(find.byType(NotificationSettingsPage)),
     )!;
-    final pageScroll = tester
-        .state<ScrollableState>(find.byType(Scrollable).first)
-        .position;
+    final pageScroll =
+        tester.state<ScrollableState>(find.byType(Scrollable).first).position;
     pageScroll.jumpTo(pageScroll.maxScrollExtent);
     await tester.pump();
     final firstGuideTitle = find.text(
@@ -339,9 +339,8 @@ void main() {
     await tester.ensureVisible(firstGuideTitle);
     expect(firstGuideTitle, findsOneWidget);
 
-    final guideRow = find
-        .ancestor(of: firstGuideTitle, matching: find.byType(Row))
-        .first;
+    final guideRow =
+        find.ancestor(of: firstGuideTitle, matching: find.byType(Row)).first;
     final badge = find.descendant(
       of: guideRow,
       matching: find.byWidgetPredicate(
@@ -415,12 +414,12 @@ void main() {
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(permissionsChannel, (call) async {
-          if (call.method == 'checkPermissionStatus') return 0;
-          if (call.method == 'requestPermissions') {
-            return <int, int>{17: 0};
-          }
-          return true;
-        });
+      if (call.method == 'checkPermissionStatus') return 0;
+      if (call.method == 'requestPermissions') {
+        return <int, int>{17: 0};
+      }
+      return true;
+    });
     addTearDown(() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(permissionsChannel, null);
@@ -474,13 +473,13 @@ void main() {
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(permissionsChannel, (call) async {
-            if (call.method == 'checkPermissionStatus') return 0;
-            if (call.method == 'requestPermissions') {
-              permissionRequestStarted.complete();
-              return permissionRequest.future;
-            }
-            return true;
-          });
+        if (call.method == 'checkPermissionStatus') return 0;
+        if (call.method == 'requestPermissions') {
+          permissionRequestStarted.complete();
+          return permissionRequest.future;
+        }
+        return true;
+      });
       addTearDown(() {
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
             .setMockMethodCallHandler(permissionsChannel, null);
@@ -530,9 +529,9 @@ void main() {
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(permissionsChannel, (call) async {
-          if (call.method == 'checkPermissionStatus') return 5;
-          return true;
-        });
+      if (call.method == 'checkPermissionStatus') return 5;
+      return true;
+    });
     addTearDown(() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(permissionsChannel, null);
@@ -595,9 +594,9 @@ void main() {
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(permissionsChannel, (call) async {
-            if (call.method == 'checkPermissionStatus') return 5;
-            return true;
-          });
+        if (call.method == 'checkPermissionStatus') return 5;
+        return true;
+      });
       addTearDown(() {
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
             .setMockMethodCallHandler(permissionsChannel, null);
@@ -660,9 +659,9 @@ void main() {
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(permissionsChannel, (call) async {
-          if (call.method == 'checkPermissionStatus') return 5;
-          return true;
-        });
+      if (call.method == 'checkPermissionStatus') return 5;
+      return true;
+    });
     addTearDown(() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(permissionsChannel, null);
@@ -734,12 +733,12 @@ void main() {
     );
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(permissionsChannel, (call) async {
-          if (call.method == 'checkPermissionStatus') return 1;
-          if (call.method == 'requestPermissions') {
-            return <int, int>{17: 1};
-          }
-          return true;
-        });
+      if (call.method == 'checkPermissionStatus') return 1;
+      if (call.method == 'requestPermissions') {
+        return <int, int>{17: 1};
+      }
+      return true;
+    });
     addTearDown(() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(permissionsChannel, null);
@@ -791,9 +790,9 @@ void main() {
     );
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(permissionsChannel, (call) async {
-          if (call.method == 'checkPermissionStatus') return permissionCode;
-          return true;
-        });
+      if (call.method == 'checkPermissionStatus') return permissionCode;
+      return true;
+    });
     addTearDown(() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(permissionsChannel, null);
@@ -1563,15 +1562,12 @@ void main() {
         find.text('开源协议'),
         find.text('开源许可'),
       ];
-      final updatesCard = find
-          .ancestor(of: updates, matching: find.byType(Card))
-          .first;
-      final previewUpdatesCard = find
-          .ancestor(of: previewUpdates, matching: find.byType(Card))
-          .first;
-      final linksCard = find
-          .ancestor(of: home, matching: find.byType(Card))
-          .first;
+      final updatesCard =
+          find.ancestor(of: updates, matching: find.byType(Card)).first;
+      final previewUpdatesCard =
+          find.ancestor(of: previewUpdates, matching: find.byType(Card)).first;
+      final linksCard =
+          find.ancestor(of: home, matching: find.byType(Card)).first;
       List<String> titlesIn(Finder card) => find
           .descendant(of: card, matching: find.byType(ListTile))
           .evaluate()
@@ -1595,9 +1591,8 @@ void main() {
       expect(titlesIn(updatesCard), ['检查更新', '接收预览版']);
       expect(titlesIn(linksCard), ['项目主页', '问题反馈', '隐私政策', '开源协议', '开源许可']);
       for (final row in generalAndLegalLinks) {
-        final legalCard = find
-            .ancestor(of: row, matching: find.byType(Card))
-            .first;
+        final legalCard =
+            find.ancestor(of: row, matching: find.byType(Card)).first;
         expect(
           identical(tester.widget(linksCard), tester.widget(legalCard)),
           isTrue,

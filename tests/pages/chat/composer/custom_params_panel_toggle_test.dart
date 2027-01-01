@@ -93,7 +93,8 @@ void main() {
     await pumpComposer(
         tester,
         createComposerTestApp(reasoningParams: [
-          effortParam(), ReasoningParam(paramName: 'budget_tokens', options: [])
+          effortParam(),
+          ReasoningParam(paramName: 'budget_tokens', options: [])
         ]));
     await tester.tap(find.byKey(const ValueKey('chat-reasoning-chip')));
     await tester.pump();
@@ -160,8 +161,7 @@ void main() {
       expect(container.read(reasoningParamValuesProvider), isEmpty);
     });
 
-    testWidgets(
-        'persisted value activates the inline reasoning switch',
+    testWidgets('persisted value activates the inline reasoning switch',
         (tester) async {
       // 已选值即运行时开关状态：即使参数创建时 enabled=false（从未
       // 在配置页激活），存在已选值就视为激活，开关显示为开且请求发送

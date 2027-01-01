@@ -430,12 +430,12 @@ class _AsrPageState extends ConsumerState<AsrPage> with RouteAware {
                 liveHost: selected.config.host,
                 liveModel: selected.model.modelId,
                 credentialRef: selected.config.credentialRef,
-                credentialOrigin: selected.config.typeConfig[
-                    'credentialOrigin'] as String?,
-                credentialConnector: selected.config.typeConfig[
-                    'credentialConnector'] as String?,
-                credentialOwnerType: selected.config.typeConfig[
-                    'credentialOwnerType'] as String?,
+                credentialOrigin:
+                    selected.config.typeConfig['credentialOrigin'] as String?,
+                credentialConnector: selected
+                    .config.typeConfig['credentialConnector'] as String?,
+                credentialOwnerType: selected
+                    .config.typeConfig['credentialOwnerType'] as String?,
               );
             }
           } catch (error) {

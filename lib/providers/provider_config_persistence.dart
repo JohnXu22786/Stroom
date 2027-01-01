@@ -668,19 +668,19 @@ extension _ProviderEntriesNotifierPersistenceExt on ProviderEntriesNotifier {
             // its reference and key while upgrading the public preset row.
             updatedConfig.credentialRef = existing.credentialRef;
             updatedConfig.key = existing.key;
-            updatedConfig.groupId = existing.groupId == builtinMcpServicesGroupId &&
-                    oldTypeConfig['isVendor'] == true &&
-                    builtinConfig.groupId == builtinSearchMcpGroupId
-                ? builtinSearchMcpGroupId
-                : existing.groupId ?? updatedConfig.groupId;
+            updatedConfig.groupId =
+                existing.groupId == builtinMcpServicesGroupId &&
+                        oldTypeConfig['isVendor'] == true &&
+                        builtinConfig.groupId == builtinSearchMcpGroupId
+                    ? builtinSearchMcpGroupId
+                    : existing.groupId ?? updatedConfig.groupId;
             if (oldTypeConfig['headers'] is Map) {
               updatedConfig.models[0].typeConfig['headers'] =
                   Map<String, dynamic>.from(oldTypeConfig['headers'] as Map);
             }
             final extractedApiKey = _extractApiKeyFromConfig(existing);
-            final oldApiKey = extractedApiKey.isNotEmpty
-                ? extractedApiKey
-                : existing.key;
+            final oldApiKey =
+                extractedApiKey.isNotEmpty ? extractedApiKey : existing.key;
             if (oldApiKey.isNotEmpty) {
               updatedConfig.models[0].typeConfig['apiKey'] = oldApiKey;
               // Also update headers/env with the old key
@@ -856,21 +856,19 @@ extension _ProviderEntriesNotifierPersistenceExt on ProviderEntriesNotifier {
       }
 
       final targetState = stateToPersist ?? state;
-      final persistedSourceEntries = targetState.entries
-          .map((entry) {
-            if (entry.type != 'llm') return entry;
-            return ProviderEntry(
-              id: entry.id,
-              type: entry.type,
-              name: entry.name,
-              enabled: entry.enabled,
-              legacyFields: entry.legacyFields,
-              configs: entry.configs
-                  .where((config) => !isLlmModelGroupProviderConfig(config))
-                  .toList(),
-            );
-          })
-          .toList(growable: false);
+      final persistedSourceEntries = targetState.entries.map((entry) {
+        if (entry.type != 'llm') return entry;
+        return ProviderEntry(
+          id: entry.id,
+          type: entry.type,
+          name: entry.name,
+          enabled: entry.enabled,
+          legacyFields: entry.legacyFields,
+          configs: entry.configs
+              .where((config) => !isLlmModelGroupProviderConfig(config))
+              .toList(),
+        );
+      }).toList(growable: false);
       final migrationInput = jsonEncode(
         persistedSourceEntries.map((entry) {
           final serialized = entry.type == 'llm'

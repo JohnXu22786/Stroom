@@ -566,7 +566,6 @@ void main() {
         expect(savedConfig.typeConfig['chunking'], 'silence');
         expect(savedConfig.typeConfig['compression'], 'auto');
         expect(savedConfig.typeConfig['fallbackMethod'], 'all');
-
       },
     );
 
@@ -604,7 +603,8 @@ void main() {
       await tester.pumpDetailPage(configIndex: -1);
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const ValueKey('provider_picker_search')), findsOneWidget);
+      expect(
+          find.byKey(const ValueKey('provider_picker_search')), findsOneWidget);
       await _selectCustomProviderSetup(tester);
       expect(find.byType(TextField), findsNWidgets(3));
     });

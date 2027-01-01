@@ -433,10 +433,9 @@ class ChatStreamManager {
       state.addAccumulatedToolCall(manualSkillCall);
     }
     if (state.toolCalls.isNotEmpty) state.toolCallRoundStarts.add(0);
-    state.historyOnSuccess =
-        historyOnSuccess == null
-            ? null
-            : List<ChatMessage>.from(historyOnSuccess);
+    state.historyOnSuccess = historyOnSuccess == null
+        ? null
+        : List<ChatMessage>.from(historyOnSuccess);
     state.replaceHistoryOnError = replaceHistoryOnError;
     state.lastTextUpdate = DateTime.now();
     state.lastReasoningUpdate = DateTime.now();
