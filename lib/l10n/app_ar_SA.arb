@@ -434,7 +434,7 @@
   "conversationKeep": "الاحتفاظ بالمحادثة",
   "conversationTemporaryStatus": "مؤقتة",
   "conversationTemporaryWarning": "على وشك الانتهاء",
-  "conversationTemporaryExplanation": "سيتم حذف هذه المحادثة بعد ساعة واحدة. تؤدي كل رسالة إلى إعادة تشغيل المؤقت. أوقف الوضع المؤقت للاحتفاظ بها.",
+  "conversationTemporaryExplanation": "عند تفعيل محادثة مؤقتة، تظهر كبسولة المؤقت فورًا. يبدأ العد التنازلي عند مغادرة المحادثة فقط، وتُحذف عند انتهاء المدة المحددة. أوقف الوضع المؤقت للاحتفاظ بها.",
   "conversationEnableTemporary": "تفعيل الوضع المؤقت",
   "chatLoadingConversation": "جارٍ تحميل المحادثة…",
   "chatEmptyConversation": "أرسل رسالة لبدء المحادثة.",
@@ -858,15 +858,6 @@
   "chatPreviewClose": "إغلاق المعاينة",
   "actionBack": "رجوع",
   "chatCannotLoadFile": "تعذّر تحميل الملف",
-  "chatThinkingNumbered": "التفكير {index}",
-  "@chatThinkingNumbered": {
-    "description": "Label for a numbered reasoning section",
-    "placeholders": {
-      "index": {
-        "type": "int"
-      }
-    }
-  },
   "taskFlowUiDiscardTitle": "تجاهل التغييرات غير المحفوظة؟",
   "taskFlowUiDiscardBody": "ستُفقد جميع التغييرات غير المحفوظة إذا رجعت.",
   "taskFlowUiContinueEditing": "متابعة التعديل",
@@ -8450,8 +8441,8 @@
   "llmPoeClientHelp": "Choose Create client on Poe, then paste the Client ID below. No client secret is needed.",
   "llmLoopbackUnavailable": "Web cannot receive the localhost callback. Sign in using the Stroom app.",
   "llmEmbeddedUnavailable": "In-app sign-in is unavailable on this device.",
-  "llmSubscriptionGateway": "{name} subscription gateway",
-  "llmSubscriptionGatewayGuide": "Use a trusted server already connected to your account. Check billing there. Enter only the gateway key, never cookies or account tokens.",
+  "llmSubscriptionGateway": "بوابة اشتراك {name}",
+  "llmSubscriptionGatewayGuide": "اربط الحساب أولاً في OmniRoute أو CLIProxyAPI. أدخل عنوان HTTPS /v1 ومفتاح البوابة فقط. لا تلصق ملفات تعريف الارتباط أو رموز الحساب. احفظ وحدّث النماذج. المعرّفات بلا بادئة لا تؤكد الاشتراك أو الحصة. تحقّق من الفوترة وعطّل التحويل المدفوع في البوابة.",
   "llmGatewayKey": "Gateway key",
   "llmGatewaySetup": "Use a reachable HTTPS /v1 URL. Localhost means this device. On Web, allow the Stroom origin via CORS and avoid redirects. Disable paid fallback on the server. A listed model does not guarantee subscription access or quota.",
   "llmClaudeCliGuide": "Install native Claude Code in ~/.local/bin. Sign in through your default browser, then save. Text only, shared with your local Claude account.",
@@ -8471,10 +8462,10 @@
   "llmClaudeCliChecking": "Checking Claude Code sign-in…",
   "llmClaudeCliCheck": "Check Claude Code sign-in",
   "llmClaudeCliReady": "Claude Code is signed in.",
-  "llmCodingPlan": "Coding Plan",
-  "llmApiRegion": "API region",
-  "llmDomesticRegion": "China",
-  "llmInternationalRegion": "International",
+  "llmCodingPlan": "خطة البرمجة",
+  "llmApiRegion": "منطقة API",
+  "llmDomesticRegion": "الصين",
+  "llmInternationalRegion": "دولي",
   "llmAccountAdd": "إضافة حساب",
   "llmAccountCapabilitySupported": "مدعوم",
   "@llmAccountCapabilitySupported": {
@@ -8708,10 +8699,10 @@
   "@llmAccountUiFailedTo": {
     "description": "Account management UI copy."
   },
-  "llmAccountSaved": "Account saved",
-  "llmAccountOptions": "Name, models and connection settings",
-  "llmAccountCatalogRefreshed": "Model catalog refreshed",
-  "llmAccountSyncFailed": "Account saved, but synchronization failed. Check your settings.",
+  "llmAccountSaved": "تم حفظ الحساب",
+  "llmAccountOptions": "الاسم والنماذج وإعدادات الاتصال",
+  "llmAccountCatalogRefreshed": "تم تحديث دليل النماذج",
+  "llmAccountSyncFailed": "تم حفظ الحساب ولكن تعذرت المزامنة. تحقق من الإعدادات.",
   "llmAccountUiFindThe": "ابحث عن معرف الحساب على الجانب الأيمن من لوحة تحكم Cloudflare.",
   "@llmAccountUiFindThe": {
     "description": "Account management UI copy."
@@ -9888,5 +9879,43 @@
   "llmAccountUiCrossAccount": "نطاق التراجع عبر الحسابات",
   "@llmAccountUiCrossAccount": {
     "description": "Account management UI copy."
-  }
+  },
+  "chatReferenceSearch": "Search skills or tools",
+  "chatReferenceNoMatches": "No matching skills or tools.",
+  "assistantMarketAdded": "Assistant added",
+  "assistantMarketGoToChat": "Go to chat",
+  "assistantMarketRetry": "Retry",
+  "assistantMarketSearchOfficial": "Search official assistants",
+  "assistantMarketRefreshCatalog": "Refresh catalog",
+  "assistantMarketUnavailable": "Official assistants are unavailable",
+  "assistantMarketNoMatches": "No matching assistants",
+  "assistantMarketPromptPreview": "Prompt preview",
+  "assistantMarketAddAssistant": "Add assistant",
+  "assistantImportPasteLink": "Paste link",
+  "assistantImportPasteHelp": "Paste one assistant HTTPS link, then preview it before adding.",
+  "assistantImportWebLimit": "The web app supports the official catalog only. Direct links are available on desktop and mobile.",
+  "assistantImportPreviewAssistant": "Preview assistant",
+  "assistantImportAlreadyCurrent": "This assistant is already at this version or newer.",
+  "assistantImportReviewUpdate": "Review assistant update",
+  "assistantImportCurrentPrompt": "Current prompt",
+  "assistantImportNewPrompt": "New prompt",
+  "assistantImportUpdateAction": "Update",
+  "assistantImportUpdateFailed": "Could not update assistant. Try again.",
+  "assistantImportAdded": "Assistant added",
+  "assistantImportFormatGuide": "View file format example",
+  "assistantImportFormatTitle": "Assistant file format",
+  "assistantImportStep1Title": "Create the assistant file",
+  "assistantImportStep1Description": "Create one Markdown file for each assistant.",
+  "assistantImportStep2Title": "Publish the HTTPS link",
+  "assistantImportStep2Description": "Use a public HTTPS URL that opens directly to the file contents.",
+  "assistantImportStep3Title": "Publish an update",
+  "assistantImportStep3Description": "Keep the URL and id stable. Increase version when you publish a change.",
+  "assistantImportExampleCopied": "Example copied",
+  "assistantImportCopyExample": "Copy example",
+  "assistantImportFullPrompt": "Full prompt",
+  "assistantImportSeeFullPrompt": "See full prompt",
+  "assistantImportSkillsLabel": "Skills",
+  "assistantImportSubscribeTitle": "Subscribe to assistant updates",
+  "assistantImportSubscribeDescription": "Notify me when a new version is available; I will confirm updates.",
+  "assistantMarketCachedFailure": "Showing the cached catalog; refresh failed."
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import '../l10n/app_localizations.dart';
 import '../models/assistant.dart';
@@ -684,10 +685,10 @@ class _CapabilityDetailPane extends ConsumerWidget {
     if (saved) {
       ref.read(capabilityPermissionsRevisionProvider.notifier).state++;
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context)!.skillOperationFailed),
-        ),
+      StroomFeedback.showText(
+        context,
+        AppLocalizations.of(context)!.skillOperationFailed,
+        kind: IslandFeedbackKind.error,
       );
     }
   }

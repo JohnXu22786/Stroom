@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:stroom/feedback/stroom_feedback.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -184,8 +185,11 @@ class _ProviderConfigDetailPageState
 
   void _showSaveFailure() {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('保存失败，供应商配置未更新')));
+    StroomFeedback.showText(
+      context,
+      '保存失败，供应商配置未更新',
+      kind: IslandFeedbackKind.error,
+    );
   }
 
   Future<bool> _saveModelUpdate(ProviderEntry updated) async {

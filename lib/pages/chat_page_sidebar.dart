@@ -541,12 +541,10 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
                                 enabled ? 'notify' : 'off',
                               );
                           if (!mounted || saved) return;
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                l.assistantUpdatePreferenceSaveFailed,
-                              ),
-                            ),
+                          StroomFeedback.showText(
+                            context,
+                            l.assistantUpdatePreferenceSaveFailed,
+                            kind: IslandFeedbackKind.error,
                           );
                         },
                       ),
@@ -572,19 +570,17 @@ class _ChatSidebarState extends ConsumerState<_ChatSidebar> {
                                 .restoreRemoteAssistant(assistant.id);
                             if (!mounted) return;
                             if (!saved) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(l.assistantRestoreSaveFailed),
-                                ),
+                              StroomFeedback.showText(
+                                context,
+                                l.assistantRestoreSaveFailed,
+                                kind: IslandFeedbackKind.error,
                               );
                               return;
                             }
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  l.assistantPreviousVersionRestored,
-                                ),
-                              ),
+                            StroomFeedback.showText(
+                              context,
+                              l.assistantPreviousVersionRestored,
+                              kind: IslandFeedbackKind.success,
                             );
                           },
                           icon: const Icon(Icons.undo, size: 18),

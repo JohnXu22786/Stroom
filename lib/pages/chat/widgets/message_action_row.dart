@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:stroom/feedback/stroom_feedback.dart';
 import 'package:stroom/widgets/constrained_text.dart';
 import 'package:stroom/widgets/contextual_action_menu.dart';
 import 'package:stroom/widgets/modal_bottom_sheet_constraints.dart';
@@ -252,9 +253,12 @@ class MessageActionRow extends StatelessWidget {
             onPressed: () {
               onCopy();
               if (isAi)
-                ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
-                    content: Text(l.chatCopied),
-                    duration: const Duration(seconds: 1)));
+                StroomFeedback.showText(
+                  context,
+                  l.chatCopied,
+                  kind: IslandFeedbackKind.success,
+                  duration: const Duration(seconds: 1),
+                );
             }),
         ContextualAction(
             icon: Icons.text_fields,

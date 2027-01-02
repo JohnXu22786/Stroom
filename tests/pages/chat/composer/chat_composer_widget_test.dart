@@ -714,6 +714,86 @@ void main() {
       await tester.binding.setSurfaceSize(const Size(1200, 2000));
     }
 
+    testWidgets('effort selection persists without sending and restores off/on',
+        (tester) async {
+      await setupSurface(tester);
+      SharedPreferences.setMockInitialValues({});
+      var sent = false;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            conversationsProvider.overrideWith(
+              (ref) => ConversationsNotifier(ref),
+            ),
+            activeConversationIdProvider.overrideWith((ref) => 'effort-test'),
+            reasoningEnabledProvider.overrideWith((ref) => true),
+            reasoningEffortEnabledProvider.overrideWith((ref) => true),
+            reasoningParamValuesProvider.overrideWith(
+              (ref) => {'reasoning_effort': 'low'},
+            ),
+            reasoningEffortProvider.overrideWith((ref) => 'low'),
+            providerEntriesProvider.overrideWith(
+              (ref) => ProviderEntriesNotifier(),
+            ),
+          ],
+          child: MaterialApp(
+            locale: const Locale('zh', 'CN'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            home: Scaffold(
+              body: ChatComposerWidget(
+                onSend: (_, __) => sent = true,
+                onStop: () {},
+                onEnabledToolsChanged: (_) {},
+                onModelSelected: (_) {},
+                reasoningParams: [
+                  ReasoningParam(
+                    paramName: 'reasoning_effort',
+                    options: ['low', 'max', 'xhigh'],
+                    isEffortParam: true,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      tester.takeException();
+      await tester.tap(find.byType(TextField).first);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('chat-reasoning-chip')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      final sliderFinder = find.byType(Slider);
+      expect(sliderFinder, findsOneWidget);
+      tester.widget<Slider>(sliderFinder).onChanged!(1);
+      await tester.pumpAndSettle();
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('global_reasoning_effort'), 'max');
+      expect(sent, isFalse);
+
+      await tester.tap(find.byType(Switch).last);
+      await tester.pumpAndSettle();
+      expect(prefs.getString('global_reasoning_effort'), 'max');
+      await tester.tap(find.byType(Switch).last);
+      await tester.pumpAndSettle();
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(ChatComposerWidget)),
+      );
+      expect(container.read(reasoningParamValuesProvider)['reasoning_effort'],
+          'max');
+      expect(container.read(reasoningEffortProvider), 'max');
+      expect(sent, isFalse);
+    });
+
     testWidgets('clicking effort chip opens the reasoning panel', (
       tester,
     ) async {

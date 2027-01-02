@@ -454,13 +454,13 @@ abstract class AppLocalizations {
   /// No description provided for @assistantBuiltInTab.
   ///
   /// In en, this message translates to:
-  /// **'Built-in'**
+  /// **'Official assistants'**
   String get assistantBuiltInTab;
 
   /// No description provided for @assistantImportTab.
   ///
   /// In en, this message translates to:
-  /// **'Import'**
+  /// **'Link import'**
   String get assistantImportTab;
 
   /// No description provided for @assistantBuiltInHint.
@@ -2656,7 +2656,7 @@ abstract class AppLocalizations {
   /// No description provided for @conversationTemporaryExplanation.
   ///
   /// In en, this message translates to:
-  /// **'This conversation will be deleted after one hour. Sending a message restarts the timer. Turn off temporary mode to keep it.'**
+  /// **'A timer capsule appears as soon as temporary mode is enabled. The countdown starts only after you leave the conversation, and it is deleted when the selected duration ends. Turn off temporary mode to keep it.'**
   String get conversationTemporaryExplanation;
 
   /// No description provided for @conversationEnableTemporary.
@@ -3775,12 +3775,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Unable to load file'**
   String get chatCannotLoadFile;
-
-  /// Label for a numbered reasoning section
-  ///
-  /// In en, this message translates to:
-  /// **'Thinking {index}'**
-  String chatThinkingNumbered(int index);
 
   /// No description provided for @taskFlowUiDiscardTitle.
   ///

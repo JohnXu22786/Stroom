@@ -1048,34 +1048,31 @@ extension _ChatPageUiExt on _ChatPageState {
     ValueChanged<String?>? onSelectionChanged,
   }) {
     final l = AppLocalizations.of(context)!;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(l.chatJumpLoadFailed),
-        action: SnackBarAction(
-          label: l.actionRetry,
-          onPressed: () async {
-            final succeeded = await _jumpToDestination(messageId, entry);
-            if (!succeeded || !mounted) {
-              return;
-            }
-            _jumpPanelSelectedConversationId = ref.read(
-              activeConversationIdProvider,
-            );
-            _jumpPanelSelectedMessageId = messageId;
-            _jumpPanelSelectedHeadingKey = entry == null
-                ? null
-                : '$messageId\u0000${entry.needle}\u0000${entry.occurrence}';
-            if (panelRoute?.isCurrent == true &&
-                selectionContext?.mounted == true &&
-                mounted) {
-              onSelectionChanged?.call(_jumpPanelSelectedHeadingKey);
-            }
-            if (panelRoute?.isCurrent == true && mounted) {
-              panelRoute?.navigator?.pop();
-            }
-          },
-        ),
-      ),
+    StroomFeedback.status(
+      context,
+      message: l.chatJumpLoadFailed,
+      kind: IslandFeedbackKind.error,
+      action: StatusAction(l.actionRetry, () async {
+        final succeeded = await _jumpToDestination(messageId, entry);
+        if (!succeeded || !mounted) {
+          return;
+        }
+        _jumpPanelSelectedConversationId = ref.read(
+          activeConversationIdProvider,
+        );
+        _jumpPanelSelectedMessageId = messageId;
+        _jumpPanelSelectedHeadingKey = entry == null
+            ? null
+            : '$messageId\u0000${entry.needle}\u0000${entry.occurrence}';
+        if (panelRoute?.isCurrent == true &&
+            selectionContext?.mounted == true &&
+            mounted) {
+          onSelectionChanged?.call(_jumpPanelSelectedHeadingKey);
+        }
+        if (panelRoute?.isCurrent == true && mounted) {
+          panelRoute?.navigator?.pop();
+        }
+      }),
     );
   }
 
@@ -3718,11 +3715,11 @@ extension _ChatPageUiExt on _ChatPageState {
         HapticFeedback.lightImpact();
         Clipboard.setData(ClipboardData(text: currentText()));
         if (isAi) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(AppLocalizations.of(context)!.chatCopied),
-            duration: Duration(seconds: 1),
-          ),
+        StroomFeedback.showText(
+          context,
+          AppLocalizations.of(context)!.chatCopied,
+          kind: IslandFeedbackKind.success,
+          duration: const Duration(seconds: 1),
         );
       },
       onRetryOrEdit: stored == null ||
@@ -3765,11 +3762,10 @@ extension _ChatPageUiExt on _ChatPageState {
         fallbackText: message.text,
       );
       if (plan == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(AppLocalizations.of(context)!.chatNoSavableText),
-            duration: Duration(seconds: 2),
-          ),
+        StroomFeedback.showText(
+          context,
+          AppLocalizations.of(context)!.chatNoSavableText,
+          kind: IslandFeedbackKind.info,
         );
         return;
       }
@@ -3872,24 +3868,20 @@ extension _ChatPageUiExt on _ChatPageState {
       );
       if (outputUri != null && mounted) {
         final outputPath = filePickerLocationLabel(outputUri);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!.chatSavedToPath(outputPath),
-            ),
-            duration: const Duration(seconds: 3),
-          ),
+        StroomFeedback.showText(
+          context,
+          AppLocalizations.of(context)!.chatSavedToPath(outputPath),
+          kind: IslandFeedbackKind.success,
+          duration: const Duration(seconds: 3),
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!.chatSaveFailed(e.toString()),
-            ),
-            duration: const Duration(seconds: 3),
-          ),
+        StroomFeedback.showText(
+          context,
+          AppLocalizations.of(context)!.chatSaveFailed(e.toString()),
+          kind: IslandFeedbackKind.error,
+          duration: const Duration(seconds: 3),
         );
       }
     }
@@ -3930,10 +3922,10 @@ extension _ChatPageUiExt on _ChatPageState {
           .replaceFirst(RegExp(r'\.md$', caseSensitive: false), '')
           .trim();
       if (fileName.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(AppLocalizations.of(context)!.chatFilenameRequired),
-          ),
+        StroomFeedback.showText(
+          context,
+          AppLocalizations.of(context)!.chatFilenameRequired,
+          kind: IslandFeedbackKind.warning,
         );
         return;
       }
@@ -3975,24 +3967,20 @@ extension _ChatPageUiExt on _ChatPageState {
         final folderPath = selectedFolder.isEmpty
             ? '$finalName.md'
             : '$selectedFolder/$finalName.md';
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!.chatSavedToAppFiles(folderPath),
-            ),
-            duration: const Duration(seconds: 3),
-          ),
+        StroomFeedback.showText(
+          context,
+          AppLocalizations.of(context)!.chatSavedToAppFiles(folderPath),
+          kind: IslandFeedbackKind.success,
+          duration: const Duration(seconds: 3),
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!.chatSaveFailed(e.toString()),
-            ),
-            duration: const Duration(seconds: 3),
-          ),
+        StroomFeedback.showText(
+          context,
+          AppLocalizations.of(context)!.chatSaveFailed(e.toString()),
+          kind: IslandFeedbackKind.error,
+          duration: const Duration(seconds: 3),
         );
       }
     }

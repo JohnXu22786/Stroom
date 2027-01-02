@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../models/assistant.dart';
@@ -47,7 +48,6 @@ class _BuiltInPromptSelectorDialogState
   /// Synchronous creation is guarded by source identity to prevent duplicate
   /// accessibility or keyboard activation during a route transition.
   final Set<String> _creatingPromptIds = {};
-  final _messengerKey = GlobalKey<ScaffoldMessengerState>();
   final TextEditingController _searchController = TextEditingController();
   String _query = '';
   String _category = 'all';
@@ -171,30 +171,28 @@ class _BuiltInPromptSelectorDialogState
 
   void _showAddedFeedback(Assistant assistant) {
     if (!mounted) return;
-    final messenger = _messengerKey.currentState;
-    messenger?.removeCurrentSnackBar();
-    messenger?.showSnackBar(
-      SnackBar(
-        content: Text(
-          stringsFor(context).builtInPromptAddedSnackbar(assistant.name),
-        ),
-        action: widget.onGoToChat == null
-            ? null
-            : SnackBarAction(
-                label: stringsFor(context).assistantGoToChat,
-                onPressed: () {
-                  Navigator.of(context).pop();
-                  widget.onGoToChat!(assistant);
-                },
-              ),
-      ),
+    StroomFeedback.status(
+      context,
+      message: stringsFor(context).builtInPromptAddedSnackbar(assistant.name),
+      kind: IslandFeedbackKind.success,
+      action: widget.onGoToChat == null
+          ? null
+          : StatusAction(
+              stringsFor(context).assistantGoToChat,
+              () {
+                Navigator.of(context).pop();
+                widget.onGoToChat!(assistant);
+              },
+            ),
     );
   }
 
   void _showAddFailure() {
     if (!mounted) return;
-    _messengerKey.currentState?.showSnackBar(
-      SnackBar(content: Text(stringsFor(context).builtInPromptAddFailed)),
+    StroomFeedback.showText(
+      context,
+      stringsFor(context).builtInPromptAddFailed,
+      kind: IslandFeedbackKind.error,
     );
   }
 
@@ -374,10 +372,7 @@ class _BuiltInPromptSelectorDialogState
             ),
           );
 
-          final scaffold = ScaffoldMessenger(
-            key: _messengerKey,
-            child: Scaffold(backgroundColor: cs.surface, body: panel),
-          );
+          final scaffold = Scaffold(backgroundColor: cs.surface, body: panel);
           if (size.width < 600) {
             return Dialog.fullscreen(
               backgroundColor: cs.surface,
@@ -954,8 +949,10 @@ class _AssistantImportTabState extends ConsumerState<_AssistantImportTab> {
         }
       });
       if (saved) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(strings.assistantImportUpdateAction)),
+        StroomFeedback.showText(
+          context,
+          strings.assistantImportUpdateAction,
+          kind: IslandFeedbackKind.success,
         );
       }
       return;
@@ -981,9 +978,11 @@ class _AssistantImportTabState extends ConsumerState<_AssistantImportTab> {
           );
       if (mounted) {
         setState(() => _loading = false);
-        ScaffoldMessenger.of(
+        StroomFeedback.showText(
           context,
-        ).showSnackBar(SnackBar(content: Text(strings.assistantImportAdded)));
+          strings.assistantImportAdded,
+          kind: IslandFeedbackKind.success,
+        );
         if (widget.onGoToChat != null) {
           Navigator.of(context).pop();
           await widget.onGoToChat!(assistant);
@@ -1045,8 +1044,10 @@ class _AssistantImportTabState extends ConsumerState<_AssistantImportTab> {
           TextButton.icon(
             onPressed: () {
               Clipboard.setData(const ClipboardData(text: example));
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(strings.assistantImportExampleCopied)),
+              StroomFeedback.showText(
+                context,
+                strings.assistantImportExampleCopied,
+                kind: IslandFeedbackKind.success,
               );
             },
             icon: const Icon(Icons.copy),

@@ -297,11 +297,12 @@ void main() {
       expect(container.read(reasoningParamValuesProvider), isEmpty);
 
       // Explicitly selecting an effort seeds the active value.
-      await tester.tap(find.text('low'));
+      final slider = tester.widget<Slider>(find.byType(Slider));
+      slider.onChanged!(1);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       expect(container.read(reasoningParamValuesProvider),
-          {'reasoning_effort': 'low'});
+          {'reasoning_effort': 'medium'});
 
       // Toggle off again
       switches = tester.widgetList<Switch>(find.byType(Switch)).toList();

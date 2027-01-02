@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import '../l10n/app_localizations.dart';
 
@@ -85,14 +86,11 @@ class _TraeSoloAuthorizationPageState extends State<TraeSoloAuthorizationPage> {
             },
             onReceivedError: (controller, request, error) {
               if (request.isForMainFrame == true && mounted && !_finished) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      AppLocalizations.of(context)
-                              ?.traeAuthorizationLoadError ??
-                          '登录页面加载失败，请取消后重试。',
-                    ),
-                  ),
+                StroomFeedback.showText(
+                  context,
+                  AppLocalizations.of(context)?.traeAuthorizationLoadError ??
+                      '登录页面加载失败，请取消后重试。',
+                  kind: IslandFeedbackKind.error,
                 );
               }
             },

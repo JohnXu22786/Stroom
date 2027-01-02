@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:stroom/feedback/stroom_feedback.dart';
 
-import '../widgets/island_feedback.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -198,13 +197,11 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
             );
           } catch (_) {
             if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    AppLocalizations.of(context)?.llmOcrAccountSyncFailed ??
-                        'OCR account sync failed.',
-                  ),
-                ),
+              StroomFeedback.showText(
+                context,
+                AppLocalizations.of(context)?.llmOcrAccountSyncFailed ??
+                    'OCR account sync failed.',
+                kind: IslandFeedbackKind.error,
               );
             }
           }
@@ -283,12 +280,10 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
             .resolveServiceCredential(entry.id, config.id);
       } catch (_) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                AppLocalizations.of(context)!.connectivityTestHttpFailure,
-              ),
-            ),
+          StroomFeedback.showText(
+            context,
+            AppLocalizations.of(context)!.connectivityTestHttpFailure,
+            kind: IslandFeedbackKind.error,
           );
         }
         return;

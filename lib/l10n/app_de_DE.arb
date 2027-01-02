@@ -432,7 +432,7 @@
   "conversationKeep": "Gespräch behalten",
   "conversationTemporaryStatus": "Temporär",
   "conversationTemporaryWarning": "Läuft bald ab",
-  "conversationTemporaryExplanation": "Dieses Gespräch wird nach einer Stunde gelöscht. Jede Nachricht startet den Timer neu. Schalte den temporären Modus aus, um das Gespräch zu behalten.",
+  "conversationTemporaryExplanation": "Beim Aktivieren erscheint sofort eine Timer-Kapsel. Der Countdown beginnt erst, wenn du das Gespräch verlässt, und es wird nach Ablauf der gewählten Dauer gelöscht. Schalte den temporären Modus aus, um es zu behalten.",
   "conversationEnableTemporary": "Temporären Modus aktivieren",
   "chatLoadingConversation": "Gespräch wird geladen…",
   "chatEmptyConversation": "Sende eine Nachricht, um das Gespräch zu beginnen.",
@@ -856,15 +856,6 @@
   "chatPreviewClose": "Vorschau schließen",
   "actionBack": "Zurück",
   "chatCannotLoadFile": "Datei kann nicht geladen werden",
-  "chatThinkingNumbered": "Gedanke {index}",
-  "@chatThinkingNumbered": {
-    "description": "Label for a numbered reasoning section",
-    "placeholders": {
-      "index": {
-        "type": "int"
-      }
-    }
-  },
   "taskFlowUiDiscardTitle": "Nicht gespeicherte Änderungen verwerfen?",
   "taskFlowUiDiscardBody": "Wenn du zurückgehst, gehen alle nicht gespeicherten Änderungen verloren.",
   "taskFlowUiContinueEditing": "Weiter bearbeiten",
@@ -9867,5 +9858,64 @@
   "llmAccountUiCrossAccount": "Kontoübergreifender Rollback-Bereich",
   "@llmAccountUiCrossAccount": {
     "description": "Account management UI copy."
-  }
+  },
+  "chatReferenceSearch": "Search skills or tools",
+  "chatReferenceNoMatches": "No matching skills or tools.",
+  "@capabilitiesAssistantUsage": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@skillLoadedLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@skillFailedLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "assistantMarketAdded": "Assistant added",
+  "assistantMarketGoToChat": "Go to chat",
+  "assistantMarketRetry": "Retry",
+  "assistantMarketSearchOfficial": "Search official assistants",
+  "assistantMarketRefreshCatalog": "Refresh catalog",
+  "assistantMarketUnavailable": "Official assistants are unavailable",
+  "assistantMarketNoMatches": "No matching assistants",
+  "assistantMarketPromptPreview": "Prompt preview",
+  "assistantMarketAddAssistant": "Add assistant",
+  "assistantImportPasteLink": "Paste link",
+  "assistantImportPasteHelp": "Paste one assistant HTTPS link, then preview it before adding.",
+  "assistantImportWebLimit": "The web app supports the official catalog only. Direct links are available on desktop and mobile.",
+  "assistantImportPreviewAssistant": "Preview assistant",
+  "assistantImportAlreadyCurrent": "This assistant is already at this version or newer.",
+  "assistantImportReviewUpdate": "Review assistant update",
+  "assistantImportCurrentPrompt": "Current prompt",
+  "assistantImportNewPrompt": "New prompt",
+  "assistantImportUpdateAction": "Update",
+  "assistantImportUpdateFailed": "Could not update assistant. Try again.",
+  "assistantImportAdded": "Assistant added",
+  "assistantImportFormatGuide": "View file format example",
+  "assistantImportFormatTitle": "Assistant file format",
+  "assistantImportStep1Title": "Create the assistant file",
+  "assistantImportStep1Description": "Create one Markdown file for each assistant.",
+  "assistantImportStep2Title": "Publish the HTTPS link",
+  "assistantImportStep2Description": "Use a public HTTPS URL that opens directly to the file contents.",
+  "assistantImportStep3Title": "Publish an update",
+  "assistantImportStep3Description": "Keep the URL and id stable. Increase version when you publish a change.",
+  "assistantImportExampleCopied": "Example copied",
+  "assistantImportCopyExample": "Copy example",
+  "assistantImportFullPrompt": "Full prompt",
+  "assistantImportSeeFullPrompt": "See full prompt",
+  "assistantImportSkillsLabel": "Skills",
+  "assistantImportSubscribeTitle": "Subscribe to assistant updates",
+  "assistantImportSubscribeDescription": "Notify me when a new version is available; I will confirm updates.",
+  "assistantMarketCachedFailure": "Showing the cached catalog; refresh failed."
 }

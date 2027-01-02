@@ -349,11 +349,48 @@ class _NotificationSettingsPageState
           widget.footer!,
         ],
         const SizedBox(height: 24),
+        _buildSectionHeader(_strings.notificationSettingsInAppSection, theme),
+        const SizedBox(height: 8),
+        _buildInAppNotificationCard(theme),
+        const SizedBox(height: 24),
+        _buildReadArchiveEntry(theme),
+        const SizedBox(height: 24),
         _buildSectionHeader(_strings.notificationSettingsPlatformGuides, theme),
         const SizedBox(height: 8),
         _buildDescription(_strings.notificationSettingsGuideIntro, theme),
         const SizedBox(height: 12),
         _buildPlatformGuideCard(theme),
+        if (kDebugMode) ...[
+          const SizedBox(height: 12),
+          Card(
+            child: ListTile(
+              key: const ValueKey('notification-feedback-lab-entry'),
+              leading: Icon(Icons.science_outlined,
+                  color: theme.colorScheme.primary),
+              title: ConstrainedText(
+                  Localizations.localeOf(context).languageCode == 'zh'
+                      ? '开发者通知演示'
+                      : 'Developer feedback lab',
+                  maxLines: 1),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () async {
+                final visible =
+                    ref.read(notificationLabVisibleProvider.notifier);
+                if (visible.state) return;
+                final route = MaterialPageRoute<void>(
+                  builder: (_) => const NotificationFeedbackLabPage(),
+                );
+                visible.state = true;
+                try {
+                  await Navigator.of(context).push<void>(route);
+                  await route.completed;
+                } finally {
+                  if (visible.mounted) visible.state = false;
+                }
+              },
+            ),
+          ),
+        ],
         const SizedBox(height: 24),
       ],
     );

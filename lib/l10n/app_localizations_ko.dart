@@ -1490,7 +1490,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get conversationTemporaryExplanation =>
-      '이 대화는 1시간 후 삭제됩니다. 메시지를 보내면 타이머가 다시 시작됩니다. 임시 모드를 끄면 대화가 보존됩니다.';
+      '임시 모드를 켜면 타이머 캡슐이 즉시 표시됩니다. 대화에서 나간 뒤에만 카운트다운이 시작되며, 선택한 시간이 지나면 삭제됩니다. 임시 모드를 끄면 대화가 보존됩니다.';
 
   @override
   String get conversationEnableTemporary => '임시 모드 사용';
@@ -2141,11 +2141,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get chatCannotLoadFile => '파일을 불러올 수 없습니다';
-
-  @override
-  String chatThinkingNumbered(int index) {
-    return '생각 중 $index';
-  }
 
   @override
   String get taskFlowUiDiscardTitle => '저장하지 않은 변경 사항을 버릴까요?';
@@ -17137,7 +17132,7 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get conversationTemporaryExplanation =>
-      '이 대화는 1시간 후 삭제됩니다. 메시지를 보내면 타이머가 다시 시작됩니다. 임시 모드를 끄면 대화가 보존됩니다.';
+      '임시 모드를 켜면 타이머 캡슐이 즉시 표시됩니다. 대화에서 나간 뒤에만 카운트다운이 시작되며, 선택한 시간이 지나면 삭제됩니다. 임시 모드를 끄면 대화가 보존됩니다.';
 
   @override
   String get conversationEnableTemporary => '임시 모드 사용';
@@ -17788,11 +17783,6 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get chatCannotLoadFile => '파일을 불러올 수 없습니다';
-
-  @override
-  String chatThinkingNumbered(int index) {
-    return '생각 중 $index';
-  }
 
   @override
   String get taskFlowUiDiscardTitle => '저장하지 않은 변경 사항을 버릴까요?';
@@ -28565,6 +28555,12 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String get skillPickerSearch => '스킬 검색';
 
   @override
+  String get chatReferenceSearch => 'Search skills or tools';
+
+  @override
+  String get chatReferenceNoMatches => 'No matching skills or tools.';
+
+  @override
   String skillPickerSelected(int count) {
     return '$count개 선택됨';
   }
@@ -29050,6 +29046,124 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get assistantGoToChat => '채팅으로 이동';
+
+  @override
+  String get assistantMarketAdded => 'Assistant added';
+
+  @override
+  String get assistantMarketGoToChat => 'Go to chat';
+
+  @override
+  String get assistantMarketRetry => 'Retry';
+
+  @override
+  String get assistantMarketSearchOfficial => 'Search official assistants';
+
+  @override
+  String get assistantMarketRefreshCatalog => 'Refresh catalog';
+
+  @override
+  String get assistantMarketUnavailable =>
+      'Official assistants are unavailable';
+
+  @override
+  String get assistantMarketNoMatches => 'No matching assistants';
+
+  @override
+  String get assistantMarketPromptPreview => 'Prompt preview';
+
+  @override
+  String get assistantMarketAddAssistant => 'Add assistant';
+
+  @override
+  String get assistantImportPasteLink => 'Paste link';
+
+  @override
+  String get assistantImportPasteHelp =>
+      'Paste one assistant HTTPS link, then preview it before adding.';
+
+  @override
+  String get assistantImportWebLimit =>
+      'The web app supports the official catalog only. Direct links are available on desktop and mobile.';
+
+  @override
+  String get assistantImportPreviewAssistant => 'Preview assistant';
+
+  @override
+  String get assistantImportAlreadyCurrent =>
+      'This assistant is already at this version or newer.';
+
+  @override
+  String get assistantImportReviewUpdate => 'Review assistant update';
+
+  @override
+  String get assistantImportCurrentPrompt => 'Current prompt';
+
+  @override
+  String get assistantImportNewPrompt => 'New prompt';
+
+  @override
+  String get assistantImportUpdateAction => 'Update';
+
+  @override
+  String get assistantImportUpdateFailed =>
+      'Could not update assistant. Try again.';
+
+  @override
+  String get assistantImportAdded => 'Assistant added';
+
+  @override
+  String get assistantImportFormatGuide => 'View file format example';
+
+  @override
+  String get assistantImportFormatTitle => 'Assistant file format';
+
+  @override
+  String get assistantImportStep1Title => 'Create the assistant file';
+
+  @override
+  String get assistantImportStep1Description =>
+      'Create one Markdown file for each assistant.';
+
+  @override
+  String get assistantImportStep2Title => 'Publish the HTTPS link';
+
+  @override
+  String get assistantImportStep2Description =>
+      'Use a public HTTPS URL that opens directly to the file contents.';
+
+  @override
+  String get assistantImportStep3Title => 'Publish an update';
+
+  @override
+  String get assistantImportStep3Description =>
+      'Keep the URL and id stable. Increase version when you publish a change.';
+
+  @override
+  String get assistantImportExampleCopied => 'Example copied';
+
+  @override
+  String get assistantImportCopyExample => 'Copy example';
+
+  @override
+  String get assistantImportFullPrompt => 'Full prompt';
+
+  @override
+  String get assistantImportSeeFullPrompt => 'See full prompt';
+
+  @override
+  String get assistantImportSkillsLabel => 'Skills';
+
+  @override
+  String get assistantImportSubscribeTitle => 'Subscribe to assistant updates';
+
+  @override
+  String get assistantImportSubscribeDescription =>
+      'Notify me when a new version is available; I will confirm updates.';
+
+  @override
+  String get assistantMarketCachedFailure =>
+      'Showing the cached catalog; refresh failed.';
 
   @override
   String get llmCliLogin => '브라우저로 로그인';

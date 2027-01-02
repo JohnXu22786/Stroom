@@ -9,11 +9,10 @@ extension _ProviderSettingsPanelSaveExt on _ProviderSettingsPanelState {
     final credentialAvailable =
         key.isNotEmpty || _reusedAccountName != null || _isMediaProvider;
     if (name.isEmpty || host.isEmpty || !credentialAvailable) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context)!.providerRequiredFields),
-          behavior: SnackBarBehavior.floating,
-        ),
+      StroomFeedback.show(
+        context,
+        content: Text(AppLocalizations.of(context)!.providerRequiredFields),
+        kind: IslandFeedbackKind.warning,
       );
       return false;
     }

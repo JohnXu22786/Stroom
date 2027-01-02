@@ -69,14 +69,12 @@ Future<ImageEditorResult?> openImageEditor(
       onFailure(error);
     } else if (context.mounted) {
       final strings = AppLocalizations.of(context)!;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            strings.imageEditorProcessingFailed(
-              ImageSaveFailure.reason(strings, error),
-            ),
-          ),
+      StroomFeedback.showText(
+        context,
+        strings.imageEditorProcessingFailed(
+          ImageSaveFailure.reason(strings, error),
         ),
+        kind: IslandFeedbackKind.error,
       );
     }
   } finally {

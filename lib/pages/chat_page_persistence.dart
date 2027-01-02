@@ -354,12 +354,10 @@ extension _ChatPagePersistenceExt on _ChatPageState {
             );
       if (!manualSkillIds.every(allowedIds.contains)) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                AppLocalizations.of(context)!.chatSkillsUnavailable,
-              ),
-            ),
+          StroomFeedback.showText(
+            context,
+            AppLocalizations.of(context)!.chatSkillsUnavailable,
+            kind: IslandFeedbackKind.warning,
           );
         }
         return null;
@@ -377,12 +375,10 @@ extension _ChatPagePersistenceExt on _ChatPageState {
           );
           if (skill == null) {
             if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    AppLocalizations.of(context)!.chatSkillsUnavailable,
-                  ),
-                ),
+              StroomFeedback.showText(
+                context,
+                AppLocalizations.of(context)!.chatSkillsUnavailable,
+                kind: IslandFeedbackKind.warning,
               );
             }
             return null;
@@ -405,20 +401,20 @@ extension _ChatPagePersistenceExt on _ChatPageState {
       } on ArgumentError catch (error) {
         await AppLogService.warning('ChatPage', '本次技能内容超过请求限制：$error');
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(AppLocalizations.of(context)!.chatSkillsTooLong),
-            ),
+          StroomFeedback.showText(
+            context,
+            AppLocalizations.of(context)!.chatSkillsTooLong,
+            kind: IslandFeedbackKind.warning,
           );
         }
         return null;
       } catch (error) {
         await AppLogService.warning('ChatPage', '本次技能读取失败，保留输入与技能选择：$error');
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(AppLocalizations.of(context)!.chatSkillsFailed),
-            ),
+          StroomFeedback.showText(
+            context,
+            AppLocalizations.of(context)!.chatSkillsFailed,
+            kind: IslandFeedbackKind.error,
           );
         }
         return null;
@@ -463,6 +459,10 @@ extension _ChatPagePersistenceExt on _ChatPageState {
                   ?.id,
             );
         convId = ref.read(activeConversationIdProvider);
+        if (convId != null) {
+          _parameterEdits.bindDraft(convId);
+          _saveParameterEdits();
+        }
         await AppLogService.info('ChatPage', '新对话创建完成: $convId');
       }
       if (convId == null) return null;

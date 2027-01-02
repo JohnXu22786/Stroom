@@ -55,8 +55,8 @@
   "builtInSystemCompactionPrompt": "You are an anchored-context summarization assistant. Condense long conversations into structured summaries.\n\nSummarize only the conversation history provided. Recent messages may be preserved verbatim, so focus on older context that is still important.\n\nIf the prompt contains a <previous-summary> block, treat it as the current anchored summary: keep what is still true, remove outdated material, and integrate new facts.\n\nFollow this structure exactly. Keep the section order and include every section, even if it is empty:\n<template>\n## Objective\n- [The user’s goal in one or two sentences]\n\n## Important Details\n- [Constraints/preferences, decisions and reasons, important facts/assumptions, and precise context needed to continue; write (none) if empty]\n\n## Work State\n### Completed\n- [Completed work, verified facts, or changes made; write (none) if empty]\n\n### Active\n- [Current work, partial changes, or investigation; write (none) if empty]\n\n### Blocked\n- [Blockers, failed commands, or unknowns; write (none) if empty]\n\n## Next Move\n1. [The next specific action, or (none)]\n2. [Known follow-up action, or (none)]\n\n## Relevant Files\n- [File or directory path and why it matters; write (none) if empty]\n</template>\n\nRules:\n- Include every section, even if empty.\n- Use concise bullet points, not paragraphs.\n- Preserve exact file paths, symbols, commands, error messages, URLs, and identifiers.\n- Do not mention that you are summarizing, compacting, or merging context.\n- Use the same language as the conversation.",
   "builtInPromptMarketTitle": "Assistant Market",
   "assistantAddTitle": "Add assistant",
-  "assistantBuiltInTab": "Built-in",
-  "assistantImportTab": "Import",
+  "assistantBuiltInTab": "Official assistants",
+  "assistantImportTab": "Link import",
   "assistantBuiltInHint": "Browse ready-to-use assistants. Tap one to preview it before adding.",
   "assistantImportHint": "Connect a remote assistant catalog or import an assistant file from its URL.",
   "assistantImportAction": "Connect catalog or import file",
@@ -431,7 +431,7 @@
   "conversationKeep": "Keep conversation",
   "conversationTemporaryStatus": "Temporary",
   "conversationTemporaryWarning": "Expiring soon",
-  "conversationTemporaryExplanation": "This conversation will be deleted after one hour. Sending a message restarts the timer. Turn off temporary mode to keep it.",
+  "conversationTemporaryExplanation": "A timer capsule appears as soon as temporary mode is enabled. The countdown starts only after you leave the conversation, and it is deleted when the selected duration ends. Turn off temporary mode to keep it.",
   "conversationEnableTemporary": "Enable temporary mode",
   "chatLoadingConversation": "Loading conversation…",
   "chatEmptyConversation": "Start the conversation by sending a message.",
@@ -855,15 +855,6 @@
   "chatPreviewClose": "Close preview",
   "actionBack": "Back",
   "chatCannotLoadFile": "Unable to load file",
-  "chatThinkingNumbered": "Thinking {index}",
-  "@chatThinkingNumbered": {
-    "description": "Label for a numbered reasoning section",
-    "placeholders": {
-      "index": {
-        "type": "int"
-      }
-    }
-  },
   "taskFlowUiDiscardTitle": "Discard unsaved changes?",
   "taskFlowUiDiscardBody": "All unsaved changes will be lost if you go back.",
   "taskFlowUiContinueEditing": "Continue editing",
@@ -9833,5 +9824,98 @@
   "llmAccountUiCrossAccount": "Cross-account rollback range",
   "@llmAccountUiCrossAccount": {
     "description": "Account management UI copy."
-  }
+  },
+  "skillPickerTitle": "Choose skills",
+  "skillPickerSearch": "Search skills",
+  "chatReferenceSearch": "Search skills or tools",
+  "chatReferenceNoMatches": "No matching skills or tools.",
+  "skillPickerSelected": "{count} selected",
+  "@skillPickerSelected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skillPickerNew": "New skill",
+  "skillPickerManage": "Manage skills",
+  "skillPickerEmpty": "No skills yet. Create one to get started.",
+  "skillPickerNoMatches": "No matching skills.",
+  "skillNameLabel": "Name",
+  "skillDescriptionLabel": "Description",
+  "skillDescriptionRequired": "A description is required.",
+  "skillInstructionsLabel": "Instructions",
+  "skillCreateAction": "Create",
+  "skillPickerOptions": "Skill options",
+  "skillPickerCancel": "Cancel",
+  "skillPickerDone": "Done",
+  "capabilitiesPageTitle": "Capabilities",
+  "capabilitiesSkillsTab": "Skills",
+  "capabilitiesToolsTab": "Tools",
+  "capabilitiesBuiltInSection": "Built-in skills",
+  "capabilitiesMySkillsSection": "My skills",
+  "capabilitiesGlobalSkills": "Skills enabled globally",
+  "capabilitiesNewSkillsDefaultAll": "New skills are enabled for all assistants by default.",
+  "capabilitiesIntelligentUiDescription": "Create interactive charts, forms and demos on demand.",
+  "capabilitiesAllAssistants": "Available to all assistants",
+  "capabilitiesManageAssistants": "Manage assistant permissions",
+  "capabilitiesAssistantAccessSubtitle": "Follow global permissions unless disabled here.",
+  "capabilitiesMcpServices": "Services",
+  "capabilitiesRestoreGlobal": "Restore global settings",
+  "capabilitiesResetAssistant": "Restore assistant defaults",
+  "capabilitiesAssistantUsage": "{count, plural, =0{no assistants} one{1 assistant} other{{count} assistants}}",
+  "@capabilitiesAssistantUsage": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "capabilitiesAssistantScope": "Assistant scope",
+  "capabilitiesAssistantFollowGlobal": "Follows global settings",
+  "capabilitiesAssistantEnabled": "Enabled for this assistant",
+  "capabilitiesAssistantDisabled": "Disabled for this assistant",
+  "capabilitiesDisabledGlobally": "Disabled globally",
+  "assistantUpdateSubscription": "Subscribe to assistant updates",
+  "assistantCheckForUpdates": "Check for updates",
+  "assistantRestorePreviousVersion": "Restore previous version",
+  "assistantUpdatePreferenceSaveFailed": "Could not save update preference",
+  "assistantRestoreSaveFailed": "Could not save the restored assistant version",
+  "assistantPreviousVersionRestored": "Previous version restored",
+  "assistantMarketAdded": "Assistant added",
+  "assistantMarketGoToChat": "Go to chat",
+  "assistantMarketRetry": "Retry",
+  "assistantMarketSearchOfficial": "Search official assistants",
+  "assistantMarketRefreshCatalog": "Refresh catalog",
+  "assistantMarketUnavailable": "Official assistants are unavailable",
+  "assistantMarketNoMatches": "No matching assistants",
+  "assistantMarketPromptPreview": "Prompt preview",
+  "assistantMarketAddAssistant": "Add assistant",
+  "assistantImportPasteLink": "Paste link",
+  "assistantImportPasteHelp": "Paste one assistant HTTPS link, then preview it before adding.",
+  "assistantImportWebLimit": "The web app supports the official catalog only. Direct links are available on desktop and mobile.",
+  "assistantImportPreviewAssistant": "Preview assistant",
+  "assistantImportAlreadyCurrent": "This assistant is already at this version or newer.",
+  "assistantImportReviewUpdate": "Review assistant update",
+  "assistantImportCurrentPrompt": "Current prompt",
+  "assistantImportNewPrompt": "New prompt",
+  "assistantImportUpdateAction": "Update",
+  "assistantImportUpdateFailed": "Could not update assistant. Try again.",
+  "assistantImportAdded": "Assistant added",
+  "assistantImportFormatGuide": "View file format example",
+  "assistantImportFormatTitle": "Assistant file format",
+  "assistantImportStep1Title": "Create the assistant file",
+  "assistantImportStep1Description": "Create one Markdown file for each assistant.",
+  "assistantImportStep2Title": "Publish the HTTPS link",
+  "assistantImportStep2Description": "Use a public HTTPS URL that opens directly to the file contents.",
+  "assistantImportStep3Title": "Publish an update",
+  "assistantImportStep3Description": "Keep the URL and id stable. Increase version when you publish a change.",
+  "assistantImportExampleCopied": "Example copied",
+  "assistantImportCopyExample": "Copy example",
+  "assistantImportFullPrompt": "Full prompt",
+  "assistantImportSeeFullPrompt": "See full prompt",
+  "assistantImportSkillsLabel": "Skills",
+  "assistantImportSubscribeTitle": "Subscribe to assistant updates",
+  "assistantImportSubscribeDescription": "Notify me when a new version is available; I will confirm updates.",
+  "assistantMarketCachedFailure": "Showing the cached catalog; refresh failed."
 }
