@@ -2948,8 +2948,17 @@ void main() {
       tester.element(find.text('temperature')),
     ).position;
     expect(position.maxScrollExtent, greaterThan(0));
-    position.jumpTo(position.maxScrollExtent);
-    await tester.pump();
+    await tester.scrollUntilVisible(
+      find.text('seed'),
+      200,
+      scrollable: find
+          .ancestor(
+            of: find.text('temperature'),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
     final last = find.text('seed');
     expect(last, findsOneWidget);
     expect(tester.getBottomLeft(last).dy, lessThanOrEqualTo(640));
