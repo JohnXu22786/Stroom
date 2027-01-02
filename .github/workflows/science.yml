@@ -12,6 +12,8 @@ on:
       - 'linux/CMakeLists.txt'
       - 'linux/runner/CMakeLists.txt'
       - 'linux/science/**'
+      - 'macos/Runner/DebugProfile.entitlements'
+      - 'macos/Runner/Release.entitlements'
       - 'tools/science/**'
       - 'web/index.html'
   workflow_dispatch:
