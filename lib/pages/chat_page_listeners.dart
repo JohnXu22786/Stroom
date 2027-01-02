@@ -762,12 +762,32 @@ extension _ChatPageListenersExt on _ChatPageState {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) _restoreActiveConversationModel();
         });
-      } else if (prev != next) {
-        _scheduleParameterRefresh();
       }
     });
+  }
+
+  /// Auto-saves reasoning settings when they change (per-model persistence).
+  void _registerReasoningListeners() {
     ref.listen(
-        selectedAssistantIdProvider, (_, __) => _scheduleParameterRefresh());
+      reasoningEnabledProvider,
+      (_, __) => _persistCurrentReasoningSettings(),
+    );
+    ref.listen(
+      reasoningEffortEnabledProvider,
+      (_, __) => _persistCurrentReasoningSettings(),
+    );
+    ref.listen(
+      reasoningEffortProvider,
+      (_, __) => _persistCurrentReasoningSettings(),
+    );
+    ref.listen(
+      reasoningParamValuesProvider,
+      (_, __) => _persistCurrentReasoningSettings(),
+    );
+    ref.listen(
+      customParamValuesProvider,
+      (_, __) => _persistCurrentReasoningSettings(),
+    );
   }
 
   /// Converts a stream placeholder once, avoiding controller scans on later

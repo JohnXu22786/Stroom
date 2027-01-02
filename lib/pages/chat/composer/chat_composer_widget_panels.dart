@@ -1326,20 +1326,12 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
       reasoningParamSelections: panelParamValues,
       reasoningParams: widget.reasoningParams,
       onReasoningToggle: (value) {
-        final toggle = widget.reasoningParams
-            .where((p) => p.isReasoningToggle)
-            .firstOrNull;
-        if (toggle != null)
-          widget.onParameterEdit?.call(toggle.paramName, {'enabled': value});
         ref.read(reasoningEnabledProvider.notifier).state = value;
         SharedPreferences.getInstance().then(
           (prefs) => prefs.setBool('reasoning_enabled', value),
         );
       },
       onReasoningEffortToggle: (value) {
-        if (effortParam != null)
-          widget.onParameterEdit
-              ?.call(effortParam.paramName, {'enabled': value});
         ref.read(reasoningEffortEnabledProvider.notifier).state = value;
         // Keep the effort value in sync with the toggle: enabling writes
         // the default option (so the chip shows the value and the request
@@ -1348,26 +1340,23 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
           ref.read(reasoningParamValuesProvider),
         );
         if (value) {
-          final remembered = ref.read(reasoningEffortMemoryProvider);
+          // 运行时开关以已选值为准：开启时写入默认选项。布尔类型无选项
+          // 值，开关即值（写入 'true'，与自定义参数面板的布尔约定一致）。
           if (effortParam != null &&
-              effortParam.isUsable &&
-              effortParam.options.contains(remembered)) {
-            current[effortParam.paramName] = remembered;
-            ref.read(reasoningParamValuesProvider.notifier).state = current;
-            ref.read(reasoningEffortProvider.notifier).state = remembered;
-          } else {
-            if (effortParam != null) {
-              current.remove(effortParam.paramName);
+              (current[effortParam.paramName]?.isNotEmpty ?? false) != true) {
+            if (effortParam.options.isNotEmpty) {
+              current[effortParam.paramName] = effortParam.options.first;
+              ref.read(reasoningParamValuesProvider.notifier).state = current;
+            } else if (effortParam.type == 'boolean') {
+              current[effortParam.paramName] = 'true';
               ref.read(reasoningParamValuesProvider.notifier).state = current;
             }
-            ref.read(reasoningEffortProvider.notifier).state = '';
           }
         } else {
           if (effortParam != null &&
               current.remove(effortParam.paramName) != null) {
             ref.read(reasoningParamValuesProvider.notifier).state = current;
           }
-          ref.read(reasoningEffortProvider.notifier).state = '';
         }
         // Keep reasoningEffortProvider in sync with the map so the two
         // sources of truth can't diverge after an off→on cycle (requests
@@ -1376,10 +1365,13 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
           final mapValue = current[effortParam.paramName];
           if (mapValue != null && mapValue.isNotEmpty) {
             ref.read(reasoningEffortProvider.notifier).state = mapValue;
-          } else {
-            ref.read(reasoningEffortProvider.notifier).state = '';
+          } else if (effortParam.enabled && effortParam.options.isNotEmpty) {
+            ref.read(reasoningEffortProvider.notifier).state =
+                effortParam.options.first;
           }
         }
+        // Effort toggle state is auto-persisted via the ref.listen in
+        // chat_page.dart's _persistCurrentReasoningSettings mechanism.
       },
       onReasoningParamChanged: (paramName, value) {
         final current = Map<String, String>.from(
@@ -1392,8 +1384,6 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
         // it via ChatAdapter.sendStreamWithTools).
         if (effortParam != null && paramName == effortParam.paramName) {
           ref.read(reasoningEffortProvider.notifier).state = value;
-          ref.read(reasoningEffortMemoryProvider.notifier).state = value;
-          _persistGlobalReasoningEffort(value);
         }
         SharedPreferences.getInstance().then(
           (prefs) => prefs.setString('reasoning_params', current.toString()),
@@ -1441,7 +1431,7 @@ extension _ChatComposerPanelsExt on ChatComposerWidgetState {
         };
     final storedCustomValues = ref.read(customParamValuesProvider);
     final customParamValues = Map<String, String>.from(
-      storedCustomValues ?? widget.resolvedCustomSelections ?? defaultValues(),
+      storedCustomValues ?? defaultValues(),
     );
     var normalizedJsonValues = false;
     for (final param in widget.customParams.where((p) => p.type == 'json')) {

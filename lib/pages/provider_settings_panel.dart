@@ -15,6 +15,7 @@ import '../providers/provider_config.dart';
 import '../services/asr_service.dart';
 import '../widgets/code_editor_field.dart';
 import '../widgets/drag_sort_area.dart';
+import 'llm_param_settings_widgets.dart';
 import 'llm_model_config_shared.dart';
 import 'model_config_shared.dart';
 

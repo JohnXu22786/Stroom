@@ -17,12 +17,14 @@ bool _hasTextFieldHint(TextField field, String expected) {
   return visualHint is ConstrainedText && visualHint.data == expected;
 }
 
-Future<void> _tapMenuAction(WidgetTester tester, IconData icon,
-    {int toolbarIndex = 0}) async {
-  await tester.tap(find.byIcon(Icons.more_horiz).at(toolbarIndex));
-  await tester.pumpAndSettle();
-  await tester.tap(find.byIcon(icon));
-  await tester.pumpAndSettle();
+Future<void> _dismissIslandFeedback(WidgetTester tester) async {
+  final closeButton = find.byKey(const ValueKey('island-feedback-close'));
+  while (closeButton.evaluate().isNotEmpty) {
+    await tester.pumpAndSettle();
+    if (closeButton.evaluate().isEmpty) break;
+    await tester.tap(closeButton);
+    await tester.pumpAndSettle();
+  }
 }
 
 void main() {
@@ -37,15 +39,7 @@ void main() {
       ),
     );
     expect(find.byType(MermaidDiagram), findsOneWidget);
-    expect(find.byIcon(Icons.zoom_in), findsNothing);
-    await tester.tap(find.byIcon(Icons.more_horiz));
-    await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.zoom_in), findsOneWidget);
-    expect(find.byIcon(Icons.fit_screen), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.zoom_in));
-    await tester.pump();
-    await _tapMenuAction(tester, Icons.fit_screen);
-    await _tapMenuAction(tester, Icons.code);
+    await tester.tap(find.byIcon(Icons.code));
     await tester.pumpAndSettle();
     expect(find.byType(MermaidDiagram), findsNothing);
     await tester.pumpWidget(
@@ -86,7 +80,7 @@ void main() {
           String enteredName,
           String expectedPath,
         ) async {
-          await _tapMenuAction(tester, Icons.save);
+          await tester.tap(find.byIcon(Icons.save));
           await tester.pumpAndSettle();
           await tester.enterText(fileNameField, enteredName);
           await tester.tap(find.text('根目录'));
@@ -161,7 +155,7 @@ void main() {
               _hasTextFieldHint(widget, '输入文件名（自动添加 .mmd 后缀）'),
         );
 
-        await _tapMenuAction(tester, Icons.save);
+        await tester.tap(find.byIcon(Icons.save));
         await tester.pumpAndSettle();
         await tester.enterText(fileNameField, 'diagram');
         await tester.tap(find.text('根目录'));
@@ -214,13 +208,13 @@ void main() {
           ),
         );
 
-        await _tapMenuAction(tester, Icons.save);
+        await tester.tap(find.byIcon(Icons.save));
         await tester.pump();
         final firstLookupException = tester.takeException();
         final folderLookupErrorShown =
             find.textContaining('获取文件夹失败').evaluate().isNotEmpty;
 
-        await _tapMenuAction(tester, Icons.save);
+        await tester.tap(find.byIcon(Icons.save));
         await tester.pumpAndSettle();
 
         expect(firstLookupException, isNull);
@@ -269,7 +263,7 @@ void main() {
           ),
         );
 
-        await _tapMenuAction(tester, Icons.save);
+        await tester.tap(find.byIcon(Icons.save));
         await tester.pumpAndSettle();
         await tester.tap(find.text('根目录'));
         await tester.pumpAndSettle();
@@ -292,7 +286,7 @@ void main() {
           throw StateError('injected transient manifest read failure');
         };
 
-        await _tapMenuAction(tester, Icons.save);
+        await tester.tap(find.byIcon(Icons.save));
         await tester.pump();
 
         expect(tester.takeException(), isNull);
@@ -313,8 +307,7 @@ void main() {
         );
         await _dismissIslandFeedback(tester);
 
-        await tester.pumpAndSettle();
-        await _tapMenuAction(tester, Icons.save);
+        await tester.tap(find.byIcon(Icons.save));
         await tester.pumpAndSettle();
         await tester.tap(find.text('根目录'));
         await tester.pumpAndSettle();
@@ -406,13 +399,13 @@ void main() {
           ],
         );
 
-        await _tapMenuAction(tester, Icons.save, toolbarIndex: 0);
+        await tester.tap(find.byIcon(Icons.save).first);
         await tester.runAsync(
           () async => firstFolderLookupStarted.future,
         );
         // Keep the first dialog from covering the second widget until both
         // saves have started their folder selection.
-        await _tapMenuAction(tester, Icons.save, toolbarIndex: 1);
+        await tester.tap(find.byIcon(Icons.save).last);
         await tester.pumpAndSettle();
         expect(find.byType(FolderPickerDialog), findsOneWidget);
 

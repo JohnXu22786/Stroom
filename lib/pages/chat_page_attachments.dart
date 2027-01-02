@@ -308,9 +308,11 @@ extension _ChatPageAttachmentsExt on _ChatPageState {
     final data = await AttachmentStorage.readFile(att.storagePath);
     if (data == null || data.isEmpty) {
       if (mounted) {
-        StroomFeedback.show(context,
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
             content: Text(AppLocalizations.of(context)!.chatCannotLoadFile),
-            kind: IslandFeedbackKind.error);
+          ),
+        );
       }
       return;
     }

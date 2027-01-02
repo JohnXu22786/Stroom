@@ -71,6 +71,7 @@ class _SettingsDestination {
 
 class _SettingsPageState extends ConsumerState<SettingsPage> {
   final ScrollController _scrollController = ScrollController();
+  IslandFeedbackHandle? _updateCheckFeedback;
   final TextEditingController _searchController = TextEditingController();
   String _query = '';
   String _selectedDestination = 'appearance';

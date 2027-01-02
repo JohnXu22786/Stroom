@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart' show Ref;
 import 'package:flutter_riverpod/legacy.dart'
     show StateProvider, StateProviderFamily;
+import 'package:stroom/feedback/stroom_feedback.dart';
 import '../models/chat_event.dart';
 import '../models/chat_message.dart';
 import '../models/assistant.dart' show Assistant;
