@@ -1,0 +1,77 @@
+{
+  "sequence": [
+    "tikz",
+    "tikz",
+    "tikz",
+    "tikz",
+    "tikz-3d",
+    "chemfig",
+    "mhchem",
+    "latex",
+    "pgfplots"
+  ],
+  "files": {
+    "lib/stroom_science": 18920,
+    "data/flutter_assets/assets/vendor/science/engine.js": 5494330,
+    "data/flutter_assets/assets/vendor/science/glyphs.js": 384078,
+    "data/flutter_assets/assets/vendor/science/render.js": 12665,
+    "data/flutter_assets/assets/vendor/science/render.html": 354
+  },
+  "zip_bytes": 3996291,
+  "trials": [
+    {
+      "ms": [
+        3379.46,
+        720.64,
+        497.96,
+        261.12,
+        585.24,
+        1709.3,
+        5048.09,
+        391.65,
+        2505.68
+      ],
+      "peak_bytes": [
+        675770368,
+        540666880
+      ],
+      "samples": 232
+    },
+    {
+      "ms": [
+        2333.02,
+        433.05,
+        323.4,
+        314.63,
+        1005.67,
+        2515.48,
+        5479.17,
+        701.55,
+        6780.46
+      ],
+      "peak_bytes": [
+        716779520,
+        579407872
+      ],
+      "samples": 305
+    },
+    {
+      "ms": [
+        2490.9,
+        499.01,
+        955.74,
+        539.75,
+        1134.9,
+        2104.33,
+        2529.19,
+        163.79,
+        1541.88
+      ],
+      "peak_bytes": [
+        788811776,
+        651872256
+      ],
+      "samples": 163
+    }
+  ]
+}
