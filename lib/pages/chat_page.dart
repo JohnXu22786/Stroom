@@ -82,6 +82,8 @@ import '../widgets/markdown_extensions.dart';
 import '../widgets/constrained_text.dart';
 import '../widgets/contextual_action_menu.dart';
 import '../widgets/message_attachment_preview.dart';
+import '../widgets/sent_media_strip.dart';
+import '../widgets/sent_file_card.dart';
 import '../widgets/temporary_countdown_capsule.dart';
 import '../widgets/science/scientific_diagram.dart';
 import '../widgets/chat_conversation_state.dart';

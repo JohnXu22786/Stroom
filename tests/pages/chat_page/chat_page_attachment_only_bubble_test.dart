@@ -20,7 +20,12 @@ import 'package:stroom/models/chat_message.dart';
 import 'package:stroom/pages/chat_page.dart';
 import 'package:stroom/providers/conversation_provider.dart';
 import 'package:stroom/providers/provider_config.dart';
+import 'package:stroom/services/attachment_storage.dart';
 import 'package:stroom/widgets/message_attachment_preview.dart';
+import 'package:stroom/widgets/sent_file_card.dart';
+import 'package:stroom/widgets/pending_video_thumbnail.dart';
+import 'package:stroom/utils/pending_video_thumbnail_loader.dart';
+import 'package:stroom/widgets/sent_media_strip.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 /// Creates a ChatPage app with a conversation pre-populated with [messages].
@@ -112,6 +117,18 @@ Attachment _namedDocumentAttachment(String fileName) {
   );
 }
 
+Attachment _mediaAttachment(String id, String fileType) {
+  return Attachment(
+    id: id,
+    fileName: '$id.${fileType == 'video' ? 'mp4' : 'jpg'}',
+    mimeType: fileType == 'video' ? 'video/mp4' : 'image/jpeg',
+    fileType: fileType,
+    hash: 'hash-$id',
+    storagePath: '/tmp/$id',
+    fileSize: 2048,
+  );
+}
+
 Attachment _generatedImageAttachment() {
   return Attachment(
     fileName: 'generated-1.png',
@@ -139,18 +156,35 @@ Future<void> _pumpLoadedChatPage(
   tester.takeException();
 }
 
+Future<void> _tapUserMessageMore(WidgetTester tester) async {
+  await tester.tap(
+    find.descendant(
+      of: find.byType(UserMessageMenu),
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is Icon &&
+            widget.icon == Icons.more_horiz &&
+            widget.size != 20,
+      ),
+    ),
+  );
+}
+
 void main() {
   setUp(() {
     // Disable visibility_detector's 500ms debounce timer in tests,
     // otherwise it leaves a pending timer that fails test teardown
     // (same pattern as chat_reentry_test.dart / edit warning test).
     VisibilityDetectorController.instance.updateInterval = Duration.zero;
+    PendingVideoThumbnail.frameLoaderOverride = (attachment) async =>
+        const PendingVideoFrame(bytes: null, duration: null);
   });
 
   tearDown(() {
     VisibilityDetectorController.instance.updateInterval = const Duration(
       milliseconds: 500,
     );
+    PendingVideoThumbnail.frameLoaderOverride = null;
   });
 
   group('ChatPage user message bubble visibility', () {
@@ -160,7 +194,7 @@ void main() {
         _userMessage(id: 'u', content: '', attachments: [_documentAttachment()])
       ]);
       await tester.tap(find.descendant(
-        of: find.byType(MessageAttachmentPreview),
+        of: find.byType(SentFileCard),
         matching: find.byIcon(Icons.more_vert),
       ));
       await tester.pumpAndSettle();
@@ -185,7 +219,7 @@ void main() {
           size: const Size(320, 320),
         );
         await tester.tap(find.descendant(
-          of: find.byType(MessageAttachmentPreview),
+          of: find.byType(SentFileCard),
           matching: find.byIcon(Icons.more_vert),
         ));
         await tester.pumpAndSettle();
@@ -209,12 +243,12 @@ void main() {
           )
         ]);
         await tester.tap(find.descendant(
-          of: find.byType(MessageAttachmentPreview),
+          of: find.byType(SentFileCard),
           matching: find.byIcon(Icons.more_vert),
         ));
         await tester.pumpAndSettle();
 
-        final context = tester.element(find.byType(MessageAttachmentPreview));
+        final context = tester.element(find.byType(SentFileCard));
         final l10n = AppLocalizations.of(context)!;
         expect(find.text(l10n.actionSave), findsOneWidget);
         expect(
@@ -233,7 +267,7 @@ void main() {
         _userMessage(id: 'u', content: '', attachments: [_documentAttachment()])
       ]);
       expect(find.byType(UserMessageMenu), findsOneWidget);
-      await tester.longPress(find.byType(MessageAttachmentPreview));
+      await _tapUserMessageMore(tester);
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.byIcon(Icons.edit_outlined), findsOneWidget);
       expect(find.byIcon(Icons.delete_outline), findsOneWidget);
@@ -245,9 +279,7 @@ void main() {
         _userMessage(id: 'u', content: '', attachments: [_documentAttachment()])
       ]);
       expect(find.byType(UserMessageMenu), findsOneWidget);
-      await tester.tap(find.descendant(
-          of: find.byType(UserMessageMenu),
-          matching: find.byIcon(Icons.more_horiz)));
+      await _tapUserMessageMore(tester);
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.byIcon(Icons.edit_outlined), findsOneWidget);
       expect(find.byIcon(Icons.delete_outline), findsOneWidget);
@@ -277,9 +309,7 @@ void main() {
         ]);
 
         expect(find.byType(SimpleTextMessage), findsNothing);
-        await tester.tap(find.descendant(
-            of: find.byType(UserMessageMenu),
-            matching: find.byIcon(Icons.more_horiz)));
+        await _tapUserMessageMore(tester);
         await tester.pump(const Duration(milliseconds: 300));
         expect(find.byIcon(Icons.edit_outlined), findsOneWidget);
         expect(find.byIcon(Icons.delete_outline), findsOneWidget);
@@ -303,8 +333,7 @@ void main() {
     );
 
     testWidgets(
-      'attachments keep a visible gap above the text bubble instead of '
-      'sticking to it',
+      'text bubble appears before the attachments with a visible gap',
       (tester) async {
         await _pumpLoadedChatPage(tester, [
           _userMessage(
@@ -315,21 +344,8 @@ void main() {
         ]);
 
         final bubbleRect = tester.getRect(find.byType(SimpleTextMessage));
-        final previewRect = tester.getRect(
-          find.byType(MessageAttachmentPreview),
-        );
-        // The attachment preview must not hug the bubble top edge:
-        // SimpleTextMessage has no margin, so the rendered gap equals the
-        // attachment area's bottom padding exactly. Pin both to the design
-        // value so a partial regression (e.g. 8px -> 4px) fails too.
-        expect(bubbleRect.top - previewRect.bottom, closeTo(8, 0.5));
-        final padding = tester.widget<Padding>(
-          find.byKey(const ValueKey('user-message-attachment-area')),
-        );
-        expect(
-          padding.padding.resolve(TextDirection.ltr).bottom,
-          closeTo(8, 0.001),
-        );
+        final previewRect = tester.getRect(find.byType(SentFileCard));
+        expect(previewRect.top - bubbleRect.bottom, closeTo(8, 0.5));
       },
     );
 
@@ -350,6 +366,205 @@ void main() {
         find.byKey(const ValueKey('user-message-attachment-area')),
       );
       expect(padding.padding.resolve(TextDirection.ltr).top, 0);
+    });
+  });
+
+  group('sent media attachment strip', () {
+    testWidgets('a single photo stays square and is right aligned', (
+      tester,
+    ) async {
+      await _pumpLoadedChatPage(
+        tester,
+        [
+          _userMessage(
+            id: 'u1',
+            content: '',
+            attachments: [_mediaAttachment('single-photo', 'image')],
+          ),
+        ],
+        size: const Size(420, 900),
+      );
+
+      final photo = tester.getRect(
+        find.byKey(const ValueKey('sent-media-attachment-single-photo')),
+      );
+      expect(photo.width, closeTo(72, 1));
+      expect(photo.height, closeTo(72, 1));
+      expect(photo.right, closeTo(408, 1));
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('user-message-media-strip')),
+          matching: find.byIcon(Icons.more_horiz),
+        ),
+        findsNothing,
+      );
+    });
+
+    testWidgets(
+      'mixed attachments keep media order after text and file rows',
+      (tester) async {
+        final first = _mediaAttachment('first', 'image');
+        final video = _mediaAttachment('middle', 'video');
+        final last = _mediaAttachment('last', 'image');
+        await _pumpLoadedChatPage(
+            tester,
+            [
+              _userMessage(
+                id: 'u1',
+                content: 'Text comes first',
+                attachments: [
+                  _namedDocumentAttachment('before.txt'),
+                  first,
+                  video,
+                  _namedDocumentAttachment('between.txt'),
+                  last,
+                  _namedDocumentAttachment('after.txt'),
+                ],
+              ),
+            ],
+            size: const Size(420, 900));
+
+        final textRect = tester.getRect(find.text('Text comes first'));
+        final stripRect = tester.getRect(
+          find.byKey(const ValueKey('user-message-media-strip')),
+        );
+        final firstRect = tester.getRect(
+          find.byKey(const ValueKey('sent-media-attachment-first')),
+        );
+        final middleRect = tester.getRect(
+          find.byKey(const ValueKey('sent-media-attachment-middle')),
+        );
+        final lastRect = tester.getRect(
+          find.byKey(const ValueKey('sent-media-attachment-last')),
+        );
+        final beforeRect = tester.getRect(find.byTooltip('before.txt'));
+        expect(textRect.bottom, lessThan(stripRect.top));
+        expect(stripRect.right, closeTo(408, 1));
+        expect(firstRect.left, lessThan(middleRect.left));
+        expect(middleRect.left, lessThan(lastRect.left));
+        expect(lastRect.bottom, lessThan(beforeRect.top));
+        expect(
+          tester
+              .getRect(
+                find.byKey(const ValueKey('sent-file-card-surface')).first,
+              )
+              .right,
+          closeTo(stripRect.right, 1),
+        );
+        expect(find.text('middle.mp4'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'narrow strip shows a partial next thumbnail and scrolls to later media',
+      (tester) async {
+        await _pumpLoadedChatPage(
+          tester,
+          [
+            _userMessage(
+              id: 'u1',
+              content: '',
+              attachments: [
+                for (var i = 0; i < 6; i++)
+                  _mediaAttachment('media$i', 'image'),
+              ],
+            ),
+          ],
+          size: const Size(320, 800),
+        );
+
+        final stripRect = tester.getRect(
+          find.byKey(const ValueKey('user-message-media-strip')),
+        );
+        final first = tester.getRect(
+          find.byKey(const ValueKey('sent-media-attachment-media0')),
+        );
+        final fourth = tester.getRect(
+          find.byKey(const ValueKey('sent-media-attachment-media3')),
+        );
+        expect(first.width, closeTo(72, 1));
+        final fourthVisibleWidth =
+            (fourth.right.clamp(stripRect.left, stripRect.right) -
+                    fourth.left.clamp(stripRect.left, stripRect.right))
+                .clamp(0.0, 72.0);
+        expect(fourthVisibleWidth, lessThan(72));
+
+        await tester.drag(
+          find.byKey(const ValueKey('user-message-media-strip')),
+          const Offset(-400, 0),
+        );
+        await tester.pumpAndSettle();
+        final sixth = tester.getRect(
+          find.byKey(const ValueKey('sent-media-attachment-media5')),
+        );
+        expect(sixth.right, lessThanOrEqualTo(stripRect.right));
+      },
+    );
+
+    testWidgets('tapping a sent video thumbnail opens its preview', (
+      tester,
+    ) async {
+      var videoWasReadForPreview = false;
+      PendingVideoThumbnail.frameLoaderOverride = (attachment) async =>
+          const PendingVideoFrame(bytes: null, duration: null);
+      AttachmentStorage.readFileOverrideForTesting = (path) async {
+        videoWasReadForPreview = path == '/tmp/sent-video';
+        return null;
+      };
+      addTearDown(() => AttachmentStorage.readFileOverrideForTesting = null);
+      addTearDown(() => PendingVideoThumbnail.frameLoaderOverride = null);
+      await _pumpLoadedChatPage(tester, [
+        _userMessage(
+          id: 'u1',
+          content: '',
+          attachments: [_mediaAttachment('sent-video', 'video')],
+        ),
+      ]);
+
+      await tester.tap(
+        find.byKey(const ValueKey('sent-media-attachment-sent-video')),
+      );
+      await tester.pumpAndSettle();
+      expect(videoWasReadForPreview, isTrue);
+    });
+
+    testWidgets('attachment-only media keeps the general message actions', (
+      tester,
+    ) async {
+      await _pumpLoadedChatPage(tester, [
+        _userMessage(
+          id: 'u1',
+          content: '',
+          attachments: [_mediaAttachment('action-photo', 'image')],
+        ),
+      ]);
+
+      await _tapUserMessageMore(tester);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byIcon(Icons.edit_outlined), findsOneWidget);
+      expect(find.byIcon(Icons.delete_outline), findsOneWidget);
+    });
+
+    testWidgets('long-pressing media opens its attachment actions', (
+      tester,
+    ) async {
+      await _pumpLoadedChatPage(tester, [
+        _userMessage(
+          id: 'u1',
+          content: '',
+          attachments: [_mediaAttachment('action-photo', 'image')],
+        ),
+      ]);
+
+      await tester.longPress(
+        find.byKey(const ValueKey('sent-media-attachment-action-photo')),
+      );
+      await tester.pumpAndSettle();
+      final context = tester.element(find.byType(SentMediaStrip));
+      expect(
+        find.text(AppLocalizations.of(context)!.chatAttachmentDetails),
+        findsOneWidget,
+      );
     });
   });
 
@@ -391,9 +606,7 @@ void main() {
         ]);
 
         final names = tester
-            .widgetList<MessageAttachmentPreview>(
-              find.byType(MessageAttachmentPreview),
-            )
+            .widgetList<SentFileCard>(find.byType(SentFileCard))
             .map((preview) => preview.attachment.fileName)
             .toList();
         expect(names, ['alpha.txt', 'bravo.txt', 'charlie.txt']);
@@ -421,9 +634,7 @@ void main() {
         tester.takeException();
 
         final names = tester
-            .widgetList<MessageAttachmentPreview>(
-              find.byType(MessageAttachmentPreview),
-            )
+            .widgetList<SentFileCard>(find.byType(SentFileCard))
             .map((preview) => preview.attachment.fileName)
             .toList();
         expect(names, [for (var i = 0; i < 8; i++) 'f$i.txt']);
