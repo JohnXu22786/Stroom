@@ -23,6 +23,7 @@ void main() {
     when(() => download.state).thenReturn([]);
     when(() => download.addTask(any(), any(),
             taskId: any(named: 'taskId'),
+            flowExecutionId: any(named: 'flowExecutionId'),
             flowManagedSelection: any(named: 'flowManagedSelection'),
             videoFolder: any(named: 'videoFolder'),
             audioFolder: any(named: 'audioFolder')))

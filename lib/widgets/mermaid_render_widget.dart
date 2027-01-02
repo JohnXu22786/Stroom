@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:flutter/material.dart';
 import 'package:stroom/widgets/mermaid_canvas.dart';
@@ -10,6 +11,7 @@ import 'package:stroom/utils/mermaid_folder_name_lock.dart';
 import 'package:stroom/utils/text_manifest.dart';
 import 'package:stroom/widgets/folder_picker_dialog.dart';
 import 'package:stroom/widgets/code_block_source_widget.dart';
+import 'package:stroom/widgets/island_feedback.dart';
 
 /// Renders Mermaid source with the bundled Dart renderer.
 ///
@@ -68,11 +70,9 @@ class _MermaidRenderWidgetState extends State<MermaidRenderWidget> {
     final content = widget.mermaidCode.trim();
     if (content.isEmpty) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        StroomFeedback.show(context,
             content: Text(AppLocalizations.of(context)!.mermaidSaveEmpty),
-          ),
-        );
+            kind: IslandFeedbackKind.warning);
       }
       _isSaving = false;
       return;
@@ -85,15 +85,12 @@ class _MermaidRenderWidgetState extends State<MermaidRenderWidget> {
     } catch (e) {
       _isSaving = false;
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        StroomFeedback.show(context,
             content: Text(
               AppLocalizations.of(context)!
                   .mermaidFolderLoadFailed(e.toString()),
             ),
-            backgroundColor: Colors.red,
-          ),
-        );
+            kind: IslandFeedbackKind.error);
       }
       return;
     }
@@ -141,11 +138,9 @@ class _MermaidRenderWidgetState extends State<MermaidRenderWidget> {
 
     if (userFileName.isEmpty) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        StroomFeedback.show(context,
             content: Text(AppLocalizations.of(context)!.mermaidFilenameEmpty),
-          ),
-        );
+            kind: IslandFeedbackKind.warning);
       }
       _isSaving = false;
       return;
@@ -190,8 +185,7 @@ class _MermaidRenderWidgetState extends State<MermaidRenderWidget> {
 
       widget.testOnlyOnMmdSaveComplete?.call();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        StroomFeedback.show(context,
             content: Text(
               AppLocalizations.of(context)!.mermaidSaveSuccess(
                 selectedFolder.isEmpty
@@ -200,21 +194,16 @@ class _MermaidRenderWidgetState extends State<MermaidRenderWidget> {
                 finalName,
               ),
             ),
-            duration: const Duration(seconds: 2),
-          ),
-        );
+            kind: IslandFeedbackKind.success);
       }
       _isSaving = false;
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        StroomFeedback.show(context,
             content: Text(
               AppLocalizations.of(context)!.mermaidSaveFailed(e.toString()),
             ),
-            backgroundColor: Colors.red,
-          ),
-        );
+            kind: IslandFeedbackKind.error);
       }
       _isSaving = false;
     }

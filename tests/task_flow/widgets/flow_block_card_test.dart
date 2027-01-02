@@ -8,7 +8,7 @@ import 'package:stroom/task_flow/widgets/flow_block_card.dart';
 import 'package:stroom/widgets/constrained_text.dart';
 
 void main() {
-  testWidgets('narrow localized header preserves title and card actions',
+  testWidgets('narrow localized header keeps settings and overflow actions',
       (tester) async {
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
@@ -37,15 +37,21 @@ void main() {
       ),
     ));
 
-    expect(find.text('1. Separação de áudio'), findsOneWidget);
-    expect(find.byType(Checkbox), findsOneWidget);
+    expect(find.text('Separação de áudio'), findsOneWidget);
+    expect(find.byType(Checkbox), findsNothing);
     expect(find.byTooltip('Definir parâmetros'), findsOneWidget);
-    expect(find.byTooltip('Substituir bloco'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     await tester.tap(find.byTooltip('Definir parâmetros'));
-    await tester.tap(find.byTooltip('Substituir bloco'));
-    await tester.tap(find.byType(Checkbox));
+    await tester.tap(find.byType(PopupMenuButton<int>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Substituir bloco'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(PopupMenuButton<int>));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.widgetWithText(CheckedPopupMenuItem<int>, 'Temporário'),
+    );
     expect(settings, 1);
     expect(replacements, 1);
     expect(temporaryOutput, isTrue);
@@ -77,11 +83,12 @@ void main() {
       ),
     ));
 
-    expect(find.byType(Checkbox), findsOneWidget);
+    expect(find.byType(Checkbox), findsNothing);
     expect(find.textContaining('Audiotrennung'), findsOneWidget);
     final title = tester.widget<ConstrainedText>(
       find.byWidgetPredicate(
-        (widget) => widget is ConstrainedText && widget.data.startsWith('1. '),
+        (widget) =>
+            widget is ConstrainedText && widget.data.contains('Audiotrennung'),
       ),
     );
     expect(title.maxLines, 2);

@@ -471,7 +471,7 @@ void main() {
   });
 
   group('New config creation', () {
-    testWidgets('new ASR config starts with recommended lossless compression', (
+    testWidgets('new ASR config starts with automatic compression', (
       tester,
     ) async {
       await tester.pumpDetailPage(configIndex: -1, entryType: 'asr');
@@ -484,11 +484,11 @@ void main() {
           .widgetList<DropdownButton<String>>(
             find.byType(DropdownButton<String>),
           )
-          .where((dropdown) => dropdown.value == 'flac');
+          .where((dropdown) => dropdown.value == 'auto');
       expect(
         compressionDropdown,
         isNotEmpty,
-        reason: 'new ASR providers should default to lossless compression',
+        reason: 'new ASR providers should default to automatic compression',
       );
 
       final fallbackDropdown = tester
@@ -531,7 +531,7 @@ void main() {
           .single
           .configs
           .firstWhere((config) => config.providerName == 'NewASRProvider');
-      expect(savedConfig.typeConfig['compression'], 'flac');
+      expect(savedConfig.typeConfig['compression'], 'auto');
       expect(savedConfig.typeConfig['fallbackMethod'], 'all');
       expect(savedConfig.typeConfig['chunking'], 'silence');
     });
@@ -566,6 +566,69 @@ void main() {
         expect(savedConfig.typeConfig['chunking'], 'silence');
         expect(savedConfig.typeConfig['compression'], 'flac');
         expect(savedConfig.typeConfig['fallbackMethod'], 'all');
+      },
+    );
+
+    testWidgets(
+      'legacy ASR config defaults to auto and persists after saving and reopening settings',
+      (tester) async {
+        await tester.pumpDetailPage(entryType: 'asr', key: '');
+        await tester.pumpAndSettle();
+        final pageContext = tester.element(
+          find.byType(ProviderConfigDetailPage),
+        );
+        final l10n = AppLocalizations.of(pageContext)!;
+
+        await _openExistingAsrSettings(tester);
+        await tester.ensureVisible(
+          find.text(l10n.mediaProviderAdvancedSettings),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.mediaProviderAdvancedSettings));
+        await tester.pumpAndSettle();
+        expect(
+          _selectedAsrOptionValues(tester),
+          containsAll(['silence', 'auto', 'all']),
+        );
+        await tester.tap(
+          find.descendant(
+            of: find.byType(Dialog),
+            matching: find.widgetWithText(FilledButton, l10n.mermaidSaveButton),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(Dialog), findsNothing);
+
+        await tester.tap(
+          find.widgetWithText(FilledButton, l10n.mermaidSaveButton),
+        );
+        await tester.pumpAndSettle();
+        await _confirmMediaDestinationIfNeeded(tester);
+
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(ProviderConfigDetailPage)),
+        );
+        final savedConfig = container
+            .read(providerEntriesProvider)
+            .entries
+            .single
+            .configs
+            .single;
+        expect(savedConfig.typeConfig['chunking'], 'silence');
+        expect(savedConfig.typeConfig['compression'], 'auto');
+        expect(savedConfig.typeConfig['fallbackMethod'], 'all');
+
+        await _openExistingAsrSettings(tester);
+        await tester.ensureVisible(
+          find.text(l10n.mediaProviderAdvancedSettings),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.mediaProviderAdvancedSettings));
+        await tester.pumpAndSettle();
+        expect(
+          _selectedAsrOptionValues(tester),
+          containsAll(['silence', 'auto', 'all']),
+        );
       },
     );
 

@@ -43,7 +43,6 @@ class _InspectingManager extends ChatStreamManager {
 
   @override
   Future<StreamResult> startStreaming({
-    String? selectedAccountId,
     required String text,
     required String convId,
     required List<ChatMessage> history,
@@ -62,6 +61,8 @@ class _InspectingManager extends ChatStreamManager {
     Assistant? assistant,
     Map<String, String>? customParamValues,
     ProviderEntriesState? entriesStateOverride,
+    String? selectedAccountId,
+    bool userInitiated = false,
   }) {
     if (failStreamSetup) throw StateError('stream setup failed');
     final pending = super.startStreaming(

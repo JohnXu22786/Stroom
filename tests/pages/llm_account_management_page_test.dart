@@ -500,7 +500,7 @@ void main() {
     await tester.pumpAndSettle();
     expect((await service.listAccounts()).single.status,
         LlmAccountStatus.needsAttention);
-    final retry = find.byType(SnackBar);
+    final retry = find.byKey(const ValueKey('island-feedback-surface'));
     await tester
         .tap(find.descendant(of: retry, matching: find.text('Reauthorize')));
     await tester.pumpAndSettle();

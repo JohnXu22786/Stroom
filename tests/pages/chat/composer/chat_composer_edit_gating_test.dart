@@ -124,6 +124,10 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
+    ChatThumbnailLoader.clearForTesting();
+    // Keep the shared thumbnail cache's delayed disk-trim timer out of the
+    // widget-test zone; the attachment bytes live in AttachmentStorage.
+    ChatThumbnailLoader.diskWriteForTesting = (_, _) async {};
     originalPathProvider = PathProviderPlatform.instance;
     tempRoot = await Directory.systemTemp.createTemp('composer_edit_test');
     PathProviderPlatform.instance = _FakePathProviderPlatform(tempRoot.path);
@@ -132,6 +136,7 @@ void main() {
   });
 
   tearDown(() async {
+    ChatThumbnailLoader.clearForTesting();
     PathProviderPlatform.instance = originalPathProvider;
     try {
       await tempRoot.delete(recursive: true);

@@ -13,6 +13,7 @@ import 'package:stroom/providers/task_provider.dart';
 import 'package:stroom/task_flow/models/task_flow_execution.dart';
 import 'package:stroom/task_flow/pages/task_flow_run_page.dart';
 import 'package:stroom/task_flow/providers/task_flow_execution_provider.dart';
+import 'package:visibility_detector/visibility_detector.dart';
 
 class _RecordingTasks extends TaskListNotifier {
   _RecordingTasks(super.ref, List<SynthesisTask> tasks) {
@@ -154,6 +155,10 @@ Future<void> _pumpTaskCard(
 }
 
 void main() {
+  setUpAll(() {
+    VisibilityDetectorController.instance.updateInterval = Duration.zero;
+  });
+
   test('localized clear messages keep dynamic error details verbatim', () {
     final english = AppLocalizationsEnUs();
     final chinese = AppLocalizationsZhCn();

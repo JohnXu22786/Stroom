@@ -397,24 +397,17 @@ extension _ChatPageStreamingExt on _ChatPageState {
       sessionAssistant: ref.read(selectedAssistantProvider),
       assistants: assistants,
     );
-    if (selectedAssistant != null) {
-      _adapter.setAssistantPrompt(
-        selectedAssistant.prompt,
-        convId: effectiveConvId,
-      );
-      _adapter.setAssistantSettings(
-        selectedAssistant.settings,
-        convId: effectiveConvId,
-      );
-      _adapter.setAssistantCustomParams(
-        selectedAssistant.settings.customParameters,
-        convId: effectiveConvId,
-      );
-    } else {
-      _adapter.setAssistantPrompt(null, convId: effectiveConvId);
-      _adapter.setAssistantSettings(null, convId: effectiveConvId);
-      _adapter.setAssistantCustomParams(null, convId: effectiveConvId);
-    }
+    final view = _parameters(effectiveConvId);
+    final settings = selectedAssistant?.settings ?? AssistantSettings();
+    _adapter.setAssistantPrompt(selectedAssistant?.prompt,
+        convId: effectiveConvId);
+    _adapter.setAssistantSettings(
+        settings.copyWith(
+          llmParamOverrides: {...settings.llmParamOverrides, ...view.effective},
+        ),
+        convId: effectiveConvId);
+    _adapter.setAssistantCustomParams(settings.customParameters,
+        convId: effectiveConvId);
     final entriesState = ref.read(providerEntriesProvider);
     final allTools = _adapter.getAllToolDefinitions();
     var availableTools = allTools.where((tool) {
@@ -485,25 +478,12 @@ extension _ChatPageStreamingExt on _ChatPageState {
     }
     final scopedManualSkillPrompt =
         manualSkillIdsAllowed.isEmpty ? '' : manualSkillPrompt;
-    final reasoning = ref.read(reasoningEnabledProvider);
-    final reasoningEffort = ref.read(reasoningEffortProvider);
-    final reasoningParamValues = ref.read(reasoningParamValuesProvider);
-    final storedCustomParamValues = ref.read(customParamValuesProvider);
-    final customParamValues = storedCustomParamValues == null
-        ? null
-        : Map<String, String>.from(storedCustomParamValues);
-    if (customParamValues != null) {
-      for (final param in _adapter.customParams.where(
-        (p) => p.type == 'json',
-      )) {
-        if (!customParamValues.containsKey(param.paramName)) continue;
-        if (param.defaultValue.trim().isEmpty) {
-          customParamValues.remove(param.paramName);
-        } else {
-          customParamValues[param.paramName] = param.defaultValue;
-        }
-      }
-    }
+    final reasoning = view.thinking;
+    final effortKey = findEffortParam(view.reasoning)?.paramName;
+    final reasoningEffort =
+        standardEffortKeys.contains(effortKey) ? view.effort : '';
+    final reasoningParamValues = view.reasoningValues;
+    final customParamValues = view.selected;
     final histBefore = historyOverride ?? List<ChatMessage>.from(_history);
     // Guard: only block if THIS conversation is streaming, not another.
     if (ref.read(streamingConversationsProvider).contains(effectiveConvId)) {
@@ -600,6 +580,7 @@ extension _ChatPageStreamingExt on _ChatPageState {
         reasoningParamValues: reasoningParamValues,
         customParamValues: customParamValues,
         streamingMsgId: aiMsgId,
+        userInitiated: true,
       );
       _attachStreamPage(manager, effectiveConvId, aiMsgId);
       onRegistered?.call();

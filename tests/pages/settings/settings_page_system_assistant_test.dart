@@ -8,9 +8,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/models/built_in_assistants.dart';
 import 'package:stroom/pages/settings_page.dart';
 import 'package:stroom/providers/provider_config.dart';
-import '../provider_test_store.dart';
 import 'package:stroom/providers/theme_provider.dart';
 import 'package:stroom/providers/update_provider.dart';
+
+import '../provider_test_store.dart';
 
 /// 预设一个含两个供应商三个模型的 LLM 配置。
 String _llmEntriesJson() => jsonEncode([

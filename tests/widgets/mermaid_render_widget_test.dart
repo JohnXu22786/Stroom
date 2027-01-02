@@ -17,6 +17,16 @@ bool _hasTextFieldHint(TextField field, String expected) {
   return visualHint is ConstrainedText && visualHint.data == expected;
 }
 
+Future<void> _dismissIslandFeedback(WidgetTester tester) async {
+  final closeButton = find.byKey(const ValueKey('island-feedback-close'));
+  while (closeButton.evaluate().isNotEmpty) {
+    await tester.pumpAndSettle();
+    if (closeButton.evaluate().isEmpty) break;
+    await tester.tap(closeButton);
+    await tester.pumpAndSettle();
+  }
+}
+
 Future<void> _tapMenuAction(WidgetTester tester, IconData icon,
     {int toolbarIndex = 0}) async {
   await tester.tap(find.byIcon(Icons.more_horiz).at(toolbarIndex));
@@ -98,8 +108,11 @@ void main() {
             find.text('已保存到文本储存区: 根目录/$expectedPath'),
             findsOneWidget,
           );
-          await tester.pump(const Duration(seconds: 3));
-          await tester.pumpAndSettle();
+          expect(
+            find.byKey(const ValueKey('island-feedback-close')),
+            findsOneWidget,
+          );
+          await _dismissIslandFeedback(tester);
         }
 
         await saveWithName('diagram', 'diagram.mmd');
@@ -182,6 +195,7 @@ void main() {
           await TextManifest.readText(newRecord.storagePath),
           'graph TD\n  A-->B',
         );
+        await _dismissIslandFeedback(tester);
       },
       skip: kIsWeb,
     );
@@ -223,6 +237,11 @@ void main() {
         expect(folderLookupErrorShown, isTrue);
         expect(folderLookups, 2);
         expect(find.byType(FolderPickerDialog), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('island-feedback-close')),
+          findsOneWidget,
+        );
+        await _dismissIslandFeedback(tester);
 
         await tester.tap(find.text('根目录'));
         await tester.pumpAndSettle();
@@ -234,6 +253,7 @@ void main() {
         expect(savedRecord.folder, '');
         expect(await TextManifest.readText(savedRecord.storagePath),
             'graph TD\n  A-->B');
+        await _dismissIslandFeedback(tester);
       },
       skip: kIsWeb,
     );
@@ -271,6 +291,7 @@ void main() {
         expect(firstSave.name, 'graph TD');
         expect(firstSave.folder, isEmpty);
         expect(completedSaveCount, 1);
+        await _dismissIslandFeedback(tester);
 
         TextManifest.invalidateCache();
         ManifestDatabase.invalidateWebDataCacheForTesting();
@@ -296,8 +317,12 @@ void main() {
           ['graph TD'],
           reason: 'the failed folder lookup must not create a duplicate row',
         );
+        expect(
+          find.byKey(const ValueKey('island-feedback-close')),
+          findsOneWidget,
+        );
+        await _dismissIslandFeedback(tester);
 
-        await tester.pumpAndSettle();
         await _tapMenuAction(tester, Icons.save);
         await tester.pumpAndSettle();
         await tester.tap(find.text('根目录'));
@@ -316,6 +341,7 @@ void main() {
         );
         expect(savedMmdRecords.map((record) => record.folder),
             everyElement(isEmpty));
+        await _dismissIslandFeedback(tester);
       },
       skip: kIsWeb,
     );
@@ -445,6 +471,12 @@ void main() {
           ),
           unorderedEquals(['graph TD\n  A-->B', 'graph TD\n  A-->C']),
         );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('island-feedback-close')),
+          findsOneWidget,
+        );
+        await _dismissIslandFeedback(tester);
       },
       skip: kIsWeb,
     );

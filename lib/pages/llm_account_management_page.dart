@@ -19,6 +19,7 @@ import 'package:googleapis_auth/googleapis_auth.dart'
 import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import '../l10n/app_localizations.dart';
 import '../ai_gateway/ai_gateway.dart';
@@ -435,15 +436,15 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
     }
     final data = await _afterSave(saved, initial: true);
     if (!mounted || data == null) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(l10n?.llmAccountSaved ?? '账号已保存'),
-        action: SnackBarAction(
-          label: l10n?.llmAccountUiManageCatalog ?? '管理模型目录',
-          onPressed: () {
-            if (mounted) _accountOverviewRow(data, saved, l10n).open(context);
-          },
-        ),
+    StroomFeedback.status(
+      context,
+      message: l10n?.llmAccountSaved ?? '账号已保存',
+      kind: IslandFeedbackKind.success,
+      action: StatusAction(
+        l10n?.llmAccountUiManageCatalog ?? '管理模型目录',
+        () {
+          if (mounted) _accountOverviewRow(data, saved, l10n).open(context);
+        },
       ),
     );
   }
@@ -691,13 +692,14 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
               null &&
           data.accounts.any((a) => _sameRejectedWebsite(a, saved))) {
         final l10n = AppLocalizations.of(context);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          key: const ValueKey('llm_website_retry'),
-          content: Text(
-              '${saved.displayName} · ${l10n?.llmAccountUiReAuthentication ?? '需要重新验证'}'),
-          action: SnackBarAction(
-            label: l10n?.llmReauthorize ?? '重新授权',
-            onPressed: () async {
+        StroomFeedback.status(
+          context,
+          message:
+              '${saved.displayName} · ${l10n?.llmAccountUiReAuthentication ?? '需要重新验证'}',
+          kind: IslandFeedbackKind.error,
+          action: StatusAction(
+            l10n?.llmReauthorize ?? '重新授权',
+            () async {
               if (!mounted) return;
               final _ManagementData latest;
               try {
@@ -713,7 +715,7 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
               if (current != null) await _editAccount(current);
             },
           ),
-        ));
+        );
       }
     }
     onChanged?.call();
@@ -815,14 +817,11 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
                   }
                 } else if (dialogContext.mounted &&
                     ModalRoute.of(dialogContext)?.isCurrent == true) {
-                  ScaffoldMessenger.of(dialogContext).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        AppLocalizations.of(dialogContext)
-                                ?.siwcManageUsageFailed ??
-                            'Could not open ChatGPT usage settings. Please try again.',
-                      ),
-                    ),
+                  StroomFeedback.showText(
+                    dialogContext,
+                    AppLocalizations.of(dialogContext)?.siwcManageUsageFailed ??
+                        'Could not open ChatGPT usage settings. Please try again.',
+                    kind: IslandFeedbackKind.error,
                   );
                 }
               },
@@ -1495,13 +1494,11 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
                   '已导入 $imported 个账号；后续凭据未导入，因为钥匙串项目已更改、访问被拒绝或安全存储不可用。';
       _showError(message);
     } else if (imported > 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppLocalizations.of(context)?.llmImportedAccounts(imported) ??
-                '已安全导入 $imported 个提供商账号。',
-          ),
-        ),
+      StroomFeedback.showText(
+        context,
+        AppLocalizations.of(context)?.llmImportedAccounts(imported) ??
+            '已安全导入 $imported 个提供商账号。',
+        kind: IslandFeedbackKind.success,
       );
     }
   }
@@ -1637,8 +1634,7 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
   }
 
   void _showError(String message) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+    StroomFeedback.showText(context, message, kind: IslandFeedbackKind.error);
   }
 
   void _editAccountPolicy(
@@ -1824,12 +1820,14 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
         onChanged();
       }
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(discovered.isEmpty
-                ? l10n?.llmNoModelsConfigured ?? '未配置模型'
-                : l10n?.llmAccountCatalogRefreshed ?? '模型目录已刷新'),
-          ),
+        StroomFeedback.showText(
+          context,
+          discovered.isEmpty
+              ? l10n?.llmNoModelsConfigured ?? '未配置模型'
+              : l10n?.llmAccountCatalogRefreshed ?? '模型目录已刷新',
+          kind: discovered.isEmpty
+              ? IslandFeedbackKind.warning
+              : IslandFeedbackKind.success,
         );
       }
       return updated;
@@ -2126,11 +2124,13 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
             ),
             centerTitle: true,
             scrolledUnderElevation: 0,
-            leading: IconButton(
-              tooltip: l10n?.providerSurfacesBack ?? 'Back',
-              onPressed: () => Navigator.maybePop(context),
-              icon: const Icon(Icons.arrow_back),
-            ),
+            leading: Navigator.canPop(context)
+                ? IconButton(
+                    tooltip: l10n?.providerSurfacesBack ?? 'Back',
+                    onPressed: () => Navigator.maybePop(context),
+                    icon: const Icon(Icons.arrow_back),
+                  )
+                : null,
             actions: [
               IconButton(
                 tooltip: _tabController.index == 0
@@ -6215,11 +6215,12 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       if (mounted && saved != null) Navigator.pop(context, saved);
     } on AiGatewayOAuthException {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(AppLocalizations.of(context)
-                ?.llmProviderAuthorizationFailed(name) ??
-            '授权失败'),
-      ));
+      StroomFeedback.showText(
+        context,
+        AppLocalizations.of(context)?.llmProviderAuthorizationFailed(name) ??
+            '授权失败',
+        kind: IslandFeedbackKind.error,
+      );
     } finally {
       _personalLogin = null;
       _saving = false;
@@ -10217,13 +10218,11 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     try {
       await widget.modelDiscovery.testConnection(account);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppLocalizations.of(context)?.llmAccountUiAuggieCLIIs ??
-                'Auggie CLI 已安装并可运行。',
-          ),
-        ),
+      StroomFeedback.showText(
+        context,
+        AppLocalizations.of(context)?.llmAccountUiAuggieCLIIs ??
+            'Auggie CLI 已安装并可运行。',
+        kind: IslandFeedbackKind.success,
       );
     } catch (error) {
       if (!mounted) return;
@@ -10279,13 +10278,11 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     try {
       await widget.modelDiscovery.testConnection(account);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppLocalizations.of(context)?.llmAccountUiCodexCLI ??
-                'Codex CLI 已登录并可运行。',
-          ),
-        ),
+      StroomFeedback.showText(
+        context,
+        AppLocalizations.of(context)?.llmAccountUiCodexCLI ??
+            'Codex CLI 已登录并可运行。',
+        kind: IslandFeedbackKind.success,
       );
     } catch (error) {
       if (!mounted) return;
@@ -14363,10 +14360,10 @@ class _CliSignInState extends State<_CliSignIn> {
     }
     if (!mounted) return;
     if (_manualCommand != null) setState(() => _manualCommand = null);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(AppLocalizations.of(context)?.llmCliCopied ?? '命令已复制'),
-      ),
+    StroomFeedback.showText(
+      context,
+      AppLocalizations.of(context)?.llmCliCopied ?? '命令已复制',
+      kind: IslandFeedbackKind.success,
     );
   }
 

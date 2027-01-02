@@ -13,8 +13,14 @@ import '../../widgets/constrained_text.dart';
 
 /// Import quality for images sent to OCR.
 enum OcrImageImportMode {
+  /// Keep source bytes unless OCR validation must normalize orientation.
+  automatic,
+
   /// Keep the existing 2048-pixel, quality-90 import defaults.
   standard,
+
+  /// Use the width and quality selected in the OCR task menu.
+  custom,
 
   /// Ask the picker for original dimensions and quality.
   original;
@@ -29,6 +35,8 @@ class SelectedImage {
   final Uint8List bytes;
   final String format;
   final bool isPrepared;
+  final int? width;
+  final int? height;
 
   /// Original source name if imported from system/album, null if temp (camera).
   final String? sourceName;
@@ -36,12 +44,16 @@ class SelectedImage {
 
   SelectedImage({required this.bytes, this.format = 'jpeg', this.sourceName})
       : isPrepared = false,
+        width = null,
+        height = null,
         _selectionIdentity = Object();
 
   SelectedImage.fromPayload({required OcrImagePayload payload, this.sourceName})
       : bytes = payload.bytes,
         format = payload.format,
         isPrepared = true,
+        width = payload.width,
+        height = payload.height,
         _selectionIdentity = Object();
 
   SelectedImage._edited(
@@ -51,6 +63,8 @@ class SelectedImage {
   )   : bytes = payload.bytes,
         format = payload.format,
         isPrepared = true,
+        width = payload.width,
+        height = payload.height,
         _selectionIdentity = selectionIdentity;
 
   /// True when [other] is the same selected image, even after an edit replaces

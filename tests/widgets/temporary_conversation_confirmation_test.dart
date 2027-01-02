@@ -59,6 +59,8 @@ void main() {
 
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
+      // The explanation now describes the deferred countdown and selected
+      // duration instead of a fixed one-hour deletion window.
       expect(find.textContaining('selected duration'), findsOneWidget);
       expect(find.textContaining('countdown starts only after you leave'),
           findsOneWidget);

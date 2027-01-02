@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/l10n/app_localizations.dart';
@@ -9,6 +10,7 @@ import 'package:stroom/pages/unified_task_list_page.dart';
 import 'package:stroom/providers/background_task_provider.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/providers/task_provider.dart';
+import 'package:visibility_detector/visibility_detector.dart';
 
 // =============================================================================
 // Task creation helpers (same pattern as unified_task_list_test.dart)
@@ -118,6 +120,10 @@ Future<void> pumpTaskListPage(
 // Tests
 // =============================================================================
 void main() {
+  setUpAll(() {
+    VisibilityDetectorController.instance.updateInterval = Duration.zero;
+  });
+
   group('UnifiedTaskListPage - Tabs', () {
     testWidgets('narrow enlarged tabs scroll to the final filter',
         (tester) async {
@@ -136,14 +142,12 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets(
-        'tab icons and labels fit and remain reachable at large text scale',
+    testWidgets('tab labels stay accessible and reachable at large text scale',
         (tester) async {
       tester.view.physicalSize = const Size(1200, 1600);
       tester.view.devicePixelRatio = 2;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
-
       await pumpTaskListPage(tester);
       expect(tester.getSize(find.byType(TabBar)).height, 48);
 
@@ -152,35 +156,33 @@ void main() {
       final tabBar = find.byType(TabBar);
       final tabBarRect = tester.getRect(tabBar);
       const labels = ['全部', '进行中', '已完成', '失败', '已停止'];
-      const icons = [
-        Icons.list,
-        Icons.play_circle_outline,
-        Icons.check_circle_outline,
-        Icons.error_outline,
-        Icons.stop_circle_outlined,
-      ];
 
       expect(tabBarRect.height, greaterThan(48));
+      expect(
+        find.descendant(of: tabBar, matching: find.byType(Icon)),
+        findsNothing,
+      );
       for (var i = 0; i < labels.length; i++) {
         final label = find.descendant(
           of: tabBar,
           matching: find.text(labels[i]),
         );
-        final icon = find.descendant(
-          of: tabBar,
-          matching: find.byWidgetPredicate(
-            (widget) => widget is Icon && widget.icon == icons[i],
-          ),
-        );
         expect(label, findsOneWidget);
-        expect(icon, findsOneWidget);
-        expect(tabBarRect.contains(tester.getRect(label).topLeft), isTrue);
-        expect(tabBarRect.contains(tester.getRect(label).bottomRight), isTrue);
-        expect(tabBarRect.contains(tester.getRect(icon).topLeft), isTrue);
-        expect(tabBarRect.contains(tester.getRect(icon).bottomRight), isTrue);
+        expect(
+          tester.getSemantics(label).getSemanticsData().label,
+          contains(labels[i]),
+        );
+        expect(
+          tester.renderObject<RenderParagraph>(label).didExceedMaxLines,
+          isFalse,
+        );
 
+        await tester.ensureVisible(label);
+        await tester.pumpAndSettle();
+        expect(label.hitTestable(), findsOneWidget);
         await tester.tap(label);
         await tester.pumpAndSettle();
+        expect(tester.widget<TabBar>(tabBar).controller!.index, i);
         expect(tester.takeException(), isNull);
       }
     });

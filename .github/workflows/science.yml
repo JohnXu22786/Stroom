@@ -12,6 +12,8 @@ on:
       - 'linux/CMakeLists.txt'
       - 'linux/runner/CMakeLists.txt'
       - 'linux/science/**'
+      - 'macos/Runner/DebugProfile.entitlements'
+      - 'macos/Runner/Release.entitlements'
       - 'tools/science/**'
       - 'web/index.html'
   workflow_dispatch:
@@ -60,9 +62,41 @@ jobs:
           sudo apt-get install -y xvfb clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libmpv-dev libayatana-appindicator3-dev libsecret-1-dev librsvg2-dev libseccomp-dev zlib1g-dev libxi-dev python3-pil
           xvfb-run -a flutter test --no-pub -d linux integration_test/science_offline_test.dart
           /usr/bin/python3 tools/science/linux_test.py build/linux/x64/debug/bundle/lib/stroom_science
-      - name: Test WebView2 or WKWebView
-        if: matrix.target == 'windows' || matrix.target == 'macos'
-        run: flutter test --no-pub -d ${{ matrix.target }} integration_test/science_offline_test.dart
+      - name: Test WebView2 on Windows
+        if: matrix.target == 'windows'
+        run: flutter test --no-pub -d windows integration_test/science_offline_test.dart
+      - name: Test WKWebView on macOS
+        if: matrix.target == 'macos'
+        env:
+          # Flutter only disables macOS app sandboxing for CI runs when
+          # `--ci` or LUCI_CI=True is set; GitHub runners cannot answer the
+          # sandbox consent prompt, so the app exits before attaching.
+          LUCI_CI: "True"
+        run: |
+          flutter build macos --debug --no-pub --dart-define=SCIENCE_REPORT=true -t integration_test/science_offline_test.dart
+          app=build/macos/Build/Products/Debug/stroom.app
+          exe="$app/Contents/MacOS/$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$app/Contents/Info.plist")"
+          report="$RUNNER_TEMP/science-result"
+          rm -f "$report"
+          TMPDIR="$RUNNER_TEMP" "$exe" > "$RUNNER_TEMP/macos-app.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for attempt in {1..90}; do
+            test -s "$report" && break
+            kill -0 "$pid" 2>/dev/null || break
+            sleep 2
+          done
+          kill "$pid" 2>/dev/null || true
+          wait "$pid" 2>/dev/null || true
+          trap - EXIT
+          cat "$RUNNER_TEMP/macos-app.log"
+          if test -s "$report"; then
+            cat "$report"
+            grep -qx passed "$report"
+          else
+            echo "macOS app produced no science-result"
+            exit 1
+          fi
       - name: Test iOS WKWebView
         if: matrix.target == 'ios'
         run: |

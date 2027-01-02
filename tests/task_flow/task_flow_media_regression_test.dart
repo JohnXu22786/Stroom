@@ -61,7 +61,6 @@ class _Manager extends ChatStreamManager {
 
   @override
   Future<StreamResult> startStreaming({
-    String? selectedAccountId,
     required String text,
     required String convId,
     required List<ChatMessage> history,
@@ -80,6 +79,8 @@ class _Manager extends ChatStreamManager {
     Assistant? assistant,
     Map<String, String>? customParamValues,
     ProviderEntriesState? entriesStateOverride,
+    String? selectedAccountId,
+    bool userInitiated = false,
   }) async {
     starts++;
     onStart?.call();
@@ -334,6 +335,7 @@ void main() {
     late String taskId;
     when(() => notifier.addTask(any(), any(),
             taskId: any(named: 'taskId'),
+            flowExecutionId: any(named: 'flowExecutionId'),
             flowManagedSelection: any(named: 'flowManagedSelection')))
         .thenAnswer((invocation) {
       taskId = invocation.namedArguments[#taskId] as String;

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/models/mcp.dart';
@@ -402,6 +403,46 @@ void main() {
   });
 
   group('McpClient streamable HTTP 传输', () {
+    test('failed connection logs no MCP name, URL, or credential', () async {
+      const nameCanary = 'mcp-name-secret-canary';
+      const urlCanary = 'mcp-url-secret-canary';
+      const keyCanary = 'mcp-key-secret-canary';
+      final fake = FakeRemoteMcp(name: nameCanary)
+        ..streamable = false
+        ..legacy = false;
+      final client = McpClient(
+        config: McpServerConfig.sse(
+          name: nameCanary,
+          url: 'https://example.com/$urlCanary',
+          apiKey: keyCanary,
+        ),
+        postLines: fake.postLines,
+        sseConnectFn: fake.sseConnect,
+        ssePostFn: fake.ssePost,
+      );
+      addTearDown(() {
+        client.dispose();
+        fake.dispose();
+      });
+
+      final lines = <String>[];
+      final previousDebugPrint = debugPrint;
+      debugPrint = (message, {wrapWidth}) => lines.add(message ?? '');
+      try {
+        expect(await client.connect(), isFalse);
+        await Future<void>.delayed(Duration.zero);
+      } finally {
+        debugPrint = previousDebugPrint;
+      }
+
+      final output = lines.join('\n');
+      expect(output, contains('module=mcp'));
+      expect(output, contains('result=failure'));
+      expect(output, isNot(contains(nameCanary)));
+      expect(output, isNot(contains(urlCanary)));
+      expect(output, isNot(contains(keyCanary)));
+    });
+
     test('streamable HTTP POST 连接成功并发现/调用工具（Exa/Tavily 场景）', () async {
       final fake = FakeRemoteMcp(name: 'Exa');
       final client = McpClient(
@@ -557,12 +598,23 @@ void main() {
       });
 
       await client.connect();
-      final result = await client.callTool(
-        'search',
-        {'q': 'x'},
-        locale: const Locale('zh', 'CN'),
-      );
+      final lines = <String>[];
+      final previousDebugPrint = debugPrint;
+      debugPrint = (message, {wrapWidth}) => lines.add(message ?? '');
+      late final String result;
+      try {
+        result = await client.callTool(
+          'search',
+          {'q': 'x'},
+          locale: const Locale('zh', 'CN'),
+        );
+      } finally {
+        debugPrint = previousDebugPrint;
+      }
       expect(result, '错误：tool reported failure');
+      final operationLines = lines.where((line) => line.contains('Operation'));
+      expect(operationLines, hasLength(2));
+      expect(operationLines.last, contains('result=failure'));
     });
 
     test('streamable POST 失败(405)时回退 legacy SSE GET 连接', () async {

@@ -206,9 +206,20 @@ void main() {
       await tester.pump();
       expect(find.textContaining(savedPrefix), findsOneWidget);
       expect(find.textContaining(outputPath), findsOneWidget);
-
-      ScaffoldMessenger.of(navigatorKey.currentContext!).clearSnackBars();
-      await tester.pump();
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('island-feedback-surface')),
+          matching: find.textContaining(savedPrefix),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byType(SnackBar), findsNothing);
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(
+        find.byKey(const ValueKey('island-feedback-close')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining(savedPrefix), findsNothing);
       pickerFailure =
           PlatformException(code: 'test', message: 'export picker detail');
       expect(
@@ -223,6 +234,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining(failedPrefix), findsOneWidget);
       expect(find.textContaining('export picker detail'), findsOneWidget);
+      expect(find.textContaining(savedPrefix), findsNothing);
+      expect(find.byType(SnackBar), findsNothing);
       expect(tester.widget<AlertDialog>(find.byType(AlertDialog)).scrollable,
           isTrue);
       await tester.tap(find.descendant(

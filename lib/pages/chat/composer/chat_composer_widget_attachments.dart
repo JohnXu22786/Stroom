@@ -47,23 +47,35 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        StroomFeedback.show(context,
             content: Text(
               AppLocalizations.of(context)!
                   .chatAttachmentImportFailed(e.toString()),
             ),
-            duration: const Duration(seconds: 2),
-          ),
-        );
+            kind: IslandFeedbackKind.error);
       }
     }
   }
 
-  Future<void> _pickFromCamera() async {
-    final origin = _capturePendingAttachmentOrigin();
+  void _cancelCameraPreview() {
     setState(() {
       _cameraCapturePreviewMotionKey = null;
+      _cameraCapturePreview = null;
+      _cameraCapturePreviewSaving = false;
+    });
+  }
+
+  Future<void> _pickFromCamera() async {
+    final origin = _capturePendingAttachmentOrigin();
+    if (_cameraCaptureActive) return;
+    _cameraCaptureActive = true;
+    final key = 'camera_capture_preview_item_${UniqueKey()}';
+    bool active() =>
+        mounted &&
+        _cameraCapturePreviewMotionKey == key &&
+        _capturePendingAttachmentOrigin() == origin;
+    setState(() {
+      _cameraCapturePreviewMotionKey = key;
       _cameraCapturePreviewSaving = false;
     });
     final restoreFocus = _focusNode.hasFocus;
@@ -76,17 +88,16 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
               context,
               systemPicker: () => picker.pickImage(source: ImageSource.camera),
               originKey: _cameraOriginKey,
+              isCaptureCurrent: active,
               captureDestinationKey: _cameraPreviewDestinationKey,
               onCapturedPreview: (bytes) async {
-                if (!mounted) return;
+                if (!mounted || !active()) return;
                 setState(() {
                   _cameraCapturePreview = bytes;
                   _cameraCapturePreviewSaving = false;
-                  _cameraCapturePreviewMotionKey =
-                      'camera_capture_preview_item_${UniqueKey()}';
                 });
                 await WidgetsBinding.instance.endOfFrame;
-                if (!mounted) return;
+                if (!mounted || !active()) return;
                 final destination = _cameraPreviewDestinationKey.currentContext;
                 if (destination != null && destination.mounted) {
                   await Scrollable.ensureVisible(
@@ -100,11 +111,11 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
                 }
               },
               onCapturedPreviewLanded: () {
-                if (!mounted) return;
+                if (!mounted || !active()) return;
                 setState(() => _cameraCapturePreviewSaving = true);
               },
               onCapturedPreviewUpdated: (bytes) async {
-                if (!mounted) return;
+                if (!mounted || !active()) return;
                 setState(() {
                   _cameraCapturePreview = bytes;
                   _cameraCapturePreviewSaving = true;
@@ -115,7 +126,9 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
             );
       if (file == null) return;
       try {
+        if (!mounted || !active()) return;
         final bytes = await file.readAsBytes();
+        if (!mounted || !active()) return;
         await _addPendingAttachment(
           _cameraCaptureFileName(file),
           bytes,
@@ -132,19 +145,17 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        StroomFeedback.show(context,
             content: Text(
               AppLocalizations.of(context)!
                   .chatAttachmentCameraFailed(e.toString()),
             ),
-            duration: const Duration(seconds: 2),
-          ),
-        );
+            kind: IslandFeedbackKind.error);
       }
     } finally {
-      if (mounted && restoreFocus) _focusNode.requestFocus();
-      if (mounted && _cameraCapturePreview != null) {
+      _cameraCaptureActive = false;
+      if (active() && restoreFocus) _focusNode.requestFocus();
+      if (active() && _cameraCapturePreview != null) {
         setState(() {
           _cameraCapturePreview = null;
           _cameraCapturePreviewSaving = false;
@@ -183,17 +194,14 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
         final platform = kIsWeb
             ? l10n.chatAttachmentWebPlatform
             : l10n.chatAttachmentCurrentPlatform;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        StroomFeedback.show(context,
             content: Text(
               l10n.chatAttachmentGalleryUnsupportedPlatform(
                 platform,
                 e.toString(),
               ),
             ),
-            duration: const Duration(seconds: 3),
-          ),
-        );
+            kind: IslandFeedbackKind.warning);
       }
     } catch (e) {
       if (mounted) {
@@ -215,14 +223,11 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
         } else {
           userHint = l10n.chatAttachmentGalleryFallbackHint;
         }
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        StroomFeedback.show(context,
             content: Text(
               l10n.chatAttachmentImageImportFailed(e.toString(), userHint),
             ),
-            duration: const Duration(seconds: 3),
-          ),
-        );
+            kind: IslandFeedbackKind.error);
       }
     }
   }
@@ -250,17 +255,14 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
         final platform = kIsWeb
             ? l10n.chatAttachmentWebPlatform
             : l10n.chatAttachmentCurrentPlatform;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        StroomFeedback.show(context,
             content: Text(
               l10n.chatAttachmentFileUnsupportedPlatform(
                 platform,
                 e.toString(),
               ),
             ),
-            duration: const Duration(seconds: 3),
-          ),
-        );
+            kind: IslandFeedbackKind.warning);
       }
     } catch (e) {
       if (mounted) {
@@ -281,14 +283,11 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
         } else {
           userHint = l10n.chatAttachmentFileFallbackHint;
         }
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        StroomFeedback.show(context,
             content: Text(
               l10n.chatAttachmentFileImportFailed(e.toString(), userHint),
             ),
-            duration: const Duration(seconds: 3),
-          ),
-        );
+            kind: IslandFeedbackKind.error);
       }
     }
   }
@@ -468,24 +467,11 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
     // 附件变化触发草稿保存（文字未变时原有 skip 逻辑靠签名识别）
     if (scheduleDraftSave) _scheduleDraftSave();
     if (mounted) {
-      if (showImportedSnackBar) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!.chatAttachmentImported(fileName),
-            ),
-            behavior: SnackBarBehavior.floating,
-            margin: EdgeInsets.only(
-              top: 8,
-              left: 16,
-              right: 16,
-              bottom: MediaQuery.of(context).padding.top + 48,
-            ),
-            duration: const Duration(seconds: 2),
-            dismissDirection: DismissDirection.up,
+      StroomFeedback.show(context,
+          content: Text(
+            AppLocalizations.of(context)!.chatAttachmentImported(fileName),
           ),
-        );
-      }
+          kind: IslandFeedbackKind.success);
     }
   }
 
@@ -1026,15 +1012,12 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
     } catch (e) {
       debugPrint('[ChatComposer] _updatePendingAttachmentAfterEdit error: $e');
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        StroomFeedback.show(context,
             content: Text(
               AppLocalizations.of(context)!
                   .chatAttachmentEditedImageSaveFailed(e.toString()),
             ),
-            duration: Duration(seconds: 2),
-          ),
-        );
+            kind: IslandFeedbackKind.error);
       }
     }
   }

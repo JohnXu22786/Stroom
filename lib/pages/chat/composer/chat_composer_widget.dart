@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:flutter/foundation.dart'
     show kIsWeb, listEquals, visibleForTesting;
@@ -312,6 +313,8 @@ class ChatComposerWidget extends ConsumerStatefulWidget {
   final ValueChanged<List<String>>? onModelIdentitiesReordered;
   final List<ReasoningParam> reasoningParams;
   final List<CustomParam> customParams;
+  final Map<String, String>? resolvedCustomSelections;
+  final void Function(String, Map<String, dynamic>)? onParameterEdit;
 
   // ── Edit mode support ──
   /// When non-null, the composer enters edit mode for the given message.
@@ -397,6 +400,8 @@ class ChatComposerWidget extends ConsumerStatefulWidget {
     this.onModelIdentitiesReordered,
     this.reasoningParams = const [],
     this.customParams = const [],
+    this.resolvedCustomSelections,
+    this.onParameterEdit,
     this.editingMessageId,
     this.editingMessageText,
     this.editingMessageAttachments,
@@ -474,6 +479,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
   final _cameraPreviewDestinationKey = GlobalKey(
     debugLabel: 'chat camera preview destination',
   );
+  bool _cameraCaptureActive = false;
   Uint8List? _cameraCapturePreview;
   bool _cameraCapturePreviewSaving = false;
   String? _cameraCapturePreviewMotionKey;
@@ -2492,6 +2498,8 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
       // import finishes.
       if (oldWidget.editingMessageId != null) {
         _pendingAttachmentDraftGeneration++;
+        _cameraCapturePreview = null;
+        _cameraCapturePreviewSaving = false;
         _cameraPreviewAttachmentKeys.clear();
         _pendingAttachmentImports.clear();
         _savingImages.clear();
@@ -2856,12 +2864,8 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
                           constraints.maxWidth < 360 ? 8 : 12,
                           8,
                         ),
-                        padding: expanded
-                            ? EdgeInsets.all(shortHeightViewport ? 4 : 6)
-                            : const EdgeInsets.symmetric(
-                                horizontal: 4,
-                                vertical: 2,
-                              ),
+                        // The 0.5 dp border completes the 4 dp inset.
+                        padding: const EdgeInsets.all(3.5),
                         decoration: BoxDecoration(
                           color: cs.brightness == Brightness.light
                               ? cs.surfaceContainerLowest

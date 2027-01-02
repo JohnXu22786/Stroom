@@ -1,14 +1,22 @@
+import 'dart:async';
+import 'package:stroom/feedback/stroom_feedback.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:visibility_detector/visibility_detector.dart';
+import 'package:stroom/widgets/island_feedback.dart';
 
 import '../l10n/app_localizations.dart';
 import '../catcatch/models/catcatch_task.dart' as catcatch;
 import '../catcatch/providers/catcatch_provider.dart';
 import '../providers/task_provider.dart';
 import '../providers/background_task_provider.dart';
+import '../providers/notification_provider.dart';
+import '../services/notification_service.dart';
 import '../task_flow/models/task_flow_execution.dart';
 import '../task_flow/providers/task_flow_execution_provider.dart';
 import '../task_flow/services/task_flow_execution_service.dart';
+import '../task_flow/services/flow_temporary_artifact_storage.dart';
 import 'unified_task_list/catcatch_task_card.dart';
 import 'unified_task_list/synthesis_task_card.dart';
 import 'unified_task_list/background_task_card.dart';
@@ -92,14 +100,22 @@ TaskTab _taskTab(UnifiedTaskItem item) {
 
 class _TabData {
   final String label;
-  final IconData icon;
-  const _TabData(this.label, this.icon);
+  const _TabData(this.label);
 }
 
 class UnifiedTaskListPage extends ConsumerStatefulWidget {
   final int initialTab;
+  final String? initialTaskId;
+  final NotificationSource? initialTaskSource;
+  final String? initialNotificationEventId;
 
-  const UnifiedTaskListPage({super.key, this.initialTab = 0});
+  const UnifiedTaskListPage({
+    super.key,
+    this.initialTab = 0,
+    this.initialTaskId,
+    this.initialTaskSource,
+    this.initialNotificationEventId,
+  });
 
   @override
   ConsumerState<UnifiedTaskListPage> createState() =>
@@ -126,6 +142,67 @@ class CatCatchTaskGroupCard extends ConsumerStatefulWidget {
 
 class _CatCatchTaskGroupCardState extends ConsumerState<CatCatchTaskGroupCard> {
   bool _expanded = true;
+  double _visibleFraction = 0;
+  final Key _visibilityKey = UniqueKey();
+  late ProviderContainer _providerContainer;
+
+  void _scheduleVisibilitySync() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _syncTaskResultVisibility();
+    });
+  }
+
+  void _syncTaskResultVisibility() {
+    final task = widget.task;
+    final terminal = task.status == catcatch.TaskStatus.completed ||
+        task.status == catcatch.TaskStatus.failed;
+    final visible = terminal && _expanded && _visibleFraction > 0;
+    final becameVisible = setTaskResultVisibility(
+      _providerContainer,
+      NotificationSource.catCatch,
+      task.id,
+      visible: visible,
+    );
+    if (becameVisible) {
+      markTaskNotificationsRead(
+        _providerContainer,
+        NotificationSource.catCatch,
+        task.id,
+      );
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _providerContainer = ProviderScope.containerOf(context, listen: false);
+    _scheduleVisibilitySync();
+  }
+
+  @override
+  void didUpdateWidget(covariant CatCatchTaskGroupCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _scheduleVisibilitySync();
+  }
+
+  @override
+  void dispose() {
+    final container = _providerContainer;
+    final taskId = widget.task.id;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      try {
+        setTaskResultVisibility(
+          container,
+          NotificationSource.catCatch,
+          taskId,
+          visible: false,
+        );
+      } catch (_) {
+        // The provider scope may end with the group card's frame.
+      }
+    });
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -141,82 +218,99 @@ class _CatCatchTaskGroupCardState extends ConsumerState<CatCatchTaskGroupCard> {
     final completed = children
         .where((child) => child.status == catcatch.TaskStatus.completed)
         .length;
-    final failures =
-        children.where((child) => child.status == catcatch.TaskStatus.failed);
+    final failures = children.where(
+      (child) => child.status == catcatch.TaskStatus.failed,
+    );
     // The provider's group error is just a count, localized in metadata below.
     final error = failures
         .where((child) => child.error?.trim().isNotEmpty ?? false)
         .firstOrNull
         ?.error;
-    return TaskSummary(
-      title: task.title,
-      category: strings.unifiedTaskGroupTag,
-      categoryIcon: Icons.folder_copy,
-      state: TaskStateStyle.forDownload(task),
-      status: _statusLabel(task.status, strings),
-      createdAt: task.createdAt,
-      now: widget.now,
-      expanded: _expanded,
-      isUnread: widget.isUnread,
-      onToggle: () => setState(() => _expanded = !_expanded),
-      progress: children.isEmpty ? null : completed / children.length,
-      progressLabel: '$completed / ${children.length}',
-      metadata: failures.isEmpty
-          ? null
-          : strings.taskFlowCardCountLabel(
-              failures.length, strings.taskFlowCardFailedLabel),
-      error: error,
-      children: [
-        if (_expanded) ...[
-          const Divider(height: 1, indent: 12, endIndent: 12),
-          for (var i = 0; i < children.length; i++)
-            _CatCatchGroupChildTaskRow(index: i + 1, task: children[i]),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Wrap(
-              alignment: WrapAlignment.end,
-              children: [
-                if (widget.task.status == catcatch.TaskStatus.running)
+    return VisibilityDetector(
+      key: _visibilityKey,
+      onVisibilityChanged: (info) {
+        if (!mounted) return;
+        _visibleFraction = info.visibleFraction;
+        _syncTaskResultVisibility();
+      },
+      child: TaskSummary(
+        title: task.title,
+        category: strings.unifiedTaskGroupTag,
+        categoryIcon: Icons.folder_copy,
+        state: TaskStateStyle.forDownload(task),
+        status: _statusLabel(task.status, strings),
+        createdAt: task.createdAt,
+        now: widget.now,
+        expanded: _expanded,
+        isUnread: widget.isUnread,
+        onToggle: () {
+          setState(() => _expanded = !_expanded);
+          _scheduleVisibilitySync();
+        },
+        progress: children.isEmpty ? null : completed / children.length,
+        progressLabel: '$completed / ${children.length}',
+        metadata: failures.isEmpty
+            ? null
+            : strings.taskFlowCardCountLabel(
+                failures.length,
+                strings.taskFlowCardFailedLabel,
+              ),
+        error: error,
+        children: [
+          if (_expanded) ...[
+            const Divider(height: 1, indent: 12, endIndent: 12),
+            for (var i = 0; i < children.length; i++)
+              _CatCatchGroupChildTaskRow(index: i + 1, task: children[i]),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Wrap(
+                alignment: WrapAlignment.end,
+                children: [
+                  if (widget.task.status == catcatch.TaskStatus.running)
+                    TextButton.icon(
+                      onPressed: () => ref
+                          .read(catcatchTasksProvider.notifier)
+                          .pauseTaskGroup(widget.task.id),
+                      style: TextButton.styleFrom(
+                        foregroundColor: TaskStateStyle.paused.color(
+                          colorScheme,
+                        ),
+                      ),
+                      icon: const Icon(Icons.pause),
+                      label: Text(strings.catcatchPauseDownload),
+                    ),
+                  if (widget.task.status == catcatch.TaskStatus.paused)
+                    TextButton.icon(
+                      onPressed: () => ref
+                          .read(catcatchTasksProvider.notifier)
+                          .resumeTaskGroup(widget.task.id),
+                      icon: const Icon(Icons.play_arrow),
+                      label: Text(strings.catcatchResumeDownload),
+                    ),
+                  if (widget.task.status == catcatch.TaskStatus.failed)
+                    TextButton.icon(
+                      onPressed: () => ref
+                          .read(catcatchTasksProvider.notifier)
+                          .retryFailedGroupTasks(widget.task.id),
+                      icon: const Icon(Icons.refresh),
+                      label: Text(strings.unifiedTaskRetry),
+                    ),
                   TextButton.icon(
                     onPressed: () => ref
                         .read(catcatchTasksProvider.notifier)
-                        .pauseTaskGroup(widget.task.id),
+                        .removeTaskGroup(widget.task.id),
                     style: TextButton.styleFrom(
-                        foregroundColor:
-                            TaskStateStyle.paused.color(colorScheme)),
-                    icon: const Icon(Icons.pause),
-                    label: Text(strings.catcatchPauseDownload),
+                      foregroundColor: colorScheme.error,
+                    ),
+                    icon: const Icon(Icons.delete_outline),
+                    label: Text(strings.unifiedTaskDelete),
                   ),
-                if (widget.task.status == catcatch.TaskStatus.paused)
-                  TextButton.icon(
-                    onPressed: () => ref
-                        .read(catcatchTasksProvider.notifier)
-                        .resumeTaskGroup(widget.task.id),
-                    icon: const Icon(Icons.play_arrow),
-                    label: Text(strings.catcatchResumeDownload),
-                  ),
-                if (widget.task.status == catcatch.TaskStatus.failed)
-                  TextButton.icon(
-                    onPressed: () => ref
-                        .read(catcatchTasksProvider.notifier)
-                        .retryFailedGroupTasks(widget.task.id),
-                    icon: const Icon(Icons.refresh),
-                    label: Text(strings.unifiedTaskRetry),
-                  ),
-                TextButton.icon(
-                  onPressed: () => ref
-                      .read(catcatchTasksProvider.notifier)
-                      .removeTaskGroup(widget.task.id),
-                  style:
-                      TextButton.styleFrom(foregroundColor: colorScheme.error),
-                  icon: const Icon(Icons.delete_outline),
-                  label: Text(strings.unifiedTaskDelete),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
+          ],
         ],
-      ],
+      ),
     );
   }
 
@@ -258,35 +352,46 @@ class _CatCatchGroupChildTaskRow extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(children: [
-            Icon(state.icon, color: color, size: 20),
-            const SizedBox(width: 8),
-            Expanded(
+          Row(
+            children: [
+              Icon(state.icon, color: color, size: 20),
+              const SizedBox(width: 8),
+              Expanded(
                 flex: 2,
                 child: ConstrainedText(
-                    '$index. ${task.title.isEmpty ? task.url : task.title}',
-                    maxLines: 2)),
-            const SizedBox(width: 8),
-            Flexible(
+                  '$index. ${task.title.isEmpty ? task.url : task.title}',
+                  maxLines: 2,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
                 child: Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: ConstrainedText(status,
-                        maxLines: 1,
-                        useNaturalWidthLayout: true,
-                        style: Theme.of(context)
-                            .textTheme
-                            .bodySmall
-                            ?.copyWith(color: color)))),
-          ]),
-          if (task.title.isNotEmpty)
-            Padding(
-                padding: const EdgeInsetsDirectional.only(start: 28),
-                child: ConstrainedText(task.url,
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: ConstrainedText(
+                    status,
                     maxLines: 1,
+                    useNaturalWidthLayout: true,
                     style: Theme.of(context)
                         .textTheme
                         .bodySmall
-                        ?.copyWith(color: colorScheme.onSurfaceVariant))),
+                        ?.copyWith(color: color),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (task.title.isNotEmpty)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(start: 28),
+              child: ConstrainedText(
+                task.url,
+                maxLines: 1,
+                style: Theme.of(context)
+                    .textTheme
+                    .bodySmall
+                    ?.copyWith(color: colorScheme.onSurfaceVariant),
+              ),
+            ),
           if (task.status == catcatch.TaskStatus.running)
             LinearProgressIndicator(value: task.progress / 100, color: color),
           if (task.status == catcatch.TaskStatus.running &&
@@ -305,7 +410,8 @@ class _CatCatchGroupChildTaskRow extends ConsumerWidget {
                         .read(catcatchTasksProvider.notifier)
                         .selectMedia(task.id, media),
                     style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 4)),
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                    ),
                     icon: const Icon(Icons.download),
                     label: Text('${media.name}.${media.ext}'),
                   ),
@@ -345,6 +451,149 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
   final Map<String, BackgroundTaskCardViewState> _backgroundCardViewStates = {};
   final Map<String, SynthesisTaskCardViewState> _synthesisCardViewStates = {};
   final Map<String, TaskFlowCardViewState> _taskFlowCardViewStates = {};
+  final GlobalKey _initialTaskRevealKey = GlobalKey();
+  final GlobalKey _initialFlowRevealKey = GlobalKey();
+  bool _initialTaskRevealScheduled = false;
+
+  bool _matchesInitialTask(UnifiedTaskItem item) {
+    final source = widget.initialTaskSource;
+    if (item.isTaskFlow) {
+      final execution = item.taskFlowExecution!;
+      final targetId = widget.initialTaskId;
+      if (targetId == null) return false;
+      if (execution.id == targetId &&
+          (source == null || source == NotificationSource.taskFlow)) {
+        return true;
+      }
+      if (source == null) {
+        return execution.subTasks.any(
+          (step) => flowSubTaskTaskIds(step).contains(targetId),
+        );
+      }
+      return switch (source) {
+        NotificationSource.catCatch => execution.subTasks.any(
+              (step) =>
+                  step.subTaskType == 'catcatch' &&
+                  flowSubTaskTaskIds(step).contains(targetId),
+            ) ||
+            ref.read(catcatchTasksProvider).any(
+                  (task) =>
+                      task.id == targetId &&
+                      task.metadata[flowTaskExecutionIdKey] == execution.id &&
+                      flowHasSingleMatchingStep(
+                        execution.subTasks,
+                        'catcatch',
+                        'catcatch',
+                      ),
+                ),
+        NotificationSource.backgroundTask ||
+        NotificationSource.synthesis =>
+          execution.subTasks.any(
+                (step) =>
+                    flowSubTaskTaskIds(step).contains(targetId) &&
+                    flowSubTaskMatchesType(
+                      step,
+                      source == NotificationSource.synthesis
+                          ? 'synthesis'
+                          : 'background',
+                    ),
+              ) ||
+              (source == NotificationSource.backgroundTask
+                  ? ref.read(backgroundTasksProvider).any(
+                        (task) =>
+                            task.id == targetId &&
+                            task.flowExecutionId == execution.id &&
+                            flowHasSingleMatchingStep(
+                              execution.subTasks,
+                              'background',
+                              task.type.name,
+                            ),
+                      )
+                  : ref.read(taskListProvider).any(
+                        (task) =>
+                            task.id == targetId &&
+                            task.customParams?[flowTaskExecutionIdKey] ==
+                                execution.id &&
+                            flowHasSingleMatchingStep(
+                              execution.subTasks,
+                              'synthesis',
+                              'tts',
+                            ),
+                      )),
+        _ => false,
+      };
+    }
+    if (widget.initialTaskId != item.id) return false;
+    if (source == null) return true;
+    return switch (source) {
+      NotificationSource.backgroundTask => item.isBackground,
+      NotificationSource.synthesis =>
+        !item.isBackground && !item.isCatCatch && !item.isTaskFlow,
+      NotificationSource.catCatch => item.isCatCatch,
+      NotificationSource.taskFlow => item.isTaskFlow,
+      _ => false,
+    };
+  }
+
+  FlowSubTask? _flowOwnerForTaskId(
+    Iterable<TaskFlowExecution> executions,
+    String taskId,
+    String taskType, {
+    String? parentExecutionId,
+    String? blockTypeKey,
+  }) {
+    for (final execution in executions) {
+      for (final step in execution.subTasks) {
+        if (flowSubTaskMatchesType(step, taskType) &&
+            flowSubTaskTaskIds(step).contains(taskId)) {
+          return step;
+        }
+      }
+      if (parentExecutionId == execution.id &&
+          blockTypeKey != null &&
+          flowHasSingleMatchingStep(
+            execution.subTasks,
+            taskType,
+            blockTypeKey,
+          )) {
+        return execution.subTasks.firstWhere(
+          (step) =>
+              flowSubTaskMatchesType(step, taskType) &&
+              step.blockTypeKey == blockTypeKey,
+        );
+      }
+    }
+    return null;
+  }
+
+  TaskStateStyle? _catCatchInputMode(catcatch.CatCatchTask task) {
+    if (task.metadata[catcatch.CatCatchTask.webViewRecoveryRequiredKey] ==
+        'true') {
+      return TaskStateStyle.waiting;
+    }
+    final state = TaskStateStyle.forDownload(task);
+    return state == TaskStateStyle.selecting ||
+            state == TaskStateStyle.confirming
+        ? state
+        : null;
+  }
+
+  bool _needsCatCatchInput(catcatch.CatCatchTask task) =>
+      _catCatchInputMode(task) != null;
+
+  bool _flowNeedsCatCatchInput(
+    TaskFlowExecution execution,
+    Iterable<catcatch.CatCatchTask> tasks,
+  ) {
+    final taskIds = flowOwnedTaskIds(
+      [execution],
+      'catcatch',
+      catCatchTasks: tasks,
+    );
+    return tasks.any(
+      (task) => taskIds.contains(task.id) && _needsCatCatchInput(task),
+    );
+  }
 
   String _clearErrorMessage(Object error, AppLocalizations strings) {
     if (error is StateError && error.message == '任务流取消后仍在运行') {
@@ -404,16 +653,28 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
                     : e.status == flowStatus),
           )
           .toList();
-      final nestedIds = {
-        for (final execution in executions)
-          for (final subTask in execution.subTasks) subTask.subTaskId,
-      };
+      final nestedCatCatchIds = flowOwnedTaskIds(
+        executions,
+        'catcatch',
+        catCatchTasks: ref.read(catcatchTasksProvider),
+      );
+      final nestedSynthesisIds = flowOwnedTaskIds(
+        executions,
+        'synthesis',
+        synthesisTasks: ref.read(taskListProvider),
+      );
+      final nestedBackgroundIds = flowOwnedTaskIds(
+        executions,
+        'background',
+        backgroundTasks: ref.read(backgroundTasksProvider),
+      );
       final catcatchIds = flowStatus == null
           ? ref
               .read(catcatchTasksProvider)
               .where(
                 (t) =>
-                    t.status.name == status.name && !nestedIds.contains(t.id),
+                    t.status.name == status.name &&
+                    !nestedCatCatchIds.contains(t.id),
               )
               .map((t) => t.id)
               .toList()
@@ -421,14 +682,19 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
       final synthesisIds = flowStatus == null
           ? ref
               .read(taskListProvider)
-              .where((t) => t.status == status && !nestedIds.contains(t.id))
+              .where(
+                (t) => t.status == status && !nestedSynthesisIds.contains(t.id),
+              )
               .map((t) => t.id)
               .toList()
           : <String>[];
       final backgroundIds = flowStatus == null
           ? ref
               .read(backgroundTasksProvider)
-              .where((t) => t.status == status && !nestedIds.contains(t.id))
+              .where(
+                (t) =>
+                    t.status == status && !nestedBackgroundIds.contains(t.id),
+              )
               .map((t) => t.id)
               .toList()
           : <String>[];
@@ -482,15 +748,13 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
       }
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        StroomFeedback.show(context,
             content: Text(
               AppLocalizations.of(context)!.unifiedTaskListClearIncomplete(
                 _clearErrorMessage(error, AppLocalizations.of(context)!),
               ),
             ),
-          ),
-        );
+            kind: IslandFeedbackKind.error);
       }
     }
   }
@@ -516,13 +780,13 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
       }
     }
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
+      StroomFeedback.show(context,
           content: Text(
             strings.unifiedTaskListBulkRetryResult(succeeded, failed),
           ),
-        ),
-      );
+          kind: failed > 0
+              ? IslandFeedbackKind.warning
+              : IslandFeedbackKind.success);
     }
   }
 
@@ -537,6 +801,31 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
         if (task.status == catcatch.TaskStatus.running &&
             previousStatuses[task.id] != catcatch.TaskStatus.running) {
           _catCatchCardViewStates[task.id]?.expanded = true;
+        }
+        final previousTask = (previous ?? <catcatch.CatCatchTask>[])
+            .where((candidate) => candidate.id == task.id)
+            .firstOrNull;
+        final inputMode = _catCatchInputMode(task);
+        if (inputMode != null &&
+            (previousTask == null ||
+                _catCatchInputMode(previousTask) != inputMode)) {
+          _catCatchCardViewStates[task.id]?.expanded = true;
+          for (final execution in ref.read(taskFlowExecutionsProvider)) {
+            if (flowOwnedTaskIds(
+              [execution],
+              'catcatch',
+              catCatchTasks: [task],
+            ).contains(task.id)) {
+              final flowViewState = _taskFlowCardViewStates[execution.id];
+              if (flowViewState != null) {
+                flowViewState.expanded = true;
+                final childViewState = flowViewState.catCatchCardViewStates
+                    .putIfAbsent(task.id, CatCatchTaskCardViewState.new);
+                childViewState.initialized = true;
+                childViewState.expanded = true;
+              }
+            }
+          }
         }
       }
       final taskIds = tasks.map((task) => task.id).toSet();
@@ -596,11 +885,11 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
     });
     final strings = AppLocalizations.of(context)!;
     final taskTabData = [
-      _TabData(strings.unifiedTaskListTabAll, Icons.list),
-      _TabData(strings.unifiedTaskListTabInProgress, Icons.play_circle_outline),
-      _TabData(strings.unifiedTaskListTabCompleted, Icons.check_circle_outline),
-      _TabData(strings.unifiedTaskListTabFailed, Icons.error_outline),
-      _TabData(strings.unifiedTaskListTabStopped, Icons.stop_circle_outlined),
+      _TabData(strings.unifiedTaskListTabAll),
+      _TabData(strings.unifiedTaskListTabInProgress),
+      _TabData(strings.unifiedTaskListTabCompleted),
+      _TabData(strings.unifiedTaskListTabFailed),
+      _TabData(strings.unifiedTaskListTabStopped),
     ];
     final theme = Theme.of(context);
     final tabBarTheme = TabBarTheme.of(context);
@@ -615,8 +904,9 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
     final textDirection = Directionality.of(context);
     var tabHeight = 46.0;
     var tabWidth = 0.0;
+    var widestTab = 64.0;
     for (final tab in taskTabData) {
-      var width = 40.0;
+      var width = 0.0;
       for (final style in labelStyles) {
         final painter = TextPainter(
           text: TextSpan(text: tab.label, style: style),
@@ -629,15 +919,20 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
         if (height > tabHeight) tabHeight = height;
         painter.dispose();
       }
-      tabWidth += width + 8;
+      final requiredWidth = width + 24;
+      if (requiredWidth > widestTab) widestTab = requiredWidth;
+      tabWidth += requiredWidth > 64 ? requiredWidth : 64;
     }
-    final scrollTabs = tabWidth > MediaQuery.sizeOf(context).width;
+    final viewportWidth = MediaQuery.sizeOf(context).width;
+    final scrollTabs = tabWidth > viewportWidth ||
+        widestTab > viewportWidth / taskTabData.length;
     final tabBarHeight = tabHeight + 2;
     final catcatchTasks = ref.watch(catcatchTasksProvider);
     final synthesisTasks = ref.watch(taskListProvider);
     final backgroundTasks = ref.watch(backgroundTasksProvider);
     final taskFlowExecutions = ref.watch(taskFlowExecutionsProvider);
     final restoreStatus = ref.watch(taskFlowExecutionRestoreStatusProvider);
+    final unreadNotificationCount = ref.watch(notificationInboxProvider).length;
 
     final allTasks = <UnifiedTaskItem>[
       for (final t in catcatchTasks)
@@ -673,19 +968,39 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
         ),
     ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
-    // Filter out tasks that are already nested inside a task flow execution.
-    // These tasks were created by the flow and should only be visible when
-    // expanding the flow card, not as independent top-level items.
-    final flowSubTaskIds = <String>{
-      for (final exec in taskFlowExecutions)
-        for (final st in exec.subTasks) st.subTaskId,
-    };
+    // Keep flow-owned tasks inside their parent, matching IDs by task type.
+    final flowCatCatchIds = flowOwnedTaskIds(
+      taskFlowExecutions,
+      'catcatch',
+      catCatchTasks: catcatchTasks,
+    );
+    final flowBackgroundIds = flowOwnedTaskIds(
+      taskFlowExecutions,
+      'background',
+      backgroundTasks: backgroundTasks,
+    );
+    final flowSynthesisIds = flowOwnedTaskIds(
+      taskFlowExecutions,
+      'synthesis',
+      synthesisTasks: synthesisTasks,
+    );
     final filteredByFlow = allTasks.where((item) {
       if (item.isTaskFlow) return true; // always show flow cards
-      if (item.isCatCatch && item.catCatchTask!.groupParentId != null) {
+      if (item.isCatCatch && item.catCatchTask!.groupParentId != null)
+        return false;
+      final isFlowOwned = item.isCatCatch
+          ? flowCatCatchIds.contains(item.id)
+          : item.isBackground
+              ? flowBackgroundIds.contains(item.id)
+              : flowSynthesisIds.contains(item.id);
+      if (isFlowOwned) {
         return false;
       }
-      return !flowSubTaskIds.contains(item.id);
+      if (_matchesInitialTask(item)) return true;
+      if (widget.initialTaskSource != null && item.id == widget.initialTaskId) {
+        return false;
+      }
+      return true;
     }).toList();
 
     // Filter tasks based on selected tab
@@ -712,8 +1027,6 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
               for (final tab in taskTabData)
                 Tab(
                   height: tabHeight,
-                  iconMargin: const EdgeInsets.only(bottom: 2),
-                  icon: Icon(tab.icon, size: 18),
                   child: ConstrainedText(
                     tab.label,
                     maxLines: 1,
@@ -724,6 +1037,25 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
           ),
         ),
         actions: [
+          IconButton(
+            tooltip: strings.notificationInboxHeading,
+            onPressed: unreadNotificationCount == 0
+                ? null
+                : () {
+                    ref
+                        .read(notificationBannerRequestProvider.notifier)
+                        .state++;
+                  },
+            icon: Badge(
+              isLabelVisible: unreadNotificationCount > 0,
+              label: Text(
+                unreadNotificationCount > 99
+                    ? '99+'
+                    : '$unreadNotificationCount',
+              ),
+              child: const Icon(Icons.notifications_outlined),
+            ),
+          ),
           Theme(
             data: Theme.of(context).copyWith(
               dividerColor: Theme.of(context).colorScheme.outlineVariant,
@@ -1033,15 +1365,13 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
                               }
                             } catch (error) {
                               if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
+                                StroomFeedback.show(context,
                                     content: Text(
                                       strings.unifiedTaskListClearIncomplete(
                                         _clearErrorMessage(error, strings),
                                       ),
                                     ),
-                                  ),
-                                );
+                                    kind: IslandFeedbackKind.error);
                               }
                             }
                           },
@@ -1176,13 +1506,14 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
       body: restoreStatus != FlowExecutionRestoreStatus.ready
           ? Center(
               child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(16),
-                  child: Text(
-                    restoreStatus == FlowExecutionRestoreStatus.restoring
-                        ? strings.unifiedTaskListRestoreInProgress
-                        : strings.unifiedTaskListRestoreFailed,
-                    textAlign: TextAlign.center,
-                  )),
+                padding: const EdgeInsets.all(16),
+                child: Text(
+                  restoreStatus == FlowExecutionRestoreStatus.restoring
+                      ? strings.unifiedTaskListRestoreInProgress
+                      : strings.unifiedTaskListRestoreFailed,
+                  textAlign: TextAlign.center,
+                ),
+              ),
             )
           : Column(
               children: [
@@ -1204,32 +1535,48 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
     List<UnifiedTaskItem> allTasks,
     int tabIndex,
   ) {
-    if (tabIndex == 0) return allTasks; // 全部 — no filter
+    final targetIndex = allTasks.indexWhere(_matchesInitialTask);
+    final target = targetIndex < 0 ? null : allTasks[targetIndex];
+    if (tabIndex == 0) {
+      if (targetIndex <= 0) return allTasks;
+      return [
+        allTasks[targetIndex],
+        ...allTasks.take(targetIndex),
+        ...allTasks.skip(targetIndex + 1),
+      ];
+    }
     final targetTab = TaskTab.values[tabIndex];
-    return allTasks.where((item) => _taskTab(item) == targetTab).toList();
+    final filtered =
+        allTasks.where((item) => _taskTab(item) == targetTab).toList();
+    if (target == null) return filtered;
+    filtered.remove(target);
+    return [target, ...filtered];
   }
 
   Widget _buildEmptyState(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     return Center(
       child: SingleChildScrollView(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                Icons.pending_actions,
-                size: 64,
-                color: colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.pending_actions,
+              size: 64,
+              color: colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              AppLocalizations.of(context)!.taskListEmpty,
+              style: TextStyle(
+                fontSize: 18,
+                color: colorScheme.onSurfaceVariant,
               ),
-              const SizedBox(height: 16),
-              Text(
-                AppLocalizations.of(context)!.taskListEmpty,
-                style: TextStyle(
-                    fontSize: 18, color: colorScheme.onSurfaceVariant),
-              ),
-            ],
-          )),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -1247,12 +1594,26 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
           card = TaskFlowCard(
             key: ValueKey(item.id),
             execution: exec,
+            initialTaskId:
+                _matchesInitialTask(item) ? widget.initialTaskId : null,
+            initialTaskSource:
+                _matchesInitialTask(item) ? widget.initialTaskSource : null,
+            initialTaskRevealKey:
+                _matchesInitialTask(item) ? _initialTaskRevealKey : null,
             isUnread: exec.createdAt.isAfter(lastRead),
             taskListViewportHeight: viewportHeight,
-            viewState: _taskFlowCardViewStates.putIfAbsent(
-              exec.id,
-              TaskFlowCardViewState.new,
-            ),
+            viewState: _taskFlowCardViewStates.putIfAbsent(exec.id, () {
+              final state = TaskFlowCardViewState();
+              if (_matchesInitialTask(item) ||
+                  _flowNeedsCatCatchInput(
+                    exec,
+                    ref.read(catcatchTasksProvider),
+                  )) {
+                state.expanded = true;
+                state.initialized = true;
+              }
+              return state;
+            }),
           );
         } else if (item.isCatCatch) {
           final t = item.catCatchTask!;
@@ -1266,14 +1627,28 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
           } else {
             final isUnread = t.createdAt.isAfter(lastRead) ||
                 (t.statusChangedAt?.isAfter(lastRead) ?? false);
+            final owner = _matchesInitialTask(item)
+                ? _flowOwnerForTaskId(
+                    ref.watch(taskFlowExecutionsProvider),
+                    t.id,
+                    'catcatch',
+                    parentExecutionId: t.metadata[flowTaskExecutionIdKey],
+                    blockTypeKey: 'catcatch',
+                  )
+                : null;
             card = CatCatchTaskCard(
               key: ValueKey(item.id),
               task: t,
               isUnread: isUnread,
+              isFlowManaged: owner != null,
               taskListViewportHeight: viewportHeight,
               viewState: _catCatchCardViewStates.putIfAbsent(
                 t.id,
-                CatCatchTaskCardViewState.new,
+                () => CatCatchTaskCardViewState()
+                  ..initialized =
+                      _matchesInitialTask(item) || _needsCatCatchInput(t)
+                  ..expanded =
+                      _matchesInitialTask(item) || _needsCatCatchInput(t),
               ),
             );
           }
@@ -1281,35 +1656,78 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
           final t = item.backgroundTask!;
           final isUnread = t.createdAt.isAfter(lastRead) ||
               (t.statusChangedAt?.isAfter(lastRead) ?? false);
+          final owner = _matchesInitialTask(item)
+              ? _flowOwnerForTaskId(
+                  ref.watch(taskFlowExecutionsProvider),
+                  t.id,
+                  'background',
+                  parentExecutionId: t.flowExecutionId,
+                  blockTypeKey: t.type.name,
+                )
+              : null;
           card = BackgroundTaskCard(
+            isFlowManaged: owner != null,
+            flowBlockTypeKey: owner?.blockTypeKey,
             key: ValueKey(item.id),
             task: t,
             isUnread: isUnread,
             viewState: _backgroundCardViewStates.putIfAbsent(
               t.id,
-              BackgroundTaskCardViewState.new,
+              () => BackgroundTaskCardViewState()
+                ..initialized = _matchesInitialTask(item)
+                ..expanded = _matchesInitialTask(item),
             ),
           );
         } else {
           final t = item.synthesisTask!;
           final isUnread = t.createdAt.isAfter(lastRead) ||
               (t.statusChangedAt?.isAfter(lastRead) ?? false);
+          final owner = _matchesInitialTask(item)
+              ? _flowOwnerForTaskId(
+                  ref.watch(taskFlowExecutionsProvider),
+                  t.id,
+                  'synthesis',
+                  parentExecutionId: t.customParams?[flowTaskExecutionIdKey],
+                  blockTypeKey: 'tts',
+                )
+              : null;
           card = SynthesisTaskCard(
             key: ValueKey(item.id),
             task: t,
             isUnread: isUnread,
+            isFlowManaged: owner != null,
             viewState: _synthesisCardViewStates.putIfAbsent(
               t.id,
-              SynthesisTaskCardViewState.new,
+              () => SynthesisTaskCardViewState()
+                ..initialized = _matchesInitialTask(item)
+                ..expanded = _matchesInitialTask(item),
             ),
           );
         }
-        return Center(
+        final row = Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 680),
             child: card,
           ),
         );
+        if (!_matchesInitialTask(item)) return row;
+        if (!_initialTaskRevealScheduled) {
+          _initialTaskRevealScheduled = true;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            final target = _initialTaskRevealKey.currentContext ??
+                _initialFlowRevealKey.currentContext;
+            if (target != null && target.mounted) {
+              unawaited(
+                Scrollable.ensureVisible(
+                  target,
+                  alignment: .2,
+                  duration: const Duration(milliseconds: 250),
+                ),
+              );
+            }
+          });
+        }
+        return KeyedSubtree(key: _initialFlowRevealKey, child: row);
       },
     );
   }

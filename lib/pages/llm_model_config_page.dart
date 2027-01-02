@@ -1,16 +1,22 @@
 import 'dart:convert';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:flutter/material.dart';
+
+import '../widgets/island_feedback.dart';
+
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/widgets/stroom_menu_style.dart';
 
 import '../providers/provider_config.dart';
+import '../models/llm_param_overrides.dart';
 import '../widgets/code_editor_field.dart';
 import '../widgets/drag_sort_area.dart';
 import 'llm_model_config_shared.dart';
 import 'model_config_shared.dart';
 
 import '../widgets/constrained_text.dart';
+import 'llm_param_settings_widgets.dart';
 
 part 'llm_model_config_page_custom_params.dart';
 part 'llm_model_config_page_reasoning.dart';
@@ -99,6 +105,8 @@ class _LlmModelConfigPageState extends State<LlmModelConfigPage> {
   /// 每个自定义参数的选项块列表（与力度/附加参数同款：块 = 候选值，
   /// 勾选状态独立于列表；未勾选的块保持可见）。
   final Map<CustomParam, List<String>> _customParamBlockValues = {};
+  final Map<CustomParam, bool> _customParamEnabled = {};
+  final Set<CustomParam> _editedCustomParamEnabled = {};
 
   /// 每个自定义参数在供应商侧的选项值（删除按钮判定，顺序即供应商
   /// 顺序，用于块顺序回退）。
@@ -129,6 +137,9 @@ class _LlmModelConfigPageState extends State<LlmModelConfigPage> {
   bool _enablePresencePenalty = false;
   bool _enableMaxTokens = false;
   bool _enableSeed = false;
+  final Set<String> _editedLlmParamFields = {};
+  final Set<String> _resetLlmParamFields = {};
+  late final Map<String, LlmParamOverride> _initialLlmParamOverrides;
 
   // 端点类型覆盖（默认关 = 继承供应商的端点类型）
   bool _overrideEndpointType = false;
@@ -136,193 +147,83 @@ class _LlmModelConfigPageState extends State<LlmModelConfigPage> {
 
   bool _isSaving = false;
 
+  ReasoningParam? _upstreamReasoning(ReasoningParam param) =>
+      widget.provider?.reasoningParams
+          .where((p) =>
+              p.paramName == param.paramName ||
+              (p.isEffortParam && param.isEffortParam) ||
+              (p.isReasoningToggle && param.isReasoningToggle))
+          .firstOrNull;
+
+  void _setReasoningEnabled(ReasoningParam param, bool enabled) {
+    setState(() {
+      param.enabled = enabled;
+      _editedLlmParamFields.add('${param.paramName}.enabled');
+    });
+  }
+
+  bool _hasLlmParamOverride(String name) {
+    final config = widget.model?.typeConfig ?? const <String, dynamic>{};
+    if (_editedLlmParamFields.any((f) => f.startsWith('$name.'))) return true;
+    if (_resetLlmParamFields.contains('$name.enabled')) return false;
+    if (hasLlmParamOverrideLayer(config))
+      return readLlmParamOverrides(config).containsKey(name);
+    const legacyFields = {
+      'temperature': ['temperature', 'enableTemperature'],
+      'top_p': ['topP', 'enableTopP'],
+      'frequency_penalty': ['frequencyPenalty', 'enableFrequencyPenalty'],
+      'presence_penalty': ['presencePenalty', 'enablePresencePenalty'],
+      'max_tokens': ['maxTokens', 'enableMaxTokens'],
+      'seed': ['seed', 'enableSeed'],
+    };
+    return config[legacyFields[name]?.last] == true;
+  }
+
   bool get _isEditing => widget.model != null;
 
-  /// Whether the user has made unsaved changes.
-  bool get _hasUnsavedChanges {
-    final m = widget.model;
-    if (m == null) {
-      // New model: check if any field is non-empty or any param added
-      if (_nameController.text.isNotEmpty) return true;
-      if (_modelIdController.text.isNotEmpty) return true;
-      if (_contextController.text.isNotEmpty) return true;
-      // 新模型 + 供应商参数：打开即显示供应商参数不算改动，与
-      // merge(provider, []) 初始态比较（默认不选 → 力度 options 为空）。
-      // 注意：merge 结果可能包含供应商的共享实例，归一化前必须拷贝，
-      // 否则会把「默认不选」写回供应商配置（模型改动污染供应商）。
-      _syncCustomParamOptionsFromBlocks();
-      _syncEffortOptionsFromBlocks();
-      _syncAdditionalOptionsFromBlocks();
-      if (jsonEncode(_baselineCustomParams()) !=
-          jsonEncode(_customParams.map((p) => p.toMap()).toList())) {
-        return true;
-      }
-      final initialReasoning = mergeReasoningParams(
-        widget.provider?.reasoningParams ?? [],
-        const [],
-      ).map((p) => p.copy()).toList();
-      final initialEffort = initialReasoning.cast<ReasoningParam?>().firstWhere(
-            (p) => p?.isEffortParam ?? false,
-            orElse: () => null,
-          );
-      if (initialEffort != null) {
-        _normalizeBaselineEffort(initialEffort, const []);
-      }
-      for (final p in initialReasoning) {
-        if (!p.isReasoningToggle && !p.isEffortParam) {
-          _normalizeBaselineAdditional(p);
-        }
-      }
-      // 镜像 initState：名称式供应商力度参数（无选项）不参与比较
-      _removeNameOnlyProviderEffort(initialReasoning);
-      final currentReasoning = _reasoningParams.map((p) => p.toMap()).toList();
-      if (jsonEncode(initialReasoning.map((p) => p.toMap()).toList()) !=
-          jsonEncode(currentReasoning)) {
-        return true;
-      }
-      if (_enableTemperature ||
-          _enableTopP ||
-          _enableFrequencyPenalty ||
-          _enablePresencePenalty ||
-          _enableMaxTokens ||
-          _enableSeed) {
-        return true;
-      }
-      if (_maxTokensController.text.isNotEmpty) return true;
-      if (_seedController.text.isNotEmpty) return true;
-      if (_temperature != 0.7) return true;
-      if (_topP != 1.0) return true;
-      if (_frequencyPenalty != 0.0) return true;
-      if (_presencePenalty != 0.0) return true;
-      if (_overrideEndpointType) return true;
-      return false;
-    }
-    // Editing: compare against original model
-    if (_nameController.text != m.name) return true;
-    if (_modelIdController.text != m.modelId) return true;
-    // context 回退逻辑与 initState 一致（旧模型只有 maxTokens 没有
-    // context 时，init 已把 maxTokens 填进输入框——这里只比较
-    // context 会把"未修改"误判为"已修改"，每次返回都弹放弃确认）。
-    final originalContext = (m.typeConfig['context'] as num?)?.toInt() ??
-        (m.typeConfig['maxTokens'] as num?)?.toInt();
-    if (_contextController.text != (originalContext?.toString() ?? '')) {
-      return true;
-    }
-    // LLM params
-    if (((m.typeConfig['temperature'] as num?)?.toDouble() ?? 0.7) !=
-        _temperature) {
-      return true;
-    }
-    if (((m.typeConfig['topP'] as num?)?.toDouble() ?? 1.0) != _topP) {
-      return true;
-    }
-    if (((m.typeConfig['frequencyPenalty'] as num?)?.toDouble() ?? 0.0) !=
-        _frequencyPenalty) {
-      return true;
-    }
-    if (((m.typeConfig['presencePenalty'] as num?)?.toDouble() ?? 0.0) !=
-        _presencePenalty) {
-      return true;
-    }
-    if ((m.typeConfig['enableTemperature'] as bool? ?? false) !=
-        _enableTemperature) {
-      return true;
-    }
-    if ((m.typeConfig['enableTopP'] as bool? ?? false) != _enableTopP) {
-      return true;
-    }
-    if ((m.typeConfig['enableFrequencyPenalty'] as bool? ?? false) !=
-        _enableFrequencyPenalty) {
-      return true;
-    }
-    if ((m.typeConfig['enablePresencePenalty'] as bool? ?? false) !=
-        _enablePresencePenalty) {
-      return true;
-    }
-    if ((m.typeConfig['enableMaxTokens'] as bool? ?? false) !=
-        _enableMaxTokens) {
-      return true;
-    }
-    if ((m.typeConfig['enableSeed'] as bool? ?? false) != _enableSeed) {
-      return true;
-    }
-    if ((m.typeConfig['maxTokens']?.toString() ?? '') !=
-        _maxTokensController.text) {
-      return true;
-    }
-    if ((m.typeConfig['seed']?.toString() ?? '') != _seedController.text) {
-      return true;
-    }
-    // 端点类型覆盖
-    final mOverride = m.endpointType;
-    if ((mOverride != null) != _overrideEndpointType) return true;
-    if (_overrideEndpointType && _endpointType != mOverride) return true;
-    // Custom params and reasoning params (simple check via serialization)
-    // 用 jsonEncode 而非 toString 比较：List/Map 的 toString 不引用
-    // 字符串，空选项 [''] 会与无选项 [] 混淆。
-    // 基线 = 供应商+模型合并视图，应用与 initState 相同的升级与顺序
-    // 规范化：打开即显示供应商参数不算改动，勾选/顺序变化才会触发。
-    // 勾选块状态先同步到工作副本（块操作只改内存中的块列表/勾选集合，
-    // 不同步则比较看不到任何变化）。
-    _syncCustomParamOptionsFromBlocks();
-    if (jsonEncode(_baselineCustomParams()) !=
-        jsonEncode(_customParams.map((p) => p.toMap()).toList())) {
-      return true;
-    }
-    // Reasoning params: 与「打开时的初始合并视图」比较——保存会全量写入
-    // 工作副本，而打开时的工作副本 = merge(provider, model) 再应用力度
-    // 遮蔽与默认勾选。两者相等说明用户未做任何修改（打开即显示供应商
-    // 参数不算改动）。
-    // 力度勾选块先同步到工作副本，勾选/排序变化才能被检测到。
-    _syncEffortOptionsFromBlocks();
-    _syncAdditionalOptionsFromBlocks();
-    // 归一化前拷贝合并结果：merged 中未被子模型覆盖的供应商参数是
-    // 共享实例，直接改 options 会把模型的勾选状态写进供应商配置。
-    final initialReasoning = _applyEffortShadowing(
-      mergeReasoningParams(
-        widget.provider?.reasoningParams ?? [],
-        m.reasoningParams,
-      ),
-      m.reasoningParams,
-    ).map((p) => p.copy()).toList();
-    // 应用初始勾选状态（默认不选语义）：基准的力度 options = 模型已
-    // 保存的 options 按块顺序归一化（模型无力度参数时为空）——与
-    // initState 的块勾选初始值一致。boolean 清空 options/order，json
-    // 保留 options（与 sync 一致）。
-    final initialEffort = initialReasoning.cast<ReasoningParam?>().firstWhere(
-          (p) => p?.isEffortParam ?? false,
-          orElse: () => null,
-        );
-    if (initialEffort != null) {
-      _normalizeBaselineEffort(initialEffort, m.reasoningParams);
-    }
-    for (final p in initialReasoning) {
-      if (!p.isReasoningToggle && !p.isEffortParam) {
-        _normalizeBaselineAdditional(p);
-      }
-    }
-    // 镜像 initState：名称式供应商力度参数（无选项）不参与比较
-    _removeNameOnlyProviderEffort(initialReasoning);
-    if (jsonEncode(initialReasoning.map((p) => p.toMap()).toList()) !=
-        jsonEncode(_reasoningParams.map((p) => p.toMap()).toList())) {
-      return true;
-    }
-    return false;
-  }
+  late final String _initialEditorState;
 
-  /// 与 initState 的「没有就不显示」一致：供应商的不可用名称式力度参数
-  /// 且模型没有自己的力度参数时，把它从列表中移除。布尔力度参数没有
-  /// options，但仍然可用，因此保留。基线比较必须镜像工作副本的同一
-  /// 处理，否则打开未修改的页面也会弹「放弃修改」。
-  void _removeNameOnlyProviderEffort(List<ReasoningParam> params) {
-    final providerEffort = findEffortParam(
-      widget.provider?.reasoningParams ?? [],
-    );
-    if (providerEffort == null || providerEffort.isUsable) return;
-    final modelEffort = findEffortParam(widget.model?.reasoningParams ?? []);
-    if (modelEffort != null) return;
-    params.removeWhere((p) => p.isEffortParam);
-  }
+  // Compare the same normalized editor representation on entry and exit.
+  // Defaults and inherited rows must never make an untouched form dirty.
+  String _editorState() => jsonEncode([
+        _nameController.text,
+        _modelIdController.text,
+        _contextController.text,
+        _overrideEndpointType,
+        _endpointType,
+        _temperature,
+        _topP,
+        _frequencyPenalty,
+        _presencePenalty,
+        _maxTokensController.text,
+        _seedController.text,
+        _enableTemperature,
+        _enableTopP,
+        _enableFrequencyPenalty,
+        _enablePresencePenalty,
+        _enableMaxTokens,
+        _enableSeed,
+        for (final p in _customParams)
+          [
+            p.toMap(),
+            _customParamEnabled[p],
+            _customParamBlockValues[p],
+            _customParamSelectedValues[p]?.toList()?..sort()
+          ],
+        for (final p in _reasoningParams)
+          [
+            p.toMap(),
+            _additionalBlockValues[p],
+            _additionalSelectedValues[p]?.toList()?..sort()
+          ],
+        _effortBlockValues,
+        _effortSelectedValues.toList()..sort(),
+        _editedLlmParamFields.toList(),
+        _resetLlmParamFields.toList(),
+        _editedCustomParamEnabled.map((p) => p.paramName).toList(),
+      ]);
+
+  bool get _hasUnsavedChanges => _initialEditorState != _editorState();
 
   /// 应用「力度参数遮蔽」：模型有自己的力度参数时，移除供应商的
   /// 异名力度参数（页面不显示、不持久化、不参与未保存比较）。
@@ -339,90 +240,6 @@ class _LlmModelConfigPageState extends State<LlmModelConfigPage> {
         .toList();
   }
 
-  /// 归一化力度参数基线（未修改比较用）：options = 已保存勾选值按块
-  /// 顺序过滤，optionOrder = 块顺序——与 initState 的块列表同一算法，
-  /// 保证「打开即未修改」。boolean 清空 options/order；json 保留
-  /// options（值由大输入框维护）仅清空 order。
-  void _normalizeBaselineEffort(
-    ReasoningParam effort,
-    List<ReasoningParam> modelParams,
-  ) {
-    if (effort.type == 'boolean') {
-      effort.options = const [];
-      effort.optionOrder = const [];
-      return;
-    }
-    if (effort.type == 'json') {
-      effort.optionOrder = const [];
-      return;
-    }
-    final providerEffort = findEffortParam(
-      widget.provider?.reasoningParams ?? [],
-    );
-    final savedEffort = findEffortParam(modelParams);
-    final savedOptions = savedEffort?.options ?? const <String>[];
-    final hasSavedSelection = savedEffort != null &&
-        (savedOptions.isNotEmpty || savedEffort.optionOrder.isNotEmpty);
-    effort.optionOrder = mergeOptionBlocks(
-      providerOptions: providerEffort?.options ?? const [],
-      savedOptions: savedOptions,
-      savedOrder: savedEffort?.optionOrder ?? const [],
-    );
-    effort.options = hasSavedSelection
-        ? selectedInBlockOrder(
-            blocks: effort.optionOrder,
-            savedOptions: savedOptions,
-          )
-        : effort.optionOrder
-            .where(
-              (value) =>
-                  (providerEffort?.options ?? const <String>[]).contains(value),
-            )
-            .toList();
-  }
-
-  /// 归一化附加参数基线（string/number）：options = 已保存勾选值按块
-  /// 顺序过滤，optionOrder = 块顺序（与 initState 同一算法，保证旧数据
-  /// 保存顺序与供应商顺序不同时也不算未保存修改）。已保存值为空时
-  /// 镜像 initState 的「默认全选供应商值」语义（否则空值参数打开即
-  /// 误报未保存）。boolean 清空 options/order；json 保留 options 仅清空
-  /// order。
-  void _normalizeBaselineAdditional(ReasoningParam p) {
-    if (p.type == 'boolean') {
-      p.options = const [];
-      p.optionOrder = const [];
-      return;
-    }
-    if (p.type == 'json') {
-      p.optionOrder = const [];
-      return;
-    }
-    final providerParam = (widget.provider?.reasoningParams ?? const [])
-        .cast<ReasoningParam?>()
-        .firstWhere(
-          (pp) => pp?.paramName.trim() == p.paramName.trim(),
-          orElse: () => null,
-        );
-    final providerOptions = List<String>.of(providerParam?.options ?? const []);
-    final savedOptions = List<String>.of(p.options);
-    final hasSavedSelection =
-        savedOptions.isNotEmpty || p.optionOrder.isNotEmpty;
-    p.optionOrder = mergeOptionBlocks(
-      providerOptions: providerOptions,
-      savedOptions: savedOptions,
-      savedOrder: p.optionOrder,
-    );
-    p.options = hasSavedSelection
-        ? selectedInBlockOrder(
-            blocks: p.optionOrder,
-            savedOptions: savedOptions,
-          )
-        : p.optionOrder.where((v) => providerOptions.contains(v)).toList();
-  }
-
-  /// 自定义参数初始基线（未修改比较用）：供应商+模型合并视图，应用与
-  /// initState 相同的升级与顺序规范化。供应商参数继承显示不算改动；
-  /// 勾选/顺序变化才会触发「未保存」。
   bool _hasSavedCustomParamOptionSelection(CustomParam param) =>
       widget.model?.customParams.any(
         (saved) =>
@@ -430,55 +247,6 @@ class _LlmModelConfigPageState extends State<LlmModelConfigPage> {
             (saved.options.isNotEmpty || saved.optionOrder.isNotEmpty),
       ) ??
       false;
-
-  List<Map<String, dynamic>> _baselineCustomParams() {
-    final merged = mergeCustomParams(
-      widget.provider?.customParams ?? [],
-      widget.model?.customParams ?? [],
-    ).map((p) => p.copy()).toList();
-    final providerByName = {
-      for (final p in widget.provider?.customParams ?? [])
-        if (p.paramName.trim().isNotEmpty) p.paramName.trim(): p,
-    };
-    for (final p in merged) {
-      if (p.type == 'string' || p.type == 'number') {
-        if (p.options.isEmpty &&
-            p.defaultValue.trim().isNotEmpty &&
-            !_hasSavedCustomParamOptionSelection(p)) {
-          p.options.add(p.defaultValue);
-          p.defaultValue = '';
-        }
-        final providerOptions = List<String>.of(
-          providerByName[p.paramName.trim()]?.options ?? const [],
-        );
-        final savedOptions = List<String>.of(p.options);
-        p.optionOrder = mergeOptionBlocks(
-          providerOptions: providerOptions,
-          savedOptions: savedOptions,
-          savedOrder: p.optionOrder,
-        );
-        // 未保存过勾选状态时镜像 initState 的「默认全选供应商值」语义。
-        // 空 options + 非空 optionOrder 表示明确取消了全部勾选。
-        p.options = savedOptions.isNotEmpty
-            ? selectedInBlockOrder(
-                blocks: p.optionOrder,
-                savedOptions: savedOptions,
-              )
-            : _hasSavedCustomParamOptionSelection(p)
-                ? const []
-                : p.optionOrder
-                    .where((v) => providerOptions.contains(v))
-                    .toList();
-      } else if (p.type == 'boolean') {
-        p.options = const [];
-        p.optionOrder = const [];
-      } else {
-        // json：options 为值本身，保留；无块顺序
-        p.optionOrder = const [];
-      }
-    }
-    return merged.map((p) => p.toMap()).toList();
-  }
 
   @override
   void initState() {
@@ -493,30 +261,84 @@ class _LlmModelConfigPageState extends State<LlmModelConfigPage> {
     );
 
     // Initialize LLM-specific params from typeConfig with toggle support
-    _temperature = (m?.typeConfig['temperature'] as num?)?.toDouble() ?? 0.7;
-    _topP = (m?.typeConfig['topP'] as num?)?.toDouble() ?? 1.0;
+    final providerConfig =
+        widget.provider?.typeConfig ?? const <String, dynamic>{};
+    final providerOverrides = readLlmParamOverrides(providerConfig);
+    dynamic inheritedValue(String key, String legacyKey) =>
+        providerOverrides[key]?['value'] ?? providerConfig[legacyKey];
+    bool inheritedEnabled(String key, String legacyKey) =>
+        providerOverrides[key]?['enabled'] as bool? ??
+        providerConfig[legacyKey] as bool? ??
+        false;
+    final modelConfig = m?.typeConfig ?? const <String, dynamic>{};
+    _initialLlmParamOverrides = readLlmParamOverrides(modelConfig);
+    dynamic local(String key, String field, String legacyKey) {
+      if (hasLlmParamOverrideLayer(modelConfig)) {
+        return _initialLlmParamOverrides[key]?[field];
+      }
+      // The old editor saved false and the displayed value even when
+      // untouched. Only an enabled legacy row proves a local override.
+      final flag = switch (key) {
+        'temperature' => 'enableTemperature',
+        'top_p' => 'enableTopP',
+        'frequency_penalty' => 'enableFrequencyPenalty',
+        'presence_penalty' => 'enablePresencePenalty',
+        'max_tokens' => 'enableMaxTokens',
+        'seed' => 'enableSeed',
+        _ => null,
+      };
+      return modelConfig[flag] == true ? modelConfig[legacyKey] : null;
+    }
+
+    _temperature = (local('temperature', 'value', 'temperature') as num?)
+            ?.toDouble() ??
+        (inheritedValue('temperature', 'temperature') as num?)?.toDouble() ??
+        0.7;
+    _topP = (local('top_p', 'value', 'topP') as num?)?.toDouble() ??
+        (inheritedValue('top_p', 'topP') as num?)?.toDouble() ??
+        1.0;
     _frequencyPenalty =
-        (m?.typeConfig['frequencyPenalty'] as num?)?.toDouble() ?? 0.0;
+        (local('frequency_penalty', 'value', 'frequencyPenalty') as num?)
+                ?.toDouble() ??
+            (inheritedValue('frequency_penalty', 'frequencyPenalty') as num?)
+                ?.toDouble() ??
+            0.0;
     _presencePenalty =
-        (m?.typeConfig['presencePenalty'] as num?)?.toDouble() ?? 0.0;
+        (local('presence_penalty', 'value', 'presencePenalty') as num?)
+                ?.toDouble() ??
+            (inheritedValue('presence_penalty', 'presencePenalty') as num?)
+                ?.toDouble() ??
+            0.0;
 
     // Read enable flags from typeConfig, default to false for new models
     // (existing configs with saved flags use their saved values)
-    _enableTemperature = m?.typeConfig['enableTemperature'] as bool? ?? false;
-    _enableTopP = m?.typeConfig['enableTopP'] as bool? ?? false;
+    _enableTemperature =
+        local('temperature', 'enabled', 'enableTemperature') as bool? ??
+            inheritedEnabled('temperature', 'enableTemperature');
+    _enableTopP = local('top_p', 'enabled', 'enableTopP') as bool? ??
+        inheritedEnabled('top_p', 'enableTopP');
     _enableFrequencyPenalty =
-        m?.typeConfig['enableFrequencyPenalty'] as bool? ?? false;
+        local('frequency_penalty', 'enabled', 'enableFrequencyPenalty')
+                as bool? ??
+            inheritedEnabled('frequency_penalty', 'enableFrequencyPenalty');
     _enablePresencePenalty =
-        m?.typeConfig['enablePresencePenalty'] as bool? ?? false;
-    _enableMaxTokens = m?.typeConfig['enableMaxTokens'] as bool? ?? false;
-    _enableSeed = m?.typeConfig['enableSeed'] as bool? ?? false;
+        local('presence_penalty', 'enabled', 'enablePresencePenalty')
+                as bool? ??
+            inheritedEnabled('presence_penalty', 'enablePresencePenalty');
+    _enableMaxTokens =
+        local('max_tokens', 'enabled', 'enableMaxTokens') as bool? ??
+            inheritedEnabled('max_tokens', 'enableMaxTokens');
+    _enableSeed = local('seed', 'enabled', 'enableSeed') as bool? ??
+        inheritedEnabled('seed', 'enableSeed');
 
-    final maxTokens = (m?.typeConfig['maxTokens'] as num?)?.toInt();
-    _maxTokensController = TextEditingController(
-      text: maxTokens != null ? maxTokens.toString() : '',
-    );
+    final maxTokens =
+        (local('max_tokens', 'value', 'maxTokens') as num?)?.toInt() ??
+            (inheritedValue('max_tokens', 'maxTokens') as num?)?.toInt() ??
+            65536;
+    _maxTokensController = TextEditingController(text: maxTokens.toString());
 
-    final seed = m?.typeConfig['seed'];
+    final seed =
+        local('seed', 'value', 'seed') ?? inheritedValue('seed', 'seed');
     _seedController = TextEditingController(
       text: seed != null ? seed.toString() : '',
     );
@@ -536,10 +358,14 @@ class _LlmModelConfigPageState extends State<LlmModelConfigPage> {
     // 否则用户取消全部勾选后 defaultValue 仍会发送）。
     // json 用默认值输入框、boolean 无参数值，均不参与。
     for (final p in _customParams) {
+      if (!(m?.customParams.any((local) => local.paramName == p.paramName) ??
+          false)) {
+        p.inheritOptions = true;
+      }
       if (p.type == 'string' || p.type == 'number') {
         if (p.options.isEmpty &&
             p.defaultValue.trim().isNotEmpty &&
-            !_hasSavedCustomParamOptionSelection(p)) {
+            (p.inheritOptions || !_hasSavedCustomParamOptionSelection(p))) {
           p.options.add(p.defaultValue);
           p.defaultValue = '';
         }
@@ -548,6 +374,15 @@ class _LlmModelConfigPageState extends State<LlmModelConfigPage> {
     // 打开时工作副本成员快照（实例身份）：本会话新建的参数不在此集合，
     // 用于自定义参数的供应商继承判定（删除按钮显隐）。
     _initialCustomParams = {..._customParams};
+    for (final param in _customParams) {
+      final local = _initialLlmParamOverrides[param.paramName];
+      final providerOverrides = readLlmParamOverrides(
+        widget.provider?.typeConfig ?? const {},
+      );
+      _customParamEnabled[param] = local?['enabled'] as bool? ??
+          providerOverrides[param.paramName]?['enabled'] as bool? ??
+          true;
+    }
     // Initialize JSON validation for existing params
     for (int i = 0; i < _customParams.length; i++) {
       _validateJsonField(i, _customParams[i]);
@@ -611,37 +446,53 @@ class _LlmModelConfigPageState extends State<LlmModelConfigPage> {
       _reasoningParams,
       m?.reasoningParams ?? [],
     );
-
-    // 「没有就不显示」：供应商的力度参数不可用且模型也没有自己的
-    // 力度参数时，模型页不显示它；boolean 力度参数没有 options 但可用。
-    final providerEffort = findEffortParam(provider?.reasoningParams ?? []);
-    final modelEffortParam = findEffortParam(m?.reasoningParams ?? []);
-    if (modelEffortParam == null &&
-        (providerEffort == null || !providerEffort.isUsable)) {
-      _reasoningParams.removeWhere((p) => p.isEffortParam);
+    if (!_reasoningParams.any((p) => p.isReasoningToggle)) {
+      _reasoningParams.insert(0, defaultLlmReasoningParams().first);
     }
+    if (!_reasoningParams.any((p) => p.isEffortParam)) {
+      final toggleIndex = _reasoningParams.indexWhere(
+        (p) => p.isReasoningToggle,
+      );
+      _reasoningParams.insert(
+        toggleIndex < 0 ? 0 : toggleIndex + 1,
+        defaultLlmReasoningParams().last,
+      );
+    }
+    final effort = _reasoningParams.firstWhere((p) => p.isEffortParam);
+    const defaultEffortValues = ['low', 'medium', 'high', 'xhigh', 'max'];
+    final oldEffortOrder = effort.optionOrder.isNotEmpty
+        ? List<String>.of(effort.optionOrder)
+        : List<String>.of(effort.options);
+    final wasVisibleEffort = effort.options.toSet();
+    effort.optionOrder = [
+      ...oldEffortOrder,
+      ...defaultEffortValues.where((value) => !oldEffortOrder.contains(value)),
+    ];
+    effort.options = effort.optionOrder
+        .where(
+            (v) => wasVisibleEffort.contains(v) || !oldEffortOrder.contains(v))
+        .toList();
 
-    // 推理力度「勾选块」初始化：
-    // - 块顺序：模型已保存的完整顺序（optionOrder）在前 + 供应商新增值
-    //   追加；未保存过顺序时供应商顺序在前 + 模型独有值——勾选状态不改
-    //   变显示顺序（修复「选中值自动前置」）；
-    // - 勾选 = 模型已保存的 options；尚无已保存选择（options 和
-    //   optionOrder 均为空）时默认选中供应商值，之后用户的显式取消状态
-    //   会由非空 optionOrder 保留；
-    // - 供应商来源判定用于删除按钮的显隐。
-    _providerEffortValues = {...providerEffort?.options ?? []};
-    final modelEffortValues = modelEffortParam?.options ?? [];
+    final providerEffort = findEffortParam(provider?.reasoningParams ?? []);
+    _providerEffortValues = {
+      ...?providerEffort?.options,
+      ...?providerEffort?.optionOrder
+    };
     _effortBlockValues = mergeOptionBlocks(
-      providerOptions: providerEffort?.options ?? const [],
-      savedOptions: modelEffortValues,
-      savedOrder: modelEffortParam?.optionOrder ?? const [],
+      providerOptions: _providerEffortValues.toList(),
+      savedOptions: effort.options,
+      savedOrder: effort.optionOrder,
     );
-    final hasSavedEffortSelection = modelEffortParam != null &&
-        (modelEffortValues.isNotEmpty ||
-            modelEffortParam.optionOrder.isNotEmpty);
-    _effortSelectedValues = hasSavedEffortSelection
-        ? modelEffortValues.toSet()
-        : {...?providerEffort?.options};
+    _effortSelectedValues = effort.options.toSet();
+    for (final p in _reasoningParams) {
+      final inherited = _upstreamReasoning(p);
+      final localEnabled = _initialLlmParamOverrides[p.paramName]?['enabled'];
+      if (localEnabled is bool) {
+        p.enabled = localEnabled;
+      } else if (hasLlmParamOverrideLayer(modelConfig) && inherited != null) {
+        p.enabled = inherited.enabled;
+      }
+    }
 
     // 初始快照（reset 还原用）
     _initialReasoningParams = {..._reasoningParams};
@@ -682,6 +533,7 @@ class _LlmModelConfigPageState extends State<LlmModelConfigPage> {
       _additionalSelectedValues[p] =
           hasSavedSelection ? modelOptions.toSet() : {...providerOptions};
     }
+    _initialEditorState = _editorState();
   }
 
   @override

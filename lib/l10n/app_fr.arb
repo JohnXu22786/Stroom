@@ -57,10 +57,6 @@
   "assistantAddTitle": "Ajouter un assistant",
   "assistantBuiltInTab": "Intégrés",
   "assistantImportTab": "Importer",
-  "assistantMarketLocalTemplates": "Modèles locaux",
-  "assistantImportCurrentSkills": "Compétences actuelles",
-  "assistantImportNewSkills": "Nouvelles compétences",
-  "assistantImportNoSkills": "Aucune compétence",
   "assistantBuiltInHint": "Parcourez les assistants prêts à l’emploi et prévisualisez-les avant de les ajouter.",
   "assistantImportHint": "Connectez un catalogue distant ou importez un fichier d’assistant depuis son URL.",
   "assistantImportAction": "Connecter un catalogue ou importer un fichier",
@@ -142,13 +138,25 @@
   "ocrSavedInstructionSnapshot": "Copie des instructions enregistrées",
   "ocrPageTitle": "Reconnaissance de texte dans une image",
   "ocrImageQualitySettings": "Paramètres de qualité de l’image",
+  "ocrImageQualityAutomatic": "Automatique · sans perte en priorité",
+  "ocrImageQualityCustom": "Personnalisé…",
+  "ocrImageCustomDimension": "Côté maximal (pixels)",
+  "ocrImageCustomQuality": "Qualité de compression",
+  "ocrImageCustomProcessingHint": "Ajustez le côté maximal et la qualité de compression",
+  "ocrImageQualityNewImportsOnly": "S’applique uniquement aux nouvelles images importées",
+  "ocrImageProcessingDefault": "Traitement d’image par défaut",
+  "ocrImageProcessingFollowProvider": "Suivre la valeur par défaut du fournisseur",
   "ocrImageQualityStandard": "Qualité standard",
   "ocrImageQualityStandardHint": "Images plus petites pour la plupart des usages",
   "ocrImageQualityOriginal": "Originale / haute définition",
   "ocrImageQualityOriginalHint": "Conserve davantage de détails ; les images et les requêtes sont plus volumineuses",
   "ocrReorderDone": "Terminé",
   "ocrReorderAction": "Réorganiser",
+  "ocrListView": "Vue en liste",
+  "ocrGridView": "Vue en grille",
+  "ocrLongPressToReorder": "Maintenez puis faites glisser pour réorganiser",
   "ocrClearAction": "Effacer",
+  "ocrRemoveImage": "Supprimer l’image",
   "ocrLegacyModelHint": "La tâche précédente utilisait le modèle {modelId}. Choisis à nouveau un fournisseur et un modèle.",
   "ocrLegacyModelPositionInvalid": "La position du modèle dans l’enregistrement de la tentative précédente n’est pas valide. Choisis à nouveau un modèle.",
   "ocrLegacyModelPositionConfirm": "L’enregistrement de la tentative précédente ne contient que la position du modèle. Confirme le modèle actuel avant de continuer.",
@@ -213,6 +221,7 @@
   "ocrRequestSizeExceededTitle": "La requête OCR dépasse la taille configurée",
   "ocrRequestSizeExceededBody": "La requête fait environ {requestSize} Mio, ce qui dépasse la limite configurée de {limit} Mio.",
   "ocrRequestSizeHelp": "Ajustez la taille de la requête dans les paramètres par défaut du fournisseur ou les réglages du modèle, ou choisissez une autre qualité d’image. Après avoir modifié la qualité, effacez les images et importez-les à nouveau.",
+  "ocrShrinkCopiesAndRetry": "Créer des copies réduites et réessayer",
   "ocrUsePerImageMode": "Utiliser la reconnaissance image par image",
   "ocrGotIt": "Compris",
   "ocrWaitForImport": "Attendez la fin de l’importation des images avant de lancer la reconnaissance.",
@@ -305,6 +314,15 @@
   "updateReleaseNotesLabel": "Notes de version",
   "updateInstalling": "Installation…",
   "updateDownloadComplete": "Téléchargement terminé",
+  "appUpdateReadyTitle": "Mise à jour prête",
+  "appUpdateFailedTitle": "Échec de la mise à jour",
+  "appUpdateVerificationFailedTitle": "Échec de la vérification de la mise à jour",
+  "appUpdateVerificationRetryAction": "Télécharger à nouveau",
+  "appUpdateVerificationFailedStatus": "Vérification échouée",
+  "appUpdateOpenAction": "Voir la mise à jour",
+  "appUpdateRetryAction": "Réessayer le téléchargement",
+  "appUpdateReadyStatus": "Prête à installer",
+  "appUpdateFailedStatus": "Échec du téléchargement",
   "updateClose": "Fermer",
   "updateManualInstall": "Installer manuellement",
   "updateOpenInstaller": "Ouvrir le programme d’installation",
@@ -312,11 +330,12 @@
   "updateSkipVersion": "Ignorer cette version",
   "updateRemindLater": "Me le rappeler plus tard",
   "updateOpenBrowser": "Télécharger dans le navigateur",
-  "updateNow": "Mettre à jour maintenant",
+  "updateNow": "Télécharger la mise à jour",
   "updatePreviewBadge": "Aperçu",
   "updateLatestBadge": "Dernière version",
   "updateSelectVersion": "Sélectionner une version",
   "updateDownloading": "Téléchargement de la mise à jour…",
+  "updateVerifying": "Vérification de la mise à jour…",
   "updateCancelDownload": "Annuler le téléchargement",
   "updateDownloadInBackground": "Télécharger en arrière-plan",
   "updateCheckNetworkError": "Erreur réseau : {details}",
@@ -529,14 +548,6 @@
   "actionClose": "Fermer",
   "chatEditWarning": "Tous les messages suivants seront supprimés lorsque vous modifierez et renverrez ce message",
   "chatAttachment": "Pièce jointe",
-  "chatAttachmentTrayExpand": "Développer les pièces jointes",
-  "chatAttachmentTrayCollapse": "Réduire les pièces jointes",
-  "chatAttachmentTrayImageCount": "{count, plural, one{{count} image} other{{count} images}}",
-  "chatAttachmentTrayVideoCount": "{count, plural, one{{count} vidéo} other{{count} vidéos}}",
-  "chatAttachmentTrayAudioCount": "{count, plural, one{{count} fichier audio} other{{count} fichiers audio}}",
-  "chatAttachmentTrayFileCount": "{count, plural, one{{count} fichier} other{{count} fichiers}}",
-  "chatAttachmentTraySelected": "Pièces jointes sélectionnées · {count}",
-  "chatAttachmentDetails": "Détails de la pièce jointe",
   "chatMessageHint": "Saisissez un message…",
   "chatFullscreenEdit": "Éditeur plein écran",
   "chatStopGeneration": "Arrêter la génération",
@@ -556,56 +567,6 @@
   "chatConfirmRegenerate": "Régénérer la réponse ?",
   "chatDeleteMessageTitle": "Supprimer le message",
   "chatDeleteMessageConfirm": "Supprimer ce message ? Cette action est irréversible.",
-  "chatSelectText": "Sélectionner du texte",
-  "chatToolRead": "Lire",
-  "chatToolWrite": "Écrire",
-  "chatToolRun": "Exécuter",
-  "chatToolFetch": "Récupérer",
-  "chatToolUpdateTasks": "Mettre à jour les tâches",
-  "chatToolViewTasks": "Afficher les tâches",
-  "chatTurnSteps": "{count, plural, =1{1 étape} other{{count} étapes}}",
-  "@chatTurnSteps": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "chatTurnTokens": "{count, plural, =1{{value} jeton} other{{value} jetons}}",
-  "@chatTurnTokens": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "value": {
-        "type": "String"
-      }
-    }
-  },
-  "chatTurnToolCalls": "{count, plural, =1{1 appel d’outil} other{{count} appels d’outil}}",
-  "@chatTurnToolCalls": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "chatTurnMessages": "{count, plural, =1{1 message} other{{count} messages}}",
-  "@chatTurnMessages": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "chatTurnThoughts": "{count, plural, =1{1 réflexion} other{{count} réflexions}}",
-  "@chatTurnThoughts": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "chatThinking": "Réflexion",
   "chatThinkingComplete": "Réflexion terminée",
   "conversationDeleteOne": "Supprimer cette conversation ? Cette action est irréversible.",
@@ -714,19 +675,6 @@
   "chatSavedToPath": "Enregistré dans : {path}",
   "chatSaveFailed": "Échec de l’enregistrement : {error}",
   "chatSavedToAppFiles": "Enregistré dans les fichiers de l’application : {path}",
-  "chatFavorites": "Favoris",
-  "chatNoFavorites": "Aucun favori. Marquez un modèle avec une étoile pour l’ajouter ici.",
-  "chatAllProviders": "Tous les fournisseurs",
-  "chatAssistants": "Assistants",
-  "chatTopics": "Sujets",
-  "chatManageTopics": "Gérer les sujets",
-  "chatAddMenu": "Pièces jointes et paramètres",
-  "chatTopicsPinned": "Épinglés",
-  "chatTopicsToday": "Aujourd’hui",
-  "chatTopicsYesterday": "Hier",
-  "chatAssistantRail": "Barre latérale des assistants",
-  "chatAssistantNames": "Noms des assistants",
-  "chatDraftUnavailable": "Conversation indisponible. Copiez le texte avant de fermer.",
   "chatSelectModel": "Sélectionner un modèle",
   "chatModelFallback": "Modèle",
   "chatNoModelsAvailable": "Aucun modèle disponible",
@@ -931,6 +879,7 @@
   "taskFlowUiEdit": "Modifier",
   "taskFlowUiInput": "Entrée ({label})",
   "taskFlowUiInputHint": "Saisissez du texte ou un lien",
+  "taskFlowUiProcessingSteps": "Étapes de traitement",
   "taskFlowUiStart": "Lancer le flux de tâches",
   "taskFlowUiNoInput": "Aucune entrée pour le moment. Appuyez ci-dessous pour ajouter l’URL d’une ressource web.",
   "taskFlowUiAddResource": "Ajouter une ressource web",
@@ -1085,9 +1034,9 @@
   "taskFlowCardRunLatest": "Exécuter avec la configuration la plus récente",
   "taskFlowCardRetryOriginal": "Réessayer avec la configuration d’origine",
   "taskFlowCardContinueExecution": "Continuer cette exécution",
-  "taskFlowCardRetryAsNew": "Réessayer comme nouvelle exécution",
-  "taskFlowCheckpointTitle": "Points de contrôle enregistrés",
-  "taskFlowCheckpointLastSuccess": "Dernière étape réussie : {step}",
+  "taskFlowCardRetryAsNew": "Relancer",
+  "taskFlowCheckpointTitle": "Fichiers et résultats enregistrés",
+  "taskFlowCheckpointLastSuccess": "Résultat de l’étape : {step}",
   "@taskFlowCheckpointLastSuccess": {
     "placeholders": {
       "step": {
@@ -1124,7 +1073,7 @@
       }
     }
   },
-  "taskFlowCheckpointMissingFile": "Le point de contrôle « {name} » est indisponible. Vous pouvez réessayer dans une nouvelle exécution.",
+  "taskFlowCheckpointMissingFile": "Le fichier enregistré « {name} » est indisponible. Vous pouvez réessayer dans une nouvelle exécution.",
   "@taskFlowCheckpointMissingFile": {
     "placeholders": {
       "name": {
@@ -1133,6 +1082,32 @@
     }
   },
   "taskFlowCheckpointUnknownFile": "fichier",
+  "taskFlowDetails": "Détails",
+  "taskFlowDetailsUnavailable": "Cet enregistrement de tâche n’est plus disponible.",
+  "taskFlowDetailsProgress": "Étapes et résultats des éléments",
+  "taskFlowDetailsFiles": "Entrées et fichiers enregistrés",
+  "taskFlowTechnicalDetails": "Détails techniques",
+  "taskFlowTechnicalIds": "ID d’exécution : {executionId}\nID du flux : {flowId}",
+  "@taskFlowTechnicalIds": {
+    "placeholders": {
+      "executionId": {
+        "type": "String"
+      },
+      "flowId": {
+        "type": "String"
+      }
+    }
+  },
+  "taskFlowTechnicalStatus": "État : {status}",
+  "@taskFlowTechnicalStatus": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "taskFlowDetailsCopied": "Détails sûrs copiés",
+  "taskFlowDetailsCopySafe": "Copier les détails sûrs",
   "taskFlowCardDeleteRecord": "Supprimer l’enregistrement du flux de tâches",
   "taskFlowCardDeleteBatchConfirm": "La suppression de cette exécution annulera les tâches inachevées du lot et effacera leurs enregistrements de sous-tâches. Supprimer ?",
   "taskFlowCardDeleteRunningConfirm": "Ce flux est en cours. Sa suppression annulera les tâches actives. Supprimer ?",
@@ -1310,7 +1285,7 @@
   "catcatchSelectMultiple": "(touchez pour sélectionner ; sélection multiple autorisée)",
   "catcatchWaitingForResources": "En attente des ressources du flux",
   "catcatchDownloadSelected": "Télécharger les {count} ressources sélectionnées",
-  "catcatchSelectResources": "Sélectionner les ressources à télécharger",
+  "catcatchSelectResources": "Choisir les ressources",
   "catcatchPossibleSplit": "⚠ Flux audio et vidéo peut-être séparés",
   "catcatchSplitExplanation": "Ces ressources peuvent être des flux audio et vidéo distincts pour la même vidéo. Vous pouvez les combiner ou ne télécharger qu’un seul flux.",
   "catcatchAudioStream": "🎵 Flux audio",
@@ -2528,8 +2503,10 @@
   "providerChunkSmart": "Découpage intelligent (recommandé)",
   "providerChunkFixedDuration": "Segments de durée fixe",
   "providerChunkFixedSize": "Segments de taille fixe",
+  "providerCompressionAuto": "Automatique · sans perte en priorité",
+  "providerCompressionAutoDescription": "Envoie l’original s’il respecte la limite ; essaie le FLAC sans perte si elle est dépassée.",
   "providerCompressionTitle": "Encodage de compression",
-  "providerCompressionHint": "Lorsque cette option est activée, le mécanisme de repli général compresse d’abord le fichier WAV entier. Si le fichier encodé ou le corps de la requête dépasse toujours la limite, le PCM source est découpé en segments puis encodé.",
+  "providerCompressionHint": "Lorsque cette option est activée, le mécanisme de repli général compresse d’abord le fichier WAV entier. Si le fichier encodé ou le corps de la requête dépasse toujours la limite, le PCM source est découpé en segments puis encodé. Les segments sont réencodés lors de l’envoi afin de limiter l’utilisation de la mémoire.",
   "providerCompressionMode": "Méthode de compression",
   "providerCompressionNone": "Aucune (envoyer tel quel)",
   "providerCompressionAdpcm": "ADPCM (compression d’environ 4×)",
@@ -4086,6 +4063,13 @@
       }
     }
   },
+  "asrSettingsTooltip": "Paramètres",
+  "asrClearTooltip": "Effacer les fichiers audio sélectionnés",
+  "asrClearTitle": "Effacer les fichiers audio sélectionnés ?",
+  "asrClearDescription": "Les fichiers sélectionnés seront retirés de cette tâche. Les originaux sont conservés.",
+  "asrLongPressToReorder": "Appuyez longuement pour réorganiser",
+  "asrCompressionFollowProvider": "Suivre le fournisseur",
+  "asrCompressionTooltip": "Compression de cette tâche",
   "asrPageTitle": "Transcription audio",
   "clear": "Effacer",
   "configure": "Configurer",
@@ -4255,6 +4239,34 @@
       }
     }
   },
+  "ttsImportText": "Importer du texte",
+  "ttsPaste": "Coller le texte",
+  "ttsImportTextFiles": "Importer des fichiers TXT ou Markdown",
+  "ttsClipboardEmpty": "Le presse-papiers ne contient aucun texte.",
+  "ttsTextImportFailed": "Échec de l’importation du texte : {details}",
+  "@ttsTextImportFailed": {
+    "placeholders": {
+      "details": {
+        "type": "String"
+      }
+    }
+  },
+  "ttsLongPressToSort": "Appuyez longuement pour faire glisser et trier",
+  "ttsReplaceText": "Remplacer le texte",
+  "ttsAppendText": "Ajouter à la fin",
+  "ttsReplaceTextConfirm": "Remplacer le texte de conversion actuel par les fichiers importés ?",
+  "ttsClearDraft": "Effacer le brouillon",
+  "ttsClearDraftConfirm": "Le titre, le texte, les instructions vocales et les paramètres personnalisés seront effacés. Les fichiers audio enregistrés ne seront pas supprimés.",
+  "ttsRemoveImportedFile": "Retirer le fichier",
+  "ttsKeepCurrentText": "Conserver le texte actuel",
+  "ttsReplaceAfterPicking": "Confirmer le remplacement après le choix des fichiers",
+  "ttsImportTextDescription": "Choisir un ou plusieurs fichiers texte",
+  "ttsPasteTextDescription": "Ajouter le texte du presse-papiers à la fin",
+  "ttsTextImportUnsupportedFile": "Type de fichier non pris en charge. Choisissez un fichier TXT ou Markdown.",
+  "ttsTextImportEmpty": "Le fichier texte est vide.",
+  "ttsTextImportInvalidEncoding": "Le fichier ne contient pas de texte UTF-8 valide.",
+  "ttsTextImportTooLarge": "Le fichier ou la sélection dépasse la limite de 10 Mo.",
+  "ttsTextImportReadError": "Impossible de lire le fichier. Réessayez.",
   "ttsSynthesisConfig": "Paramètres de synthèse",
   "ttsVoiceAndSoundHelp": "Régler la voix et le son",
   "ttsProviderSettingsLead": "dans ",
@@ -5216,6 +5228,8 @@
   "platformTutorialPageTitle": "Tutoriels selon la plateforme",
   "browserRecoveryOpenPage": "Ouvrir la page de récupération",
   "galleryUnsupportedPreview": "L’aperçu des fichiers .{format} n’est pas pris en charge",
+  "errorOperationFailed": "Impossible de terminer l’opération.",
+  "errorOperationFailedTryAgain": "Impossible de terminer l’opération. Veuillez réessayer.",
   "galleryCameraFailed": "Impossible de prendre une photo : {error}",
   "galleryPhotoSaved": "Photo enregistrée",
   "galleryUnsupportedImportFormat": "Format non pris en charge ignoré : {format}",
@@ -5842,6 +5856,27 @@
       }
     }
   },
+  "notificationGroupSummary": "{typeLabel} : {completedCount} terminées, {failedCount} en échec",
+  "@notificationGroupSummary": {
+    "placeholders": {
+      "typeLabel": {
+        "type": "String"
+      },
+      "completedCount": {
+        "type": "int"
+      },
+      "failedCount": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationSystemTypeTask": "Tâche",
+  "notificationSystemTypeSynthesis": "Synthèse vocale",
+  "notificationSystemTypeDownload": "Téléchargement",
+  "notificationSystemTypeFlow": "Flux",
+  "notificationSystemTypeConversation": "Conversation",
+  "notificationSystemTypeUnknown": "Tâche",
+  "notificationTaskFlowInterrupted": "Ce flux a été interrompu et nécessite une récupération manuelle.",
   "notificationUnknownError": "Erreur inconnue",
   "desktopTrayTooltip": "Stroom fonctionne en arrière-plan",
   "desktopTrayOpen": "Ouvrir Stroom",
@@ -7505,6 +7540,129 @@
   "mermaidWorkspaceCommand": "Commande",
   "mermaidWorkspaceProcessor": "Processeur",
   "mermaidWorkspaceReadmodel": "Modèle de lecture",
+  "systemNotificationsTitle": "Notifications système",
+  "systemNotificationsDescription": "Utiliser les notifications système lorsque Stroom est en arrière-plan ou que les notifications dans l’application sont désactivées.",
+  "notificationInboxHeading": "Notifications non lues",
+  "notificationInboxRead": "Lu",
+  "notificationInboxReadAll": "Tout marquer comme lu",
+  "notificationInboxOpenTask": "Ouvrir la tâche",
+  "notificationConversationReplySuccess": "Réponse de l’assistant",
+  "notificationConversationReplyFailed": "Échec de la réponse",
+  "notificationInboxOpenConversation": "Ouvrir la conversation",
+  "notificationInboxOpenResult": "Ouvrir le résultat",
+  "notificationInboxPreview": "Aperçu du parcours",
+  "notificationInboxNewItems": "Nouvelles notifications",
+  "notificationSettingsInAppSection": "Notifications dans l’application",
+  "notificationSettingsInAppTitle": "Afficher les mises à jour dans Stroom",
+  "notificationSettingsInAppDescription": "Afficher les mises à jour dans l’application sous forme d’îlot, de bulle et de liste non lue.",
+  "notificationReadArchiveTitle": "Historique des notifications lues",
+  "notificationReadArchiveEmpty": "Aucune notification lue pour le moment.",
+  "notificationReadArchiveClear": "Effacer l’historique",
+  "notificationReadArchiveClearTitle": "Effacer l’historique de lecture ?",
+  "notificationReadArchiveClearMessage": "Tous les enregistrements de notifications lues seront supprimés.",
+  "notificationReadArchiveCancel": "Annuler",
+  "notificationReadArchiveTask": "Tâche",
+  "notificationReadArchiveSynthesis": "Synthèse",
+  "notificationReadArchiveCatCatch": "CatCatch",
+  "notificationReadArchiveTaskFlow": "Flux de tâches",
+  "notificationReadArchiveConversation": "Conversation",
+  "notificationReadArchiveUnknown": "Notification",
+  "notificationReadArchiveSucceeded": "Réussi",
+  "notificationReadArchiveFailed": "Échec",
+  "notificationReadArchiveOpen": "Ouvrir",
+  "notificationReadArchiveOpenUnavailable": "Cette notification n’est plus disponible.",
+  "notificationReadArchiveSavedCount": "{count} notifications enregistrées",
+  "@notificationReadArchiveSavedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationReadArchiveClearFailed": "Impossible d’effacer l’historique. Veuillez réessayer.",
+  "notificationActiveTaskCount": "{count} tâches actives",
+  "@notificationActiveTaskCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "assistantMarketLocalTemplates": "Modèles locaux",
+  "assistantImportCurrentSkills": "Compétences actuelles",
+  "assistantImportNewSkills": "Nouvelles compétences",
+  "assistantImportNoSkills": "Aucune compétence",
+  "chatAttachmentTrayExpand": "Développer les pièces jointes",
+  "chatAttachmentTrayCollapse": "Réduire les pièces jointes",
+  "chatAttachmentTrayImageCount": "{count, plural, one{{count} image} other{{count} images}}",
+  "chatAttachmentTrayVideoCount": "{count, plural, one{{count} vidéo} other{{count} vidéos}}",
+  "chatAttachmentTrayAudioCount": "{count, plural, one{{count} fichier audio} other{{count} fichiers audio}}",
+  "chatAttachmentTrayFileCount": "{count, plural, one{{count} fichier} other{{count} fichiers}}",
+  "chatAttachmentTraySelected": "Pièces jointes sélectionnées · {count}",
+  "chatAttachmentDetails": "Détails de la pièce jointe",
+  "chatSelectText": "Sélectionner du texte",
+  "chatToolRead": "Lire",
+  "chatToolWrite": "Écrire",
+  "chatToolRun": "Exécuter",
+  "chatToolFetch": "Récupérer",
+  "chatToolUpdateTasks": "Mettre à jour les tâches",
+  "chatToolViewTasks": "Afficher les tâches",
+  "chatTurnSteps": "{count, plural, =1{1 étape} other{{count} étapes}}",
+  "@chatTurnSteps": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatTurnTokens": "{count, plural, =1{{value} jeton} other{{value} jetons}}",
+  "@chatTurnTokens": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "chatTurnToolCalls": "{count, plural, =1{1 appel d’outil} other{{count} appels d’outil}}",
+  "@chatTurnToolCalls": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatTurnMessages": "{count, plural, =1{1 message} other{{count} messages}}",
+  "@chatTurnMessages": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatTurnThoughts": "{count, plural, =1{1 réflexion} other{{count} réflexions}}",
+  "@chatTurnThoughts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatFavorites": "Favoris",
+  "chatNoFavorites": "Aucun favori. Marquez un modèle avec une étoile pour l’ajouter ici.",
+  "chatAllProviders": "Tous les fournisseurs",
+  "chatAssistants": "Assistants",
+  "chatTopics": "Sujets",
+  "chatManageTopics": "Gérer les sujets",
+  "chatAddMenu": "Pièces jointes et paramètres",
+  "chatTopicsPinned": "Épinglés",
+  "chatTopicsToday": "Aujourd’hui",
+  "chatTopicsYesterday": "Hier",
+  "chatAssistantRail": "Barre latérale des assistants",
+  "chatAssistantNames": "Noms des assistants",
+  "chatDraftUnavailable": "Conversation indisponible. Copiez le texte avant de fermer.",
   "chatSkills": "Compétences",
   "chatSkillsClear": "Effacer les compétences sélectionnées",
   "skillPickerTitle": "Choisir des compétences",

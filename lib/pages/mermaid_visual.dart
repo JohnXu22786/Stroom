@@ -511,8 +511,8 @@ class _VisualCanvasState extends State<_VisualCanvas> {
     try {
       _apply(source);
     } catch (_) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(l('Check fields'))));
+      StroomFeedback.show(context,
+          content: Text(l('Check fields')), kind: IslandFeedbackKind.warning);
     }
   }
 

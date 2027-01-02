@@ -1,5 +1,8 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:stroom/feedback/stroom_feedback.dart';
+
+import '../widgets/island_feedback.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/app_localizations.dart';
@@ -71,7 +74,6 @@ class _HealthState extends ConsumerState<AttachmentHealthPage> {
   Future<void> _repair(Attachment file, {required bool pick}) async {
     if (_busy) return;
     final strings = AppLocalizations.of(context)!;
-    final messenger = ScaffoldMessenger.of(context);
     setState(() => _busy = true);
     try {
       final data = file.toMap();
@@ -86,8 +88,11 @@ class _HealthState extends ConsumerState<AttachmentHealthPage> {
           : await files.first.readAsBytes();
       if (bytes == null) {
         if (mounted) {
-          messenger
-              .showSnackBar(SnackBar(content: Text(strings.attachmentMissing)));
+          StroomFeedback.show(
+            context,
+            content: Text(strings.attachmentMissing),
+            kind: IslandFeedbackKind.warning,
+          );
         }
         return;
       }
@@ -100,14 +105,21 @@ class _HealthState extends ConsumerState<AttachmentHealthPage> {
         throw StateError('Attachment changed during repair');
       }
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text(strings.attachmentFixed)));
+      StroomFeedback.show(
+        context,
+        content: Text(strings.attachmentFixed),
+        kind: IslandFeedbackKind.success,
+      );
       await _scan();
     } catch (error) {
       if (mounted) {
-        messenger.showSnackBar(SnackBar(
-            content: Text(error is FormatException
-                ? strings.attachmentMismatch
-                : strings.attachmentCheckFailed)));
+        StroomFeedback.show(
+          context,
+          content: Text(error is FormatException
+              ? strings.attachmentMismatch
+              : strings.attachmentCheckFailed),
+          kind: IslandFeedbackKind.error,
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);

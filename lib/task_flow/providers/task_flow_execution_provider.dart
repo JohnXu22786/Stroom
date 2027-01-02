@@ -1,8 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
+import '../../providers/locale_provider.dart';
 import '../../catcatch/providers/catcatch_provider.dart';
 import '../../providers/background_task_provider.dart';
 import '../../providers/task_provider.dart';
@@ -19,6 +22,7 @@ import 'persistable_notifier.dart';
 final taskFlowExecutionsProvider =
     StateNotifierProvider<TaskFlowExecutionNotifier, List<TaskFlowExecution>>(
   (ref) => TaskFlowExecutionNotifier(
+    localeResolver: () => ref.read(localeProvider),
     clearTemporaryTaskFileReference: (step) {
       switch (step.subTaskType) {
         case 'catcatch':
@@ -49,10 +53,14 @@ final taskFlowExecutionRestoreStatusProvider =
 
 class TaskFlowExecutionNotifier extends StateNotifier<List<TaskFlowExecution>>
     with PersistableNotifier<List<TaskFlowExecution>> {
-  TaskFlowExecutionNotifier({this.clearTemporaryTaskFileReference}) : super([]);
+  TaskFlowExecutionNotifier({
+    this.clearTemporaryTaskFileReference,
+    this.localeResolver,
+  }) : super([]);
 
   final Future<bool> Function(FlowSubTask step)?
       clearTemporaryTaskFileReference;
+  final Locale? Function()? localeResolver;
 
   Future<void> _registrationQueue = Future<void>.value();
   final Object _registrationWriteZone = Object();
@@ -340,6 +348,7 @@ class TaskFlowExecutionNotifier extends StateNotifier<List<TaskFlowExecution>>
       }
       final value = update(e);
       changed = changed || !identical(value, e);
+      _notifyTerminalExecution(e, value);
       return value;
     }).toList();
     if (!changed) {
@@ -347,6 +356,48 @@ class TaskFlowExecutionNotifier extends StateNotifier<List<TaskFlowExecution>>
     }
     state = next;
     _debouncedPersist();
+  }
+
+  void _notifyTerminalExecution(
+      TaskFlowExecution previous, TaskFlowExecution current,
+      {String? eventId, bool silent = false}) {
+    if (previous.status == current.status ||
+        current.queued ||
+        (current.status != FlowExecutionStatus.completed &&
+            current.status != FlowExecutionStatus.failed &&
+            current.status != FlowExecutionStatus.interrupted)) {
+      return;
+    }
+    final strings = appLocalizationsForLocale(localeResolver?.call());
+    final completedCount = current.subTasks
+        .where((step) => step.outcome == FlowStepOutcome.succeeded)
+        .length;
+    final failedCount = current.subTasks
+        .where((step) => step.outcome == FlowStepOutcome.failed)
+        .length;
+    final interrupted = current.status == FlowExecutionStatus.interrupted;
+    unawaited(StroomFeedback.notify(
+      target: NoticeTarget(source: NoticeSource.taskFlow, id: current.id),
+      id: eventId ??
+          '${current.id}:${current.status.name}:${current.completedAt?.microsecondsSinceEpoch ?? DateTime.now().microsecondsSinceEpoch}',
+      title: [
+        strings.notificationGroupSummary(
+          strings.homeTaskFlowTitle,
+          completedCount,
+          failedCount,
+        ),
+        if (interrupted) strings.notificationTaskFlowInterrupted,
+      ].join(' · '),
+      typeLabel: strings.homeTaskFlowTitle,
+      taskKind: NoticeTaskKind.taskFlow,
+      kind: current.status == FlowExecutionStatus.completed
+          ? NoticeKind.taskCompleted
+          : NoticeKind.taskFailed,
+      completedCount: completedCount,
+      failedCount: failedCount,
+      occurredAt: current.completedAt,
+      silent: silent,
+    ).catchError((Object _) {}));
   }
 
   void addSubTask(String executionId, FlowSubTask subTask) => _update(
@@ -918,11 +969,12 @@ class TaskFlowExecutionNotifier extends StateNotifier<List<TaskFlowExecution>>
 
   Future<bool> restoreFromPersistence() async {
     if (!await restore()) return false;
+    final newlyInterrupted = <MapEntry<TaskFlowExecution, TaskFlowExecution>>[];
     state = state.map((e) {
       if (e.status != FlowExecutionStatus.running) {
         return e;
       }
-      return e.copyWith(
+      final interrupted = e.copyWith(
         status: FlowExecutionStatus.interrupted,
         completedAt: DateTime.now(),
         error: '应用退出时执行中断，可从已保存的步骤继续',
@@ -944,7 +996,18 @@ class TaskFlowExecutionNotifier extends StateNotifier<List<TaskFlowExecution>>
             )
             .toList(),
       );
+      newlyInterrupted.add(MapEntry(e, interrupted));
+      return interrupted;
     }).toList();
+    for (final transition in newlyInterrupted) {
+      _notifyTerminalExecution(
+        transition.key,
+        transition.value,
+        eventId:
+            '${transition.value.id}:interrupted:${transition.value.createdAt.microsecondsSinceEpoch}',
+        silent: true,
+      );
+    }
     await persist();
     return true;
   }

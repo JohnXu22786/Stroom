@@ -17,7 +17,7 @@ extension ChatServiceStreamingExt on ChatService {
     String userMessage, {
     required List<ChatMessage> history,
     bool reasoning = false,
-    String reasoningEffort = 'medium',
+    String reasoningEffort = '',
     Map<String, String> reasoningParamValues = const {},
     Map<String, String>? customParamValues,
   }) {
@@ -36,7 +36,6 @@ extension ChatServiceStreamingExt on ChatService {
     late final StreamController<String> controller;
     controller = StreamController<String>(
       onCancel: () {
-        debugPrint('ChatService: stream cancelled');
         cancelToken.cancel();
         if (identical(_cancelToken, cancelToken)) {
           _cancelToken = null;
@@ -50,7 +49,6 @@ extension ChatServiceStreamingExt on ChatService {
 
     final extraParams = _buildExtraParams(
       reasoning: reasoning,
-      reasoningEffort: reasoningEffort,
       reasoningParamValues: reasoningParamValues,
       customParamValues: customParamValues,
     );
@@ -112,7 +110,8 @@ extension ChatServiceStreamingExt on ChatService {
                 if (_effectiveTemperature != null)
                   'temperature': _effectiveTemperature,
                 if (reasoning)
-                  'reasoning': {'effort': reasoningEffort, 'summary': 'auto'},
+                  if (reasoningEffort.isNotEmpty)
+                    'reasoning': {'effort': reasoningEffort},
                 'stream': true,
                 ...extraParams,
               }
@@ -181,7 +180,6 @@ extension ChatServiceStreamingExt on ChatService {
             if (identical(_cancelToken, cancelToken)) {
               _streamSubscription = null;
             }
-            debugPrint('ChatService stream error: $error');
             _lastResponseData = _provider.lastResponseData;
             if (!controller.isClosed) {
               controller.addError(error);
@@ -213,7 +211,7 @@ extension ChatServiceStreamingExt on ChatService {
     required List<ChatMessage> history,
     RequestContentCache? contentCache,
     bool reasoning = false,
-    String reasoningEffort = 'medium',
+    String reasoningEffort = '',
     Map<String, String> reasoningParamValues = const {},
     Map<String, String>? customParamValues,
     List<ToolDefinition> tools = const [],
@@ -277,7 +275,6 @@ extension ChatServiceStreamingExt on ChatService {
 
     final extraParams = _buildExtraParams(
       reasoning: reasoning,
-      reasoningEffort: reasoningEffort,
       reasoningParamValues: reasoningParamValues,
       customParamValues: customParamValues,
     );
@@ -355,7 +352,8 @@ extension ChatServiceStreamingExt on ChatService {
                   'temperature': _effectiveTemperature,
                 if (toolDefs.isNotEmpty) 'tools': toolDefs,
                 if (reasoning)
-                  'reasoning': {'effort': reasoningEffort, 'summary': 'auto'},
+                  if (reasoningEffort.isNotEmpty)
+                    'reasoning': {'effort': reasoningEffort},
                 'stream': true,
                 ...extraParams,
               }
@@ -538,7 +536,6 @@ extension ChatServiceStreamingExt on ChatService {
             onError: (Object error) {
               _streamSubscription = null;
               roundStreamError = error;
-              debugPrint('ChatService stream error: $error');
               _lastResponseData = _provider.lastResponseData;
               if (!controller.isClosed) {
                 controller.addError(error);
@@ -624,7 +621,7 @@ extension ChatServiceStreamingExt on ChatService {
             } catch (e) {
               AppLogService.warning(
                 'ChatService',
-                '解析工具调用参数失败: $name, 参数: $rawArgs: $e',
+                'Tool call arguments could not be decoded',
               );
             }
 

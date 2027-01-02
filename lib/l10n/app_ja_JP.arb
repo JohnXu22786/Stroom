@@ -57,10 +57,6 @@
   "assistantAddTitle": "アシスタントを追加",
   "assistantBuiltInTab": "内蔵",
   "assistantImportTab": "インポート",
-  "assistantMarketLocalTemplates": "ローカルテンプレート",
-  "assistantImportCurrentSkills": "現在のスキル",
-  "assistantImportNewSkills": "新しいスキル",
-  "assistantImportNoSkills": "スキルなし",
   "assistantBuiltInHint": "すぐに使えるアシスタントを閲覧し、追加する前にプレビューできます。",
   "assistantImportHint": "リモートカタログに接続するか、アシスタントファイルの URL から読み込みます。",
   "assistantImportAction": "カタログに接続またはファイルを読み込む",
@@ -142,13 +138,25 @@
   "ocrSavedInstructionSnapshot": "保存された命令のスナップショット",
   "ocrPageTitle": "画像テキスト認識",
   "ocrImageQualitySettings": "画質設定",
+  "ocrImageQualityAutomatic": "自動 · ロスレス優先",
+  "ocrImageQualityCustom": "カスタム…",
+  "ocrImageCustomDimension": "長辺の上限（ピクセル）",
+  "ocrImageCustomQuality": "圧縮品質",
+  "ocrImageCustomProcessingHint": "長辺と圧縮品質を調整",
+  "ocrImageQualityNewImportsOnly": "今後新しく読み込む画像にのみ適用",
+  "ocrImageProcessingDefault": "画像処理の既定値",
+  "ocrImageProcessingFollowProvider": "プロバイダーの既定値に従う",
   "ocrImageQualityStandard": "標準品質",
   "ocrImageQualityStandardHint": "ほとんどのユースケースでは小さい画像",
   "ocrImageQualityOriginal": "オリジナル/ハイディテール",
   "ocrImageQualityOriginalHint": "より詳細な情報を保持します。画像とリクエストが大きくなります",
   "ocrReorderDone": "終わり",
   "ocrReorderAction": "再注文",
+  "ocrListView": "リスト表示",
+  "ocrGridView": "グリッド表示",
+  "ocrLongPressToReorder": "長押ししてドラッグで並べ替え",
   "ocrClearAction": "クリア",
+  "ocrRemoveImage": "画像を削除",
   "ocrLegacyModelHint": "前のタスクではモデル {modelId} を使用しました。プロバイダーとモデルを再度選択してください。",
   "ocrLegacyModelPositionInvalid": "前回の再試行レコード内のモデル位置が無効です。再度モデルを選択してください。",
   "ocrLegacyModelPositionConfirm": "前回の再試行記録では、モデルの位置のみが保存されました。続行する前に現在のモデルを確認してください。",
@@ -213,6 +221,7 @@
   "ocrRequestSizeExceededTitle": "OCR リクエストが設定されたサイズを超えています",
   "ocrRequestSizeExceededBody": "リクエストは約 {requestSize} MiB で、構成された {limit} MiB 制限を超えています。",
   "ocrRequestSizeHelp": "プロバイダーのデフォルトまたはモデルのオーバーライドでリクエスト サイズを調整するか、別の画質を選択します。画質を変更した後、画像をクリアして再度インポートしてください。",
+  "ocrShrinkCopiesAndRetry": "縮小コピーを作成して再試行",
   "ocrUsePerImageMode": "画像ごとの認識を使用する",
   "ocrGotIt": "わかった",
   "ocrWaitForImport": "画像のインポートが完了するまで待ってから認識を開始してください。",
@@ -300,6 +309,15 @@
   "updateReleaseNotesLabel": "リリースノート",
   "updateInstalling": "インストール中…",
   "updateDownloadComplete": "ダウンロード完了",
+  "appUpdateReadyTitle": "更新の準備ができました",
+  "appUpdateFailedTitle": "アップデートに失敗しました",
+  "appUpdateVerificationFailedTitle": "アップデートの検証に失敗しました",
+  "appUpdateVerificationRetryAction": "再ダウンロード",
+  "appUpdateVerificationFailedStatus": "検証に失敗しました",
+  "appUpdateOpenAction": "更新を表示",
+  "appUpdateRetryAction": "ダウンロードを再試行",
+  "appUpdateReadyStatus": "インストールできます",
+  "appUpdateFailedStatus": "ダウンロードに失敗しました",
   "updateClose": "閉じる",
   "updateManualInstall": "手動でインストールする",
   "updateOpenInstaller": "インストーラーを開く",
@@ -307,11 +325,12 @@
   "updateSkipVersion": "このバージョンをスキップする",
   "updateRemindLater": "後で思い出してください",
   "updateOpenBrowser": "ブラウザでダウンロード",
-  "updateNow": "今すぐアップデートしてください",
+  "updateNow": "更新をダウンロード",
   "updatePreviewBadge": "プレビュー",
   "updateLatestBadge": "最新",
   "updateSelectVersion": "バージョンの選択",
   "updateDownloading": "アップデートをダウンロード中…",
+  "updateVerifying": "アップデートを検証中…",
   "updateCancelDownload": "ダウンロードをキャンセル",
   "updateDownloadInBackground": "バックグラウンドでダウンロード",
   "updateCheckNetworkError": "ネットワークエラー: {details}",
@@ -486,14 +505,6 @@
   "actionClose": "閉じる",
   "chatEditWarning": "編集して再送信すると、以下のメッセージはすべて失われます",
   "chatAttachment": "アタッチメント",
-  "chatAttachmentTrayExpand": "添付ファイルを展開",
-  "chatAttachmentTrayCollapse": "添付ファイルを折りたたむ",
-  "chatAttachmentTrayImageCount": "{count} 枚の画像",
-  "chatAttachmentTrayVideoCount": "{count} 本の動画",
-  "chatAttachmentTrayAudioCount": "{count} 個の音声ファイル",
-  "chatAttachmentTrayFileCount": "{count} 個のファイル",
-  "chatAttachmentTraySelected": "選択した添付ファイル · {count}",
-  "chatAttachmentDetails": "添付ファイルの詳細",
   "chatMessageHint": "メッセージを入力してください...",
   "chatFullscreenEdit": "全画面エディター",
   "chatStopGeneration": "生成を停止する",
@@ -513,56 +524,6 @@
   "chatConfirmRegenerate": "応答を再生成しますか?",
   "chatDeleteMessageTitle": "メッセージを削除する",
   "chatDeleteMessageConfirm": "このメッセージを削除しますか?これを元に戻すことはできません。",
-  "chatSelectText": "テキストを選択",
-  "chatToolRead": "読み込み",
-  "chatToolWrite": "書き込み",
-  "chatToolRun": "実行",
-  "chatToolFetch": "取得",
-  "chatToolUpdateTasks": "タスクを更新",
-  "chatToolViewTasks": "タスクを表示",
-  "chatTurnSteps": "{count} ステップ",
-  "@chatTurnSteps": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "chatTurnTokens": "{count, plural, =1{{value} トークン} other{{value} トークン}}",
-  "@chatTurnTokens": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "value": {
-        "type": "String"
-      }
-    }
-  },
-  "chatTurnToolCalls": "ツール呼び出し {count} 回",
-  "@chatTurnToolCalls": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "chatTurnMessages": "メッセージ {count} 件",
-  "@chatTurnMessages": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "chatTurnThoughts": "思考 {count} 件",
-  "@chatTurnThoughts": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "chatThinking": "考え",
   "chatThinkingComplete": "考え",
   "conversationDeleteOne": "この会話を削除しますか?これを元に戻すことはできません。",
@@ -603,19 +564,6 @@
   "chatSavedToPath": "保存先: {path}",
   "chatSaveFailed": "保存に失敗しました: {error}",
   "chatSavedToAppFiles": "アプリファイルに保存: {path}",
-  "chatFavorites": "お気に入り",
-  "chatNoFavorites": "お気に入りはありません。モデルにスターを付けるとここに追加されます。",
-  "chatAllProviders": "すべてのプロバイダー",
-  "chatAssistants": "アシスタント",
-  "chatTopics": "トピック",
-  "chatManageTopics": "トピックを管理",
-  "chatAddMenu": "添付と設定",
-  "chatTopicsPinned": "ピン留め",
-  "chatTopicsToday": "今日",
-  "chatTopicsYesterday": "昨日",
-  "chatAssistantRail": "アシスタントのサイドバー",
-  "chatAssistantNames": "アシスタント名一覧",
-  "chatDraftUnavailable": "会話を利用できません。閉じる前にテキストをコピーしてください。",
   "chatSelectModel": "モデルを選択してください",
   "chatModelFallback": "モデル",
   "chatNoModelsAvailable": "利用可能なモデルはありません",
@@ -720,6 +668,7 @@
   "taskFlowUiEdit": "編集",
   "taskFlowUiInput": "入力 ({label})",
   "taskFlowUiInputHint": "テキストまたはリンクを入力してください",
+  "taskFlowUiProcessingSteps": "処理手順",
   "taskFlowUiStart": "タスクフローの開始",
   "taskFlowUiNoInput": "まだ入力がありません。以下をタップして Web リソースの URL を追加します。",
   "taskFlowUiAddResource": "Web リソースを追加する",
@@ -867,9 +816,9 @@
   "taskFlowCardRunLatest": "最新の構成で実行する",
   "taskFlowCardRetryOriginal": "元の構成で再試行してください",
   "taskFlowCardContinueExecution": "この実行を続行",
-  "taskFlowCardRetryAsNew": "新しい実行として再試行",
-  "taskFlowCheckpointTitle": "保存済みチェックポイント",
-  "taskFlowCheckpointLastSuccess": "最後に成功したステップ：{step}",
+  "taskFlowCardRetryAsNew": "再実行",
+  "taskFlowCheckpointTitle": "ファイルと保存済みの結果",
+  "taskFlowCheckpointLastSuccess": "ステップの結果: {step}",
   "@taskFlowCheckpointLastSuccess": {
     "placeholders": {
       "step": {
@@ -906,7 +855,7 @@
       }
     }
   },
-  "taskFlowCheckpointMissingFile": "保存済みチェックポイント「{name}」を利用できません。新しい実行として再試行できます。",
+  "taskFlowCheckpointMissingFile": "保存済みファイル「{name}」を利用できません。新しい実行として再試行できます。",
   "@taskFlowCheckpointMissingFile": {
     "placeholders": {
       "name": {
@@ -915,6 +864,32 @@
     }
   },
   "taskFlowCheckpointUnknownFile": "ファイル",
+  "taskFlowDetails": "詳細",
+  "taskFlowDetailsUnavailable": "このタスク記録は利用できなくなりました。",
+  "taskFlowDetailsProgress": "ステップと項目の結果",
+  "taskFlowDetailsFiles": "入力と保存済みファイル",
+  "taskFlowTechnicalDetails": "技術情報",
+  "taskFlowTechnicalIds": "実行 ID: {executionId}\nフロー ID: {flowId}",
+  "@taskFlowTechnicalIds": {
+    "placeholders": {
+      "executionId": {
+        "type": "String"
+      },
+      "flowId": {
+        "type": "String"
+      }
+    }
+  },
+  "taskFlowTechnicalStatus": "状態: {status}",
+  "@taskFlowTechnicalStatus": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "taskFlowDetailsCopied": "安全な詳細をコピーしました",
+  "taskFlowDetailsCopySafe": "安全な詳細をコピー",
   "taskFlowCardDeleteRecord": "タスクフローレコードの削除",
   "taskFlowCardDeleteBatchConfirm": "この実行を削除すると、バッチ内の未完了のタスクがキャンセルされ、サブタスク レコードがクリアされます。消去？",
   "taskFlowCardDeleteRunningConfirm": "この流れが動いています。削除すると、アクティブなタスクがキャンセルされます。消去？",
@@ -1023,7 +998,7 @@
   "catcatchSelectMultiple": "(タップして選択します。複数可)",
   "catcatchWaitingForResources": "フローリソースを待っています",
   "catcatchDownloadSelected": "{count} 選択したリソースをダウンロード",
-  "catcatchSelectResources": "ダウンロードするリソースを選択してください",
+  "catcatchSelectResources": "リソースを選択",
   "catcatchPossibleSplit": "⚠ オーディオとビデオの別々のストリームが可能",
   "catcatchSplitExplanation": "これらのリソースは、同じビデオの個別のオーディオ ストリームとビデオ ストリームである場合があります。それらを組み合わせたり、1 つのストリームのみをダウンロードしたりできます。",
   "catcatchAudioStream": "🎵 オーディオストリーム",
@@ -1569,8 +1544,10 @@
   "providerChunkSmart": "スマートチャンキング (推奨)",
   "providerChunkFixedDuration": "固定期間チャンク",
   "providerChunkFixedSize": "固定サイズのチャンク",
+  "providerCompressionAuto": "自動 · 可逆圧縮を優先",
+  "providerCompressionAutoDescription": "上限内なら元の音声を送信し、超過時は可逆のFLACを試します。",
   "providerCompressionTitle": "圧縮符号化",
-  "providerCompressionHint": "有効にすると、一般的なフォールバックは最初に完全な WAV を圧縮します。エンコードされたファイルまたはリクエスト本文が依然として制限を超える場合、ソース PCM はチャンク化されてエンコードされます。",
+  "providerCompressionHint": "有効にすると、一般的なフォールバックは最初に完全な WAV を圧縮します。エンコードされたファイルまたはリクエスト本文が依然として制限を超える場合、ソース PCM はチャンク化されてエンコードされます。メモリ使用量を抑えるため、分割音声は送信時に再度エンコードします。",
   "providerCompressionMode": "圧縮方式",
   "providerCompressionNone": "なし（そのまま送信）",
   "providerCompressionAdpcm": "ADPCM (約 4 倍圧縮)",
@@ -2168,6 +2145,13 @@
   "ankiSyncServerCollectionEmpty": "サーバーコレクションが空です",
   "ankiSyncServerCollectionAvailable": "サーバーコレクションが利用可能です",
   "ankiSyncSchemaStatus": "スキーマ バージョン {schema} · USN {usn} · 変更された {modified}",
+  "asrSettingsTooltip": "設定",
+  "asrClearTooltip": "選択した音声を消去",
+  "asrClearTitle": "選択した音声を消去しますか？",
+  "asrClearDescription": "このタスクから選択した音声を削除します。元のファイルは保持されます。",
+  "asrLongPressToReorder": "長押しして並べ替え",
+  "asrCompressionFollowProvider": "プロバイダー設定に従う",
+  "asrCompressionTooltip": "このタスクの圧縮",
   "asrPageTitle": "音声文字起こし",
   "clear": "クリア",
   "configure": "設定する",
@@ -2246,6 +2230,34 @@
   "ttsTextHint": "音声に変換するテキストを入力してください…",
   "ttsFullscreenEdit": "全画面で編集する",
   "ttsTextLimitWarning": "テキストが制限を超えています (最大 {limit} 文字)",
+  "ttsImportText": "テキストを読み込む",
+  "ttsPaste": "テキストを貼り付け",
+  "ttsImportTextFiles": "TXT または Markdown ファイルを読み込む",
+  "ttsClipboardEmpty": "クリップボードにテキストがありません。",
+  "ttsTextImportFailed": "テキストの読み込みに失敗しました：{details}",
+  "@ttsTextImportFailed": {
+    "placeholders": {
+      "details": {
+        "type": "String"
+      }
+    }
+  },
+  "ttsLongPressToSort": "長押ししてドラッグで並べ替え",
+  "ttsReplaceText": "本文を置き換え",
+  "ttsAppendText": "末尾に追加",
+  "ttsReplaceTextConfirm": "読み込んだファイルで現在の変換テキストを置き換えますか？",
+  "ttsClearDraft": "下書きをクリア",
+  "ttsClearDraftConfirm": "タイトル、変換テキスト、音声指示、カスタムパラメーターをクリアします。保存済みの音声ファイルは削除されません。",
+  "ttsRemoveImportedFile": "ファイルを削除",
+  "ttsKeepCurrentText": "現在の本文を保持します",
+  "ttsReplaceAfterPicking": "ファイル選択後に置き換えを確認します",
+  "ttsImportTextDescription": "テキストファイルを選択",
+  "ttsPasteTextDescription": "クリップボードのテキストを末尾に追加",
+  "ttsTextImportUnsupportedFile": "対応していないファイル形式です。TXT または Markdown を選択してください。",
+  "ttsTextImportEmpty": "テキストファイルが空です。",
+  "ttsTextImportInvalidEncoding": "有効な UTF-8 として読み取れません。",
+  "ttsTextImportTooLarge": "ファイルまたは選択内容が 10 MB の上限を超えています。",
+  "ttsTextImportReadError": "ファイルを読み込めませんでした。もう一度お試しください。",
   "ttsSynthesisConfig": "合成設定",
   "ttsVoiceAndSoundHelp": "音声とサウンドを調整する",
   "ttsProviderSettingsLead": "で",
@@ -2790,6 +2802,8 @@
   "platformTutorialPageTitle": "プラットフォームのチュートリアル",
   "browserRecoveryOpenPage": "回復ページを開く",
   "galleryUnsupportedPreview": ".{format} ファイルではプレビューはサポートされていません",
+  "errorOperationFailed": "操作を完了できませんでした。",
+  "errorOperationFailedTryAgain": "操作を完了できませんでした。もう一度お試しください。",
   "galleryCameraFailed": "写真を撮影できませんでした: {error}",
   "galleryPhotoSaved": "写真を保存しました",
   "galleryUnsupportedImportFormat": "サポートされていない形式をスキップ: {format}",
@@ -7505,6 +7519,150 @@
   "mermaidWorkspaceCommand": "コマンド",
   "mermaidWorkspaceProcessor": "プロセッサ",
   "mermaidWorkspaceReadmodel": "読み取りモデル",
+  "systemNotificationsTitle": "システム通知",
+  "systemNotificationsDescription": "Stroom がバックグラウンドにあるとき、またはアプリ内通知がオフのときにシステム通知を使用します。",
+  "notificationInboxHeading": "未読の通知",
+  "notificationInboxRead": "既読にする",
+  "notificationInboxReadAll": "すべて既読にする",
+  "notificationInboxOpenTask": "タスクを開く",
+  "notificationConversationReplySuccess": "アシスタントから返信がありました",
+  "notificationConversationReplyFailed": "返信に失敗しました",
+  "notificationInboxOpenConversation": "会話を開く",
+  "notificationInboxOpenResult": "結果を開く",
+  "notificationInboxPreview": "通知をプレビュー",
+  "notificationInboxNewItems": "新しい通知",
+  "notificationSettingsInAppSection": "アプリ内通知",
+  "notificationSettingsInAppTitle": "Stroom 内でタスクの更新を表示",
+  "notificationSettingsInAppDescription": "タスクの更新をアプリ内の島、フローティングボール、未読リストに表示します。",
+  "notificationGroupSummary": "{typeLabel}: 完了 {completedCount} 件、失敗 {failedCount} 件",
+  "@notificationGroupSummary": {
+    "placeholders": {
+      "typeLabel": {
+        "type": "String"
+      },
+      "completedCount": {
+        "type": "int"
+      },
+      "failedCount": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationSystemTypeTask": "タスク",
+  "notificationSystemTypeSynthesis": "音声合成",
+  "notificationSystemTypeDownload": "ダウンロード",
+  "notificationSystemTypeFlow": "フロー",
+  "notificationSystemTypeConversation": "会話",
+  "notificationSystemTypeUnknown": "タスク",
+  "notificationTaskFlowInterrupted": "このフローは中断されました。手動で復旧してください。",
+  "notificationReadArchiveTitle": "既読履歴",
+  "notificationReadArchiveEmpty": "既読の通知はありません。",
+  "notificationReadArchiveClear": "履歴を消去",
+  "notificationReadArchiveClearTitle": "既読履歴を消去しますか？",
+  "notificationReadArchiveClearMessage": "保存された既読通知の記録をすべて削除します。",
+  "notificationReadArchiveCancel": "キャンセル",
+  "notificationReadArchiveTask": "タスク",
+  "notificationReadArchiveSynthesis": "音声合成",
+  "notificationReadArchiveCatCatch": "CatCatch",
+  "notificationReadArchiveTaskFlow": "タスクフロー",
+  "notificationReadArchiveConversation": "会話",
+  "notificationReadArchiveUnknown": "通知",
+  "notificationReadArchiveSucceeded": "成功",
+  "notificationReadArchiveFailed": "失敗",
+  "notificationReadArchiveOpen": "開く",
+  "notificationReadArchiveOpenUnavailable": "この通知は利用できなくなりました。",
+  "notificationReadArchiveSavedCount": "保存済み通知 {count} 件",
+  "@notificationReadArchiveSavedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationReadArchiveClearFailed": "既読履歴を消去できませんでした。もう一度お試しください。",
+  "notificationActiveTaskCount": "実行中のタスク: {count}",
+  "@notificationActiveTaskCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "assistantMarketLocalTemplates": "ローカルテンプレート",
+  "assistantImportCurrentSkills": "現在のスキル",
+  "assistantImportNewSkills": "新しいスキル",
+  "assistantImportNoSkills": "スキルなし",
+  "chatAttachmentTrayExpand": "添付ファイルを展開",
+  "chatAttachmentTrayCollapse": "添付ファイルを折りたたむ",
+  "chatAttachmentTrayImageCount": "{count} 枚の画像",
+  "chatAttachmentTrayVideoCount": "{count} 本の動画",
+  "chatAttachmentTrayAudioCount": "{count} 個の音声ファイル",
+  "chatAttachmentTrayFileCount": "{count} 個のファイル",
+  "chatAttachmentTraySelected": "選択した添付ファイル · {count}",
+  "chatAttachmentDetails": "添付ファイルの詳細",
+  "chatSelectText": "テキストを選択",
+  "chatToolRead": "読み込み",
+  "chatToolWrite": "書き込み",
+  "chatToolRun": "実行",
+  "chatToolFetch": "取得",
+  "chatToolUpdateTasks": "タスクを更新",
+  "chatToolViewTasks": "タスクを表示",
+  "chatTurnSteps": "{count} ステップ",
+  "@chatTurnSteps": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatTurnTokens": "{count, plural, =1{{value} トークン} other{{value} トークン}}",
+  "@chatTurnTokens": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "chatTurnToolCalls": "ツール呼び出し {count} 回",
+  "@chatTurnToolCalls": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatTurnMessages": "メッセージ {count} 件",
+  "@chatTurnMessages": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatTurnThoughts": "思考 {count} 件",
+  "@chatTurnThoughts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatFavorites": "お気に入り",
+  "chatNoFavorites": "お気に入りはありません。モデルにスターを付けるとここに追加されます。",
+  "chatAllProviders": "すべてのプロバイダー",
+  "chatAssistants": "アシスタント",
+  "chatTopics": "トピック",
+  "chatManageTopics": "トピックを管理",
+  "chatAddMenu": "添付と設定",
+  "chatTopicsPinned": "ピン留め",
+  "chatTopicsToday": "今日",
+  "chatTopicsYesterday": "昨日",
+  "chatAssistantRail": "アシスタントのサイドバー",
+  "chatAssistantNames": "アシスタント名一覧",
+  "chatDraftUnavailable": "会話を利用できません。閉じる前にテキストをコピーしてください。",
   "chatSkills": "スキル",
   "chatSkillsClear": "選択したスキルをクリア",
   "skillPickerTitle": "スキルを選択",

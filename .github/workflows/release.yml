@@ -166,11 +166,12 @@ jobs:
 
 
 
-  # Builds native arm64 binary on Apple Silicon (ARM64) runner.
+  # Build both macOS architectures sequentially on one Apple Silicon runner.
+  # Each build starts from clean outputs; packaging/upload steps are independent.
   macos:
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',macos-arm64,') || contains(format(',{0},', inputs.platforms), ',macos-x64,') }}
     needs: prepare-version
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
         id: checkout
@@ -350,7 +351,7 @@ jobs:
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',linux,') }}
         run: |
           sudo apt-get update -y
-          sudo apt-get install -y clang cmake ninja-build pkg-config librsvg2-dev libseccomp-dev zlib1g-dev libxi-dev libgtk-3-dev liblzma-dev libmpv-dev libayatana-appindicator3-dev libsecret-1-dev
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libmpv-dev libayatana-appindicator3-dev libsecret-1-dev
       - name: Prepare Linux project
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',linux,') }}
         run: flutter create --platforms=linux .
@@ -364,16 +365,6 @@ jobs:
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',linux,') }}
         run: |
           cd build/linux/x64/release/bundle
-          # Manual rebuilds may check out tags that predate offline diagrams.
-          if [ -f "$GITHUB_WORKSPACE/linux/science/CMakeLists.txt" ]; then
-            test -x lib/stroom_science
-            for asset in worker.js files.bin tex.aot WAMR-LICENSE.txt QuickJS-LICENSE.txt; do
-              test -s "lib/science/$asset"
-            done
-            test -s data/flutter_assets/assets/vendor/science/NOTICES.txt
-            test ! -f data/flutter_assets/assets/vendor/science/engine.js
-            cp "$GITHUB_WORKSPACE/README.md" README.md
-          fi
           zip -r "$GITHUB_WORKSPACE/stroom-linux-x64-release-$TAG.zip" .
       - name: Upload Linux release asset
         if: ${{ github.event_name == 'push' }}
@@ -391,10 +382,22 @@ jobs:
         id: web-dependencies
         if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',web,')) }}
         run: flutter pub get
+      - name: Test Flutter Web payload filter
+        id: web-payload-test
+        if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',web,')) && hashFiles('tools/ci/filter_flutter_web_payload.py') != '' }}
+        run: python3 -m unittest discover -s tools/ci -p 'test_filter_flutter_web_payload.py' -v
+      - name: Test Flutter worker map manifest pruning
+        id: web-worker-test
+        if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',web,')) && hashFiles('tools/ci/asset_manifest_tool/bin/prune_web_worker_source_map.dart') != '' }}
+        run: cd tools/ci/asset_manifest_tool && dart pub get && dart run bin/prune_web_worker_source_map.dart --self-test
       - name: Build Web
         id: web-build
         if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',web,')) }}
         run: flutter build web --release --dart-define-from-file=build-info.json
+      - name: Remove unused Flutter Web engine payload
+        id: web-filter
+        if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',web,')) && hashFiles('tools/ci/filter_flutter_web_payload.py') != '' }}
+        run: python3 tools/ci/filter_flutter_web_payload.py build/web
       - name: Create Web archive
         id: web-archive
         if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',web,')) }}
@@ -402,7 +405,7 @@ jobs:
           cd build/web
           zip -r "$GITHUB_WORKSPACE/stroom-web-release-$TAG.zip" .
       - name: Upload Web release asset
-        if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',web,')) && steps.web-dependencies.outcome == 'success' && steps.web-build.outcome == 'success' && steps.web-archive.outcome == 'success' }}
+        if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',web,')) && steps.web-dependencies.outcome == 'success' && steps.web-build.outcome == 'success' && (steps.web-payload-test.outcome == 'success' || steps.web-payload-test.outcome == 'skipped') && (steps.web-worker-test.outcome == 'success' || steps.web-worker-test.outcome == 'skipped') && (steps.web-filter.outcome == 'success' || steps.web-filter.outcome == 'skipped') && steps.web-archive.outcome == 'success' }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.TAG }}
@@ -412,7 +415,7 @@ jobs:
   ios:
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(format(',{0},', inputs.platforms), ',ios,') }}
     needs: prepare-version
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
         with:

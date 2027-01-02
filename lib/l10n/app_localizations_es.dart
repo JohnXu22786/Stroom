@@ -208,18 +208,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get assistantImportTab => 'Importar';
 
   @override
-  String get assistantMarketLocalTemplates => 'Plantillas locales';
-
-  @override
-  String get assistantImportCurrentSkills => 'Habilidades actuales';
-
-  @override
-  String get assistantImportNewSkills => 'Nuevas habilidades';
-
-  @override
-  String get assistantImportNoSkills => 'Sin habilidades';
-
-  @override
   String get assistantBuiltInHint =>
       'Explora asistentes listos para usar y previsualízalos antes de añadirlos.';
 
@@ -256,39 +244,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String builtInPromptViewerTitle(Object name) {
     return 'Aviso · $name';
   }
-
-  @override
-  String get builtInPromptSearch => 'Buscar asistentes integrados';
-
-  @override
-  String get builtInPromptCategoryAll => 'Todos';
-
-  @override
-  String get builtInPromptCategoryProgramming => 'Programación';
-
-  @override
-  String get builtInPromptCategoryLanguages => 'Idiomas';
-
-  @override
-  String get builtInPromptCategoryWriting => 'Escritura';
-
-  @override
-  String get builtInPromptCategoryLearning => 'Aprendizaje';
-
-  @override
-  String get builtInPromptAlreadyAdded => 'Añadido';
-
-  @override
-  String get builtInPromptCreateCopy => 'Crear una copia';
-
-  @override
-  String builtInPromptAddedSnackbar(Object name) {
-    return 'Se añadió $name';
-  }
-
-  @override
-  String get builtInPromptAddFailed =>
-      'No se pudo añadir el asistente. Inténtalo de nuevo.';
 
   @override
   String get systemAssistantSettingsIntro =>
@@ -557,6 +512,34 @@ class AppLocalizationsEs extends AppLocalizations {
   String get ocrImageQualitySettings => 'Configuración de calidad de imagen';
 
   @override
+  String get ocrImageQualityAutomatic => 'Automático · sin pérdida primero';
+
+  @override
+  String get ocrImageQualityCustom => 'Personalizado…';
+
+  @override
+  String get ocrImageCustomDimension => 'Lado máximo (píxeles)';
+
+  @override
+  String get ocrImageCustomQuality => 'Calidad de compresión';
+
+  @override
+  String get ocrImageCustomProcessingHint =>
+      'Ajusta el lado máximo y la calidad de compresión';
+
+  @override
+  String get ocrImageQualityNewImportsOnly =>
+      'Solo se aplica a las imágenes importadas después';
+
+  @override
+  String get ocrImageProcessingDefault =>
+      'Procesamiento de imagen predeterminado';
+
+  @override
+  String get ocrImageProcessingFollowProvider =>
+      'Seguir el valor predeterminado del proveedor';
+
+  @override
   String get ocrImageQualityStandard => 'Calidad estándar';
 
   @override
@@ -577,7 +560,20 @@ class AppLocalizationsEs extends AppLocalizations {
   String get ocrReorderAction => 'Reordenar';
 
   @override
+  String get ocrListView => 'Vista de lista';
+
+  @override
+  String get ocrGridView => 'Vista de cuadrícula';
+
+  @override
+  String get ocrLongPressToReorder =>
+      'Mantén pulsado y arrastra para reordenar';
+
+  @override
   String get ocrClearAction => 'Limpiar';
+
+  @override
+  String get ocrRemoveImage => 'Quitar imagen';
 
   @override
   String ocrLegacyModelHint(Object modelId) {
@@ -841,6 +837,9 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get ocrRequestSizeHelp =>
       'Ajuste el tamaño de la solicitud en los valores predeterminados del proveedor o en las anulaciones de modelos, o elija una calidad de imagen diferente. Después de cambiar la calidad, borre e importe las imágenes nuevamente.';
+
+  @override
+  String get ocrShrinkCopiesAndRetry => 'Crear copias reducidas y reintentar';
 
   @override
   String get ocrUsePerImageMode => 'Utilice el reconocimiento por imagen';
@@ -1157,6 +1156,34 @@ class AppLocalizationsEs extends AppLocalizations {
   String get updateDownloadComplete => 'Descarga completa';
 
   @override
+  String get appUpdateReadyTitle => 'Actualización lista';
+
+  @override
+  String get appUpdateFailedTitle => 'Error al actualizar';
+
+  @override
+  String get appUpdateVerificationFailedTitle =>
+      'Error al verificar la actualización';
+
+  @override
+  String get appUpdateVerificationRetryAction => 'Volver a descargar';
+
+  @override
+  String get appUpdateVerificationFailedStatus => 'Verificación fallida';
+
+  @override
+  String get appUpdateOpenAction => 'Ver actualización';
+
+  @override
+  String get appUpdateRetryAction => 'Reintentar descarga';
+
+  @override
+  String get appUpdateReadyStatus => 'Lista para instalar';
+
+  @override
+  String get appUpdateFailedStatus => 'Error de descarga';
+
+  @override
   String get updateClose => 'Cerrar';
 
   @override
@@ -1178,7 +1205,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get updateOpenBrowser => 'Descargar en el navegador';
 
   @override
-  String get updateNow => 'Actualizar ahora';
+  String get updateNow => 'Descargar actualización';
 
   @override
   String get updatePreviewBadge => 'Avance';
@@ -1191,6 +1218,9 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get updateDownloading => 'Descargando actualización…';
+
+  @override
+  String get updateVerifying => 'Verificando actualización…';
 
   @override
   String get updateCancelDownload => 'Cancelar descarga';
@@ -1710,64 +1740,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get chatAttachment => 'Adjunto';
 
   @override
-  String get chatAttachmentTrayExpand => 'Ampliar adjuntos';
-
-  @override
-  String get chatAttachmentTrayCollapse => 'Contraer adjuntos';
-
-  @override
-  String chatAttachmentTrayImageCount(num count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count imágenes',
-      one: '$count imagen',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String chatAttachmentTrayVideoCount(num count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count vídeos',
-      one: '$count vídeo',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String chatAttachmentTrayAudioCount(num count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count archivos de audio',
-      one: '$count archivo de audio',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String chatAttachmentTrayFileCount(num count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count archivos',
-      one: '$count archivo',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String chatAttachmentTraySelected(Object count) {
-    return 'Adjuntos seleccionados · $count';
-  }
-
-  @override
-  String get chatAttachmentDetails => 'Detalles del archivo adjunto';
-
-  @override
   String get chatMessageHint => 'Introduce un mensaje...';
 
   @override
@@ -1826,82 +1798,6 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get chatDeleteMessageConfirm =>
       '¿Eliminar este mensaje? Esto no se puede deshacer.';
-
-  @override
-  String get chatSelectText => 'Seleccionar texto';
-
-  @override
-  String get chatToolRead => 'Leer';
-
-  @override
-  String get chatToolWrite => 'Escribir';
-
-  @override
-  String get chatToolRun => 'Ejecutar';
-
-  @override
-  String get chatToolFetch => 'Obtener';
-
-  @override
-  String get chatToolUpdateTasks => 'Actualizar tareas';
-
-  @override
-  String get chatToolViewTasks => 'Ver tareas';
-
-  @override
-  String chatTurnSteps(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count pasos',
-      one: '1 paso',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String chatTurnTokens(int count, String value) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$value tokens',
-      one: '$value token',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String chatTurnToolCalls(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count llamadas a herramientas',
-      one: '1 llamada a herramienta',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String chatTurnMessages(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count mensajes',
-      one: '1 mensaje',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String chatTurnThoughts(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count reflexiones',
-      one: '1 reflexión',
-    );
-    return '$_temp0';
-  }
 
   @override
   String get chatThinking => 'Pensamiento';
@@ -2079,47 +1975,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String chatSavedToAppFiles(String path) {
     return 'Guardado en archivos de aplicación: $path';
   }
-
-  @override
-  String get chatFavorites => 'Favoritos';
-
-  @override
-  String get chatNoFavorites =>
-      'Aún no hay favoritos. Marca un modelo con una estrella para añadirlo.';
-
-  @override
-  String get chatAllProviders => 'Todos los proveedores';
-
-  @override
-  String get chatAssistants => 'Asistentes';
-
-  @override
-  String get chatTopics => 'Temas';
-
-  @override
-  String get chatManageTopics => 'Gestionar temas';
-
-  @override
-  String get chatAddMenu => 'Archivos adjuntos y ajustes';
-
-  @override
-  String get chatTopicsPinned => 'Fijados';
-
-  @override
-  String get chatTopicsToday => 'Hoy';
-
-  @override
-  String get chatTopicsYesterday => 'Ayer';
-
-  @override
-  String get chatAssistantRail => 'Barra lateral de asistentes';
-
-  @override
-  String get chatAssistantNames => 'Nombres de asistentes';
-
-  @override
-  String get chatDraftUnavailable =>
-      'Conversación no disponible. Copia el texto antes de cerrar.';
 
   @override
   String get chatSelectModel => 'Selecciona un modelo';
@@ -2455,6 +2310,9 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get taskFlowUiInputHint => 'Introduzca texto o un enlace';
+
+  @override
+  String get taskFlowUiProcessingSteps => 'Pasos de procesamiento';
 
   @override
   String get taskFlowUiStart => 'Iniciar flujo de tareas';
@@ -3002,14 +2860,14 @@ class AppLocalizationsEs extends AppLocalizations {
   String get taskFlowCardContinueExecution => 'Continuar esta ejecución';
 
   @override
-  String get taskFlowCardRetryAsNew => 'Reintentar como nueva ejecución';
+  String get taskFlowCardRetryAsNew => 'Volver a ejecutar';
 
   @override
-  String get taskFlowCheckpointTitle => 'Puntos de control guardados';
+  String get taskFlowCheckpointTitle => 'Archivos y resultados guardados';
 
   @override
   String taskFlowCheckpointLastSuccess(String step) {
-    return 'Último paso completado: $step';
+    return 'Resultado del paso: $step';
   }
 
   @override
@@ -3035,11 +2893,43 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String taskFlowCheckpointMissingFile(String name) {
-    return 'El punto de control guardado «$name» no está disponible. Puedes reintentar como una nueva ejecución.';
+    return 'El archivo guardado «$name» no está disponible. Puedes volver a intentarlo como una nueva ejecución.';
   }
 
   @override
   String get taskFlowCheckpointUnknownFile => 'archivo';
+
+  @override
+  String get taskFlowDetails => 'Detalles';
+
+  @override
+  String get taskFlowDetailsUnavailable =>
+      'Este registro de tarea ya no está disponible.';
+
+  @override
+  String get taskFlowDetailsProgress => 'Pasos y resultados de elementos';
+
+  @override
+  String get taskFlowDetailsFiles => 'Entradas y archivos guardados';
+
+  @override
+  String get taskFlowTechnicalDetails => 'Detalles técnicos';
+
+  @override
+  String taskFlowTechnicalIds(String executionId, String flowId) {
+    return 'ID de ejecución: $executionId\nID del flujo: $flowId';
+  }
+
+  @override
+  String taskFlowTechnicalStatus(String status) {
+    return 'Estado: $status';
+  }
+
+  @override
+  String get taskFlowDetailsCopied => 'Detalles seguros copiados';
+
+  @override
+  String get taskFlowDetailsCopySafe => 'Copiar detalles seguros';
 
   @override
   String get taskFlowCardDeleteRecord => 'Eliminar registro de flujo de tareas';
@@ -3443,7 +3333,7 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get catcatchSelectResources => 'Seleccionar recursos para descargar';
+  String get catcatchSelectResources => 'Seleccionar recursos';
 
   @override
   String get catcatchPossibleSplit =>
@@ -5427,11 +5317,18 @@ class AppLocalizationsEs extends AppLocalizations {
   String get providerChunkFixedSize => 'Trozos de tamaño fijo';
 
   @override
+  String get providerCompressionAuto => 'Automático · priorizar sin pérdida';
+
+  @override
+  String get providerCompressionAutoDescription =>
+      'Envía el original si cabe en el límite; intenta FLAC sin pérdida si lo supera.';
+
+  @override
   String get providerCompressionTitle => 'Codificación de compresión';
 
   @override
   String get providerCompressionHint =>
-      'Cuando está habilitado, el respaldo general primero comprime el WAV completo. Si el archivo codificado o el cuerpo de la solicitud aún supera el límite, el PCM de origen se fragmenta y codifica.';
+      'Cuando está habilitado, el respaldo general primero comprime el WAV completo. Si el archivo codificado o el cuerpo de la solicitud aún supera el límite, el PCM de origen se fragmenta y codifica. Los fragmentos se codifican de nuevo al enviarse para limitar el uso de memoria.';
 
   @override
   String get providerCompressionMode => 'Método de compresión';
@@ -7542,6 +7439,28 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get asrSettingsTooltip => 'Configuración';
+
+  @override
+  String get asrClearTooltip => 'Borrar el audio seleccionado';
+
+  @override
+  String get asrClearTitle => '¿Borrar el audio seleccionado?';
+
+  @override
+  String get asrClearDescription =>
+      'Se quitará el audio seleccionado de esta tarea. Los archivos originales se conservarán.';
+
+  @override
+  String get asrLongPressToReorder => 'Mantén pulsado para reordenar';
+
+  @override
+  String get asrCompressionFollowProvider => 'Seguir el proveedor';
+
+  @override
+  String get asrCompressionTooltip => 'Compresión de esta tarea';
+
+  @override
   String get asrPageTitle => 'Transcripción de audio';
 
   @override
@@ -7843,6 +7762,79 @@ class AppLocalizationsEs extends AppLocalizations {
   String ttsTextLimitWarning(int limit) {
     return 'El texto excede el límite (máximo de caracteres $limit)';
   }
+
+  @override
+  String get ttsImportText => 'Importar texto';
+
+  @override
+  String get ttsPaste => 'Pegar texto';
+
+  @override
+  String get ttsImportTextFiles => 'Importar archivos TXT o Markdown';
+
+  @override
+  String get ttsClipboardEmpty => 'El portapapeles no contiene texto.';
+
+  @override
+  String ttsTextImportFailed(String details) {
+    return 'Error al importar el texto: $details';
+  }
+
+  @override
+  String get ttsLongPressToSort => 'Mantén pulsado para arrastrar y ordenar';
+
+  @override
+  String get ttsReplaceText => 'Reemplazar texto';
+
+  @override
+  String get ttsAppendText => 'Añadir al final';
+
+  @override
+  String get ttsReplaceTextConfirm =>
+      '¿Reemplazar el texto de conversión actual con los archivos importados?';
+
+  @override
+  String get ttsClearDraft => 'Borrar borrador';
+
+  @override
+  String get ttsClearDraftConfirm =>
+      'Se borrarán el título, el texto de conversión, las instrucciones de voz y los parámetros personalizados. No se eliminarán los archivos de audio guardados.';
+
+  @override
+  String get ttsRemoveImportedFile => 'Quitar archivo';
+
+  @override
+  String get ttsKeepCurrentText => 'Conservar el texto actual';
+
+  @override
+  String get ttsReplaceAfterPicking =>
+      'Confirmar el reemplazo después de elegir los archivos';
+
+  @override
+  String get ttsImportTextDescription => 'Elige uno o más archivos de texto';
+
+  @override
+  String get ttsPasteTextDescription =>
+      'Añadir el texto del portapapeles al final';
+
+  @override
+  String get ttsTextImportUnsupportedFile =>
+      'Tipo de archivo no compatible. Elige un archivo TXT o Markdown.';
+
+  @override
+  String get ttsTextImportEmpty => 'El archivo de texto está vacío.';
+
+  @override
+  String get ttsTextImportInvalidEncoding =>
+      'El archivo no contiene UTF-8 válido.';
+
+  @override
+  String get ttsTextImportTooLarge =>
+      'El archivo o la selección supera el límite de 10 MB.';
+
+  @override
+  String get ttsTextImportReadError =>
+      'No se pudo leer el archivo. Inténtalo de nuevo.';
 
   @override
   String get ttsSynthesisConfig => 'Configuración de síntesis';
@@ -9886,6 +9878,13 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get errorOperationFailed => 'No se pudo completar la operación.';
+
+  @override
+  String get errorOperationFailedTryAgain =>
+      'No se pudo completar la operación. Inténtalo de nuevo.';
+
+  @override
   String galleryCameraFailed(String error) {
     return 'No se pudo tomar una foto: $error';
   }
@@ -10512,6 +10511,37 @@ class AppLocalizationsEs extends AppLocalizations {
   String notificationTaskFailedBody(String title, String error) {
     return '$title falló: $error';
   }
+
+  @override
+  String notificationGroupSummary(
+    String typeLabel,
+    int completedCount,
+    int failedCount,
+  ) {
+    return '$typeLabel: $completedCount completadas, $failedCount fallidas';
+  }
+
+  @override
+  String get notificationSystemTypeTask => 'Tarea';
+
+  @override
+  String get notificationSystemTypeSynthesis => 'Síntesis de voz';
+
+  @override
+  String get notificationSystemTypeDownload => 'Descarga';
+
+  @override
+  String get notificationSystemTypeFlow => 'Flujo';
+
+  @override
+  String get notificationSystemTypeConversation => 'Conversación';
+
+  @override
+  String get notificationSystemTypeUnknown => 'Tarea';
+
+  @override
+  String get notificationTaskFlowInterrupted =>
+      'Este flujo se interrumpió y necesita recuperación manual.';
 
   @override
   String get notificationUnknownError => 'Error desconocido';
@@ -13132,6 +13162,341 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get mermaidWorkspaceReadmodel => 'Modelo de lectura';
+
+  @override
+  String get systemNotificationsTitle => 'Notificaciones del sistema';
+
+  @override
+  String get systemNotificationsDescription =>
+      'Usar las notificaciones del sistema cuando Stroom esté en segundo plano o las notificaciones de la aplicación estén desactivadas.';
+
+  @override
+  String get notificationInboxHeading => 'Notificaciones sin leer';
+
+  @override
+  String get notificationInboxRead => 'Leído';
+
+  @override
+  String get notificationInboxReadAll => 'Marcar todo como leído';
+
+  @override
+  String get notificationInboxOpenTask => 'Abrir tarea';
+
+  @override
+  String get notificationConversationReplySuccess => 'El asistente respondió';
+
+  @override
+  String get notificationConversationReplyFailed => 'Error en la respuesta';
+
+  @override
+  String get notificationInboxOpenConversation => 'Abrir conversación';
+
+  @override
+  String get notificationInboxOpenResult => 'Abrir resultado';
+
+  @override
+  String get notificationInboxPreview => 'Vista previa';
+
+  @override
+  String get notificationInboxNewItems => 'Nuevas notificaciones';
+
+  @override
+  String get notificationSettingsInAppSection =>
+      'Notificaciones en la aplicación';
+
+  @override
+  String get notificationSettingsInAppTitle =>
+      'Mostrar actualizaciones en Stroom';
+
+  @override
+  String get notificationSettingsInAppDescription =>
+      'Mostrar actualizaciones dentro de la aplicación como isla, burbuja y lista sin leer.';
+
+  @override
+  String get notificationReadArchiveTitle => 'Historial de lectura';
+
+  @override
+  String get notificationReadArchiveEmpty =>
+      'Aún no hay notificaciones leídas.';
+
+  @override
+  String get notificationReadArchiveClear => 'Borrar historial';
+
+  @override
+  String get notificationReadArchiveClearTitle =>
+      '¿Borrar el historial de lectura?';
+
+  @override
+  String get notificationReadArchiveClearMessage =>
+      'Se eliminarán todos los registros de notificaciones leídas guardados.';
+
+  @override
+  String get notificationReadArchiveCancel => 'Cancelar';
+
+  @override
+  String get notificationReadArchiveTask => 'Tarea';
+
+  @override
+  String get notificationReadArchiveSynthesis => 'Síntesis';
+
+  @override
+  String get notificationReadArchiveCatCatch => 'CatCatch';
+
+  @override
+  String get notificationReadArchiveTaskFlow => 'Flujo de tareas';
+
+  @override
+  String get notificationReadArchiveConversation => 'Conversación';
+
+  @override
+  String get notificationReadArchiveUnknown => 'Notificación';
+
+  @override
+  String get notificationReadArchiveSucceeded => 'Correcto';
+
+  @override
+  String get notificationReadArchiveFailed => 'Error';
+
+  @override
+  String get notificationReadArchiveOpen => 'Abrir';
+
+  @override
+  String get notificationReadArchiveOpenUnavailable =>
+      'Esta notificación ya no está disponible.';
+
+  @override
+  String notificationReadArchiveSavedCount(int count) {
+    return '$count notificaciones guardadas';
+  }
+
+  @override
+  String get notificationReadArchiveClearFailed =>
+      'No se pudo borrar el historial. Inténtalo de nuevo.';
+
+  @override
+  String notificationActiveTaskCount(int count) {
+    return '$count tareas activas';
+  }
+
+  @override
+  String get assistantMarketLocalTemplates => 'Plantillas locales';
+
+  @override
+  String get assistantImportCurrentSkills => 'Habilidades actuales';
+
+  @override
+  String get assistantImportNewSkills => 'Nuevas habilidades';
+
+  @override
+  String get assistantImportNoSkills => 'Sin habilidades';
+
+  @override
+  String get builtInPromptSearch => 'Buscar asistentes integrados';
+
+  @override
+  String get builtInPromptCategoryAll => 'Todos';
+
+  @override
+  String get builtInPromptCategoryProgramming => 'Programación';
+
+  @override
+  String get builtInPromptCategoryLanguages => 'Idiomas';
+
+  @override
+  String get builtInPromptCategoryWriting => 'Escritura';
+
+  @override
+  String get builtInPromptCategoryLearning => 'Aprendizaje';
+
+  @override
+  String get builtInPromptAlreadyAdded => 'Añadido';
+
+  @override
+  String get builtInPromptCreateCopy => 'Crear una copia';
+
+  @override
+  String builtInPromptAddedSnackbar(Object name) {
+    return 'Se añadió $name';
+  }
+
+  @override
+  String get builtInPromptAddFailed =>
+      'No se pudo añadir el asistente. Inténtalo de nuevo.';
+
+  @override
+  String get chatAttachmentTrayExpand => 'Ampliar adjuntos';
+
+  @override
+  String get chatAttachmentTrayCollapse => 'Contraer adjuntos';
+
+  @override
+  String chatAttachmentTrayImageCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count imágenes',
+      one: '$count imagen',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatAttachmentTrayVideoCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count vídeos',
+      one: '$count vídeo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatAttachmentTrayAudioCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count archivos de audio',
+      one: '$count archivo de audio',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatAttachmentTrayFileCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count archivos',
+      one: '$count archivo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatAttachmentTraySelected(Object count) {
+    return 'Adjuntos seleccionados · $count';
+  }
+
+  @override
+  String get chatAttachmentDetails => 'Detalles del archivo adjunto';
+
+  @override
+  String get chatSelectText => 'Seleccionar texto';
+
+  @override
+  String get chatToolRead => 'Leer';
+
+  @override
+  String get chatToolWrite => 'Escribir';
+
+  @override
+  String get chatToolRun => 'Ejecutar';
+
+  @override
+  String get chatToolFetch => 'Obtener';
+
+  @override
+  String get chatToolUpdateTasks => 'Actualizar tareas';
+
+  @override
+  String get chatToolViewTasks => 'Ver tareas';
+
+  @override
+  String chatTurnSteps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pasos',
+      one: '1 paso',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatTurnTokens(int count, String value) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$value tokens',
+      one: '$value token',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatTurnToolCalls(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count llamadas a herramientas',
+      one: '1 llamada a herramienta',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatTurnMessages(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count mensajes',
+      one: '1 mensaje',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatTurnThoughts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count reflexiones',
+      one: '1 reflexión',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chatFavorites => 'Favoritos';
+
+  @override
+  String get chatNoFavorites =>
+      'Aún no hay favoritos. Marca un modelo con una estrella para añadirlo.';
+
+  @override
+  String get chatAllProviders => 'Todos los proveedores';
+
+  @override
+  String get chatAssistants => 'Asistentes';
+
+  @override
+  String get chatTopics => 'Temas';
+
+  @override
+  String get chatManageTopics => 'Gestionar temas';
+
+  @override
+  String get chatAddMenu => 'Archivos adjuntos y ajustes';
+
+  @override
+  String get chatTopicsPinned => 'Fijados';
+
+  @override
+  String get chatTopicsToday => 'Hoy';
+
+  @override
+  String get chatTopicsYesterday => 'Ayer';
+
+  @override
+  String get chatAssistantRail => 'Barra lateral de asistentes';
+
+  @override
+  String get chatAssistantNames => 'Nombres de asistentes';
+
+  @override
+  String get chatDraftUnavailable =>
+      'Conversación no disponible. Copia el texto antes de cerrar.';
 
   @override
   String get chatSkills => 'Habilidades';
@@ -16223,18 +16588,6 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
   String get assistantImportTab => 'Importar';
 
   @override
-  String get assistantMarketLocalTemplates => 'Plantillas locales';
-
-  @override
-  String get assistantImportCurrentSkills => 'Habilidades actuales';
-
-  @override
-  String get assistantImportNewSkills => 'Nuevas habilidades';
-
-  @override
-  String get assistantImportNoSkills => 'Sin habilidades';
-
-  @override
   String get assistantBuiltInHint =>
       'Explora asistentes listos para usar y previsualízalos antes de añadirlos.';
 
@@ -16271,39 +16624,6 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
   String builtInPromptViewerTitle(Object name) {
     return 'Aviso · $name';
   }
-
-  @override
-  String get builtInPromptSearch => 'Buscar asistentes integrados';
-
-  @override
-  String get builtInPromptCategoryAll => 'Todos';
-
-  @override
-  String get builtInPromptCategoryProgramming => 'Programación';
-
-  @override
-  String get builtInPromptCategoryLanguages => 'Idiomas';
-
-  @override
-  String get builtInPromptCategoryWriting => 'Escritura';
-
-  @override
-  String get builtInPromptCategoryLearning => 'Aprendizaje';
-
-  @override
-  String get builtInPromptAlreadyAdded => 'Añadido';
-
-  @override
-  String get builtInPromptCreateCopy => 'Crear una copia';
-
-  @override
-  String builtInPromptAddedSnackbar(Object name) {
-    return 'Se añadió $name';
-  }
-
-  @override
-  String get builtInPromptAddFailed =>
-      'No se pudo añadir el asistente. Inténtalo de nuevo.';
 
   @override
   String get systemAssistantSettingsIntro =>
@@ -16572,6 +16892,34 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
   String get ocrImageQualitySettings => 'Configuración de calidad de imagen';
 
   @override
+  String get ocrImageQualityAutomatic => 'Automático · sin pérdida primero';
+
+  @override
+  String get ocrImageQualityCustom => 'Personalizado…';
+
+  @override
+  String get ocrImageCustomDimension => 'Lado máximo (píxeles)';
+
+  @override
+  String get ocrImageCustomQuality => 'Calidad de compresión';
+
+  @override
+  String get ocrImageCustomProcessingHint =>
+      'Ajusta el lado máximo y la calidad de compresión';
+
+  @override
+  String get ocrImageQualityNewImportsOnly =>
+      'Solo se aplica a las imágenes importadas después';
+
+  @override
+  String get ocrImageProcessingDefault =>
+      'Procesamiento de imagen predeterminado';
+
+  @override
+  String get ocrImageProcessingFollowProvider =>
+      'Seguir el valor predeterminado del proveedor';
+
+  @override
   String get ocrImageQualityStandard => 'Calidad estándar';
 
   @override
@@ -16592,7 +16940,20 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
   String get ocrReorderAction => 'Reordenar';
 
   @override
+  String get ocrListView => 'Vista de lista';
+
+  @override
+  String get ocrGridView => 'Vista de cuadrícula';
+
+  @override
+  String get ocrLongPressToReorder =>
+      'Mantén pulsado y arrastra para reordenar';
+
+  @override
   String get ocrClearAction => 'Limpiar';
+
+  @override
+  String get ocrRemoveImage => 'Quitar imagen';
 
   @override
   String ocrLegacyModelHint(Object modelId) {
@@ -16856,6 +17217,9 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
   @override
   String get ocrRequestSizeHelp =>
       'Ajuste el tamaño de la solicitud en los valores predeterminados del proveedor o en las anulaciones de modelos, o elija una calidad de imagen diferente. Después de cambiar la calidad, borre e importe las imágenes nuevamente.';
+
+  @override
+  String get ocrShrinkCopiesAndRetry => 'Crear copias reducidas y reintentar';
 
   @override
   String get ocrUsePerImageMode => 'Utilice el reconocimiento por imagen';
@@ -17172,6 +17536,34 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
   String get updateDownloadComplete => 'Descarga completa';
 
   @override
+  String get appUpdateReadyTitle => 'Actualización lista';
+
+  @override
+  String get appUpdateFailedTitle => 'Error al actualizar';
+
+  @override
+  String get appUpdateVerificationFailedTitle =>
+      'Error al verificar la actualización';
+
+  @override
+  String get appUpdateVerificationRetryAction => 'Volver a descargar';
+
+  @override
+  String get appUpdateVerificationFailedStatus => 'Verificación fallida';
+
+  @override
+  String get appUpdateOpenAction => 'Ver actualización';
+
+  @override
+  String get appUpdateRetryAction => 'Reintentar descarga';
+
+  @override
+  String get appUpdateReadyStatus => 'Lista para instalar';
+
+  @override
+  String get appUpdateFailedStatus => 'Error de descarga';
+
+  @override
   String get updateClose => 'Cerrar';
 
   @override
@@ -17193,7 +17585,7 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
   String get updateOpenBrowser => 'Descargar en el navegador';
 
   @override
-  String get updateNow => 'Actualizar ahora';
+  String get updateNow => 'Descargar actualización';
 
   @override
   String get updatePreviewBadge => 'Avance';
@@ -17206,6 +17598,9 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
 
   @override
   String get updateDownloading => 'Descargando actualización…';
+
+  @override
+  String get updateVerifying => 'Verificando actualización…';
 
   @override
   String get updateCancelDownload => 'Cancelar descarga';
@@ -17725,64 +18120,6 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
   String get chatAttachment => 'Adjunto';
 
   @override
-  String get chatAttachmentTrayExpand => 'Ampliar adjuntos';
-
-  @override
-  String get chatAttachmentTrayCollapse => 'Contraer adjuntos';
-
-  @override
-  String chatAttachmentTrayImageCount(num count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count imágenes',
-      one: '$count imagen',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String chatAttachmentTrayVideoCount(num count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count vídeos',
-      one: '$count vídeo',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String chatAttachmentTrayAudioCount(num count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count archivos de audio',
-      one: '$count archivo de audio',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String chatAttachmentTrayFileCount(num count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count archivos',
-      one: '$count archivo',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String chatAttachmentTraySelected(Object count) {
-    return 'Adjuntos seleccionados · $count';
-  }
-
-  @override
-  String get chatAttachmentDetails => 'Detalles del archivo adjunto';
-
-  @override
   String get chatMessageHint => 'Introduce un mensaje...';
 
   @override
@@ -17841,82 +18178,6 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
   @override
   String get chatDeleteMessageConfirm =>
       '¿Eliminar este mensaje? Esto no se puede deshacer.';
-
-  @override
-  String get chatSelectText => 'Seleccionar texto';
-
-  @override
-  String get chatToolRead => 'Leer';
-
-  @override
-  String get chatToolWrite => 'Escribir';
-
-  @override
-  String get chatToolRun => 'Ejecutar';
-
-  @override
-  String get chatToolFetch => 'Obtener';
-
-  @override
-  String get chatToolUpdateTasks => 'Actualizar tareas';
-
-  @override
-  String get chatToolViewTasks => 'Ver tareas';
-
-  @override
-  String chatTurnSteps(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count pasos',
-      one: '1 paso',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String chatTurnTokens(int count, String value) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$value tokens',
-      one: '$value token',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String chatTurnToolCalls(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count llamadas a herramientas',
-      one: '1 llamada a herramienta',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String chatTurnMessages(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count mensajes',
-      one: '1 mensaje',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String chatTurnThoughts(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count reflexiones',
-      one: '1 reflexión',
-    );
-    return '$_temp0';
-  }
 
   @override
   String get chatThinking => 'Pensamiento';
@@ -18094,47 +18355,6 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
   String chatSavedToAppFiles(String path) {
     return 'Guardado en archivos de aplicación: $path';
   }
-
-  @override
-  String get chatFavorites => 'Favoritos';
-
-  @override
-  String get chatNoFavorites =>
-      'Aún no hay favoritos. Marca un modelo con una estrella para añadirlo.';
-
-  @override
-  String get chatAllProviders => 'Todos los proveedores';
-
-  @override
-  String get chatAssistants => 'Asistentes';
-
-  @override
-  String get chatTopics => 'Temas';
-
-  @override
-  String get chatManageTopics => 'Gestionar temas';
-
-  @override
-  String get chatAddMenu => 'Archivos adjuntos y ajustes';
-
-  @override
-  String get chatTopicsPinned => 'Fijados';
-
-  @override
-  String get chatTopicsToday => 'Hoy';
-
-  @override
-  String get chatTopicsYesterday => 'Ayer';
-
-  @override
-  String get chatAssistantRail => 'Barra lateral de asistentes';
-
-  @override
-  String get chatAssistantNames => 'Nombres de asistentes';
-
-  @override
-  String get chatDraftUnavailable =>
-      'Conversación no disponible. Copia el texto antes de cerrar.';
 
   @override
   String get chatSelectModel => 'Selecciona un modelo';
@@ -18470,6 +18690,9 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
 
   @override
   String get taskFlowUiInputHint => 'Introduzca texto o un enlace';
+
+  @override
+  String get taskFlowUiProcessingSteps => 'Pasos de procesamiento';
 
   @override
   String get taskFlowUiStart => 'Iniciar flujo de tareas';
@@ -19017,14 +19240,14 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
   String get taskFlowCardContinueExecution => 'Continuar esta ejecución';
 
   @override
-  String get taskFlowCardRetryAsNew => 'Reintentar como nueva ejecución';
+  String get taskFlowCardRetryAsNew => 'Volver a ejecutar';
 
   @override
-  String get taskFlowCheckpointTitle => 'Puntos de control guardados';
+  String get taskFlowCheckpointTitle => 'Archivos y resultados guardados';
 
   @override
   String taskFlowCheckpointLastSuccess(String step) {
-    return 'Último paso completado: $step';
+    return 'Resultado del paso: $step';
   }
 
   @override
@@ -19050,11 +19273,43 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
 
   @override
   String taskFlowCheckpointMissingFile(String name) {
-    return 'El punto de control guardado «$name» no está disponible. Puedes reintentar como una nueva ejecución.';
+    return 'El archivo guardado «$name» no está disponible. Puedes volver a intentarlo como una nueva ejecución.';
   }
 
   @override
   String get taskFlowCheckpointUnknownFile => 'archivo';
+
+  @override
+  String get taskFlowDetails => 'Detalles';
+
+  @override
+  String get taskFlowDetailsUnavailable =>
+      'Este registro de tarea ya no está disponible.';
+
+  @override
+  String get taskFlowDetailsProgress => 'Pasos y resultados de elementos';
+
+  @override
+  String get taskFlowDetailsFiles => 'Entradas y archivos guardados';
+
+  @override
+  String get taskFlowTechnicalDetails => 'Detalles técnicos';
+
+  @override
+  String taskFlowTechnicalIds(String executionId, String flowId) {
+    return 'ID de ejecución: $executionId\nID del flujo: $flowId';
+  }
+
+  @override
+  String taskFlowTechnicalStatus(String status) {
+    return 'Estado: $status';
+  }
+
+  @override
+  String get taskFlowDetailsCopied => 'Detalles seguros copiados';
+
+  @override
+  String get taskFlowDetailsCopySafe => 'Copiar detalles seguros';
 
   @override
   String get taskFlowCardDeleteRecord => 'Eliminar registro de flujo de tareas';
@@ -19459,7 +19714,7 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
   }
 
   @override
-  String get catcatchSelectResources => 'Seleccionar recursos para descargar';
+  String get catcatchSelectResources => 'Seleccionar recursos';
 
   @override
   String get catcatchPossibleSplit =>
@@ -21443,11 +21698,18 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
   String get providerChunkFixedSize => 'Trozos de tamaño fijo';
 
   @override
+  String get providerCompressionAuto => 'Automático · priorizar sin pérdida';
+
+  @override
+  String get providerCompressionAutoDescription =>
+      'Envía el original si cabe en el límite; intenta FLAC sin pérdida si lo supera.';
+
+  @override
   String get providerCompressionTitle => 'Codificación de compresión';
 
   @override
   String get providerCompressionHint =>
-      'Cuando está habilitado, el respaldo general primero comprime el WAV completo. Si el archivo codificado o el cuerpo de la solicitud aún supera el límite, el PCM de origen se fragmenta y codifica.';
+      'Cuando está habilitado, el respaldo general primero comprime el WAV completo. Si el archivo codificado o el cuerpo de la solicitud aún supera el límite, el PCM de origen se fragmenta y codifica. Los fragmentos se codifican de nuevo al enviarse para limitar el uso de memoria.';
 
   @override
   String get providerCompressionMode => 'Método de compresión';
@@ -23559,6 +23821,28 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
   }
 
   @override
+  String get asrSettingsTooltip => 'Configuración';
+
+  @override
+  String get asrClearTooltip => 'Borrar el audio seleccionado';
+
+  @override
+  String get asrClearTitle => '¿Borrar el audio seleccionado?';
+
+  @override
+  String get asrClearDescription =>
+      'Se quitará el audio seleccionado de esta tarea. Los archivos originales se conservarán.';
+
+  @override
+  String get asrLongPressToReorder => 'Mantén pulsado para reordenar';
+
+  @override
+  String get asrCompressionFollowProvider => 'Seguir el proveedor';
+
+  @override
+  String get asrCompressionTooltip => 'Compresión de esta tarea';
+
+  @override
   String get asrPageTitle => 'Transcripción de audio';
 
   @override
@@ -23860,6 +24144,79 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
   String ttsTextLimitWarning(int limit) {
     return 'El texto excede el límite (máximo de caracteres $limit)';
   }
+
+  @override
+  String get ttsImportText => 'Importar texto';
+
+  @override
+  String get ttsPaste => 'Pegar texto';
+
+  @override
+  String get ttsImportTextFiles => 'Importar archivos TXT o Markdown';
+
+  @override
+  String get ttsClipboardEmpty => 'El portapapeles no contiene texto.';
+
+  @override
+  String ttsTextImportFailed(String details) {
+    return 'Error al importar el texto: $details';
+  }
+
+  @override
+  String get ttsLongPressToSort => 'Mantén pulsado para arrastrar y ordenar';
+
+  @override
+  String get ttsReplaceText => 'Reemplazar texto';
+
+  @override
+  String get ttsAppendText => 'Añadir al final';
+
+  @override
+  String get ttsReplaceTextConfirm =>
+      '¿Reemplazar el texto de conversión actual con los archivos importados?';
+
+  @override
+  String get ttsClearDraft => 'Borrar borrador';
+
+  @override
+  String get ttsClearDraftConfirm =>
+      'Se borrarán el título, el texto de conversión, las instrucciones de voz y los parámetros personalizados. No se eliminarán los archivos de audio guardados.';
+
+  @override
+  String get ttsRemoveImportedFile => 'Quitar archivo';
+
+  @override
+  String get ttsKeepCurrentText => 'Conservar el texto actual';
+
+  @override
+  String get ttsReplaceAfterPicking =>
+      'Confirmar el reemplazo después de elegir los archivos';
+
+  @override
+  String get ttsImportTextDescription => 'Elige uno o más archivos de texto';
+
+  @override
+  String get ttsPasteTextDescription =>
+      'Añadir el texto del portapapeles al final';
+
+  @override
+  String get ttsTextImportUnsupportedFile =>
+      'Tipo de archivo no compatible. Elige un archivo TXT o Markdown.';
+
+  @override
+  String get ttsTextImportEmpty => 'El archivo de texto está vacío.';
+
+  @override
+  String get ttsTextImportInvalidEncoding =>
+      'El archivo no contiene UTF-8 válido.';
+
+  @override
+  String get ttsTextImportTooLarge =>
+      'El archivo o la selección supera el límite de 10 MB.';
+
+  @override
+  String get ttsTextImportReadError =>
+      'No se pudo leer el archivo. Inténtalo de nuevo.';
 
   @override
   String get ttsSynthesisConfig => 'Configuración de síntesis';
@@ -25903,6 +26260,13 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
   }
 
   @override
+  String get errorOperationFailed => 'No se pudo completar la operación.';
+
+  @override
+  String get errorOperationFailedTryAgain =>
+      'No se pudo completar la operación. Inténtalo de nuevo.';
+
+  @override
   String galleryCameraFailed(String error) {
     return 'No se pudo tomar una foto: $error';
   }
@@ -26529,6 +26893,37 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
   String notificationTaskFailedBody(String title, String error) {
     return '$title falló: $error';
   }
+
+  @override
+  String notificationGroupSummary(
+    String typeLabel,
+    int completedCount,
+    int failedCount,
+  ) {
+    return '$typeLabel: $completedCount completadas, $failedCount fallidas';
+  }
+
+  @override
+  String get notificationSystemTypeTask => 'Tarea';
+
+  @override
+  String get notificationSystemTypeSynthesis => 'Síntesis de voz';
+
+  @override
+  String get notificationSystemTypeDownload => 'Descarga';
+
+  @override
+  String get notificationSystemTypeFlow => 'Flujo';
+
+  @override
+  String get notificationSystemTypeConversation => 'Conversación';
+
+  @override
+  String get notificationSystemTypeUnknown => 'Tarea';
+
+  @override
+  String get notificationTaskFlowInterrupted =>
+      'Este flujo se interrumpió y necesita recuperación manual.';
 
   @override
   String get notificationUnknownError => 'Error desconocido';
@@ -29149,6 +29544,341 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
 
   @override
   String get mermaidWorkspaceReadmodel => 'Modelo de lectura';
+
+  @override
+  String get systemNotificationsTitle => 'Notificaciones del sistema';
+
+  @override
+  String get systemNotificationsDescription =>
+      'Usar las notificaciones del sistema cuando Stroom esté en segundo plano o las notificaciones de la aplicación estén desactivadas.';
+
+  @override
+  String get notificationInboxHeading => 'Notificaciones sin leer';
+
+  @override
+  String get notificationInboxRead => 'Leído';
+
+  @override
+  String get notificationInboxReadAll => 'Marcar todo como leído';
+
+  @override
+  String get notificationInboxOpenTask => 'Abrir tarea';
+
+  @override
+  String get notificationConversationReplySuccess => 'El asistente respondió';
+
+  @override
+  String get notificationConversationReplyFailed => 'Error en la respuesta';
+
+  @override
+  String get notificationInboxOpenConversation => 'Abrir conversación';
+
+  @override
+  String get notificationInboxOpenResult => 'Abrir resultado';
+
+  @override
+  String get notificationInboxPreview => 'Vista previa';
+
+  @override
+  String get notificationInboxNewItems => 'Nuevas notificaciones';
+
+  @override
+  String get notificationSettingsInAppSection =>
+      'Notificaciones en la aplicación';
+
+  @override
+  String get notificationSettingsInAppTitle =>
+      'Mostrar actualizaciones en Stroom';
+
+  @override
+  String get notificationSettingsInAppDescription =>
+      'Mostrar actualizaciones dentro de la aplicación como isla, burbuja y lista sin leer.';
+
+  @override
+  String get notificationReadArchiveTitle => 'Historial de lectura';
+
+  @override
+  String get notificationReadArchiveEmpty =>
+      'Aún no hay notificaciones leídas.';
+
+  @override
+  String get notificationReadArchiveClear => 'Borrar historial';
+
+  @override
+  String get notificationReadArchiveClearTitle =>
+      '¿Borrar el historial de lectura?';
+
+  @override
+  String get notificationReadArchiveClearMessage =>
+      'Se eliminarán todos los registros de notificaciones leídas guardados.';
+
+  @override
+  String get notificationReadArchiveCancel => 'Cancelar';
+
+  @override
+  String get notificationReadArchiveTask => 'Tarea';
+
+  @override
+  String get notificationReadArchiveSynthesis => 'Síntesis';
+
+  @override
+  String get notificationReadArchiveCatCatch => 'CatCatch';
+
+  @override
+  String get notificationReadArchiveTaskFlow => 'Flujo de tareas';
+
+  @override
+  String get notificationReadArchiveConversation => 'Conversación';
+
+  @override
+  String get notificationReadArchiveUnknown => 'Notificación';
+
+  @override
+  String get notificationReadArchiveSucceeded => 'Correcto';
+
+  @override
+  String get notificationReadArchiveFailed => 'Error';
+
+  @override
+  String get notificationReadArchiveOpen => 'Abrir';
+
+  @override
+  String get notificationReadArchiveOpenUnavailable =>
+      'Esta notificación ya no está disponible.';
+
+  @override
+  String notificationReadArchiveSavedCount(int count) {
+    return '$count notificaciones guardadas';
+  }
+
+  @override
+  String get notificationReadArchiveClearFailed =>
+      'No se pudo borrar el historial. Inténtalo de nuevo.';
+
+  @override
+  String notificationActiveTaskCount(int count) {
+    return '$count tareas activas';
+  }
+
+  @override
+  String get assistantMarketLocalTemplates => 'Plantillas locales';
+
+  @override
+  String get assistantImportCurrentSkills => 'Habilidades actuales';
+
+  @override
+  String get assistantImportNewSkills => 'Nuevas habilidades';
+
+  @override
+  String get assistantImportNoSkills => 'Sin habilidades';
+
+  @override
+  String get builtInPromptSearch => 'Buscar asistentes integrados';
+
+  @override
+  String get builtInPromptCategoryAll => 'Todos';
+
+  @override
+  String get builtInPromptCategoryProgramming => 'Programación';
+
+  @override
+  String get builtInPromptCategoryLanguages => 'Idiomas';
+
+  @override
+  String get builtInPromptCategoryWriting => 'Escritura';
+
+  @override
+  String get builtInPromptCategoryLearning => 'Aprendizaje';
+
+  @override
+  String get builtInPromptAlreadyAdded => 'Añadido';
+
+  @override
+  String get builtInPromptCreateCopy => 'Crear una copia';
+
+  @override
+  String builtInPromptAddedSnackbar(Object name) {
+    return 'Se añadió $name';
+  }
+
+  @override
+  String get builtInPromptAddFailed =>
+      'No se pudo añadir el asistente. Inténtalo de nuevo.';
+
+  @override
+  String get chatAttachmentTrayExpand => 'Ampliar adjuntos';
+
+  @override
+  String get chatAttachmentTrayCollapse => 'Contraer adjuntos';
+
+  @override
+  String chatAttachmentTrayImageCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count imágenes',
+      one: '$count imagen',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatAttachmentTrayVideoCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count vídeos',
+      one: '$count vídeo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatAttachmentTrayAudioCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count archivos de audio',
+      one: '$count archivo de audio',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatAttachmentTrayFileCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count archivos',
+      one: '$count archivo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatAttachmentTraySelected(Object count) {
+    return 'Adjuntos seleccionados · $count';
+  }
+
+  @override
+  String get chatAttachmentDetails => 'Detalles del archivo adjunto';
+
+  @override
+  String get chatSelectText => 'Seleccionar texto';
+
+  @override
+  String get chatToolRead => 'Leer';
+
+  @override
+  String get chatToolWrite => 'Escribir';
+
+  @override
+  String get chatToolRun => 'Ejecutar';
+
+  @override
+  String get chatToolFetch => 'Obtener';
+
+  @override
+  String get chatToolUpdateTasks => 'Actualizar tareas';
+
+  @override
+  String get chatToolViewTasks => 'Ver tareas';
+
+  @override
+  String chatTurnSteps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pasos',
+      one: '1 paso',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatTurnTokens(int count, String value) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$value tokens',
+      one: '$value token',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatTurnToolCalls(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count llamadas a herramientas',
+      one: '1 llamada a herramienta',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatTurnMessages(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count mensajes',
+      one: '1 mensaje',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatTurnThoughts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count reflexiones',
+      one: '1 reflexión',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chatFavorites => 'Favoritos';
+
+  @override
+  String get chatNoFavorites =>
+      'Aún no hay favoritos. Marca un modelo con una estrella para añadirlo.';
+
+  @override
+  String get chatAllProviders => 'Todos los proveedores';
+
+  @override
+  String get chatAssistants => 'Asistentes';
+
+  @override
+  String get chatTopics => 'Temas';
+
+  @override
+  String get chatManageTopics => 'Gestionar temas';
+
+  @override
+  String get chatAddMenu => 'Archivos adjuntos y ajustes';
+
+  @override
+  String get chatTopicsPinned => 'Fijados';
+
+  @override
+  String get chatTopicsToday => 'Hoy';
+
+  @override
+  String get chatTopicsYesterday => 'Ayer';
+
+  @override
+  String get chatAssistantRail => 'Barra lateral de asistentes';
+
+  @override
+  String get chatAssistantNames => 'Nombres de asistentes';
+
+  @override
+  String get chatDraftUnavailable =>
+      'Conversación no disponible. Copia el texto antes de cerrar.';
 
   @override
   String get chatSkills => 'Habilidades';

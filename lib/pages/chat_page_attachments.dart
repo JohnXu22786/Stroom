@@ -184,13 +184,19 @@ extension _ChatPageAttachmentsExt on _ChatPageState {
         ),
       );
       if (result.status == ShareResultStatus.unavailable && mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(l10n.chatCannotLoadFile)));
+        StroomFeedback.showText(
+          context,
+          l10n.chatCannotLoadFile,
+          kind: IslandFeedbackKind.error,
+        );
       }
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(l10n.chatCannotLoadFile)));
+        StroomFeedback.showText(
+          context,
+          l10n.chatCannotLoadFile,
+          kind: IslandFeedbackKind.error,
+        );
       }
     }
   }
@@ -211,18 +217,18 @@ extension _ChatPageAttachmentsExt on _ChatPageState {
         initialDirectory: SystemPickDirectories.documents(),
       );
       if (output != null && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              l10n.chatSavedToPath(filePickerLocationLabel(output)),
-            ),
-          ),
+        StroomFeedback.showText(
+          context,
+          l10n.chatSavedToPath(filePickerLocationLabel(output)),
+          kind: IslandFeedbackKind.success,
         );
       }
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.chatSaveFailed(error.toString()))),
+        StroomFeedback.showText(
+          context,
+          l10n.chatSaveFailed(error.toString()),
+          kind: IslandFeedbackKind.error,
         );
       }
     }
@@ -308,11 +314,9 @@ extension _ChatPageAttachmentsExt on _ChatPageState {
     final data = await AttachmentStorage.readFile(att.storagePath);
     if (data == null || data.isEmpty) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        StroomFeedback.show(context,
             content: Text(AppLocalizations.of(context)!.chatCannotLoadFile),
-          ),
-        );
+            kind: IslandFeedbackKind.error);
       }
       return;
     }

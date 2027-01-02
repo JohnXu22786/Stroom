@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
@@ -8,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
+import 'package:stroom/widgets/island_feedback.dart';
 
 import '../../services/attachment_storage.dart';
 import '../../utils/duration_parser.dart';
@@ -34,7 +36,6 @@ import '../utils/block_param_display.dart';
 import '../utils/task_flow_localization.dart';
 import '../widgets/block_chain_editor.dart';
 import '../widgets/block_editor_dialog.dart';
-import '../widgets/flow_block_card.dart';
 import 'task_flow_run_page.dart';
 import '../../l10n/app_localizations.dart';
 
@@ -76,6 +77,136 @@ class TaskFlowBuilderPage extends ConsumerStatefulWidget {
       _TaskFlowBuilderPageState();
 }
 
+/// Compact read-only timeline row used by the run overview and other flow
+/// summaries. Its connector expands with the card, so wrapped labels stay
+/// aligned with the following step.
+class _RunTimelineStep extends StatelessWidget {
+  const _RunTimelineStep({
+    required this.block,
+    required this.index,
+    required this.isLast,
+    required this.onTap,
+  });
+
+  final TaskFlowBlock block;
+  final int index;
+  final bool isLast;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final strings = AppLocalizations.of(context)!;
+    final definition = block.getDefinition();
+    final title = definition == null
+        ? localizedBlockTypeName(block.typeKey, strings)
+        : localizedBlockTypeLabel(definition, strings);
+    final input = definition == null
+        ? strings.taskFlowIoTypeAny
+        : localizedIoTypeLabel(definition.inputType, strings);
+    final output = block.followsDownstreamOutput
+        ? strings.taskFlowOutputVideoAudioDownstream
+        : localizedIoTypeDisplayLabel(block.outputTypeLabel, strings);
+    final accent = definition?.color ?? cs.primary;
+
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            width: 32,
+            child: Column(
+              children: [
+                Container(
+                  width: 32,
+                  height: 32,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: cs.surfaceContainerHighest,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Text(
+                    '$index',
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                          color: cs.onSurfaceVariant,
+                        ),
+                  ),
+                ),
+                if (!isLast)
+                  Expanded(
+                    child: Container(
+                      width: 1,
+                      margin: const EdgeInsets.only(top: 8),
+                      color: cs.outlineVariant,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Card(
+              margin: EdgeInsets.zero,
+              elevation: 0,
+              color: cs.surfaceContainerLow,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: onTap,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: accent.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(
+                          definition?.icon ?? Icons.extension_outlined,
+                          color: accent,
+                          size: 20,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              title,
+                              style: Theme.of(context).textTheme.titleSmall,
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              strings.taskFlowUiInputOutput(input, output),
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall
+                                  ?.copyWith(color: cs.onSurfaceVariant),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Icon(Icons.chevron_right, color: cs.onSurfaceVariant),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// One CatCatch-style run input entry: a URL plus optional 时/分/秒 duration
 /// fields — mirrors the CatCatch page's task card.
 class _CatCatchInputEntry {
@@ -112,7 +243,6 @@ String flowMediaRecordFileName(String name, String format) {
 
 class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
   late final TextEditingController _nameController;
-  final _nameHintStates = MaterialStatesController();
   late final TextEditingController _descController;
   late final TextEditingController _inputController;
 
@@ -141,6 +271,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
   bool _isStarting = false;
   bool _isPickingFiles = false;
   TaskFlowDefinition? _failedSave;
+  IslandFeedbackHandle? _saveFeedback;
 
   String _initialName = '';
   String _initialDesc = '';
@@ -219,6 +350,8 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
 
   @override
   void dispose() {
+    _saveFeedback?.dismiss();
+    _saveFeedback = null;
     // Copies made by the generic picker are only needed after submission.
     // Keep them if a launch is still settling: it may already have persisted
     // records that will read these files on a later retry.
@@ -226,7 +359,6 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
       _discardAllUnsubmittedInputs();
     }
     _nameController.dispose();
-    _nameHintStates.dispose();
     _descController.dispose();
     _inputController.dispose();
     for (final entry in _catcatchInputs) {
@@ -366,7 +498,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
   /// On discard the local edits must be dropped — otherwise run mode would
   /// render the edited chain while [_startFlow] executes the persisted flow.
   void _goBackFromEdit() {
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    _saveFeedback?.dismiss();
     final failedSave = _failedSave;
     if (failedSave != null) {
       final notifier = ref.read(taskFlowListProvider.notifier);
@@ -450,13 +582,17 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
               icon: const Icon(Icons.undo),
               onPressed: _isSaving || !_chain.canUndo ? null : _undoBlockEdit,
             ),
-            TextButton.icon(
+            FilledButton.icon(
               onPressed: _isSaving ? null : _saveFlow,
               icon: const Icon(Icons.save, size: 18),
               label: ConstrainedText(
                 AppLocalizations.of(context)!.taskFlowUiSave,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
+              ),
+              style: FilledButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
               ),
             ),
           ],
@@ -467,9 +603,9 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
             onTap: () => FocusScope.of(context).unfocus(),
             child: Column(
               children: [
-                _buildEditHeader(cs),
                 Expanded(
                   child: BlockChainEditor(
+                    editorHeader: _buildEditHeader(cs),
                     blocks: _blocks,
                     inputType: _inputType,
                     selectedBlockId: _chain.selectedBlockId,
@@ -509,37 +645,26 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
 
   Widget _buildEditHeader(ColorScheme cs) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      margin: const EdgeInsets.only(bottom: 24),
       decoration: BoxDecoration(
-        color: cs.surface,
-        border: Border(
-          bottom: BorderSide(color: cs.outlineVariant, width: 0.5),
-        ),
+        color: cs.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
         children: [
-          Semantics(
-            hint: AppLocalizations.of(context)!.taskFlowUiNameHint,
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             child: TextField(
               controller: _nameController,
-              statesController: _nameHintStates,
               enabled: !_isSaving,
               decoration: InputDecoration(
-                hint: ExcludeSemantics(
-                  child: ConstrainedInputHint(
-                    AppLocalizations.of(context)!.taskFlowUiNameHint,
-                    statesController: _nameHintStates,
-                  ),
+                label: ConstrainedText(
+                  AppLocalizations.of(context)!.taskFlowUiNameHint,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                filled: true,
-                fillColor: cs.surfaceContainerLow,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
-                ),
+                border: InputBorder.none,
+                contentPadding: const EdgeInsets.symmetric(vertical: 12),
               ),
               style: TextStyle(
                 fontSize: 15,
@@ -548,28 +673,29 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
               ),
             ),
           ),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _descController,
-            enabled: !_isSaving,
-            decoration: InputDecoration(
-              hintText: AppLocalizations.of(context)!.taskFlowUiDescriptionHint,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
+          Divider(
+              height: 1, indent: 16, endIndent: 16, color: cs.outlineVariant),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: TextField(
+              controller: _descController,
+              enabled: !_isSaving,
+              decoration: InputDecoration(
+                label: ConstrainedText(
+                  AppLocalizations.of(context)!.taskFlowUiDescriptionHint,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                border: InputBorder.none,
+                contentPadding: const EdgeInsets.symmetric(vertical: 12),
               ),
-              filled: true,
-              fillColor: cs.surfaceContainerLow,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 8,
-              ),
+              maxLines: 2,
+              minLines: 1,
+              style: Theme.of(context)
+                  .textTheme
+                  .bodyMedium
+                  ?.copyWith(color: cs.onSurfaceVariant),
             ),
-            maxLines: 2,
-            minLines: 1,
-            style: Theme.of(context)
-                .textTheme
-                .bodyMedium
-                ?.copyWith(color: cs.onSurfaceVariant),
           ),
         ],
       ),
@@ -577,7 +703,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
   }
 
   void _undoBlockEdit() {
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    _saveFeedback?.dismiss();
     setState(() => _chain.undo());
   }
 
@@ -611,22 +737,19 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
     }
   }
 
-  Future<void> _saveFlow() async {
+  Future<void> _saveFlow({bool isRetry = false}) async {
     if (!mounted || _isSaving || _isRunMode) return;
     final name = _nameController.text.trim();
     if (name.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
+      StroomFeedback.show(context,
           content: Text(AppLocalizations.of(context)!.taskFlowUiNameRequired),
-        ),
-      );
+          kind: IslandFeedbackKind.warning);
       return;
     }
 
     if (_chain.issues.isNotEmpty) {
       final issue = _chain.issues.first;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
+      StroomFeedback.show(context,
           content: Text(
             AppLocalizations.of(context)!.taskFlowUiStepNumber(
               issue.blockIndex + 1,
@@ -638,8 +761,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
               ),
             ),
           ),
-        ),
-      );
+          kind: IslandFeedbackKind.warning);
       return;
     }
 
@@ -652,8 +774,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
         if (!p.required) continue;
         final raw = block.params[p.key]?.toString() ?? '';
         if (raw.trim().isEmpty) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
+          StroomFeedback.show(context,
               content: Text(
                 AppLocalizations.of(context)!.taskFlowUiParameterRequired(
                   localizedBlockTypeLabel(def, AppLocalizations.of(context)!),
@@ -664,8 +785,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
                   ),
                 ),
               ),
-            ),
-          );
+              kind: IslandFeedbackKind.warning);
           return;
         }
       }
@@ -684,33 +804,49 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
     );
     // Keep the id on failure so retry replaces the same in-memory draft.
     _editingFlowId = flow.id;
+    final feedbackScope = StroomFeedback.capture(context);
+    final saveRoute = ModalRoute.of(context);
+    final strings = AppLocalizations.of(context)!;
     setState(() => _isSaving = true);
-    final saved = await notifier.saveFlow(flow);
+    if (isRetry && _saveFeedback != null) {
+      _saveFeedback!.updateText(
+        strings.batchDlgSaving,
+        kind: IslandFeedbackKind.progress,
+        duration: const Duration(minutes: 5),
+      );
+    } else {
+      _saveFeedback?.dismiss();
+      _saveFeedback = feedbackScope.show(
+        content: Text(strings.batchDlgSaving),
+        kind: IslandFeedbackKind.progress,
+        duration: const Duration(minutes: 5),
+      );
+    }
+    var saved = false;
+    try {
+      saved = await notifier.saveFlow(flow);
+    } catch (_) {}
     if (!mounted) return;
     _failedSave = saved ? null : flow;
     setState(() => _isSaving = false);
-    final messenger = ScaffoldMessenger.of(context);
-    messenger.hideCurrentSnackBar();
+    if (saveRoute?.isCurrent != true) {
+      _saveFeedback?.dismiss();
+      _saveFeedback = null;
+    }
     if (!saved) {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context)!.taskFlowUiSaveFailed),
-          action: SnackBarAction(
-            label: AppLocalizations.of(context)!.taskFlowUiRetry,
-            onPressed: _saveFlow,
-          ),
-        ),
+      _saveFeedback?.updateText(
+        strings.taskFlowUiSaveFailed,
+        kind: IslandFeedbackKind.error,
+        actionLabel: strings.taskFlowUiRetry,
+        onAction: () {
+          if (mounted && saveRoute?.isCurrent == true) _retrySaveFlow();
+        },
       );
       return;
     }
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          _isEditing
-              ? AppLocalizations.of(context)!.taskFlowUiUpdated
-              : AppLocalizations.of(context)!.taskFlowUiCreated,
-        ),
-      ),
+    _saveFeedback?.updateText(
+      _isEditing ? strings.taskFlowUiUpdated : strings.taskFlowUiCreated,
+      kind: IslandFeedbackKind.success,
     );
     _isEditing = true;
 
@@ -725,7 +861,16 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
       setState(() => _isRunMode = true);
       return;
     }
+    if (saveRoute?.isCurrent != true) return;
+    _saveFeedback = null;
     Navigator.of(context).pop();
+  }
+
+  Future<void> _retrySaveFlow() async {
+    if (!mounted || _isSaving || ModalRoute.of(context)?.isCurrent != true) {
+      return;
+    }
+    await _saveFlow(isRetry: true);
   }
 
   // ============================================================
@@ -788,72 +933,140 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          _buildRunOverviewCard(flowName, cs),
-          const SizedBox(height: 20),
-          _buildRunInputSection(cs),
-          const SizedBox(height: 16),
-          // Read-only block chain (mirrors edit page layout)
-          _buildRunInitialInput(cs),
-          ..._blocks.asMap().entries.map((entry) {
-            final idx = entry.key;
-            final block = entry.value;
-            final def = block.getDefinition();
-            return FlowBlockCard(
-              block: block,
-              index: idx + 1,
-              isFirst: idx == 0,
-              readOnly: true,
-              onTap: () => _showBlockInfo(def, block),
-            );
-          }),
-        ],
+      body: SafeArea(
+        top: false,
+        child: Column(
+          children: [
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                children: [
+                  _buildRunOverviewCard(cs),
+                  const SizedBox(height: 16),
+                  _buildRunInputSection(cs),
+                  const SizedBox(height: 24),
+                  _buildRunSteps(cs),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              child: SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  key: const Key('taskflow_start_run'),
+                  onPressed:
+                      !_isStarting && _canStartFlow() ? _startFlow : null,
+                  icon: const Icon(Icons.play_arrow),
+                  label: ConstrainedText(
+                    AppLocalizations.of(context)!.taskFlowUiStart,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(52),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(28),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildRunOverviewCard(String flowName, ColorScheme cs) {
+  Widget _buildRunOverviewCard(ColorScheme cs) {
+    final description = _descController.text.trim();
+    if (description.isEmpty) return const SizedBox.shrink();
     return Container(
       decoration: BoxDecoration(
         color: cs.surfaceContainerLow,
         borderRadius: BorderRadius.circular(16),
       ),
       padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.account_tree, size: 20, color: cs.primary),
-              const SizedBox(width: 8),
-              Expanded(
-                child: ConstrainedText(
-                  flowName,
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: cs.onSurface,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+      child: Text(
+        description,
+        style: Theme.of(context)
+            .textTheme
+            .bodyMedium
+            ?.copyWith(color: cs.onSurfaceVariant),
+      ),
+    );
+  }
+
+  Widget _buildRunSteps(ColorScheme cs) {
+    final strings = AppLocalizations.of(context)!;
+    final lastBlock = _blocks.isEmpty ? null : _blocks.last;
+    final finalOutput = lastBlock == null
+        ? localizedIoTypeLabel(_runInputType, strings)
+        : lastBlock.followsDownstreamOutput
+            ? strings.taskFlowOutputVideoAudioDownstream
+            : localizedIoTypeDisplayLabel(lastBlock.outputTypeLabel, strings);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                strings.taskFlowUiProcessingSteps,
+                style: Theme.of(context).textTheme.titleMedium,
               ),
-            ],
-          ),
-          if (_descController.text.trim().isNotEmpty) ...[
-            const SizedBox(height: 4),
+            ),
             Text(
-              _descController.text.trim(),
+              strings.taskFlowBlockCount(_blocks.length),
               style: Theme.of(context)
                   .textTheme
                   .bodyMedium
                   ?.copyWith(color: cs.onSurfaceVariant),
             ),
           ],
+        ),
+        const SizedBox(height: 12),
+        for (var i = 0; i < _blocks.length; i++) ...[
+          _RunTimelineStep(
+            block: _blocks[i],
+            index: i + 1,
+            isLast: i == _blocks.length - 1,
+            onTap: () => _showBlockInfo(_blocks[i].getDefinition(), _blocks[i]),
+          ),
+          if (i < _blocks.length - 1) const SizedBox(height: 12),
         ],
-      ),
+        if (_blocks.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Text(
+              strings.taskFlowValidationNoSteps,
+              style: Theme.of(context)
+                  .textTheme
+                  .bodyMedium
+                  ?.copyWith(color: cs.onSurfaceVariant),
+            ),
+          ),
+        const SizedBox(height: 12),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.graphic_eq, size: 20, color: cs.tertiary),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                strings.taskFlowUiOutputLabel(finalOutput),
+                style: Theme.of(context)
+                    .textTheme
+                    .bodyMedium
+                    ?.copyWith(color: cs.onSurfaceVariant),
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 
@@ -885,12 +1098,24 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
     final label = firstDef == null
         ? localizedIoTypeLabel(_inputType.userFacing, strings)
         : localizedBlockTypeLabel(firstDef, strings);
+    final inputIcon =
+        firstDef?.typeKey == BlockType.catcatch || _runInputType == IOType.url
+            ? Icons.link
+            : _runInputType == IOType.image
+                ? Icons.image_outlined
+                : _runInputType == IOType.audio
+                    ? Icons.audiotrack
+                    : _runInputType == IOType.video
+                        ? Icons.videocam_outlined
+                        : _isFileRunInput
+                            ? Icons.insert_drive_file_outlined
+                            : Icons.text_fields;
 
     return Card(
       elevation: 0,
+      color: cs.surfaceContainerLow,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: cs.outlineVariant, width: 0.5),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -899,7 +1124,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
           children: [
             Row(
               children: [
-                Icon(Icons.input, size: 18, color: cs.primary),
+                Icon(inputIcon, size: 20, color: cs.onSurfaceVariant),
                 const SizedBox(width: 8),
                 Expanded(
                   child: ConstrainedText(
@@ -928,30 +1153,13 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  prefixIcon: const Icon(Icons.text_fields, size: 18),
+                  prefixIcon: Icon(inputIcon, size: 18),
                   filled: true,
                   fillColor: cs.surface,
                 ),
                 style: const TextStyle(fontSize: 14),
                 maxLines: 3,
               ),
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: SizedBox(
-                width: double.infinity,
-                height: 44,
-                child: FilledButton.icon(
-                  onPressed:
-                      !_isStarting && _canStartFlow() ? _startFlow : null,
-                  icon: const Icon(Icons.play_arrow, size: 18),
-                  label: ConstrainedText(
-                    AppLocalizations.of(context)!.taskFlowUiStart,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ),
-            ),
           ],
         ),
       ),
@@ -974,19 +1182,17 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
         if (_catcatchInputs.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 16),
-            child: Center(
-              child: Text(
-                AppLocalizations.of(context)!.taskFlowUiNoInput,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: cs.onSurfaceVariant.withValues(alpha: 0.6),
-                    ),
-              ),
+            child: Text(
+              AppLocalizations.of(context)!.taskFlowUiNoInput,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: cs.onSurfaceVariant,
+                  ),
             ),
           ),
         const SizedBox(height: 10),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: OutlinedButton.icon(
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton.tonalIcon(
             key: const Key('taskflow_add_catcatch_input'),
             onPressed: () =>
                 setState(() => _catcatchInputs.add(_CatCatchInputEntry())),
@@ -995,9 +1201,6 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
               AppLocalizations.of(context)!.taskFlowUiAddResource,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-            ),
-            style: OutlinedButton.styleFrom(
-              visualDensity: VisualDensity.compact,
             ),
           ),
         ),
@@ -1265,9 +1468,9 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Align(
-          alignment: Alignment.centerLeft,
-          child: OutlinedButton.icon(
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton.tonalIcon(
             key: const Key('taskflow_pick_media_input'),
             onPressed: _isStarting || _isPickingFiles ? null : _pickMediaInputs,
             icon: Icon(
@@ -1290,9 +1493,6 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
                           : AppLocalizations.of(context)!.taskFlowUiSelectVideo,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-            ),
-            style: OutlinedButton.styleFrom(
-              visualDensity: VisualDensity.compact,
             ),
           ),
         ),
@@ -1356,16 +1556,14 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
                                 _ownedStoragePaths.remove(reference);
                               } catch (error) {
                                 if (mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
+                                  StroomFeedback.show(context,
                                       content: Text(
                                         AppLocalizations.of(context)!
                                             .taskFlowUiCleanupError(
                                           error.toString(),
                                         ),
                                       ),
-                                    ),
-                                  );
+                                      kind: IslandFeedbackKind.error);
                                 }
                               }
                             }
@@ -1398,96 +1596,6 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
     final sep = path.contains('\\') ? '\\' : '/';
     final parts = path.split(sep);
     return parts.isNotEmpty ? parts.last : path;
-  }
-
-  Widget _buildRunInitialInput(ColorScheme cs) {
-    final strings = AppLocalizations.of(context)!;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Card(
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: BorderSide(
-              color: cs.tertiary.withValues(alpha: 0.4),
-              width: 1,
-            ),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        color: cs.tertiary.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Icon(
-                        Icons.input,
-                        size: 18,
-                        color: Colors.blueGrey,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        AppLocalizations.of(context)!.taskFlowUiInitialInput,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: cs.onSurface,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Flexible(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 2),
-                        child: Text(
-                          AppLocalizations.of(context)!.taskFlowUiInputType(
-                            localizedIoTypeLabel(_runInputType, strings),
-                          ),
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: cs.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: Text(
-                    AppLocalizations.of(context)!.taskFlowUiUserFlowInput,
-                    style: TextStyle(
-                      fontSize: 9,
-                      color: cs.tertiary.withValues(alpha: 0.6),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        if (_blocks.isNotEmpty) ...[
-          const SizedBox(height: 4),
-          Icon(Icons.arrow_downward, size: 18, color: cs.onSurfaceVariant),
-          const SizedBox(height: 4),
-        ],
-      ],
-    );
   }
 
   void _showBlockInfo(BlockTypeDefinition? def, TaskFlowBlock block) {
@@ -1701,14 +1809,12 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
         } catch (_) {}
       }
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        StroomFeedback.show(context,
             content: Text(
               AppLocalizations.of(context)!
                   .taskFlowUiFileSelectFailed(error.toString()),
             ),
-          ),
-        );
+            kind: IslandFeedbackKind.error);
       }
     }
   }
@@ -1864,14 +1970,12 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
     if (!mounted || _isStarting) return;
     final unavailableCount = unresolvedRecords + paths.length - valid.length;
     if (unavailableCount > 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
+      StroomFeedback.show(context,
           content: Text(
             AppLocalizations.of(context)!
                 .taskFlowUiSelectedFilesUnavailable(unavailableCount),
           ),
-        ),
-      );
+          kind: IslandFeedbackKind.warning);
       return;
     }
     // Skip paths already selected — re-picking the same file must not
@@ -2096,8 +2200,8 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
     final displayedMessage = error.blockIndex == null
         ? message
         : strings.taskFlowUiStepNumber(error.blockIndex! + 1, message);
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(displayedMessage)));
+    StroomFeedback.show(context,
+        content: Text(displayedMessage), kind: IslandFeedbackKind.warning);
     if (error.isInputError) return;
     setState(() => _isRunMode = false);
     await WidgetsBinding.instance.endOfFrame;
@@ -2130,13 +2234,11 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
         return path != null && execNotifier.referencesInputStoragePath(path);
       });
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        StroomFeedback.show(context,
             content: Text(
               taskFlowLaunchErrorMessage(error, AppLocalizations.of(context)!),
             ),
-          ),
-        );
+            kind: IslandFeedbackKind.error);
       }
       return;
     } finally {
@@ -2150,21 +2252,18 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
     }
 
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            inputs.length == 1
-                ? AppLocalizations.of(context)!.taskFlowUiQueuedOne
-                : AppLocalizations.of(context)!
-                    .taskFlowUiQueuedMany(inputs.length),
-          ),
-          duration: const Duration(seconds: 2),
-        ),
-      );
+      final feedbackScope = StroomFeedback.capture(context);
+      final queuedMessage = inputs.length == 1
+          ? AppLocalizations.of(context)!.taskFlowUiQueuedOne
+          : AppLocalizations.of(context)!.taskFlowUiQueuedMany(inputs.length);
       Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => TaskFlowRunPage(executionIds: executionIds),
         ),
+      );
+      feedbackScope.show(
+        content: Text(queuedMessage),
+        kind: IslandFeedbackKind.info,
       );
     }
   }

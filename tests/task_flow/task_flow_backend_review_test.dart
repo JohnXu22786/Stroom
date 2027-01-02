@@ -85,6 +85,7 @@ class _ManualDownloads extends CatCatchNotifier {
       {String videoFolder = '',
       String audioFolder = '',
       String? taskId,
+      String? flowExecutionId,
       bool flowManagedSelection = false,
       bool deferSingleResourceSelection = false}) {
     final id = taskId!;
@@ -285,7 +286,6 @@ class _Manager extends ChatStreamManager {
   @override
   Future<StreamResult> startStreaming(
       {required String text,
-      String? selectedAccountId,
       required String convId,
       required List<ChatMessage> history,
       List<ChatMessage>? requestHistoryOverride,
@@ -302,7 +302,9 @@ class _Manager extends ChatStreamManager {
       String? streamingMsgId,
       Assistant? assistant,
       Map<String, String>? customParamValues,
-      ProviderEntriesState? entriesStateOverride}) async {
+      ProviderEntriesState? entriesStateOverride,
+      String? selectedAccountId,
+      bool userInitiated = false}) async {
     assistants.add(assistant);
     entries.add(entriesStateOverride);
     final reply = ChatMessage(role: 'assistant', content: 'done');

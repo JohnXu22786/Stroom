@@ -13,6 +13,7 @@ import 'package:stroom/providers/task_provider.dart';
 import 'package:stroom/utils/batch_rename.dart';
 import 'package:stroom/widgets/batch_rename_rule_editor.dart';
 import 'package:stroom/widgets/topic_item.dart';
+import 'package:visibility_detector/visibility_detector.dart';
 
 void expectDividerImmediatelyBeforeValue(
   List<PopupMenuEntry<String>> items,
@@ -32,6 +33,10 @@ List<PopupMenuEntry<String>> menuItemsFor(WidgetTester tester, Finder finder) {
 }
 
 void main() {
+  setUpAll(() {
+    VisibilityDetectorController.instance.updateInterval = Duration.zero;
+  });
+
   testWidgets('Anki deck menu separates delete from routine actions', (
     tester,
   ) async {

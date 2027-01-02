@@ -90,6 +90,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 16));
     }
 
+    // The compact error alert exposes the send-failure heading as the error
+    // icon's semantic label and renders the message details selectable.
     expect(find.bySemanticsLabel('Nachricht konnte nicht gesendet werden'),
         findsOneWidget);
     expect(find.text('Example error details'), findsOneWidget);

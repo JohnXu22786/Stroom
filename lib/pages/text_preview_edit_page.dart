@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'dart:typed_data';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:flutter/material.dart';
+import '../widgets/island_feedback.dart';
 import 'package:markdown_widget/markdown_widget.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/pages/chat/dialogs/html_preview_dialog.dart';
@@ -328,6 +330,8 @@ class _TextPreviewEditPageState extends State<TextPreviewEditPage> {
 
   /// 保存内容到文本文件
   Future<void> _save() async {
+    final feedback = StroomFeedback.capture(context);
+    final strings = AppLocalizations.of(context)!;
     setState(() => _isSaving = true);
 
     try {
@@ -387,14 +391,9 @@ class _TextPreviewEditPageState extends State<TextPreviewEditPage> {
     } catch (e) {
       if (mounted) {
         setState(() => _isSaving = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!.textPreviewSaveFailed(e.toString()),
-            ),
-            backgroundColor: Colors.red,
-            duration: const Duration(seconds: 3),
-          ),
+        feedback.show(
+          kind: IslandFeedbackKind.error,
+          content: Text(strings.textPreviewSaveFailed(e.toString())),
         );
       }
     }

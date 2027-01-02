@@ -504,7 +504,7 @@ class ProviderModelControls extends StatelessWidget {
                   ),
                 ),
               ),
-              if (trailing case final action?) action,
+              if (trailing != null) trailing!,
               if (onManageGroups != null)
                 IconButton(
                   tooltip: l10n.providerSurfacesManageGroups,

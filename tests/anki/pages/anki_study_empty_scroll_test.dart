@@ -34,11 +34,17 @@ class _DelayedAnswerAnkiActions extends AnkiActions {
   final ratings = <int>[];
   final submittedAnswers = <(int cardId, int rating)>[];
   final savedRatings = <(int cardId, int rating)>[];
+  Completer<model.Card?>? pendingCardLoad;
   int getNextCardCalls = 0;
 
   @override
   Future<model.Card?> getNextCard(int did) async {
     getNextCardCalls++;
+    final pending = pendingCardLoad;
+    if (pending != null) {
+      pendingCardLoad = null;
+      return pending.future;
+    }
     if (failNextCardLoads > 0) {
       failNextCardLoads--;
       throw StateError('next card unavailable');
@@ -180,6 +186,73 @@ void main() {
 
     expect(find.text('Mostrar respuesta'), findsOneWidget);
     expect(actions.getNextCardCalls, 2);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('retry feedback action does not load a covered study page', (
+    tester,
+  ) async {
+    final firstCard = model.Card(id: 10, note_id: 1, deck_id: 1);
+    final nextCard = model.Card(id: 11, note_id: 2, deck_id: 1);
+    late _DelayedAnswerAnkiActions actions;
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          ankiDeckByIdProvider.overrideWith(
+            (ref, deckId) async => Deck(id: deckId, name: 'Español'),
+          ),
+          ankiActionsProvider.overrideWith((ref) {
+            actions = _DelayedAnswerAnkiActions(ref, [firstCard, nextCard]);
+            return actions;
+          }),
+          ankiNoteDaoProvider.overrideWith(
+            (ref) async => _StubNoteDao({
+              1: Note(id: 1, notetype_id: 1, fields: ['Primera', 'Uno']),
+              2: Note(id: 2, notetype_id: 1, fields: ['Siguiente', 'Dos']),
+            }),
+          ),
+        ],
+        child: MaterialApp(
+          locale: const Locale('es'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const AnkiStudyPage(deckId: 1),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(actions.getNextCardCalls, 1);
+
+    await tester.tap(find.text('Mostrar respuesta'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bien'));
+    await tester.pump();
+    expect(actions.answerCompletions, hasLength(1));
+
+    actions.failNextCardLoads = 1;
+    Navigator.of(tester.element(find.byType(Scaffold))).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const Scaffold(body: Text('Other page')),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    actions.answerCompletions.last.complete();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    final retryLabel = AppLocalizations.of(
+      tester.element(find.text('Other page')),
+    )!
+        .actionRetry;
+    expect(find.text(retryLabel), findsOneWidget);
+
+    await tester.tap(find.text(retryLabel));
+    await tester.pumpAndSettle();
+
+    expect(actions.getNextCardCalls, 2);
+    expect(find.text('Other page'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -328,17 +401,13 @@ void main() {
 
     actions.persistFirstAnswerThenFail();
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 400));
 
     expect(actions.ratings, [1]);
     expect(actions.savedRatings, [(10, 1)]);
     expect(actions.getNextCardCalls, 2);
     expect(find.text('Siguiente'), findsOneWidget);
     expect(find.text('Mostrar respuesta'), findsOneWidget);
-    ScaffoldMessenger.of(
-      tester.element(find.byType(Scaffold)),
-    ).hideCurrentSnackBar();
-    await tester.pumpAndSettle();
 
     actions.failNextCardLoads = 1;
     await tester.tap(find.text('Mostrar respuesta'));
@@ -346,18 +415,40 @@ void main() {
     await tester.tap(find.text('Bien'));
     actions.answerCompletions.last.complete();
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Siguiente'), findsOneWidget);
     expect(actions.ratings, [1, 3]);
+    expect(find.byType(SnackBar), findsNothing);
     final retryLabel = AppLocalizations.of(
       tester.element(find.byType(Scaffold)),
     )!
         .actionRetry;
-    await tester.tap(find.text(retryLabel));
     await tester.pumpAndSettle();
+    final retryButton = find.text(retryLabel);
+    expect(retryButton, findsOneWidget);
+    final retryRect = tester.getRect(retryButton);
+    final feedbackRect = tester.getRect(
+      find.byKey(const ValueKey('island-feedback-surface')),
+    );
+    expect(retryRect.left, greaterThanOrEqualTo(feedbackRect.left));
+    expect(retryRect.right, lessThanOrEqualTo(feedbackRect.right));
+    expect(retryRect.top, greaterThanOrEqualTo(feedbackRect.top));
+    expect(retryRect.bottom, lessThanOrEqualTo(feedbackRect.bottom));
+    final pendingLoad = Completer<model.Card?>();
+    actions.pendingCardLoad = pendingLoad;
+    await tester.tap(retryButton);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(actions.getNextCardCalls, 4);
+    pendingLoad.complete(finalCard);
+    await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.text('Última'), findsOneWidget);
     expect(actions.getNextCardCalls, 4);
+    expect(
+      find.text(AppLocalizations.of(tester.element(find.byType(Scaffold)))!
+          .statusCompleted),
+      findsOneWidget,
+    );
 
     await tester.tap(find.text('Mostrar respuesta'));
     await tester.pumpAndSettle();
@@ -370,6 +461,13 @@ void main() {
       (12, 4),
     ]);
     expect(find.text('Última'), findsOneWidget);
+    expect(
+      find.text(
+        AppLocalizations.of(tester.element(find.byType(Scaffold)))!
+            .errorOperationFailed,
+      ),
+      findsOneWidget,
+    );
     final ratingButtons = tester.widgetList<ElevatedButton>(
       find.byType(ElevatedButton),
     );

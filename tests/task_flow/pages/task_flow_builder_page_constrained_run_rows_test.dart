@@ -57,7 +57,7 @@ void main() {
       await tester.pump();
 
       expect(tester.takeException(), isNull);
-      expect(find.bySemanticsLabel(flowName), findsNWidgets(2));
+      expect(find.bySemanticsLabel(flowName), findsOneWidget);
 
       final durationHint = find.text('hh:mm:ss');
       await tester.ensureVisible(durationHint);

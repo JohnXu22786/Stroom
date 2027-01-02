@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/catcatch/models/catcatch_task.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/pages/unified_task_list/catcatch_task_card.dart';
+import 'package:visibility_detector/visibility_detector.dart';
 
 Future<void> _pump(WidgetTester tester, TaskStatus status, Brightness mode,
     {String? diagnostic, bool unread = false}) async {
@@ -41,6 +42,10 @@ Future<void> _pump(WidgetTester tester, TaskStatus status, Brightness mode,
 }
 
 void main() {
+  setUpAll(() {
+    VisibilityDetectorController.instance.updateInterval = Duration.zero;
+  });
+
   testWidgets('task card stays usable across the V3 viewport matrix',
       (tester) async {
     const viewports = [

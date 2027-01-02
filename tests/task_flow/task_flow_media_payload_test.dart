@@ -31,6 +31,7 @@ import 'package:stroom/task_flow/models/task_flow_definition.dart';
 import 'package:stroom/task_flow/models/task_flow_execution.dart';
 import 'package:stroom/task_flow/providers/task_flow_execution_provider.dart';
 import 'package:stroom/task_flow/services/block_executors/chat_executor.dart';
+import 'package:stroom/task_flow/services/flow_temporary_artifact_storage.dart';
 import 'package:stroom/task_flow/services/task_flow_validator.dart';
 import 'package:stroom/utils/web_file_store.dart';
 
@@ -49,7 +50,6 @@ class _Manager extends ChatStreamManager {
   ProviderEntriesState? sentEntries;
   @override
   Future<StreamResult> startStreaming({
-    String? selectedAccountId,
     required String text,
     required String convId,
     required List<ChatMessage> history,
@@ -68,6 +68,8 @@ class _Manager extends ChatStreamManager {
     Assistant? assistant,
     Map<String, String>? customParamValues,
     ProviderEntriesState? entriesStateOverride,
+    String? selectedAccountId,
+    bool userInitiated = false,
   }) async {
     sentHistory = history;
     sentText = text;
@@ -147,6 +149,63 @@ void main() {
     expect(restored.type, IOType.audio);
     expect(restored.fileReference, '/tmp/meeting.wav');
     expect(restored.text, '总结');
+  });
+
+  test('text payload preserves a source display filename through restoration',
+      () {
+    final result = FlowPayload.fromValue(
+      'recognized transcript',
+      IOType.text,
+      fileName: 'Artist/Album: Live.mp4',
+      preserveFileName: true,
+    );
+
+    final restored = FlowPayload.fromMap(result.toMap());
+    expect(restored.text, 'recognized transcript');
+    expect(restored.fileName, 'Artist/Album: Live.mp4');
+    expect(restored.preserveFileName, isTrue);
+  });
+
+  test('temporary output keeps readable Unicode in its safe filename',
+      () async {
+    final reference = await FlowTemporaryArtifactStorage.writeBytes(
+      executionId: 'execution-id',
+      blockId: 'block-id',
+      fileName: '我的_视频 01.mp4',
+      bytes: Uint8List.fromList([1, 2, 3]),
+    );
+
+    expect(reference, endsWith('我的_视频 01.mp4'));
+    expect(await WebFileStore.read(reference), [1, 2, 3]);
+  });
+
+  test('temporary filename byte limit keeps grapheme clusters whole', () async {
+    final reference = await FlowTemporaryArtifactStorage.writeBytes(
+      executionId: 'execution-id',
+      blockId: 'block-id',
+      fileName: '${List.filled(230, 'a').join()}👨‍👩‍👧‍👦.txt',
+      bytes: Uint8List.fromList([1]),
+    );
+
+    expect(reference, endsWith('a.txt'));
+    expect(reference.contains('�'), isFalse);
+  });
+
+  test('temporary filename limit counts UTF-8 bytes and keeps extensions',
+      () async {
+    final original = '${List.filled(90, '音').join()}.mp4';
+    final reference = await FlowTemporaryArtifactStorage.writeBytes(
+      executionId: 'long-name-execution',
+      blockId: 'long-name-block',
+      fileName: original,
+      bytes: Uint8List.fromList([4, 5, 6]),
+    );
+    final storedName = reference.split('/').last;
+
+    expect(utf8.encode(storedName).length, lessThanOrEqualTo(240));
+    expect(storedName, endsWith('.mp4'));
+    expect(storedName.runes.every((rune) => rune > 0x1f), isTrue);
+    expect(await WebFileStore.read(reference), [4, 5, 6]);
   });
 
   test('an existing file path declared as text stays verbatim text', () async {

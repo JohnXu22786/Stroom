@@ -15,6 +15,8 @@ class ToolCallData {
   /// Skill identifier when this tool call successfully activated a skill.
   final String? _loadedSkillId;
   final String? loadedSkillName;
+
+  /// A timeline receipt from older skill loading flows, not an API tool call.
   final bool presentationOnly;
   String? get loadedSkillId =>
       status == ToolCallStatus.completed ? _loadedSkillId : null;
@@ -147,13 +149,18 @@ class ToolDefinition {
 /// Manual receipts precede round zero and consume no text or reasoning slot.
 extension SkillReceipts on List<ToolCallData> {
   int get receiptCount => takeWhile((call) => call.presentationOnly).length;
+}
 
+/// Adjusts round boundaries after timeline-only receipts are removed.
+extension RequestToolRounds on List<ToolCallData> {
   List<int>? requestRoundStarts(List<int>? starts) {
-    final offset = receiptCount;
-    if (offset == 0 || starts == null) return starts;
-    return [
-      for (final i in starts)
-        if (i >= offset) i - offset,
-    ];
+    if (starts == null || !any((call) => call.presentationOnly)) return starts;
+    return <int>{
+      for (final start in starts)
+        take(start.clamp(0, length).toInt())
+            .where((call) => !call.presentationOnly)
+            .length,
+    }.toList()
+      ..sort();
   }
 }

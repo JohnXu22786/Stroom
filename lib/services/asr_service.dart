@@ -17,6 +17,7 @@ import '../utils/format_file_size.dart';
 import '../utils/http_timeout.dart';
 import 'provider_credential_resolution.dart';
 import 'app_log_service.dart';
+import 'operation_log.dart';
 
 // Formati supportati dal Whisper API (OpenAI-compatible).
 const _asrSupportedFormats = {
@@ -1468,6 +1469,10 @@ class AsrService {
 
     // ── Preprocessing (always applied if configured) ────────────────
     if (config.preprocessing == 'resampleMono' && fmt == 'wav') {
+      final preprocessingOperation = OperationLog.start(
+        OperationLogModule.asr,
+        OperationLogAction.process,
+      );
       try {
         final preprocessor = WavPreprocessor();
         workingBytes = await preprocessor.processAsync(
@@ -1479,8 +1484,16 @@ class AsrService {
           'AsrService',
           '预处理完成: ${audioBytes.length} → ${workingBytes.length} 字节',
         );
+        preprocessingOperation.success();
       } catch (e) {
-        _throwIfAsrCancelled(cancelToken);
+        try {
+          _throwIfAsrCancelled(cancelToken);
+        } catch (_) {
+          preprocessingOperation.cancel();
+          rethrow;
+        }
+        preprocessingOperation.warn(OperationLogStage.fallback, error: e);
+        preprocessingOperation.fail(e);
         await AppLogService.warning(
           'AsrService',
           '预处理失败: ${_diagnosticError(e, stage: AsrFailureStage.preprocessing)}',
@@ -1505,16 +1518,39 @@ class AsrService {
     var encodedFormat = fmt;
     var encodedAudioPrepared = false;
     var requestBodyBytes = 0;
+    var compression = config.compression;
+    if (compression == 'auto') {
+      final directBody = _measureUploadRequestBodyBytes(
+          processedAudioBytes, fmt, config.uploadMethod);
+      if (_fitsUploadBudget(processedAudioBytes, directBody)) {
+        return _transcribeSingleRequest(
+            processedAudioBytes, fmt, config.uploadMethod,
+            sourceAudioBytes: processedAudioBytes,
+            sourceAudioFormat: fmt,
+            sourceAudioBytesLength: sourceAudioBytesLength,
+            processedAudioBytesLength: processedAudioBytes.length,
+            cancelToken: cancelToken,
+            onProgress: onProgress,
+            priorChunks: priorChunks,
+            onChunkResult: onChunkResult,
+            onChunkAttempt: onChunkAttempt);
+      }
+      compression = 'flac';
+    }
 
     // Keep the original PCM available for a later split. Compression is
     // applied to the whole file first when the source itself fits, and to the
     // whole file in the generic fallback before deciding whether to chunk.
-    if (!rawSourceExceedsLimit) {
-      if (config.compression != 'none' && fmt == 'wav') {
+    if (!rawSourceExceedsLimit ||
+        (config.compression == 'auto' &&
+            compression == 'flac' &&
+            fmt == 'wav')) {
+      if (compression != 'none' && fmt == 'wav') {
         final compressed = await _applyCompression(
           processedAudioBytes,
           fmt,
           cancelToken: cancelToken,
+          compression: compression,
         );
         encodedAudioBytes = compressed.$1;
         encodedAudioBytesLength = encodedAudioBytes.length;
@@ -1562,31 +1598,51 @@ class AsrService {
     Object? specificFallbackFailure;
     var specificFallbackUnavailable = false;
     if (fallback == 'specific' || fallback == 'all') {
+      final fallbackOperation = OperationLog.start(
+        OperationLogModule.asr,
+        OperationLogAction.transcribe,
+      );
       final specificMethod = _getSpecificFallback(config.uploadMethod);
       if (specificMethod == null) {
         specificFallbackUnavailable = true;
+        fallbackOperation.fail(StateError('specific fallback unavailable'));
         await AppLogService.info(
           'AsrService',
           '当前上传方式 (${config.uploadMethod.name}) 没有可用的特定兜底'
               '（URL 需要公网链接，multipart 不缓解超限）',
         );
       } else if (specificMethod == AudioUploadMethod.base64Json) {
+        if (!encodedAudioPrepared) {
+          if (compression != 'none' && fmt == 'wav') {
+            final compressed = await _applyCompression(
+              processedAudioBytes,
+              fmt,
+              cancelToken: cancelToken,
+              compression: compression,
+            );
+            encodedAudioBytes = compressed.$1;
+            encodedAudioBytesLength = encodedAudioBytes.length;
+            encodedFormat = compressed.$2;
+          }
+          encodedAudioPrepared = true;
+        }
         final specificRequestBodyBytes = _measureUploadRequestBodyBytes(
-          processedAudioBytes,
-          fmt,
+          encodedAudioBytes,
+          encodedFormat,
           specificMethod,
         );
-        if (!_fitsUploadBudget(processedAudioBytes, specificRequestBodyBytes)) {
+        if (!_fitsUploadBudget(encodedAudioBytes, specificRequestBodyBytes)) {
           final nonWavExplanation =
               fmt != 'wav' ? '非 WAV 音频不能安全切分；压缩与切块兜底仅支持 PCM WAV。' : '';
           specificFallbackFailure = _uploadSizeLimitException(
             sourceAudioBytesLength: sourceAudioBytesLength,
             processedAudioBytesLength: processedAudioBytes.length,
-            encodedAudioBytesLength: processedAudioBytes.length,
+            encodedAudioBytesLength: encodedAudioBytesLength,
             requestBodyBytes: specificRequestBodyBytes,
             explanation: 'Base64 与 JSON 字段开销计入请求体预算。'
                 '$nonWavExplanation',
           );
+          fallbackOperation.fail(specificFallbackFailure);
           await AppLogService.warning(
             'AsrService',
             '特定兜底 (${specificMethod.name}) 失败: '
@@ -1597,9 +1653,9 @@ class AsrService {
             // NOTE: must await, not `return` — a bare `return future` would
             // deliver the error to the caller without entering this catch,
             // aborting the whole fallback chain.
-            return await _transcribeSingleRequest(
-              processedAudioBytes,
-              fmt,
+            final result = await _transcribeSingleRequest(
+              encodedAudioBytes,
+              encodedFormat,
               specificMethod,
               sourceAudioBytes: processedAudioBytes,
               sourceAudioFormat: fmt,
@@ -1611,16 +1667,23 @@ class AsrService {
               onChunkResult: onChunkResult,
               onChunkAttempt: onChunkAttempt,
             );
+            fallbackOperation.success();
+            return result;
           } catch (e) {
-            if (e is DioException && CancelToken.isCancel(e)) rethrow;
+            if (e is DioException && CancelToken.isCancel(e)) {
+              fallbackOperation.cancel();
+              rethrow;
+            }
             if (e is AsrChunkedTranscriptionException &&
                 (e.cause is _AsrChunkCallbackException ||
                     e.recoveryChunks.any(
                       (chunk) => chunk.status != AsrChunkStatus.failed,
                     ))) {
+              fallbackOperation.fail(e);
               rethrow;
             }
             specificFallbackFailure = e;
+            fallbackOperation.fail(e);
             await AppLogService.warning(
               'AsrService',
               '特定兜底 (${specificMethod.name}) 失败: '
@@ -1628,6 +1691,9 @@ class AsrService {
             );
           }
         }
+      }
+      if (specificFallbackFailure == null && !specificFallbackUnavailable) {
+        fallbackOperation.success();
       }
     }
 
@@ -1643,11 +1709,12 @@ class AsrService {
     if (fallback == 'generic' || fallback == 'all') {
       try {
         if (!encodedAudioPrepared) {
-          if (config.compression != 'none' && fmt == 'wav') {
+          if (compression != 'none' && fmt == 'wav') {
             final compressed = await _applyCompression(
               processedAudioBytes,
               fmt,
               cancelToken: cancelToken,
+              compression: compression,
             );
             encodedAudioBytes = compressed.$1;
             encodedAudioBytesLength = encodedAudioBytes.length;
@@ -1693,6 +1760,7 @@ class AsrService {
               processedAudioBytes,
               fmt,
               sourceAudioBytesLength: sourceAudioBytesLength,
+              compression: compression,
               cancelToken: cancelToken,
               onProgress: onProgress,
               priorChunks: priorChunks,
@@ -1785,16 +1853,18 @@ class AsrService {
     Uint8List workingBytes,
     String fmt, {
     CancelToken? cancelToken,
+    String? compression,
   }) async {
+    final codec = compression ?? config.compression;
     _throwIfAsrCancelled(cancelToken);
-    if (config.compression == 'none' || fmt != 'wav') {
+    if (codec == 'none' || fmt != 'wav') {
       return (workingBytes, fmt);
     }
-    if (config.compression != 'adpcm' && config.compression != 'flac') {
+    if (codec != 'adpcm' && codec != 'flac') {
       unawaited(
         AppLogService.warning(
           'AsrService',
-          '不支持的压缩方式: ${config.compression}，跳过压缩',
+          '不支持的压缩方式: $codec，跳过压缩',
         ),
       );
       return (workingBytes, fmt);
@@ -1804,6 +1874,7 @@ class AsrService {
       if (kIsWeb) {
         return await _applyCompressionWithEventLoopYield(
           workingBytes,
+          compression: codec,
           checkCancelled: () => _throwIfAsrCancelled(cancelToken),
         );
       }
@@ -1813,7 +1884,7 @@ class AsrService {
           _beforeCompressionRequestForTesting?.call();
           return _AsrCompressionRequest(
             IsolateTransferableBytes(workingBytes),
-            config.compression,
+            codec,
           );
         },
         debugLabel: 'asr-audio-compression',
@@ -1835,6 +1906,7 @@ class AsrService {
 
   Future<(Uint8List, String)> _applyCompressionWithEventLoopYield(
     Uint8List workingBytes, {
+    required String compression,
     void Function()? onYield,
     void Function()? checkCancelled,
   }) async {
@@ -1880,7 +1952,7 @@ class AsrService {
         checkCancelled?.call();
       }
     }
-    if (config.compression == 'adpcm') {
+    if (compression == 'adpcm') {
       final adpcm = await encodeAdpcmWithEventLoopYield(
         pcm,
         AdpcmConfig(),
@@ -2664,6 +2736,7 @@ class AsrService {
     Uint8List wavBytes,
     String audioFormat, {
     required int sourceAudioBytesLength,
+    required String compression,
     CancelToken? cancelToken,
     AsrProgressCallback? onProgress,
     List<AsrChunkResult> priorChunks = const [],
@@ -2682,12 +2755,13 @@ class AsrService {
     final singlePcmFrame = wavInfo.totalSamples > 1
         ? materializeFirstWavFrame(wavBytes)
         : canonicalizePcmWav(wavBytes);
-    final encodedSingleFrame = config.compression == 'none'
+    final encodedSingleFrame = compression == 'none'
         ? (singlePcmFrame, audioFormat)
         : await _applyCompression(
             singlePcmFrame,
             audioFormat,
             cancelToken: cancelToken,
+            compression: compression,
           );
     final singleFrameBodyBytes = _measureUploadRequestBodyBytes(
       encodedSingleFrame.$1,
@@ -2763,12 +2837,13 @@ class AsrService {
         })> measureRange(AudioChunk range) async {
       _throwIfAsrCancelled(cancelToken);
       final sourcePcm = chunker.materializeChunk(wavBytes, range);
-      final encoded = config.compression == 'none'
+      final encoded = compression == 'none'
           ? (sourcePcm, audioFormat)
           : await _applyCompression(
               sourcePcm,
               audioFormat,
               cancelToken: cancelToken,
+              compression: compression,
             );
       _throwIfAsrCancelled(cancelToken);
       final bodyBytes = _measureUploadRequestBodyBytes(
@@ -2996,12 +3071,13 @@ class AsrService {
       }
       late final (Uint8List, String) encodedChunk;
       try {
-        encodedChunk = config.compression == 'none'
+        encodedChunk = compression == 'none'
             ? (sourceChunk, audioFormat)
             : await _applyCompression(
                 sourceChunk,
                 audioFormat,
                 cancelToken: cancelToken,
+                compression: compression,
               );
       } on Object catch (error) {
         if (error is DioException && CancelToken.isCancel(error)) rethrow;
@@ -3907,7 +3983,7 @@ AsrConfig createAsrConfigFromProviderModel({
         ? (maxFileSizeMb * 1024 * 1024).toInt()
         : AsrConfig.defaultMaxAudioFileSizeBytes,
     preprocessing: providerTypeConfig['preprocessing'] as String? ?? 'none',
-    compression: providerTypeConfig['compression'] as String? ?? 'flac',
+    compression: providerTypeConfig['compression'] as String? ?? 'auto',
     chunking: providerTypeConfig['chunking'] as String? ?? 'silence',
     fallbackMethod: providerTypeConfig['fallbackMethod'] as String? ?? 'all',
   );

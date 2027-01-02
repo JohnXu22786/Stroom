@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart'
     show debugPrint, defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:flutter/services.dart' show SystemNavigator;
 
+import '../services/app_log_service.dart';
+
 // ====================================================================
 // AppRestart — 应用重启工具
 // ====================================================================
@@ -34,6 +36,7 @@ Future<void> _restartApp() async {
   try {
     if (defaultTargetPlatform == TargetPlatform.android ||
         defaultTargetPlatform == TargetPlatform.iOS) {
+      await AppLogService.flushBestEffort();
       SystemNavigator.pop();
       return;
     }
@@ -67,6 +70,8 @@ Future<void> _restartApp() async {
         'keeping the current process alive');
     return;
   }
+
+  await AppLogService.flushBestEffort();
 
   // 退出当前进程
   try {

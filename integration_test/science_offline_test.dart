@@ -10,6 +10,11 @@ import 'package:stroom/widgets/science/science_worker_native.dart' as worker;
 /// mocked by the test runner, or pre-rendered fixtures are required.
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  // A simulator can report accessibility as enabled after launch. The live
+  // binding then holds a platform semantics handle that WidgetTester reports
+  // as leaked at teardown. This test renders no widgets, so detach the
+  // platform semantics callback for the lifetime of the test app.
+  ui.PlatformDispatcher.instance.onSemanticsEnabledChanged = null;
   // Simulator CI launches the test app directly, without a VM service.
   if (const bool.fromEnvironment('SCIENCE_REPORT')) {
     binding.allTestsPassed.future.then((passed) {
@@ -28,6 +33,8 @@ void main() {
         disk: ScienceCache());
     addTearDown(() => renderer.forget({owner}));
     addTearDown(() => renderer.reset?.call());
+    // Cold WebView startup on CI runners can take longer than one render.
+    await worker.prepare('tex').timeout(const Duration(seconds: 90));
     await expectLater(
         renderer
             .render((language: 'tikz', source: r'\input{bad}', dark: false)),
@@ -78,5 +85,5 @@ void main() {
       final next = await worker.render('latex', 'a+b', false);
       expect(next, containsPair('png', isNotEmpty));
     }
-  });
+  }, semanticsEnabled: false);
 }

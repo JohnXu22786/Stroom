@@ -66,6 +66,7 @@ class AndroidCameraCameraX extends CameraPlatform {
   /// The [Recording] instance representing the current recording.
   @visibleForTesting
   Recording? recording;
+  ImageCapture? _videoRenegotiatedStill;
 
   /// The path at which the video file will be saved for the current [Recording].
   @visibleForTesting
@@ -384,6 +385,9 @@ class AndroidCameraCameraX extends CameraPlatform {
     if (error != null) {
       throw CameraException(error.errorCode, error.description);
     }
+    _videoRenegotiatedStill = null;
+    imageCapture = null;
+    imageAnalysis = null;
     // Choose CameraInfo to create CameraSelector by name associated with desired camera.
     final CameraInfo? chosenCameraInfo = _savedCameras[cameraDescription.name];
 
@@ -401,8 +405,8 @@ class AndroidCameraCameraX extends CameraPlatform {
     _presetResolutionSelector = _getResolutionSelectorFromPreset(
       mediaSettings?.resolutionPreset,
     );
-    // Keep viewfinder and analysis streams at the requested preset while
-    // selecting the camera's highest available still resolution.
+    // Keep the viewfinder at a bounded 4:3 size to retain the wider native
+    // camera field of view, while choosing the camera's highest still size.
     _stillResolutionSelector = _getResolutionSelectorFromPreset(
       ResolutionPreset.max,
     );
@@ -417,11 +421,11 @@ class AndroidCameraCameraX extends CameraPlatform {
 
     // Retrieve a fresh ProcessCameraProvider instance.
     processCameraProvider ??= await ProcessCameraProvider.getInstance();
-    unawaited(processCameraProvider!.unbindAll());
+    await processCameraProvider!.unbindAll();
 
     // Configure Preview instance.
     preview = Preview(
-      resolutionSelector: _presetResolutionSelector,
+      resolutionSelector: _getPreviewResolutionSelector(),
       targetFpsRange: _targetFpsRange,
     );
     _flutterSurfaceTextureId = await preview!.setSurfaceProvider(
@@ -430,6 +434,7 @@ class AndroidCameraCameraX extends CameraPlatform {
 
     // Configure ImageCapture instance.
     imageCapture = ImageCapture(
+      cameraInfo: chosenCameraInfo,
       resolutionSelector: _stillResolutionSelector,
       /* use CameraX default target rotation */ targetRotation:
           await deviceOrientationManager.getDefaultDisplayRotation(),
@@ -461,8 +466,9 @@ class AndroidCameraCameraX extends CameraPlatform {
   /// Specifically, this method:
   ///  * Configures the [ImageAnalysis] instance according to the specified
   ///   [imageFormatGroup]
-  ///  * Binds the configured [Preview], [ImageCapture], and [ImageAnalysis]
-  ///    instances to the [ProcessCameraProvider] instance.
+  ///  * Binds the configured [Preview] and [ImageCapture] instances to the
+  ///    [ProcessCameraProvider]. [ImageAnalysis] is bound only when streaming
+  ///    is requested.
   ///  * Retrieves information about the camera and sends a [CameraInitializedEvent].
   ///
   /// [imageFormatGroup] is used to specify the image format used for image
@@ -494,31 +500,12 @@ class AndroidCameraCameraX extends CameraPlatform {
     // Bind configured UseCases to ProcessCameraProvider instance & mark Preview
     // instance as bound but not paused. Video capture is bound at first use
     // instead of here.
-    final useCases = <UseCase>[preview!, imageCapture!, imageAnalysis!];
-    try {
-      camera = await processCameraProvider!.bindToLifecycle(
-        cameraSelector!,
-        useCases,
-      );
-    } on PlatformException catch (error) {
-      // CameraX reports an unsupported UseCase/size combination as an
-      // IllegalArgumentException. Other failures (including lifecycle and
-      // channel errors) must keep their original error and skip the retry.
-      if (error.code != 'IllegalArgumentException') rethrow;
-
-      // Release only this session's use cases before retrying with a still size
-      // that matches the already configured preview and analysis streams.
-      await processCameraProvider!.unbind(useCases);
-      imageCapture = ImageCapture(
-        resolutionSelector: _presetResolutionSelector,
-        /* use CameraX default target rotation */ targetRotation:
-            await deviceOrientationManager.getDefaultDisplayRotation(),
-      );
-      camera = await processCameraProvider!.bindToLifecycle(
-        cameraSelector!,
-        <UseCase>[preview!, imageCapture!, imageAnalysis!],
-      );
-    }
+    // Native retries keep the original preview texture and camera ID.
+    final still = imageCapture!;
+    camera = await processCameraProvider!.bindToLifecycle(
+      cameraSelector!,
+      <UseCase>[preview!, still],
+    );
     await _updateCameraInfoAndLiveCameraState(_flutterSurfaceTextureId);
     previewInitiallyBound = true;
     _previewIsPaused = false;
@@ -554,10 +541,15 @@ class AndroidCameraCameraX extends CameraPlatform {
   /// Releases the resources of the accessed camera with ID [cameraId].
   @override
   Future<void> dispose(int cameraId) async {
+    // Invalidate pending capture/stream retries before any asynchronous teardown.
+    _videoRenegotiatedStill = null;
+    imageCapture = null;
+    final analysis = imageAnalysis;
+    imageAnalysis = null;
     await preview?.releaseSurfaceProvider();
     await liveCameraState?.removeObservers();
     await processCameraProvider?.unbindAll();
-    await imageAnalysis?.clearAnalyzer();
+    await analysis?.clearAnalyzer();
     await deviceOrientationManager.stopListeningForDeviceOrientationChange();
   }
 
@@ -1029,28 +1021,40 @@ class AndroidCameraCameraX extends CameraPlatform {
   /// Captures an image using the camera with ID [cameraId] and returns the file where it was saved.
   @override
   Future<XFile> takePicture(int cameraId) async {
-    await _bindUseCaseToLifecycle(imageCapture!, cameraId);
+    final still = imageCapture;
+    if (still == null) {
+      throw CameraException('cameraNotFound', 'The camera session has ended.');
+    }
     // Set flash mode.
     if (_currentFlashMode != null) {
-      await imageCapture!.setFlashMode(_currentFlashMode!);
+      await still.setFlashMode(_currentFlashMode!);
     } else if (torchEnabled) {
       // Ensure any previously set flash modes are unset when torch mode has
       // been enabled.
-      await imageCapture!.setFlashMode(CameraXFlashMode.off);
+      await still.setFlashMode(CameraXFlashMode.off);
     }
 
     // Set target rotation to the current default CameraX rotation if
     // the capture orientation is not locked.
     if (!captureOrientationLocked) {
-      await imageCapture!.setTargetRotation(
+      await still.setTargetRotation(
         await deviceOrientationManager.getDefaultDisplayRotation(),
       );
     }
 
-    final String picturePath = await imageCapture!.takePicture(
-      systemServicesManager,
-    );
-    return XFile(picturePath);
+    try {
+      _checkSession(still);
+      return XFile(await still.takePicture(systemServicesManager));
+    } on PlatformException catch (error) {
+      // A video transition or Activity recreation can detach this same use
+      // case. Only retry the native preflight that submitted no shutter request.
+      if (error.code != 'capture-unbound' || !identical(still, imageCapture)) {
+        rethrow;
+      }
+      await _bindUseCaseToLifecycle(still, cameraId);
+      _checkSession(still);
+      return XFile(await still.takePicture(systemServicesManager));
+    }
   }
 
   /// Sets the flash mode for the camera with ID [cameraId].
@@ -1131,6 +1135,7 @@ class AndroidCameraCameraX extends CameraPlatform {
       return;
     }
 
+    ImageCapture? detachedStill;
     dynamic Function(CameraImageData)? streamCallback = options.streamCallback;
     if (!_previewIsPaused) {
       // The plugin binds the preview use case to the camera lifecycle when
@@ -1154,7 +1159,8 @@ class AndroidCameraCameraX extends CameraPlatform {
         // Concurrent preview + video recording + image capture is not supported
         // unless the camera device is cameraSupportsHardwareLevelLimited or
         // better.
-        await _unbindUseCaseFromLifecycle(imageCapture!);
+        final still = imageCapture!;
+        if (await _unbindUseCaseFromLifecycle(still)) detachedStill = still;
       }
 
       // Handle level 3 device restrictions:
@@ -1168,41 +1174,72 @@ class AndroidCameraCameraX extends CameraPlatform {
       } else {
         // If image streaming concurrently with video recording, image capture
         // is unsupported.
-        await _unbindUseCaseFromLifecycle(imageCapture!);
+        final still = imageCapture!;
+        if (await _unbindUseCaseFromLifecycle(still)) detachedStill = still;
       }
     }
 
-    await _bindUseCaseToLifecycle(videoCapture!, options.cameraId);
+    final video = videoCapture!;
+    final analysis = imageAnalysis;
+    final added = <UseCase>[];
+    try {
+      // Reserve analysis before negotiating video sizes. Keep track of the
+      // streams added by this attempt so a failed start can undo only those.
+      if (streamCallback != null &&
+          await _bindUseCaseToLifecycle(analysis!, options.cameraId)) {
+        added.add(analysis);
+      }
+      if (await _bindWithStillFallback(video, options.cameraId, (still) {
+        _videoRenegotiatedStill = still;
+      })) {
+        added.add(video);
+      }
+      // Set target rotation to default CameraX rotation only if capture
+      // orientation not locked.
+      if (!captureOrientationLocked && shouldSetDefaultRotation) {
+        await videoCapture!.setTargetRotation(
+          await deviceOrientationManager.getDefaultDisplayRotation(),
+        );
+      }
 
-    // Set target rotation to default CameraX rotation only if capture
-    // orientation not locked.
-    if (!captureOrientationLocked && shouldSetDefaultRotation) {
-      await videoCapture!.setTargetRotation(
-        await deviceOrientationManager.getDefaultDisplayRotation(),
+      videoOutputPath = await systemServicesManager.getTempFilePath(
+        videoPrefix,
+        '.mp4',
       );
+      pendingRecording = await recorder!.prepareRecording(videoOutputPath!);
+
+      if (options.enablePersistentRecording) {
+        pendingRecording = await pendingRecording?.asPersistentRecording();
+      }
+
+      // Enable/disable recording audio as requested. If enabling audio is requested
+      // and permission was not granted when the camera was created, then recording
+      // audio will be disabled to respect the denied permission.
+      pendingRecording = await pendingRecording!.withAudioEnabled(
+        /* initialMuted */ !enableRecordingAudio,
+      );
+
+      recording = await pendingRecording!.start(_videoRecordingEventListener);
+    } catch (_) {
+      if (!identical(video, videoCapture)) rethrow;
+      if (_videoRenegotiatedStill != null) {
+        await _releaseVideo(options.cameraId);
+        added.remove(video);
+      }
+      if (added.isNotEmpty) await processCameraProvider!.unbind(added);
+      if (detachedStill != null && identical(detachedStill, imageCapture)) {
+        await _restoreStill(detachedStill, options.cameraId);
+      }
+      rethrow;
     }
-
-    videoOutputPath = await systemServicesManager.getTempFilePath(
-      videoPrefix,
-      '.mp4',
-    );
-    pendingRecording = await recorder!.prepareRecording(videoOutputPath!);
-
-    if (options.enablePersistentRecording) {
-      pendingRecording = await pendingRecording?.asPersistentRecording();
-    }
-
-    // Enable/disable recording audio as requested. If enabling audio is requested
-    // and permission was not granted when the camera was created, then recording
-    // audio will be disabled to respect the denied permission.
-    pendingRecording = await pendingRecording!.withAudioEnabled(
-      /* initialMuted */ !enableRecordingAudio,
-    );
-
-    recording = await pendingRecording!.start(_videoRecordingEventListener);
 
     if (streamCallback != null) {
-      onStreamedFrameAvailable(options.cameraId).listen(streamCallback);
+      onStreamedFrameAvailable(options.cameraId).listen(
+        streamCallback,
+        onError: (Object error) {
+          cameraErrorStreamController.add('Video frame streaming failed.');
+        },
+      );
     }
 
     // Wait for video recording to start.
@@ -1236,6 +1273,9 @@ class AndroidCameraCameraX extends CameraPlatform {
     }
     recording = null;
     pendingRecording = null;
+    if (_videoRenegotiatedStill != null || videoOutputPath != null) {
+      await _releaseVideo(cameraId);
+    }
 
     if (videoOutputPath == null) {
       // Handle any errors with finalizing video recording.
@@ -1247,12 +1287,17 @@ class AndroidCameraCameraX extends CameraPlatform {
       );
     }
 
-    await _unbindUseCaseFromLifecycle(videoCapture!);
     final videoFile = XFile(videoOutputPath!);
     cameraEventStreamController.add(
       VideoRecordedEvent(cameraId, videoFile, /* duration */ null),
     );
     return videoFile;
+  }
+
+  Future<void> _releaseVideo(int cameraId) async {
+    final still = _videoRenegotiatedStill;
+    _videoRenegotiatedStill = null;
+    await _releaseWithStillRestore(videoCapture!, still, cameraId);
   }
 
   /// Pause the current video recording of the camera with ID [cameraId] if it is not null.
@@ -1293,15 +1338,48 @@ class AndroidCameraCameraX extends CameraPlatform {
     int cameraId, {
     CameraImageStreamOptions? options,
   }) {
-    cameraImageDataStreamController = StreamController<CameraImageData>(
-      onListen: () async => _configureImageAnalysis(cameraId),
-      onCancel: _onFrameStreamCancel,
+    final analysis = imageAnalysis!;
+    late final StreamController<CameraImageData> controller;
+    late final Future<void> setup;
+    ImageCapture? renegotiated;
+    controller = StreamController<CameraImageData>(
+      onListen: () {
+        setup = _configureImageAnalysis(cameraId, analysis, (still) {
+          renegotiated = still;
+        }).catchError((Object error, StackTrace stack) {
+          if (!controller.isClosed) {
+            controller.addError(error, stack);
+            unawaited(controller.close());
+          }
+        });
+      },
+      onCancel: () async {
+        // Cancellation can arrive during a bind. Finish it before clearing
+        // the analyzer and restoring the original full-size still session.
+        await setup;
+        if (!identical(cameraImageDataStreamController, controller) ||
+            !identical(imageAnalysis, analysis)) {
+          return;
+        }
+        await analysis.clearAnalyzer();
+        if (recording != null) return;
+        await _releaseWithStillRestore(analysis, renegotiated, cameraId);
+      },
     );
-    return cameraImageDataStreamController!.stream;
+    cameraImageDataStreamController = controller;
+    return controller.stream;
   }
 
   // Methods for binding UseCases to the lifecycle of the camera controlled
   // by a ProcessCameraProvider instance:
+
+  void _checkSession(UseCase useCase) {
+    if ((useCase is VideoCapture && !identical(useCase, videoCapture)) ||
+        (useCase is ImageCapture && !identical(useCase, imageCapture)) ||
+        (useCase is ImageAnalysis && !identical(useCase, imageAnalysis))) {
+      throw CameraException('cameraNotFound', 'The camera session has ended.');
+    }
+  }
 
   /// Binds [useCase] to the camera lifecycle controlled by the
   /// [processCameraProvider] if not already bound.
@@ -1309,34 +1387,116 @@ class AndroidCameraCameraX extends CameraPlatform {
   /// [cameraId] used to build [CameraEvent]s should you wish to filter
   /// these based on a reference to a cameraId received from calling
   /// [createCamera].
-  Future<void> _bindUseCaseToLifecycle(UseCase useCase, int cameraId) async {
+  Future<bool> _bindUseCaseToLifecycle(UseCase useCase, int cameraId) async {
     final bool useCaseIsBound = await processCameraProvider!.isBound(useCase);
+    _checkSession(useCase);
     final bool useCaseIsPausedPreview = useCase is Preview && _previewIsPaused;
 
     if (useCaseIsBound || useCaseIsPausedPreview) {
       // Only bind if useCase is not already bound or preview is intentionally
       // paused.
-      return;
+      return false;
     }
 
-    camera = await processCameraProvider!.bindToLifecycle(
+    final boundCamera = await processCameraProvider!.bindToLifecycle(
       cameraSelector!,
       <UseCase>[useCase],
     );
+    _checkSession(useCase);
+    camera = boundCamera;
 
+    await _updateCameraInfoAndLiveCameraState(cameraId);
+    return true;
+  }
+
+  Future<bool> _bindWithStillFallback(
+    UseCase useCase,
+    int cameraId,
+    void Function(ImageCapture) onRenegotiated,
+  ) async {
+    final provider = processCameraProvider!;
+    final still = imageCapture;
+    try {
+      return await _bindUseCaseToLifecycle(useCase, cameraId);
+    } on PlatformException catch (error) {
+      // A previously negotiated JPEG size can leave no room for analysis or video.
+      // Let CameraX choose both sizes together without disturbing the preview.
+      if (error.code != 'IllegalArgumentException' ||
+          !(error.message?.contains('No supported surface combination') ??
+              false) ||
+          recording != null ||
+          still == null ||
+          !await provider.isBound(still) ||
+          !identical(still, imageCapture)) {
+        rethrow;
+      }
+      _checkSession(useCase);
+      final selector = cameraSelector!;
+      await provider.unbind(<UseCase>[still]);
+      _checkSession(still);
+      _checkSession(useCase);
+      try {
+        camera = await provider.bindToLifecycle(selector, <UseCase>[
+          still,
+          useCase,
+        ]);
+      } catch (_) {
+        if (!identical(still, imageCapture)) rethrow;
+        camera = await provider.bindToLifecycle(selector, <UseCase>[still]);
+        rethrow;
+      }
+      _checkSession(still);
+      _checkSession(useCase);
+      onRenegotiated(still);
+      await _updateCameraInfoAndLiveCameraState(cameraId);
+      return true;
+    }
+  }
+
+  Future<void> _releaseWithStillRestore(
+    UseCase useCase,
+    ImageCapture? still,
+    int cameraId,
+  ) async {
+    final provider = processCameraProvider!;
+    if (still != null &&
+        identical(still, imageCapture) &&
+        await provider.isBound(still)) {
+      if (!identical(still, imageCapture)) return;
+      await provider.unbind(<UseCase>[useCase, still]);
+      if (!identical(still, imageCapture)) return;
+      await _restoreStill(still, cameraId);
+    } else {
+      await _unbindUseCaseFromLifecycle(useCase);
+    }
+  }
+
+  Future<void> _restoreStill(ImageCapture still, int cameraId) async {
+    final bound = await processCameraProvider!.bindToLifecycle(
+      cameraSelector!,
+      <UseCase>[still],
+    );
+    _checkSession(still);
+    camera = bound;
     await _updateCameraInfoAndLiveCameraState(cameraId);
   }
 
   /// Configures the [imageAnalysis] instance for image streaming.
-  Future<void> _configureImageAnalysis(int cameraId) async {
-    await _bindUseCaseToLifecycle(imageAnalysis!, cameraId);
+  Future<void> _configureImageAnalysis(
+    int cameraId,
+    ImageAnalysis analysis,
+    void Function(ImageCapture) onRenegotiated,
+  ) async {
+    _checkSession(analysis);
+    await _bindWithStillFallback(analysis, cameraId, onRenegotiated);
 
     // Set target rotation to default CameraX rotation only if capture
     // orientation not locked.
     if (!captureOrientationLocked && shouldSetDefaultRotation) {
-      await imageAnalysis!.setTargetRotation(
-        await deviceOrientationManager.getDefaultDisplayRotation(),
-      );
+      final rotation =
+          await deviceOrientationManager.getDefaultDisplayRotation();
+      _checkSession(analysis);
+      await analysis.setTargetRotation(rotation);
     }
 
     // Create and set Analyzer that can read image data for image streaming.
@@ -1405,36 +1565,29 @@ class AndroidCameraCameraX extends CameraPlatform {
         width: imageProxy.width,
       );
 
-      weakThis.target!.cameraImageDataStreamController!.add(cameraImageData);
+      final target = weakThis.target;
+      if (identical(target?.imageAnalysis, analysis)) {
+        target?.cameraImageDataStreamController?.add(cameraImageData);
+      }
       await imageProxy.close();
     }
 
-    await imageAnalysis!.setAnalyzer(
+    _checkSession(analysis);
+    await analysis.setAnalyzer(
       Analyzer(analyze: (_, ImageProxy image) => analyze(image)),
     );
   }
 
   /// Unbinds [useCase] from camera lifecycle controlled by the
   /// [processCameraProvider] if not already unbound.
-  Future<void> _unbindUseCaseFromLifecycle(UseCase useCase) async {
+  Future<bool> _unbindUseCaseFromLifecycle(UseCase useCase) async {
     final bool useCaseIsBound = await processCameraProvider!.isBound(useCase);
-    if (!useCaseIsBound) {
-      return;
-    }
-
+    if (!useCaseIsBound) return false;
     await processCameraProvider!.unbind(<UseCase>[useCase]);
+    return true;
   }
 
   // Methods for configuring image streaming:
-
-  /// The [onCancel] callback for the stream controller used for image
-  /// streaming.
-  ///
-  /// Removes the previously set analyzer on the [imageAnalysis] instance, since
-  /// image information should no longer be streamed.
-  FutureOr<void> _onFrameStreamCancel() async {
-    await imageAnalysis!.clearAnalyzer();
-  }
 
   /// Converts [ImageFormatGroup]s to Android ImageAnalysis output format constants.
   ///
@@ -1625,6 +1778,26 @@ class AndroidCameraCameraX extends CameraPlatform {
       resolutionStrategy: resolutionStrategy,
       resolutionFilter: resolutionFilter,
       aspectRatioStrategy: aspectRatioStrategy,
+    );
+  }
+
+  /// Returns a bounded viewfinder target that prefers the camera's native 4:3
+  /// field of view. 960x720 stays below a 720p pixel budget while avoiding a
+  /// forced 16:9 crop on common phone sensors.
+  ResolutionSelector _getPreviewResolutionSelector() {
+    final CameraSize preferredSize = CameraSize(width: 960, height: 720);
+    return ResolutionSelector(
+      resolutionStrategy: ResolutionStrategy(
+        boundSize: preferredSize,
+        fallbackRule: ResolutionStrategyFallbackRule.closestLowerThenHigher,
+      ),
+      resolutionFilter: ResolutionFilter.createWithOnePreferredSize(
+        preferredSize: preferredSize,
+      ),
+      aspectRatioStrategy: AspectRatioStrategy(
+        preferredAspectRatio: AspectRatio.ratio4To3,
+        fallbackRule: AspectRatioStrategyFallbackRule.auto,
+      ),
     );
   }
 

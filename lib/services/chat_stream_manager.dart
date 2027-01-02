@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart' show Ref;
 import 'package:flutter_riverpod/legacy.dart'
     show StateProvider, StateProviderFamily;
+import 'package:stroom/feedback/stroom_feedback.dart';
 import '../models/chat_event.dart';
 import '../models/chat_message.dart';
 import '../models/assistant.dart' show Assistant;
@@ -21,6 +22,7 @@ import '../providers/locale_provider.dart'
 import '../providers/provider_config.dart';
 import '../ai_gateway/ai_gateway.dart' show AiGateway;
 import 'app_log_service.dart';
+import 'operation_log.dart';
 import 'chat_adapter.dart';
 import 'chat_protocol.dart' show rebuildToolResultText;
 import 'attachment_storage.dart';
@@ -75,6 +77,7 @@ class ChatStreamManager {
 
   // ── Per-conversation stream states ──
   final Map<String, _ConversationStreamState> _streams = {};
+  final Map<String, Object> _latestStreamGeneration = {};
   final Map<String, Future<bool> Function(ChatMessage)>
       _pendingContinuationHandlers = {};
   final Map<String, int> _titleGenerationByConversation = {};
@@ -361,14 +364,19 @@ class ChatStreamManager {
     Set<String>? authorizedSkillIds,
     String skillPrompt = '',
     bool reasoning = false,
-    String reasoningEffort = 'medium',
+    String reasoningEffort = '',
     Map<String, String> reasoningParamValues = const {},
     Map<String, String>? customParamValues,
     String? streamingMsgId,
+    bool userInitiated = false,
     Assistant? assistant,
     ProviderEntriesState? entriesStateOverride,
     String? selectedAccountId,
   }) async {
+    final operation = OperationLog.start(
+      OperationLogModule.chat,
+      OperationLogAction.request,
+    );
     // If this conversation already has a stream running, return the
     // pending future so the caller awaits the same result.
     if (_streams.containsKey(convId)) {
@@ -385,7 +393,7 @@ class ChatStreamManager {
         _streams.remove(convId);
         // Fall through to start a new stream below.
       } else {
-        debugPrint('[ChatStreamManager] 对话 $convId 已有流式请求进行中');
+        operation.cancel();
         return _streams[convId]!.resultCompleter!.future;
       }
     }
@@ -399,8 +407,14 @@ class ChatStreamManager {
     // ALL synchronous setup must happen BEFORE the first await so
     // that isStreaming / isStreamingFor are correct immediately.
     final resultCompleter = Completer<StreamResult>();
-    final state = _ConversationStreamState(convId: convId)
-      ..resultCompleter = resultCompleter;
+    final generationToken = Object();
+    _latestStreamGeneration[convId] = generationToken;
+    final state = _ConversationStreamState(
+      convId: convId,
+      generationToken: generationToken,
+    )
+      ..resultCompleter = resultCompleter
+      ..userInitiated = userInitiated;
     state.onContinuation = _pendingContinuationHandlers.remove(convId);
     state.history = List.from(history);
     state.loadedSkillIds.addAll(manualSkillIds);
@@ -588,16 +602,10 @@ class ChatStreamManager {
       // 压缩期间用户取消：不发起主请求（空流走正常清理路径，
       // 结果标记为 cancelled）
       if (state.cancelledByUser) {
-        debugPrint('[ChatStreamManager] 压缩期间取消, convId=$convId');
+        operation.cancel();
       }
-    } catch (e, s) {
-      debugPrint('[ChatStreamManager] 上下文管理失败: $e\n$s');
-      await AppLogService.error(
-        'ChatStreamManager',
-        '请求前上下文管理失败, convId=$convId',
-        e.runtimeType,
-        s,
-      );
+    } catch (e) {
+      operation.warn(OperationLogStage.preparing, error: e);
     }
 
     // Start the provider stream BEFORE yielding to the event loop so
@@ -712,8 +720,7 @@ class ChatStreamManager {
                 await _deliverContinuation(state, continuation, handler);
               }
             } catch (callbackError) {
-              debugPrint(
-                  '[ChatStreamManager] continuation display callback failed: $callbackError');
+              _logSafeWarning(callbackError, OperationLogStage.retry);
             }
 
             final replyDelta = fullReplySnapshot.substring(
@@ -727,19 +734,13 @@ class ChatStreamManager {
             ];
             state.markToolCallTextBoundary();
           }
-          debugPrint(
-              '[ChatStreamManager] network stream interrupted; retrying ($transportRetries/${_transportRetryPolicy.maxRetries}), convId=$convId');
+          operation.warn(OperationLogStage.retry);
         }
       }
-    } catch (e, s) {
+    } catch (e) {
       streamError = e;
       if (!state.cancelledByUser) {
-        debugPrint('[ChatStreamManager] 流式请求异常: $e\n$s');
-        try {
-          await AppLogService.error('ChatStreamManager', '流式请求异常', e, s);
-        } catch (_) {
-          // Best effort: logging failure should not prevent cleanup
-        }
+        operation.fail(e);
         // 用友好错误格式化（分类中文提示 + 保留原始异常）：
         // 未配置供应商/网络失败/超时等给出可操作的提示。
         // 保留已经流出的正文或思考内容，并把错误作为独立尾部块显示。
@@ -773,7 +774,7 @@ class ChatStreamManager {
       );
     }
 
-    return _completeStream(
+    final result = await _completeStream(
       state: state,
       convId: convId,
       streamError: streamError,
@@ -781,6 +782,14 @@ class ChatStreamManager {
       finalTextChunks: finalTextChunks,
       operationClock: operationClock,
     );
+    if (state.cancelledByUser) {
+      operation.cancel();
+    } else if (streamError == null) {
+      operation.success();
+    } else {
+      operation.fail(streamError);
+    }
+    return result;
   }
 
   /// Registers a conversation-scoped handler for displaying an automatically
@@ -815,8 +824,7 @@ class ChatStreamManager {
       final displayed = await handler(continuation);
       if (displayed) state.pendingContinuations.remove(continuation);
     } catch (callbackError) {
-      debugPrint(
-          '[ChatStreamManager] continuation display callback failed: $callbackError');
+      _logSafeWarning(callbackError, OperationLogStage.retry);
     } finally {
       state.deliveringContinuations.remove(continuation);
       final replacementHandler = state.onContinuation;
@@ -933,8 +941,17 @@ class ChatStreamManager {
             costIncrement: cost,
           ));
     } catch (e) {
-      debugPrint('[ChatStreamManager] usage 计量更新失败: $e');
+      _logSafeWarning(e, OperationLogStage.writing);
     }
+  }
+
+  void _logSafeWarning(Object error, OperationLogStage stage) {
+    final operation = OperationLog.start(
+      OperationLogModule.chat,
+      OperationLogAction.process,
+    );
+    operation.warn(stage, error: error);
+    operation.success();
   }
 
   // ── 上下文压缩（compaction） ────────────────────────────────────

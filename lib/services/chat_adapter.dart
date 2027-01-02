@@ -136,6 +136,8 @@ class ChatAdapter {
   String get endpointType => _cachedEndpointType;
 
   /// 当前缓存的模型配置（供上下文管理估算用）。
+  Map<String, dynamic> get providerParameters =>
+      _cachedProviderConfig?.typeConfig ?? const {};
   ModelConfig? get modelConfig => _cachedModelConfig;
 
   /// Custom parameters visible to the chat composer, with model entries
@@ -1118,7 +1120,7 @@ class ChatAdapter {
     String text, {
     required List<ChatMessage> history,
     bool reasoning = false,
-    String reasoningEffort = 'medium',
+    String reasoningEffort = '',
     Map<String, String> reasoningParamValues = const {},
     Map<String, String>? customParamValues,
     String convId = '',
@@ -1148,7 +1150,7 @@ class ChatAdapter {
     required List<ChatMessage> history,
     RequestContentCache? contentCache,
     bool reasoning = false,
-    String reasoningEffort = 'medium',
+    String reasoningEffort = '',
     Map<String, String> reasoningParamValues = const {},
     Map<String, String>? customParamValues,
     List<ToolDefinition> tools = const [],

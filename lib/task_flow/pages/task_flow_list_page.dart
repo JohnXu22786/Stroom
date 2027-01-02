@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:stroom/widgets/constrained_text.dart';
 import 'package:stroom/widgets/modal_bottom_sheet_constraints.dart';
+import 'package:stroom/widgets/island_feedback.dart';
+import 'package:stroom/widgets/notification_ball_avoidance.dart';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../pages/unified_task_list/task_utils.dart';
@@ -28,12 +31,7 @@ class TaskFlowListPage extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: ConstrainedText(
-          strings.taskFlowPageTitle,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        centerTitle: true,
+        title: null,
         actions: [
           IconButton(
             onPressed: () => _showTemplates(context),
@@ -42,47 +40,18 @@ class TaskFlowListPage extends ConsumerWidget {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => _createNewFlow(context, ref),
-        child: const Icon(Icons.add),
+      floatingActionButton: NotificationAvoidanceObstacle(
+        child: FloatingActionButton.extended(
+          onPressed: () => _createNewFlow(context, ref),
+          icon: const Icon(Icons.add),
+          label: ConstrainedText(
+            strings.taskFlowUiCreateTitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
       ),
-      body: flows.isEmpty
-          ? _buildEmptyState(cs, context)
-          : _buildFlowList(flows, cs, context, ref),
-    );
-  }
-
-  Widget _buildEmptyState(ColorScheme cs, BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.account_tree_outlined,
-            size: 72,
-            color: cs.onSurfaceVariant.withValues(alpha: 0.3),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            AppLocalizations.of(context)!.taskFlowEmptyState,
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
-              color: cs.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 16),
-          FilledButton.icon(
-            onPressed: () => _showTemplates(context),
-            icon: const Icon(Icons.auto_awesome_outlined),
-            label: ConstrainedText(
-              AppLocalizations.of(context)!.taskFlowStartFromTemplate,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        ],
-      ),
+      body: _buildFlowList(flows, cs, context, ref),
     );
   }
 
@@ -92,17 +61,64 @@ class TaskFlowListPage extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
   ) {
+    final strings = AppLocalizations.of(context)!;
     return RefreshIndicator(
       onRefresh: () async {
         await ref.read(taskFlowListProvider.notifier).restoreFromPersistence();
       },
-      child: ListView.builder(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 80),
-        itemCount: flows.length,
-        itemBuilder: (_, i) {
-          final flow = flows[i];
-          return _buildFlowCard(flow, cs, context, ref);
-        },
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 112),
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 2, bottom: 20),
+            child: Text(
+              strings.taskFlowPageTitle,
+              style: Theme.of(context)
+                  .textTheme
+                  .headlineSmall
+                  ?.copyWith(fontWeight: FontWeight.w600),
+            ),
+          ),
+          if (flows.isEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 20, 4, 24),
+              child: Text(
+                strings.taskFlowEmptyState,
+                style: Theme.of(context)
+                    .textTheme
+                    .bodyLarge
+                    ?.copyWith(color: cs.onSurfaceVariant),
+              ),
+            )
+          else
+            for (final flow in flows) _buildFlowCard(flow, cs, context, ref),
+          Padding(
+            padding: const EdgeInsets.only(top: 16, bottom: 8),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => _showTemplates(context),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        strings.taskFlowStartFromTemplate,
+                        style: Theme.of(context)
+                            .textTheme
+                            .titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    Icon(Icons.chevron_right, color: cs.onSurfaceVariant),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          for (final template in localizedTaskFlowTemplates(strings))
+            _buildTemplateListRow(context, template),
+        ],
       ),
     );
   }
@@ -114,20 +130,6 @@ class TaskFlowListPage extends ConsumerWidget {
     WidgetRef ref,
   ) {
     final strings = AppLocalizations.of(context)!;
-    final defs = flow.blocks.map((block) {
-      final definition = block.getDefinition();
-      if (definition == null) return block.typeKey.name;
-      return switch (block.typeKey) {
-        BlockType.ocr => strings.taskFlowBlockOcr,
-        BlockType.asr => strings.taskFlowBlockAsr,
-        BlockType.audioSeparation => strings.taskFlowBlockAudioSeparation,
-        BlockType.catcatch => strings.taskFlowBlockCatCatch,
-        BlockType.tts => strings.taskFlowBlockTts,
-        BlockType.chat => strings.taskFlowBlockChat,
-        BlockType.custom => definition.label,
-      };
-    }).join(' → ');
-
     return Card(
       elevation: 0,
       margin: const EdgeInsets.only(bottom: 10),
@@ -182,13 +184,90 @@ class TaskFlowListPage extends ConsumerWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
+                        LayoutBuilder(
+                          builder: (context, constraints) {
+                            final count = strings.taskFlowBlockCount(
+                              flow.blocks.length,
+                            );
+                            final updated = formatRelativeTime(
+                              flow.updatedAt,
+                              strings,
+                            );
+                            final baseStyle =
+                                Theme.of(context).textTheme.bodySmall ??
+                                    const TextStyle();
+                            final metadataStyle = baseStyle.copyWith(
+                              color: cs.onSurfaceVariant,
+                            );
+                            final direction = Directionality.of(context);
+                            final scaler = MediaQuery.textScalerOf(context);
+                            final locale = Localizations.maybeLocaleOf(context);
+                            double measure(String value) => (TextPainter(
+                                  text: TextSpan(
+                                      text: value, style: metadataStyle),
+                                  textDirection: direction,
+                                  textScaler: scaler,
+                                  locale: locale,
+                                )..layout())
+                                    .width;
+
+                            final countWidth = measure(count);
+                            final updatedWidth = measure(updated);
+                            final countLabel = ConstrainedText(
+                              count,
+                              style: metadataStyle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            );
+                            final updatedLabel = ConstrainedText(
+                              updated,
+                              style: metadataStyle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.end,
+                            );
+
+                            if (countWidth + updatedWidth <=
+                                constraints.maxWidth) {
+                              return Row(
+                                children: [
+                                  countLabel,
+                                  const Spacer(),
+                                  updatedLabel,
+                                ],
+                              );
+                            }
+
+                            const gap = 8.0;
+                            final labelWidth = (constraints.maxWidth - gap)
+                                .clamp(0, double.infinity)
+                                .toDouble();
+                            final updatedSlotWidth =
+                                updatedWidth <= labelWidth / 2
+                                    ? updatedWidth
+                                    : labelWidth / 2;
+                            return Row(
+                              children: [
+                                Expanded(child: countLabel),
+                                const SizedBox(width: gap),
+                                SizedBox(
+                                  width: updatedSlotWidth,
+                                  child: Align(
+                                    alignment: AlignmentDirectional.centerEnd,
+                                    child: updatedLabel,
+                                  ),
+                                ),
+                              ],
+                            );
+                          },
+                        ),
                         if (flow.description.isNotEmpty)
                           ConstrainedText(
                             flow.description,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: cs.onSurfaceVariant,
-                            ),
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodySmall
+                                ?.copyWith(color: cs.onSurfaceVariant),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -202,137 +281,168 @@ class TaskFlowListPage extends ConsumerWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
-              // Block chain preview
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: cs.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
+              if (flow.blocks.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: cs.surfaceContainerHigh,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(
-                          Icons.layers,
-                          size: 14,
-                          color: cs.onSurfaceVariant,
-                        ),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: LayoutBuilder(
-                            builder: (context, constraints) {
-                              final count = strings.taskFlowBlockCount(
-                                flow.blocks.length,
-                              );
-                              final updated = formatRelativeTime(
-                                flow.updatedAt,
-                                strings,
-                              );
-                              final defaultStyle =
-                                  DefaultTextStyle.of(context).style;
-                              final countStyle = defaultStyle.merge(
-                                TextStyle(
-                                  fontSize: 11,
-                                  color: cs.onSurfaceVariant,
-                                ),
-                              );
-                              final updatedStyle = defaultStyle.merge(
-                                TextStyle(
-                                  fontSize: 10,
-                                  color: cs.onSurfaceVariant.withValues(
-                                    alpha: 0.6,
-                                  ),
-                                ),
-                              );
-                              final direction = Directionality.of(context);
-                              final scaler = MediaQuery.textScalerOf(context);
-                              final locale = Localizations.maybeLocaleOf(
-                                context,
-                              );
-                              double measure(String text, TextStyle style) =>
-                                  (TextPainter(
-                                    text: TextSpan(text: text, style: style),
-                                    textDirection: direction,
-                                    textScaler: scaler,
-                                    locale: locale,
-                                  )..layout())
-                                      .width;
-
-                              final countWidth = measure(count, countStyle);
-                              final updatedWidth =
-                                  measure(updated, updatedStyle);
-                              final countLabel = ConstrainedText(
-                                count,
-                                style: countStyle,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              );
-                              final updatedLabel = ConstrainedText(
-                                updated,
-                                style: updatedStyle,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                textAlign: TextAlign.end,
-                              );
-
-                              if (countWidth + updatedWidth <=
-                                  constraints.maxWidth) {
-                                return Row(
-                                  children: [
-                                    countLabel,
-                                    const Spacer(),
-                                    updatedLabel,
-                                  ],
-                                );
-                              }
-
-                              final gap = constraints.maxWidth >= 8 ? 8.0 : 0.0;
-                              final labelWidth = constraints.maxWidth - gap;
-                              final updatedSlotWidth =
-                                  updatedWidth <= labelWidth / 2
-                                      ? updatedWidth
-                                      : labelWidth / 2;
-                              return Row(
-                                children: [
-                                  Expanded(child: countLabel),
-                                  SizedBox(width: gap),
-                                  SizedBox(
-                                    width: updatedSlotWidth,
-                                    child: Align(
-                                      alignment: AlignmentDirectional.centerEnd,
-                                      child: updatedLabel,
-                                    ),
-                                  ),
-                                ],
-                              );
-                            },
-                          ),
-                        ),
+                        for (var index = 0;
+                            index < flow.blocks.length;
+                            index++) ...[
+                          if (index > 0) ...[
+                            const SizedBox(width: 8),
+                            Icon(
+                              Icons.arrow_forward_rounded,
+                              size: 16,
+                              color: cs.onSurfaceVariant,
+                            ),
+                            const SizedBox(width: 8),
+                          ],
+                          _buildBlockPreview(context, flow.blocks[index]),
+                        ],
                       ],
                     ),
-                    if (defs.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      ConstrainedText(
-                        defs,
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: cs.primary,
-                          fontWeight: FontWeight.w500,
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ],
+                  ),
                 ),
-              ),
+              ],
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildBlockPreview(BuildContext context, TaskFlowBlock block) {
+    final strings = AppLocalizations.of(context)!;
+    final definition = block.getDefinition();
+    final label = switch (block.typeKey) {
+      BlockType.ocr => strings.taskFlowBlockOcr,
+      BlockType.asr => strings.taskFlowBlockAsr,
+      BlockType.audioSeparation => strings.taskFlowBlockAudioSeparation,
+      BlockType.catcatch => strings.taskFlowBlockCatCatch,
+      BlockType.tts => strings.taskFlowBlockTts,
+      BlockType.chat => strings.taskFlowBlockChat,
+      BlockType.custom => definition?.label ?? strings.taskFlowBlockCustom,
+    };
+    final icon = definition?.icon ?? Icons.account_tree_outlined;
+    final color = definition?.color ?? Theme.of(context).colorScheme.primary;
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 16, color: color),
+        const SizedBox(width: 6),
+        Text(label, style: Theme.of(context).textTheme.bodySmall),
+      ],
+    );
+  }
+
+  Widget _buildTemplateListRow(
+    BuildContext context,
+    TaskFlowTemplate template,
+  ) {
+    final colors = Theme.of(context).colorScheme;
+    final visual = _templateVisual(template, colors);
+    return Card(
+      margin: const EdgeInsets.only(bottom: 4),
+      elevation: 0,
+      color: Colors.transparent,
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+        leading: Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: visual.plate,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Icon(visual.icon, color: visual.foreground),
+        ),
+        title: ConstrainedText(
+          template.name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        subtitle: ConstrainedText(
+          template.description,
+          style: Theme.of(context)
+              .textTheme
+              .bodySmall
+              ?.copyWith(color: colors.onSurfaceVariant),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+        trailing: Icon(Icons.chevron_right, color: colors.onSurfaceVariant),
+        onTap: () => _openTemplate(context, template),
+      ),
+    );
+  }
+
+  ({IconData icon, Color plate, Color foreground}) _templateVisual(
+    TaskFlowTemplate template,
+    ColorScheme colors,
+  ) {
+    if (template.inputType == IOType.audio) {
+      return (
+        icon: Icons.mic_none_rounded,
+        plate: colors.primaryContainer,
+        foreground: colors.onPrimaryContainer,
+      );
+    }
+    if (template.blockTypes.contains(BlockType.tts)) {
+      return (
+        icon: Icons.volume_up_rounded,
+        plate: _templateAccentPlate(BlockTypeDefinition.tts.color, colors),
+        foreground: colors.onSurface,
+      );
+    }
+    if (template.blockTypes.contains(BlockType.ocr)) {
+      return (
+        icon: Icons.document_scanner_outlined,
+        plate: _templateAccentPlate(BlockTypeDefinition.ocr.color, colors),
+        foreground: colors.onSurface,
+      );
+    }
+
+    final icon = switch (template.inputType) {
+      IOType.audio => Icons.mic_none_rounded,
+      IOType.image => Icons.image_outlined,
+      IOType.text => Icons.text_fields_rounded,
+      IOType.video => Icons.video_library_outlined,
+      IOType.url => Icons.link_rounded,
+      IOType.file => Icons.insert_drive_file_outlined,
+      IOType.any => Icons.input_rounded,
+    };
+    return (
+      icon: icon,
+      plate: colors.primaryContainer,
+      foreground: colors.onPrimaryContainer,
+    );
+  }
+
+  Color _templateAccentPlate(Color accent, ColorScheme colors) =>
+      Color.alphaBlend(
+        accent.withValues(alpha: 0.18),
+        colors.surfaceContainerHigh,
+      );
+
+  void _openTemplate(BuildContext context, TaskFlowTemplate template) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            TaskFlowBuilderPage(initialDraft: template.createDraft()),
       ),
     );
   }
@@ -384,11 +494,9 @@ class TaskFlowListPage extends ConsumerWidget {
               onTap: () {
                 Navigator.pop(ctx);
                 ref.read(taskFlowListProvider.notifier).duplicateFlow(flow.id);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
+                StroomFeedback.show(context,
                     content: Text(AppLocalizations.of(context)!.taskFlowCopied),
-                  ),
-                );
+                    kind: IslandFeedbackKind.success);
               },
             ),
             ListTile(
@@ -466,171 +574,70 @@ class TaskFlowListPage extends ConsumerWidget {
       useSafeArea: true,
       backgroundColor: Theme.of(context).colorScheme.surface,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (sheetContext) {
         final colors = Theme.of(sheetContext).colorScheme;
         final height = MediaQuery.sizeOf(sheetContext).height;
-        final isPhone = MediaQuery.sizeOf(sheetContext).width < 600;
         final strings = AppLocalizations.of(sheetContext)!;
         final templates = localizedTaskFlowTemplates(strings);
 
-        return SafeArea(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: height * 0.86),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 36,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: colors.onSurfaceVariant.withValues(alpha: 0.35),
-                        borderRadius: BorderRadius.circular(2),
+        return ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: (height * 0.8).clamp(0, 640)),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: colors.onSurfaceVariant.withValues(alpha: 0.4),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        strings.taskFlowChooseTemplate,
+                        style: Theme.of(sheetContext)
+                            .textTheme
+                            .titleLarge
+                            ?.copyWith(fontWeight: FontWeight.w700),
                       ),
                     ),
+                    IconButton(
+                      tooltip: strings.builtInPromptClose,
+                      onPressed: () => Navigator.of(sheetContext).pop(),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
+                Text(
+                  strings.taskFlowTemplateDraftHint,
+                  style: Theme.of(sheetContext)
+                      .textTheme
+                      .bodyMedium
+                      ?.copyWith(color: colors.onSurfaceVariant),
+                ),
+                const SizedBox(height: 12),
+                for (final template in templates) ...[
+                  _buildTemplateCard(
+                    sheetContext,
+                    template,
+                    onPressed: () {
+                      Navigator.of(sheetContext).pop();
+                      _openTemplate(context, template);
+                    },
                   ),
-                  const SizedBox(height: 16),
-                  if (isPhone) ...[
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            strings.taskFlowChooseTemplate,
-                            style: Theme.of(sheetContext)
-                                .textTheme
-                                .titleLarge
-                                ?.copyWith(fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: strings.builtInPromptClose,
-                          onPressed: () => Navigator.of(sheetContext).pop(),
-                          icon: const Icon(Icons.close),
-                        ),
-                      ],
-                    ),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            strings.taskFlowTemplateIntroduction,
-                            style: Theme.of(sheetContext)
-                                .textTheme
-                                .bodySmall
-                                ?.copyWith(color: colors.onSurfaceVariant),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          strings.taskFlowTemplateCount(templates.length),
-                          style: Theme.of(sheetContext)
-                              .textTheme
-                              .labelMedium
-                              ?.copyWith(color: colors.onSurfaceVariant),
-                        ),
-                      ],
-                    ),
-                  ] else
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                strings.taskFlowChooseTemplate,
-                                style: Theme.of(sheetContext)
-                                    .textTheme
-                                    .titleLarge
-                                    ?.copyWith(fontWeight: FontWeight.w700),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                strings.taskFlowTemplateIntroduction,
-                                style: Theme.of(sheetContext)
-                                    .textTheme
-                                    .bodySmall
-                                    ?.copyWith(color: colors.onSurfaceVariant),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          strings.taskFlowTemplateCount(templates.length),
-                          style: Theme.of(sheetContext)
-                              .textTheme
-                              .labelMedium
-                              ?.copyWith(color: colors.onSurfaceVariant),
-                        ),
-                        IconButton(
-                          tooltip: strings.builtInPromptClose,
-                          onPressed: () => Navigator.of(sheetContext).pop(),
-                          icon: const Icon(Icons.close),
-                        ),
-                      ],
-                    ),
-                  const SizedBox(height: 12),
-                  Flexible(
-                    child: ListView.separated(
-                      shrinkWrap: true,
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      itemCount: templates.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 12),
-                      itemBuilder: (_, index) {
-                        final template = templates[index];
-                        return _buildTemplateCard(
-                          sheetContext,
-                          template,
-                          onPressed: () {
-                            Navigator.of(sheetContext).pop();
-                            Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (_) => TaskFlowBuilderPage(
-                                  initialDraft: template.createDraft(),
-                                ),
-                              ),
-                            );
-                          },
-                        );
-                      },
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: colors.surfaceContainerLow,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.info_outline_rounded,
-                          size: 18,
-                          color: colors.onSurfaceVariant,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            strings.taskFlowTemplateDraftHint,
-                            style: Theme.of(sheetContext)
-                                .textTheme
-                                .bodySmall
-                                ?.copyWith(color: colors.onSurfaceVariant),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                  const SizedBox(height: 8),
                 ],
-              ),
+              ],
             ),
           ),
         );
@@ -644,171 +651,90 @@ class TaskFlowListPage extends ConsumerWidget {
     required VoidCallback onPressed,
   }) {
     final colors = Theme.of(context).colorScheme;
-
-    final icon = switch (template.inputType) {
-      IOType.audio => Icons.mic_none_rounded,
-      IOType.image => Icons.image_outlined,
-      IOType.text => Icons.text_fields_rounded,
-      IOType.video => Icons.video_library_outlined,
-      IOType.url => Icons.link_rounded,
-      IOType.file => Icons.insert_drive_file_outlined,
-      IOType.any => Icons.input_rounded,
-    };
-
-    final isPhone = MediaQuery.sizeOf(context).width < 600;
+    final visual = _templateVisual(template, colors);
 
     return Card(
       margin: EdgeInsets.zero,
       elevation: 0,
       color: colors.surfaceContainerLow,
-      shape: RoundedRectangleBorder(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: InkWell(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: colors.outlineVariant),
+        onTap: onPressed,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: visual.plate,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Icon(visual.icon, color: visual.foreground),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          template.name,
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleSmall
+                              ?.copyWith(fontWeight: FontWeight.w600),
+                        ),
+                        Text(
+                          template.description,
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(color: colors.onSurfaceVariant),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.tune_rounded,
+                    size: 16,
+                    color: colors.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      template.requirements,
+                      style: Theme.of(context)
+                          .textTheme
+                          .bodySmall
+                          ?.copyWith(color: colors.onSurfaceVariant),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton.tonal(
+                    onPressed: onPressed,
+                    child: ConstrainedText(
+                      AppLocalizations.of(context)!.taskFlowUseTemplate,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
-      child: isPhone
-          ? InkWell(
-              borderRadius: BorderRadius.circular(16),
-              onTap: onPressed,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: colors.primaryContainer,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Icon(icon, color: colors.onPrimaryContainer),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            template.name,
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleMedium
-                                ?.copyWith(fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      template.description,
-                      style: Theme.of(context)
-                          .textTheme
-                          .bodyMedium
-                          ?.copyWith(color: colors.onSurfaceVariant),
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(
-                          Icons.tune_rounded,
-                          size: 16,
-                          color: colors.onSurfaceVariant,
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            template.requirements,
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodySmall
-                                ?.copyWith(color: colors.onSurfaceVariant),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: FilledButton.tonal(
-                        onPressed: onPressed,
-                        child: ConstrainedText(
-                          AppLocalizations.of(context)!.taskFlowUseTemplate,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            )
-          : ListTile(
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 8,
-              ),
-              onTap: onPressed,
-              leading: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: colors.primaryContainer,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Icon(icon, color: colors.onPrimaryContainer),
-              ),
-              title: Text(
-                template.name,
-                style: Theme.of(context)
-                    .textTheme
-                    .titleMedium
-                    ?.copyWith(fontWeight: FontWeight.w600),
-              ),
-              subtitle: Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      template.description,
-                      style: Theme.of(context)
-                          .textTheme
-                          .bodyMedium
-                          ?.copyWith(color: colors.onSurfaceVariant),
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(
-                          Icons.tune_rounded,
-                          size: 16,
-                          color: colors.onSurfaceVariant,
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            template.requirements,
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodySmall
-                                ?.copyWith(color: colors.onSurfaceVariant),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              trailing: FilledButton.tonal(
-                onPressed: onPressed,
-                child: ConstrainedText(
-                  AppLocalizations.of(context)!.taskFlowUseTemplate,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ),
     );
   }
 }

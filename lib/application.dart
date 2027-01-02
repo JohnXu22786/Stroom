@@ -1,7 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart'
-    show debugPrint, defaultTargetPlatform, kIsWeb, TargetPlatform;
+    show debugPrint, defaultTargetPlatform, kIsWeb, setEquals, TargetPlatform;
 import 'package:flutter/services.dart' show SystemNavigator;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart' as material_ui;
@@ -16,22 +16,30 @@ import 'pages/assistant_selection_page.dart' show rootRouteObserver;
 import 'pages/chat_page.dart';
 import 'pages/files_page.dart';
 import 'pages/settings_page.dart';
+import 'pages/unified_task_list_page.dart';
+import 'pages/unified_task_list/task_utils.dart'
+    show validTaskNotificationTargets;
 import 'providers/theme_provider.dart';
 import 'providers/locale_provider.dart';
 import 'providers/update_provider.dart';
 import 'providers/notification_provider.dart';
+import 'providers/conversation_provider.dart';
 import 'providers/background_task_provider.dart';
-import 'providers/task_provider.dart' show TaskStatus;
+import 'catcatch/providers/catcatch_provider.dart';
+import 'providers/task_provider.dart';
 import 'services/app_log_service.dart';
 import 'services/background_service.dart';
 import 'services/desktop_app_service.dart';
 import 'services/macos_menu_service.dart';
 import 'services/notification_service.dart';
+import 'task_flow/providers/task_flow_execution_provider.dart';
 import 'services/snapshot_service.dart';
 import 'widgets/update_dialog.dart';
 import 'widgets/quit_confirmation_dialog.dart';
 import 'widgets/tap_outside_unfocus.dart';
 import 'widgets/stroom_menu_style.dart';
+import 'widgets/notification_flow_overlay.dart';
+import 'pages/video_gallery_shared.dart' show galleryFullscreen;
 
 import 'widgets/constrained_text.dart';
 
@@ -85,6 +93,16 @@ class _ApplicationState extends ConsumerState<Application>
   /// [NavigatorState] it needs.
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
   MacOSMenuService? _macOSMenuService;
+  bool _desktopQuitConfirmationRegistered = false;
+  Future<void> _showUpdateDialog() async {
+    if (!mounted) return;
+    final context = _navigatorKey.currentContext;
+    if (context == null || !context.mounted) return;
+    await UpdateDialogPresentation.show(
+      context,
+      beforeShow: () => UpdateDialogPresentation.prepareForShow(ref),
+    );
+  }
 
   @override
   void initState() {
@@ -99,6 +117,7 @@ class _ApplicationState extends ConsumerState<Application>
     // 桌面端：把「退出确认」注入托盘服务（关闭窗口/完全退出时使用），
     // 并在首帧后启用「关闭窗口 → 最小化到托盘」行为。
     if (DesktopAppService.isDesktopPlatform) {
+      _desktopQuitConfirmationRegistered = true;
       DesktopAppService.instance.onQuitConfirmation = _confirmQuitBeforeExit;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         unawaited(DesktopAppService.instance.setupTrayAndCloseBehavior());
@@ -119,12 +138,296 @@ class _ApplicationState extends ConsumerState<Application>
       });
     }
 
-    // Set up in-app notification handler
-    NotificationService().onInAppNotification = (payload) {
-      if (mounted) {
-        ref.read(inAppNotificationProvider.notifier).state = payload;
+    final notifications = NotificationService();
+    notifications.onNotificationEvent = (payload, _) async {
+      if (!mounted) return NotificationEventResult.persistenceFailed;
+      try {
+        final accepted =
+            await ref.read(notificationInboxProvider.notifier).add(payload);
+        if (!accepted) return NotificationEventResult.duplicate;
+        return NotificationEventResult.stored;
+      } catch (error) {
+        debugPrint('[Application] Could not save in-app notification: $error');
+        return NotificationEventResult.persistenceFailed;
       }
     };
+    notifications.onInAppNotification = (payload) {
+      if (!mounted) return;
+      ref.read(notificationAnnouncerProvider)(payload);
+    };
+    notifications.isConversationTargetValid = (conversationId) => ref
+        .read(conversationsProvider)
+        .any((conversation) => conversation.id == conversationId);
+    notifications.isNotificationTargetValid = (source, targetId) =>
+        !ref.read(taskNotificationTargetsReadyProvider) ||
+        (_notificationTargets()[source]?.contains(targetId) ?? false);
+    notifications.isTaskResultVisible = (source, targetId) =>
+        source == NotificationSource.conversation
+            ? _isConversationVisible(targetId)
+            : ref
+                .read(visibleTaskResultTargetsProvider)
+                .contains(notificationTargetVisibilityKey(source, targetId));
+    notifications.onNotificationTargetReplaced = (source, targetId) async {
+      unawaited(
+        ref
+            .read(notificationInboxProvider.notifier)
+            .removeTarget(
+              source,
+              targetId,
+              cancelSystemNotifications: false,
+            )
+            .catchError((Object error) {
+          debugPrint(
+              '[Application] Could not clear replaced notification: $error');
+        }),
+      );
+    };
+    notifications.onNotificationEventDiscarded =
+        (payload) => ref.read(notificationInboxProvider.notifier).removeEvent(
+              payload.source,
+              payload.eventId,
+            );
+    notifications.onNotificationTap = _openSystemNotification;
+  }
+
+  Future<bool> _openSystemNotification(NotificationTapTarget target) async {
+    if (!mounted ||
+        !ref.read(taskNotificationTargetsReadyProvider) ||
+        !{
+          NotificationSource.backgroundTask,
+          NotificationSource.synthesis,
+          NotificationSource.catCatch,
+          NotificationSource.taskFlow,
+          NotificationSource.conversation,
+          NotificationSource.appUpdate,
+        }.contains(target.source) ||
+        !_hasNotificationTarget(target)) {
+      return false;
+    }
+    final accepted = Completer<bool>();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) {
+        accepted.complete(false);
+        return;
+      }
+      final navigator = _navigatorKey.currentState;
+      if (navigator == null) {
+        accepted.complete(false);
+        return;
+      }
+      try {
+        if (target.source == NotificationSource.appUpdate) {
+          if (target.targetId != 'app-update' || target.eventId == null) {
+            accepted.complete(false);
+            return;
+          }
+          final payload = ref
+              .read(notificationInboxProvider)
+              .where((item) => item.source == target.source)
+              .where((item) => item.eventId == target.eventId)
+              .firstOrNull;
+          if (payload == null) {
+            accepted.complete(false);
+            return;
+          }
+          final typeSuffix = ':${payload.type.name}';
+          if (!payload.eventId.endsWith(typeSuffix)) {
+            accepted.complete(false);
+            return;
+          }
+          final attemptId = payload.eventId
+              .substring(0, payload.eventId.length - typeSuffix.length);
+          final version = payload.typeLabel.replaceFirst(RegExp(r'^v'), '');
+          final notifier = ref.read(updateProvider.notifier);
+          var update = ref.read(updateProvider);
+          if (update.updateAttemptId != null &&
+              update.updateAttemptId != attemptId) {
+            await ref
+                .read(notificationInboxProvider.notifier)
+                .removeEvent(payload.source, payload.eventId);
+            accepted.complete(false);
+            return;
+          }
+          if (payload.type != NotificationType.updateReady &&
+              (update.latestVersion != version || !update.updateAvailable)) {
+            if (update.error == null) {
+              await notifier.checkForUpdate(silent: false, manual: true);
+              update = ref.read(updateProvider);
+            }
+            if (update.error != null) {
+              final restored = notifier.restoreFailedUpdateAttempt(
+                attemptId: attemptId,
+                version: version,
+                verificationFailed:
+                    payload.type == NotificationType.updateVerificationFailed,
+              );
+              if (!restored) {
+                await ref
+                    .read(notificationInboxProvider.notifier)
+                    .removeEvent(payload.source, payload.eventId);
+                accepted.complete(false);
+                return;
+              }
+              update = ref.read(updateProvider);
+            } else {
+              final matchingReleaseIndex = update.availableVersions?.indexWhere(
+                    (release) => release.version == version,
+                  ) ??
+                  -1;
+              if (matchingReleaseIndex < 0) {
+                await ref
+                    .read(notificationInboxProvider.notifier)
+                    .removeEvent(payload.source, payload.eventId);
+                accepted.complete(false);
+                return;
+              }
+              notifier.selectVersion(matchingReleaseIndex);
+              update = ref.read(updateProvider);
+            }
+          }
+          if (update.updateAttemptId != attemptId ||
+              (!update.downloadComplete && update.downloadError == null)) {
+            if (payload.type == NotificationType.updateReady) {
+              final restored = await notifier.restoreCompletedUpdateAttempt(
+                attemptId: attemptId,
+                version: version,
+              );
+              if (!restored) {
+                await ref
+                    .read(notificationInboxProvider.notifier)
+                    .removeEvent(payload.source, payload.eventId);
+                accepted.complete(false);
+                return;
+              }
+            } else if (payload.type == NotificationType.updateFailed ||
+                payload.type == NotificationType.updateVerificationFailed) {
+              notifier.restoreFailedUpdateAttempt(
+                attemptId: attemptId,
+                version: version,
+                verificationFailed:
+                    payload.type == NotificationType.updateVerificationFailed,
+              );
+            }
+            update = ref.read(updateProvider);
+          }
+          if (update.updateAttemptId != attemptId ||
+              (!update.downloadComplete && update.downloadError == null)) {
+            accepted.complete(false);
+            return;
+          }
+          unawaited(_showUpdateDialog());
+          accepted.complete(true);
+          return;
+        }
+        if (target.source == NotificationSource.conversation) {
+          if (_isConversationVisible(target.targetId)) {
+            accepted.complete(true);
+            return;
+          }
+          if (!ref
+              .read(conversationsProvider)
+              .any((item) => item.id == target.targetId)) {
+            accepted.complete(false);
+            return;
+          }
+          ref.read(activeConversationIdProvider.notifier).state =
+              target.targetId;
+          ref.read(selectedPageProvider.notifier).state = AppPage.chat;
+          unawaited(navigator.pushNamed<void>('/chat'));
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted) {
+                accepted.complete(false);
+                return;
+              }
+              accepted.complete(_isConversationVisible(target.targetId));
+            });
+            WidgetsBinding.instance.ensureVisualUpdate();
+          });
+          WidgetsBinding.instance.ensureVisualUpdate();
+          return;
+        }
+        unawaited(navigator.push<void>(
+          MaterialPageRoute<void>(
+            builder: (_) => UnifiedTaskListPage(
+              initialTaskId: target.targetId,
+              initialTaskSource: target.source,
+              initialNotificationEventId: target.eventId,
+            ),
+          ),
+        ));
+        accepted.complete(true);
+      } catch (error) {
+        debugPrint('[Application] Could not open notification: $error');
+        accepted.complete(false);
+      }
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+    final opened = await accepted.future;
+    // A system tap may target an already visible conversation. Clear the
+    // conversation target even when the OS-only alert has no inbox row.
+    if (opened && mounted && target.source == NotificationSource.conversation) {
+      await ref
+          .read(notificationInboxProvider.notifier)
+          .removeTarget(target.source, target.targetId);
+    }
+    return opened;
+  }
+
+  bool _hasNotificationTarget(NotificationTapTarget target) =>
+      _notificationTargets()[target.source]?.contains(target.targetId) ?? false;
+
+  bool _isConversationVisible(String conversationId) =>
+      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
+      ref.read(selectedPageProvider) == AppPage.chat &&
+      ref.read(activeConversationIdProvider) == conversationId &&
+      ref.read(visibleChatConversationIdsProvider).contains(conversationId);
+
+  Map<NotificationSource, Set<String>> _notificationTargets() {
+    final update = ref.read(updateProvider);
+    final hasPersistedUpdateEvent = ref
+        .read(notificationInboxProvider)
+        .any((payload) => payload.source == NotificationSource.appUpdate);
+    final updateTargetIds = hasPersistedUpdateEvent ||
+            (update.updateAttemptId != null &&
+                (update.downloadComplete || update.downloadError != null))
+        ? <String>{'app-update'}
+        : <String>{};
+    return {
+      NotificationSource.appUpdate: updateTargetIds,
+      ...validTaskNotificationTargets(
+        flowExecutions: ref.read(taskFlowExecutionsProvider),
+        backgroundTasks: ref.read(backgroundTasksProvider),
+        synthesisTasks: ref.read(taskListProvider),
+        catCatchTasks: ref.read(catcatchTasksProvider),
+      ),
+      NotificationSource.conversation: ref
+          .read(conversationsProvider)
+          .map((conversation) => conversation.id)
+          .toSet(),
+    };
+  }
+
+  void _retainNotificationTargets() {
+    if (!mounted || !ref.read(taskNotificationTargetsReadyProvider)) return;
+    unawaited(
+      ref
+          .read(notificationInboxProvider.notifier)
+          .retainTargetsBySource(_notificationTargets())
+          .catchError((Object error) {
+        debugPrint('[Application] Notification cleanup failed: $error');
+      }),
+    );
+  }
+
+  bool _sameTaskIds<T>(
+    List<T>? previous,
+    List<T> current,
+    String Function(T) idOf,
+  ) {
+    if (previous == null || previous.length != current.length) return false;
+    final previousIds = previous.map(idOf).toSet();
+    return current.every((task) => previousIds.contains(idOf(task)));
   }
 
   /// 「关闭即退出」模式下，确认对话框打开期间的重复关闭事件保护。
@@ -169,19 +472,31 @@ class _ApplicationState extends ConsumerState<Application>
 
   @override
   void dispose() {
+    NotificationService()
+      ..onNotificationEvent = null
+      ..onNotificationTargetReplaced = null
+      ..onNotificationEventDiscarded = null
+      ..onNotificationTap = null
+      ..onInAppNotification = null
+      ..isTaskResultVisible = null
+      ..isConversationTargetValid = null
+      ..isNotificationTargetValid = null;
     _macOSMenuService?.dispose();
     WidgetsBinding.instance.removeObserver(this);
     startupReadyNotifier.removeListener(_onStartupReady);
-    if (DesktopAppService.instance.onQuitConfirmation ==
-        _confirmQuitBeforeExit) {
+    if (_desktopQuitConfirmationRegistered &&
+        DesktopAppService.instance.onQuitConfirmation ==
+            _confirmQuitBeforeExit) {
       DesktopAppService.instance.onQuitConfirmation = null;
     }
+    _desktopQuitConfirmationRegistered = false;
     super.dispose();
   }
 
   /// 启动页开始渐出（或测试中手动置位）后执行启动后任务。
   void _onStartupReady() {
     if (!mounted) return;
+    unawaited(NotificationService().retryPendingNotificationTap());
     _runPostStartupTasks();
   }
 
@@ -193,6 +508,7 @@ class _ApplicationState extends ConsumerState<Application>
     _postStartupTasksStarted = true;
 
     await AppLogService.info('Application', '开始执行启动后任务');
+    if (!mounted) return;
     // 启动时清理过期日志
     unawaited(AppLogService.cleanupOldLogs().catchError((_) {}));
 
@@ -200,6 +516,7 @@ class _ApplicationState extends ConsumerState<Application>
     // 1. 检查更新（含清理残留安装包）
     // 2. 静默创建结构化快照
     await Future.wait([_checkForUpdatesOnStartup(), _createStartupSnapshot()]);
+    if (!mounted) return;
     await AppLogService.info('Application', '启动后任务执行完成');
   }
 
@@ -268,7 +585,13 @@ class _ApplicationState extends ConsumerState<Application>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
+      unawaited(AppLogService.flushBestEffort());
+    }
     if (state != AppLifecycleState.resumed) return;
+    unawaited(NotificationService().retryPendingNotificationTap());
 
     // Android：回到前台时补武装保活看门狗。
     // 系统撤销「精确闹钟」权限会静默删除所有精确闹钟且不发广播，
@@ -365,54 +688,153 @@ class _ApplicationState extends ConsumerState<Application>
 
   /// Exits the application (triggers clean cold start on next launch).
   void _exitApp() {
-    try {
-      if (defaultTargetPlatform == TargetPlatform.android ||
-          defaultTargetPlatform == TargetPlatform.iOS) {
-        SystemNavigator.pop();
-      } else if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) {
-        exit(0);
+    unawaited(() async {
+      await AppLogService.flushBestEffort();
+      try {
+        if (defaultTargetPlatform == TargetPlatform.android ||
+            defaultTargetPlatform == TargetPlatform.iOS) {
+          SystemNavigator.pop();
+        } else if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) {
+          exit(0);
+        }
+      } catch (e) {
+        debugPrint('[Application] Failed to exit app: $e');
       }
-    } catch (e) {
-      debugPrint('[Application] Failed to exit app: $e');
-    }
+    }());
   }
 
   Future<void> _checkForUpdatesOnStartup() async {
+    if (!mounted) return;
     final notifier = ref.read(updateProvider.notifier);
 
-    // 启动时清理残留的更新安装包文件
-    await notifier.cleanupStaleInstallerFiles();
+    // Preserve completed packages only while their matching ready event is
+    // still actionable in the persisted in-app notification inbox.
+    final resumableAttempts = <String, String>{};
+    for (final payload in ref.read(notificationInboxProvider)) {
+      const suffix = ':updateReady';
+      if (payload.source != NotificationSource.appUpdate ||
+          payload.targetId != 'app-update' ||
+          payload.type != NotificationType.updateReady ||
+          !payload.eventId.endsWith(suffix)) {
+        continue;
+      }
+      final attemptId =
+          payload.eventId.substring(0, payload.eventId.length - suffix.length);
+      final version = payload.typeLabel.replaceFirst(RegExp(r'^v'), '');
+      if (attemptId.isNotEmpty && version.isNotEmpty) {
+        resumableAttempts[attemptId] = version;
+      }
+    }
+    await notifier.cleanupStaleInstallerFiles(
+      resumableAttempts: resumableAttempts,
+    );
+    if (!mounted) return;
 
-    // Load persisted pre-release preference before checking
-    await notifier.loadAcceptPreRelease();
+    try {
+      // Load persisted pre-release preference before checking
+      await notifier.loadAcceptPreRelease();
+      if (!mounted) return;
 
-    // 在 HTTP 请求之前捕获 Navigator context，
-    // 确保异步等待后 context 仍然有效。
-    final navigatorContext = _navigatorKey.currentContext;
-
-    // 直接请求 GitHub API 检查最新版本
-    // silent=false 表示有更新时必须弹窗通知用户
-    await notifier.checkForUpdate(silent: false);
+      // 直接请求 GitHub API 检查最新版本
+      // silent=false 表示有更新时必须弹窗通知用户
+      await notifier.checkForUpdate(silent: false, manual: false);
+    } on StateError {
+      // The startup task may still be awaiting preferences or the network when
+      // the Application and its provider scope are torn down. Writing state to
+      // a disposed UpdateNotifier throws StateError; there is nothing left to
+      // update once the widget is unmounted.
+      if (!mounted) return;
+      rethrow;
+    }
 
     // 如果发现有新版本，弹出更新面板
-    if (mounted && navigatorContext != null && navigatorContext.mounted) {
+    if (mounted) {
       final state = ref.read(updateProvider);
       if (state.updateAvailable) {
-        showDialog(
-          context: navigatorContext,
-          barrierDismissible: true,
-          builder: (context) => const UpdateDialog(),
-        );
+        unawaited(_showUpdateDialog());
       }
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(updateProvider, (previous, next) {
+      final oldAttempt = previous?.updateAttemptId;
+      final newAttempt = next.updateAttemptId;
+      if (newAttempt != null && oldAttempt != newAttempt) {
+        final hasMatchingReadyEvent = next.downloadComplete &&
+            ref.read(notificationInboxProvider).any(
+                  (payload) =>
+                      payload.source == NotificationSource.appUpdate &&
+                      payload.targetId == 'app-update' &&
+                      payload.type == NotificationType.updateReady &&
+                      payload.eventId == '$newAttempt:updateReady' &&
+                      payload.typeLabel.replaceFirst(RegExp(r'^v'), '') ==
+                          next.latestVersion,
+                );
+        if (hasMatchingReadyEvent) return;
+        unawaited(
+          ref
+              .read(notificationInboxProvider.notifier)
+              .removeTarget(NotificationSource.appUpdate, 'app-update'),
+        );
+      }
+    });
+    ref.listen(taskNotificationTargetsReadyProvider, (_, ready) {
+      if (!ready) return;
+      _retainNotificationTargets();
+      unawaited(NotificationService().retryPendingNotificationTap());
+    });
+    ref.listen(conversationsProvider, (previous, conversations) {
+      if (ref.read(taskNotificationTargetsReadyProvider) &&
+          !_sameTaskIds(
+            previous,
+            conversations,
+            (conversation) => conversation.id,
+          )) {
+        _retainNotificationTargets();
+      }
+    });
+    ref.listen(backgroundTasksProvider, (previous, tasks) {
+      if (ref.read(taskNotificationTargetsReadyProvider) &&
+          !_sameTaskIds(previous, tasks, (task) => task.id)) {
+        _retainNotificationTargets();
+      }
+    });
+    ref.listen(taskListProvider, (previous, tasks) {
+      if (ref.read(taskNotificationTargetsReadyProvider) &&
+          !_sameTaskIds(previous, tasks, (task) => task.id)) {
+        _retainNotificationTargets();
+      }
+    });
+    ref.listen(catcatchTasksProvider, (previous, tasks) {
+      if (ref.read(taskNotificationTargetsReadyProvider) &&
+          !_sameTaskIds(previous, tasks, (task) => task.id)) {
+        _retainNotificationTargets();
+      }
+    });
+    ref.listen(taskFlowExecutionsProvider, (previous, flows) {
+      if (!ref.read(taskNotificationTargetsReadyProvider)) return;
+      final previousTaskIds = previous
+          ?.expand((flow) => flow.subTasks)
+          .map((step) => step.subTaskId)
+          .toSet();
+      final taskIds = flows
+          .expand((flow) => flow.subTasks)
+          .map((step) => step.subTaskId)
+          .toSet();
+      if (!_sameTaskIds(previous, flows, (flow) => flow.id) ||
+          previousTaskIds == null ||
+          !setEquals(previousTaskIds, taskIds)) {
+        _retainNotificationTargets();
+      }
+    });
     final themeMode = ref.watch(themeProvider);
     final locale = ref.watch(localeProvider);
     NotificationService().updateLocaleOverride(locale);
-    DesktopAppService.instance.updateLocaleOverride(locale);
+    if (DesktopAppService.isDesktopPlatform) {
+      DesktopAppService.instance.updateLocaleOverride(locale);
+    }
 
     return DynamicColorBuilder(
       builder: (lightDynamic, darkDynamic) {
@@ -540,117 +962,82 @@ class _ApplicationState extends ConsumerState<Application>
 
         return Directionality(
           textDirection: textDirectionForLocale(locale),
-          child: Stack(
-            children: [
-              MaterialApp(
-                title: 'Stroom',
-                navigatorKey: _navigatorKey,
-                navigatorObservers: [rootRouteObserver],
-                theme: ThemeData(
-                  useMaterial3: true,
-                  colorScheme: colorScheme,
-                  appBarTheme: const AppBarTheme(
-                    surfaceTintColor: Colors.transparent,
-                  ),
-                  cardTheme: const CardThemeData(elevation: 0),
-                  popupMenuTheme: StroomMenuStyle.popupMenu(colorScheme),
-                  dropdownMenuTheme: DropdownMenuThemeData(
-                    menuStyle: StroomMenuStyle.dropdownMenu(colorScheme),
-                  ),
-                  pageTransitionsTheme: PageTransitionsTheme(
-                    builders: {
-                      TargetPlatform.android: CupertinoPageTransitionsBuilder(),
-                      TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-                    },
-                  ),
-                ),
-                darkTheme: ThemeData(
-                  useMaterial3: true,
-                  colorScheme: darkColorScheme,
-                  appBarTheme: const AppBarTheme(
-                    surfaceTintColor: Colors.transparent,
-                  ),
-                  cardTheme: const CardThemeData(elevation: 0),
-                  popupMenuTheme: StroomMenuStyle.popupMenu(darkColorScheme),
-                  dropdownMenuTheme: DropdownMenuThemeData(
-                    menuStyle: StroomMenuStyle.dropdownMenu(darkColorScheme),
-                  ),
-                  pageTransitionsTheme: PageTransitionsTheme(
-                    builders: {
-                      TargetPlatform.android: CupertinoPageTransitionsBuilder(),
-                      TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-                    },
-                  ),
-                ),
-                themeMode: themeMode,
-                localizationsDelegates: Application.localizationsDelegates,
-                supportedLocales: supportedAppLocales,
-                locale: locale,
-                localeResolutionCallback: (deviceLocale, _) =>
-                    resolveSystemLocale(deviceLocale ?? const Locale('en')),
-                home: const HomePage(),
-                routes: {
-                  '/home': (context) => const HomePage(),
-                  '/chat': (context) => const ChatPage(),
-                  '/files': (context) => const FilesPage(),
-                  '/settings': (context) => const SettingsPage(),
-                },
-                debugShowCheckedModeBanner: false,
-                // Make tapping outside a focused text field blur it on
-                // EVERY platform and pointer kind. Flutter's default only
-                // unfocuses on desktop (and mouse/stylus events on mobile);
-                // a mobile touch outside a focused field leaves the cursor
-                // and soft keyboard stuck there — the "can't leave this
-                // input" bug. (Fields with their own onTapOutside keep
-                // their custom behavior.)
-                builder: (context, child) =>
-                    TapOutsideUnfocus(child: child ?? const SizedBox.shrink()),
+          child: MaterialApp(
+            title: 'Stroom',
+            navigatorKey: _navigatorKey,
+            navigatorObservers: [rootRouteObserver],
+            theme: ThemeData(
+              useMaterial3: true,
+              colorScheme: colorScheme,
+              appBarTheme: const AppBarTheme(
+                surfaceTintColor: Colors.transparent,
               ),
-              // In-app notification banner overlay
-              _InAppBannerOverlay(),
-            ],
+              cardTheme: const CardThemeData(elevation: 0),
+              popupMenuTheme: StroomMenuStyle.popupMenu(colorScheme),
+              dropdownMenuTheme: DropdownMenuThemeData(
+                menuStyle: StroomMenuStyle.dropdownMenu(colorScheme),
+              ),
+              pageTransitionsTheme: PageTransitionsTheme(
+                builders: {
+                  TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+                  TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+                },
+              ),
+            ),
+            darkTheme: ThemeData(
+              useMaterial3: true,
+              colorScheme: darkColorScheme,
+              appBarTheme: const AppBarTheme(
+                surfaceTintColor: Colors.transparent,
+              ),
+              cardTheme: const CardThemeData(elevation: 0),
+              popupMenuTheme: StroomMenuStyle.popupMenu(darkColorScheme),
+              dropdownMenuTheme: DropdownMenuThemeData(
+                menuStyle: StroomMenuStyle.dropdownMenu(darkColorScheme),
+              ),
+              pageTransitionsTheme: PageTransitionsTheme(
+                builders: {
+                  TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+                  TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+                },
+              ),
+            ),
+            themeMode: themeMode,
+            localizationsDelegates: Application.localizationsDelegates,
+            supportedLocales: supportedAppLocales,
+            locale: locale,
+            localeResolutionCallback: (deviceLocale, _) =>
+                resolveSystemLocale(deviceLocale ?? const Locale('en')),
+            home: const HomePage(),
+            routes: {
+              '/home': (context) => const HomePage(),
+              '/chat': (context) => const ChatPage(),
+              '/files': (context) => const FilesPage(),
+              '/settings': (context) => const SettingsPage(),
+            },
+            debugShowCheckedModeBanner: false,
+            // Make tapping outside a focused text field blur it on
+            // EVERY platform and pointer kind. Flutter's default only
+            // unfocuses on desktop (and mouse/stylus events on mobile);
+            // a mobile touch outside a focused field leaves the cursor
+            // and soft keyboard stuck there — the "can't leave this
+            // input" bug. (Fields with their own onTapOutside keep
+            // their custom behavior.)
+            builder: (context, child) => Stack(
+              fit: StackFit.expand,
+              children: [
+                TapOutsideUnfocus(child: child ?? const SizedBox.shrink()),
+                ValueListenableBuilder<bool>(
+                  valueListenable: galleryFullscreen,
+                  builder: (_, fullscreen, child) =>
+                      fullscreen ? const SizedBox.shrink() : child!,
+                  child: NotificationFlowOverlay(navigatorKey: _navigatorKey),
+                ),
+              ],
+            ),
           ),
         );
       },
-    );
-  }
-}
-
-// ============================================================================
-// In-App Notification Banner Overlay
-// ============================================================================
-
-/// Overlay widget that displays on top of the MaterialApp when a
-/// notification payload is set. Listens to [inAppNotificationProvider].
-///
-/// The banner floats below the status bar with side margins instead of
-/// covering the whole top edge. Effective brightness is resolved here
-/// (outside MaterialApp, so no Theme ancestor is available) from
-/// [themeProvider] so the frosted-glass colors follow the app's theme.
-class _InAppBannerOverlay extends ConsumerWidget {
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final payload = ref.watch(inAppNotificationProvider);
-    if (payload == null) return const SizedBox.shrink();
-
-    final themeMode = ref.watch(themeProvider);
-    final isDark = themeMode == ThemeMode.dark ||
-        (themeMode == ThemeMode.system &&
-            MediaQuery.platformBrightnessOf(context) == Brightness.dark);
-
-    return Positioned(
-      top: MediaQuery.of(context).padding.top + 12,
-      left: 12,
-      right: 12,
-      child: InAppNotificationBanner(
-        key: ValueKey(payload.taskId),
-        payload: payload,
-        locale: ref.watch(localeProvider),
-        isDark: isDark,
-        onDismiss: () {
-          ref.read(inAppNotificationProvider.notifier).state = null;
-        },
-      ),
     );
   }
 }

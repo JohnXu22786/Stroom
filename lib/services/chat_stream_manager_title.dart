@@ -79,7 +79,7 @@ extension _ChatStreamManagerTitleExt on ChatStreamManager {
           recordInputTokens: false,
         );
       } catch (e) {
-        debugPrint('[ChatStreamManager] 标题生成请求失败: $e');
+        _logSafeWarning(e, OperationLogStage.retry);
         return;
       }
       // 清理：单行、去引号、截断 50 字符
@@ -114,7 +114,7 @@ extension _ChatStreamManagerTitleExt on ChatStreamManager {
           'ChatStreamManager', '[TITLE] 自动标题生成完成: $cleaned');
     } catch (e) {
       // fire-and-forget 路径：任何异常都静默，避免 unhandled async error
-      debugPrint('[ChatStreamManager] 自动标题失败: $e');
+      _logSafeWarning(e, OperationLogStage.validating);
     }
   }
 }

@@ -2,10 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:visibility_detector/visibility_detector.dart';
 
 import '../../models/ocr_batch_execution.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers/background_task_provider.dart';
+import '../../providers/long_running_progress_provider.dart';
+import '../../providers/notification_provider.dart';
+import '../../services/notification_service.dart';
 import '../../providers/task_provider.dart';
 import '../../providers/text_provider.dart';
 import '../../services/ocr_result_saver.dart';
@@ -76,6 +80,7 @@ class BackgroundTaskCard extends ConsumerStatefulWidget {
   final BackgroundTask task;
   final bool isUnread;
   final bool isFlowManaged;
+  final bool showOpenFileAction;
   final String? flowBlockTypeKey;
   final BackgroundTaskCardViewState? viewState;
   final DateTime Function()? now;
@@ -85,6 +90,7 @@ class BackgroundTaskCard extends ConsumerStatefulWidget {
     required this.task,
     this.isUnread = false,
     this.isFlowManaged = false,
+    this.showOpenFileAction = true,
     this.flowBlockTypeKey,
     this.viewState,
     this.now,
@@ -98,15 +104,57 @@ class _BackgroundTaskCardState extends ConsumerState<BackgroundTaskCard> {
   late BackgroundTaskCardViewState _viewState;
   bool get _expanded => _viewState.expanded;
   set _expanded(bool value) => _viewState.expanded = value;
+  double _visibleFraction = 0;
+  final Key _visibilityKey = UniqueKey();
+  final Object _progressVisibilityOwner = Object();
+  late ProviderContainer _providerContainer;
+
+  void _scheduleVisibilitySync() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _syncTaskResultVisibility();
+    });
+  }
+
+  void _syncTaskResultVisibility() {
+    final task = widget.task;
+    final terminal =
+        task.status == TaskStatus.completed || task.status == TaskStatus.failed;
+    final visible =
+        !widget.isFlowManaged && terminal && _expanded && _visibleFraction > 0;
+    final becameVisible = setTaskResultVisibility(
+      _providerContainer,
+      NotificationSource.backgroundTask,
+      task.id,
+      visible: visible,
+    );
+    if (becameVisible) {
+      markTaskNotificationsRead(
+        _providerContainer,
+        NotificationSource.backgroundTask,
+        task.id,
+      );
+    }
+    if (task.type == BackgroundTaskType.asr) {
+      ref.read(longRunningProgressNotifierProvider.notifier).setHidden(
+            task.id,
+            task.status == TaskStatus.running &&
+                _expanded &&
+                _visibleFraction > 0,
+            owner: _progressVisibilityOwner,
+          );
+    }
+  }
 
   @override
   void initState() {
     super.initState();
+    _providerContainer = ProviderScope.containerOf(context, listen: false);
     _viewState = widget.viewState ?? BackgroundTaskCardViewState();
     if (!_viewState.initialized) {
       _expanded = widget.task.status == TaskStatus.running;
       _viewState.initialized = true;
     }
+    _scheduleVisibilitySync();
   }
 
   @override
@@ -127,6 +175,32 @@ class _BackgroundTaskCardState extends ConsumerState<BackgroundTaskCard> {
         oldWidget.task.status != TaskStatus.running) {
       setState(() => _expanded = true);
     }
+    _scheduleVisibilitySync();
+  }
+
+  @override
+  void dispose() {
+    final container = _providerContainer;
+    final taskId = widget.task.id;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      try {
+        setTaskResultVisibility(
+          container,
+          NotificationSource.backgroundTask,
+          taskId,
+          visible: false,
+        );
+        container.read(longRunningProgressNotifierProvider.notifier).setHidden(
+              taskId,
+              false,
+              owner: _progressVisibilityOwner,
+            );
+      } catch (_) {
+        // A test or app scope may dispose its provider container in the same
+        // frame as the card; the container no longer has visible state then.
+      }
+    });
+    super.dispose();
   }
 
   @override
@@ -144,61 +218,75 @@ class _BackgroundTaskCardState extends ConsumerState<BackgroundTaskCard> {
             .where((step) => step.failed && step.error != null)
             .firstOrNull
             ?.error;
-    return TaskSummary(
-      title:
-          _localizedBackgroundTaskTitle(task, strings, widget.flowBlockTypeKey),
-      category: _taskTypeLabel(task.type, strings),
-      categoryIcon: _taskTypeIcon(task.type),
-      categoryColor: switch (task.type) {
-        BackgroundTaskType.ocr => colorScheme.brightness == Brightness.dark
-            ? const Color(0xff79d6c4)
-            : const Color(0xff006c60),
-        BackgroundTaskType.asr => colorScheme.tertiary,
-        BackgroundTaskType.chat => TaskStateStyle.completed.color(colorScheme),
-        BackgroundTaskType.audioSeparation => colorScheme.primary,
+    return VisibilityDetector(
+      key: _visibilityKey,
+      onVisibilityChanged: (info) {
+        if (!mounted) return;
+        _visibleFraction = info.visibleFraction;
+        _syncTaskResultVisibility();
       },
-      state: TaskStateStyle.forTask(task.status),
-      status: getStatusLabel(task.status, strings),
-      createdAt: task.createdAt,
-      now: widget.now,
-      progress: pages.isEmpty ? null : completed / pages.length,
-      progressLabel: '$completed / ${pages.length}',
-      nested: widget.isFlowManaged,
-      isUnread: widget.isUnread,
-      expanded: _expanded,
-      onToggle: () => setState(() => _expanded = !_expanded),
-      error: !_expanded && task.status == TaskStatus.failed ? failure : null,
-      quickAction:
-          task.status == TaskStatus.completed && task.downloadedFilePath != null
-              ? IconButton(
-                  tooltip: strings.unifiedTaskOpenFile,
-                  icon: Icon(Icons.folder_open, color: colorScheme.primary),
-                  onPressed: () => openFile(task.downloadedFilePath!, context))
-              : null,
-      children: [
-        // ── Expanded detail section ──
-        AnimatedCrossFade(
-          firstChild: const SizedBox.shrink(),
-          secondChild: Column(
-            children: [
-              const Divider(height: 1, indent: 12, endIndent: 12),
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: _buildDetailContent(
-                  context,
-                  widget.task,
-                  colorScheme,
-                  ref,
-                  hasRawData,
+      child: TaskSummary(
+        title: _localizedBackgroundTaskTitle(
+            task, strings, widget.flowBlockTypeKey),
+        category: _taskTypeLabel(task.type, strings),
+        categoryIcon: _taskTypeIcon(task.type),
+        categoryColor: switch (task.type) {
+          BackgroundTaskType.ocr => colorScheme.brightness == Brightness.dark
+              ? const Color(0xff79d6c4)
+              : const Color(0xff006c60),
+          BackgroundTaskType.asr => colorScheme.tertiary,
+          BackgroundTaskType.chat =>
+            TaskStateStyle.completed.color(colorScheme),
+          BackgroundTaskType.audioSeparation => colorScheme.primary,
+        },
+        state: TaskStateStyle.forTask(task.status),
+        status: getStatusLabel(task.status, strings),
+        createdAt: task.createdAt,
+        now: widget.now,
+        progress: pages.isEmpty ? null : completed / pages.length,
+        progressLabel: '$completed / ${pages.length}',
+        nested: widget.isFlowManaged,
+        isUnread: widget.isUnread,
+        expanded: _expanded,
+        onToggle: () {
+          setState(() => _expanded = !_expanded);
+          _scheduleVisibilitySync();
+        },
+        error: !_expanded && task.status == TaskStatus.failed ? failure : null,
+        quickAction: widget.showOpenFileAction &&
+                task.status == TaskStatus.completed &&
+                task.downloadedFilePath != null
+            ? IconButton(
+                tooltip: strings.unifiedTaskOpenFile,
+                icon: Icon(Icons.folder_open, color: colorScheme.primary),
+                onPressed: () => openFile(task.downloadedFilePath!, context))
+            : null,
+        children: [
+          // ── Expanded detail section ──
+          AnimatedCrossFade(
+            firstChild: const SizedBox.shrink(),
+            secondChild: Column(
+              children: [
+                const Divider(height: 1, indent: 12, endIndent: 12),
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: _buildDetailContent(
+                    context,
+                    widget.task,
+                    colorScheme,
+                    ref,
+                    hasRawData,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
+            crossFadeState: _expanded
+                ? CrossFadeState.showSecond
+                : CrossFadeState.showFirst,
+            duration: const Duration(milliseconds: 200),
           ),
-          crossFadeState:
-              _expanded ? CrossFadeState.showSecond : CrossFadeState.showFirst,
-          duration: const Duration(milliseconds: 200),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -609,7 +697,8 @@ class _BackgroundTaskCardState extends ConsumerState<BackgroundTaskCard> {
             onPressed: () => _navigateToTaskPage(context, task),
           ),
         // Open file button for completed tasks
-        if (task.status == TaskStatus.completed &&
+        if (widget.showOpenFileAction &&
+            task.status == TaskStatus.completed &&
             task.downloadedFilePath != null)
           _actionButton(
             icon: Icons.folder_open,

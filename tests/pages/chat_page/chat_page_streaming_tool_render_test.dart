@@ -60,7 +60,6 @@ class _HangingStreamManager extends ChatStreamManager {
 
   @override
   Future<StreamResult> startStreaming({
-    String? selectedAccountId,
     required String text,
     required String convId,
     required List<ChatMessage> history,
@@ -79,6 +78,8 @@ class _HangingStreamManager extends ChatStreamManager {
     Assistant? assistant,
     Map<String, String>? customParamValues,
     ProviderEntriesState? entriesStateOverride,
+    String? selectedAccountId,
+    bool userInitiated = false,
   }) {
     final completer = Completer<StreamResult>();
     pending.add(completer);

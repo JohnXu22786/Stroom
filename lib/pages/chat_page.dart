@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:ui' show ImageFilter;
 import 'dart:ui' as ui show Image;
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, kIsWeb, listEquals, visibleForTesting;
@@ -47,6 +48,7 @@ import 'package:gpt_markdown/gpt_markdown.dart'
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../l10n/app_localizations.dart';
+import '../widgets/notification_ball_avoidance.dart';
 
 import 'package:flutter/rendering.dart'
     show
@@ -74,6 +76,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:stroom/widgets/island_feedback.dart';
 
 import '../widgets/markdown_extensions.dart';
 import '../widgets/constrained_text.dart';
@@ -96,7 +99,8 @@ import '../models/chat_message.dart';
 import '../models/message_block.dart'
     show ErrorBlock, MessageBlock, ReasoningBlock, TextBlock, ToolCallBlock;
 import '../models/tool_call.dart' show ToolCallData, ToolCallStatus;
-import '../models/assistant.dart' show Assistant;
+import '../models/assistant.dart' show Assistant, AssistantSettings;
+import '../services/chat_parameter_state.dart';
 import '../services/app_log_service.dart';
 import '../services/chat_adapter.dart';
 import '../services/skill_tool_service.dart';
@@ -107,6 +111,8 @@ import '../providers/capability_permissions_provider.dart';
 import '../providers/conversation_provider.dart';
 import '../providers/temporary_conversation_settings_provider.dart';
 import '../providers/chat_stream_provider.dart';
+import '../providers/notification_provider.dart';
+import '../services/notification_service.dart' show NotificationSource;
 import '../providers/chat_manager_provider.dart';
 import '../services/chat_stream_manager.dart'
     show ChatStreamManager, StreamResult;
@@ -139,6 +145,7 @@ import 'assistant_selection_page.dart'
         showDeleteAssistantConfirmation;
 import 'topic_selection_page.dart';
 import 'assistant/built_in_prompt_selector.dart';
+import 'home_page.dart' show AppPage, selectedPageProvider;
 import 'provider_config_page.dart';
 
 import 'chat/chat_types.dart';
@@ -256,7 +263,70 @@ class _ChatPageState extends ConsumerState<ChatPage>
   // IndexedDB open in its constructor, so it is shared for the app lifetime.
   static final CrossCache _webChatCrossCache = CrossCache();
 
+  final _parameterEdits = ChatParameterEdits();
+  SharedPreferences? _parameterPrefs;
   ({String conversationId, String messageId})? _pendingReplyRead;
+  final Object _visibleConversationOwner = Object();
+  late final VisibleChatConversationOwnersNotifier _visibleConversationOwners;
+  String? _registeredVisibleConversationId;
+  bool _visibleConversationSyncScheduled = false;
+  bool _chatTabVisible = true;
+  bool _rootRouteVisible = true;
+  bool _routeCurrent = true;
+
+  /// A widget test or early startup may not have received a lifecycle event
+  /// yet. Treat that unknown state as resumed, matching the pre-merge chat
+  /// visibility defaults; explicit background states still hide the chat.
+  bool get _isAppLifecycleResumed {
+    final state = WidgetsBinding.instance.lifecycleState;
+    return state == null || state == AppLifecycleState.resumed;
+  }
+
+  void _setVisibleConversation(String? conversationId) {
+    if (_registeredVisibleConversationId == conversationId) return;
+    _registeredVisibleConversationId = conversationId;
+    _visibleConversationOwners.set(_visibleConversationOwner, conversationId);
+  }
+
+  void _syncVisibleConversationRegistration() {
+    final isVisible = !_isDeactivated &&
+        _chatTabVisible &&
+        _rootRouteVisible &&
+        _routeCurrent &&
+        ref.read(selectedPageProvider) == AppPage.chat &&
+        _isAppLifecycleResumed;
+    final activeId = isVisible ? ref.read(activeConversationIdProvider) : null;
+    final conversationId = activeId != null &&
+            ref
+                .read(conversationsProvider)
+                .any((conversation) => conversation.id == activeId)
+        ? activeId
+        : null;
+    final becameVisible = conversationId != null &&
+        conversationId != _registeredVisibleConversationId;
+    _setVisibleConversation(conversationId);
+    if (becameVisible) {
+      unawaited(ref
+          .read(notificationInboxProvider.notifier)
+          .removeTarget(NotificationSource.conversation, conversationId));
+    }
+  }
+
+  void _scheduleVisibleConversationSync() {
+    if (_visibleConversationSyncScheduled) return;
+    _visibleConversationSyncScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _visibleConversationSyncScheduled = false;
+      if (!mounted || _isDeactivated) {
+        _registeredVisibleConversationId = null;
+        if (_visibleConversationOwners.mounted) {
+          _visibleConversationOwners.set(_visibleConversationOwner, null);
+        }
+        return;
+      }
+      _syncVisibleConversationRegistration();
+    });
+  }
 
   bool _replyAvailableInChat(
     Conversation conversation,
@@ -672,6 +742,8 @@ class _ChatPageState extends ConsumerState<ChatPage>
   void initState() {
     super.initState();
     _temporaryConversationNotifier = ref.read(conversationsProvider.notifier);
+    _visibleConversationOwners =
+        ref.read(visibleChatConversationOwnersProvider.notifier);
     WidgetsBinding.instance.addObserver(this);
     _currentUser = User(id: 'user1', name: 'You');
     _aiUser = User(id: 'ai1', name: 'Stroom');
@@ -695,6 +767,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
   @override
   void deactivate() {
     _isDeactivated = true;
+    _scheduleVisibleConversationSync();
     super.deactivate();
   }
 
@@ -702,6 +775,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
   void activate() {
     super.activate();
     _isDeactivated = false;
+    _scheduleVisibleConversationSync();
   }
 
   @override
@@ -798,7 +872,6 @@ class _ChatPageState extends ConsumerState<ChatPage>
     _wasKeyboardVisible = isNowVisible;
   }
 
-  bool _chatTabVisible = true;
   bool _appIsResumed = true;
   String? _trackedTemporaryConversationId;
   bool? _trackedTemporaryConversationVisible;
@@ -827,6 +900,9 @@ class _ChatPageState extends ConsumerState<ChatPage>
     // route receives no provider update when just the order changes.
     if (visible && !_chatTabVisible) unawaited(_reloadModelOrder());
     _chatTabVisible = visible;
+    _rootRouteVisible = RootRouteVisibilityScope.of(context);
+    _routeCurrent = ModalRoute.isCurrentOf(context) == true;
+    _scheduleVisibleConversationSync();
   }
 
   @override
@@ -855,6 +931,11 @@ class _ChatPageState extends ConsumerState<ChatPage>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) {
+      _setVisibleConversation(null);
+    } else {
+      _scheduleVisibleConversationSync();
+    }
     if (state == AppLifecycleState.inactive) return;
     final resumed = state == AppLifecycleState.resumed;
     if (_appIsResumed == resumed) return;
@@ -879,13 +960,28 @@ class _ChatPageState extends ConsumerState<ChatPage>
 
   @override
   Widget build(BuildContext context) {
-    final isChatVisible = _routeIsVisible &&
-        ChatTabVisibility.of(context) &&
-        RootRouteVisibilityScope.of(context) &&
-        _appIsResumed;
-
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final activeId = ref.watch(activeConversationIdProvider);
+    final conversations = ref.watch(conversationsProvider);
+    _chatTabVisible = ChatTabVisibility.of(context);
+    _rootRouteVisible = RootRouteVisibilityScope.of(context);
+    _routeCurrent = ModalRoute.isCurrentOf(context) == true;
+    final isChatVisible = _routeIsVisible &&
+        _chatTabVisible &&
+        _rootRouteVisible &&
+        _routeCurrent &&
+        _appIsResumed &&
+        _isAppLifecycleResumed;
+    _scheduleVisibleConversationSync();
+    ref.listen(activeConversationIdProvider, (previous, next) {
+      _syncVisibleConversationRegistration();
+    });
+    ref.listen(selectedPageProvider, (previous, next) {
+      if (next != AppPage.chat) {
+        _setVisibleConversation(null);
+      } else {
+        _scheduleVisibleConversationSync();
+      }
+    });
     if (activeId != _trackedTemporaryConversationId ||
         isChatVisible != _trackedTemporaryConversationVisible) {
       final previousId = _trackedTemporaryConversationId;
@@ -906,6 +1002,8 @@ class _ChatPageState extends ConsumerState<ChatPage>
         }
       });
     }
+
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final streamingConvs = ref.watch(streamingConversationsProvider);
     final isStreaming = activeId != null && streamingConvs.contains(activeId);
     final streamingMsgId =
@@ -934,14 +1032,11 @@ class _ChatPageState extends ConsumerState<ChatPage>
     // Re-run the model restore chain when the assistant list finishes
     // loading (rules: assistant default / first model fallback).
     _registerAssistantListener();
-    // Auto-save reasoning settings when they change (per-model persistence).
-    _registerReasoningListeners();
 
     final adapterConfigured = _adapter.isConfigured;
     final controller = _controller;
 
     // Get conversation title
-    final conversations = ref.watch(conversationsProvider);
     String title = AppLocalizations.of(context)!.conversationNew;
     String currentDraftText = '';
     List<Attachment> currentDraftAttachments = const [];
@@ -1280,20 +1375,22 @@ class _ChatPageState extends ConsumerState<ChatPage>
                 ),
         ),
       );
-      final composer = viewingArchive
-          ? TextButton.icon(
-              icon: const Icon(Icons.lock_outline),
-              onPressed: _toggleNavigation,
-              label: ConstrainedText(
-                AppLocalizations.of(context)!.taskFlowUiAssistantUnavailable,
-                maxLines: 1,
+      final composer = NotificationAvoidanceObstacle(
+        child: viewingArchive
+            ? TextButton.icon(
+                icon: const Icon(Icons.lock_outline),
+                onPressed: _toggleNavigation,
+                label: ConstrainedText(
+                  AppLocalizations.of(context)!.taskFlowUiAssistantUnavailable,
+                  maxLines: 1,
+                ),
+              )
+            : _buildComposer(
+                activeId: activeId,
+                currentDraftText: currentDraftText,
+                currentDraftAttachments: currentDraftAttachments,
               ),
-            )
-          : _buildComposer(
-              activeId: activeId,
-              currentDraftText: currentDraftText,
-              currentDraftAttachments: currentDraftAttachments,
-            );
+      );
 
       // Keep the floating chat header at the full page width while the
       // transcript and composer share a readable center column on desktop.

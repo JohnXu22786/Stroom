@@ -8,7 +8,9 @@ import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/pages/gallery_page.dart';
 import 'package:stroom/pages/platform_tutorial_page.dart';
 import 'package:stroom/providers/image_provider.dart';
+import 'package:stroom/task_flow/models/block_type_definition.dart';
 import 'package:stroom/task_flow/models/io_type.dart';
+import 'package:stroom/task_flow/models/task_flow_definition.dart';
 import 'package:stroom/task_flow/widgets/block_chain_editor.dart';
 
 const _captureKey = ValueKey('round13-fixed-label-controls-capture');
@@ -170,18 +172,18 @@ void main() {
       );
       final button = find.ancestor(
         of: find.text('Block hinzufügen'),
-        matching: find.byType(OutlinedButton),
+        matching: find.byType(FilledButton),
       );
       expect(button, findsOneWidget);
       expect(find.bySemanticsLabel('Block hinzufügen'), findsOneWidget);
       expect(find.text('Text'), findsOneWidget);
       final height = tester.getSize(button).height;
-      expect(height, greaterThanOrEqualTo(44));
+      expect(height, greaterThanOrEqualTo(52));
       if (scale == 1) {
-        expect(height, 44);
+        expect(height, 52);
       } else {
-        expect(height, greaterThan(44));
-        final initialInputLabel = find.text('0. Anfangseingabe');
+        expect(height, greaterThan(52));
+        final initialInputLabel = find.text('Anfangseingabe');
         expect(initialInputLabel, findsOneWidget);
         expect(tester.getSize(initialInputLabel).width, greaterThan(120));
       }
@@ -271,6 +273,89 @@ void main() {
         '../../docs/ui-constrained-text-qa/r13_fixed_label_controls/task-flow-fit-de-820x640-scale2_5-light.png',
       ),
     );
+  });
+
+  testWidgets('timeline number markers grow with expanded text',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await pumpLocalized(
+      tester,
+      textScale: 2.5,
+      home: Scaffold(
+        body: BlockChainEditor(
+          blocks: [
+            TaskFlowBlock(typeKey: BlockType.chat),
+            TaskFlowBlock(typeKey: BlockType.chat),
+          ],
+          inputType: IOType.text,
+          onInputTypeChanged: (_) {},
+          onAddBlock: (_) {},
+          onEditBlock: (_) {},
+          onDeleteBlock: (_) {},
+          onReplaceBlock: (_, _) {},
+        ),
+      ),
+    );
+
+    final marker = find
+        .ancestor(
+          of: find.text('0'),
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is Container &&
+                widget.decoration is BoxDecoration &&
+                (widget.decoration! as BoxDecoration).shape == BoxShape.circle,
+          ),
+        )
+        .first;
+    expect(tester.getSize(marker).height, greaterThan(32));
+  });
+
+  testWidgets('three-digit timeline markers get enough rail width', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await pumpLocalized(
+      tester,
+      textScale: 2.5,
+      home: Scaffold(
+        body: BlockChainEditor(
+          blocks: List.generate(
+            100,
+            (_) => TaskFlowBlock(typeKey: BlockType.chat),
+          ),
+          inputType: IOType.text,
+          onInputTypeChanged: (_) {},
+          onAddBlock: (_) {},
+          onEditBlock: (_) {},
+          onDeleteBlock: (_) {},
+          onReplaceBlock: (_, _) {},
+        ),
+      ),
+    );
+
+    final stepNumber = find.text('100').last;
+    final marker = find
+        .ancestor(
+          of: stepNumber,
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is Container &&
+                widget.decoration is BoxDecoration &&
+                (widget.decoration! as BoxDecoration).shape == BoxShape.circle,
+          ),
+        )
+        .first;
+    expect(tester.getSize(marker).width, greaterThan(48));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Task Flow header reflow keeps dropdown at RTL trailing edge', (

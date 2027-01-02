@@ -401,6 +401,8 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
   /// 对话状态，撑爆持久化。
   void _restoreDraftAttachments(List<Attachment> attachments) {
     _pendingAttachmentDraftGeneration++;
+    _cameraCapturePreview = null;
+    _cameraCapturePreviewSaving = false;
     _cameraPreviewAttachmentKeys.clear();
     _cameraCapturePreviewMotionKey = null;
     _pendingAttachmentImports.clear();
@@ -494,6 +496,8 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
   /// bytes from storage so the preview chip can display the thumbnail.
   void _loadEditingAttachments(List<Attachment>? attachments) {
     _pendingAttachmentDraftGeneration++;
+    _cameraCapturePreview = null;
+    _cameraCapturePreviewSaving = false;
     _cameraPreviewAttachmentKeys.clear();
     _cameraCapturePreviewMotionKey = null;
     _pendingAttachmentImports.clear();
@@ -565,10 +569,10 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
     if (text.trim().isEmpty && _pendingAttachments.isEmpty) return;
     if (_pendingAttachments.any((a) => a.missingOriginal)) {
       final s = AppLocalizations.of(context)!;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('${s.attachmentMissing} · ${s.attachmentHealth}'),
-        ),
+      StroomFeedback.showText(
+        context,
+        '${s.attachmentMissing} · ${s.attachmentHealth}',
+        kind: IslandFeedbackKind.warning,
       );
       return;
     }
@@ -653,10 +657,10 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
                 List.unmodifiable(_selectedSkillIds));
       } catch (_) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(AppLocalizations.of(context)!.chatSkillsFailed),
-            ),
+          StroomFeedback.showText(
+            context,
+            AppLocalizations.of(context)!.chatSkillsFailed,
+            kind: IslandFeedbackKind.error,
           );
         }
         return;
@@ -706,6 +710,8 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
   /// 编辑提交后未被引用的孤儿文件由删除整个对话时的附件清理兜底。
   void _clearPendingAttachments() {
     _pendingAttachmentDraftGeneration++;
+    _cameraCapturePreview = null;
+    _cameraCapturePreviewSaving = false;
     _cameraPreviewAttachmentKeys.clear();
     _cameraCapturePreviewMotionKey = null;
     _pendingAttachmentImports.clear();
@@ -967,24 +973,20 @@ class _FullscreenComposerEditorDialogState
                       icon: Icon(Icons.copy, size: ultraCompact ? 16 : 18),
                       label: ConstrainedText(l10n.chatCopy, maxLines: 1),
                       onPressed: () async {
-                        final messenger = ScaffoldMessenger.of(context);
+                        final feedback = StroomFeedback.capture(context);
                         try {
                           await Clipboard.setData(
                             ClipboardData(text: _editingController.text),
                           );
-                          if (mounted)
-                            messenger.showSnackBar(
-                              SnackBar(content: Text(l10n.chatCopied)),
-                            );
+                          feedback.showText(
+                            l10n.chatCopied,
+                            kind: IslandFeedbackKind.success,
+                          );
                         } catch (error) {
-                          if (mounted)
-                            messenger.showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  l10n.codeCopyFailed(error.toString()),
-                                ),
-                              ),
-                            );
+                          feedback.showText(
+                            l10n.codeCopyFailed(error.toString()),
+                            kind: IslandFeedbackKind.error,
+                          );
                         }
                       },
                     )

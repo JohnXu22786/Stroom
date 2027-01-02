@@ -20,6 +20,7 @@ import 'context_manager.dart'
     show kInterruptedToolResultPlaceholder, kToolOutputMaxChars;
 import 'chat_service_shared.dart' show setNestedParam;
 import 'chat_retry_policy.dart' show retryRateLimitedStream;
+import 'llm_parameter_resolution.dart';
 import 'mcp_client.dart';
 import 'app_log_service.dart';
 import 'skill_tool_service.dart';

@@ -237,7 +237,7 @@ extension _ProviderSettingsPanelTabBasicExt on _ProviderSettingsPanelState {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ..._buildOverrideRuleSection(cs),
+          if (!_isLlmType) ..._buildOverrideRuleSection(cs),
           if (_isOcrType) ...[
             _ConstrainedProviderHintField(
               hint: AppLocalizations.of(context)!.providerUseAppDefault,
@@ -279,6 +279,79 @@ extension _ProviderSettingsPanelTabBasicExt on _ProviderSettingsPanelState {
               AppLocalizations.of(context)!.providerModelJsonBudgetHelp,
               style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
             ),
+            const SizedBox(height: 16),
+            DropdownButtonFormField<String>(
+              key: const Key('ocr_provider_image_processing_mode'),
+              initialValue: _ocrImageProcessingMode,
+              isExpanded: true,
+              borderRadius: StroomMenuStyle.borderRadius,
+              dropdownColor: StroomMenuStyle.surface(context),
+              decoration: InputDecoration(
+                label: _buildProviderInputLabel(
+                  AppLocalizations.of(context)!.ocrImageProcessingDefault,
+                ),
+                border: const OutlineInputBorder(),
+              ),
+              items: [
+                DropdownMenuItem(
+                  value: 'automatic',
+                  child: Text(
+                      AppLocalizations.of(context)!.ocrImageQualityAutomatic),
+                ),
+                DropdownMenuItem(
+                  value: 'original',
+                  child: Text(
+                      AppLocalizations.of(context)!.ocrImageQualityOriginal),
+                ),
+                DropdownMenuItem(
+                  value: 'standard',
+                  child: Text(
+                      AppLocalizations.of(context)!.ocrImageQualityStandard),
+                ),
+                DropdownMenuItem(
+                  value: 'custom',
+                  child:
+                      Text(AppLocalizations.of(context)!.ocrImageQualityCustom),
+                ),
+              ],
+              onChanged: (value) {
+                if (value != null) {
+                  setState(() => _ocrImageProcessingMode = value);
+                }
+              },
+            ),
+            if (_ocrImageProcessingMode == 'custom') ...[
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      key: const Key('ocr_provider_image_max_dimension'),
+                      controller: _ocrImageMaxDimensionController,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                        labelText: AppLocalizations.of(context)!
+                            .ocrImageCustomDimension,
+                        border: const OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      key: const Key('ocr_provider_image_quality'),
+                      controller: _ocrImageQualityController,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                        labelText:
+                            AppLocalizations.of(context)!.ocrImageCustomQuality,
+                        border: const OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
             const SizedBox(height: 20),
           ],
           if (_isAsrType) ...[

@@ -4,7 +4,11 @@
 
 package io.flutter.plugins.camerax;
 
+import android.hardware.camera2.CameraCaptureSession;
 import android.hardware.camera2.CaptureRequest;
+import android.hardware.camera2.TotalCaptureResult;
+import android.os.SystemClock;
+import android.util.Log;
 import android.util.Range;
 import android.view.Surface;
 import androidx.annotation.NonNull;
@@ -54,11 +58,30 @@ class PreviewProxyApi extends PigeonApiPreview {
       builder.setTargetRotation(targetRotation.intValue());
     }
     if (resolutionSelector != null) {
-      builder.setResolutionSelector(resolutionSelector);
+      builder.setResolutionSelector(StillResolution.selector(resolutionSelector, true));
     }
 
+    final Camera2Interop.Extender<Preview> extender = new Camera2Interop.Extender<>(builder);
+    if (getPigeonRegistrar().diagnosticsEnabled()) {
+      extender.setSessionCaptureCallback(
+          new CameraCaptureSession.CaptureCallback() {
+            private boolean first = true;
+
+            @Override
+            public void onCaptureCompleted(
+                @NonNull CameraCaptureSession session,
+                @NonNull CaptureRequest request,
+                @NonNull TotalCaptureResult result) {
+              if (first) {
+                first = false;
+                Log.d(
+                    "CameraXDiagnostics",
+                    "First camera2 result at elapsed ms=" + SystemClock.elapsedRealtime());
+              }
+            }
+          });
+    }
     if (targetFpsRange != null) {
-      Camera2Interop.Extender<Preview> extender = new Camera2Interop.Extender<>(builder);
       extender.setCaptureRequestOption(
           CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, (Range<Integer>) targetFpsRange);
     }
@@ -88,7 +111,8 @@ class PreviewProxyApi extends PigeonApiPreview {
       return;
     }
     throw new IllegalStateException(
-        "releaseFlutterSurfaceTexture() cannot be called if the flutterSurfaceProducer for the camera preview has not yet been initialized.");
+        "releaseFlutterSurfaceTexture() cannot be called if the flutterSurfaceProducer for the"
+            + " camera preview has not yet been initialized.");
   }
 
   @Override
@@ -98,7 +122,8 @@ class PreviewProxyApi extends PigeonApiPreview {
       return surfaceProducer.handlesCropAndRotation();
     }
     throw new IllegalStateException(
-        "surfaceProducerHandlesCropAndRotation() cannot be called if the flutterSurfaceProducer for the camera preview has not yet been initialized.");
+        "surfaceProducerHandlesCropAndRotation() cannot be called if the flutterSurfaceProducer for"
+            + " the camera preview has not yet been initialized.");
   }
 
   @Nullable

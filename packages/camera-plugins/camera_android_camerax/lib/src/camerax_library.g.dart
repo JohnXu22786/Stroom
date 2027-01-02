@@ -112,6 +112,7 @@ class PigeonOverrides {
     ResolutionSelector? resolutionSelector,
     int? targetRotation,
     CameraXFlashMode? flashMode,
+    CameraInfo? cameraInfo,
   })? imageCapture_new;
 
   /// Overrides [ResolutionStrategy.new].
@@ -5080,12 +5081,14 @@ class ImageCapture extends UseCase {
     ResolutionSelector? resolutionSelector,
     int? targetRotation,
     CameraXFlashMode? flashMode,
+    CameraInfo? cameraInfo,
   }) {
     if (PigeonOverrides.imageCapture_new != null) {
       return PigeonOverrides.imageCapture_new!(
         resolutionSelector: resolutionSelector,
         targetRotation: targetRotation,
         flashMode: flashMode,
+        cameraInfo: cameraInfo,
       );
     }
     return ImageCapture.pigeon_new(
@@ -5094,6 +5097,7 @@ class ImageCapture extends UseCase {
       resolutionSelector: resolutionSelector,
       targetRotation: targetRotation,
       flashMode: flashMode,
+      cameraInfo: cameraInfo,
     );
   }
 
@@ -5104,6 +5108,7 @@ class ImageCapture extends UseCase {
     this.resolutionSelector,
     int? targetRotation,
     CameraXFlashMode? flashMode,
+    CameraInfo? cameraInfo,
   }) : super.pigeon_detached() {
     final int pigeonVar_instanceIdentifier =
         pigeon_instanceManager.addDartCreatedInstance(this);
@@ -5123,6 +5128,7 @@ class ImageCapture extends UseCase {
         resolutionSelector,
         targetRotation,
         flashMode,
+        cameraInfo,
       ],
     );
     () async {

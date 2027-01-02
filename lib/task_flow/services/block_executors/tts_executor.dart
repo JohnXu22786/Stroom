@@ -39,7 +39,7 @@ Future<String> executeTtsBlock({
   final config = selected.config;
   final model = selected.model;
 
-  final title = input.length > 20 ? input.substring(0, 20) : input;
+  final title = truncateFlowName(input, 20);
   final defaults = Map<String, dynamic>.from(
       block.params['_launchSynthesisConfig'] as Map? ?? {});
   final configuredVoice = asStringParam(block.params, 'voice', '');
@@ -92,6 +92,7 @@ Future<String> executeTtsBlock({
       providerConfig: config,
       modelConfig: model,
       customParams: {
+        flowTaskExecutionIdKey: execId,
         if (voice.isNotEmpty) 'voice': voice,
         'speed': speed,
         if (defaults['volume'] != null) 'volume': defaults['volume'].toString(),

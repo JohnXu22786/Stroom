@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/widgets/stroom_menu_style.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:stroom/widgets/island_feedback.dart';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import '../anki/providers/anki_provider.dart';
 import '../anki/providers/anki_actions.dart';
@@ -701,6 +703,7 @@ class _AnkiStudyPageState extends ConsumerState<AnkiStudyPage> {
   Object? _initialLoadError;
   bool _answering = false;
   bool _currentAnswered = false;
+  IslandFeedbackHandle? _answerFeedback;
   bool _whiteboardOn = false;
   final List<_DrawingStroke> _strokes = [];
   Color _penColor = Colors.orange;
@@ -752,6 +755,8 @@ class _AnkiStudyPageState extends ConsumerState<AnkiStudyPage> {
 
   Future<void> _answer(int rating) async {
     if (_current == null || _answering || _currentAnswered) return;
+    _answerFeedback?.dismiss();
+    _answerFeedback = null;
     final answeredCardId = _current!.id;
     setState(() => _answering = true);
     var answerSaved = false;
@@ -763,7 +768,7 @@ class _AnkiStudyPageState extends ConsumerState<AnkiStudyPage> {
       if (!mounted) return;
       setState(() => _currentAnswered = true);
       await _load();
-    } catch (error) {
+    } catch (_) {
       if (!mounted) return;
       if (!answerSaved) {
         setState(() => _currentAnswered = true);
@@ -771,53 +776,97 @@ class _AnkiStudyPageState extends ConsumerState<AnkiStudyPage> {
           await _load();
         } catch (loadError) {
           if (!mounted) return;
-          _showRetryLoadError(loadError);
+          _showRetryLoadError();
           return;
         }
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(error.toString()),
-            action: _current?.id == answeredCardId
-                ? SnackBarAction(
-                    label: AppLocalizations.of(context)!.ankiBack,
-                    onPressed: () => Navigator.of(context).maybePop(),
-                  )
-                : null,
+        final route = ModalRoute.of(context);
+        final showBackAction = _current?.id == answeredCardId;
+        final navigator = Navigator.of(context);
+        _answerFeedback = StroomFeedback.show(
+          context,
+          content: Text(
+            AppLocalizations.of(context)!.errorOperationFailed,
           ),
+          kind: IslandFeedbackKind.error,
+          actionLabel:
+              showBackAction ? AppLocalizations.of(context)!.ankiBack : null,
+          onAction: showBackAction
+              ? () {
+                  if (navigator.mounted && route?.isCurrent == true) {
+                    navigator.maybePop();
+                  }
+                }
+              : null,
         );
         return;
       }
-      _showRetryLoadError(error);
+      _showRetryLoadError();
     } finally {
       if (mounted) setState(() => _answering = false);
     }
   }
 
-  void _showRetryLoadError(Object error) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(error.toString()),
-        action: SnackBarAction(
-          label: AppLocalizations.of(context)!.actionRetry,
-          onPressed: () => _retryLoad(),
-        ),
-      ),
-    );
+  void _showRetryLoadError() {
+    final route = ModalRoute.of(context);
+    final strings = AppLocalizations.of(context)!;
+    void retry() {
+      if (mounted && route?.isCurrent == true) _retryLoad();
+    }
+
+    if (_answerFeedback != null) {
+      _answerFeedback!.update(
+        content: Text(strings.errorOperationFailedTryAgain),
+        kind: IslandFeedbackKind.error,
+        actionLabel: strings.actionRetry,
+        onAction: retry,
+      );
+    } else {
+      _answerFeedback = StroomFeedback.show(
+        context,
+        content: Text(strings.errorOperationFailedTryAgain),
+        kind: IslandFeedbackKind.error,
+        actionLabel: strings.actionRetry,
+        onAction: retry,
+      );
+    }
   }
 
   Future<void> _retryLoad() async {
-    if (_answering) return;
+    if (!mounted || _answering) return;
     final retryingInitialLoad = _initialLoadError != null;
+    final retryRoute = ModalRoute.of(context);
     setState(() => _answering = true);
+    if (!retryingInitialLoad) {
+      _answerFeedback?.updateText(
+        AppLocalizations.of(context)!.actionRetry,
+        kind: IslandFeedbackKind.progress,
+      );
+    }
     try {
       await _load();
+      if (!retryingInitialLoad) {
+        if (retryRoute?.isCurrent == true) {
+          _answerFeedback?.updateText(
+            AppLocalizations.of(context)!.statusCompleted,
+            kind: IslandFeedbackKind.success,
+          );
+        } else {
+          _answerFeedback?.dismiss();
+          _answerFeedback = null;
+        }
+      }
     } catch (error) {
       if (!mounted) return;
+      if (retryRoute?.isCurrent != true) {
+        _answerFeedback?.dismiss();
+        _answerFeedback = null;
+        return;
+      }
       if (retryingInitialLoad) {
         setState(() => _initialLoadError = error);
       } else {
-        _showRetryLoadError(error);
+        _showRetryLoadError();
       }
     } finally {
       if (mounted) setState(() => _answering = false);
@@ -1140,6 +1189,8 @@ class _AnkiStudyPageState extends ConsumerState<AnkiStudyPage> {
 
   @override
   void dispose() {
+    _answerFeedback?.dismiss();
+    _answerFeedback = null;
     // No resources to clean up for whiteboard
     super.dispose();
   }

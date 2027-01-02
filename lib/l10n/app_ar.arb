@@ -57,10 +57,6 @@
   "assistantAddTitle": "إضافة مساعد",
   "assistantBuiltInTab": "المساعدون المدمجون",
   "assistantImportTab": "استيراد",
-  "assistantMarketLocalTemplates": "قوالب محلية",
-  "assistantImportCurrentSkills": "المهارات الحالية",
-  "assistantImportNewSkills": "المهارات الجديدة",
-  "assistantImportNoSkills": "لا توجد مهارات",
   "assistantBuiltInHint": "تصفح المساعدين الجاهزين للاستخدام وعاينهم قبل إضافتهم.",
   "assistantImportHint": "اتصل بكتالوج مساعدين عن بُعد أو استورد ملف مساعد عبر رابطه.",
   "assistantImportAction": "الاتصال بالكتالوج أو استيراد ملف",
@@ -142,13 +138,25 @@
   "ocrSavedInstructionSnapshot": "نسخة محفوظة من التعليمات",
   "ocrPageTitle": "التعرّف على نص الصور",
   "ocrImageQualitySettings": "إعدادات جودة الصورة",
+  "ocrImageQualityAutomatic": "تلقائي · بدون فقدان أولاً",
+  "ocrImageQualityCustom": "مخصص…",
+  "ocrImageCustomDimension": "أقصى ضلع (بكسل)",
+  "ocrImageCustomQuality": "جودة الضغط",
+  "ocrImageCustomProcessingHint": "اضبط الحد الأقصى للضلع وجودة الضغط",
+  "ocrImageQualityNewImportsOnly": "ينطبق على الصور المستوردة حديثاً فقط",
+  "ocrImageProcessingDefault": "معالجة الصور الافتراضية",
+  "ocrImageProcessingFollowProvider": "اتباع الإعداد الافتراضي للمزوّد",
   "ocrImageQualityStandard": "جودة قياسية",
   "ocrImageQualityStandardHint": "صور أصغر تناسب معظم الاستخدامات",
   "ocrImageQualityOriginal": "الأصلية / تفاصيل عالية",
   "ocrImageQualityOriginalHint": "تحافظ على تفاصيل أكثر؛ لكن الصور والطلبات تكون أكبر",
   "ocrReorderDone": "تم",
   "ocrReorderAction": "إعادة الترتيب",
+  "ocrListView": "عرض القائمة",
+  "ocrGridView": "عرض الشبكة",
+  "ocrLongPressToReorder": "اضغط مطولاً واسحب لإعادة الترتيب",
   "ocrClearAction": "مسح",
+  "ocrRemoveImage": "إزالة الصورة",
   "ocrLegacyModelHint": "استخدمت المهمة السابقة النموذج {modelId}. اختر موفّرًا ونموذجًا مرة أخرى.",
   "ocrLegacyModelPositionInvalid": "موضع النموذج في سجل إعادة المحاولة السابق غير صالح. اختر نموذجًا مرة أخرى.",
   "ocrLegacyModelPositionConfirm": "لم يحفظ سجل إعادة المحاولة السابق سوى موضع النموذج. أكّد النموذج الحالي قبل المتابعة.",
@@ -213,6 +221,7 @@
   "ocrRequestSizeExceededTitle": "يتجاوز طلب OCR الحجم المحدد",
   "ocrRequestSizeExceededBody": "حجم الطلب نحو {requestSize} ميبي بايت، وهو يتجاوز الحد المحدد البالغ {limit} ميبي بايت.",
   "ocrRequestSizeHelp": "عدّل حجم الطلب في الإعدادات الافتراضية للموفّر أو تجاوزات النموذج، أو اختر جودة صورة أخرى. بعد تغيير الجودة، امسح الصور واستوردها من جديد.",
+  "ocrShrinkCopiesAndRetry": "إنشاء نسخ أصغر وإعادة المحاولة",
   "ocrUsePerImageMode": "التعرّف على كل صورة على حدة",
   "ocrGotIt": "حسنًا",
   "ocrWaitForImport": "انتظر حتى يكتمل استيراد الصور قبل بدء التعرّف.",
@@ -305,6 +314,15 @@
   "updateReleaseNotesLabel": "ملاحظات الإصدار",
   "updateInstalling": "جارٍ التثبيت…",
   "updateDownloadComplete": "اكتمل التنزيل",
+  "appUpdateReadyTitle": "التحديث جاهز",
+  "appUpdateFailedTitle": "فشل التحديث",
+  "appUpdateVerificationFailedTitle": "فشل التحقق من التحديث",
+  "appUpdateVerificationRetryAction": "إعادة التنزيل",
+  "appUpdateVerificationFailedStatus": "فشل التحقق",
+  "appUpdateOpenAction": "عرض التحديث",
+  "appUpdateRetryAction": "إعادة محاولة التنزيل",
+  "appUpdateReadyStatus": "جاهز للتثبيت",
+  "appUpdateFailedStatus": "فشل التنزيل",
   "updateClose": "إغلاق",
   "updateManualInstall": "التثبيت يدويًا",
   "updateOpenInstaller": "فتح المثبّت",
@@ -312,11 +330,12 @@
   "updateSkipVersion": "تخطي هذا الإصدار",
   "updateRemindLater": "تذكيري لاحقًا",
   "updateOpenBrowser": "التنزيل في المتصفح",
-  "updateNow": "التحديث الآن",
+  "updateNow": "تنزيل التحديث",
   "updatePreviewBadge": "معاينة",
   "updateLatestBadge": "الأحدث",
   "updateSelectVersion": "اختيار الإصدار",
   "updateDownloading": "جارٍ تنزيل التحديث…",
+  "updateVerifying": "جارٍ التحقق من التحديث…",
   "updateCancelDownload": "إلغاء التنزيل",
   "updateDownloadInBackground": "التنزيل في الخلفية",
   "updateCheckNetworkError": "خطأ في الشبكة: {details}",
@@ -529,14 +548,6 @@
   "actionClose": "إغلاق",
   "chatEditWarning": "ستُحذف جميع الرسائل التالية عند تعديل الرسالة وإعادة إرسالها",
   "chatAttachment": "مرفق",
-  "chatAttachmentTrayExpand": "توسيع المرفقات",
-  "chatAttachmentTrayCollapse": "طي المرفقات",
-  "chatAttachmentTrayImageCount": "{count, plural, zero{لا صور} one{صورة واحدة} two{صورتان} few{{count} صور} many{{count} صورة} other{{count} صورة}}",
-  "chatAttachmentTrayVideoCount": "{count, plural, zero{لا فيديوهات} one{فيديو واحد} two{فيديوهان} few{{count} فيديوهات} many{{count} فيديو} other{{count} فيديو}}",
-  "chatAttachmentTrayAudioCount": "{count, plural, zero{لا ملفات صوتية} one{ملف صوتي واحد} two{ملفان صوتيان} few{{count} ملفات صوتية} many{{count} ملف صوتي} other{{count} ملف صوتي}}",
-  "chatAttachmentTrayFileCount": "{count, plural, zero{لا ملفات} one{ملف واحد} two{ملفان} few{{count} ملفات} many{{count} ملف} other{{count} ملف}}",
-  "chatAttachmentTraySelected": "المرفقات المحددة · {count}",
-  "chatAttachmentDetails": "تفاصيل المرفق",
   "chatMessageHint": "اكتب رسالة...",
   "chatFullscreenEdit": "محرر بملء الشاشة",
   "chatStopGeneration": "إيقاف التوليد",
@@ -556,56 +567,6 @@
   "chatConfirmRegenerate": "هل تريد إنشاء الاستجابة من جديد؟",
   "chatDeleteMessageTitle": "حذف الرسالة",
   "chatDeleteMessageConfirm": "هل تريد حذف هذه الرسالة؟ لا يمكن التراجع عن هذا الإجراء.",
-  "chatSelectText": "تحديد النص",
-  "chatToolRead": "قراءة",
-  "chatToolWrite": "كتابة",
-  "chatToolRun": "تشغيل",
-  "chatToolFetch": "جلب",
-  "chatToolUpdateTasks": "تحديث المهام",
-  "chatToolViewTasks": "عرض المهام",
-  "chatTurnSteps": "الخطوات {count}",
-  "@chatTurnSteps": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "chatTurnTokens": "{count, plural, =1{{value} رمز} other{{value} رموز}}",
-  "@chatTurnTokens": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "value": {
-        "type": "String"
-      }
-    }
-  },
-  "chatTurnToolCalls": "استدعاءات الأدوات {count}",
-  "@chatTurnToolCalls": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "chatTurnMessages": "الرسائل {count}",
-  "@chatTurnMessages": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "chatTurnThoughts": "الأفكار {count}",
-  "@chatTurnThoughts": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "chatThinking": "جارٍ التفكير",
   "chatThinkingComplete": "اكتمل التفكير",
   "conversationDeleteOne": "هل تريد حذف هذه المحادثة؟ لا يمكن التراجع عن هذا الإجراء.",
@@ -714,19 +675,6 @@
   "chatSavedToPath": "تم الحفظ في: {path}",
   "chatSaveFailed": "فشل الحفظ: {error}",
   "chatSavedToAppFiles": "تم الحفظ في ملفات التطبيق: {path}",
-  "chatFavorites": "المفضلة",
-  "chatNoFavorites": "لا توجد مفضلات بعد. أضف نجمة بجوار نموذج لإضافته هنا.",
-  "chatAllProviders": "كل المزوّدين",
-  "chatAssistants": "المساعدون",
-  "chatTopics": "المواضيع",
-  "chatManageTopics": "إدارة المواضيع",
-  "chatAddMenu": "المرفقات والإعدادات",
-  "chatTopicsPinned": "المثبّتة",
-  "chatTopicsToday": "اليوم",
-  "chatTopicsYesterday": "أمس",
-  "chatAssistantRail": "الشريط الجانبي للمساعدين",
-  "chatAssistantNames": "أسماء المساعدين",
-  "chatDraftUnavailable": "المحادثة غير متاحة. انسخ النص قبل الإغلاق.",
   "chatSelectModel": "اختيار نموذج",
   "chatModelFallback": "النموذج",
   "chatNoModelsAvailable": "لا توجد نماذج متاحة",
@@ -931,6 +879,7 @@
   "taskFlowUiEdit": "تعديل",
   "taskFlowUiInput": "الإدخال ({label})",
   "taskFlowUiInputHint": "أدخل نصًا أو رابطًا",
+  "taskFlowUiProcessingSteps": "خطوات المعالجة",
   "taskFlowUiStart": "بدء مسار المهام",
   "taskFlowUiNoInput": "لا توجد مدخلات بعد. اضغط أدناه لإضافة عنوان URL لمورد ويب.",
   "taskFlowUiAddResource": "إضافة مورد ويب",
@@ -1085,9 +1034,9 @@
   "taskFlowCardRunLatest": "التشغيل بأحدث الإعدادات",
   "taskFlowCardRetryOriginal": "إعادة المحاولة بالإعدادات الأصلية",
   "taskFlowCardContinueExecution": "متابعة هذا التنفيذ",
-  "taskFlowCardRetryAsNew": "إعادة المحاولة كتنفيذ جديد",
-  "taskFlowCheckpointTitle": "نقاط الحفظ",
-  "taskFlowCheckpointLastSuccess": "آخر خطوة ناجحة: {step}",
+  "taskFlowCardRetryAsNew": "إعادة التشغيل",
+  "taskFlowCheckpointTitle": "الملفات والنتائج المحفوظة",
+  "taskFlowCheckpointLastSuccess": "نتيجة الخطوة: {step}",
   "@taskFlowCheckpointLastSuccess": {
     "placeholders": {
       "step": {
@@ -1124,7 +1073,7 @@
       }
     }
   },
-  "taskFlowCheckpointMissingFile": "نقطة الحفظ «{name}» غير متاحة. يمكنك إعادة المحاولة كتنفيذ جديد.",
+  "taskFlowCheckpointMissingFile": "الملف المحفوظ «{name}» غير متاح. يمكنك إعادة المحاولة كتَنفيذ جديد.",
   "@taskFlowCheckpointMissingFile": {
     "placeholders": {
       "name": {
@@ -1133,6 +1082,32 @@
     }
   },
   "taskFlowCheckpointUnknownFile": "ملف",
+  "taskFlowDetails": "التفاصيل",
+  "taskFlowDetailsUnavailable": "لم يعد سجل المهمة هذا متاحًا.",
+  "taskFlowDetailsProgress": "الخطوات ونتائج العناصر",
+  "taskFlowDetailsFiles": "المدخلات والملفات المحفوظة",
+  "taskFlowTechnicalDetails": "تفاصيل تقنية",
+  "taskFlowTechnicalIds": "معرّف التنفيذ: {executionId}\nمعرّف التدفق: {flowId}",
+  "@taskFlowTechnicalIds": {
+    "placeholders": {
+      "executionId": {
+        "type": "String"
+      },
+      "flowId": {
+        "type": "String"
+      }
+    }
+  },
+  "taskFlowTechnicalStatus": "الحالة: {status}",
+  "@taskFlowTechnicalStatus": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "taskFlowDetailsCopied": "تم نسخ التفاصيل الآمنة",
+  "taskFlowDetailsCopySafe": "نسخ التفاصيل الآمنة",
   "taskFlowCardDeleteRecord": "حذف سجل مسار المهام",
   "taskFlowCardDeleteBatchConfirm": "سيؤدي حذف هذا التشغيل إلى إلغاء المهام غير المكتملة في الدفعة ومسح سجلات المهام الفرعية. هل تريد الحذف؟",
   "taskFlowCardDeleteRunningConfirm": "هذا المسار قيد التشغيل. سيؤدي حذفه إلى إلغاء مهامه النشطة. هل تريد الحذف؟",
@@ -1310,7 +1285,7 @@
   "catcatchSelectMultiple": "(اضغط للاختيار؛ يمكن اختيار عدة عناصر)",
   "catcatchWaitingForResources": "بانتظار موارد المسار",
   "catcatchDownloadSelected": "تنزيل {count} من الموارد المحددة",
-  "catcatchSelectResources": "اختر موارد لتنزيلها",
+  "catcatchSelectResources": "اختر موارد",
   "catcatchPossibleSplit": "⚠ قد يكون الصوت والفيديو منفصلين",
   "catcatchSplitExplanation": "قد تكون هذه الموارد مقاطع صوتية ومرئية منفصلة للفيديو نفسه. يمكنك دمجها أو تنزيل أحد المقطعين فقط.",
   "catcatchAudioStream": "🎵 مسار صوتي",
@@ -2528,8 +2503,10 @@
   "providerChunkSmart": "تقسيم ذكي (موصى به)",
   "providerChunkFixedDuration": "مقاطع بمدة ثابتة",
   "providerChunkFixedSize": "مقاطع بحجم ثابت",
+  "providerCompressionAuto": "تلقائي · بلا فقدان",
+  "providerCompressionAutoDescription": "يحافظ على الصوت الأصلي إذا كان ضمن الحد، وعند تجاوز الحد يجرب FLAC بلا فقدان.",
   "providerCompressionTitle": "ترميز الضغط",
-  "providerCompressionHint": "عند التفعيل، يضغط الإعداد الاحتياطي العام ملف WAV بالكامل أولًا. إذا ظل الملف المشفر أو نص الطلب أكبر من الحد، يُقسّم مصدر PCM ويُشفّر.",
+  "providerCompressionHint": "عند التفعيل، يضغط الإعداد الاحتياطي العام ملف WAV بالكامل أولًا. إذا ظل الملف المشفر أو نص الطلب أكبر من الحد، يُقسّم مصدر PCM ويُشفّر. تُعاد معالجة المقاطع عند الإرسال للحفاظ على استخدام الذاكرة ضمن حدوده.",
   "providerCompressionMode": "طريقة الضغط",
   "providerCompressionNone": "دون ضغط (إرسال كما هو)",
   "providerCompressionAdpcm": "ADPCM (ضغط بنحو 4 أضعاف)",
@@ -4086,6 +4063,13 @@
       }
     }
   },
+  "asrSettingsTooltip": "الإعدادات",
+  "asrClearTooltip": "مسح الصوت المحدد",
+  "asrClearTitle": "هل تريد مسح الصوت المحدد؟",
+  "asrClearDescription": "سيُزال الصوت المحدد من هذه المهمة. ستبقى الملفات الأصلية محفوظة.",
+  "asrLongPressToReorder": "اضغط مطولاً لإعادة الترتيب",
+  "asrCompressionFollowProvider": "اتّباع إعداد المورد",
+  "asrCompressionTooltip": "إعداد ضغط هذا الاستخدام",
   "asrPageTitle": "تحويل الصوت إلى نص",
   "clear": "مسح",
   "configure": "إعداد",
@@ -4255,6 +4239,34 @@
       }
     }
   },
+  "ttsImportText": "استيراد النص",
+  "ttsPaste": "لصق النص",
+  "ttsImportTextFiles": "استيراد ملفات TXT أو Markdown",
+  "ttsClipboardEmpty": "لا يوجد نص في الحافظة.",
+  "ttsTextImportFailed": "فشل استيراد النص: {details}",
+  "@ttsTextImportFailed": {
+    "placeholders": {
+      "details": {
+        "type": "String"
+      }
+    }
+  },
+  "ttsLongPressToSort": "اضغط مطولاً للسحب وإعادة الترتيب",
+  "ttsReplaceText": "استبدال النص",
+  "ttsAppendText": "إضافة إلى النهاية",
+  "ttsReplaceTextConfirm": "هل تريد استبدال نص التحويل الحالي بالملفات المستوردة؟",
+  "ttsClearDraft": "مسح المسودة",
+  "ttsClearDraftConfirm": "سيتم مسح العنوان ونص التحويل وتعليمات الصوت وقيم المعلمات المخصصة. لن تُحذف الملفات الصوتية المحفوظة.",
+  "ttsRemoveImportedFile": "إزالة الملف",
+  "ttsKeepCurrentText": "يتم الإبقاء على النص الحالي",
+  "ttsReplaceAfterPicking": "سيتم طلب التأكيد بعد اختيار الملفات",
+  "ttsImportTextDescription": "اختيار ملف نصي واحد أو أكثر",
+  "ttsPasteTextDescription": "إضافة نص الحافظة إلى نهاية النص",
+  "ttsTextImportUnsupportedFile": "نوع الملف غير مدعوم. اختر ملف TXT أو Markdown.",
+  "ttsTextImportEmpty": "الملف النصي فارغ.",
+  "ttsTextImportInvalidEncoding": "تعذر قراءة الملف بترميز UTF-8 صالح.",
+  "ttsTextImportTooLarge": "الملف أو مجموعة الملفات أكبر من الحد الأقصى البالغ 10 ميغابايت.",
+  "ttsTextImportReadError": "تعذر قراءة الملف. حاول اختيار ملف آخر.",
   "ttsSynthesisConfig": "إعدادات التحويل",
   "ttsVoiceAndSoundHelp": "ضبط الصوت وخصائصه",
   "ttsProviderSettingsLead": "في ",
@@ -5216,6 +5228,8 @@
   "platformTutorialPageTitle": "أدلة الأنظمة الأساسية",
   "browserRecoveryOpenPage": "فتح صفحة الاستعادة",
   "galleryUnsupportedPreview": "المعاينة غير مدعومة لملفات .{format}",
+  "errorOperationFailed": "تعذّر إكمال العملية.",
+  "errorOperationFailedTryAgain": "تعذّر إكمال العملية. يُرجى المحاولة مرة أخرى.",
   "galleryCameraFailed": "تعذّر التقاط صورة: {error}",
   "galleryPhotoSaved": "تم حفظ الصورة",
   "galleryUnsupportedImportFormat": "تم تخطي تنسيق غير مدعوم: {format}",
@@ -5842,6 +5856,27 @@
       }
     }
   },
+  "notificationGroupSummary": "{typeLabel}: اكتمل {completedCount}، فشل {failedCount}",
+  "@notificationGroupSummary": {
+    "placeholders": {
+      "typeLabel": {
+        "type": "String"
+      },
+      "completedCount": {
+        "type": "int"
+      },
+      "failedCount": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationSystemTypeTask": "مهمة",
+  "notificationSystemTypeSynthesis": "تحويل إلى كلام",
+  "notificationSystemTypeDownload": "تنزيل",
+  "notificationSystemTypeFlow": "تدفق",
+  "notificationSystemTypeConversation": "محادثة",
+  "notificationSystemTypeUnknown": "مهمة",
+  "notificationTaskFlowInterrupted": "توقف هذا التدفق ويلزم استرداده يدويًا.",
   "notificationUnknownError": "خطأ غير معروف",
   "desktopTrayTooltip": "يعمل Stroom في الخلفية",
   "desktopTrayOpen": "فتح Stroom",
@@ -7505,6 +7540,129 @@
   "mermaidWorkspaceCommand": "أمر",
   "mermaidWorkspaceProcessor": "معالج",
   "mermaidWorkspaceReadmodel": "نموذج القراءة",
+  "systemNotificationsTitle": "إشعارات النظام",
+  "systemNotificationsDescription": "استخدم إشعارات النظام عندما يكون Stroom في الخلفية أو عند إيقاف الإشعارات داخل التطبيق.",
+  "notificationInboxHeading": "إشعارات غير مقروءة",
+  "notificationInboxRead": "تمت القراءة",
+  "notificationInboxReadAll": "تحديد الكل كمقروء",
+  "notificationInboxOpenTask": "فتح المهمة",
+  "notificationConversationReplySuccess": "ردّ المساعد",
+  "notificationConversationReplyFailed": "فشل الرد",
+  "notificationInboxOpenConversation": "فتح المحادثة",
+  "notificationInboxOpenResult": "فتح النتيجة",
+  "notificationInboxPreview": "معاينة الإشعار",
+  "notificationInboxNewItems": "إشعارات جديدة",
+  "notificationSettingsInAppSection": "إشعارات داخل التطبيق",
+  "notificationSettingsInAppTitle": "عرض تحديثات المهام في Stroom",
+  "notificationSettingsInAppDescription": "عرض تحديثات المهام داخل التطبيق كجزيرة وفقاعة عائمة وقائمة غير مقروءة.",
+  "notificationReadArchiveTitle": "سجل الإشعارات المقروءة",
+  "notificationReadArchiveEmpty": "لا توجد إشعارات مقروءة بعد.",
+  "notificationReadArchiveClear": "مسح السجل",
+  "notificationReadArchiveClearTitle": "هل تريد مسح سجل الإشعارات المقروءة؟",
+  "notificationReadArchiveClearMessage": "سيؤدي ذلك إلى حذف جميع سجلات الإشعارات المقروءة المحفوظة.",
+  "notificationReadArchiveCancel": "إلغاء",
+  "notificationReadArchiveTask": "مهمة",
+  "notificationReadArchiveSynthesis": "توليف",
+  "notificationReadArchiveCatCatch": "CatCatch",
+  "notificationReadArchiveTaskFlow": "تدفق المهام",
+  "notificationReadArchiveConversation": "محادثة",
+  "notificationReadArchiveUnknown": "إشعار",
+  "notificationReadArchiveSucceeded": "نجاح",
+  "notificationReadArchiveFailed": "فشل",
+  "notificationReadArchiveOpen": "فتح",
+  "notificationReadArchiveOpenUnavailable": "هذا الإشعار لم يعد متاحًا.",
+  "notificationReadArchiveSavedCount": "عدد الإشعارات المحفوظة: {count}",
+  "@notificationReadArchiveSavedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationReadArchiveClearFailed": "تعذّر مسح سجل الإشعارات المقروءة. يُرجى المحاولة مرة أخرى.",
+  "notificationActiveTaskCount": "{count} مهام نشطة",
+  "@notificationActiveTaskCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "assistantMarketLocalTemplates": "قوالب محلية",
+  "assistantImportCurrentSkills": "المهارات الحالية",
+  "assistantImportNewSkills": "المهارات الجديدة",
+  "assistantImportNoSkills": "لا توجد مهارات",
+  "chatAttachmentTrayExpand": "توسيع المرفقات",
+  "chatAttachmentTrayCollapse": "طي المرفقات",
+  "chatAttachmentTrayImageCount": "{count, plural, zero{لا صور} one{صورة واحدة} two{صورتان} few{{count} صور} many{{count} صورة} other{{count} صورة}}",
+  "chatAttachmentTrayVideoCount": "{count, plural, zero{لا فيديوهات} one{فيديو واحد} two{فيديوهان} few{{count} فيديوهات} many{{count} فيديو} other{{count} فيديو}}",
+  "chatAttachmentTrayAudioCount": "{count, plural, zero{لا ملفات صوتية} one{ملف صوتي واحد} two{ملفان صوتيان} few{{count} ملفات صوتية} many{{count} ملف صوتي} other{{count} ملف صوتي}}",
+  "chatAttachmentTrayFileCount": "{count, plural, zero{لا ملفات} one{ملف واحد} two{ملفان} few{{count} ملفات} many{{count} ملف} other{{count} ملف}}",
+  "chatAttachmentTraySelected": "المرفقات المحددة · {count}",
+  "chatAttachmentDetails": "تفاصيل المرفق",
+  "chatSelectText": "تحديد النص",
+  "chatToolRead": "قراءة",
+  "chatToolWrite": "كتابة",
+  "chatToolRun": "تشغيل",
+  "chatToolFetch": "جلب",
+  "chatToolUpdateTasks": "تحديث المهام",
+  "chatToolViewTasks": "عرض المهام",
+  "chatTurnSteps": "الخطوات {count}",
+  "@chatTurnSteps": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatTurnTokens": "{count, plural, =1{{value} رمز} other{{value} رموز}}",
+  "@chatTurnTokens": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "chatTurnToolCalls": "استدعاءات الأدوات {count}",
+  "@chatTurnToolCalls": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatTurnMessages": "الرسائل {count}",
+  "@chatTurnMessages": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatTurnThoughts": "الأفكار {count}",
+  "@chatTurnThoughts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatFavorites": "المفضلة",
+  "chatNoFavorites": "لا توجد مفضلات بعد. أضف نجمة بجوار نموذج لإضافته هنا.",
+  "chatAllProviders": "كل المزوّدين",
+  "chatAssistants": "المساعدون",
+  "chatTopics": "المواضيع",
+  "chatManageTopics": "إدارة المواضيع",
+  "chatAddMenu": "المرفقات والإعدادات",
+  "chatTopicsPinned": "المثبّتة",
+  "chatTopicsToday": "اليوم",
+  "chatTopicsYesterday": "أمس",
+  "chatAssistantRail": "الشريط الجانبي للمساعدين",
+  "chatAssistantNames": "أسماء المساعدين",
+  "chatDraftUnavailable": "المحادثة غير متاحة. انسخ النص قبل الإغلاق.",
   "chatSkills": "المهارات",
   "chatSkillsClear": "مسح المهارات المحددة",
   "skillPickerTitle": "اختر المهارات",

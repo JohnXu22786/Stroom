@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
@@ -185,6 +186,37 @@ void main() {
     expect(result.width / result.height, 4 / 3);
   });
 
+  test('native 4:3 preserves edges and a narrower preview bounds the crop', () {
+    final photo = image.Image(width: 160, height: 120);
+    for (final pixel in photo) {
+      if (pixel.x == 0 || pixel.x == 159 || pixel.y == 0 || pixel.y == 119) {
+        pixel.setRgb(255, 0, 0);
+      }
+    }
+    image.Image frame(int w, int h) => image.decodeImage(
+          applyInlineCameraFrame(
+            image.encodePng(photo),
+            targetAspectRatio: 4 / 3,
+            previewAspectWidth: w,
+            previewAspectHeight: h,
+          ),
+        )!;
+    final jpeg = image.encodeJpg(photo, quality: 85);
+    expect(applyInlineCameraFrame(jpeg, targetAspectRatio: 4 / 3), same(jpeg));
+    final native = frame(1280, 960);
+    expect((native.width, native.height), (160, 120));
+    for (final x in [0, 159]) {
+      for (final y in [0, 119]) {
+        expect(native.getPixel(x, y).r, 255);
+      }
+    }
+    // 160 * 101 / 180 is just below 90. Rounding the intermediate
+    // crop up would include pixels beyond the preview field.
+    final limited = frame(180, 101);
+    expect((limited.width, limited.height), (116, 87));
+    expect(limited.getPixel(0, 0).r, 0);
+  });
+
   test('marked 16:9 preview geometry survives a high megapixel still', () {
     final still = image.Image(width: 4032, height: 3024);
     for (final pixel in still) {
@@ -364,11 +396,38 @@ void main() {
     }
   });
 
+  test('review compensates for crop magnification without upscaling', () {
+    expect(
+      cameraDecodeEdge(1000, const Size(4000, 3000), const Size(2000, 1500)),
+      2000,
+    );
+    expect(
+      cameraDecodeEdge(1000, const Size(4000, 3000), const Size(1000, 750)),
+      2048,
+    );
+    expect(
+      cameraDecodeEdge(1000, const Size(400, 300), const Size(100, 75)),
+      400,
+    );
+  });
+
   testWidgets('pending still shows the same preview corners', (tester) async {
     for (final portrait in [true, false]) {
       final upright = _markedPhoto(portrait);
       final boundary = GlobalKey();
-      final size = portrait ? const Size(90, 120) : const Size(120, 90);
+      final size = portrait ? const Size(90, 120) : const Size(116, 87);
+      final preview = portrait ? const Size(9, 16) : const Size(180, 101);
+      if (!portrait) {
+        for (final pixel in upright) {
+          if (pixel.x == 22 ||
+              pixel.x == 137 ||
+              pixel.y == 16 ||
+              pixel.y == 102) {
+            pixel.setRgb(255, 0, 0);
+          }
+        }
+      }
+      final bytes = image.encodePng(image.copyRotate(upright, angle: 90));
       await tester.pumpWidget(
         MaterialApp(
           theme: portrait ? ThemeData.dark() : ThemeData.light(),
@@ -379,8 +438,8 @@ void main() {
                 size: size,
                 child: InlineCameraPendingStill(
                   targetAspectRatio: size.aspectRatio,
-                  bytes: image.encodePng(image.copyRotate(upright, angle: 90)),
-                  previewSize: portrait ? const Size(9, 16) : const Size(16, 9),
+                  bytes: bytes,
+                  previewSize: preview,
                   mirror: true,
                   sensorTurns: 3,
                 ),
@@ -391,8 +450,11 @@ void main() {
       );
       final pendingImage = tester.widget<Image>(find.byType(Image));
       final resizedImage = pendingImage.image as ResizeImage;
-      expect(resizedImage.width, 720);
-      expect(resizedImage.height, 1280);
+      expect(
+        resizedImage.width,
+        (size.longestSide * tester.view.devicePixelRatio).ceil(),
+      );
+      expect(resizedImage.height, resizedImage.width);
       expect(resizedImage.policy, ResizeImagePolicy.fit);
       await tester.runAsync(() async {
         await precacheImage(
@@ -415,6 +477,23 @@ void main() {
         );
       });
       expect(_corners(pixels!), [100, 40, 220, 160]);
+
+      final saved = image.decodeImage(
+        applyInlineCameraFrame(
+          bytes,
+          targetAspectRatio: size.aspectRatio,
+          previewAspectWidth: preview.width.toInt(),
+          previewAspectHeight: preview.height.toInt(),
+          mirrorHorizontally: true,
+          sensorTurns: 3,
+        ),
+      )!;
+      expect((saved.width, saved.height), (size.width, size.height));
+      for (final x in [0, saved.width ~/ 2, saved.width - 1]) {
+        for (final y in [0, saved.height ~/ 2, saved.height - 1]) {
+          expect(pixels.getPixel(x, y).r, closeTo(saved.getPixel(x, y).r, 1));
+        }
+      }
 
       // Gallery and OCR can rotate the viewport before processing finishes.
       final pending = tester.widget<InlineCameraPendingStill>(
@@ -547,6 +626,51 @@ void main() {
     },
   );
 
+  testWidgets('rapid shutter taps take one photo per retake', (tester) async {
+    final session = _FakeCameraSession();
+    final origin = GlobalKey();
+    final destination = GlobalKey();
+    Future<XFile?>? capture;
+    await tester.pumpWidget(
+      _cameraHarness(
+        originKey: origin,
+        destinationKey: destination,
+        onOpen: (context) {
+          capture = pickPhotoWithStroomCamera(
+            context,
+            systemPicker: () async => null,
+            originKey: origin,
+            captureDestinationKey: destination,
+            testCameraSessions: () async => [session],
+            testPlatform: TargetPlatform.android,
+          );
+        },
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('open-camera')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1));
+    await tester.pump(const Duration(milliseconds: 400));
+    final shutter = find.byKey(const ValueKey('inline-camera-shutter'));
+    final retake = find.byKey(const ValueKey('inline-camera-retake'));
+    for (var shot = 1; shot <= 2; shot++) {
+      await tester.tap(shutter);
+      await tester.tap(shutter);
+      await tester.pump();
+      await _pumpUntilFound(tester, retake);
+      expect(session.captureCalls, shot);
+      await tester.tap(retake);
+      await tester.pump();
+      expect(shutter, findsOneWidget);
+      expect(find.byKey(const ValueKey('inline-camera-confirm')), findsNothing);
+    }
+    expect(session.initializeCalls, 1);
+    Navigator.of(origin.currentContext!).pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(await capture, isNull);
+  });
+
   testWidgets(
     'large still keeps full output dimensions after bounded review decode',
     (tester) async {
@@ -595,13 +719,28 @@ void main() {
 
       expect(session.initializeCalls, 1);
       expect(session.captureCalls, 1);
+      final cameraSize = tester.getSize(find.byType(InlineCameraCapture));
       final reviewImage = tester.widget<Image>(
         find.byType(Image).hitTestable().first,
       );
       final resizedProvider = reviewImage.image as ResizeImage;
-      expect(resizedProvider.width, 720);
-      expect(resizedProvider.height, 1280);
+      expect(resizedProvider.width, cameraSize.longestSide.ceil());
+      expect(resizedProvider.height, resizedProvider.width);
       expect(resizedProvider.policy, ResizeImagePolicy.fit);
+
+      tester.view.physicalSize = const Size(800, 1800);
+      tester.view.devicePixelRatio = 2;
+      await tester.pump();
+      ui.Image? displayed() =>
+          tester.widget<RawImage>(find.byType(RawImage).first).image;
+      final firstWidth = displayed()!.width;
+      for (var i = 0; i < 40 && displayed()!.width == firstWidth; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+      }
+      expect(displayed()!.width, greaterThan(firstWidth));
 
       tester
           .widget<IconButton>(
@@ -683,6 +822,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.auto_awesome));
     await tester.pump();
+    expect(
+      find.byKey(const ValueKey('camera-editor-preparing')),
+      findsOneWidget,
+    );
     await _pumpUntilEnabled(tester, confirm);
     expect(editorSize, const Size(160, 120));
     final expected = image.copyRotate(
@@ -768,6 +911,7 @@ void main() {
 
   testWidgets('quick crop changes the confirmed photo bytes', (tester) async {
     final capture = (await openQuickActions(tester)).capture;
+    final originalProvider = tester.widget<Image>(find.byType(Image)).image;
     await tester.tap(find.byKey(const ValueKey('inline-camera-quick-crop')));
     await tester.pump();
     expect(
@@ -826,6 +970,7 @@ void main() {
     expect(cropCommitFrame, findsOneWidget);
     await tester.pumpAndSettle();
     expect(cropCommitFrame, findsNothing);
+    expect(tester.widget<Image>(find.byType(Image)).image, originalProvider);
     await _pumpUntilMissing(
       tester,
       find.byKey(const ValueKey('inline-camera-crop-cancel')),
@@ -951,7 +1096,7 @@ void main() {
     );
   });
 
-  testWidgets('anchored camera dismisses when the window rotates', (
+  testWidgets('anchored camera resizes across folds and rotation', (
     tester,
   ) async {
     final originKey = GlobalKey();
@@ -986,10 +1131,32 @@ void main() {
       findsOneWidget,
     );
 
-    tester.view.physicalSize = const Size(844, 390);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-
+    final surface = find.byKey(const ValueKey('inline-camera-overlay-surface'));
+    for (final (size, width) in [
+      (const Size(390, 844), 366.0),
+      (const Size(400, 1000), 376.0),
+      (const Size(450, 1000), 418.0),
+      (const Size(500, 1000), 460.0),
+      (const Size(600, 1000), 504.0),
+      (const Size(700, 1000), 546.0),
+      (const Size(800, 1000), 600.0),
+      (const Size(820, 1000), 615.0),
+      (const Size(900, 1000), 640.0),
+      (const Size(844, 390), 366 * 4 / 3),
+    ]) {
+      tester.view.physicalSize = size;
+      await tester.pumpAndSettle();
+      final rect = tester.getRect(surface);
+      expect(rect.width, closeTo(width, .001));
+      expect(rect.center.dx, closeTo(size.width / 2, .001));
+      expect(rect.bottom, closeTo(size.height - 12, .001));
+      expect(
+        rect.size.aspectRatio,
+        closeTo(size.width > size.height ? 4 / 3 : .75, .001),
+      );
+    }
+    await tester.tap(find.byKey(const ValueKey('inline-camera-back')));
+    await tester.pumpAndSettle();
     expect(await capture, isNull);
     expect(
       find.byKey(const ValueKey('inline-camera-overlay-surface')),

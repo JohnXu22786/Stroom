@@ -18,7 +18,7 @@ class _PendingUpdateNotifier extends UpdateNotifier {
   final Completer<void> check = Completer<void>();
 
   @override
-  Future<void> checkForUpdate({bool silent = false}) async {
+  Future<void> checkForUpdate({bool silent = false, bool manual = true}) async {
     state = state.copyWith(isChecking: true);
     await check.future;
     state = result;
@@ -26,6 +26,51 @@ class _PendingUpdateNotifier extends UpdateNotifier {
 }
 
 void main() {
+  testWidgets(
+    'update-check feedback is dismissed when its route is removed',
+    (tester) async {
+      final locale = const Locale('fr', 'FR');
+      final l10n = appLocalizationsForLocale(locale);
+      final notifier = _PendingUpdateNotifier(const UpdateState());
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            updateProvider.overrideWith((ref) => notifier),
+          ],
+          child: MaterialApp(
+            locale: locale,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: const StartupDataSafetyBlockPage(
+              block: StartupBlock(
+                reason: StartupBlockReason.dataVersionAhead,
+                message: 'Local safety fixture',
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.byType(OutlinedButton).first);
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(find.text(l10n.startupSafetyCheckingUpdates), findsOneWidget);
+
+      Navigator.of(tester.element(find.byType(StartupDataSafetyBlockPage)))
+          .pushReplacement<void, void>(
+        MaterialPageRoute<void>(builder: (_) => const SizedBox.shrink()),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(StartupDataSafetyBlockPage), findsNothing);
+      expect(find.text(l10n.startupSafetyCheckingUpdates), findsNothing);
+
+      notifier.check.complete();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text(l10n.startupSafetyCheckingUpdates), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets(
     'narrow scaled update-check feedback stays readable through completion',
     (tester) async {
@@ -67,6 +112,8 @@ void main() {
         await tester.tap(find.byType(OutlinedButton).first);
         await tester.pump(const Duration(milliseconds: 350));
         expect(find.text(l10n.startupSafetyCheckingUpdates), findsOneWidget);
+        await tester.pump(const Duration(seconds: 3));
+        expect(find.text(l10n.startupSafetyCheckingUpdates), findsOneWidget);
         expect(find.byType(CircularProgressIndicator), findsWidgets);
         expect(tester.takeException(), isNull);
         return notifier;
@@ -77,13 +124,25 @@ void main() {
       );
       failureNotifier.check.complete();
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('Local update service error'), findsOneWidget);
+      for (var frame = 0;
+          frame < 20 &&
+              find.text(l10n.aboutUpdateCheckFailed).evaluate().isEmpty;
+          frame++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(find.text(l10n.aboutUpdateCheckFailed), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       await tester.pumpWidget(const SizedBox.shrink());
       final upToDateNotifier = await startCheck(const UpdateState());
       upToDateNotifier.check.complete();
       await tester.pump(const Duration(milliseconds: 500));
+      for (var frame = 0;
+          frame < 20 &&
+              find.text(l10n.startupSafetyUpToDate).evaluate().isEmpty;
+          frame++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
       expect(find.text(l10n.startupSafetyUpToDate), findsOneWidget);
       expect(tester.takeException(), isNull);
 
@@ -94,6 +153,15 @@ void main() {
       updateNotifier.check.complete();
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.byType(UpdateDialog), findsOneWidget);
+      for (var frame = 0;
+          frame < 20 &&
+              find
+                  .text(l10n.startupSafetyCheckingUpdates)
+                  .evaluate()
+                  .isNotEmpty;
+          frame++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
       expect(find.text(l10n.startupSafetyCheckingUpdates), findsNothing);
       expect(tester.takeException(), isNull);
     },

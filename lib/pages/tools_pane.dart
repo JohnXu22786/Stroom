@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import '../l10n/app_localizations.dart';
 import '../providers/provider_config.dart';
@@ -40,10 +41,10 @@ class _ToolsPaneState extends ConsumerState<ToolsPane> {
           );
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context)!.taskFlowUiSaveFailed),
-        ),
+      StroomFeedback.showText(
+        context,
+        AppLocalizations.of(context)!.taskFlowUiSaveFailed,
+        kind: IslandFeedbackKind.error,
       );
     }
   }

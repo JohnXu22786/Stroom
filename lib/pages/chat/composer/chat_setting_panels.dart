@@ -1397,11 +1397,7 @@ void showReasoningPanel({
                                             final currentValue =
                                                 localSelections[effortParam
                                                         .paramName] ??
-                                                    (effortParam
-                                                            .options.isNotEmpty
-                                                        ? effortParam
-                                                            .options.first
-                                                        : '');
+                                                    '';
                                             final isSelected =
                                                 currentValue == option;
                                             return _OptionChip(

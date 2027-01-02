@@ -7,17 +7,21 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show listEquals, setEquals;
 import 'package:stroom/l10n/app_localizations.dart';
+import 'package:stroom/feedback/stroom_feedback.dart';
 import 'package:stroom/widgets/stroom_menu_style.dart';
+import 'package:stroom/widgets/island_feedback.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/assistant.dart';
 import '../providers/assistant_provider.dart';
 import '../providers/chat_manager_provider.dart';
 import '../providers/provider_config.dart';
-import '../services/chat_adapter.dart' show resolveModelRef;
+import '../services/chat_adapter.dart' show AvailableModel, resolveModelRef;
+import '../services/llm_parameter_resolution.dart' show resolveLlmParameter;
 import '../services/capability_permissions.dart';
 import '../services/skill_library.dart';
 import '../widgets/code_editor_field.dart';
+import '../widgets/drag_sort_area.dart';
 import 'assistant/assistant_defaults_tab.dart';
 import 'assistant/assistant_shared.dart';
 import 'capabilities_page.dart';
@@ -226,18 +230,25 @@ Future<void> showCreateAssistantDialog(
     seed: initialSettings.seed,
     enableSeed: initialSettings.enableSeed,
     customParameters: List.from(initialSettings.customParameters),
+    reasoningParams:
+        initialSettings.reasoningParams.map((p) => p.copy()).toList(),
+    inheritedReasoningParams: <ReasoningParam>[],
+    inheritedParameterDefaults: <String, Map<String, dynamic>>{},
+    llmParamOverrides: <String, Map<String, dynamic>>{},
   );
   final seedController = TextEditingController(
-    text: params.seed?.toString() ?? '',
+    text: params.seedText,
   );
 
   AssistantSettings makeSettings() => initialSettings.copyWith(
         temperature: params.temperature,
-        enableTemperature: params.enableTemperature,
+        enableTemperature:
+            params.llmParamOverrides['temperature']?['enabled'] == true,
         topP: params.topP,
-        enableTopP: params.enableTopP,
+        enableTopP: params.llmParamOverrides['top_p']?['enabled'] == true,
         maxTokens: params.maxTokens,
-        enableMaxTokens: params.enableMaxTokens,
+        enableMaxTokens:
+            params.llmParamOverrides['max_tokens']?['enabled'] == true,
         maxToolCalls: params.maxToolCalls,
         enableMaxToolCalls: params.enableMaxToolCalls,
         maxToolOutputChars: params.maxToolOutputChars,
@@ -245,13 +256,17 @@ Future<void> showCreateAssistantDialog(
         streamOutput: params.streamOutput,
         enableWebSearch: params.enableWebSearch,
         frequencyPenalty: params.frequencyPenalty,
-        enableFrequencyPenalty: params.enableFrequencyPenalty,
+        enableFrequencyPenalty:
+            params.llmParamOverrides['frequency_penalty']?['enabled'] == true,
         presencePenalty: params.presencePenalty,
-        enablePresencePenalty: params.enablePresencePenalty,
+        enablePresencePenalty:
+            params.llmParamOverrides['presence_penalty']?['enabled'] == true,
         seed: int.tryParse(seedController.text.trim()),
         clearSeed: seedController.text.trim().isEmpty,
-        enableSeed: params.enableSeed,
+        enableSeed: params.llmParamOverrides['seed']?['enabled'] == true,
         customParameters: params.customParameters,
+        reasoningParams: params.reasoningParams,
+        llmParamOverrides: params.llmParamOverrides,
       );
 
   void disposeControllers() {
@@ -286,6 +301,7 @@ Future<void> showCreateAssistantDialog(
           var draftModelName = defaultModelName;
           var draftModelId = defaultModelId;
           var draftProviderName = defaultProviderName;
+          AvailableModel? draftModel;
           var draftToolNames = defaultToolNames == null
               ? null
               : Set<String>.from(defaultToolNames!);
@@ -320,6 +336,7 @@ Future<void> showCreateAssistantDialog(
                       draftModelName = model?.displayName;
                       draftModelId = model?.modelId;
                       draftProviderName = model?.providerName;
+                      draftModel = model;
                       draftModelEngaged = true;
                     }),
                     onDefaultToolsChanged: (next) => setDefaultsState(() {
@@ -355,6 +372,13 @@ Future<void> showCreateAssistantDialog(
                         params.maxToolOutputChars = draftMaxToolOutputChars;
                         params.enableMaxToolOutputChars =
                             draftEnableMaxToolOutputChars;
+                        if (draftModelEngaged) {
+                          params.inheritedReasoningParams =
+                              _assistantInheritedReasoning(ref, draftModel);
+                          params.inheritedParameterDefaults =
+                              _assistantInheritedParams(ref, draftModel);
+                          seedController.text = params.seedText;
+                        }
                       });
                       Navigator.pop(dialogContext);
                     },
@@ -505,11 +529,10 @@ Future<void> showCreateAssistantDialog(
                     if (!ctx.mounted) return;
                     if (!saved) {
                       setDlgState(() => isSaving = false);
-                      ScaffoldMessenger.of(ctx).showSnackBar(
-                        SnackBar(
-                            content: Text(
-                          AppLocalizations.of(ctx)!.batchDlgSaveFailed(''),
-                        )),
+                      StroomFeedback.showText(
+                        ctx,
+                        AppLocalizations.of(ctx)!.batchDlgSaveFailed(''),
+                        kind: IslandFeedbackKind.error,
                       );
                       return;
                     }

@@ -14,7 +14,9 @@ import 'package:stroom/catcatch/models/media_resource.dart';
 import 'package:stroom/catcatch/models/catcatch_task.dart';
 import 'package:stroom/catcatch/providers/catcatch_provider.dart';
 import 'package:stroom/services/background_service.dart';
+import 'package:stroom/services/notification_service.dart';
 import 'package:stroom/services/storage_service.dart';
+import 'package:stroom/task_flow/services/flow_temporary_artifact_storage.dart';
 
 class _TestDocuments extends PathProviderPlatform {
   _TestDocuments(this.path);
@@ -122,6 +124,8 @@ class _CleanupCatCatchNotifier extends CatCatchNotifier {
   bool holdRetryExecutions = false;
   bool holdTaskExecutions = false;
   Object? taskExecutionError;
+  bool completeTaskExecutions = false;
+  int? failAtExecutorStart;
   Object? retryExecutionError;
   final retryCancelTokens = <CancelToken>[];
   final retryReleases = <Completer<void>>[];
@@ -169,7 +173,16 @@ class _CleanupCatCatchNotifier extends CatCatchNotifier {
         if (!completion.isCompleted) completion.complete();
       }
     }
-    if (taskExecutionError != null) throw taskExecutionError!;
+    if (taskExecutionError != null || executorStarts == failAtExecutorStart) {
+      throw taskExecutionError ?? StateError('configured task failure');
+    }
+    if (completeTaskExecutions) {
+      onUpdate(task.copyWith(
+        status: TaskStatus.completed,
+        downloadedFilePath: '/tmp/${task.id}.mp4',
+      ));
+      return 'downloaded';
+    }
     return null;
   }
 
@@ -326,6 +339,156 @@ void main() {
           status: TaskStatus.paused,
           createdAt: DateTime(2025, 1, 1),
         );
+
+    test('standalone terminal downloads notify once and owned rows stay silent',
+        () async {
+      SharedPreferences.setMockInitialValues({
+        'notifications_enabled': true,
+        'in_app_notifications_enabled': true,
+      });
+      final service = NotificationService();
+      final events = <NotificationPayload>[];
+      final standaloneEvents = Completer<void>();
+      service.onNotificationEvent = (payload, _) {
+        events.add(payload);
+        if (events.length == 2 && !standaloneEvents.isCompleted) {
+          standaloneEvents.complete();
+        }
+        return NotificationEventResult.stored;
+      };
+
+      try {
+        notifier.addTask(
+          'https://example.com/standalone.mp4',
+          30,
+          taskId: 'standalone-download',
+        );
+        await notifier.executorStarted.future.timeout(
+          const Duration(seconds: 2),
+        );
+        final single = notifier.lastExecutedTask!;
+        notifier.lastTaskUpdate!(single.copyWith(
+          status: TaskStatus.completed,
+          downloadedFilePath: '/tmp/standalone.mp4',
+        ));
+
+        notifier.taskExecutionError = StateError('final download failure');
+        notifier.addTask(
+          'https://example.com/failed.mp4',
+          30,
+          taskId: 'standalone-download-failed',
+        );
+        await notifier.secondExecutorStarted.future.timeout(
+          const Duration(seconds: 2),
+        );
+        await standaloneEvents.future.timeout(const Duration(seconds: 2));
+
+        notifier.taskExecutionError = null;
+        notifier.addTask(
+          'https://example.com/flow.mp4',
+          30,
+          taskId: 'flow-download',
+          flowExecutionId: 'flow-1',
+        );
+        final flowDeadline = DateTime.now().add(const Duration(seconds: 2));
+        while (notifier.executorStarts < 3 &&
+            DateTime.now().isBefore(flowDeadline)) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+        final flowTask = notifier.lastExecutedTask!;
+        expect(
+          flowTask.metadata[flowTaskExecutionIdKey],
+          'flow-1',
+          reason: 'non-temporary flow downloads retain their owner',
+        );
+        notifier.lastTaskUpdate!(flowTask.copyWith(
+          status: TaskStatus.failed,
+          error: 'Task Flow child failed',
+        ));
+
+        notifier.taskExecutionError = null;
+        notifier.completeTaskExecutions = true;
+        notifier.failAtExecutorStart = notifier.executorStarts + 2;
+        final groupId = await notifier.addTaskGroup([
+          (
+            url: 'https://example.com/group-child-a.mp4',
+            expectedDurationSec: 30
+          ),
+          (
+            url: 'https://example.com/group-child-b.mp4',
+            expectedDurationSec: 30
+          ),
+        ]);
+        final groupDeadline = DateTime.now().add(const Duration(seconds: 2));
+        while (notifier.executorStarts < 4 &&
+            DateTime.now().isBefore(groupDeadline)) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+        final groupNotificationDeadline =
+            DateTime.now().add(const Duration(seconds: 2));
+        while (events.length < 3 &&
+            DateTime.now().isBefore(groupNotificationDeadline)) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+
+        expect(events.map((event) => event.targetId), [
+          'standalone-download',
+          'standalone-download-failed',
+          groupId,
+        ]);
+        expect(events.map((event) => event.source),
+            everyElement(NotificationSource.catCatch));
+        expect(events.map((event) => event.success), [true, false, false]);
+        expect(events.last.title, contains('1 completed, 1 failed'));
+      } finally {
+        service.onNotificationEvent = null;
+        SharedPreferences.setMockInitialValues({});
+      }
+    });
+
+    test('group notification reports every child outcome', () async {
+      SharedPreferences.setMockInitialValues({
+        'notifications_enabled': true,
+        'in_app_notifications_enabled': true,
+      });
+      final service = NotificationService();
+      final groupEvent = Completer<NotificationPayload>();
+      service.onNotificationEvent = (payload, _) {
+        if (payload.source == NotificationSource.catCatch &&
+            !groupEvent.isCompleted) {
+          groupEvent.complete(payload);
+        }
+        return NotificationEventResult.stored;
+      };
+
+      try {
+        notifier.completeTaskExecutions = true;
+        notifier.failAtExecutorStart = 2;
+        final groupId = await notifier.addTaskGroup(
+          List.generate(
+            30,
+            (index) => (
+              url: 'https://example.com/group-child-$index.mp4',
+              expectedDurationSec: 30,
+            ),
+          ),
+        );
+
+        final payload = await groupEvent.future.timeout(
+          const Duration(seconds: 5),
+        );
+
+        expect(payload.success, isFalse);
+        expect(payload.targetId, groupId);
+        expect(payload.completedCount, 29);
+        expect(payload.failedCount, 1);
+      } finally {
+        // The summary arrives before the last group snapshots reach disk.
+        await notifier.waitForTaskSnapshotWritesForTesting();
+        service.onNotificationEvent = null;
+        SharedPreferences.setMockInitialValues({});
+      }
+    });
 
     test('batch media children inherit the latest selected parent snapshot',
         () async {

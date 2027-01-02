@@ -8,6 +8,7 @@ import 'package:stroom/providers/background_task_provider.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/providers/task_provider_shared.dart';
 import 'package:stroom/widgets/constrained_text.dart';
+import 'package:visibility_detector/visibility_detector.dart';
 
 Future<void> _pumpAtNarrowSize(
   WidgetTester tester,
@@ -41,6 +42,10 @@ Future<void> _pumpAtNarrowSize(
 }
 
 void main() {
+  setUpAll(() {
+    VisibilityDetectorController.instance.updateInterval = Duration.zero;
+  });
+
   testWidgets(
     'localized background error heading and details action stay in their row',
     (tester) async {

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:stroom/feedback/stroom_feedback.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/widgets/provider_surfaces/provider_surfaces.dart';
 
@@ -440,7 +441,7 @@ class _MediaProviderConfigEditorPageState
       // Keep the original snapshot intact for concurrent edit detection.
       if (widget.providerType == 'asr') ...{
         'chunking': 'silence',
-        'compression': 'flac',
+        'compression': 'auto',
         'fallbackMethod': 'all',
       },
       ...template.typeConfig,
@@ -459,7 +460,10 @@ class _MediaProviderConfigEditorPageState
     final host = _hostController.text.trim();
     final origin = _origin(host);
     if (origin == null) {
-      _showMessage(AppLocalizations.of(context)!.mediaProviderRequiredFields);
+      _showMessage(
+        AppLocalizations.of(context)!.mediaProviderRequiredFields,
+        kind: IslandFeedbackKind.warning,
+      );
       return false;
     }
     if (_approvedOrigin == origin) return true;
@@ -553,7 +557,10 @@ class _MediaProviderConfigEditorPageState
     if (_testing || _saving) return;
     if (_nameController.text.trim().isEmpty ||
         _hostController.text.trim().isEmpty) {
-      _showMessage(AppLocalizations.of(context)!.mediaProviderRequiredFields);
+      _showMessage(
+        AppLocalizations.of(context)!.mediaProviderRequiredFields,
+        kind: IslandFeedbackKind.warning,
+      );
       return;
     }
     if (!await _ensureDestinationApproved() || !mounted) return;
@@ -635,7 +642,10 @@ class _MediaProviderConfigEditorPageState
     if (_saving || _testing) return;
     if (_nameController.text.trim().isEmpty ||
         _hostController.text.trim().isEmpty) {
-      _showMessage(AppLocalizations.of(context)!.mediaProviderRequiredFields);
+      _showMessage(
+        AppLocalizations.of(context)!.mediaProviderRequiredFields,
+        kind: IslandFeedbackKind.warning,
+      );
       return;
     }
     if (!await _ensureDestinationApproved() || !mounted) return;
@@ -869,11 +879,12 @@ class _MediaProviderConfigEditorPageState
         false;
   }
 
-  void _showMessage(String message) {
+  void _showMessage(
+    String message, {
+    IslandFeedbackKind kind = IslandFeedbackKind.error,
+  }) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
-    );
+    StroomFeedback.showText(context, message, kind: kind);
   }
 
   String? _origin(String value) {

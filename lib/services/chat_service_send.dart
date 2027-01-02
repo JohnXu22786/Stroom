@@ -6,7 +6,7 @@ extension ChatServiceSendExt on ChatService {
     String userMessage, {
     required List<ChatMessage> history,
     bool reasoning = false,
-    String reasoningEffort = 'medium',
+    String reasoningEffort = '',
   }) async {
     final chunks = <String>[];
     await for (final chunk in sendStream(

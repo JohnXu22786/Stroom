@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:stroom/feedback/stroom_feedback.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 
 Future<void> copySource(BuildContext context, String text) async {
@@ -11,9 +12,12 @@ Future<void> copySource(BuildContext context, String text) async {
     error = l.codeCopyFailed(exception.toString());
   }
   if (!context.mounted) return;
-  ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
-      content: Text(error ?? l.chatCopied),
-      duration: Duration(seconds: error == null ? 1 : 3)));
+  StroomFeedback.showText(
+    context,
+    error ?? l.chatCopied,
+    kind: error == null ? IslandFeedbackKind.success : IslandFeedbackKind.error,
+    duration: Duration(seconds: error == null ? 1 : 3),
+  );
 }
 
 /// Rebuild for the destination surface; never reparent the inline render box.

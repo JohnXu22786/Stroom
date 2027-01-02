@@ -17,6 +17,7 @@ import '../services/llm_model_group_provider.dart';
 import '../services/llm_credential_store.dart';
 import '../services/provider_credential_resolution.dart';
 import '../services/provider_model_migration.dart';
+import '../services/operation_log.dart';
 
 export '../models/tts_models.dart';
 export '../models/mcp_provider_group.dart';

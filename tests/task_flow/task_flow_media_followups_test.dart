@@ -85,7 +85,6 @@ class _Manager extends ChatStreamManager {
   int starts = 0;
   @override
   Future<StreamResult> startStreaming({
-    String? selectedAccountId,
     required String text,
     required String convId,
     required List<ChatMessage> history,
@@ -104,6 +103,8 @@ class _Manager extends ChatStreamManager {
     Assistant? assistant,
     Map<String, String>? customParamValues,
     ProviderEntriesState? entriesStateOverride,
+    String? selectedAccountId,
+    bool userInitiated = false,
   }) async {
     starts++;
     sentHistory = history;
@@ -279,6 +280,18 @@ void main() {
         message.attachments.single.fileName, isNot(copy.uri.pathSegments.last));
   });
 
+  test('chat attachments recover readable names from legacy flow references',
+      () async {
+    final source = await File(
+            '${directory.path}/12345678-1234-1234-1234-123456789abc_My clip.mp4')
+        .writeAsBytes([0, 0, 0, 24, 102, 116, 121, 112]);
+    final message = await prepareFlowChatMessage(
+      FlowPayload.file(fileReference: source.path, type: IOType.video),
+      'legacy-name',
+    );
+    expect(message.attachments.single.fileName, 'My clip.mp4');
+  });
+
   test('app media names retain formats for chat attachment previews', () async {
     for (final (name, format, type, bytes) in [
       ('recording', 'mp3', IOType.audio, [0x49, 0x44, 0x33, 4, 0, 0]),
@@ -420,7 +433,9 @@ void main() {
       Uint8List.fromList([0x49, 0x44, 0x33, 4, 0, 0]),
     );
     final copy = File('${directory.path}/$storagePath');
-    expect(await chatOutputTitle(copy.path, fileName: 'meeting.mp3'),
+    expect(
+        await chatOutputTitle(copy.path,
+            fileName: 'meeting.mp3', isFileInput: true),
         '助手回复_meeting');
   });
 

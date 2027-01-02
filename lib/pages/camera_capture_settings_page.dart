@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import '../l10n/app_localizations.dart';
 import '../services/camera_capture_preferences.dart';
@@ -36,12 +37,10 @@ class _CameraCaptureSettingsPageState extends State<CameraCaptureSettingsPage> {
       if (mounted) setState(() => _mode = mode);
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!.cameraCaptureSaveFailed,
-            ),
-          ),
+        StroomFeedback.showText(
+          context,
+          AppLocalizations.of(context)!.cameraCaptureSaveFailed,
+          kind: IslandFeedbackKind.error,
         );
       }
     } finally {

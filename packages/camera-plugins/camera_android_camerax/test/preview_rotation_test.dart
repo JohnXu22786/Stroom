@@ -41,6 +41,9 @@ void main() {
   setUp(() {
     PigeonOverrides.pigeon_reset();
     GenericsPigeonOverrides.reset();
+    PigeonOverrides.cameraSize_new = CameraSize.pigeon_detached;
+    PigeonOverrides.resolutionStrategy_highestAvailableStrategy =
+        MockResolutionStrategy();
   });
 
   /// Sets up mock CameraSelector and mock ProcessCameraProvider used to
@@ -119,6 +122,7 @@ void main() {
     PigeonOverrides.imageCapture_new = ({
       int? targetRotation,
       CameraXFlashMode? flashMode,
+      dynamic cameraInfo,
       ResolutionSelector? resolutionSelector,
     }) =>
         MockImageCapture();

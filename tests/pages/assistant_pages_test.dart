@@ -6,8 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/l10n/app_localizations.dart';
-import 'package:stroom/providers/provider_config.dart';
-import 'provider_test_store.dart';
 import 'package:stroom/models/assistant.dart';
 import 'package:stroom/models/local_skill.dart';
 import 'package:stroom/models/built_in_prompts.dart';
@@ -22,6 +20,7 @@ import 'package:stroom/pages/assistant_selection_page.dart'
         showCreateAssistantDialog,
         showDeleteAssistantConfirmation;
 import 'package:stroom/providers/assistant_provider.dart';
+import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/services/capability_permissions.dart';
 import 'package:stroom/services/skill_library.dart';
 import 'package:stroom/services/intelligent_ui_skill.dart';
@@ -93,6 +92,11 @@ Widget _localizedAssistantDialogApp() => MaterialApp(
       supportedLocales: AppLocalizations.supportedLocales,
       home: const _AssistantDialogTestHarness(),
     );
+
+ProviderEntriesNotifier _loadedProviderEntries(
+  List<ProviderEntry> entries,
+) =>
+    ProviderEntriesNotifier()..state = ProviderEntriesState(entries: entries);
 
 BuiltInPrompt _firstLocalizedPrompt(WidgetTester tester) {
   final context = tester.element(find.byType(_AssistantDialogTestHarness));
@@ -2050,7 +2054,7 @@ void main() {
 
         expect(
           find.textContaining('Wenn aktiviert, haben Assistentenparameter'),
-          findsOneWidget,
+          findsNothing,
         );
         expect(find.text('Benutzerdefinierte Parameter'), findsOneWidget);
         expect(find.text(parameterName), findsOneWidget);
@@ -2769,9 +2773,38 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            providerEntriesProvider.overrideWith((ref) =>
-                ProviderEntriesNotifier(credentialStore: ProviderTestStore())
-                  ..load()),
+            providerEntriesProvider.overrideWith(
+              (ref) => _loadedProviderEntries([
+                ProviderEntry(
+                  id: 'test_llm',
+                  type: 'llm',
+                  name: 'LLM供应商',
+                  configs: [
+                    ProviderConfigItem(
+                      providerName: 'OpenAI',
+                      host: 'https://api.openai.com/v1',
+                      key: 'test-key',
+                      models: [
+                        ModelConfig(name: 'gpt-4o', modelId: 'gpt-4o'),
+                      ],
+                    ),
+                    ProviderConfigItem(
+                      providerName: 'OpenAI',
+                      host: 'https://api.openai.com/v1',
+                      key: 'test-key-2',
+                      // 与上面同显示名（gpt-4o | OpenAI）——必须去重。
+                      models: [
+                        ModelConfig(name: 'gpt-4o', modelId: 'gpt-4o'),
+                        ModelConfig(
+                          name: 'claude-3.5-sonnet',
+                          modelId: 'claude-3.5-sonnet',
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ]),
+            ),
             assistantProvider.overrideWith((ref) {
               final notifier = AssistantsNotifier();
               notifier.createAssistant(name: '助手编辑', prompt: 'P1');
@@ -2823,9 +2856,15 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            providerEntriesProvider.overrideWith((ref) =>
-                ProviderEntriesNotifier(credentialStore: ProviderTestStore())
-                  ..load()),
+            providerEntriesProvider.overrideWith(
+              (ref) => _loadedProviderEntries([
+                ProviderEntry(
+                  id: 'builtin_mcp',
+                  type: 'mcp',
+                  name: 'MCP供应商',
+                ),
+              ]),
+            ),
             assistantProvider.overrideWith((ref) {
               final notifier = AssistantsNotifier();
               final assistant = notifier.createAssistant(
@@ -2890,9 +2929,34 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            providerEntriesProvider.overrideWith((ref) =>
-                ProviderEntriesNotifier(credentialStore: ProviderTestStore())
-                  ..load()),
+            providerEntriesProvider.overrideWith(
+              (ref) => _loadedProviderEntries([
+                ProviderEntry(
+                  id: 'builtin_mcp',
+                  type: 'mcp',
+                  name: 'MCP供应商',
+                ),
+                ProviderEntry(
+                  id: 'test_llm',
+                  type: 'llm',
+                  name: 'LLM供应商',
+                  configs: [
+                    ProviderConfigItem(
+                      providerName: 'OpenAI',
+                      host: 'https://api.openai.com/v1',
+                      key: 'test-key',
+                      models: [
+                        ModelConfig(name: 'gpt-4o', modelId: 'gpt-4o'),
+                        ModelConfig(
+                          name: 'claude-3.5-sonnet',
+                          modelId: 'claude-3.5-sonnet',
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ]),
+            ),
             assistantProvider.overrideWith((ref) {
               final notifier = AssistantsNotifier();
               notifier.createAssistant(name: '助手编辑', prompt: 'P1');
@@ -2978,9 +3042,33 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            providerEntriesProvider.overrideWith((ref) =>
-                ProviderEntriesNotifier(credentialStore: ProviderTestStore())
-                  ..load()),
+            providerEntriesProvider.overrideWith(
+              (ref) => _loadedProviderEntries([
+                ProviderEntry(
+                  id: 'test_llm',
+                  type: 'llm',
+                  name: 'LLM供应商',
+                  configs: [
+                    ProviderConfigItem(
+                      providerName: 'OpenAI',
+                      host: 'https://api.openai.com/v1',
+                      key: 'test-key',
+                      models: [
+                        ModelConfig(name: 'gpt-4o', modelId: 'gpt-4o'),
+                        ModelConfig(
+                          name: 'claude-3.5-sonnet',
+                          modelId: 'claude-3.5-sonnet',
+                        ),
+                        ModelConfig(
+                          name: 'gemini-2.0-flash',
+                          modelId: 'gemini-2.0-flash',
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ]),
+            ),
             assistantProvider.overrideWith((ref) {
               final notifier = AssistantsNotifier();
               notifier.createAssistant(name: '助手编辑', prompt: 'P1');
@@ -3217,7 +3305,9 @@ void main() {
       expect(find.text('温度 (Temperature)'), findsNothing);
     });
 
-    testWidgets('info box is shown in 参数设置 tab', (tester) async {
+    testWidgets(
+        '参数设置 shows inheritance on each row without a misleading off hint',
+        (tester) async {
       await tester.pumpWidget(
         createTestApp(
           assistants: [Assistant(name: '助手测试', prompt: 'P1', emoji: '🤖')],
@@ -3233,20 +3323,74 @@ void main() {
       await tester.tap(find.text('编辑'));
       await tester.pumpAndSettle();
 
-      // Advanced parameters are collapsed by default.
+      // The old info box is gone from both tabs.
       expect(find.text('助手的参数开关打开时覆盖模型参数；关闭时使用模型参数。'), findsNothing);
 
-      // Expand advanced settings.
+      // Switch to 参数设置 tab.
       await tester.ensureVisible(find.text('参数设置'));
       await tester.tap(find.text('参数设置'));
       await tester.pumpAndSettle();
 
-      // The info box text should now be visible
-      expect(find.text('启用时助手参数会覆盖模型参数；关闭时使用模型参数。'), findsOneWidget);
-
-      // The info icon should be visible
-      expect(find.byIcon(Icons.info_outline), findsOneWidget);
+      expect(find.text('启用时助手参数会覆盖模型参数；关闭时使用模型参数。'), findsNothing);
+      expect(find.textContaining('top_p · 1.0'), findsOneWidget);
+      expect(find.textContaining('max_tokens · 65536'), findsOneWidget);
     });
+
+    testWidgets(
+      'assistant reasoning controls persist sparse overrides only after edits',
+      (tester) async {
+        await tester.pumpWidget(
+          createTestApp(
+            assistants: [
+              Assistant(
+                name: '推理助手',
+                prompt: 'P1',
+                emoji: '🤖',
+                settings: AssistantSettings(
+                  reasoningParams: [
+                    ReasoningParam(
+                      paramName: 'reasoning_effort',
+                      isEffortParam: true,
+                      enabled: false,
+                      options: const ['low', 'high'],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byIcon(Icons.more_vert).first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('编辑'));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('参数设置'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('参数设置'));
+        await tester.pumpAndSettle();
+        expect(find.text('推理开关'), findsWidgets);
+        expect(find.text('推理力度'), findsOneWidget);
+        expect(
+          find.textContaining('reasoning_effort · Low, High'),
+          findsOneWidget,
+        );
+        await tester.tap(find.text('保存'));
+        await tester.pumpAndSettle();
+        final saved = tester.element(find.byType(_AssistantDialogTestHarness));
+        final state = ProviderScope.containerOf(saved)
+            .read(assistantProvider)
+            .single
+            .settings;
+        expect(state.reasoningParams.single.paramName, 'reasoning_effort');
+        expect(
+          state.llmParamOverrides,
+          isEmpty,
+          reason:
+              'opening and saving must not pin inherited assistant settings',
+        );
+      },
+    );
 
     testWidgets('combined dialog save button updates assistant', (
       tester,

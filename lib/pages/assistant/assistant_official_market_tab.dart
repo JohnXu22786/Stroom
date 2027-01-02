@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../models/assistant.dart';
@@ -142,33 +143,31 @@ class _OfficialAssistantMarketTabState
           officialCatalogId: definition.id,
         );
     if (mounted) {
-      Navigator.of(context).pop();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(_strings.assistantMarketAdded),
-          action: widget.onGoToChat == null
-              ? null
-              : SnackBarAction(
-                  label: _strings.assistantMarketGoToChat,
-                  onPressed: () {
-                    Navigator.of(context).pop();
-                    widget.onGoToChat!(created);
-                  },
-                ),
-        ),
+      final feedback = StroomFeedback.capture(context);
+      final navigator = Navigator.of(context);
+      navigator.pop();
+      feedback.status(
+        message: _strings.assistantMarketAdded,
+        kind: IslandFeedbackKind.success,
+        action: widget.onGoToChat == null
+            ? null
+            : StatusAction(
+                _strings.assistantMarketGoToChat,
+                () {
+                  navigator.pop();
+                  widget.onGoToChat!(created);
+                },
+              ),
       );
     }
   }
 
   void _showError(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        action: SnackBarAction(
-          label: _strings.assistantMarketRetry,
-          onPressed: _load,
-        ),
-      ),
+    StroomFeedback.status(
+      context,
+      message: message,
+      kind: IslandFeedbackKind.error,
+      action: StatusAction(_strings.assistantMarketRetry, _load),
     );
   }
 

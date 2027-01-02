@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:stroom/widgets/island_feedback.dart';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import '../l10n/app_localizations.dart';
 import '../services/browser_cookie_service.dart';
@@ -99,15 +101,13 @@ class _BrowserCookiesPageState extends State<BrowserCookiesPage> {
       final ok = await BrowserCookieService.clearAllCookies();
       await _loadData();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        StroomFeedback.show(context,
             content: Text(
               ok
                   ? l10n.browserCookiesClearedAll
                   : l10n.browserCookiesClearFailed,
             ),
-          ),
-        );
+            kind: ok ? IslandFeedbackKind.success : IslandFeedbackKind.error);
       }
     } finally {
       if (mounted) {
@@ -156,15 +156,13 @@ class _BrowserCookiesPageState extends State<BrowserCookiesPage> {
     final ok = await BrowserCookieService.clearCookiesForDomain(domain);
     await _loadData();
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
+      StroomFeedback.show(context,
           content: Text(
             ok
                 ? l10n.browserCookiesClearedDomain(domain)
                 : l10n.browserCookiesClearFailed,
           ),
-        ),
-      );
+          kind: ok ? IslandFeedbackKind.success : IslandFeedbackKind.error);
     }
   }
 
@@ -466,15 +464,13 @@ class _BrowserCookiesPageState extends State<BrowserCookiesPage> {
     );
     await _loadData();
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
+      StroomFeedback.show(context,
           content: Text(
             ok
                 ? l10n.browserCookiesDeletedOne
                 : l10n.browserCookiesDeleteFailed,
           ),
-        ),
-      );
+          kind: ok ? IslandFeedbackKind.success : IslandFeedbackKind.error);
     }
   }
 

@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:stroom/feedback/stroom_feedback.dart';
 
 import '../l10n/app_localizations.dart';
 import 'extended_image_editor_page.dart';
@@ -68,14 +69,12 @@ Future<ImageEditorResult?> openImageEditor(
       onFailure(error);
     } else if (context.mounted) {
       final strings = AppLocalizations.of(context)!;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            strings.imageEditorProcessingFailed(
-              ImageSaveFailure.reason(strings, error),
-            ),
-          ),
+      StroomFeedback.showText(
+        context,
+        strings.imageEditorProcessingFailed(
+          ImageSaveFailure.reason(strings, error),
         ),
+        kind: IslandFeedbackKind.error,
       );
     }
   } finally {

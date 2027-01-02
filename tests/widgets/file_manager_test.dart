@@ -2815,7 +2815,7 @@ void main() {
       },
     );
 
-    testWidgets('refresh failure shows an error snackbar', (tester) async {
+    testWidgets('refresh failure shows error island feedback', (tester) async {
       await tester.pumpWidget(
         _buildTestApp(
           buildBatchFM(
@@ -2830,6 +2830,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.textContaining('刷新失败'), findsOneWidget);
+      expect(find.byKey(const ValueKey('island-feedback-surface')),
+          findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
     });
 
     testWidgets('batch copy aborts files when a folder copy fails', (
@@ -3972,6 +3975,9 @@ void main() {
         find.byType(ConstrainedText).first,
       );
       expect(nameLabel.data, longName);
+      // The chat attachment chip bounds an image's name column at 120 logical
+      // pixels (documents use 136); the full name is kept for the shared
+      // clipped-text marquee instead of being truncated before display.
       expect(tester.getSize(find.byType(ConstrainedText).first).width, 120);
     });
 

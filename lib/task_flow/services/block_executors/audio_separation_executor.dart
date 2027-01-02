@@ -269,6 +269,9 @@ Future<String> executeAudioSeparationBlock({
   required BlockTypeDefinition def,
   required TaskFlowBlock block,
   required String input,
+  String? inputFileName,
+  String fallbackInputName = '音频',
+  String titlePrefix = '音频分离',
   required String execId,
   required TaskFlowExecutionNotifier execNotifier,
   required FlowSubTask flowSubTask,
@@ -300,9 +303,14 @@ Future<String> executeAudioSeparationBlock({
   /// Allows cancellation tests to simulate an audio record insertion failure.
   Future<void> Function(AudioRecord)? addAudioRecord,
 }) async {
-  final inputBasename = p.basename(input);
   final inputFormat = p.extension(input).replaceFirst('.', '').toLowerCase();
-  final title = '音频分离_${p.basenameWithoutExtension(inputBasename)}';
+  final readableInputName = readableFlowInputName(
+    input,
+    fileName: inputFileName,
+    fallbackName: fallbackInputName,
+  );
+  final title =
+      '${titlePrefix}_${readableInputName.isEmpty ? fallbackInputName : readableInputName}';
 
   final taskId = const Uuid().v4();
   if (temporaryOutput) {
@@ -337,6 +345,7 @@ Future<String> executeAudioSeparationBlock({
     type: BackgroundTaskType.audioSeparation,
     title: title,
     taskId: taskId,
+    flowExecutionId: execId,
   );
   await _yieldFrame();
 

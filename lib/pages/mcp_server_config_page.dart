@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:stroom/feedback/stroom_feedback.dart';
+
+import '../widgets/island_feedback.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -331,10 +334,10 @@ class _McpServerConfigDialogState
   Future<void> _save() async {
     final name = _nameController.text.trim();
     if (name.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context)!.mcpServerNameRequired),
-        ),
+      StroomFeedback.show(
+        context,
+        content: Text(AppLocalizations.of(context)!.mcpServerNameRequired),
+        kind: IslandFeedbackKind.warning,
       );
       return;
     }
@@ -342,19 +345,19 @@ class _McpServerConfigDialogState
     // Validate transport-specific fields
     if (_transportType == McpTransportType.stdio &&
         _commandController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context)!.mcpStdioCommandRequired),
-        ),
+      StroomFeedback.show(
+        context,
+        content: Text(AppLocalizations.of(context)!.mcpStdioCommandRequired),
+        kind: IslandFeedbackKind.warning,
       );
       return;
     }
     if (_transportType == McpTransportType.sse &&
         _urlController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context)!.mcpSseUrlRequired),
-        ),
+      StroomFeedback.show(
+        context,
+        content: Text(AppLocalizations.of(context)!.mcpSseUrlRequired),
+        kind: IslandFeedbackKind.warning,
       );
       return;
     }
@@ -541,10 +544,10 @@ class _McpServerConfigDialogState
     } catch (error) {
       if (!mounted) return;
       setState(() => _isSaving = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context)!.chatSaveFailed('$error')),
-        ),
+      StroomFeedback.show(
+        context,
+        content: Text(AppLocalizations.of(context)!.chatSaveFailed('$error')),
+        kind: IslandFeedbackKind.error,
       );
       return;
     }

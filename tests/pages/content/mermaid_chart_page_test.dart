@@ -1492,7 +1492,7 @@ void main() {
       await tester.tap(find.byIcon(Icons.save));
       await tester.pump();
 
-      // Should show error snackbar, no folder picker
+      // Should show error island, no folder picker
       expect(find.text('图表内容为空，无法保存'), findsOneWidget);
       expect(find.byType(FolderPickerDialog), findsNothing);
     });
@@ -1761,7 +1761,7 @@ void main() {
       await tester.tap(find.text('确定'));
       await tester.pumpAndSettle();
 
-      // Should show error snackbar
+      // Should show error island
       expect(find.text('文件名不能为空'), findsOneWidget);
       // Should NOT have saved any new mermaid record
       final records = await TextManifest.loadRecords();
@@ -1959,6 +1959,7 @@ void main() {
             .where((record) => record.format == 'mmd')
             .toList();
         expect(savedRecords, hasLength(2));
+        expect(find.byType(SnackBar), findsNothing);
         expect(
           savedRecords.map((record) => record.name),
           unorderedEquals(['我的图表-流程图', '我的图表-流程图 (2)']),
@@ -1974,6 +1975,7 @@ void main() {
           ),
           unorderedEquals(['graph TD\n  A-->B', 'graph TD\n  A-->C']),
         );
+        await tester.pump(const Duration(seconds: 5));
       },
     );
 
